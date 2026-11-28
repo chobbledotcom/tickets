@@ -10,13 +10,18 @@ import {
 } from "#routes/api/payment-processing/session-standing.ts";
 import type { PaymentResult } from "#routes/api/webhook-types.ts";
 import {
-  corruptedDataFor,
+  corruptOneFact,
   type ModelDataSource,
-  modelDataFor,
+  type TlaFact,
   tlaModule,
   tlaRecords,
   tlaSet,
 } from "#scripts/verify-models/data.ts";
+import {
+  observeSealedOrder,
+  replayFields,
+  retentionFields,
+} from "#scripts/verify-models/sealed-order-observed.ts";
 
 /** What the sealed row holds for one session. `order` is the whole order,
  * `receipt` is the copy with no personal details that a settled session
@@ -188,6 +193,16 @@ const readOrderDeliveries = (
     refunds: false,
     rowBefore: row,
   } as const;
+  if (bundle === "receipt") {
+    const standing = decisions.standing({
+      claimed: row !== "none",
+      recorded: ledger === "recorded",
+      row: HOLDING_FOR_ROW[row],
+    });
+    if (!decisions.receiptServes(standing)) {
+      return [missingOrderDelivery(row, ledger, decisions, "receipt")];
+    }
+  }
   if (row !== "none") {
     return [
       {
@@ -209,22 +224,7 @@ const readOrderDeliveries = (
     }));
   }
   if (bundle === "receipt") {
-    const standing = decisions.standing({
-      claimed: row !== "none",
-      recorded: false,
-      row: HOLDING_FOR_ROW[row],
-    });
-    return decisions.receiptServes(standing)
-      ? [
-          {
-            ...base,
-            answer: "booked",
-            books: true,
-            ledgerAfter: "recorded",
-            rowAfter: "finalized",
-          },
-        ]
-      : [missingOrderDelivery(row, ledger, decisions, "receipt")];
+    throw new Error("A receipt needs a payment row to serve the order.");
   }
   return [];
 };
@@ -296,13 +296,20 @@ const RECEIPT_ROWS: readonly RowState[] = receiptRowsWith(
 
 const receiptFields = { rowBefore: "Str" } as const;
 
-const moduleFor = (
+const moduleFor = async (
   deliveries: readonly Delivery[],
   receiptRows: readonly RowState[],
-): string =>
-  tlaModule("SealedOrderData", [
+  changeRetention?: (
+    facts: readonly TlaFact<typeof retentionFields>[],
+  ) => readonly TlaFact<typeof retentionFields>[],
+  changeReplay?: (
+    facts: readonly TlaFact<typeof replayFields>[],
+  ) => readonly TlaFact<typeof replayFields>[],
+): Promise<string> => {
+  const { replays, retention } = await observeSealedOrder();
+  return tlaModule("SealedOrderData", [
     `BundleStates == ${tlaSet(BUNDLE_STATES)}`,
-    `RowStates == ${tlaSet(ROW_STATES)}`,
+    `RowStates == ${tlaSet([...ROW_STATES, "refund_pending"])}`,
     `LedgerStates == ${tlaSet(LEDGER_STATES)}`,
     tlaRecords("DeliveryFacts", deliveryFields, deliveries),
     tlaRecords(
@@ -310,11 +317,14 @@ const moduleFor = (
       receiptFields,
       receiptRows.map((rowBefore) => ({ rowBefore })),
     ),
+    tlaRecords(
+      "RetentionFacts",
+      retentionFields,
+      changeRetention?.(retention) ?? retention,
+    ),
+    tlaRecords("ReplayFacts", replayFields, changeReplay?.(replays) ?? replays),
   ]);
-
-const corruptedDeliveries = corruptedDataFor(DELIVERIES, (deliveries) =>
-  moduleFor(deliveries, RECEIPT_ROWS),
-);
+};
 
 /** The facts that the producer builds when a production decision has a
  * fault. Each control below is one such fault, and the checker must reject
@@ -323,21 +333,33 @@ export const sealedOrderDataWithFault = (
   fault: Partial<OrderDecisions>,
 ): ModelDataSource => {
   const decisions = { ...PRODUCTION_DECISIONS, ...fault };
-  return modelDataFor(() =>
-    moduleFor(deliveriesWith(decisions), receiptRowsWith(decisions.settles)),
-  );
+  return async () =>
+    moduleFor(deliveriesWith(decisions), receiptRowsWith(decisions.settles));
 };
 
 /** The clean proof data. The check must pass. */
-export const sealedOrderModelData: ModelDataSource = modelDataFor(() =>
-  moduleFor(DELIVERIES, RECEIPT_ROWS),
-);
+export const sealedOrderModelData: ModelDataSource = () =>
+  moduleFor(DELIVERIES, RECEIPT_ROWS);
 
 /** The negative control for a booking made from a receipt: a receipt stands
  *  for the order of a session that nothing settled. */
-export const receiptBooksData: ModelDataSource = sealedOrderDataWithFault({
-  receiptServes: () => true,
-});
+export const receiptBooksData: ModelDataSource = () =>
+  moduleFor(
+    corruptOneFact(
+      DELIVERIES,
+      (fact) => fact.bundle === "receipt" && fact.alarms,
+      "No lost receipt fact to corrupt.",
+      (fact) => ({
+        ...fact,
+        alarms: false,
+        answer: "booked",
+        books: true,
+        ledgerAfter: "recorded",
+        rowAfter: "finalized",
+      }),
+    ),
+    RECEIPT_ROWS,
+  );
 
 /** The negative control for an alarm for a settled session: the standing
  *  reads a refunded session as open. */
@@ -353,7 +375,43 @@ export const missedAlarmData: ModelDataSource = sealedOrderDataWithFault({
   answerFor: (kind) => callbackAnswerFor(kind === "open" ? "recorded" : kind),
 });
 
+const onLostOrder =
+  (change: (delivery: Delivery) => Delivery): ModelDataSource =>
+  () =>
+    moduleFor(
+      DELIVERIES.map((delivery) =>
+        delivery.alarms ? change(delivery) : delivery,
+      ),
+      RECEIPT_ROWS,
+    );
+
 /** The negative control for a refund on a lost order. */
-export const lostOrderRefundData: ModelDataSource = corruptedDeliveries(
-  (delivery) => (delivery.alarms ? { ...delivery, refunds: true } : delivery),
-);
+export const lostOrderRefundData = onLostOrder((delivery) => ({
+  ...delivery,
+  refunds: true,
+}));
+
+export const lostOrderAckData = onLostOrder((delivery) => ({
+  ...delivery,
+  answer: "settled",
+}));
+
+export const earlyBundlePruneData: ModelDataSource = () =>
+  moduleFor(DELIVERIES, RECEIPT_ROWS, (facts) =>
+    corruptOneFact(
+      facts,
+      (fact) => fact.provider === "stripe" && fact.age === fact.deadline,
+      "No Stripe retry deadline fact to corrupt.",
+      (fact) => ({ ...fact, removed: true }),
+    ),
+  );
+
+export const pendingRefundAckData: ModelDataSource = () =>
+  moduleFor(DELIVERIES, RECEIPT_ROWS, undefined, (facts) =>
+    corruptOneFact(
+      facts,
+      (fact) => fact.scenario === "refund" && fact.pass === 2,
+      "No interrupted refund fact to corrupt.",
+      (fact) => ({ ...fact, answer: "settled" }),
+    ),
+  );

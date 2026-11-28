@@ -7,7 +7,7 @@ const PRODUCER = "scripts/verify-models/sealed-order.ts";
 /* jscpd:ignore-start -- static data, not code */
 export const sealedOrder: ModelGuide = {
   badOutcome:
-    "A late callback books a second ticket, a ticket comes from a receipt with no buyer, a booked session raises the lost-order alarm, a lost order of an open session raises none, or a lost order is refunded.",
+    "Cleanup loses an order before the provider's last retry, or a callback reports an unfinished refund as complete. A receipt must not create a new ticket.",
   cast: [
     {
       meaning:
@@ -26,7 +26,7 @@ export const sealedOrder: ModelGuide = {
     },
     {
       meaning:
-        "The temporary payment row. none is absent, reserved is an unresolved reservation, finalized holds a booking, and failed holds a final handled outcome.",
+        "The temporary payment row. It can hold a reservation, a booking, an unfinished refund, or a final failure.",
       term: "row",
     },
     {
@@ -41,14 +41,14 @@ export const sealedOrder: ModelGuide = {
     },
     {
       meaning:
-        "One delivery outcome from the producer. For a lost order, the producer runs the two production decisions that answer it. For a readable order, the producer transcribes the replay code. No fact refunds: that is transcribed, and the integration tests hold it. No fact is an observed callback or SQL race.",
+        "The producer runs the real cleanup, attendee delete, and callback in an isolated database. Other delivery facts describe the replay branches.",
       term: "fact",
     },
   ],
   claim:
-    "This page follows one sealed order through callbacks, return visits, the receipt, the prune, and row loss, in any order. The session makes at most one ticket, never from a receipt. A settled session never raises the lost-order alarm, and a lost order of a session that is not settled always does. A lost order is never refunded.",
+    "Keep the order through the retry deadline. Preserve a refund claim until the work has a result or the recovery process takes over. Replay a receipt without a new reservation.",
   limits: [
-    "The model uses one session, three bundle states, four row states, and two ledger labels.",
+    "The model uses one session and selected ages for Stripe and Square. Direct database edits are outside the model.",
     "It assumes the atomic booking batch. It does not prove SQL atomicity or row locks.",
     "A delivery that finds a reserved row and a pruned order waits and raises no alarm. If the delivery that holds the row never finishes, no alarm follows.",
     "A failed session with no ledger leg is forgotten when retention deletes its row. A later delivery then raises the alarm for it.",
@@ -56,7 +56,7 @@ export const sealedOrder: ModelGuide = {
   ],
   module: "SealedOrder",
   safety:
-    "Every allowed state has ledger legs for a ticket and a booked row, and no reserved row beside a receipt. Every delivery so far kept the alarm for sessions that are not settled and only for them, refunded no lost order, and made no ticket from a receipt.",
+    "A booking has ledger entries. A receipt has no reservation or unfinished refund. A lost-order alarm accompanies a retry, not an acknowledgement.",
   steps: [
     {
       code: [
@@ -89,7 +89,7 @@ export const sealedOrder: ModelGuide = {
         { name: "ledger after", value: "recorded, or none for a failed check" },
         { name: "tickets after a booking", value: "1" },
       ],
-      what: "A delivery that reads the order reserves the row. It then books, or ends with a final handled outcome. A booking and a refunded placeholder write ledger legs in one batch. A refund for an order that fails its checks writes none. A retryable failure releases the row and keeps the whole order for the provider's retry.",
+      what: "A delivery reserves the row. It can book a ticket, refuse the order, or save a placeholder that still needs a refund.",
     },
     {
       code: [
@@ -116,14 +116,42 @@ export const sealedOrder: ModelGuide = {
           symbol: "CHECKOUT_BUNDLE_RETENTION_MS",
         },
       ],
-      rules: ["PruneBundle", "DeleteRow", "RowGoes"],
+      rules: [
+        "AdvanceTime",
+        "RetentionSafe",
+        "PruneBundle",
+        "DeleteRow",
+        "RowGoes",
+      ],
       title: "The sealed row and the payment row can disappear",
       values: [
         { name: "prune", value: "order or receipt becomes gone" },
         { name: "retention", value: "finalized or failed becomes none" },
         { name: "ledger", value: "unchanged" },
       ],
-      what: "The prune deletes the sealed row after the checkout and retry windows. The prune deletes the sealed rows and the payment rows in two separate batches, so a receipt can outlive its payment row. The model lets each happen at any time. The ledger keeps its legs.",
+      what: "The model advances to ages before, at, and after the provider deadline. It observes which rows the actual cleanup removes. An allowed attendee delete has no age requirement. The ledger keeps its entries.",
+    },
+    {
+      code: [
+        {
+          path: "scripts/verify-models/sealed-order-observed.ts",
+          symbol: "observeSealedOrder",
+        },
+        {
+          path: "src/features/api/payment-processing/placeholder-resume.ts",
+          symbol: "resumePlaceholderSession",
+        },
+        { path: PRODUCER, symbol: "pendingRefundAckData" },
+      ],
+      rules: [
+        "StartRefund",
+        "ResumeRefund",
+        "SafeReplay",
+        "ObserveReplay",
+        "Coverage",
+      ],
+      title: "A saved placeholder still needs its refund",
+      what: "A refused subscription cancellation keeps the refund claim and asks for a retry. After cleanup, a retry can finish the same refund. A later replay does not issue it again.",
     },
     {
       code: [
@@ -142,6 +170,7 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "settledAlarmData" },
         { path: PRODUCER, symbol: "missedAlarmData" },
         { path: PRODUCER, symbol: "lostOrderRefundData" },
+        { path: PRODUCER, symbol: "lostOrderAckData" },
       ],
       rules: [
         "DeliveryStep",
@@ -156,7 +185,7 @@ export const sealedOrder: ModelGuide = {
         { name: "settled", value: "answer settled, no alarm" },
         { name: "not settled", value: "alarm, retry, no refund" },
       ],
-      what: "A delivery that finds no readable order checks the row and the ledger. A settled session answers as settled. Any other session raises the alarm and refuses retryably, with no refund. The settled-alarm control reads a refunded session as open. The missed-alarm control settles an open session with no alarm. The refund control refunds the lost orders. The checker rejects all three.",
+      what: "A lost order with no settlement or reservation raises the alarm and asks for a retry. A reserved row waits without an alarm. An alarm paired with an acknowledgement violates the law.",
     },
     {
       code: [
@@ -166,14 +195,21 @@ export const sealedOrder: ModelGuide = {
           symbol: "processPaymentSession",
         },
       ],
-      rules: ["BooksFromReceipt", "LedgerMatchesSettlement"],
+      rules: [
+        "BooksFromReceipt",
+        "KeepsRecordedReceipt",
+        "LedgerMatchesSettlement",
+      ],
       title: "A readable order replays from the row or the ledger",
       values: [
         { name: "reserved row", value: "held" },
         { name: "final row", value: "replay" },
-        { name: "no row, recorded ledger", value: "replay and heal the row" },
+        {
+          name: "receipt and ledger with no row",
+          value: "replay without a reservation",
+        },
       ],
-      what: "A delivery that reads an order or a receipt answers held for a reserved row and replays a final row. With no row and a recorded ledger, it replays from the ledger. A receipt with no row and no leg is a lost order of a session that nothing settled. It raises the alarm and books nothing.",
+      what: "An allowed attendee delete removes the payment row. The receipt can then replay the ledger without creating a payment row or a ticket.",
     },
     {
       code: [{ path: PRODUCER, symbol: "sealedOrderModelData" }],
@@ -182,9 +218,12 @@ export const sealedOrder: ModelGuide = {
       values: [
         { name: "ticket or booked row", value: "needs a ledger leg" },
         { name: "receipt", value: "never beside a reserved row" },
-        { name: "verdicts", value: "four flags that stay TRUE" },
+        {
+          name: "verdicts",
+          value: "a failure stays visible after later steps",
+        },
       ],
-      what: "Safety joins TypeOK, the four kept verdicts, and the two state relations. Next permits a delivery, the reserve, either settle, the release, the receipt, the prune, the row deletion, or no change.",
+      what: "Each step must preserve the state rules and the verdicts. The model does not require an enabled step to occur.",
     },
   ],
   title: "A sealed checkout order books once and never raises a false alarm",

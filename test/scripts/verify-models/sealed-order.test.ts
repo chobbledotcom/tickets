@@ -10,6 +10,9 @@ const [
   settledAlarmData,
   missedAlarmData,
   lostOrderRefundData,
+  lostOrderAckData,
+  earlyBundlePruneData,
+  pendingRefundAckData,
 ] = controls.map((control) => control.data);
 
 type Fields = Record<string, string | number | boolean>;
@@ -68,9 +71,15 @@ const ROW_ANSWERS = [
 ] as const;
 
 const ROW_DECIDES = ROW_ANSWERS.flatMap(([row, answer]) =>
-  ["unrecorded", "recorded"].flatMap((ledger) =>
-    ["order", "receipt"].map((bundle) => fact(bundle, row, ledger, answer)),
-  ),
+  ["unrecorded", "recorded"].flatMap((ledger) => [
+    fact("order", row, ledger, answer),
+    fact(
+      "receipt",
+      row,
+      ledger,
+      row === "reserved" && ledger === "recorded" ? "settled" : answer,
+    ),
+  ]),
 );
 
 /** Every delivery that reads an order or a receipt. With no row, a ledger
@@ -79,8 +88,7 @@ const READABLE = [
   fact("receipt", "none", "unrecorded", "unreadable", ALARM),
   fact("order", "none", "recorded", "booked", HEALED_BOOKED),
   fact("order", "none", "recorded", "settled", HEALED_FAILED),
-  fact("receipt", "none", "recorded", "booked", HEALED_BOOKED),
-  fact("receipt", "none", "recorded", "settled", HEALED_FAILED),
+  fact("receipt", "none", "recorded", "settled"),
   ...ROW_DECIDES,
 ];
 
@@ -100,6 +108,7 @@ describe("sealed order checker data", () => {
       "reserved",
       "finalized",
       "failed",
+      "refund_pending",
     ]);
     expect(members(data, "LedgerStates")).toEqual(["unrecorded", "recorded"]);
   });
@@ -121,6 +130,61 @@ describe("sealed order checker data", () => {
       { rowBefore: "finalized" },
       { rowBefore: "failed" },
     ]);
+  });
+
+  test("pruning keeps both provider orders at the last retry instant", async () => {
+    const facts = records(await sealedOrderModelData(), "RetentionFacts");
+    expect(
+      facts
+        .filter((fact) => fact.age === fact.deadline)
+        .map(({ provider, removed }) => [provider, removed]),
+    ).toEqual([
+      ["stripe", false],
+      ["square", false],
+    ]);
+    const early = records(await earlyBundlePruneData!(), "RetentionFacts");
+    expect(
+      early
+        .filter((fact) => fact.age === fact.deadline)
+        .map(({ removed }) => removed),
+    ).toEqual([true, false]);
+  });
+
+  test("observes one refund after cleanup and no new row after attendee deletion", async () => {
+    const steps = (data: string) =>
+      records(data, "ReplayFacts").map(
+        ({ answer, bundle, held, paymentRow, refunds }) => [
+          answer,
+          bundle,
+          held,
+          paymentRow,
+          refunds,
+        ],
+      );
+    expect(steps(await sealedOrderModelData())).toEqual([
+      ["settled", "opened", 0, false, 0],
+      ["retry", "opened", 1, true, 0],
+      ["retry", "missing", 1, true, 0],
+      ["settled", "missing", 0, true, 1],
+      ["settled", "missing", 0, true, 1],
+    ]);
+    expect(steps(await pendingRefundAckData!())[2]).toEqual([
+      "settled",
+      "missing",
+      1,
+      true,
+      0,
+    ]);
+  });
+
+  test("the lost-order acknowledgement control preserves the alarm", async () => {
+    expect(
+      (await deliveries(lostOrderAckData!)).filter(({ alarms }) => alarms),
+    ).toEqual(
+      (await deliveries(sealedOrderModelData))
+        .filter(({ alarms }) => alarms)
+        .map((delivery) => ({ ...delivery, answer: "settled" })),
+    );
   });
 
   test("a settle rule that splits the results of one row stops the producer", async () => {

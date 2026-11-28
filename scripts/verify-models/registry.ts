@@ -250,15 +250,22 @@ export const VERIFICATION_MODULES = [
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/sealed-order.ts",
+      "scripts/verify-models/sealed-order-observed.ts",
+      "scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts",
+      "scripts/verify-models/subscriptions/environment.ts",
       "src/features/api/payment-callback.ts",
       "src/features/api/payment-processing/classify.ts",
       "src/features/api/payment-processing/index.ts",
       "src/features/api/payment-processing/lost-bundle.ts",
       "src/features/api/payment-processing/missing-order.ts",
+      "src/features/api/payment-processing/placeholder-resume.ts",
       "src/features/api/payment-processing/session-standing.ts",
       "src/features/api/payment-processing/settled-order.ts",
+      "src/shared/db/attendees/delete.ts",
       "src/shared/db/checkout-bundles.ts",
+      "src/shared/db/listings/delete.ts",
       "src/shared/db/processed-payments.ts",
+      "src/shared/db/prune.ts",
     ],
     controls: [
       {
@@ -279,6 +286,21 @@ export const VERIFICATION_MODULES = [
       {
         data: sealedOrder((m) => m.lostOrderRefundData),
         name: "a refund of a lost order",
+        phase: "step",
+      },
+      {
+        data: sealedOrder((m) => m.lostOrderAckData),
+        name: "an acknowledgement of a lost order with an alarm",
+        phase: "step",
+      },
+      {
+        data: sealedOrder((m) => m.earlyBundlePruneData),
+        name: "cleanup at the Stripe retry deadline",
+        phase: "step",
+      },
+      {
+        data: sealedOrder((m) => m.pendingRefundAckData),
+        name: "an acknowledgement of an unfinished refund",
         phase: "step",
       },
     ],

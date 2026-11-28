@@ -36,29 +36,25 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* The rows that get a receipt come from settlesSession in
 \* src/features/api/payment-processing/index.ts, run on one result for each
 \* row state. Those facts are observed decisions.
-\* For a delivery that reads an order or a receipt, the producer transcribes
-\* handleReservationConflict and replaySessionFromLedger in
-\* src/features/api/payment-processing/index.ts.
-\* Those facts are transcribed. No fact is an observed callback result or an
-\* SQL race result. The refunds field of every fact is false by
-\* transcription: no missing-order branch calls a provider. The integration
-\* tests in test/integration/server/webhooks/sealed-order-gone.test.ts hold
-\* the refund list empty for each lost order.
+\* The producer transcribes readable order replay. The observations in
+\* sealed-order-observed.ts run the real prune, attendee delete, and callback.
+\* They use an isolated database and supplied provider answers. They observe
+\* no concurrent SQL race or live provider delivery.
 \* The proof checks Init against Safety, then checks that each Next step
 \* from any state that satisfies Safety keeps Safety. This is induction. It
 \* does not prove all production inputs, durable atomicity or completion.
 
-\* One unnamed session represents every delivery. No amount, provider
-\* payload or clock appears. The prune and the row deletion can happen at
-\* any time, which covers every timing the real clocks allow.
+\* One session represents each trace. The clock advances only to sampled
+\* ages. The provider determines the last age at which a retry can arrive.
+\* Direct database edits and corrupt rows are outside the state space.
 VARIABLES
   \* The sealed row. order is the whole order, receipt is the copy with no
-  \* personal details, and gone is a pruned row or one that will not open.
+  \* personal details, and gone is a row that the scheduled task pruned.
   \* @type: Str;
   bundle,
   \* The temporary payment row. none is absent, reserved is an unresolved
-  \* reservation, finalized holds a booking, and failed holds a final
-  \* handled outcome such as a refunded placeholder.
+  \* reservation, finalized holds a booking, and failed holds a final result.
+  \* refund_pending holds a saved placeholder and a separate refund claim.
   \* @type: Str;
   row,
   \* The durable ledger. unrecorded means no legs for the session. recorded
@@ -81,7 +77,13 @@ VARIABLES
   noMissedAlarm,
   \* Remember whether every ticket so far came from a whole order.
   \* @type: Bool;
-  noReceiptBooking
+  noReceiptBooking,
+  \* A sampled checkout age in milliseconds, with the actual prune verdict.
+  \* @type: $retentionFactsFact;
+  timing,
+  \* FALSE remembers a bad observation of refund or deletion replay.
+  \* @type: Bool;
+  replaySafe
 
 \* Membership in a generated set uses \in. The count domain rejects a second
 \* ticket even when a step leaves the ledger label unchanged.
@@ -94,6 +96,8 @@ TypeOK ==
   /\ noLostOrderRefund \in BOOLEAN
   /\ noMissedAlarm \in BOOLEAN
   /\ noReceiptBooking \in BOOLEAN
+  /\ timing \in RetentionFacts
+  /\ replaySafe \in BOOLEAN
 
 \* A row that holds a booking or a final outcome.
 FinalRows == {"finalized", "failed"}
@@ -102,7 +106,8 @@ FinalRows == {"finalized", "failed"}
 \* a leg. This is the read that sessionStanding makes.
 \* @type: (Str, Str) => Bool;
 Settled(rowState, ledgerState) ==
-  rowState \in FinalRows \/ ledgerState = "recorded"
+  rowState # "refund_pending" /\
+  (rowState \in FinalRows \/ ledgerState = "recorded")
 
 \* An alarm is false when the session it names is already settled.
 \* @type: ($deliveryFactsFact) => Bool;
@@ -121,13 +126,21 @@ MissesAlarm(fact) ==
   /\ fact.rowBefore # "reserved"
   /\ ~fact.alarms
 
-\* A lost order must answer retryably and must never send money back.
+\* An alarm must reach a retryable answer without any refund.
 \* @type: ($deliveryFactsFact) => Bool;
-RefundsLostOrder(fact) == fact.alarms /\ fact.refunds
+RefundsLostOrder(fact) ==
+  fact.alarms /\ (fact.refunds \/ fact.answer # "unreadable")
 
 \* A receipt holds no buyer, so a ticket made from it is wrong.
 \* @type: ($deliveryFactsFact) => Bool;
 BooksFromReceipt(fact) == fact.books /\ fact.bundle = "receipt"
+
+\* A ledger-only receipt must answer without a reservation or money action.
+\* @type: ($deliveryFactsFact) => Bool;
+KeepsRecordedReceipt(fact) ==
+  (fact.bundle = "receipt" /\ fact.rowBefore = "none" /\
+   fact.ledgerBefore = "recorded") =>
+  (fact.answer = "settled" /\ fact.rowAfter = "none" /\ ~fact.books /\ ~fact.refunds)
 
 \* A ticket and a booked row need ledger legs, because one batch writes them
 \* together. A failed row may have none. This law also supplies the
@@ -142,11 +155,45 @@ LedgerMatchesSettlement ==
 \* settlement of its session. That state is allowed, and no delivery books
 \* from it.
 NoReservationBesideReceipt ==
-  (bundle = "receipt") => (row # "reserved")
+  (bundle = "receipt") => (row \notin {"reserved", "refund_pending"})
 
-\* Safety combines the domains, the two state relations and the three kept
-\* verdicts. It must stay true in every model state. It is often called an
-\* invariant. It does not require provider truth or eventual completion.
+\* The clock never permits a gone bundle before or at the retry deadline.
+RetentionSafe ==
+  bundle = "gone" => timing.age > timing.deadline
+
+\* Each refund pass is a real callback on the same saved checkout. The
+\* second pass comes after the actual prune. The last pass is a replay.
+\* @type: ($replayFactsFact) => Bool;
+SafeReplay(fact) ==
+  IF fact.scenario = "delete_attendee"
+  THEN /\ fact.answer = "settled" /\ ~fact.paymentRow
+       /\ fact.bundle = "opened" /\ fact.bookedRows = 0
+       /\ fact.refunds = 0 /\ fact.refundLegs = 0 /\ fact.held = 0
+  ELSE /\ fact.scenario = "refund"
+       /\ fact.paymentRow /\ fact.bookedRows = 0
+       /\ fact.bundle = (IF fact.pass = 1 THEN "opened" ELSE "missing")
+       /\ IF fact.pass <= 2
+          THEN fact.answer = "retry" /\ fact.held = 1 /\
+               fact.refunds = 0 /\ fact.refundLegs = 0
+          ELSE fact.answer = "settled" /\ fact.held = 0 /\
+               fact.refunds = 1 /\ fact.refundLegs = 1
+
+\* All four passes and both provider clocks must be present.
+Coverage ==
+  /\ \A provider \in {"stripe", "square"} :
+       \E fact \in RetentionFacts : fact.provider = provider /\ fact.age = 0
+  /\ \A pass \in 1..4 :
+       \E fact \in ReplayFacts : fact.scenario = "refund" /\ fact.pass = pass
+  /\ \E fact \in ReplayFacts : fact.scenario = "delete_attendee"
+
+\* This step accepts the observed answer before it checks the independent law.
+ObserveReplay ==
+  \E fact \in ReplayFacts:
+    /\ replaySafe' := ChecksStillPass(replaySafe, SafeReplay(fact))
+    /\ UNCHANGED <<bundle, row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
+                   noMissedAlarm, noReceiptBooking, timing>>
+
+\* Safety combines the state laws and the verdicts the steps keep.
 Safety ==
   /\ TypeOK
   /\ noFalseAlarm
@@ -155,6 +202,8 @@ Safety ==
   /\ noReceiptBooking
   /\ LedgerMatchesSettlement
   /\ NoReservationBesideReceipt
+  /\ RetentionSafe
+  /\ replaySafe
 
 \* Start after checkout and before the first delivery. The sealed order
 \* exists, and there is no row and no ledger leg.
@@ -167,6 +216,8 @@ Init ==
   /\ noLostOrderRefund := TRUE
   /\ noMissedAlarm := TRUE
   /\ noReceiptBooking := TRUE
+  /\ \E first \in RetentionFacts : first.age = 0 /\ timing := first
+  /\ replaySafe := Coverage
 
 \* Select a supplied fact whose bundle, row and ledger match the current
 \* state. \E means that at least one fact supplies the step. These are
@@ -187,8 +238,9 @@ DeliveryStep ==
          ChecksStillPass(noLostOrderRefund, ~RefundsLostOrder(fact))
     /\ noMissedAlarm' := ChecksStillPass(noMissedAlarm, ~MissesAlarm(fact))
     /\ noReceiptBooking' :=
-         ChecksStillPass(noReceiptBooking, ~BooksFromReceipt(fact))
-    /\ UNCHANGED bundle
+         ChecksStillPass(noReceiptBooking,
+           ~BooksFromReceipt(fact) /\ KeepsRecordedReceipt(fact))
+    /\ UNCHANGED <<bundle, timing, replaySafe>>
 
 \* A delivery that reads an order and finds no row and no leg reserves the
 \* row. This exposes the gap before the outcome. A second delivery in the
@@ -200,7 +252,7 @@ ReserveStep ==
   /\ ledger = "unrecorded"
   /\ row' := "reserved"
   /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking>>
+                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
 
 \* The reserved delivery books. One batch writes the ticket, the legs and the
 \* finalized row. This step assumes that atomic boundary. The kept verdict
@@ -212,18 +264,33 @@ SettleBooked ==
   /\ ledger' := "recorded"
   /\ bookings' := bookings + 1
   /\ noReceiptBooking' := ChecksStillPass(noReceiptBooking, bundle # "receipt")
-  /\ UNCHANGED <<bundle, noFalseAlarm, noLostOrderRefund, noMissedAlarm>>
+  /\ UNCHANGED <<bundle, noFalseAlarm, noLostOrderRefund, noMissedAlarm,
+                 timing, replaySafe>>
 
-\* The reserved delivery ends with a final handled outcome, and the row
-\* records it. A sold-out refund keeps a placeholder with legs. A refund for
-\* an order that fails its checks writes no leg.
+\* A final refusal can have no ledger. A stored placeholder is not final
+\* until its refund work finishes or passes to the durable recovery process.
 SettleFailed ==
   /\ row = "reserved"
   /\ ledger = "unrecorded"
   /\ row' := "failed"
-  /\ \E legs \in LedgerStates : ledger' := legs
+  /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
+                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+
+StartRefund ==
+  /\ row = "reserved"
+  /\ ledger = "unrecorded"
+  /\ row' := "refund_pending"
+  /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
+                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+
+\* Completion keeps the outcome but drops the claim. The money goes back
+\* or the durable authority takes over. Both record a payment leg.
+ResumeRefund ==
+  /\ row = "refund_pending"
+  /\ row' := "failed"
+  /\ ledger' := "recorded"
   /\ UNCHANGED <<bundle, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking>>
+                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
 
 \* The payment row goes from one of the named states and nothing else
 \* changes. The sealed row and the ledger stay as they are.
@@ -232,7 +299,7 @@ RowGoes(fromRows) ==
   /\ row \in fromRows
   /\ row' := "none"
   /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking>>
+                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
 
 \* A retryable failure or the stale cleanup releases a reserved row. The whole
 \* order stays, so the provider's retry can book.
@@ -248,42 +315,57 @@ KeepReceipt ==
     /\ bundle = "order"
     /\ bundle' := "receipt"
     /\ UNCHANGED <<row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                   noMissedAlarm, noReceiptBooking>>
+                   noMissedAlarm, noReceiptBooking, timing, replaySafe>>
 
-\* The prune deletes the sealed row once its windows are over. The model lets
-\* it happen at any time. A row that will not open has the same effect.
+\* The clock stays in the same provider's sampled ages and never goes back.
+AdvanceTime ==
+  \E sample \in RetentionFacts :
+    /\ sample.provider = timing.provider
+    /\ sample.age >= timing.age
+    /\ timing' := sample
+    /\ UNCHANGED <<bundle, row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
+                   noMissedAlarm, noReceiptBooking, replaySafe>>
+
+\* The production cleanup facts enable deletion. Safety checks the deadline
+\* separately, so an early deletion can fail the proof.
 PruneBundle ==
   /\ bundle # "gone"
+  /\ timing.removed
   /\ bundle' := "gone"
   /\ UNCHANGED <<row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking>>
+                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
 
-\* Retention can delete a final row while the sealed row, or its receipt,
-\* still stands. The two deletes run as separate bounded batches, and a
-\* batch that fills leaves the older rows for the next run. The ledger keeps
-\* any legs, so a later delivery still reads a booked session as settled. A
-\* failed session with no leg is then forgotten, and a later delivery raises
-\* the alarm for it, whether it finds a receipt or nothing.
-DeleteRow == RowGoes(FinalRows)
+\* The final row can go by either supported route. The cleanup clock starts
+\* no earlier than checkout. That age is a lower bound, not the per-row
+\* timestamp. The attendee delete has no age requirement, but cannot remove
+\* a row with active refund work. The ledger remains in both cases.
+DeleteRow ==
+  \/ /\ timing.mayPrunePaymentRow
+     /\ RowGoes(FinalRows)
+  \/ /\ ledger = "recorded"
+     /\ RowGoes({"finalized"})
 
 \* Next defines the allowed actions, unlike Safety, which describes one state.
 \* \/ offers alternatives. UNCHANGED permits delay. No rule requires an
 \* enabled action to occur, so completion is not proved.
 Next ==
   \/ DeliveryStep
+  \/ ObserveReplay
+  \/ AdvanceTime
   \/ ReserveStep
   \/ SettleBooked
   \/ SettleFailed
+  \/ StartRefund
+  \/ ResumeRefund
   \/ ReleaseReserved
   \/ KeepReceipt
   \/ PruneBundle
   \/ DeleteRow
   \/ UNCHANGED <<bundle, row, ledger, bookings, noFalseAlarm,
-                 noLostOrderRefund, noMissedAlarm, noReceiptBooking>>
+                 noLostOrderRefund, noMissedAlarm,
+                 noReceiptBooking, timing, replaySafe>>
 
-\* Limits: one session, one sealed row, and the four row and two ledger
-\* labels. The model assumes the atomic booking batch. It does not prove SQL
-\* atomicity, provider truth, or that a callback ever arrives. A delivery that
-\* finds a reserved row and a pruned order waits and raises no alarm. If the
-\* delivery that holds the row never finishes, no alarm follows.
+\* The samples do not prove actual delivery or task timing. They use the
+\* provider limits and the local cleanup clock. The model assumes the
+\* booking batch is atomic and does not prove that any callback arrives.
 =============================================================================
