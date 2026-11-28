@@ -99,6 +99,7 @@ const processedOutcome = (
   listingId: number | undefined,
 ): CallbackOutcome => {
   if (result.success) return { kind: "booked", listingId, result };
+  if (result.status === 503) return { kind: "unreadable" };
   const failure = {
     detail: failureDetail(result),
     error: result.error,
