@@ -5,9 +5,9 @@
  *
  * The row rests under the HMAC of the token, and a fresh data key is wrapped
  * with the token itself. A database dump, even with `DB_ENCRYPTION_KEY`, holds
- * no token, so it opens no row. A settled session keeps only a receipt with
- * no personal details. The prune deletes a row when its checkout window and
- * the provider retry window are over.
+ * no token, so it opens no row. A settled session keeps only a receipt
+ * with no personal details. Cleanup allows for the provider checkout and
+ * retry windows.
  */
 
 import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
@@ -23,18 +23,14 @@ import { execute, queryOne } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import {
-  CHECKOUT_WINDOW_MS,
-  WEBHOOK_RETRY_WINDOW_DAYS,
-} from "#shared/limits.ts";
+import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
 import { DAY_MS, nowIso } from "#shared/now.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
 
-/** How long a sealed order is kept: the checkout window, then the window for
- * provider retries. The payment rows last at least that long, and a row is
- * written after its bundle, so the bundle always goes first. */
+/** The Stripe expiry starts before the bundle is stored. Keep the bundle
+ * past the longest possible expiry and the retry window. */
 export const CHECKOUT_BUNDLE_RETENTION_MS =
-  CHECKOUT_WINDOW_MS + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS;
+  (1 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
 
 /** What opening a token found. A row that is gone and a row that will not open
  * are told apart, because an admin reads them differently. */

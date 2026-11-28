@@ -423,10 +423,9 @@ export const attendeeTables = declaredTables([
     // key. Only the provider's copy of the checkout holds the token. The row
     // is keyed by the HMAC of the token. The data key is wrapped with the
     // token, so a database dump cannot open any row. A settled session keeps
-    // only a receipt with no personal details. The prune deletes the row when
-    // the checkout window and the provider retry window are over. A Square
-    // row also names its checkout by the HMAC of the session id. Square does
-    // not end its own link, so the row waits for that handle row to be gone.
+    // only a receipt with no personal details. Cleanup uses the provider
+    // checkout and retry windows. A Square row also holds a hash of the
+    // session id, so cleanup uses Square's longer window.
     "checkout_bundles",
     /* jscpd:ignore-start -- static data, not code */
     {
