@@ -52,7 +52,7 @@ export const businessTime = (session: ValidatedPaymentSession): string =>
  * field going quietly missing. */
 const jsonMetaField =
   (fallback: unknown) =>
-  (json: string): unknown => {
+  (json: string | undefined): unknown => {
     if (!json) return fallback;
     try {
       return JSON.parse(json);
@@ -103,7 +103,6 @@ const orderFrom = (
     email: metadata.email,
     items: parseBookingItems(metadata.items),
     listingAnswerIds: parseAnswerRefs(metadata.answer_ids),
-    listingTextAnswerIds: parseAnswerRefs(metadata.text_answer_ids),
     modifiers: parseModifierRefs(metadata.modifiers),
     name: metadata.name,
     phone: metadata.phone,
@@ -111,6 +110,7 @@ const orderFrom = (
     siteTokenIndex: metadata.site_token_index || undefined,
     special_instructions: metadata.special_instructions,
     taxPolicy: parseTaxPolicy(metadata.tax_policy),
+    textAnswers: parseAnswerRefs(metadata.checkout_text_answers),
     thankYouUrl: metadata.thank_you_url || undefined,
   });
   return result.success
@@ -130,7 +130,9 @@ const orderFrom = (
 export const readSessionOrder = async ({
   metadata,
 }: HasMetadata): Promise<SessionOrder> => {
-  if (metadata.bundle === "") return orderFrom(metadata, false);
+  if (metadata.bundle === "") {
+    return orderFrom(metadata, isReceiptRecord(metadata));
+  }
   const bundle = await openCheckoutBundle(metadata.bundle);
   if (bundle.status !== "opened") return { status: `bundle_${bundle.status}` };
   return orderFrom(

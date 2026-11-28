@@ -147,8 +147,7 @@
     "wordy": 1
   },
   "src/features/public/ticket-submit/parse.ts": {
-    "long-sentence": 2,
-    "banned-modal": 1,
+    "long-sentence": 1,
     "semicolon": 1
   },
   "src/features/public/ticket-submit/paths.ts": {
@@ -236,9 +235,9 @@
     "present-perfect": 1
   },
   "src/shared/booking-intent.ts": {
-    "long-sentence": 9,
-    "banned-modal": 5,
-    "present-perfect": 3
+    "long-sentence": 5,
+    "banned-modal": 4,
+    "present-perfect": 1
   },
   "src/shared/booking.ts": {
     "long-sentence": 1
@@ -544,10 +543,6 @@
     "semicolon": 1,
     "banned-modal": 1
   },
-  "src/shared/db/checkout-pending-answers.ts": {
-    "long-sentence": 3,
-    "banned-modal": 1
-  },
   "src/shared/db/client.ts": {
     "semicolon": 8,
     "long-sentence": 11,
@@ -685,9 +680,9 @@
     "long-sentence": 2
   },
   "src/shared/db/migrations/schema/tables-attendees.ts": {
-    "long-sentence": 18,
+    "long-sentence": 11,
     "semicolon": 3,
-    "contraction": 3
+    "contraction": 2
   },
   "src/shared/db/migrations/schema/tables-catalog.ts": {
     "semicolon": 5,
@@ -796,7 +791,7 @@
   },
   "src/shared/db/prune.ts": {
     "banned-modal": 2,
-    "long-sentence": 3,
+    "long-sentence": 2,
     "present-perfect": 1
   },
   "src/shared/db/query-log.ts": {
@@ -830,9 +825,9 @@
     "contraction": 2
   },
   "src/shared/db/questions/attendee-answers/save.ts": {
-    "long-sentence": 6,
+    "long-sentence": 5,
     "banned-modal": 1,
-    "semicolon": 3
+    "semicolon": 1
   },
   "src/shared/db/questions/parsing.ts": {
     "semicolon": 7,
@@ -841,10 +836,6 @@
   },
   "src/shared/db/questions/queries.ts": {
     "participle": 1
-  },
-  "src/shared/db/questions/strings.ts": {
-    "long-sentence": 8,
-    "banned-modal": 5
   },
   "src/shared/db/restore-legacy-columns.ts": {
     "banned-modal": 1,
@@ -1001,7 +992,7 @@
   },
   "src/shared/limits.ts": {
     "wordy": 1,
-    "long-sentence": 14,
+    "long-sentence": 13,
     "semicolon": 3,
     "banned-modal": 9,
     "present-perfect": 2
@@ -1088,7 +1079,7 @@
     "banned-modal": 3,
     "wordy": 1,
     "semicolon": 2,
-    "long-sentence": 8,
+    "long-sentence": 7,
     "participle": 1
   },
   "src/shared/payment-provider-status.ts": {
@@ -1318,18 +1309,18 @@
     "semicolon": 3
   },
   "src/shared/sumup-provider.ts": {
-    "long-sentence": 3,
-    "semicolon": 3,
-    "banned-modal": 1
+    "long-sentence": 2,
+    "banned-modal": 1,
+    "semicolon": 1
   },
   "src/shared/sumup.ts": {
-    "long-sentence": 8,
-    "semicolon": 4,
+    "long-sentence": 7,
+    "semicolon": 3,
     "wordy": 1,
     "present-perfect": 2
   },
   "src/shared/sumup/checkout-resolution.ts": {
-    "long-sentence": 10,
+    "long-sentence": 9,
     "present-perfect": 4,
     "semicolon": 2,
     "banned-modal": 3

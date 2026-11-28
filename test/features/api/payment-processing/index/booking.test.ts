@@ -1,15 +1,14 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
-  readCheckoutAnswers,
-  stageCheckoutAnswers,
-} from "#db/checkout-pending-answers.ts";
+  openCheckoutBundle,
+  sealCheckoutBundle,
+} from "#db/checkout-bundles.ts";
 import { execute, queryOne } from "#db/client.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
@@ -44,30 +43,16 @@ import {
 describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   const fetch = useFetchStub();
 
-  /** A paid checkout whose buyer typed one free-text answer on the booked
-   * listing: the intent carries the answer's refs, and by default the
-   * plaintext waits in the staged row the completion takes back. Pass
-   * `staged: false` for a checkout whose row is already gone. */
-  const checkoutWithTypedAnswer = async (
-    id: string,
-    { staged = true }: { staged?: boolean } = {},
-  ) => {
+  const checkoutWithTypedAnswer = async (id: string) => {
     const { data, listing } = await singleListingPayment(id, 1000);
-    const freeText = await createFreeTextQuestion([listing.id]);
-    const stringId = (await getOrCreateStringIds(["Arriving late"])).get(
-      "Arriving late",
-    )!;
-    data.intent.listingTextAnswerIds = {
-      [String(listing.id)]: [{ q: freeText, s: stringId }],
-    };
-    if (staged) {
-      await stageCheckoutAnswers(
-        id,
-        { [String(freeText)]: "Arriving late" },
-        null,
-      );
-    }
-    return { data, freeText, listing };
+    const questionId = await createFreeTextQuestion([listing.id]);
+    const textAnswers = { booking: [{ questionId, text: "Arriving late" }] };
+    data.intent.textAnswers = textAnswers;
+    const bundle = await sealCheckoutBundle({
+      checkout_text_answers: JSON.stringify(textAnswers),
+    });
+    data.session.metadata.bundle = bundle;
+    return { bundle, data, listing, textAnswers };
   };
 
   test("creates one paid booking and replays it without a duplicate", async () => {
@@ -185,8 +170,8 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     await expectBookedInThreeCalls(id, data);
   });
 
-  test("takes a checkout's staged answers into its confirmation email", async () => {
-    const id = "cs_staged_answers";
+  test("uses sealed booking text for the first confirmation email", async () => {
+    const id = "cs_sealed_answers";
     const { data } = await checkoutWithTypedAnswer(id);
     await configureTestEmail();
 
@@ -194,15 +179,19 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       expect((await processPaymentSession(id, data)).success).toBe(true);
     });
 
-    // The staged row went with the booking's create batch.
-    expect(await readCheckoutAnswers(id)).toEqual(new Map());
+    expect(
+      await queryOne(
+        sql`SELECT 1 FROM attendee_answers WHERE string_id IS NOT NULL`,
+      ),
+    ).not.toBeNull();
     const body = fetch.getFetchJsonBody();
     assertStringIncludes(body.text, "Anything else?: Arriving late");
   });
 
-  test("a failed create batch writes nothing and keeps the staged answers", async () => {
+  test("a failed create batch writes nothing and keeps the sealed text", async () => {
     const id = "cs_batch_fails";
-    const { data, freeText, listing } = await checkoutWithTypedAnswer(id);
+    const { bundle, data, listing, textAnswers } =
+      await checkoutWithTypedAnswer(id);
     // The create batch is the atomic boundary: answers, activity lines, and
     // flags ride it, so a failure anywhere in it leaves no booking, no
     // answers, no activity line, and no flags behind.
@@ -223,38 +212,16 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
         entry.message.includes("Attendee registered"),
       ),
     ).toEqual([]);
-    // The staged row survived the failed batch, so the provider's redelivery
-    // reads the buyer's typed answers again.
-    expect(await readCheckoutAnswers(id)).toEqual(
-      new Map([[freeText, "Arriving late"]]),
-    );
+    expect(await openCheckoutBundle(bundle)).toMatchObject({
+      record: { checkout_text_answers: JSON.stringify(textAnswers) },
+      status: "opened",
+    });
     // The reservation was released, so the redelivery starts fresh.
     expect(
       await queryOne(
         sql`SELECT 1 FROM processed_payments WHERE payment_session_id = ${id}`,
       ),
     ).toBeNull();
-  });
-
-  test("logs loudly when a late payment outlives its staged answers", async () => {
-    const id = "cs_stale_row";
-    using errors = spy(console, "error");
-    // No staged row: the checkout's answers were pruned before the buyer
-    // paid, the way a Square link paid after the retention cutoff would be.
-    const { data } = await checkoutWithTypedAnswer(id, { staged: false });
-    await configureTestEmail();
-
-    await withRequestContext(async () => {
-      expect((await processPaymentSession(id, data)).success).toBe(true);
-    });
-
-    expect(
-      errors.calls.some((call) =>
-        String(call.args[0]).includes("its staged row is gone"),
-      ),
-    ).toBe(true);
-    const body = fetch.getFetchJsonBody();
-    assert(!body.text.includes("Arriving late"));
   });
 
   test("heals a missing reservation from the durable booking ledger", async () => {
@@ -328,18 +295,20 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     await expectSessionFailed(id);
   });
 
-  test("takes back the staged answers when a session ends refunded with no booking", async () => {
+  test("replaces sealed text when a session ends refunded with no booking", async () => {
     await setupStripe();
     const id = "cs_direct_refunded_answers";
-    const { data, listing } = await singleListingPayment(id, 900);
-    await stageCheckoutAnswers(id, { "7": "Arriving late" }, null);
+    const { bundle, data, listing } = await checkoutWithTypedAnswer(id);
     await execute(sql`DELETE FROM listings WHERE id = ${listing.id}`);
-    using _refund = stubRefundPayment("re_refunded_answers", 900);
+    using _refund = stubRefundPayment("re_refunded_answers", 1000);
 
     const result = await processPaymentSession(id, data);
 
     expect(result.success).toBe(false);
-    expect(await readCheckoutAnswers(id)).toEqual(new Map());
+    expect(await openCheckoutBundle(bundle)).toMatchObject({
+      record: { _receipt: "1" },
+      status: "opened",
+    });
   });
 
   test("keeps a charge-mismatched booking and records a terminal refund", async () => {

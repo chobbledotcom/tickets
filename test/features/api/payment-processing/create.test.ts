@@ -6,8 +6,7 @@ import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 
 import { logActivities } from "#db/activity-log.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { stageCheckoutAnswers } from "#db/checkout-pending-answers.ts";
-import { execute, queryAll } from "#db/client.ts";
+import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
   alreadyProcessedResult,
@@ -64,8 +63,6 @@ test("fails when a promo code has no pricing application", () => {
 type PreparationOptions = {
   chargedUnitAmount?: number;
   listingName?: string;
-  /** Staged text-answer refs, for tests that reach the tail's answer read. */
-  listingTextAnswerIds?: BookingIntent["listingTextAnswerIds"];
   matchingPricedItem?: boolean;
   packageGroupId?: number;
   reservationAmount?: string;
@@ -91,7 +88,6 @@ const buildIntent = (
 ): BookingIntent => ({
   ...PREPARATION_CONTACT,
   items,
-  listingTextAnswerIds: options.listingTextAnswerIds,
   modifiers: [],
   reservationAmount: options.reservationAmount,
 });
@@ -243,29 +239,6 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     });
     if (result.ok !== false) throw new Error("Expected preparation to fail");
     expect(specForFailure(result).code).toBe("unexpected_error");
-  });
-
-  test("a staged-answer read failure takes the retryable path", async () => {
-    // A transient I/O failure in the tail's staged-answer read has written
-    // nothing, so the retryable shape — 500, provider redelivers — must win
-    // over a refund of the valid payment.
-    await stageCheckoutAnswers(
-      "cs_preparation_failure",
-      { "7": "Answer" },
-      null,
-    );
-    await execute(
-      sql`UPDATE checkout_pending_answers SET sealed = ${"not-a-sealed-payload"}`,
-    );
-    using create = stubSuccessfulBooking();
-    const result = await preparationResult({
-      listingTextAnswerIds: { "1": [{ q: 7, s: 3 }] },
-      total: 1000,
-    });
-    expect(result.ok).toBeNull();
-    if (result.ok !== null) throw new Error("Expected a retryable failure");
-    expect(result.error).toBeInstanceOf(Error);
-    expect(create.calls).toHaveLength(0);
   });
 
   test("reports a missing paid amount before the atomic write starts", async () => {

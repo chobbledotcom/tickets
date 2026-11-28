@@ -10,7 +10,6 @@ import {
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
 const vat = dataFrom(() => import("#scripts/verify-models/vat.ts"));
-const square = dataFrom(() => import("#scripts/verify-models/square.ts"));
 const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
 const review = dataFrom(() => import("#scripts/verify-models/review.ts"));
 const split = dataFrom(
@@ -105,24 +104,24 @@ export const VERIFICATION_MODULES = [
     kind: "model",
     module: "VatLedger",
   },
-  {
+  modelFrom(() => import("#scripts/verify-models/square.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/square.ts",
+      "scripts/verify-models/square-answers.ts",
+      "src/shared/db/checkout-bundles.ts",
+      "src/shared/db/prune.ts",
       "src/shared/payment/square-link-end-machine-spec.ts",
       "src/shared/square/link-end.ts",
+      "src/shared/square/link-expiry-run.ts",
     ],
     controls: [
-      {
-        data: square((m) => m.corruptSquareData),
-        name: "a payable link without its handle",
-        phase: "step",
-      },
+      ["a payable link without its handle", "step", "corruptSquareData"],
+      ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
     ],
-    data: square((m) => m.squareModelData),
-    kind: "model",
+    data: "squareModelData",
     module: "SquareLinkEnd",
-  },
+  }),
   {
     context: [
       "verification/ModelRules.tla",

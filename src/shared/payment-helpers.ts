@@ -26,7 +26,7 @@ import {
   PAYMENT_PROVIDERS,
   type PaymentProviderMeta,
 } from "#shared/payment-providers.ts";
-import { signPrice } from "#shared/payment-signature.ts";
+import { withPriceProof } from "#shared/payment-signature.ts";
 import type {
   CheckoutIntent,
   CheckoutSessionResult,
@@ -192,7 +192,6 @@ const answerIdsField =
       : {};
 
 const listingAnswerIdsField = answerIdsField("answer_ids");
-const listingTextAnswerIdsField = answerIdsField("text_answer_ids");
 
 /** Convert single-listing answerIds to the per-listing format used in metadata */
 export const singleListingAnswerIds = (
@@ -216,9 +215,10 @@ const orderRecord = async (
     modifiers: _modifiers,
     siteToken: _siteToken,
     thankYouUrl,
+    textAnswers,
     ...intentRest
   } = intent;
-  return buildMetadata({
+  const record = buildMetadata({
     ...intentRest,
     items: toBookingItems(intent),
     taxPolicy: intent.taxPolicy ?? settings.tax,
@@ -226,19 +226,11 @@ const orderRecord = async (
     ...(modifiers !== undefined ? { modifiers } : {}),
     ...(siteTokenIndex !== undefined ? { siteTokenIndex } : {}),
   });
+  if (textAnswers !== undefined) {
+    record.checkout_text_answers = JSON.stringify(textAnswers);
+  }
+  return record;
 };
-
-/** Sign the agreed total, bound to every field the metadata carries, so the
- * webhook can trust it as an oracle rather than re-deriving and hoping they
- * agree. `total` is the price the caller already agreed, so the proof and the
- * charged amount cannot disagree if pricing changes mid-checkout. */
-const withPriceProof = (
-  metadata: Record<string, string>,
-  total: number,
-): Record<string, string> => ({
-  ...metadata,
-  price_proof: `${total}.${signPrice(metadata, total)}`,
-});
 
 /**
  * What a card provider stores for a checkout: a token that opens the sealed
@@ -304,7 +296,6 @@ type MetadataInput = Pick<BookingIntent, "name" | "email" | "items" | "date"> &
       | "special_instructions"
       | "dayCount"
       | "listingAnswerIds"
-      | "listingTextAnswerIds"
       | "siteTokenIndex"
       | "balanceAttendeeId"
       | "reservationAmount"
@@ -327,7 +318,6 @@ export const buildMetadata = (
   name: intent.name,
   ...optionalFields(intent),
   ...listingAnswerIdsField(intent.listingAnswerIds),
-  ...listingTextAnswerIdsField(intent.listingTextAnswerIds),
   ...(intent.siteTokenIndex ? { site_token_index: intent.siteTokenIndex } : {}),
   ...(intent.balanceAttendeeId
     ? { balance_attendee_id: String(intent.balanceAttendeeId) }

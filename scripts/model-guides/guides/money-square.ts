@@ -36,17 +36,17 @@ export const squareLinkEnd: ModelGuide = {
     },
   ],
   claim:
-    "This page follows one unpaid Square checkout from a missing handle to a deleted handle. A success reply without a cancelled order id proves nothing. The site keeps the handle until conclusive evidence or the retention cutoff.",
+    "A payable Square link keeps its cancel handle. A report of payment can remove the handle, but the local callback still needs the answers.",
   limits: [
     "Ages are names for intervals. The model does not read a real clock.",
     "Native lifetime, the retry margin, and provider evidence are assumptions.",
-    "The age facts rebuild the cutoffs. They do not execute the prune SQL.",
+    "The handle age facts rebuild the cutoffs. The answer samples execute the expiry task and prune SQL.",
     "The reply examples cover eight shapes, not every possible message.",
     "SQL races, requests still in flight, and eventual completion need separate tests.",
   ],
   module: "SquareLinkEnd",
   safety:
-    "A created link with no end evidence keeps a handle while the native lifetime permits payment. A delete reply moves the row only by its classified event. A cleanup deletion needs age beyond the retention cutoff. A deleted handle never returns.",
+    "A payable link with no end evidence keeps its handle. A deleted handle never returns. Cleanup keeps answers through the retry margin if the site still has to settle payment.",
   steps: [
     {
       code: [
@@ -246,6 +246,31 @@ export const squareLinkEnd: ModelGuide = {
         },
       ],
       what: "ApplyAttempt checks the proposed target against the current age. Before native expiry, a created link with no end evidence must land on pending or ending. Safety also requires every retained handle to stay in the checkable set and requires the checkout history to match the row. Next permits a pause, so the model does not force a reply.",
+    },
+    {
+      code: [
+        {
+          path: "scripts/verify-models/square-answers.ts",
+          symbol: "observePaidAnswerCleanup",
+        },
+        {
+          path: "src/shared/db/prune.ts",
+          symbol: "runDatabasePruning",
+        },
+      ],
+      rules: ["AnswerSampleCoverage", "ObserveAnswerCleanup", "CheckoutState"],
+      title: "A report of payment does not settle the checkout",
+      values: [
+        {
+          name: "paid reply",
+          value: "The handle is gone. The local callback has not run.",
+        },
+        {
+          name: "margin_at",
+          value: "Cleanup still keeps the answers at the exact deadline.",
+        },
+      ],
+      what: "The task receives a paid refusal. Cleanup keeps the answers inside the sealed order through the retry margin, even after the task deletes the handle. After the deadline, cleanup removes the order.",
     },
   ],
   title:

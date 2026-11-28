@@ -33,6 +33,21 @@ test("the payable-link control removes a pending link's cancellation handle", as
   ).toEqual(clean);
 });
 
+test("keeps checkout answers after a paid reply through the retry deadline", async () => {
+  const clean = records(await squareModelData(), "PaidAnswerFacts");
+  expect(clean).toEqual([
+    { ageState: "native_before", answersKept: true, handleGone: true },
+    { ageState: "margin_at", answersKept: true, handleGone: true },
+    { ageState: "margin_after", answersKept: false, handleGone: true },
+  ]);
+  const control = requireValue(controls[1], "No early answer cleanup control.");
+  expect(records(await control.data(), "PaidAnswerFacts")).toEqual([
+    clean[0],
+    { ageState: "margin_at", answersKept: false, handleGone: true },
+    clean[2],
+  ]);
+});
+
 const eventOf = (id: string) =>
   requireValue(
     LINK_END_EVENTS.find((event) => event.id === id),

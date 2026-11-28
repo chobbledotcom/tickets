@@ -8,9 +8,7 @@ import {
   getListingChoiceAnswerMap,
 } from "#db/questions/attendee-answers/reads.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { sql } from "#db/sql.ts";
-import { nowIso } from "#shared/now.ts";
 import {
   addAnswer,
   createAttendee,
@@ -291,10 +289,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       expect(await stringUsedCounts()).toEqual([2]);
 
-      // Clearing one attendee drops the count by one. Freeing the last
-      // reference does NOT delete the row — a pending paid checkout could still
-      // reference it in its signed metadata — so the row lingers at used_count
-      // 0 until the age-based pruner removes it.
+      // Freeing the last reference leaves the row for the age-based pruner.
       for (const [attendee, expected] of [
         [att1, 1],
         [att2, 0],
@@ -324,28 +319,6 @@ describeWithEnv("custom questions", { db: true }, () => {
         await getTestPrivateKey(),
       );
       expect(texts.size).toBe(0);
-    });
-
-    test("refreshes created on a reused but still-unattached string", async () => {
-      const ids = await getOrCreateStringIds(["reuse me"]);
-      const id = ids.get("reuse me")!;
-      // Backdate it as if abandoned by an earlier checkout.
-      await execute(
-        sql`UPDATE strings SET created = ${"2000-01-01T00:00:00Z"} WHERE id = ${id}`,
-      );
-
-      const beforeReuse = nowIso();
-      const reused = await getOrCreateStringIds(["reuse me"]);
-      expect(reused.get("reuse me")).toBe(id);
-
-      const rows = await queryAll<{ created: string }>(
-        sql`SELECT created FROM strings WHERE id = ${id}`,
-      );
-      // The refreshed timestamp must be at least the instant before the reuse,
-      // not merely "after the backdated 2000 value" — this catches a mutant
-      // that writes any stale-but-post-2001 time instead of the current one.
-      const refreshed = Date.parse(rows[0]!.created);
-      expect(refreshed).toBeGreaterThanOrEqual(Date.parse(beforeReuse));
     });
 
     test("saveAttendeeAnswers with empty answerIds clears answers", async () => {

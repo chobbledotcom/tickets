@@ -1,22 +1,29 @@
 /**
  * What scheduled maintenance keeps and what it removes: the SumUp checkouts
- * whose recovery state decides their fate, and the staged buyer's answers a
- * late payment callback can still need. The stories plant the rows the way
+ * whose recovery state decides their fate, and the sealed orders a late
+ * payment callback can still need. The stories plant the rows the way
  * the site writes them and run the real scheduled job.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
 import {
-  readCheckoutAnswers,
-  stageCheckoutAnswers,
-} from "#db/checkout-pending-answers.ts";
-import { execute, queryAll } from "#db/client.ts";
+  linkCheckoutBundleToSession,
+  openCheckoutBundle,
+  sealCheckoutBundle,
+} from "#db/checkout-bundles.ts";
+import { execute, queryAll, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { getDueSumupCheckouts } from "#db/sumup-recovery.ts";
 import { MAINTENANCE_TASKS } from "#shared/maintenance/registry.ts";
 import { maintenance } from "#shared/maintenance/runner.ts";
-import type { ActOnTheStory } from "#test/specs/support/world.ts";
+import {
+  type ActOnTheStory,
+  requiredWorldValue,
+  type TicketsWorld,
+} from "#test/specs/support/world.ts";
+import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { configureSquare } from "#test-utils/square/fixtures.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
 /** The real scheduled maintenance job: the registry's tasks, through the
@@ -87,66 +94,58 @@ export const plantedCheckoutsDueForRecovery = async (): Promise<string[]> =>
     .map((checkout) => checkout.sumupId)
     .filter((sumupId) => sumupId.startsWith("prune-"));
 
-/** The checkouts the answers story stages answers for, by the story's name
- * for them. */
-export const STAGED_ANSWER_SESSIONS = {
-  gone: "prune-gone-checkout",
-  kept: "prune-kept-checkout",
-  recent: "prune-recent-checkout",
-} as const;
+const PAID_SESSION = "prune-paid-checkout";
+const orders = new WeakMap<TicketsWorld, { paid: string; expired: string }>();
 
-/** Stage an old buyer's answers for one checkout, the way the checkout
- * itself wrote them, then age the row past the payments window. */
-const stageOldAnswers = async (
-  sessionId: string,
-  text: string,
-  linkEnded: string,
-): Promise<void> => {
-  await stageCheckoutAnswers(sessionId, { "3": text }, linkEnded);
+const plantSquareOrder = async (
+  session: string,
+  answer: string,
+  ageDays: number,
+): Promise<string> => {
+  const token = await sealCheckoutBundle({
+    checkout_text_answers: JSON.stringify({
+      booking: [{ questionId: 3, text: answer }],
+    }),
+  });
+  await linkCheckoutBundleToSession(token, session);
+  const created = dayAgoIso(ageDays);
   await execute(
-    sql`UPDATE checkout_pending_answers SET created_at = ${dayAgoIso(120)} WHERE session_index = ${await hmacHash(sessionId)}`,
+    sql`UPDATE checkout_bundles SET created_at = ${created} WHERE session_index = ${await hmacHash(session)}`,
   );
+  return token;
 };
 
-/** An old buyer's answers for a checkout whose payment link has ended but
- * whose link the site still holds: a payment made just before the end can
- * still arrive, so the answers must stay. */
-export const plantAnswersWithHeldLink: ActOnTheStory = async (_world) => {
-  const linkEnded = dayAgoIso(5);
-  await stageOldAnswers(
-    STAGED_ANSWER_SESSIONS.kept,
-    "Arriving late",
-    linkEnded,
-  );
-  await stageSquareLinkEnd(
-    STAGED_ANSWER_SESSIONS.kept,
-    "prune-link-id",
-    linkEnded,
-  );
-};
-
-/** An equally old buyer's answers for a checkout whose payment link ended
- * and whose link the site no longer holds: nothing can arrive for it any
- * more. */
-export const plantAnswersWithGoneLink: ActOnTheStory = async (_world) => {
-  await stageOldAnswers(
-    STAGED_ANSWER_SESSIONS.gone,
+export const plantSquareOrders: ActOnTheStory = async (world) => {
+  // Square's native lifetime is 180 days and the retry window is 3 more.
+  const paid = await plantSquareOrder(PAID_SESSION, "Arriving late", 181);
+  const expired = await plantSquareOrder(
+    "prune-expired-checkout",
     "Vegetarian",
-    dayAgoIso(5),
+    184,
+  );
+  orders.set(world, { expired, paid });
+  await stageSquareLinkEnd(PAID_SESSION, "prune-paid-link", dayAgoIso(1));
+  await configureSquare();
+  using _provider = stubFetch(
+    new Response(
+      '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
+      { status: 409 },
+    ),
+  );
+  await maintenance.run(
+    MAINTENANCE_TASKS.filter((task) => task.name === "square_link_expiry"),
   );
 };
 
-/** A buyer's answers staged just now, for a checkout still inside its
- * window. */
-export const plantRecentAnswers: ActOnTheStory = async (_world) => {
-  await stageCheckoutAnswers(
-    STAGED_ANSWER_SESSIONS.recent,
-    { "3": "Two tickets" },
-    null,
+export const paidSquareHandle = async () =>
+  queryOne(
+    sql`SELECT 1 FROM square_link_ends WHERE session_index = ${await hmacHash(PAID_SESSION)}`,
   );
-};
 
-/** The answers staged for one of the story's checkouts: what a buyer typed,
- * or nothing when maintenance has taken them away. */
-export const stagedAnswerTexts = (sessionId: string) =>
-  readCheckoutAnswers(sessionId);
+export const readSquareOrder = (
+  world: TicketsWorld,
+  kind: "paid" | "expired",
+) =>
+  openCheckoutBundle(
+    requiredWorldValue(orders.get(world), "Square orders")[kind],
+  );

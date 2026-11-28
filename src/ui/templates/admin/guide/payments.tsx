@@ -36,6 +36,10 @@ export const paymentsSections = (): GuideSection[] => [
             the site closes a Square payment link itself, and Stripe closes its
             checkout page. A SumUp checkout always closes after 30 minutes.
           </p>
+          <p>
+            Answers typed at checkout stay locked with the order until the site
+            records the payment or clears the old checkout.
+          </p>
         </>,
       ),
       faq("how_refunds_work"),

@@ -355,15 +355,10 @@ export const attendeeTables = declaredTables([
   ],
 
   [
-    // SumUp checkouts can't carry arbitrary metadata through the provider
-    // (unlike Stripe sessions / Square orders), so booking metadata is staged
-    // here between checkout creation and payment completion, then read back on
-    // webhook/redirect. The blob contains PII, so it is encrypted with a
-    // per-row data key wrapped by the checkout reference — the plaintext
-    // reference never rests in this DB (it arrives at runtime from the
-    // redirect URL or SumUp's API), so a DB dump alone cannot decrypt these
-    // rows. Lookup is by HMAC of the reference, like ticket_token_index.
-    // Rows are short-lived: pruned after PRUNE_SUMUP_RETENTION_HOURS.
+    // SumUp only echoes an opaque checkout reference. The reference wraps
+    // the order's data key and is only available from SumUp's API. The
+    // site uses its HMAC as the public session id and as the lookup key.
+    // Terminal rows are pruned on the SumUp retention clock.
     // wrapped_key has a DEFAULT so ADD COLUMN self-heals pre-release dev DBs
     // that created the earlier plaintext shape of this table.
     "sumup_checkouts",
@@ -396,29 +391,6 @@ export const attendeeTables = declaredTables([
   ],
 
   [
-    // Free-text answers staged between checkout creation and payment
-    // completion, so the buyer's confirmation email can show what they typed
-    // without spending the owner key at webhook time. Sealed with
-    // DB_ENCRYPTION_KEY and keyed by the HMAC of the session id: for SumUp
-    // the session id is the checkout reference, which must never rest in this
-    // database (see sumup_checkouts for why). The row is deleted the moment
-    // the completion reads it. Survivors prune on the payments clock, which
-    // covers provider retry windows, and not before `link_ends_at`: a Square
-    // row also waits for its handle row to be gone, or for Square's own
-    // 180-day page lifetime to pass. The column is null for checkouts that
-    // end within days.
-    "checkout_pending_answers",
-    {
-      columns: [
-        ["session_index", textKey],
-        ["sealed", text],
-        ["created_at", text],
-        ["link_ends_at", textOrNull],
-      ],
-    },
-  ],
-
-  [
     // The whole order of a Stripe or Square checkout, sealed under a fresh
     // key. Only the provider's copy of the checkout holds the token. The row
     // is keyed by the HMAC of the token. The data key is wrapped with the
@@ -442,13 +414,10 @@ export const attendeeTables = declaredTables([
 
   [
     // One cancel handle per unpaid Square checkout: the payment link id,
-    // sealed with DB_ENCRYPTION_KEY and keyed by the HMAC of the session id,
-    // exactly like checkout_pending_answers. The row exists only while its
-    // link can still take payment — the expiry task deletes it the moment
-    // Square proves the link ended, was already gone, or was paid, and the
-    // completion deletes it when a payment lands. The state words and the
-    // moves between them are declared in
-    // shared/payment/square-link-end-machine-spec.ts.
+    // sealed with DB_ENCRYPTION_KEY and keyed by the HMAC of the session id.
+    // The expiry task deletes it when Square says the link ended, was
+    // already gone, or was paid. Settlement also deletes it. The state words
+    // and moves are declared in shared/payment/square-link-end-machine-spec.ts.
     "square_link_ends",
     {
       columns: [

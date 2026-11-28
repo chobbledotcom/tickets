@@ -79,6 +79,8 @@ export const extractSessionMetadata = (
   const packed = raw ? parsePackedFields(raw) : {};
   const get = (key: keyof SessionMetadata): string =>
     packed[key] || metadata[key] || "";
+  const receipt = metadata._receipt;
+  const text = metadata.checkout_text_answers;
   return {
     _origin: get("_origin"),
     address: get("address"),
@@ -99,9 +101,21 @@ export const extractSessionMetadata = (
     site_token_index: get("site_token_index"),
     special_instructions: get("special_instructions"),
     tax_policy: get("tax_policy"),
-    text_answer_ids: get("text_answer_ids"),
+    ...(receipt === undefined ? {} : { _receipt: receipt }),
+    ...(text === undefined ? {} : { checkout_text_answers: text }),
     thank_you_url: get("thank_you_url"),
   };
+};
+
+type CheckoutRecord = Readonly<Record<string, string>>;
+
+/** Keep the order facts but remove the buyer's text answers. */
+export const withoutCheckoutText = (
+  record: CheckoutRecord,
+): Record<string, string> | null => {
+  if (record.checkout_text_answers === undefined) return null;
+  const { checkout_text_answers: _text, ...remaining } = record;
+  return remaining;
 };
 
 /** Whether the receipt of a settled order keeps each order field. It keeps
@@ -110,11 +124,13 @@ export const extractSessionMetadata = (
 /* jscpd:ignore-start -- static data, not code */
 const RECEIPT_KEEPS: Record<keyof SessionMetadata, boolean> = {
   _origin: true,
+  _receipt: false,
   address: false,
   allocations: true,
   answer_ids: false,
   balance_attendee_id: true,
   bundle: false,
+  checkout_text_answers: false,
   date: false,
   day_count: false,
   email: false,
@@ -128,7 +144,6 @@ const RECEIPT_KEEPS: Record<keyof SessionMetadata, boolean> = {
   site_token_index: false,
   special_instructions: false,
   tax_policy: false,
-  text_answer_ids: false,
   thank_you_url: true,
 };
 /* jscpd:ignore-end */
@@ -143,7 +158,7 @@ const RECEIPT_MARK = "_receipt";
 /** The receipt of a settled order. It holds the fields of the order that a
  * receipt keeps, and the mark that tells it from an order. */
 export const receiptRecord = (
-  record: Readonly<Record<string, string>>,
+  record: CheckoutRecord,
 ): Record<string, string> => ({
   ...Object.fromEntries(
     Object.entries(record).filter(([field]) => RECEIPT_FIELDS.includes(field)),
@@ -154,5 +169,5 @@ export const receiptRecord = (
 /** Whether a sealed record is a receipt. A receipt has no buyer in it, so it
  * can serve a replay of a settled session and can never book anyone. */
 export const isReceiptRecord = (
-  record: Readonly<Record<string, string>>,
+  record: Readonly<Partial<Record<string, string>>>,
 ): boolean => record[RECEIPT_MARK] === "1";

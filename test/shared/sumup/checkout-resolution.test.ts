@@ -3,7 +3,6 @@ import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { isSessionRejection } from "#payment/validated-session.ts";
 import {
-  buildSumupSession,
   resolveSumupCheckoutById,
   toSumupPaymentStatus,
 } from "#shared/sumup/checkout-resolution.ts";
@@ -13,7 +12,7 @@ import { logLogged, useDebugLogSpy } from "#test-utils/debug-log.ts";
 import {
   makeSumupCheckoutDue,
   stageSignedSumupCheckout,
-  sumupCheckout,
+  stageSumupCheckout,
   withSumupCheckoutStatus,
 } from "#test-utils/sumup.ts";
 
@@ -23,7 +22,7 @@ describeWithEnv("sumup checkout resolution", { db: true }, () => {
   const resolve = (id: string) => resolveSumupCheckoutById(id, "Webhook");
 
   test("reads a paid checkout back as a session to settle", async () => {
-    const { reference } = await stageSignedSumupCheckout("co_ok");
+    const { reference, sessionId } = await stageSignedSumupCheckout("co_ok");
     await makeSumupCheckoutDue("co_ok");
     const restore = withSumupCheckoutStatus(reference, "PAID", "txn_ok");
     try {
@@ -32,7 +31,7 @@ describeWithEnv("sumup checkout resolution", { db: true }, () => {
       expect(reading).toBe("PAID");
       expect(isSessionRejection(resolved)).toBe(false);
       expect(resolved).toMatchObject({
-        id: reference,
+        id: sessionId,
         paymentStatus: "paid",
         provider: "sumup",
       });
@@ -109,12 +108,12 @@ describeWithEnv("sumup checkout resolution", { db: true }, () => {
 
   test("treats a 255-byte id like any other staged checkout", async () => {
     const longId = "x".repeat(255);
-    const { reference } = await stageSignedSumupCheckout(longId);
+    const { reference, sessionId } = await stageSignedSumupCheckout(longId);
     const restore = withSumupCheckoutStatus(reference, "PAID", "txn_long");
     try {
       const { resolved } = await resolve(longId);
 
-      expect(resolved).toMatchObject({ id: reference, paymentStatus: "paid" });
+      expect(resolved).toMatchObject({ id: sessionId, paymentStatus: "paid" });
     } finally {
       restore.restore();
     }
@@ -164,7 +163,7 @@ describeWithEnv("sumup checkout resolution", { db: true }, () => {
   });
 });
 
-describeWithEnv("sumup session building", { db: false }, () => {
+describeWithEnv("sumup session building", { db: true }, () => {
   test("maps SumUp's words to the shared payment words", () => {
     expect(toSumupPaymentStatus("PAID")).toBe("paid");
     expect(toSumupPaymentStatus("PENDING")).toBe("unpaid");
@@ -172,15 +171,18 @@ describeWithEnv("sumup session building", { db: false }, () => {
     expect(toSumupPaymentStatus("FAILED")).toBe("failed");
   });
 
-  test("refuses a charge whose money the boundary cannot read", () => {
+  test("refuses a charge whose money the boundary cannot read", async () => {
     // A paid charge with no amount must still reach the refund path, so this
     // is a rejection rather than a thrown-away read.
-    const session = buildSumupSession(sumupCheckout({ amountMinor: null }), {
-      email: "alice@example.com",
-      items: '[{"e":1,"q":1,"p":0}]',
-      name: "Alice",
+    await stageSumupCheckout();
+    const restore = withSumupCheckoutStatus("ref", "PAID", "txn", {
+      amountMinor: null,
     });
-
-    expect(isSessionRejection(session)).toBe(true);
+    try {
+      const { resolved } = await resolveSumupCheckoutById("co_1", "Webhook");
+      expect(isSessionRejection(resolved)).toBe(true);
+    } finally {
+      restore.restore();
+    }
   });
 });

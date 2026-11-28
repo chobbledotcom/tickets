@@ -1,9 +1,7 @@
 /**
- * The shared checkout-session builder: every provider's create call wrapped in
- * the same error guard, the same shape mapping, and the same answer staging.
+ * Map each provider's create result through the same checkout guard.
  */
 
-import { stageCheckoutAnswers } from "#db/checkout-pending-answers.ts";
 import { checkoutFailure } from "#payment/checkout-failure.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
 import {
@@ -48,25 +46,19 @@ const createdCheckout = (
   return { checkoutUrl: url, sessionId };
 };
 
-/**
- * Build a provider's `createCheckoutSession`. Call the provider's own create
- * function, read the session id and URL off whatever shape it returns, and map
- * that to a shared CheckoutSessionResult. All of this runs inside the standard
- * checkout error guard. Each provider only supplies its create call and how to
- * read the id/url. A null create answer means the provider is not configured.
- * A non-null answer must contain both documented fields.
- */
+type CreatedCheckout<Id extends string> = Record<Id, string | undefined> & {
+  url?: string | null | undefined;
+};
+
+/** Check a provider's checkout id and hosted URL before returning them. */
 export const makeCreateCheckoutSession =
-  <Result>(
+  <Id extends string>(
     provider: PaymentProviderType,
-    create: (intent: CheckoutIntent, baseUrl: string) => Promise<Result | null>,
-    readResult: (result: Result) => {
-      id: string | undefined;
-      /** When the checkout stops taking payment, for a provider whose
-       * checkout can outlive the payments clock. */
-      linkEndsAt?: string;
-      url: string | undefined | null;
-    },
+    create: (
+      intent: CheckoutIntent,
+      baseUrl: string,
+    ) => Promise<CreatedCheckout<Id> | null>,
+    idField: Id,
   ): ((
     intent: CheckoutIntent,
     baseUrl: string,
@@ -77,14 +69,5 @@ export const makeCreateCheckoutSession =
       if (refusal !== null) return { error: refusal };
       const result = await create(intent, baseUrl);
       if (result === null) return null;
-      const { id, linkEndsAt, url } = readResult(result);
-      const checkout = createdCheckout(provider, id, url);
-      // The session id exists only now, so the answers stage beside it after
-      // the provider accepts the checkout. Every provider shares this step.
-      await stageCheckoutAnswers(
-        checkout.sessionId,
-        intent.textAnswers,
-        linkEndsAt ?? null,
-      );
-      return checkout;
+      return createdCheckout(provider, result[idField], result.url);
     });

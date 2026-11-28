@@ -1,6 +1,7 @@
 /** Isolated production-schema records for the subscription proof producers. */
 
 import { join } from "node:path";
+import { FakeTime } from "@std/testing/time";
 import { encrypt, setEncryptionKeyForTest } from "#crypto/encryption.ts";
 import { executeBatch, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
@@ -23,6 +24,15 @@ import { createTestDbClient } from "#test-utils/db-client.ts";
 import { maybeReclaimLeakedFds } from "#test-utils/reclaim-fds.ts";
 
 export const MODEL_TIME = "2026-03-01T00:00:00.000Z";
+
+/** Give one database observation its own clock. */
+export const withModelClock = <T>(
+  observe: (clock: FakeTime) => Promise<T>,
+): Promise<T> =>
+  withSubscriptionDb(async () => {
+    using clock = new FakeTime(MODEL_TIME);
+    return await observe(clock);
+  });
 
 /** A fixed synthetic key keeps local account references stable. */
 const MODEL_KEY = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";

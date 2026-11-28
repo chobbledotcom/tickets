@@ -25,6 +25,7 @@ import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
 import { DAY_MS, nowIso } from "#shared/now.ts";
+import { withoutCheckoutText } from "#shared/session-metadata.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
 
 /** The Stripe expiry starts before the bundle is stored. Keep the bundle
@@ -71,11 +72,15 @@ export const sealCheckoutBundle = async (
 export const rewriteCheckoutBundle = async (
   token: string,
   record: Record<string, string>,
+  previousCiphertext?: KeyEncrypted,
 ): Promise<void> => {
   const { sealed, tokenIndex, wrappedKey } = await sealUnder(token, record);
   await execute(
     update(tables.checkout_bundles, { sealed, wrappedKey }).where({
       tokenIndex,
+      ...(previousCiphertext === undefined
+        ? {}
+        : { sealed: previousCiphertext }),
     }),
   );
 };
@@ -94,16 +99,17 @@ export const linkCheckoutBundleToSession = async (
   );
 };
 
-/** Open the order that a token seals. A row that fails to unwrap, decrypt or
- * parse is damaged or was never ours. It reads as `unreadable`, and the caller
- * raises it. */
-export const openCheckoutBundle = async (
-  token: string,
-): Promise<BundleRead> => {
-  const row = await queryOne<{ sealed: KeyEncrypted; wrapped_key: WrappedKey }>(
+type SealedBundle = { sealed: KeyEncrypted; wrapped_key: WrappedKey };
+
+const loadBundle = async (token: string): Promise<SealedBundle | null> =>
+  queryOne<SealedBundle>(
     sql`SELECT sealed, wrapped_key FROM checkout_bundles WHERE token_index = ${await hmacHash(token)}`,
   );
-  if (row === null) return { status: "missing" };
+
+const openBundle = async (
+  row: SealedBundle,
+  token: string,
+): Promise<BundleRead> => {
   try {
     const dataKey = await unwrapKeyWithToken(row.wrapped_key, token);
     const json = await decryptWithKey(row.sealed, dataKey);
@@ -112,8 +118,29 @@ export const openCheckoutBundle = async (
       status: "opened",
     };
   } catch {
-    // A row that will not open is the documented `unreadable` answer: the
-    // caller reports it and refuses the callback so the provider retries.
+    // A row that will not open has no text we can use.
     return { status: "unreadable" };
   }
+};
+
+/** A rejected charge needs its other order facts for refund replay. */
+export const redactBundleAnswers = async (token: string): Promise<void> => {
+  const row = await loadBundle(token);
+  if (row === null) return;
+  const bundle = await openBundle(row, token);
+  if (bundle.status !== "opened") return;
+  const record = withoutCheckoutText(bundle.record);
+  if (record === null) return;
+  // This write must not replace a receipt another callback stored.
+  await rewriteCheckoutBundle(token, record, row.sealed);
+};
+
+/** Open the order that a token seals. A row that fails to unwrap, decrypt or
+ * parse is damaged or was never ours. It reads as `unreadable`, and the caller
+ * raises it. */
+export const openCheckoutBundle = async (
+  token: string,
+): Promise<BundleRead> => {
+  const row = await loadBundle(token);
+  return row === null ? { status: "missing" } : openBundle(row, token);
 };

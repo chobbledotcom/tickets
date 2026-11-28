@@ -130,6 +130,13 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
     ]);
   };
 
+  const expectRetiredAnswerTableAbsent = async (): Promise<void> => {
+    const { rows } = await getDb().execute(
+      sql`PRAGMA table_info(checkout_pending_answers)`,
+    );
+    expect(rows).toEqual([]);
+  };
+
   describe("migration behaviour", () => {
     test("migrates an existing database without taking an inline backup", async () => {
       using tmpDir = tempDir();
@@ -149,6 +156,29 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
         .filter((n) => n.startsWith("backup-"));
       expect(files.length).toBe(0);
     });
+
+    for (const tableExists of [true, false]) {
+      test(`retires staged checkout answers ${tableExists ? "after" : "before"} the old checkpoint`, async () => {
+        const pending = ["2026-11-28_drop_checkout_pending_answers"];
+        if (tableExists) {
+          await executeBatch([
+            sql`CREATE TABLE checkout_pending_answers (
+              session_index TEXT PRIMARY KEY, sealed TEXT NOT NULL,
+              created_at TEXT NOT NULL, link_ends_at TEXT
+            )`,
+            sql`INSERT INTO checkout_pending_answers VALUES ('index', 'sealed', '2026-10-01', NULL)`,
+          ]);
+        } else {
+          pending.push("2026-09-29_checkout_pending_answers");
+        }
+        await markMigrationsPending(pending);
+
+        await initDb();
+
+        await expectSchemaHashStored();
+        await expectRetiredAnswerTableAbsent();
+      });
+    }
 
     test("baselining writes nothing when every migration is already recorded", async () => {
       const client = getDb();
@@ -375,6 +405,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       // falls through to a fresh login after setup completes.
       resetTestSession();
       await initDb({ allowMissingSettings: true });
+      await expectRetiredAnswerTableAbsent();
 
       await settings.setup.complete(
         TEST_ADMIN_USERNAME,
@@ -403,6 +434,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
 
       // Every app-schema table, index, and trigger is present...
       await verifyCurrentAppSchema();
+      await expectRetiredAnswerTableAbsent();
       // ...and the schema markers were written, so a normal boot treats the
       // database as fully migrated rather than throwing MissingSettingsTable.
       await initDb();

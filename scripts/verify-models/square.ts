@@ -13,12 +13,15 @@ import {
 import {
   attemptFields,
   corruptOneFact,
-  modelDataFor,
   type TlaFact,
   tlaModule,
   tlaRecords,
   tlaSet,
 } from "#scripts/verify-models/data.ts";
+import {
+  answerFields,
+  observePaidAnswerCleanup,
+} from "#scripts/verify-models/square-answers.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
@@ -59,6 +62,20 @@ type ReplyWitness = {
   text: string;
 };
 
+const paidReply: ReplyWitness = {
+  expectedEvidence: "paid",
+  sampleTag: "paid",
+  status: 409,
+  text: '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
+};
+
+const toFetchResult = (witness: ReplyWitness): FetchResult => ({
+  headers: new Headers(),
+  ok: witness.status >= 200 && witness.status < 300,
+  status: witness.status,
+  text: witness.text,
+});
+
 // Expected provider evidence must not be derived from the classifier's answer.
 const replyWitnesses: readonly ReplyWitness[] = [
   {
@@ -79,12 +96,7 @@ const replyWitnesses: readonly ReplyWitness[] = [
     status: 400,
     text: '{"errors":[{"code":"BAD_REQUEST","detail":"Order is COMPLETED and cannot be canceled"}]}',
   },
-  {
-    expectedEvidence: "paid",
-    sampleTag: "paid",
-    status: 409,
-    text: '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
-  },
+  paidReply,
   {
     expectedEvidence: "none",
     sampleTag: "success_without_id",
@@ -112,7 +124,9 @@ const replyWitnesses: readonly ReplyWitness[] = [
 ];
 const declared = movesIn(LINK_END_MOVES);
 
-const squareDataFor = (corrupt: boolean): string => {
+type SquareFault = "none" | "lost_handle" | "lost_answers";
+
+const squareDataFor = async (fault: SquareFault): Promise<string> => {
   const facts = collectMachineFacts(
     LINK_END_NODES,
     LINK_END_EVENTS,
@@ -128,12 +142,7 @@ const squareDataFor = (corrupt: boolean): string => {
   );
   const replyFacts = map(
     (witness: ReplyWitness): TlaFact<typeof replyFields> => {
-      const answer: FetchResult = {
-        headers: new Headers(),
-        ok: witness.status >= 200 && witness.status < 300,
-        status: witness.status,
-        text: witness.text,
-      };
+      const answer = toFetchResult(witness);
       return {
         eventId: squareLinkEndEventOf(answer),
         expectedEvidence: witness.expectedEvidence,
@@ -186,6 +195,13 @@ const squareDataFor = (corrupt: boolean): string => {
       movesMoney: event.movesMoney,
     }),
   )(LINK_END_EVENTS);
+  const answerAges = ages.filter(({ ageState }) =>
+    ["native_before", "margin_at", "margin_after"].includes(ageState),
+  );
+  const answers = await observePaidAnswerCleanup(
+    toFetchResult(paidReply),
+    answerAges,
+  );
   return tlaModule("SquareLinkEndData", [
     `LinkStates == ${tlaSet(map((node: (typeof LINK_END_NODES)[number]) => node.id)(LINK_END_NODES))}`,
     `HandleStates == ${tlaSet(SquareLinkEndStateSchema.options)}`,
@@ -199,7 +215,7 @@ const squareDataFor = (corrupt: boolean): string => {
     tlaRecords(
       "LinkAttempts",
       attemptFields,
-      corrupt
+      fault === "lost_handle"
         ? corruptOneFact(
             facts.attempts,
             (attempt) =>
@@ -215,10 +231,24 @@ const squareDataFor = (corrupt: boolean): string => {
     'AgeStart == "zero"',
     tlaRecords("AgeFacts", ageFields, ageFacts),
     tlaRecords("AgeMoves", ageMoveFields, ageMoves),
+    tlaRecords(
+      "PaidAnswerFacts",
+      answerFields,
+      fault === "lost_answers"
+        ? corruptOneFact(
+            answers,
+            (sample) => sample.ageState === "margin_at",
+            "No answer sample exists at the Square retry deadline.",
+            (sample) => ({ ...sample, answersKept: false }),
+          )
+        : answers,
+    ),
   ]);
 };
 
-export const squareModelData = modelDataFor(bindFirst(squareDataFor)(false));
+export const squareModelData = bindFirst(squareDataFor)("none");
 
 /** A payable link loses its cancellation handle without conclusive evidence. */
-export const corruptSquareData = modelDataFor(bindFirst(squareDataFor)(true));
+export const corruptSquareData = bindFirst(squareDataFor)("lost_handle");
+
+export const earlyAnswerPruneData = bindFirst(squareDataFor)("lost_answers");

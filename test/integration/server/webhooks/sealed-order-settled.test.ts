@@ -5,6 +5,7 @@
  * The shop is driven through its pages and the fake Stripe. Only the stored
  * row is read and rewritten directly, because no page shows what it holds. */
 
+import { assertEquals } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import {
@@ -21,8 +22,13 @@ import {
   useCardShop,
 } from "#test/blackbox/card-shop.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { installRecordingFetch } from "#test-utils/mocks.ts";
 
 const OWN_THANKS = "https://example.com/the-order-says-thanks";
 
@@ -167,7 +173,78 @@ const OUTCOMES: [string, Outcome][] = [
 ];
 
 describeWithEnv("a settled sealed checkout order", { db: true }, () => {
-  const { checkedOut } = useCardShop();
+  const { checkedOut, open } = useCardShop();
+  const errors = setupErrorSpy();
+
+  test("keeps booking text inside the sealed order until settlement", async () => {
+    const shop = await open();
+    const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing);
+    expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
+    const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
+
+    expect(await stored(checkout)).toMatchObject({
+      record: { checkout_text_answers: JSON.stringify(texts) },
+      status: "opened",
+    });
+    expect(Object.keys(checkout.metadata).sort()).toEqual([
+      "_origin",
+      "bundle",
+      "listing",
+      "price_proof",
+    ]);
+    await configureTestEmail();
+    const sentMail = installRecordingFetch((url) =>
+      url.startsWith("https://api.resend.com/") ? new Response() : null,
+    );
+    try {
+      expect((await deliverPayment(shop, checkout)).status).toBe(200);
+      expect((await deliverPayment(shop, checkout)).status).toBe(200);
+    } finally {
+      sentMail.restore();
+    }
+    assertEquals(
+      sentMail.calls.filter((call) =>
+        call.url.startsWith("https://api.resend.com/"),
+      ).length,
+      1,
+      errors.lastMessage(),
+    );
+    expectIncludesAll(String(sentMail.emailCall()?.body?.text), [
+      "Booking note: Call my parent",
+    ]);
+    expect(await stored(checkout)).toEqual(
+      holding({
+        _origin: "localhost",
+        _receipt: "1",
+        items: JSON.stringify([{ e: shop.listing.id, p: 1000, q: 1 }]),
+      }),
+    );
+    expect(await rosterOf(shop)).toEqual([["Sealed Buyer", 1]]);
+  });
+
+  test("removes the email text after returning a malformed charge", async () => {
+    const shop = await open();
+    const { sent } = await bookWithTypedNotes(shop.owner, shop.listing);
+    expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
+    const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
+    using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
+    expect(
+      (await deliverPayment(shop, checkout, { currency: null })).status,
+    ).toBe(200);
+    const order = await stored(checkout);
+    expect(order).toMatchObject({
+      record: { name: "Sealed Buyer" },
+      status: "opened",
+    });
+    if (order.status !== "opened") throw new Error("No refund order");
+    expect(order.record.checkout_text_answers).toBeUndefined();
+    expect(
+      (await deliverPayment(shop, checkout, { currency: null })).status,
+    ).toBe(200);
+    expect(shop.fake.refunds).toEqual([
+      { amount: 1000, paymentIntent: checkout.paymentIntent },
+    ]);
+  });
 
   for (const [name, outcome] of OUTCOMES) {
     test(name, async () => {

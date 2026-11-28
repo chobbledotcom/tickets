@@ -9,7 +9,10 @@ import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import type { ListingAnswerRefs } from "#shared/booking-intent.ts";
+import type {
+  CheckoutTextAnswers,
+  ListingAnswerRefs,
+} from "#shared/booking-intent.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import { logDebug } from "#shared/logger.ts";
 import type { CalcKind, ModifierTrigger } from "#shared/price-modifier.ts";
@@ -141,8 +144,8 @@ type CheckoutIntentBase = ContactInfo &
     /** Visitor-chosen day count for "customisable days" listings (shared across
      * the checkout). Absent when no selected listing is customisable. */
     dayCount?: number | undefined;
-    /** Typed free-text answers by question id, staged locally, never sent on. */
-    textAnswers?: Record<string, string> | undefined;
+    /** Booking text held only in the sealed order until settlement. */
+    textAnswers?: CheckoutTextAnswers | undefined;
   };
 
 /** Registration intent for checkout (one or more listings) */
@@ -177,6 +180,7 @@ export type CheckoutSessionResult =
  * provider-specific packing is removed at extraction. */
 export type SessionMetadata = ContactInfo & {
   _origin: string;
+  _receipt?: string;
   /** Token that opens the sealed order of a Stripe or Square checkout ("" when
    * the checkout carries its order itself). */
   bundle: string;
@@ -187,7 +191,7 @@ export type SessionMetadata = ContactInfo & {
   date: string;
   day_count: string;
   answer_ids: string;
-  text_answer_ids: string;
+  checkout_text_answers?: string;
   site_token_index: string;
   /** Attendee id when this session settles an outstanding balance ("" if not). */
   balance_attendee_id: string;
@@ -241,6 +245,8 @@ export type ValidatedPaymentSession = {
    *  signed total — by treating it as a price mismatch. */
   currency: Currency;
   metadata: SessionMetadata;
+  /** A SumUp checkout keeps its order in its own sealed row. */
+  replaceOrder?: (record: Record<string, string>) => Promise<void>;
   /**
    * When the provider created this checkout, in the ledger's canonical ISO 8601
    * form (`YYYY-MM-DDTHH:mm:ss.sssZ`), or undefined if the provider didn't supply

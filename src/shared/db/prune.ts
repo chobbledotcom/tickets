@@ -27,10 +27,9 @@ import {
   PRUNE_SUMUP_RETENTION_MS,
   PRUNE_TOKENS_RETENTION_MS,
   PRUNE_UNUSED_STRINGS_RETENTION_MS,
-  WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { logDebug } from "#shared/logger.ts";
-import { DAY_MS, isoBefore, now, nowMs } from "#shared/now.ts";
+import { isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
@@ -119,28 +118,6 @@ const pruneStatements = (): PruneStatement[] => [
   boundedDelete(
     "sumup_checkouts",
     sql`created_at < ${isoBefore(PRUNE_SUMUP_RETENTION_MS)} AND recovery_state IN (${sqlList(RECOVERY_PRUNABLE_NODES)})`,
-  ),
-  // The payments cutoff keeps answers past the short SumUp staging window. A
-  // Square row also waits for its link to end, and only an observed end
-  // counts: its handle row must be gone. The fallback arm serves a site with
-  // no scheduled monitor — past Square's own page lifetime plus the webhook
-  // window, the link cannot take payment, so the answers go even though the
-  // handle row remains. A payment made just before the end can still arrive
-  // through webhook retries.
-  boundedDelete(
-    "checkout_pending_answers",
-    sql`created_at < ${isoBefore(PRUNE_PAYMENTS_RETENTION_MS)}
-       AND (
-         link_ends_at IS NULL
-         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
-         OR (
-           link_ends_at < ${isoBefore(WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS)}
-           AND NOT EXISTS (
-             SELECT 1 FROM square_link_ends AS handle
-              WHERE handle.session_index = checkout_pending_answers.session_index
-           )
-         )
-       )`,
   ),
   // Use the provider limits, not the current checkout window. A Square order
   // also waits for the link's own lifetime and the webhook retries after it.

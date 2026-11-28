@@ -32,6 +32,7 @@ import {
   MODEL_TIME,
   outcomeOf,
   seedBooking,
+  withModelClock,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { PRUNE_PAYMENTS_RETENTION_MS } from "#shared/limits.ts";
@@ -61,8 +62,7 @@ type CardProvider = keyof typeof RETRY_DEADLINES;
 
 /** Use independent provider bounds. Observe deletion through the real prune. */
 const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
-  withSubscriptionDb(async () => {
-    using clock = new FakeTime(MODEL_TIME);
+  withModelClock(async (clock) => {
     const start = clock.now;
     const deadline = RETRY_DEADLINES[provider];
     const ages = [

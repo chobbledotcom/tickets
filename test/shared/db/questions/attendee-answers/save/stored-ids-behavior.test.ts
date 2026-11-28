@@ -3,7 +3,6 @@ import { it as test } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import type { Answer, Question } from "#db/question-types.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { sql } from "#db/sql.ts";
 import {
   addAnswer,
@@ -42,13 +41,11 @@ const seedAnswerTargets = async (
   return { answer, attendee, choiceQuestion, textQuestion };
 };
 
-/** The stored-id answer and text id for one attendee, saved after `before`
- * has changed the stored rows. */
+/** Saves both answers after `before` has changed the question rows. */
 const saveSeed = async (
   before?: (seed: {
     answer: Answer;
     attendee: Attendee;
-    stringId: number;
     textQuestion: Question;
   }) => Promise<void>,
 ) => {
@@ -56,8 +53,7 @@ const saveSeed = async (
     "Choice",
     "Text",
   );
-  const stringId = (await getOrCreateStringIds(["Stored"])).get("Stored")!;
-  if (before) await before({ answer, attendee, stringId, textQuestion });
+  if (before) await before({ answer, attendee, textQuestion });
   const calls = await countDatabaseCalls(1, () =>
     saveAttendeeAnswers(
       new Map([
@@ -65,172 +61,159 @@ const saveSeed = async (
           attendee.id,
           {
             answerIds: [answer.id],
-            textAnswerIds: [{ questionId: textQuestion.id, stringId }],
+            textAnswers: [{ questionId: textQuestion.id, text: "Typed" }],
           },
         ],
       ]),
     ),
   );
-  return { answer, attendee, calls, stringId };
+  return { answer, attendee, calls };
 };
 
-describeWithEnv(
-  "db > attendee answers > stored id behavior",
-  { db: true },
-  () => {
-    test("omits deleted choices and text questions", async () => {
-      const { attendee, calls } = await saveSeed(async (seed) => {
-        await execute(sql`DELETE FROM answers WHERE id = ${seed.answer.id}`);
-        await execute(
-          sql`DELETE FROM questions WHERE id = ${seed.textQuestion.id}`,
-        );
-      });
-      expect(calls).toBe(1);
-      expect(await storedRowsFor(attendee.id)).toEqual([]);
-    });
-
-    test("saves one choice with one stored text id", async () => {
-      const { answer, attendee, calls, stringId } = await saveSeed();
-      expect(calls).toBe(1);
-      expect(await storedRowsFor(attendee.id)).toEqual([
-        { answer_id: answer.id, string_id: null },
-        { answer_id: null, string_id: stringId },
-      ]);
-    });
-
-    test("saves stored and plain text answers together", async () => {
-      const {
-        answer: choice,
-        attendee,
-        textQuestion: storedQuestion,
-      } = await seedAnswerTargets("Choice", "Stored");
-      const plainQuestion = await createQuestion("Plain", {
-        displayType: "free_text",
-      });
-      const storedStringId = (
-        await getOrCreateStringIds(["Stored answer"])
-      ).get("Stored answer")!;
-      await saveAttendeeAnswers(
-        new Map([
-          [
-            attendee.id,
-            {
-              answerIds: [choice.id],
-              textAnswerIds: [
-                { questionId: storedQuestion.id, stringId: storedStringId },
-              ],
-              textAnswers: [
-                { questionId: plainQuestion.id, text: "Plain answer" },
-              ],
-            },
-          ],
-        ]),
+describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
+  test("omits deleted choices and text questions", async () => {
+    const { attendee, calls } = await saveSeed(async (seed) => {
+      await execute(sql`DELETE FROM answers WHERE id = ${seed.answer.id}`);
+      await execute(
+        sql`DELETE FROM questions WHERE id = ${seed.textQuestion.id}`,
       );
-      expect(await storedRowsFor(attendee.id)).toEqual([
-        { answer_id: choice.id, string_id: null },
-        { answer_id: null, string_id: storedStringId },
-        { answer_id: null, string_id: expect.any(Number) },
-      ]);
     });
+    expect(calls).toBe(1);
+    expect(await storedRowsFor(attendee.id)).toEqual([]);
+  });
 
-    test("omits a deleted choice while saving plain text", async () => {
-      const {
-        answer: choice,
-        attendee,
-        textQuestion: plainQuestion,
-      } = await seedAnswerTargets("Removed choice", "Plain");
-      await execute(sql`DELETE FROM answers WHERE id = ${choice.id}`);
+  test("saves a choice and typed text in one database call", async () => {
+    const { answer, attendee, calls } = await saveSeed();
+    expect(calls).toBe(1);
+    expect(await storedRowsFor(attendee.id)).toEqual([
+      { answer_id: answer.id, string_id: null },
+      { answer_id: null, string_id: expect.any(Number) },
+    ]);
+  });
 
-      await saveAttendeeAnswers(
-        new Map([
-          [
-            attendee.id,
-            {
-              answerIds: [choice.id],
-              textAnswers: [
-                { questionId: plainQuestion.id, text: "Plain answer" },
-              ],
-            },
-          ],
-        ]),
-      );
-
-      expect(await storedRowsFor(attendee.id)).toEqual([
-        { answer_id: null, string_id: expect.any(Number) },
-      ]);
+  test("saves answers to multiple text questions together", async () => {
+    const {
+      answer: choice,
+      attendee,
+      textQuestion: storedQuestion,
+    } = await seedAnswerTargets("Choice", "Stored");
+    const plainQuestion = await createQuestion("Plain", {
+      displayType: "free_text",
     });
-
-    test("rolls back the stored id batch when an insert fails", async () => {
-      const {
-        answer: oldAnswer,
-        attendee,
-        choiceQuestion,
-        textQuestion,
-      } = await seedAnswerTargets("Choice", "Text");
-      const newAnswer = await addAnswer(choiceQuestion.id, 1, "New");
-      await saveAttendeeAnswers(
-        new Map([[attendee.id, { answerIds: [oldAnswer.id] }]]),
-      );
-      await expectRejects(
-        saveAttendeeAnswers(
-          new Map([
-            [
-              attendee.id,
-              {
-                answerIds: [newAnswer.id],
-                textAnswerIds: [
-                  { questionId: textQuestion.id, stringId: null as never },
-                ],
-              },
-            ],
-          ]),
-        ),
-        /invalid attendee answer/,
-      );
-      expect(await storedRowsFor(attendee.id)).toEqual([
-        { answer_id: oldAnswer.id, string_id: null },
-      ]);
-      await expectQueryRows(
-        sql`SELECT id, times_selected FROM answers WHERE id IN (${oldAnswer.id}, ${newAnswer.id}) ORDER BY id`,
+    await saveAttendeeAnswers(
+      new Map([
         [
-          { id: oldAnswer.id, times_selected: 1 },
-          { id: newAnswer.id, times_selected: 0 },
-        ],
-      );
-    });
-
-    test("clears stored answers in one database call", async () => {
-      const { answer, attendee } = await seedAnswerTargets("Choice", "Text");
-      await saveAttendeeAnswers(
-        new Map([[attendee.id, { answerIds: [answer.id] }]]),
-      );
-      const calls = await countDatabaseCalls(1, () =>
-        saveAttendeeAnswers(
-          new Map([
-            [
-              attendee.id,
-              { answerIds: [], textAnswerIds: [], textAnswers: [] },
+          attendee.id,
+          {
+            answerIds: [choice.id],
+            textAnswers: [
+              { questionId: storedQuestion.id, text: "First answer" },
+              { questionId: plainQuestion.id, text: "Plain answer" },
             ],
-          ]),
-        ),
-      );
-      expect(calls).toBe(1);
-      expect(await storedRowsFor(attendee.id)).toEqual([]);
-    });
+          },
+        ],
+      ]),
+    );
+    expect(await storedRowsFor(attendee.id)).toEqual([
+      { answer_id: choice.id, string_id: null },
+      { answer_id: null, string_id: expect.any(Number) },
+      { answer_id: null, string_id: expect.any(Number) },
+    ]);
+  });
 
-    test("does not call the database for no attendees", async () => {
-      expect(
-        await countDatabaseCalls(0, () => saveAttendeeAnswers(new Map())),
-      ).toBe(0);
-    });
+  test("omits a deleted choice while saving plain text", async () => {
+    const {
+      answer: choice,
+      attendee,
+      textQuestion: plainQuestion,
+    } = await seedAnswerTargets("Removed choice", "Plain");
+    await execute(sql`DELETE FROM answers WHERE id = ${choice.id}`);
 
-    test("saves the array form in one batch call", async () => {
-      const attendee = await createAttendee((await createTestListing()).id);
-      expect(
-        await countDatabaseCalls(1, () =>
-          saveAttendeeAnswers(new Map([[attendee.id, []]])),
-        ),
-      ).toBe(1);
-    });
-  },
-);
+    await saveAttendeeAnswers(
+      new Map([
+        [
+          attendee.id,
+          {
+            answerIds: [choice.id],
+            textAnswers: [
+              { questionId: plainQuestion.id, text: "Plain answer" },
+            ],
+          },
+        ],
+      ]),
+    );
+
+    expect(await storedRowsFor(attendee.id)).toEqual([
+      { answer_id: null, string_id: expect.any(Number) },
+    ]);
+  });
+
+  test("rolls back the answer batch when an insert fails", async () => {
+    const {
+      answer: oldAnswer,
+      attendee,
+      choiceQuestion,
+      textQuestion,
+    } = await seedAnswerTargets("Choice", "Text");
+    const newAnswer = await addAnswer(choiceQuestion.id, 1, "New");
+    await saveAttendeeAnswers(
+      new Map([[attendee.id, { answerIds: [oldAnswer.id] }]]),
+    );
+    await execute(sql`CREATE TRIGGER reject_typed_answer
+        BEFORE INSERT ON attendee_answers WHEN NEW.string_id IS NOT NULL
+        BEGIN SELECT RAISE(ABORT, 'reject typed answer'); END`);
+    await expectRejects(
+      saveAttendeeAnswers(
+        new Map([
+          [
+            attendee.id,
+            {
+              answerIds: [newAnswer.id],
+              textAnswers: [{ questionId: textQuestion.id, text: "Rejected" }],
+            },
+          ],
+        ]),
+      ),
+      /reject typed answer/,
+    );
+    expect(await storedRowsFor(attendee.id)).toEqual([
+      { answer_id: oldAnswer.id, string_id: null },
+    ]);
+    await expectQueryRows(
+      sql`SELECT id, times_selected FROM answers WHERE id IN (${oldAnswer.id}, ${newAnswer.id}) ORDER BY id`,
+      [
+        { id: oldAnswer.id, times_selected: 1 },
+        { id: newAnswer.id, times_selected: 0 },
+      ],
+    );
+  });
+
+  test("clears stored answers in one database call", async () => {
+    const { answer, attendee } = await seedAnswerTargets("Choice", "Text");
+    await saveAttendeeAnswers(
+      new Map([[attendee.id, { answerIds: [answer.id] }]]),
+    );
+    const calls = await countDatabaseCalls(1, () =>
+      saveAttendeeAnswers(
+        new Map([[attendee.id, { answerIds: [], textAnswers: [] }]]),
+      ),
+    );
+    expect(calls).toBe(1);
+    expect(await storedRowsFor(attendee.id)).toEqual([]);
+  });
+
+  test("does not call the database for no attendees", async () => {
+    expect(
+      await countDatabaseCalls(0, () => saveAttendeeAnswers(new Map())),
+    ).toBe(0);
+  });
+
+  test("saves the array form in one batch call", async () => {
+    const attendee = await createAttendee((await createTestListing()).id);
+    expect(
+      await countDatabaseCalls(1, () =>
+        saveAttendeeAnswers(new Map([[attendee.id, []]])),
+      ),
+    ).toBe(1);
+  });
+});

@@ -103,16 +103,7 @@ const toValidatedSession = async (
 const createStripeCheckoutSession = makeCreateCheckoutSession(
   "stripe",
   (...args) => stripeApi.createCheckoutSession(...args),
-  (session) => {
-    // Stripe ends its own page at the expiry we sent. The create answer
-    // echoes that time back. It is the whole fact the answers prune reads.
-    const linkEndsAt = isoFromUnixSeconds(session?.expires_at);
-    return {
-      id: session?.id,
-      ...(linkEndsAt === undefined ? {} : { linkEndsAt }),
-      url: session?.url,
-    };
-  },
+  "id",
 );
 
 const readStripeCharge = mapProviderReader(

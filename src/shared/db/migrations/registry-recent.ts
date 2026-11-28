@@ -43,6 +43,7 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-09-28_answers_at_booking",
     () => import("./2026-09-28_answers_at_booking.ts"),
   ),
+  // The later drop removes the table if this marker already exists.
   entry(
     "2026-09-29_checkout_pending_answers",
     () => import("./2026-09-29_checkout_pending_answers.ts"),
@@ -163,5 +164,9 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   // Customer reviews: a sealed row per review, with a unique blind index over
   // the review URL.
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
+  entry(
+    "2026-11-28_drop_checkout_pending_answers",
+    () => import("./2026-11-28_drop_checkout_pending_answers.ts"),
+  ),
 ];
 /* jscpd:ignore-end */
