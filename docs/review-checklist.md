@@ -173,3 +173,8 @@ the state or input that exposes the problem, its effect, and the preferred fix.
 48. **Prove that the case under test can occur.** Does any real transition reach
     the state that the test or model claims to cover? Exercise the transition
     and check that an incorrect outcome fails.
+49. **Trust application invariants.** Name the supported operation or failure
+    that can break the invariant. Check cleanup, migrations, and interrupted
+    work. If only an edit outside the application can cause the state, do not
+    add a fallback for it. Let the error surface and repair the data explicitly.
+    If a supported operation breaks the invariant, fix that operation.
