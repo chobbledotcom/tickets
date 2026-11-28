@@ -136,6 +136,24 @@ export const deleteAllStaleReservations = async (): Promise<number> => {
   return result.rowsAffected;
 };
 
+const paymentSessionRead = (sessionId: string) =>
+  from(tables.processed_payments)
+    .where({ paymentSessionId: sessionId })
+    .pick(
+      "paymentSessionId",
+      "attendeeId",
+      "processedAt",
+      "ticketTokens",
+      "failureData",
+      "paymentReference",
+    );
+
+/** A receipt can read the payment row but cannot reserve it. */
+export const readSessionPaymentOrNull = (
+  sessionId: string,
+): Promise<ProcessedPayment | null> =>
+  queryOnePrimary<ProcessedPayment>(paymentSessionRead(sessionId));
+
 /**
  * Reserve a payment session for processing (first phase of two-phase lock).
  * Missing and stale unresolved rows are claimed atomically. Existing fresh,
@@ -174,16 +192,7 @@ export const reserveSession = async (
         },
       },
     ).returning("paymentSessionId"),
-    from(tables.processed_payments)
-      .where({ paymentSessionId: sessionId })
-      .pick(
-        "paymentSessionId",
-        "attendeeId",
-        "processedAt",
-        "ticketTokens",
-        "failureData",
-        "paymentReference",
-      ),
+    paymentSessionRead(sessionId),
   ]);
   if (resultRows(claimResult!)[0] !== undefined) return { reserved: true };
   const existing = resultRows<ProcessedPayment>(lookupResult!)[0];

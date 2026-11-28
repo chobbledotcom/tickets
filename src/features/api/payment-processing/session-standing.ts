@@ -50,11 +50,18 @@ export const standingOf = ({
   return claimed ? { kind: "reserved" } : { kind: "open" };
 };
 
-/** Whether a receipt stands for the order of a session in this standing. A
- * receipt holds no buyer, so it can only serve a replay of a settled session.
- * A session that nothing settled lost its order. */
+const RECEIPT_REPLAYS = {
+  booked: true,
+  handled: true,
+  open: false,
+  recorded: false,
+  reserved: false,
+} satisfies Record<SessionStanding["kind"], boolean>;
+
+/** Only a stored outcome needs the receipt details. A ledger-only replay
+ * gives the same answer whether or not the receipt is still present. */
 export const receiptServes = (standing: SessionStanding): boolean =>
-  standing.kind !== "open";
+  RECEIPT_REPLAYS[standing.kind];
 
 /** Read where a session stands, from its payment row and its ledger groups.
  * The ledger outlives the payment row, so a late replay still reads as

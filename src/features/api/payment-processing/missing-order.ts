@@ -105,17 +105,14 @@ const MISSING_ORDER_ANSWERS: AnswerTable = {
     },
   },
   recorded: {
-    callback: settledCallback(
-      "Session already recorded in the ledger, and its sealed order was pruned",
-    ),
+    callback: settledCallback("Session already recorded in the ledger"),
     returnPage: () =>
       paymentErrorResponse(t("payment.error.already_handled"), 200),
   },
   reserved: {
     callback: {
       outcome: {
-        detail:
-          "Another delivery holds the session, and its sealed order was pruned",
+        detail: "Another delivery holds the session",
         error: "Payment is being processed. Please wait a moment and refresh.",
         kind: "held",
         listingId: undefined,

@@ -23,6 +23,7 @@ import {
 } from "#test/blackbox/card-shop.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
   CLAIM_MIRROR,
   putRowState,
@@ -200,6 +201,33 @@ describeWithEnv(
       expect(await rosterOf(opened)).toEqual([]);
     });
 
+    test("a receipt still answers after the owner deletes its attendee", async () => {
+      const { checkout, opened } = await checkedOut();
+      expect((await deliverPayment(opened, checkout)).status).toBe(200);
+      const [attendee] = await getAttendeesRaw(opened.listing.id);
+      const deletePath = `/admin/attendees/${attendee!.id}/delete`;
+      const deleted = await opened.owner.submit(deletePath, {
+        confirmIdentifier: "Sealed Buyer",
+        releaseBookings: "on",
+      });
+      expect(deleted.status).toBe(302);
+      expect(await rosterOf(opened)).toEqual([]);
+
+      await expectReturnAnswer(opened, checkout, {
+        message: t("payment.error.already_handled"),
+        seen: NOT_REPORTED,
+        status: 200,
+      });
+      const replay = await deliverPayment(opened, checkout);
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toEqual({
+        error: "This payment has already been processed.",
+        processed: false,
+        received: true,
+      });
+      await expectNothingBookedOrRefunded(opened);
+    });
+
     test("the return page alone reports a paid session that is not settled", async () => {
       const { checkout, opened } = await checkedOut();
       await loseOrders();
@@ -292,10 +320,7 @@ describeWithEnv(
         expect(page.html).toContain(t("payment.error.already_handled"));
         expect(replay.status).toBe(200);
         expect(
-          await logged(
-            opened,
-            "Session already recorded in the ledger, and its sealed order was pruned",
-          ),
+          await logged(opened, "Session already recorded in the ledger"),
         ).toBe(1);
         expect(
           await shown(opened, reportOf(checkout, "bundle_missing")),

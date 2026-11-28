@@ -15,6 +15,7 @@ import {
   finalizeSessionIfUnresolved,
   markSessionFailed,
   type ProcessedPayment,
+  readSessionPaymentOrNull,
   releaseReservation,
   reserveSession,
   rowHolding,
@@ -353,31 +354,38 @@ const processReservedSession: SessionProcessor = async (sessionId, data) => {
   return processNewBookingSession(sessionId, data, signedListingId);
 };
 
-export const processPaymentSession: SessionProcessor = async (
-  sessionId,
-  data,
-) => {
-  // Phase 1: Reserve the session (claim the lock)
-  const reservation = await reserveSession(sessionId);
-  // A receipt has no buyer and serves only a replay. If it wins a fresh
-  // reservation, the payment row went after the read, so no booking can
-  // follow. The next delivery reads the session again and answers it.
-  if (reservation.reserved && data.receipt) {
-    await releaseReservation(sessionId);
+/** If the payment row is removed after classification, retry the read.
+ * Do not create a reservation for an order that cannot book. */
+const replayReceipt: SessionProcessor = async (sessionId, data) => {
+  const existing = await readSessionPaymentOrNull(sessionId);
+  if (existing === null) {
     return {
       error: t("payment.error.verification_failed"),
       status: 503,
       success: false,
     };
   }
-  const result = reservation.reserved
-    ? await processFreshSession(sessionId, data)
-    : await handleReservationConflict(data, reservation.existing);
+  return handleReservationConflict(data, existing);
+};
+
+const processOrder: SessionProcessor = async (sessionId, data) => {
+  const reservation = await reserveSession(sessionId);
+  return reservation.reserved
+    ? processFreshSession(sessionId, data)
+    : handleReservationConflict(data, reservation.existing);
+};
+
+export const processPaymentSession: SessionProcessor = async (
+  sessionId,
+  data,
+) => {
+  const process = data.receipt ? replayReceipt : processOrder;
+  const result = await process(sessionId, data);
   // One rule decides on both paths whether the session is settled. A replay
   // of a settled session writes the receipt too, so a receipt write that the
   // first delivery lost is repaired by the next one.
   if (settlesSession(result)) {
-    await keepOrderReceipt(data);
+    if (!data.receipt) await keepOrderReceipt(data);
     // A final outcome with no booking leaves no create batch to take the
     // staged answers back, so they go here. A retryable one keeps them.
     if (!result.success) await dropCheckoutAnswers(sessionId);
@@ -394,7 +402,8 @@ export const isHeldResult = (result: PaymentResult): boolean =>
  * outcome. A refund that did not go through stays retryable, and a held
  * answer belongs to another delivery. */
 const settlesSession = (result: PaymentResult): boolean =>
-  result.success || (result.refunded !== false && !isHeldResult(result));
+  result.success ||
+  (result.status !== 503 && result.refunded !== false && !isHeldResult(result));
 
 /** Process a session this delivery has just reserved, and record or release
  * its reservation by the outcome. */
