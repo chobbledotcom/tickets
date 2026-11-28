@@ -277,10 +277,6 @@ export type Image = DecodedRowOf<"images">;
 /** A logistics agent (typically a van) used for drop-off and collection. */
 export type LogisticsAgent = DecodedRowOf<"logistics_agents">;
 
-/** A link between an agent user and a logistics agent (van/crew) they drive.
- * Many-to-many: a user may cover several agents and an agent several users. */
-export type UserLogisticsAgent = DecodedRowOf<"user_logistics_agents">;
-
 export interface Attendee extends ContactInfo {
   attachment_downloads: number;
   /** Admitted tickets, 0..quantity. A quantity 0 ghost line stores 0. */
@@ -334,11 +330,6 @@ export type PiiBlob = {
   la?: string | undefined; // latitude (absent = not pinned; set by admins, never at booking)
   lo?: string | undefined; // longitude (absent = not pinned; set by admins, never at booking)
 };
-
-export interface Settings {
-  key: string;
-  value: string;
-}
 
 export type Session = Omit<
   DecodedRowOf<"sessions">,
@@ -590,8 +581,8 @@ export type ListingWithCount = Listing & {
  */
 export type AdminListing = Omit<ListingWithCount, "slugIndex">;
 
-/** One listing shown in an attendee row's Listings cell */
-export type AttendeeRowListing = {
+/** A record that an operator knows by its name. */
+export type NamedRecord = {
   id: number;
   name: string;
 };
@@ -630,5 +621,5 @@ export type DisplayAttendee = Pick<
 export type AttendeeTableRow = {
   attendee: DisplayAttendee;
   booking?: PairBooking;
-  listings: AttendeeRowListing[];
+  listings: NamedRecord[];
 };
