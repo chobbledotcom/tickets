@@ -61,12 +61,6 @@
       "fields": ["reason"]
     }
   ],
-  "src/features/admin/refunds/ledger-findings.ts": [
-    {
-      "path": [{ "name": "AppliedRefundLedgerFindings" }],
-      "fields": ["needsReview"]
-    }
-  ],
   "src/features/admin/refunds/provider.ts": [
     {
       "path": [{ "name": "RefundBatchResult" }],
@@ -135,12 +129,6 @@
       "fields": ["settingsNagItems"]
     }
   ],
-  "src/features/entity.ts": [
-    {
-      "path": [{ "name": "AttendeeListingRouteParams" }],
-      "fields": ["attendeeId", "listingId"]
-    }
-  ],
   "src/features/public/types.ts": [
     {
       "path": [{ "name": "TicketCtx" }],
@@ -169,10 +157,6 @@
     {
       "path": [{ "name": "AdminApiHoliday" }],
       "fields": ["id"]
-    },
-    {
-      "path": [{ "name": "AdminApiOptionBody" }],
-      "fields": ["text"]
     }
   ],
   "src/shared/admin-surface/definitions.ts": [
@@ -378,10 +362,6 @@
     }
   ],
   "src/shared/db/listing-parents.ts": [
-    {
-      "path": [{ "name": "HydratedListingLinks" }],
-      "fields": ["idsByKey"]
-    },
     {
       "path": [{ "name": "ParentAndChildLinkMaps" }],
       "fields": ["childIdsByParent"]
@@ -633,25 +613,9 @@
     {
       "path": [{ "name": "HeldPaymentRow" }],
       "fields": ["attendeeId"]
-    },
-    {
-      "path": [{ "name": "HeldRefundCommand" }],
-      "fields": ["commandId", "held", "heldSince"]
-    },
-    {
-      "path": [{ "name": "IndexedRefundClaimDecision" }],
-      "fields": ["indexes", "kind"]
-    },
-    {
-      "path": [{ "name": "RefundClaimChanged" }],
-      "fields": ["kind"]
     }
   ],
   "src/shared/payment/refund-attempt.ts": [
-    {
-      "path": [{ "name": "RefundActionResult" }],
-      "fields": ["admission"]
-    },
     {
       "path": [{ "name": "RefundAttemptResult" }],
       "fields": ["proof"]
@@ -963,10 +927,6 @@
     {
       "path": [{ "name": "PiiBlob" }],
       "fields": ["v"]
-    },
-    {
-      "path": [{ "name": "Settings" }],
-      "fields": ["key", "value"]
     }
   ],
   "src/shared/update.ts": [
