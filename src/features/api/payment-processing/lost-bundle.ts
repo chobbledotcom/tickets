@@ -16,12 +16,11 @@ import { withTransaction } from "#db/client.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
 import { t } from "#i18n";
+import { requireSealedListingId } from "#routes/api/payment-processing/metadata.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
 
 /** Why the order cannot be opened, in the words an admin reads. */
 const REASON_TEXT = {
@@ -55,10 +54,7 @@ export const reportLostBundle = async (
   session: ValidatedPaymentSession,
   reason: LostBundleReason,
 ): Promise<void> => {
-  const listingId = requireValue(
-    parsePositiveInt(session.metadata.listing),
-    `Signed session ${session.id} names no listing`,
-  );
+  const listingId = requireSealedListingId(session);
   logError({
     code: ErrorCode.PAYMENT_SESSION,
     detail: `Paid checkout has no usable sealed order: ${reason} (session=${session.id}, provider=${session.provider}, payment=${session.paymentReference}, amount=${session.amountTotal} ${session.currency}${subscriptionDetail(session)})`,
