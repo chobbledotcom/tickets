@@ -142,11 +142,10 @@ const pruneStatements = (): PruneStatement[] => [
          )
        )`,
   ),
-  // A sealed order is needed while its checkout can be paid, and while the
-  // provider can still retry the payment callback. A Square order also waits
-  // for the link's own lifetime and the webhook retries after it. The handle
-  // row does not show that payment is over. The expiry task also takes it for
-  // a paid order, before the delivery books anything.
+  // Use the provider limits, not the current checkout window. A Square order
+  // also waits for the link's own lifetime and the webhook retries after it.
+  // Square can report payment and drop its handle before the callback arrives,
+  // so the handle row does not show that payment is over.
   boundedDelete(
     "checkout_bundles",
     sql`created_at < ${isoBefore(CHECKOUT_BUNDLE_RETENTION_MS)}

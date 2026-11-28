@@ -27,9 +27,9 @@ const onlyRow = () =>
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The 60 minutes in which the checkout can be paid, then the 3 days in which
- * the provider can retry. */
-const CHECKOUT_AND_RETRY_MS = 60 * 60 * 1000 + 3 * DAY_MS;
+/** The longest Stripe checkout of 1 day, then the 3 days in which the provider
+ * can retry. */
+const CHECKOUT_AND_RETRY_MS = 4 * DAY_MS;
 
 describeWithEnv("checkout bundles", { db: true }, () => {
   test("keeps a bundle for its checkout and retry windows, however short the payment rows are kept", () => {
