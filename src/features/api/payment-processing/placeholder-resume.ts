@@ -43,11 +43,7 @@ import {
   providerRefundReturned,
   requestSessionRefund,
 } from "#routes/api/payment-processing/refunds.ts";
-import type {
-  PaymentFailureResult,
-  PaymentResult,
-  ValidatedSession,
-} from "#routes/api/webhook-types.ts";
+import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { recordPlaceholderRefund } from "#shared/refund-ledger/placeholder.ts";
@@ -279,12 +275,12 @@ export const requireRefundClaim = (
  * outcome exactly as it is. Unmarked outcomes cost no extra reads.
  */
 export const resumePlaceholderSession = async (
-  data: ValidatedSession,
+  session: ValidatedPaymentSession,
+  listingId: () => number,
   stored: StoredPaymentFailure,
-): Promise<PaymentResult | null> => {
+): Promise<PaymentFailureResult | null> => {
   const marker = stored.completion;
   if (marker === undefined) return null;
-  const { session } = data;
   const spec = placeholderRefund(marker.code)(
     `Resumed after a crashed delivery of session ${session.id}`,
   );
@@ -296,7 +292,7 @@ export const resumePlaceholderSession = async (
   if (search.target !== null) {
     return await finishPlaceholderRefund(session, {
       ...search.target,
-      listingId: data.intent.items[0]!.e,
+      listingId: listingId(),
       referenceIndexes: [
         await paymentReferenceIndex(paidPaymentReferenceOf(session)),
       ],

@@ -19,11 +19,22 @@ import type {
   SessionMetadata,
   ValidatedPaymentSession,
 } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   extractSessionMetadata,
   hasRequiredSessionMetadata,
 } from "#shared/session-metadata.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
+
+/** The listing id from the verified sealed checkout metadata. */
+export const requireSealedListingId = (
+  session: ValidatedPaymentSession,
+): number =>
+  requireValue(
+    parsePositiveInt(session.metadata.listing),
+    `Signed session ${session.id} names no listing`,
+  );
 
 /**
  * The ledger occurredAt for a payment: the provider's checkout time — the

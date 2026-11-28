@@ -8,7 +8,19 @@ import {
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
 import { runDatabasePruning } from "#db/prune.ts";
+import {
+  checkoutListingId,
+  deliver,
+  deliverSubscriptionCheckoutWebhook,
+  expectActions,
+  observedSubscription,
+  sealedCheckoutMetadata,
+  startedCheckout,
+  stubSubscriptionCheckoutWebhook,
+  withCheckoutActions,
+} from "#test/integration/server/webhooks/subscription-refund-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { setupStripe } from "#test-utils/settings.ts";
 
 const ORDER = { email: "pat@example.com", items: '[{"e":1,"p":500,"q":1}]' };
 
@@ -31,5 +43,43 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     await runDatabasePruning();
 
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
+  });
+
+  test("resumes a subscription refund after scheduled cleanup takes the order", async () => {
+    await setupStripe();
+    const listingId = await checkoutListingId({ maxAttendees: 1 });
+    using clock = new FakeTime();
+    const started = startedCheckout(listingId);
+    const metadata = await sealedCheckoutMetadata(listingId);
+    started.session.metadata = metadata;
+    started.session.created = Math.floor(clock.now / 1000);
+    using _verify = await stubSubscriptionCheckoutWebhook(started);
+
+    let canEnd = false;
+    await withCheckoutActions(
+      started,
+      (id) =>
+        Promise.resolve(
+          observedSubscription(id, canEnd ? "canceled" : "trialing"),
+        ),
+      async ({ cancel, refund }) => {
+        clock.now += 2 * DAY_MS;
+        expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(503);
+        clock.now += 2 * DAY_MS + 1;
+        await runDatabasePruning();
+        expect(await openCheckoutBundle(metadata.bundle!)).toEqual({
+          status: "missing",
+        });
+
+        expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(503);
+        expectActions(cancel, refund, 2, 0);
+        canEnd = true;
+        expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(200);
+        const page = await deliver();
+        expect(page.status).toBe(200);
+        expect(await page.text()).toContain("refunded");
+        expectActions(cancel, refund, 3, 1);
+      },
+    );
   });
 });
