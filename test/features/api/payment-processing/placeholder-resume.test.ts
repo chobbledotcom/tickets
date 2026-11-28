@@ -377,7 +377,13 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     expect(stored.refunded).toBe(true);
     // Nothing is left to finish: the resume must answer null so the caller
     // replays the stored outcome, not rebuild it beside the completed charge.
-    expect(await resumePlaceholderSession(placeholder.data, stored)).toBeNull();
+    expect(
+      await resumePlaceholderSession(
+        placeholder.data.session,
+        () => placeholder.listing.id,
+        stored,
+      ),
+    ).toBeNull();
   });
 
   test("a redelivery finishes the refund when the crash left the claim over no charge", async () => {

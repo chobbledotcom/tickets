@@ -91,7 +91,11 @@ const handleReservationConflict = async (
     // A completion marker says the placeholder can still owe money records:
     // finish them before answering, so a crashed first delivery cannot park
     // the books. Unmarked failures replay with no extra reads.
-    const resumed = await resumePlaceholderSession(data, holding.failure);
+    const resumed = await resumePlaceholderSession(
+      data.session,
+      () => data.intent.items[0]!.e,
+      holding.failure,
+    );
     if (resumed) return resumed;
     return { ...sessionAnswerOf(holding.failure), success: false };
   }

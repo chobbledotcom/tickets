@@ -9,14 +9,19 @@ import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { isSessionRejection } from "#payment/validated-session.ts";
 import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
-import { readSessionOrder } from "#routes/api/payment-processing/metadata.ts";
+import {
+  readSessionOrder,
+  requireSealedListingId,
+} from "#routes/api/payment-processing/metadata.ts";
 import {
   type MissingOrder,
   missingOrderReturnPage,
 } from "#routes/api/payment-processing/missing-order.ts";
+import { resumePlaceholderSession } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { answerRejectedSession } from "#routes/api/payment-processing/rejected-target.ts";
 import {
   receiptServes,
+  type SessionStanding,
   sessionStanding,
 } from "#routes/api/payment-processing/session-standing.ts";
 import { staffPaymentDiagnostics } from "#routes/api/payment-processing/staff-diagnostics.ts";
@@ -168,6 +173,20 @@ export const classifySession = async (
     : { agreed: evaluation.total, verdict: "mismatch" };
 };
 
+/** A saved placeholder can still hold refund work after order cleanup. */
+const missingOrderStanding = async (
+  session: ValidatedPaymentSession,
+  standing: SessionStanding,
+): Promise<SessionStanding> => {
+  if (standing.kind !== "handled") return standing;
+  const resumed = await resumePlaceholderSession(
+    session,
+    () => requireSealedListingId(session),
+    standing.failure,
+  );
+  return resumed === null ? standing : { ...standing, failure: resumed };
+};
+
 /** Classify both ownership and the booking carried by a paid session. */
 export const classifySessionIntent = async (
   session: ValidatedPaymentSession,
@@ -202,7 +221,10 @@ export const classifySessionIntent = async (
     missing: {
       reason: order.status === "read" ? "bundle_missing" : order.status,
       session,
-      standing: requireValue(standing, "A missing order has a standing"),
+      standing: await missingOrderStanding(
+        session,
+        requireValue(standing, "A missing order has a standing"),
+      ),
     },
   };
 };

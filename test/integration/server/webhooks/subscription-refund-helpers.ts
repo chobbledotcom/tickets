@@ -22,10 +22,11 @@ import {
   singleItem,
   type TestListingOverrides,
 } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
+import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
 import { withProof } from "#test-utils/sealed-checkout.ts";
-import { setupStripe } from "#test-utils/settings.ts";
+import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {
+  stripeCheckoutSession,
   stripeSubscription,
   subscriptionItems,
 } from "#test-utils/stripe/fixtures.ts";
@@ -37,6 +38,24 @@ import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 
 export const SESSION_ID = "cs_failed_subscription";
 export const SUBSCRIPTION_ID = "sub_failed_subscription";
+
+export const stubSubscriptionCheckoutWebhook = (started: StartedSubscription) =>
+  stubWebhookVerify({
+    data: {
+      object: stripeCheckoutSession({
+        ...started.session,
+        invoice: "in_first",
+        mode: "subscription",
+        payment_intent: null,
+        subscription: started.subscription.id,
+      }),
+    },
+    id: "evt_failed_subscription",
+    type: "checkout.session.completed",
+  });
+
+export const deliverSubscriptionCheckoutWebhook = () =>
+  handleRequest(mockWebhookRequest({}, { "stripe-signature": "sig_valid" }));
 
 export const EXPECTED_PLACEHOLDER = {
   quantity: 0,

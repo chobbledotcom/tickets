@@ -3,22 +3,20 @@ import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { parseSessionFailure } from "#db/processed-payments.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
-import { handleRequest } from "#routes";
 import { requireValue } from "#shared/required-value.ts";
 import type { StripeSubscription } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pastCloseTime } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
-import { mockWebhookRequest } from "#test-utils/mocks.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
-import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
-import { stripeCheckoutSession } from "#test-utils/stripe/fixtures.ts";
+import { setupStripe } from "#test-utils/settings.ts";
 import { withSubscriptionStarted } from "#test-utils/stripe/subscription-checkout.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 import {
   checkoutListingId,
   deliver,
+  deliverSubscriptionCheckoutWebhook,
   EXPECTED_PLACEHOLDER,
   expectActions,
   expectHeldPlan,
@@ -30,6 +28,7 @@ import {
   SESSION_ID,
   SUBSCRIPTION_ID,
   startedCheckout,
+  stubSubscriptionCheckoutWebhook,
   withCheckoutActions,
   withUntouchedSubscription,
 } from "./subscription-refund-helpers.ts";
@@ -83,26 +82,11 @@ describeWithEnv("subscription checkout refunds", { db: true }, () => {
       const started = startedCheckout(listingId);
       using _verify =
         firstAnswer === "unavailable"
-          ? await stubWebhookVerify({
-              data: {
-                object: stripeCheckoutSession({
-                  ...started.session,
-                  invoice: "in_first",
-                  mode: "subscription",
-                  payment_intent: null,
-                  subscription: SUBSCRIPTION_ID,
-                }),
-              },
-              id: "evt_failed_subscription",
-              type: "checkout.session.completed",
-            })
+          ? await stubSubscriptionCheckoutWebhook(started)
           : null;
       const request =
         firstAnswer === "unavailable"
-          ? () =>
-              handleRequest(
-                mockWebhookRequest({}, { "stripe-signature": "sig_valid" }),
-              )
+          ? deliverSubscriptionCheckoutWebhook
           : deliver;
       let canEnd = false;
       await withCheckoutActions(
