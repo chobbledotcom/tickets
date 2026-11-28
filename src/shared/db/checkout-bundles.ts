@@ -5,8 +5,8 @@
  *
  * The row rests under the HMAC of the token, and a fresh data key is wrapped
  * with the token itself. A database dump, even with `DB_ENCRYPTION_KEY`, holds
- * no token, so it opens no row. The payments clock prunes rows, which keeps
- * each one past every provider retry and replay.
+ * no token, so it opens no row. Cleanup allows for the provider checkout
+ * and retry windows.
  */
 
 import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
@@ -22,8 +22,14 @@ import { execute, queryOne } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import { nowIso } from "#shared/now.ts";
+import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
+import { DAY_MS, nowIso } from "#shared/now.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
+
+/** The Stripe expiry starts before the bundle is stored. Keep the bundle
+ * past the longest possible expiry and the retry window. */
+export const CHECKOUT_BUNDLE_RETENTION_MS =
+  (1 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
 
 /** What opening a token found. A row that is gone and a row that will not open
  * are told apart, because an admin reads them differently. */
