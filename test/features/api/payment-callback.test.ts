@@ -167,6 +167,21 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   }
 
+  test("asks the provider to try again when the stored outcome says the order was unreadable", async () => {
+    // A receipt whose payment row went after classification stores a 503.
+    // Nothing is decided, so the answer is the unreadable one, not a refusal.
+    const { reference } = await stageSignedSumupCheckout("co_503");
+    await reserveSession(reference);
+    await markSessionFailed(reference, {
+      error: "Payment verification failed.",
+      status: 503,
+    });
+
+    expect(await settleStaged("co_503", reference)).toEqual({
+      kind: "unreadable",
+    });
+  });
+
   test("answers a rejected charge whose refund went through as settled", async () => {
     const { result } = await withSucceedingRefundFor(500)(() =>
       settlePaymentCallback(ourRejection("pi_callback_settled"), "Webhook"),
