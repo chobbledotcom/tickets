@@ -203,12 +203,15 @@ export const classifySessionIntent = async (
     return { kind: "unreadable" };
   }
   // Each surface answers a missing order from where the session stands. A
-  // receipt stands for an order that settled. It serves a replay, and it
-  // books nobody: a session that nothing settled lost its order.
+  // receipt proves that the session settled. It serves a replay, and it
+  // books nobody.
   const standing =
     order.status === "read" && !order.receipt
       ? null
-      : await sessionStanding(session.id);
+      : await sessionStanding(
+          session.id,
+          order.status === "read" && order.receipt,
+        );
   if (
     order.status === "read" &&
     (standing === null || receiptServes(standing))

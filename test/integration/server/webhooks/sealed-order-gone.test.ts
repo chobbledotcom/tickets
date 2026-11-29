@@ -57,6 +57,11 @@ const reportOf = (checkout: FakeCheckout, why: LostReason) => {
 
 const NOT_REPORTED = { activity: 0, error: 0, note: 0 };
 
+/** The log line of a replay that only the ledger or a receipt shows as
+ * settled. */
+const SETTLED_ELSEWHERE =
+  "Session already settled, as its ledger legs or its receipt show";
+
 /** Refund work that an owner's refund can leave on a booked payment row: the
  * stored record, and the plain word that mirrors it. */
 const BOOKED_ROWS: [string, PaymentRowState | null, string][] = [
@@ -204,7 +209,7 @@ describeWithEnv(
       await expectNothingBookedOrRefunded(opened);
     });
 
-    test("a receipt whose payment row was pruned books nobody, even after the listing reopens", async () => {
+    test("a receipt whose payment row was pruned answers as settled, books nobody, and raises no lost order", async () => {
       const opened = await open();
       const checkout = await checkOut(opened);
       const turnListing = (route: "deactivate" | "reactivate") =>
@@ -214,13 +219,22 @@ describeWithEnv(
         );
       await turnListing("deactivate");
       await deliverPayment(opened, checkout);
+      const refunds = [...opened.fake.refunds];
       await runWrite(sql`DELETE FROM processed_payments`);
       await turnListing("reactivate");
 
       const replay = await deliverPayment(opened, checkout);
+      const page = await returnPage(checkout);
 
-      expect(replay.status).toBe(503);
+      expect(replay.status).toBe(200);
+      expect(page.status).toBe(200);
+      expect(page.html).toContain(t("payment.error.already_handled"));
       expect(await rosterOf(opened)).toEqual([]);
+      expect(opened.fake.refunds).toEqual(refunds);
+      expect(await logged(opened, SETTLED_ELSEWHERE)).toBe(1);
+      expect(await shown(opened, reportOf(checkout, "order_missing"))).toEqual(
+        NOT_REPORTED,
+      );
     });
 
     test("a webhook retries when the payment row goes after it finds a receipt", async () => {
@@ -373,9 +387,7 @@ describeWithEnv(
         expect(page.status).toBe(200);
         expect(page.html).toContain(t("payment.error.already_handled"));
         expect(replay.status).toBe(200);
-        expect(
-          await logged(opened, "Session already recorded in the ledger"),
-        ).toBe(1);
+        expect(await logged(opened, SETTLED_ELSEWHERE)).toBe(1);
         expect(
           await shown(opened, reportOf(checkout, "order_missing")),
         ).toEqual(NOT_REPORTED);

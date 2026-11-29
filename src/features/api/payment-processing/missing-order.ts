@@ -106,7 +106,9 @@ const MISSING_ORDER_ANSWERS: AnswerTable = {
     },
   },
   recorded: {
-    callback: settledCallback("Session already recorded in the ledger"),
+    callback: settledCallback(
+      "Session already settled, as its ledger legs or its receipt show",
+    ),
     returnPage: () =>
       paymentErrorResponse(t("payment.error.already_handled"), 200),
   },
