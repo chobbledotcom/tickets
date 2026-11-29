@@ -18,7 +18,7 @@ import {
 import {
   heldFieldName,
   lineAnswerLengthError,
-  lineSlotOfRow,
+  storedLineSlotOf,
   ticketOfFieldOrNull,
 } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
@@ -41,13 +41,6 @@ export type EditLineAnswerField = {
   slot: AnswerSlot;
   text: string;
 };
-
-const storedSlotOf = (row: ListingAttendeeRow): AnswerSlot => ({
-  ...lineSlotOfRow(row),
-  bookingPackageGroupId: row.package_group_id,
-  quantity: row.quantity,
-  startAt: row.start_at,
-});
 
 const rowKey = (slot: LineSlot & AnswerRowIdentity) =>
   bookingSlotKey(
@@ -72,7 +65,9 @@ export const loadEditLineAnswerFields = async (
   rows: ListingAttendeeRow[],
   submitted?: FormParams,
 ): Promise<EditLineAnswerField[]> => {
-  const slots = rows.filter(({ quantity }) => quantity > 0).map(storedSlotOf);
+  const slots = rows
+    .filter(({ quantity }) => quantity > 0)
+    .map(storedLineSlotOf);
   if (slots.length === 0) return [];
   const { questionListingMap, questions } =
     await questionsForAnswerSlots(slots);
@@ -158,7 +153,10 @@ export const parseEditLineAnswers = async (
     booked.map((line) => {
       const target = answerSlotOf(line);
       const before = line.exists ? existingByKey.get(line.key) : undefined;
-      return { field: rowKey(before ? storedSlotOf(before) : target), target };
+      return {
+        field: rowKey(before ? storedLineSlotOf(before) : target),
+        target,
+      };
     }),
     ({ field }) => field,
   );
