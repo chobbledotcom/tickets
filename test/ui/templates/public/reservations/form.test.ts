@@ -31,7 +31,7 @@ const renderForm = (
   String(
     TicketPageForm({
       addOns: undefined,
-      answerLines: [],
+      answerLines: () => [],
       dates: undefined,
       dayCounts: [],
       durationDays: 1,

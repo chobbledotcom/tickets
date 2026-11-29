@@ -18,25 +18,22 @@ import {
 import {
   heldFieldName,
   lineAnswerLengthError,
-  lineLabel,
   storedLineSlotOf,
-  ticketAnswerName,
   ticketOfFieldOrNull,
   unitsAsked,
 } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
 import { t } from "#i18n";
-import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { questionTextFlat } from "#templates/admin/questions.tsx";
 import {
   type AnswerSlot,
   answerSlotOf,
   asksOnSlot,
+  datedTicketAnswerName,
   loadAnswerLineNames,
   questionsForAnswerSlots,
   slotAsksUnit,
@@ -112,20 +109,6 @@ type AnswerFields = {
   slotsByField: ReadonlyMap<string, { target: AnswerSlot }[]>;
 };
 
-const droppedTicketName = async (
-  question: QuestionWithAnswers,
-  slot: AnswerSlot,
-  unit: number,
-): Promise<string> => {
-  const label = lineLabel(slot, await loadAnswerLineNames([slot]));
-  const date = formatDateRangeLabel(slot.startAt, null);
-  return ticketAnswerName(
-    { ...question, text: questionTextFlat(question.text) },
-    date === "" ? label : `${label}, ${date}`,
-    unit,
-  );
-};
-
 /** Validate changed text against the question and the row after the edit. */
 const resolveEditedAnswer = async (
   { questionId, text, ticket }: EditedAnswerField,
@@ -150,7 +133,11 @@ const resolveEditedAnswer = async (
     );
   }
   if (!slotAsksUnit(slot, question, ticket.unit)) {
-    const name = await droppedTicketName(question, slot, ticket.unit);
+    const name = datedTicketAnswerName(
+      question,
+      { slot, startAt: slot.startAt, unit: ticket.unit },
+      await loadAnswerLineNames([slot]),
+    );
     return errorResult(t("attendee_form.dropped_ticket_answer", { name }));
   }
   const lengthError = lineAnswerLengthError(text, label);

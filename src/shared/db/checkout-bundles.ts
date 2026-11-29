@@ -10,14 +10,11 @@
  * retry windows.
  */
 
-import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
+import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import {
-  generateDataKey,
-  unwrapKeyWithToken,
-  wrapKeyWithToken,
-} from "#crypto/keys.ts";
+import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
+import { sealUnderToken } from "#crypto/token-seal.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
@@ -37,13 +34,12 @@ export type BundleRead =
 /** A record sealed under a fresh data key that the token wraps, with the
  * index the row rests under. */
 const sealUnder = async (token: string, record: Record<string, string>) => {
-  const dataKey = await generateDataKey();
-  const [tokenIndex, wrappedKey, sealed] = await Promise.all([
-    hmacHash(token),
-    wrapKeyWithToken(dataKey, token),
-    encryptWithKey(stringRecordJson.write(record, "checkout bundle"), dataKey),
-  ]);
-  return { sealed, tokenIndex, wrappedKey };
+  const { index, sealed, wrappedKey } = await sealUnderToken(
+    token,
+    record,
+    "checkout bundle",
+  );
+  return { sealed, tokenIndex: index, wrappedKey };
 };
 
 /** Seal an order and give back the token that opens it. The token is the only
