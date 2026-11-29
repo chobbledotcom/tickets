@@ -245,4 +245,23 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
       expect(page).not.toContain("has warnings");
     });
   }
+
+  test("the listing warning summary only names attendees shown by the check-in filter", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 2);
+    const roster = `/admin/listing/${shop.discoA.id}/attendees`;
+
+    const checkedOut = textOf(
+      (await shop.owner.get(`${roster}?filter=out`)).html,
+    );
+    const checkedIn = textOf(
+      (await shop.owner.get(`${roster}?filter=in`)).html,
+    );
+
+    expect(checkedOut).toContain(
+      `1 attendee has warnings PTA Parent ${hidden(1)}`,
+    );
+    expect(checkedIn).not.toContain("PTA Parent");
+    expect(checkedIn).not.toContain("has warnings");
+  });
 });

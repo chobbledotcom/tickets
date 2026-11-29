@@ -57,6 +57,10 @@ import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
+  completePaymentAttendees,
+  filterAttendees,
+} from "#templates/admin/listings/attendees.tsx";
+import {
   ListingOverviewPanel,
   overviewStatsFromDbStats,
 } from "#templates/admin/listings/overview.tsx";
@@ -244,6 +248,7 @@ export const loadListingRosterPanel = async (
   const setup = rosterListSetup(listing, dateOptionsFor(listing, attendees));
   const state = readAttendeeListState(setup, ctx.query);
   const filteredByDate = filterByDate(attendees, state.date);
+  const paymentReferences = getAttendeeIdsWithPaymentReference(filteredByDate);
   const [
     questionData,
     childrenLinks,
@@ -267,9 +272,20 @@ export const loadListingRosterPanel = async (
       filteredByDate.map((a) => a.id),
       requireRequestPrivateKey,
     ),
-    getAttendeeIdsWithPaymentReference(filteredByDate),
+    paymentReferences,
     getPairBookings(filteredByDate.map(linePair)),
-    loadAttendeeWarnings(unique(filteredByDate.map((a) => a.id))),
+    paymentReferences.then((ids) => {
+      const completeAttendees = completePaymentAttendees(
+        listing,
+        filteredByDate,
+        ids,
+      );
+      const visibleAttendees = filterAttendees(
+        completeAttendees,
+        state.checkin,
+      );
+      return loadAttendeeWarnings(unique(visibleAttendees.map((a) => a.id)));
+    }),
   ]);
   await addNoteImageUrls(systemNotes);
   return ListingRosterPanel({
