@@ -4,7 +4,6 @@ import { KIND } from "#accounting/kinds.ts";
 import { transfersByEventGroup } from "#accounting/queries.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { bookingRowDelete } from "#db/attendees/booking-rows.ts";
 import {
   attendeesRemoval,
   checkoutStageDeleteStatements,
@@ -13,7 +12,6 @@ import {
 import { withTransaction } from "#db/client.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { moveLineAnswerHistory } from "#db/questions/attendee-answers/at-booking.ts";
 import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import {
   prepareAttendeeAnswerSave,
@@ -22,8 +20,8 @@ import {
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
-import { insertInto, update } from "#db/write.ts";
+import { sql } from "#db/sql.ts";
+import { update } from "#db/write.ts";
 import { fieldById, map, mapNotNullish, mapParallel, reduce } from "#fp";
 import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
@@ -31,6 +29,7 @@ import {
   mergedFreeTexts,
   targetLineAnswersDelete,
 } from "#shared/merge/answer-texts.ts";
+import { mergeBookingWrites } from "#shared/merge/attendee-merge-bookings.ts";
 import type {
   ApplyAttendeeMergeInput,
   AttendeeMergeApplyResult,
@@ -45,7 +44,6 @@ import type {
   BuildAttendeeMergeDiffInput,
   MergeBookingChoice,
 } from "#shared/merge/attendee-merge-types.ts";
-import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";
 import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
 import { nowIso } from "#shared/now.ts";
 
@@ -596,67 +594,6 @@ const applyAnswerDecisions = async (
   return { answersCleared, answersKept, answersTakenFromSource, finalAnswers };
 };
 
-/** Build an INSERT that copies a source booking to the target. `refunded` is
- *  projected from the ledger, whose repoint moves the refund legs. */
-const bookingInsertStatement = (
-  targetId: number,
-  booking: ListingAttendeeRow,
-): SqlStatement =>
-  insertInto(tables.listing_attendees, {
-    ...copiedBookingColumns(booking),
-    attendeeId: targetId,
-    // A quantity-0 line carries no check-in, so a ghost cannot arrive checked in.
-    checkedIn: booking.quantity > 0 ? booking.checked_in : 0,
-  });
-
-/** Apply all booking decisions — returns pending SQL statements and counts */
-const applyBookingDecisions = (
-  targetId: number,
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-): {
-  insertStatements: SqlStatement[];
-  deleteTargetBookingStatements: SqlStatement[];
-  bookingsMoved: number;
-  bookingsSkipped: number;
-  movedBookings: ListingAttendeeRow[];
-  bookingsReplacedTarget: number;
-} => {
-  const insertStatements: SqlStatement[] = [];
-  const deleteTargetBookingStatements: SqlStatement[] = [];
-  const movedBookings: ListingAttendeeRow[] = [];
-  let bookingsMoved = 0;
-  let bookingsSkipped = 0;
-  let bookingsReplacedTarget = 0;
-
-  for (const item of diff.bookingItems) {
-    const choice = decision.bookings[itemBookingKey(item)];
-
-    if (item.conflictClass === "moveable") {
-      bookingsMoved++;
-    } else if (choice === "take_source" && item.targetBooking) {
-      deleteTargetBookingStatements.push(
-        bookingRowDelete(targetId, item.sourceBooking),
-      );
-      bookingsReplacedTarget++;
-    } else {
-      bookingsSkipped++;
-      continue;
-    }
-    movedBookings.push(item.sourceBooking);
-    insertStatements.push(bookingInsertStatement(targetId, item.sourceBooking));
-  }
-
-  return {
-    bookingsMoved,
-    bookingsReplacedTarget,
-    bookingsSkipped,
-    deleteTargetBookingStatements,
-    insertStatements,
-    movedBookings,
-  };
-};
-
 /** One decision-17 reversal: a `writeoff` adjustment moving `account`'s balance
  *  by `delta` (credit-the-account terms). */
 type MoneyReversal = {
@@ -739,13 +676,13 @@ export const applyAttendeeMerge = async (
 
   // --- 3. Apply booking decisions ---
   const {
-    insertStatements,
-    deleteTargetBookingStatements,
+    rowStatements,
     bookingsMoved,
     bookingsSkipped,
     bookingsReplacedTarget,
-    movedBookings,
-  } = applyBookingDecisions(targetId, diff, decision);
+  } = mergeBookingWrites(sourceId, targetId, diff.bookingItems, (item) =>
+    copiesSourceBooking(item, decision),
+  );
 
   // Free-text answers are not part of the merge diff UI. They are read now,
   // before the batch below deletes the source's rows.
@@ -765,25 +702,7 @@ export const applyAttendeeMerge = async (
   // (rather than an interactive transaction that posted each reversal leg with its
   // own read-then-write) keeps the write lock held for one round-trip regardless
   // of how many bookings the merged person has.
-  const rowStatements: SqlStatement[] = [
-    // Delete target bookings that are being replaced
-    ...deleteTargetBookingStatements,
-    // Insert moved/replaced source bookings
-    ...insertStatements,
-    ...(movedBookings.length > 0
-      ? [
-          moveLineAnswerHistory(
-            sourceId,
-            targetId,
-            movedBookings.map((row) => [
-              row.listing_id,
-              row.start_at,
-              row.parent_listing_id,
-              row.package_group_id,
-            ]),
-          ),
-        ]
-      : []),
+  rowStatements.push(
     targetLineAnswersDelete(targetId),
     ...checkoutStageDeleteStatements(sql`${targetId}`),
     // An old source without payment provenance makes the merged history
@@ -811,7 +730,7 @@ export const applyAttendeeMerge = async (
     // account-id mutation — so its financial history follows the merged person
     // rather than stranding on the deleted source (plan §5.17).
     ...repointAttendeeStatements(sourceId, targetId),
-  ];
+  );
   // The reversal legs un-bill each discarded booking and credit / write off its
   // cash; built as INSERT OR IGNORE statements so they ride the same batch as the
   // repoint that just moved those legs onto the target.
