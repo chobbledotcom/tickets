@@ -19,6 +19,7 @@ import {
   type SessionRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
+import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import { type LogCategory, logDebug } from "#shared/logger.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
 import type {
@@ -60,6 +61,23 @@ const refuseRetryably = (why: string, category: LogCategory): "retry" => {
   return "retry";
 };
 
+/**
+ * The name of a SumUp session. The released build named a session by its raw
+ * reference, and keyed its payment row, ledger and refund work by it. A
+ * session that the released build already holds keeps that name, so a later
+ * delivery finds its result and books nothing again. Every other session is
+ * named by the reference index, which cannot open the order. Remove the raw
+ * name with the staged answers table, once no checkout from the released
+ * build can still be delivered.
+ */
+const sumupSessionId = async (
+  reference: string,
+  referenceIndex: string,
+): Promise<string> =>
+  (await sessionStanding(reference)).kind === "open"
+    ? referenceIndex
+    : reference;
+
 /** Use the verified reference to open the order, not to name the session. */
 export const buildSumupSession = async (
   checkout: SumupCheckout,
@@ -71,7 +89,7 @@ export const buildSumupSession = async (
     amountTotal: checkout.amountMinor,
     createdAt: toCanonicalIso(checkout.createdAt),
     currency: checkout.currency,
-    id: sealed.referenceIndex,
+    id: await sumupSessionId(checkout.reference, sealed.referenceIndex),
     metadata: extractSessionMetadata(order.metadata),
     paymentReference: checkout.transactionId,
     paymentStatus: toSumupPaymentStatus(checkout.status),
