@@ -9,12 +9,9 @@
 
 import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import {
-  generateDataKey,
-  unwrapKeyWithToken,
-  wrapKeyWithToken,
-} from "#crypto/keys.ts";
+import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
+import { sealUnderToken } from "#crypto/token-seal.ts";
 import { execute, queryOne } from "#db/client.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -38,19 +35,15 @@ export const storeSumupCheckout = async (
   reference: string,
   metadata: Record<string, string>,
 ): Promise<string> => {
-  const dataKey = await generateDataKey();
-  const [referenceIndex, wrappedKey, ciphertext] = await Promise.all([
-    hmacHash(reference),
-    wrapKeyWithToken(dataKey, reference),
-    encryptWithKey(
-      stringRecordJson.write(metadata, "sumup_checkouts.metadata"),
-      dataKey,
-    ),
-  ]);
+  const {
+    index: referenceIndex,
+    sealed,
+    wrappedKey,
+  } = await sealUnderToken(reference, metadata, "sumup_checkouts.metadata");
   await execute(
     insertInto(tables.sumup_checkouts, {
       createdAt: nowIso(),
-      metadata: ciphertext,
+      metadata: sealed,
       // No checkout id yet, so there is nothing to ask SumUp about and nothing
       // to schedule. Both land together when creation succeeds.
       nextCheckAt: null,

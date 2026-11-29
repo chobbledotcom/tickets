@@ -1,14 +1,17 @@
 import { stub } from "@std/testing/mock";
+import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   linkCheckoutBundleToSession,
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
-import { queryOne } from "#db/client.ts";
+import { execute, queryOne } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
+import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
+import { insertInto } from "#db/write.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import { withModelClock } from "#scripts/verify-models/subscriptions/environment.ts";
 import type { FetchResult } from "#shared/fetch.ts";
@@ -26,7 +29,34 @@ export const answerFields = {
 type SampleAge = { ageState: string; milliseconds: number };
 type AnswerFact = TlaFact<typeof answerFields>;
 
-/** Square reports that a buyer paid. The local callback has not run. */
+const STAGED_TEXT = JSON.stringify({ "7": "Coming by bus" });
+
+/** Stage text the way a checkout from the released build did when it made
+ * its link: beside the session, not in a sealed order. */
+const stageReleasedText = async (
+  session: string,
+  createdAt: string,
+  linkEndsAt: string,
+): Promise<void> => {
+  await execute(
+    insertInto(tables.checkout_pending_answers, {
+      createdAt,
+      linkEndsAt,
+      sealed: await encrypt(STAGED_TEXT),
+      sessionIndex: await hmacHash(session),
+    }),
+  );
+};
+
+/** Whether the released build's staged text for the session is still there. */
+const releasedTextKept = async (index: string): Promise<boolean> =>
+  (await queryOne(
+    sql`SELECT 1 FROM checkout_pending_answers WHERE session_index = ${index}`,
+  )) !== null;
+
+/** Square reports that a buyer paid. The local callback has not run. The
+ * answers are kept only while both the sealed order and the text that a
+ * released checkout staged are kept. */
 export const observePaidAnswerCleanup = (
   reply: FetchResult,
   ages: readonly SampleAge[],
@@ -40,8 +70,10 @@ export const observePaidAnswerCleanup = (
     // Seal before the provider creates the link.
     clock.now += DAY_MS;
     const linkedAt = clock.now;
-    const linkEndsAt = squareLinkEndsAt(new Date(linkedAt).toISOString());
+    const linkedIso = new Date(linkedAt).toISOString();
+    const linkEndsAt = squareLinkEndsAt(linkedIso);
     await stageSquareLinkEnd(session, "sq_model_link", linkEndsAt);
+    await stageReleasedText(session, linkedIso, linkEndsAt);
     await linkCheckoutBundleToSession(token, session);
 
     using _provider = stub(squareApi, "endLink", () => Promise.resolve(reply));
@@ -61,7 +93,8 @@ export const observePaidAnswerCleanup = (
         ageState,
         answersKept:
           bundle.status === "opened" &&
-          bundle.record.checkout_text_answers === answers,
+          bundle.record.checkout_text_answers === answers &&
+          (await releasedTextKept(index)),
         handleGone: handle === null,
       });
     }

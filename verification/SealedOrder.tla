@@ -44,12 +44,14 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* Whether a reservation still claims its session is observed: the real
 \* sessionStanding read runs on a reserved row before and after
 \* STALE_RESERVATION_MS. A stale reservation claims nothing.
+\* The answer for a whole order beside a reserved, finalized or failed row
+\* with a live claim is observed: a real callback runs on each row.
 \* Two tables are transcribed, not observed. readOrderDeliveries in the
-\* producer copies the replay branches of handleReservationConflict and
-\* replaySessionFromLedger in index.ts. RESULTS_FOR_ROW copies one result
-\* for each row state. The webhook tests in sealed-order-settled.test.ts and
-\* sealed-order-gone.test.ts run those branches end to end. They catch a
-\* drift of production from these tables, but the model cannot.
+\* producer copies the ledger replay of replaySessionFromLedger in index.ts.
+\* RESULTS_FOR_ROW copies one result for each row state. The webhook tests
+\* in sealed-order-settled.test.ts and sealed-order-gone.test.ts run those
+\* branches end to end. They catch a drift of production from these tables,
+\* but the model cannot.
 \* The observations in sealed-order-observed.ts run the real prune, attendee
 \* delete, standing read, and callback. They use an isolated database and
 \* supplied provider answers. They observe no concurrent SQL race or live

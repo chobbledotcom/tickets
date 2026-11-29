@@ -51,7 +51,7 @@ export const sealedOrder: ModelGuide = {
     "The model uses one session and selected ages for Stripe and Square. Direct database edits are outside the model.",
     "It assumes the atomic booking batch. It does not prove SQL atomicity or row locks.",
     "A delivery that finds a live reservation and a pruned order waits and raises no alarm. Once the reservation is stale, the next delivery raises the alarm.",
-    "The replay branches for a readable order and the result for each row state are copied from the code, not observed. The webhook tests for sealed orders catch a drift between them.",
+    "A real callback gives the answer for a whole order beside each row that claims its session. The ledger replay with no row and the result for each row state are copied from the code, not observed. The webhook tests for sealed orders catch a drift between them.",
     "A SumUp order rests in its own row, with its own cleanup and recovery machine. The model does not cover that row or its receipt.",
     "Removing the typed text from the order of a refused charge keeps every fact that a replay reads, so the model counts that order as whole.",
     "A failed session with no ledger leg is forgotten when retention deletes both its row and its receipt. A later delivery then raises the alarm for it.",

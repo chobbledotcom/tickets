@@ -46,11 +46,12 @@ export const answerableQuestion = (q: QuestionWithAnswers): boolean =>
 /** Render the custom question fields. A `questionListingMap` adds data-listing-ids
  * so JS can show/hide questions based on selected listing quantities. A
  * question that asks once for each listing shows a field under each of the
- * `lines` it asks. */
+ * `lines` it asks. Only such a question reads `lines`, so a page without one
+ * never builds them. */
 export const renderQuestions = (
   questions: QuestionWithAnswers[],
   questionListingMap?: QuestionListingMap,
-  lines: readonly PageLine[] = [],
+  lines: () => readonly PageLine[] = () => [],
 ): JSX.Element => (
   <>
     {questions
@@ -59,7 +60,7 @@ export const renderQuestions = (
         asksEachLine(q)
           ? renderLineQuestion(
               q,
-              linesAskedBy(lines, questionListingMap?.get(q.id)),
+              linesAskedBy(lines(), questionListingMap?.get(q.id)),
             )
           : renderQuestion(q, true, questionListingMap?.get(q.id)?.join(" ")),
       )}

@@ -9,11 +9,15 @@ import { countRows } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import {
   finalizeSessionIfUnresolved,
+  markSessionFailed,
   readSessionPaymentOrNull,
   reserveSession,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
-import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
+import {
+  type CallbackOutcome,
+  settlePaymentCallback,
+} from "#routes/api/payment-callback.ts";
 import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
@@ -184,14 +188,31 @@ const observeReplay = async (
   };
 };
 
+/** The rows that a delivery with a readable whole order can find, each made
+ * through the application. A finalized row comes with its booking and its
+ * ledger legs, because one batch writes them together. */
+const ROW_SETUPS = {
+  failed: async (sessionId: string) => {
+    await reserveSession(sessionId);
+    await markSessionFailed(sessionId, {
+      error: "The payment was refunded.",
+      refunded: true,
+    });
+  },
+  finalized: async (sessionId: string) => {
+    await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 1 });
+    await reserveSession(sessionId);
+    await finalizeSessionIfUnresolved(sessionId, 1, null);
+    await recordCheckoutBooking();
+  },
+  reserved: reserveSession,
+} as const;
+
 /** Delete the attendee through the application and replay the remaining receipt. */
 const replayAfterDelete = (): Promise<ReplayFact> =>
   withSubscriptionDb(async () => {
-    await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 1 });
     const session = await paidSession(true);
-    await reserveSession(session.id);
-    await finalizeSessionIfUnresolved(session.id, 1, null);
-    await recordCheckoutBooking();
+    await ROW_SETUPS.finalized(session.id);
     await deleteAttendee(1);
     const answer = await callback(session);
     return observeReplay(session, checkoutStart(), {
@@ -244,6 +265,25 @@ const replayRefund = (): Promise<ReplayFact[]> =>
     });
   });
 
+export type ReplayedRow = keyof typeof ROW_SETUPS;
+
+/** What a real callback with the whole order answers when it finds `row`
+ * with a live claim. Each row gets its own database. */
+type Kind = CallbackOutcome["kind"];
+
+const replayRow = (row: ReplayedRow): Promise<Kind> =>
+  withSubscriptionDb(async () => {
+    const session = await paidSession(false);
+    await ROW_SETUPS[row](session.id);
+    return (await callback(session)).kind;
+  });
+
+const observeRowReplays = async (): Promise<Record<ReplayedRow, Kind>> => ({
+  failed: await replayRow("failed"),
+  finalized: await replayRow("finalized"),
+  reserved: await replayRow("reserved"),
+});
+
 /** Whether a reserved row still claims its session, read by the real
  * standing query at each sampled age: new, at the stale limit, and past it. */
 const observeReservationClaims = (): Promise<boolean[]> =>
@@ -261,6 +301,7 @@ const observeReservationClaims = (): Promise<boolean[]> =>
 
 type Observations = {
   replays: readonly ReplayFact[];
+  rowReplays: Record<ReplayedRow, Kind>;
   reservationClaims: readonly boolean[];
   retention: readonly RetentionFact[];
 };
@@ -276,6 +317,7 @@ const observe = async (): Promise<Observations> => {
     replays: [deletion, ...recovery],
     reservationClaims: await observeReservationClaims(),
     retention: [...stripe, ...square],
+    rowReplays: await observeRowReplays(),
   };
 };
 

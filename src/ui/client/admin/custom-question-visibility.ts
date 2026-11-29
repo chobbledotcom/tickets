@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Show a .custom-question only while one of its listings is active. A
@@ -22,6 +23,8 @@ import {
 
 const FIELD_CONTROLS =
   'input[type="radio"], input[type="text"], textarea, select';
+
+const TICKET_FIELDS = ".custom-question[data-unit]";
 
 /** How many tickets a line takes from its source: a listing's own quantity, a
  * package count times the member's fixed quantity, or a child's quantity under
@@ -72,19 +75,55 @@ const showTicket = (field: HTMLElement) => {
   }
 };
 
+/** A blank field for one ticket of a group's line, copied from its template.
+ * The group's label keeps the `{number}` and `{line}` holes open. The line
+ * name goes in last, so a name that holds a hole stays as it is. */
+const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
+  const template = group.querySelector("template")!;
+  const field = template.content.firstElementChild!.cloneNode(
+    true,
+  ) as HTMLElement;
+  field.dataset.unit = String(unit);
+  field.firstChild!.textContent = group.dataset
+    .label!.replace("{number}", String(unit + 1))
+    .replace("{line}", () => group.dataset.lineLabel!);
+  const input = field.querySelector("input")!;
+  input.name = input.name.replace(/\d+$/u, String(unit));
+  return field;
+};
+
+/** Give a `.line-tickets` group one field for each ticket that its line
+ * takes. The page sends a field only for each ticket that the line takes
+ * when it opens. The fields of a group are its first tickets in order, so a
+ * group adds or removes only at its end. */
+const matchTickets = (group: HTMLElement) => {
+  const wanted = sourceQty(group.dataset.source!);
+  const fields = [...group.querySelectorAll<HTMLElement>(TICKET_FIELDS)];
+  for (const field of fields.slice(wanted)) field.remove();
+  const template = group.querySelector("template")!;
+  for (let unit = fields.length; unit < wanted; unit++) {
+    template.before(newTicketField(group, unit));
+  }
+};
+
 export const initQuestionVisibility = (): void => {
   const questionFields = document.querySelectorAll<HTMLElement>(
     ".custom-question[data-listing-ids]",
   );
-  const ticketFields = document.querySelectorAll<HTMLElement>(
-    ".custom-question[data-unit]",
-  );
-  if (questionFields.length === 0 && ticketFields.length === 0) return;
-  const ticketControls = new Set<Element>(
-    [...ticketFields].flatMap(controlsOf),
-  );
+  const ticketGroups = document.querySelectorAll<HTMLElement>(".line-tickets");
+  // A group of ticket fields always sits inside a question.
+  if (
+    questionFields.length === 0 &&
+    document.querySelector(TICKET_FIELDS) === null
+  )
+    return;
 
   const updateVisibility = () => {
+    for (const group of ticketGroups) matchTickets(group);
+    const ticketFields = document.querySelectorAll<HTMLElement>(TICKET_FIELDS);
+    const ticketControls = new Set<Element>(
+      [...ticketFields].flatMap(controlsOf),
+    );
     const active = selectedListingIds();
     for (const field of questionFields) {
       showQuestion(field, active, ticketControls);
