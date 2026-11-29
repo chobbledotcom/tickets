@@ -1320,10 +1320,10 @@
     "present-perfect": 2
   },
   "src/shared/sumup/checkout-resolution.ts": {
-    "long-sentence": 9,
-    "present-perfect": 4,
+    "long-sentence": 6,
+    "present-perfect": 2,
     "semicolon": 2,
-    "banned-modal": 3
+    "banned-modal": 2
   },
   "src/shared/sumup/recovery-run.ts": {
     "long-sentence": 2,
