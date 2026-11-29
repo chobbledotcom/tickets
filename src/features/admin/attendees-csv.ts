@@ -110,7 +110,7 @@ type LineAnswerIndex = {
   texts: Map<number, Map<Attendee, string[]>>;
 };
 
-/** The reads can disagree on quantity; both must still hold the ticket. */
+/** Both reads must show that the ticket is still booked. */
 const belongsToExportRow = (answer: LineAnswer, row: Attendee) =>
   answer.unit < Math.min(row.quantity, answer.quantity) &&
   answer.listingId === row.listing_id &&
