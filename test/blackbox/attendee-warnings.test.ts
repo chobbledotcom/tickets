@@ -74,6 +74,14 @@ const setQuantity = (shop: Shop & { id: number }, quantity: number) =>
     `/admin/attendees/${shop.id}`,
   );
 
+/** The style and the text of each flash message on a page. */
+const flashesOf = (html: string): [string, string][] =>
+  [
+    ...html.matchAll(
+      /<div [^>]*class="(\w+)" role="alert"[^>]*>([^<]*)<\/div>/g,
+    ),
+  ].map(([, style = "", text = ""]) => [style, text.trim()]);
+
 /** The text of one tab of the attendee page. */
 const tabText = async (shop: Shop & { id: number }, tab = "") =>
   textOf((await shop.owner.get(`/admin/attendees/${shop.id}${tab}`)).html);
@@ -380,7 +388,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain("Abe");
   });
 
-  test("a delete whose answers are all booked again says nothing was deleted and logs no delete", async () => {
+  test("a delete whose answers are all booked again says nothing was deleted as an error and logs no delete", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const [bookedAgain] = (await offeredIds(shop)).split(",");
@@ -392,12 +400,12 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     );
     const log = await shop.owner.get("/admin/log");
 
-    expect(textOf(page.html)).toContain(
-      "Nothing was deleted. Open the page again to check the answers.",
-    );
-    expect(textOf(page.html)).not.toContain(
-      "Deleted the answers for tickets that are no longer booked.",
-    );
+    expect(flashesOf(page.html)).toEqual([
+      [
+        "error",
+        "Nothing was deleted. Open the page again to check the answers.",
+      ],
+    ]);
     expect(textOf(log.html)).not.toContain(
       "answers for tickets that are no longer booked deleted",
     );
