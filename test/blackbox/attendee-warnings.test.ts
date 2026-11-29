@@ -212,6 +212,30 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain("Abe");
   });
 
+  test("the delete link brings the owner back to the tab where they clicked it", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 1);
+    const editTab = `/admin/attendees/${shop.id}/edit`;
+
+    const link = requireValue(
+      (await shop.owner.get(editTab)).html.match(
+        /href="([^"]*delete-hidden-answers[^"]*)"/,
+      )?.[1],
+      "The edit tab has no delete link",
+    );
+    const sent = await shop.owner.submit(
+      link,
+      { confirmIdentifier: "PTA Parent" },
+      deletePath(shop.id),
+    );
+
+    expect(link).toBe(
+      `${deletePath(shop.id)}?return_url=${encodeURIComponent(editTab)}`,
+    );
+    expect([sent.status, sent.location?.split("?")[0]]).toEqual([302, editTab]);
+    expect(await tabText(shop)).not.toContain(HIDDEN);
+  });
+
   for (const [name, opened, then, kept, gone] of STALE_DELETES) {
     test(`a delete from a page opened earlier keeps ${name}`, async () => {
       const shop = await bookedThree();
