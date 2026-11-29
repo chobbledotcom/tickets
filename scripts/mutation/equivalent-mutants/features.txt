@@ -36,7 +36,6 @@ src/features/public/ticket-payment.ts::getTicketContext.packages~0yyoaiz ??→||
 
 # attendee-form-model: `?? → ||` where the left operand can never be a
 # falsy-but-non-null value, so the two operators always agree.
-src/features/admin/attendee-form-model.ts::parseAttendeeForm.lines.existingBooking~1genp17  ?? → || audited:1pm1i84 # existingByKey.get(key): ListingAttendeeRow|undefined — an object is always truthy
 src/features/admin/attendee-form-model.ts::parseAttendeeForm.lines.listing~1y7j49h  ?? → || audited:1pm1i84 # listingsById.get(id): ListingWithCount|undefined — an object is always truthy
 src/features/admin/attendee-form-model.ts::isPaymentLockedLine~1cyk75e  ?? → || audited:1pm1i84 # (existingBooking?.price_paid ?? 0): a number; the only falsy number is 0, and 0 ?? 0 === 0 || 0
 src/features/admin/booking-warnings.ts::computeWarnings.warns~1e9bm1v  ?? → || audited:0wzoevf # incompleteParents stores only a non-empty translated warning string, otherwise get returns undefined
@@ -353,7 +352,6 @@ src/features/admin/contact-history.ts::nonNegativeInt~1sju92h  ?? → || audited
 # Admin API attendee create (features/admin/api-attendees-parse.ts): the
 # daily-line count is clamped to the booking range, and a site always has a
 # public default status.
-src/features/admin/api-attendees.ts::answersCreationWork.prepared~1kj2wva  0 → 1 audited:19mphf1 # the key is a placeholder: prepareAttendeeAnswerSave only carries it through, and bindPreparedSaveToAttendee rebuilds the map from the values alone under the real attendee id, so any key writes the same rows
 src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:0o50jyh   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
 src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:0o50jyh   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
 src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:0o50jyh   # the line schema admits undefined or a whole number from 1, never a falsy non-null
@@ -367,12 +365,6 @@ src/ui/templates/checkin.tsx::staffBulkForm.value~1ffn39t  false → "" audited:
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:13me804 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
 src/features/admin/attendees-csv.ts::questionColumns.questions~1kswxdf  ?? → || audited:13me804 # data?.questions answers an array or undefined; an array is always truthy, so both operators fall through only to the same [] fallback
 src/features/admin/attendees-csv.ts::questionColumns.answerMap~1d6ka7d  ?? → || audited:13me804 # data?.attendeeAnswerMap answers a Map or undefined; a Map is always truthy
-src/features/admin/attendees-csv.ts::questionColumns.value~1cqfose  ?? → || audited:13me804 # the lookup answers the attendee's free text (a string) or undefined; the only falsy string is "" and the fallback is "" itself, so "" ?? "" and "" || "" both answer ""
-src/features/admin/attendees-csv.ts::questionColumns.value.ids~1jni3oa  ?? → || audited:13me804 # the lookup answers the attendee's chosen answer ids (an array) or undefined; an array is always truthy
-src/features/admin/attendees-csv.ts::bookedLineTexts~0jc0ykx  ?? → || audited:13me804 # the map lookup answers an array of line answers or undefined; an array is always truthy, so both operators fall through only to the same [] fallback
-src/features/admin/attendees-csv.ts::lineQuestionColumns.value~1t241m2  ?? → || audited:13me804 # the cell answers a ticket text or undefined; the fallback is "" itself, so "" ?? "" and "" || "" both answer ""
-src/features/admin/attendees-csv.ts::lineQuestionColumns.value~19m08cl  ?? → || audited:13me804 # the cell answers a line text or undefined; the fallback is "" itself, so "" ?? "" and "" || "" both answer ""
-src/features/admin/attendees-csv.ts::isRowAnswer~1amlg94  ?? → || audited:13me804 # the slice of a stored start_at answers 10 characters or undefined, and a stored start_at is never "", so null stands in for the same absent date under both operators
 src/features/admin/calendar.ts::buildAvailabilityRows.remaining~1dj41ac  1 → 0 audited:0i9w7f4 # the span reaches the capacity read only through expandDailyRange and daysOfSpan, which both pass it through clampDurationDays — clampInteger(1, 90) floors it at 1 — so 0 and 1 read the same single day for every input
 src/features/admin/calendar.ts::handleAdminCalendarGet.agentFilter~1oxpbil  all → "" audited:0i9w7f4 # this arm is taken only without a date filter, where attendees stays [] so filterAttendeesByAgent never runs and the agent bar never renders (agents is []); every link serializes the value through agentFilterParam, where "all" and "" both become "" and then an omitted param
 
