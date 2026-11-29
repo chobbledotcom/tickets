@@ -186,4 +186,61 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(saved.status).toBe(302);
     expect((await owner.get(path)).html).toContain(offer);
   });
+
+  test("refuses an API answer whose line it cannot read", async () => {
+    const { api, id, line } = await openBooking();
+
+    const refused = await api.put(`/api/admin/attendees/${id}`, {
+      answers: [{ freeText: "Ava", line: { listing_id: 0 }, questionId: line }],
+    });
+
+    expect([refused.status, refused.body]).toEqual([
+      400,
+      {
+        error:
+          "answers[0].line needs a listing_id and valid booking row fields",
+      },
+    ]);
+  });
+
+  test("refuses an Edit tab booking answer that is too long", async () => {
+    const { id, owner } = await openBooking();
+    const booking = await addQuestion(owner, "Booking note", "booking");
+
+    expect(
+      await editReply(owner, id, {
+        [`question${booking}`]: "x".repeat(LIMIT + 1),
+      }),
+    ).toContain("Answer is too long: Booking note");
+  });
+
+  test("an edit to a removed ticket on a dated line names the ticket and its date", async () => {
+    const { api, owner } = await openDiscos();
+    const fair = await addListing(api, {
+      listing_type: "daily",
+      max_attendees: 10,
+      max_quantity: 5,
+      name: "Daily Fair",
+    });
+    const question = await addQuestion(owner, "Ticket note", "quantity", fair);
+    const startAt = "2027-01-02T00:00:00Z";
+    const answer = (freeText: string, ticket: number) => ({
+      freeText,
+      line: { listing_id: fair.id, start_at: startAt, ticket },
+      questionId: question,
+    });
+    const created = await api.post("/api/admin/attendees", {
+      answers: [answer("Ava", 0), answer("Amy", 1)],
+      lines: [{ date: "2027-01-02", listingId: fair.id, quantity: 2 }],
+      name: "Fair Buyer",
+    });
+    const { id } = v.parse(CREATED, created.body).attendee;
+    const secondTicket = `${fieldFor(question, fair, { ticket: 2 })}_at${startAt}`;
+
+    expect(
+      await editReply(owner, id, { qty0: "1", [secondTicket]: "Bea" }),
+    ).toContain(
+      "Ticket note (Daily Fair, Saturday 2 January 2027, ticket 2) is for a ticket that you removed.",
+    );
+  });
 });
