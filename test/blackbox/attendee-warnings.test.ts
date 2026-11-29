@@ -287,7 +287,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
 
     expect(page.status).toBe(400);
     expect(textOf(page.html)).toContain(
-      "This booking has no hidden answers to delete.",
+      "This booking has no answers for tickets that are no longer booked.",
     );
     expect(page.html).not.toContain('name="answer_ids"');
   });

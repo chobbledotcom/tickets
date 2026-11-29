@@ -71,7 +71,7 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
     }
     await deleteHiddenLineAnswers(attendee.id, answers);
     await logActivity(
-      `Hidden answers deleted for '${attendee.name}'`,
+      `Attendee '${attendee.name}': answers for tickets that are no longer booked deleted`,
       null,
       attendee.id,
     );

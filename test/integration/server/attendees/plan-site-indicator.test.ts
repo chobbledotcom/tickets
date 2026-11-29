@@ -25,7 +25,7 @@ import { adminGet } from "#test-utils/session.ts";
 
 /** The words of the warning about a plan with no site. */
 const PLAN_WARNING =
-  "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page, then send the notification again.";
+  "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page. Then click Re-send notification on the attendee's Actions tab.";
 
 const nothingMore = (): Promise<void> => Promise.resolve();
 
