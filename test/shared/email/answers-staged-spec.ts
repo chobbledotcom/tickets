@@ -3,6 +3,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type * as Answers from "#shared/email/answers.ts";
 import type { EmailEntry } from "#shared/email.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
 import { testAnswer } from "#test-utils/factories-questions.ts";
 
@@ -120,10 +121,11 @@ export const registerStagedAnswerTests = ({
         ),
       );
 
-      expect([
+      const forDiscoA = requireValue(
         lines.get(entryKey(discoA)),
-        lines.get(entryKey(discoB)),
-      ]).toEqual([
+        "Disco A has no answer lines",
+      );
+      expect([forDiscoA, lines.get(entryKey(discoB))]).toEqual([
         [
           {
             line_scoped: true,
@@ -144,7 +146,7 @@ export const registerStagedAnswerTests = ({
           },
         ],
       ]);
-      expect(eachAnswerOnce(lines.get(entryKey(discoA)) ?? [])).toHaveLength(2);
+      expect(eachAnswerOnce(forDiscoA)).toHaveLength(2);
     });
 
     test("omits a free-text question when no text was held for it", () => {

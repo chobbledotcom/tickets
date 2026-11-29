@@ -8,6 +8,8 @@ import type {
   AttendeeWarning,
   WarningsByAttendee,
 } from "#routes/admin/attendee-warnings.ts";
+import { adminRecordPath } from "#shared/admin-surface.ts";
+import { withReturnUrl } from "#shared/return-url-field.tsx";
 import {
   AttendeeAlertsSummary,
   type SummaryWords,
@@ -18,20 +20,31 @@ import { WritableOnly } from "#templates/admin/writable-only.tsx";
 type WarningPage = {
   attendeeId: number;
   hiddenAnswers: readonly LineAnswerRow[];
+  /** The tab that an action from a warning returns to. */
+  returnUrl: string;
 };
 
-type WarningOf<Kind extends AttendeeWarning["kind"]> = Extract<
-  AttendeeWarning,
-  { kind: Kind }
->;
+type WarningsByKind = {
+  [Warning in AttendeeWarning as Warning["kind"]]: Warning;
+};
+
+type WarningKind = keyof WarningsByKind;
 
 /** One entry for each kind, which takes a warning of its own kind. */
 type ByKind<Result, Extra extends unknown[] = []> = {
-  [Kind in AttendeeWarning["kind"]]: (
-    warning: WarningOf<Kind>,
+  [Kind in WarningKind]: (
+    warning: WarningsByKind[Kind],
     ...extra: Extra
   ) => Result;
 };
+
+/** Run the entry of `table` for the kind of `warning`. */
+const forKind = <Kind extends WarningKind, Result, Extra extends unknown[]>(
+  table: ByKind<Result, Extra>,
+  kind: Kind,
+  warning: WarningsByKind[Kind],
+  ...extra: Extra
+): Result => table[kind](warning, ...extra);
 
 /** The words of one warning. */
 const WARNING_MESSAGES: ByKind<string> = {
@@ -66,12 +79,17 @@ export const HiddenAnswerList = ({
 
 /** What the attendee page shows under the words of one warning. */
 const WARNING_DETAILS: ByKind<JSX.Element | null, [page: WarningPage]> = {
-  hidden_answers: (_warning, { attendeeId, hiddenAnswers }) => (
+  hidden_answers: (_warning, { attendeeId, hiddenAnswers, returnUrl }) => (
     <>
       <HiddenAnswerList answers={hiddenAnswers} />
       <WritableOnly>
         <p>
-          <a href={`/admin/attendees/${attendeeId}/delete-hidden-answers`}>
+          <a
+            href={withReturnUrl(
+              adminRecordPath("attendeeDeleteHiddenAnswers", attendeeId),
+              returnUrl,
+            )}
+          >
             {t("attendee_warnings.delete_hidden_answers")}
           </a>
         </p>
@@ -82,28 +100,31 @@ const WARNING_DETAILS: ByKind<JSX.Element | null, [page: WarningPage]> = {
   plan_without_site: () => null,
 };
 
-// The tables are exhaustive over the kinds, so each entry takes its own kind.
 const messageOf = (warning: AttendeeWarning): string =>
-  WARNING_MESSAGES[warning.kind](warning as never);
+  forKind(WARNING_MESSAGES, warning.kind, warning);
 
 const detailOf = (
   warning: AttendeeWarning,
   page: WarningPage,
-): JSX.Element | null => WARNING_DETAILS[warning.kind](warning as never, page);
+): JSX.Element | null => forKind(WARNING_DETAILS, warning.kind, warning, page);
 
 /** One alert for each warning. Renders nothing when there are none. */
 export const AttendeeWarningsBox = ({
   attendeeId,
   hiddenAnswers,
+  returnUrl,
   warnings,
-}: AttendeePageWarnings & { attendeeId: number }): JSX.Element | null =>
+}: AttendeePageWarnings & {
+  attendeeId: number;
+  returnUrl: string;
+}): JSX.Element | null =>
   warnings.length === 0 ? null : (
     <section class="attendee-warnings">
       {warnings.map((warning) => (
         <div class="system-note system-note-alert" role="alert">
           <span class="system-note-tag">{t("attendee_warnings.tag")}</span>
           <p>{messageOf(warning)}</p>
-          {detailOf(warning, { attendeeId, hiddenAnswers })}
+          {detailOf(warning, { attendeeId, hiddenAnswers, returnUrl })}
         </div>
       ))}
     </section>

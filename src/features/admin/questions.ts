@@ -39,7 +39,7 @@ import type { AdminSession } from "#types";
 import { createListingChoicePost } from "./listing-choice-post.ts";
 import { questionPage, renderQuestionEditError } from "./question-page.tsx";
 import { answerRoutes } from "./questions/answers.ts";
-import { questionTextForm } from "./questions/forms.ts";
+import { getQuestionTextForm } from "./questions/forms.ts";
 
 /** The list renderer also resolves each question's listing ids to their
  * decrypted names. Ids whose listing has since been deleted are dropped:
@@ -71,7 +71,7 @@ const renderList = async (
 
 const pages = recordPages(questionRecord, {
   createErrorPath: "/admin/questions",
-  form: questionTextForm,
+  form: getQuestionTextForm(),
   identifier: (question) => questionTextFlat(question.text),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,

@@ -20,6 +20,7 @@ const PACKED_KEYS = [
   "day_count",
   "reservation_amount",
   "tax_policy",
+  "text_answer_ids",
   "balance_attendee_id",
   "site_token_index",
 ] as const;
@@ -46,6 +47,7 @@ const METADATA_FIELDS = [
   "site_token_index",
   "special_instructions",
   "tax_policy",
+  "text_answer_ids",
   "thank_you_url",
 ] as const satisfies readonly (keyof SessionMetadata)[];
 /* jscpd:ignore-end */
@@ -155,6 +157,7 @@ const RECEIPT_KEEPS: Record<keyof SessionMetadata, boolean> = {
   site_token_index: false,
   special_instructions: false,
   tax_policy: false,
+  text_answer_ids: false,
   thank_you_url: true,
 };
 /* jscpd:ignore-end */

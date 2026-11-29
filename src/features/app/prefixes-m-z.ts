@@ -136,6 +136,7 @@ export const PREFIXES_M_Z = {
       "address-lookup",
       "payment",
       "public-site",
+      "questions",
       "renewal",
       "tickets",
       "validation",

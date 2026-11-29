@@ -367,9 +367,12 @@ export const attendeeBanner = ({
   statuses,
   notes,
   isOwner,
+  returnUrl,
   warnings,
 }: {
   attendee: Attendee;
+  /** The tab that an action from the banner returns to. */
+  returnUrl: string;
   statuses: AttendeeStatus[];
   warnings: AttendeePageWarnings;
 } & NotesViewProps): JSX.Element | null => {
@@ -389,7 +392,11 @@ export const attendeeBanner = ({
           </h2>
         </div>
       )}
-      <AttendeeWarningsBox attendeeId={attendee.id} {...warnings} />
+      <AttendeeWarningsBox
+        attendeeId={attendee.id}
+        returnUrl={returnUrl}
+        {...warnings}
+      />
       <AttendeeNotesSection isOwner={isOwner} notes={notes} />
     </PageBlock>
   );

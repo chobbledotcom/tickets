@@ -19,19 +19,13 @@ import {
 } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
-import { execute, queryOne } from "#db/client.ts";
+import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
-import { DAY_MS, nowIso } from "#shared/now.ts";
+import { nowIso } from "#shared/now.ts";
 import { withoutCheckoutText } from "#shared/session-metadata.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
-
-/** The Stripe expiry starts before the bundle is stored. Keep the bundle
- * past the longest possible expiry and the retry window. */
-export const CHECKOUT_BUNDLE_RETENTION_MS =
-  (1 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
 
 /** What opening a token found. A row that is gone and a row that will not open
  * are told apart, because an admin reads them differently. */
@@ -102,8 +96,10 @@ export const linkCheckoutBundleToSession = async (
 
 type SealedBundle = { sealed: KeyEncrypted; wrapped_key: WrappedKey };
 
+/** The read uses the primary, because a lagging replica can miss a row that
+ * was just written. */
 const loadBundle = async (token: string): Promise<SealedBundle | null> =>
-  queryOne<SealedBundle>(
+  queryOnePrimary<SealedBundle>(
     sql`SELECT sealed, wrapped_key FROM checkout_bundles WHERE token_index = ${await hmacHash(token)}`,
   );
 

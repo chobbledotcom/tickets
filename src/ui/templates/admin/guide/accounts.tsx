@@ -12,6 +12,7 @@ import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
 import {
   custom,
   faq,
+  faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
@@ -20,18 +21,18 @@ import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
 const lockoutLength = <strong>{durationWords(LOGIN_LOCKOUT_MS / 1000)}</strong>;
 
 export const accountsSections = (): GuideSection[] => [
-  {
-    entries: [
-      faq("owner_vs_manager"),
-      faq("editor_role"),
-      faq("agent_role"),
-      faq("scanner_role"),
-      faq("invite_admin"),
-      faq("invite_link_expiry"),
+  faqSection(
+    "users_and_permissions",
+    [
+      "owner_vs_manager",
+      "editor_role",
+      "agent_role",
+      "scanner_role",
+      "invite_admin",
+      "invite_link_expiry",
     ],
-    id: "user-classes",
-    titleKey: "users_and_permissions",
-  },
+    "user-classes",
+  ),
   {
     entries: [
       custom(
@@ -79,18 +80,19 @@ export const accountsSections = (): GuideSection[] => [
     id: "login-security",
     titleKey: "login_security",
   },
-  {
-    entries: [
-      faq("attendee_data_protection"),
-      faq("encryption_overview"),
-      faq("privacy_first_by_default"),
-      faq("lost_password"),
-      faq("export_attendee_data"),
-      faq("reset_database"),
+  faqSection(
+    "data_and_privacy",
+    [
+      "attendee_data_protection",
+      "encryption_overview",
+      "privacy_first_by_default",
+      "checkout_details_kept",
+      "lost_password",
+      "export_attendee_data",
+      "reset_database",
     ],
-    id: "data-privacy",
-    titleKey: "data_and_privacy",
-  },
+    "data-privacy",
+  ),
   {
     entries: [
       faq("what_are_webhooks"),
@@ -153,14 +155,6 @@ export const accountsSections = (): GuideSection[] => [
     id: "login",
     titleKey: "login_sessions",
   },
-  {
-    entries: [faq("what_is_calendar")],
-    id: "calendar",
-    titleKey: "calendar",
-  },
-  {
-    entries: [faq("what_is_activity_log")],
-    id: "activity-log",
-    titleKey: "activity_log",
-  },
+  faqSection("calendar", ["what_is_calendar"], "calendar"),
+  faqSection("activity_log", ["what_is_activity_log"], "activity-log"),
 ];

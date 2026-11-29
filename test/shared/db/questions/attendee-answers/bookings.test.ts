@@ -128,7 +128,10 @@ describeWithEnv("db > question bookings", { db: true }, () => {
 
   test("gives one row for each ticket of a line question, naming its line", async () => {
     const disco = await createTestListing({ maxQuantity: 2, name: "Disco" });
-    const attendee = await bookTestAttendee([disco.id], "Parent");
+    const attendee = await bookTestAttendee(
+      [{ listingId: disco.id, quantity: 2 }],
+      "Parent",
+    );
     const { question } = await seedListingLevelQuestion(
       [disco.id],
       "Pupil name",

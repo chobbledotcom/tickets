@@ -4,6 +4,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
 import {
   addGlowPack,
@@ -12,6 +13,7 @@ import {
   type Discos,
   fieldFor,
   openDiscos,
+  pupilNames,
   textOf,
   ticketNames,
   withPupilName,
@@ -20,6 +22,7 @@ import { createApp } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
+import { withEnv } from "#test-utils/env.ts";
 
 /** The words of the warning about hidden answers. */
 const hidden = (count: number) =>
@@ -30,13 +33,35 @@ const HIDDEN = "no longer booked. Raise the quantity";
 
 type Shop = Discos & { readonly question: number };
 
+/** The booking of a shop's only parent on disco A. */
+const withBooking = async (shop: Shop): Promise<Shop & { id: number }> => {
+  const [id] = await attendeeIds(shop.api, shop.discoA);
+  return { ...shop, id: requireValue(id, "Disco A has no booking") };
+};
+
 /** A parent books three places on disco A, and types a name for each. */
 const bookedThree = async (): Promise<Shop & { id: number }> => {
   const shop = await withPupilName(await openDiscos(), undefined, "quantity");
   await book(shop, [3, 0], ticketNames(shop, ["Ava", "Amy", "Abe"]));
-  const [id] = await attendeeIds(shop.api, shop.discoA);
-  return { ...shop, id: requireValue(id, "Disco A has no booking") };
+  return withBooking(shop);
 };
+
+const QUESTION_BOOKINGS = v.object({
+  bookings: v.array(
+    v.object({ free_text: v.string(), line: v.object({ ticket: v.number() }) }),
+  ),
+});
+
+/** Each answer that the admin API lists for the shop's question, as its
+ * ticket and its text. */
+const apiAnswers = async (shop: Shop) =>
+  v
+    .parse(
+      QUESTION_BOOKINGS,
+      (await shop.api.get(`/api/admin/questions/${shop.question}/bookings`))
+        .body,
+    )
+    .bookings.map(({ free_text, line }) => [line.ticket, free_text]);
 
 /** The owner sets the quantity of the booking's only line. */
 const setQuantity = (shop: Shop & { id: number }, quantity: number) =>
@@ -118,7 +143,7 @@ const rosterText = async (
 
 /** The warning about a listing booked without its Glow Pack. */
 const withoutGlowPack = (parent: string) =>
-  `${parent} needs one of its child listings booked too (Glow Pack). Add one on the Edit tab.`;
+  `${parent} needs one of its child listings booked too (Glow Pack). Add one on the attendee's Edit tab.`;
 
 describeWithEnv("the warnings about an attendee", { db: true }, () => {
   test("an answer for a ticket that the booking no longer takes shows in a warning on every tab", async () => {
@@ -142,6 +167,47 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
       "Answers for each listing Pupil name (Disco A, ticket 1) Ava",
     );
     expect(page.split("Answers for each listing")[1]).not.toContain("Amy");
+  });
+
+  test("the admin API lists only the answers of booked tickets", async () => {
+    const shop = await bookedThree();
+
+    await setQuantity(shop, 2);
+
+    expect(await apiAnswers(shop)).toEqual([
+      [0, "Ava"],
+      [1, "Amy"],
+    ]);
+  });
+
+  test("a listing answer on a line with no quantity is an answer for a ticket that is no longer booked", async () => {
+    const shop = await withPupilName(await openDiscos());
+    await book(shop, [1, 0], pupilNames(shop, "Ava", null));
+    const booked = await withBooking(shop);
+
+    await shop.owner.submit(
+      `/admin/attendees/${booked.id}/edit`,
+      { noqty0: "1", qty0: "0" },
+      `/admin/attendees/${booked.id}`,
+    );
+
+    expect(await tabText(booked)).toContain(
+      `Warning ${hidden(1)} Pupil name (Disco A) Ava Delete these answers`,
+    );
+    expect(await apiAnswers(shop)).toEqual([]);
+  });
+
+  test("a read-only site shows the warning without the delete link", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 2);
+
+    using _env = withEnv({ READ_ONLY_FROM: "2000-01-01" });
+    const page = await shop.owner.get(`/admin/attendees/${shop.id}`);
+
+    expect(textOf(page.html)).toContain(
+      `Warning ${hidden(1)} Pupil name (Disco A, ticket 3) Abe`,
+    );
+    expect(page.html).not.toContain(deletePath(shop.id));
   });
 
   test("a booking whose answers are all booked shows no warning", async () => {
@@ -178,6 +244,30 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain(HIDDEN);
     expect(page).not.toContain("Amy");
     expect(page).not.toContain("Abe");
+  });
+
+  test("the delete link brings the owner back to the tab where they clicked it", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 1);
+    const editTab = `/admin/attendees/${shop.id}/edit`;
+
+    const link = requireValue(
+      (await shop.owner.get(editTab)).html.match(
+        /href="([^"]*delete-hidden-answers[^"]*)"/,
+      )?.[1],
+      "The edit tab has no delete link",
+    );
+    const sent = await shop.owner.submit(
+      link,
+      { confirmIdentifier: "PTA Parent" },
+      deletePath(shop.id),
+    );
+
+    expect(link).toBe(
+      `${deletePath(shop.id)}?return_url=${encodeURIComponent(editTab)}`,
+    );
+    expect([sent.status, sent.location?.split("?")[0]]).toEqual([302, editTab]);
+    expect(await tabText(shop)).not.toContain(HIDDEN);
   });
 
   for (const [name, opened, then, kept, gone] of STALE_DELETES) {
@@ -239,18 +329,22 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(textOf(page.html)).toContain(
       "Nothing was deleted. Open the page again to check the answers.",
     );
-    expect(textOf(page.html)).not.toContain("Hidden answers deleted.");
-    expect(textOf(log.html)).not.toContain("Hidden answers deleted");
+    expect(textOf(page.html)).not.toContain(
+      "Deleted the answers for tickets that are no longer booked.",
+    );
+    expect(textOf(log.html)).not.toContain(
+      "answers for tickets that are no longer booked deleted",
+    );
   });
 
-  test("the delete page of a booking with no hidden answers says so and offers no form", async () => {
+  test("the delete page of a booking with no answers for tickets that are no longer booked says so and offers no form", async () => {
     const shop = await bookedThree();
 
     const page = await shop.owner.get(deletePath(shop.id));
 
     expect(page.status).toBe(400);
     expect(textOf(page.html)).toContain(
-      "This booking has no hidden answers to delete.",
+      "This booking has no answers for tickets that are no longer booked.",
     );
     expect(page.html).not.toContain('name="answer_ids"');
   });

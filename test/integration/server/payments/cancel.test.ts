@@ -8,7 +8,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { johnCheckoutSession } from "#test-utils/checkout.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { logLogged, useErrorLogSpy } from "#test-utils/debug-log.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
 import { mockRequest, withMocks } from "#test-utils/mocks.ts";
@@ -140,12 +140,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
     // directly in test/features/api/payment-processing/cancel.test.ts. This
     // one proves the route reaches it for a real checkout.
     test("renders the cancel page for a real checkout", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       await withMocks(
         () => cancelSession("cs_test_cancel", singleItem(listing.id, 1, 1000)),

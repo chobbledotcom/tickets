@@ -110,7 +110,7 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
   }),
   {
     description:
-      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. `line` is null for an answer to the booking.",
+      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. An answer for a ticket that is no longer booked is left out. `line` is null for an answer to the booking.",
     method: "GET",
     path: `${QUESTIONS_BASE}/:questionId/bookings`,
     response: json(ADMIN_API_EXAMPLE_QUESTION_BOOKINGS),

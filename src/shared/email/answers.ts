@@ -9,7 +9,7 @@
  * the entry of its booking row, named by its line and ticket.
  */
 
-import { getAllGroupNames } from "#db/groups.ts";
+import { getGroupNamesByIds } from "#db/groups/names.ts";
 import type {
   AnswerRowDate,
   AnswerRowIdentity,
@@ -231,15 +231,18 @@ export const loadOrderAnswerLines = async (
   const heldTickets = compact(
     [...freeTexts.keys()].map((key) => ticketOfFieldOrNull(key)),
   );
-  const inPackage =
-    heldTickets.length > 0 &&
-    (heldTickets.some(({ ticket }) => ticket.packageGroupId !== 0) ||
-      entries.some((entry) => entry.attendee.package_group_id !== 0));
+  const packageIds = [
+    ...heldTickets.map(({ ticket }) => ticket.packageGroupId),
+    ...entries.map((entry) => entry.attendee.package_group_id),
+  ];
+  // Only a line answer names its package.
+  const namedPackageIds =
+    heldTickets.length === 0 ? [] : packageIds.filter((id) => id !== 0);
   const [{ questions, questionListingMap }, chosen, packages] =
     await Promise.all([
       getQuestionsWithListingIds(listingIds),
       choiceAnswerIdsPrimary(attendeeIds),
-      inPackage ? getAllGroupNames() : new Map<number, string>(),
+      getGroupNamesByIds(namedPackageIds),
     ]);
   const context: QuestionContext = {
     chosenByAttendee: chosen,
@@ -249,10 +252,7 @@ export const loadOrderAnswerLines = async (
         listingNamesOf(entries),
         compact(heldTickets.map(({ ticket }) => ticket.parentListingId)),
       ),
-      packages: namesWithMissing(packages, [
-        ...heldTickets.map(({ ticket }) => ticket.packageGroupId),
-        ...entries.map((entry) => entry.attendee.package_group_id),
-      ]),
+      packages: namesWithMissing(packages, packageIds),
     },
     questionListingMap,
     questions,

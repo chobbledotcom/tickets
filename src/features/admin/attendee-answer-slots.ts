@@ -1,5 +1,5 @@
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
-import { getAllGroupNames } from "#db/groups.ts";
+import { getGroupNamesByIds } from "#db/groups/names.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
 import {
@@ -26,11 +26,11 @@ export const answerSlotOf = (line: {
   listingId: number;
   packageGroupId?: number | undefined;
   parentListingId?: number | undefined;
-  quantity?: number | undefined;
+  quantity: number;
 }): AnswerSlot => ({
   ...lineSlotOf({ ...line, packageGroupId: line.packageGroupId ?? 0 }),
   bookingPackageGroupId: line.packageGroupId ?? 0,
-  quantity: line.quantity ?? 1,
+  quantity: line.quantity,
   startAt: dateToStartEnd(line.date ?? null).startAt,
 });
 
@@ -44,9 +44,11 @@ export const questionsForAnswerSlots = (
 export const loadAnswerLineNames = async (
   slots: readonly LineSlot[],
 ): Promise<LineNames> => {
+  const packageIds = slots.map(({ packageGroupId }) => packageGroupId);
+  // getAllListings is the listing cache that also serves one-listing reads.
   const [listings, packages] = await Promise.all([
     getAllListings(),
-    getAllGroupNames(),
+    getGroupNamesByIds(packageIds.filter((id) => id !== 0)),
   ]);
   return {
     listings: namesWithMissing(
@@ -56,10 +58,7 @@ export const loadAnswerLineNames = async (
         parentListingId,
       ]),
     ),
-    packages: namesWithMissing(
-      packages,
-      slots.map(({ packageGroupId }) => packageGroupId),
-    ),
+    packages: namesWithMissing(packages, packageIds),
   };
 };
 

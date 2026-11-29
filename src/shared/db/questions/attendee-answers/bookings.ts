@@ -2,7 +2,8 @@
  * The bookings that answered a question: the read side of the
  * `attendee_answers` link. One row per stored answer, newest booking first. A
  * booking answer gives one row for the booking. A line question gives one row
- * for each line or ticket that it asks, and the row names its line. A choice
+ * for each line or ticket that it asks, and the row names its line. An answer
+ * for a ticket that the line no longer books is left out. A choice
  * answer names its answer row. A free-text answer carries the decrypted words
  * the buyer typed.
  */
@@ -105,6 +106,7 @@ export const getQuestionBookings = async (
        LEFT JOIN listing_attendees AS line
          ON line.id = attendee_answer.booking_row_id
       WHERE attendee_answer.question_id = ${questionId}
+        AND (line.id IS NULL OR attendee_answer.unit_index < line.quantity)
       ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC,
         line.id, attendee_answer.unit_index`,
     ),

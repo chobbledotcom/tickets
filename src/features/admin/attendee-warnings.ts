@@ -5,7 +5,8 @@
  * Each kind reads the whole list of attendees at once, so a list page costs
  * the same few reads as one attendee page. */
 
-import { type BookedLine, getBookedLines } from "#db/attendees/booked-lines.ts";
+import type { TicketPair } from "#booking/ticket-moves.ts";
+import { getBookedLines } from "#db/attendees/booked-lines.ts";
 import {
   getPlanSaleRows,
   type PlanSaleRow,
@@ -20,7 +21,6 @@ import {
 import { countHiddenLineAnswers } from "#db/questions/attendee-answers/hidden.ts";
 import { compact, fieldById, groupToMap, requiredMapValue, unique } from "#fp";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { requireValue } from "#shared/required-value.ts";
 import {
   type HiddenLineAnswerRow,
   loadHiddenLineAnswerRows,
@@ -43,12 +43,12 @@ export type WarningsByAttendee = ReadonlyMap<
   readonly AttendeeWarning[]
 >;
 
-/** What every kind reads from: the attendees, and their booking lines. */
+/** What every kind reads from: the attendees, and the lines that they book. */
 type WarningSubject = {
   attendeeIds: readonly number[];
   /** The decrypted payment id of each attendee, from the caller's rows. */
   attendees: readonly RefundPaymentReferenceSource[];
-  lines: readonly BookedLine[];
+  booked: readonly TicketPair[];
 };
 
 /** One kind's warnings for each attendee. An attendee with none is absent. */
@@ -81,19 +81,23 @@ const parentsWithoutChild = (
 
 /** The plan warning for one buyer, or null when the buyer needs none. One
  * site serves every plan row the buyer holds. A refunded plan's claim still
- * holds the site, so the claim check reads every plan row. A sale that never
- * completed cannot owe a site. */
+ * holds the site, so the claim check reads every plan row. Each row has its
+ * own refund and sale, so each row decides if it owes a site. A sale that
+ * never completed cannot owe a site. */
 const planWarningOrNull = (
   rows: readonly PlanSaleRow[],
   hasPaymentReference: boolean,
   assignedListings: ReadonlySet<number>,
   names: ReadonlyMap<number, string>,
 ): AttendeeWarning | null => {
-  const first = requireValue(rows[0], "A buyer's plan rows hold a row");
-  const owed = rows.filter((row) => row.quantity >= 1 && !row.refunded);
+  const owed = rows.filter(
+    (row) =>
+      row.quantity >= 1 &&
+      !row.refunded &&
+      !isIncompletePayment(row, true, hasPaymentReference),
+  );
   if (
     owed.length === 0 ||
-    isIncompletePayment(first, true, hasPaymentReference) ||
     rows.some((row) => assignedListings.has(row.listing_id))
   ) {
     return null;
@@ -114,8 +118,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         [{ count, kind: "hidden_answers" }],
       ]),
     ),
-  parent_without_child: async ({ lines }) => {
-    const booked = lines.filter((line) => line.quantity > 0);
+  parent_without_child: async ({ booked }) => {
     if (booked.length === 0) return new Map();
     const [{ listingsByKey }, listings] = await Promise.all([
       hydrateListingLinks(
@@ -125,8 +128,8 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
       getAllListings(),
     ]);
     const byAttendee = groupToMap(
-      (line: BookedLine) => line.attendeeId,
-      (line: BookedLine) => line.listingId,
+      (line: TicketPair) => line.attendeeId,
+      (line: TicketPair) => line.listingId,
     )(booked);
     return new Map(
       [...byAttendee]
@@ -141,14 +144,14 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         .filter(([, warnings]) => warnings.length > 0),
     );
   },
-  plan_without_site: async ({ attendees, lines }) => {
+  plan_without_site: async ({ attendees, booked }) => {
     const listings = await getAllListings();
     const planIds = new Set(
       listings.filter((l) => l.assignBuiltSite).map((l) => l.id),
     );
     const buyerIds = unique(
-      lines
-        .filter((line) => line.quantity > 0 && planIds.has(line.listingId))
+      booked
+        .filter((line) => planIds.has(line.listingId))
         .map((line) => line.attendeeId),
     );
     if (buyerIds.length === 0) return new Map();
@@ -191,7 +194,7 @@ export const loadAttendeeWarnings = async (
   const subject = {
     attendeeIds,
     attendees,
-    lines: await getBookedLines(attendeeIds),
+    booked: await getBookedLines(attendeeIds),
   };
   const byKind = await Promise.all(
     Object.values(WARNING_LOADERS).map((load) => load(subject)),

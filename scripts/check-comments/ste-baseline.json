@@ -702,8 +702,8 @@
   },
   "src/shared/db/migrations/schema/tables-questions.ts": {
     "banned-modal": 1,
-    "semicolon": 3,
     "long-sentence": 4,
+    "semicolon": 2,
     "wordy": 1
   },
   "src/shared/db/modifier-resolve.ts": {
@@ -821,7 +821,7 @@
   "src/shared/db/questions/attendee-answers/reads.ts": {
     "long-sentence": 3,
     "present-perfect": 1,
-    "semicolon": 3,
+    "semicolon": 2,
     "contraction": 2
   },
   "src/shared/db/questions/attendee-answers/save.ts": {
@@ -994,7 +994,7 @@
     "wordy": 1,
     "long-sentence": 13,
     "semicolon": 3,
-    "banned-modal": 9,
+    "banned-modal": 7,
     "present-perfect": 2
   },
   "src/shared/listing-defaults.ts": {
@@ -1037,11 +1037,10 @@
     "semicolon": 3
   },
   "src/shared/merge/attendee-merge.ts": {
-    "long-sentence": 16,
-    "semicolon": 5,
+    "long-sentence": 15,
+    "semicolon": 4,
     "banned-modal": 3,
-    "participle": 1,
-    "contraction": 1
+    "participle": 1
   },
   "src/shared/order-select.ts": {
     "contraction": 2,
@@ -1691,8 +1690,8 @@
     "present-perfect": 1
   },
   "src/ui/templates/admin/settings-statuses.tsx": {
-    "semicolon": 2,
-    "long-sentence": 3,
+    "semicolon": 1,
+    "long-sentence": 2,
     "banned-modal": 1
   },
   "src/ui/templates/admin/site-content.tsx": {
