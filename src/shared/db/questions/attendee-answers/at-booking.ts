@@ -7,7 +7,10 @@
  */
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { attendeeByToken } from "#db/attendees/create-batch.ts";
+import {
+  type AttendeeCreationWork,
+  attendeeByToken,
+} from "#db/attendees/create-batch.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type { BookedAnswer, LineSlot } from "#db/question-types.ts";
@@ -16,8 +19,12 @@ import {
   ownerAnswerText,
 } from "#db/questions/attendee-answers/owner-text.ts";
 import {
+  type AttendeeAnswerSet,
+  bindPreparedSaveToAttendee,
   bookedAnswerSaveStatements,
   type PreparedAnswerSave,
+  prepareAttendeeAnswerSave,
+  saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
 import { lineSlotOfRow } from "#db/questions/line-answers.ts";
 import { tableNode } from "#db/select/query.ts";
@@ -120,12 +127,26 @@ export const bookedAnswersTail =
     recordAnswersStatement(attendeeByToken(tokenIndex), listingIds),
   ];
 
-/** The answers-at-booking record for one known attendee, to ride a standalone
- * answer save on a caller's own create transaction. */
-export const recordAttendeeAnswersSql = (
-  attendeeId: number,
+/** The answer write for one attendee that an admin creates. It rides the
+ * create transaction: the answer save, then the answers-at-booking record. A
+ * failing answers write rolls the booking back. The save is prepared before
+ * the transaction opens. With no answers the save is skipped, but the record
+ * still keeps the questions the booking was asked. */
+export const answersCreationWork = async (
+  answers: AttendeeAnswerSet | null,
   listingIds: number[],
-): SqlStatement => recordAnswersStatement(attendeeId, listingIds, true);
+): Promise<AttendeeCreationWork> => {
+  const prepared = await prepareAttendeeAnswerSave(
+    new Map(answers === null ? [] : [[0, answers]]),
+  );
+  return async (tx, attendeeId) => {
+    await saveAttendeeAnswersTx(
+      tx,
+      bindPreparedSaveToAttendee(prepared, attendeeId),
+      [recordAnswersStatement(attendeeId, listingIds, true)],
+    );
+  };
+};
 
 /** Move the original answers onto the new rows of a merged booking. */
 export const moveLineAnswerHistory = (

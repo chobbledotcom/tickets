@@ -46,6 +46,13 @@ export type AttendeeCreationWork = (
   attendeeId: number,
 ) => Promise<void>;
 
+/** Run each creation work in order on the same transaction. */
+export const creationWorkInOrder =
+  (...works: AttendeeCreationWork[]): AttendeeCreationWork =>
+  async (tx, attendeeId) => {
+    for (const work of works) await work(tx, attendeeId);
+  };
+
 /** Extra statements a caller rides on the create batch, built once the batch
  * knows the attendee's ticket token. They run inside the same atomic boundary,
  * so a failure in them rolls the whole reservation back. */
