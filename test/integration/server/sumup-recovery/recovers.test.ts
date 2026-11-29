@@ -68,8 +68,11 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("closes a checkout SumUp says was never paid", async () => {
+  test("closes a verified expired checkout without decrypting its order", async () => {
     const reference = await stageDueCheckout("co_expired");
+    await execute(
+      sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_expired"}`,
+    );
     const restore = readCheckout(reference, "EXPIRED");
     try {
       await runSumupRecovery();
@@ -78,6 +81,18 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
       const row = await sumupRecoveryRow("co_expired");
       expect(row.state).toBe("unpaid");
       expect(row.nextCheckAt).toBeNull();
+    } finally {
+      restore.restore();
+    }
+  });
+
+  test("keeps asking when an expired checkout has a different reference", async () => {
+    await stageDueCheckout("co_wrong_ref");
+    const restore = readCheckout("not-our-reference", "EXPIRED");
+    try {
+      await runSumupRecovery();
+
+      expect((await sumupRecoveryRow("co_wrong_ref")).state).toBe("waiting");
     } finally {
       restore.restore();
     }

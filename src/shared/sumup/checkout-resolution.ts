@@ -11,11 +11,11 @@
 
 import {
   getSealedSumupCheckout,
+  matchesSumupCheckoutReference,
   openSumupCheckout,
   type SealedSumupCheckout,
 } from "#db/sumup-checkouts.ts";
 import {
-  isSessionRejection,
   type SessionRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
@@ -139,15 +139,16 @@ export const resolveSumupCheckoutById = async (
     );
   }
   const checkout = read.resource;
-  // From here SumUp has told us what the checkout is, so its own word is
-  // carried out even when the rest of the read cannot be used.
   const reading = checkout.status;
-  // The reference SumUp echoes back must be the one we generated for this
-  // checkout and staged under this id — the sealed row only opens with it. If
-  // it is unknown or another booking's, SumUp has contradicted itself about a
-  // checkout we created: the booking is encrypted under that reference, so
-  // without a match we can neither read it nor prove the charge is ours to
-  // refund.
+  if (reading !== "PAID") {
+    // A terminal status can close the recovery row, so verify the reference
+    // even when there is no reason to open the order.
+    return (await matchesSumupCheckoutReference(sealed, checkout.reference))
+      ? { reading, resolved: "skip" }
+      : unusable("reference does not match the staged row", category);
+  }
+  // Keep the paid reading even on a reference mismatch so recovery records
+  // a contradiction rather than treating the charge as unpaid or missing.
   const session = await buildSumupSession(checkout, sealed);
   if (session === null) {
     return {
@@ -158,12 +159,6 @@ export const resolveSumupCheckoutById = async (
       ),
     };
   }
-  // A charge the boundary could not read: surface the rejection so a paid
-  // one still reaches the refund path.
-  if (isSessionRejection(session)) return { reading, resolved: session };
-  // Not yet (or never) paid: acknowledge without processing.
-  return {
-    reading,
-    resolved: session.paymentStatus === "paid" ? session : "skip",
-  };
+  // A malformed paid charge still reaches the refund path.
+  return { reading, resolved: session };
 };

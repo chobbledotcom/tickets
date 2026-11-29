@@ -2,8 +2,7 @@
  * request: contact PII, at least one booking line, the payments already
  * received, the named one-off adjustments, and the buyer's answers. Each line
  * can carry an optional agreed per-unit price. The `notifications` flag says
- * whether the booking owes its email and webhooks. Pure data-in/data-out. The
- * route owns the writes. */
+ * whether the booking owes its email and webhooks. The route owns the writes. */
 
 import * as v from "valibot";
 import {
@@ -11,7 +10,9 @@ import {
   attendeeStatuses,
   publicDefaultStatusOf,
 } from "#db/attendee-statuses.ts";
+import type { ListingBooking } from "#db/attendee-types.ts";
 import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
+import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { getListingsById } from "#db/listings/records.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import {
@@ -72,6 +73,7 @@ export const lineListingIds = (lines: ApiLine[]): number[] =>
 export type ParsedApiCreate = ContactInfo & {
   adjustments: CreateAdjustment[];
   answers: AttendeeAnswerSet | null;
+  bookings: ListingBooking[];
   /** The business time the booking happened, when the caller stamps a
    * historical one. Absent means now at insert. */
   created: string | undefined;
@@ -363,15 +365,22 @@ export const parseCreateBody: BodyRead<ParsedApiCreate> = async (body) => {
   const linesResult = await parseCheckedLines(linesArray.value);
   if (!linesResult.ok) return linesResult;
   const lines = linesResult.value;
+  const bookings = await annotateOrderParents(
+    lines.map(({ date, durationDays, listing, quantity }) => ({
+      date,
+      ...(date === null ? {} : { durationDays }),
+      listingId: listing.id,
+      quantity,
+    })),
+  );
   return withApiAnswers(
     body.answers,
-    lines.map(({ date, listing, quantity }) =>
-      answerSlotOf({ date, listingId: listing.id, quantity }),
-    ),
+    bookings.map(answerSlotOf),
     (answers) => ({
       ...contact.value,
       adjustments: receipts.value.adjustments,
       answers,
+      bookings,
       created: created.value,
       externalLink: externalLink.value,
       lines,

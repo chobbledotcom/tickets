@@ -13,6 +13,7 @@ import {
 import { withTransaction } from "#db/client.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
+import { moveLineAnswerHistory } from "#db/questions/attendee-answers/at-booking.ts";
 import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import {
   prepareAttendeeAnswerSave,
@@ -618,10 +619,12 @@ const applyBookingDecisions = (
   deleteTargetBookingStatements: SqlStatement[];
   bookingsMoved: number;
   bookingsSkipped: number;
+  movedBookings: ListingAttendeeRow[];
   bookingsReplacedTarget: number;
 } => {
   const insertStatements: SqlStatement[] = [];
   const deleteTargetBookingStatements: SqlStatement[] = [];
+  const movedBookings: ListingAttendeeRow[] = [];
   let bookingsMoved = 0;
   let bookingsSkipped = 0;
   let bookingsReplacedTarget = 0;
@@ -630,24 +633,18 @@ const applyBookingDecisions = (
     const choice = decision.bookings[itemBookingKey(item)];
 
     if (item.conflictClass === "moveable") {
-      // No conflict — move source booking to target
-      insertStatements.push(
-        bookingInsertStatement(targetId, item.sourceBooking),
-      );
       bookingsMoved++;
     } else if (choice === "take_source" && item.targetBooking) {
-      // Swap in the source booking, in the one slot that the decision names.
       deleteTargetBookingStatements.push(
         bookingRowDelete(targetId, item.sourceBooking),
       );
-      insertStatements.push(
-        bookingInsertStatement(targetId, item.sourceBooking),
-      );
       bookingsReplacedTarget++;
     } else {
-      // keep_target or skip_source — do nothing for this booking
       bookingsSkipped++;
+      continue;
     }
+    movedBookings.push(item.sourceBooking);
+    insertStatements.push(bookingInsertStatement(targetId, item.sourceBooking));
   }
 
   return {
@@ -656,6 +653,7 @@ const applyBookingDecisions = (
     bookingsSkipped,
     deleteTargetBookingStatements,
     insertStatements,
+    movedBookings,
   };
 };
 
@@ -746,6 +744,7 @@ export const applyAttendeeMerge = async (
     bookingsMoved,
     bookingsSkipped,
     bookingsReplacedTarget,
+    movedBookings,
   } = applyBookingDecisions(targetId, diff, decision);
 
   // Free-text answers are not part of the merge diff UI. They are read now,
@@ -771,6 +770,20 @@ export const applyAttendeeMerge = async (
     ...deleteTargetBookingStatements,
     // Insert moved/replaced source bookings
     ...insertStatements,
+    ...(movedBookings.length > 0
+      ? [
+          moveLineAnswerHistory(
+            sourceId,
+            targetId,
+            movedBookings.map((row) => [
+              row.listing_id,
+              row.start_at,
+              row.parent_listing_id,
+              row.package_group_id,
+            ]),
+          ),
+        ]
+      : []),
     targetLineAnswersDelete(targetId),
     ...checkoutStageDeleteStatements(sql`${targetId}`),
     // An old source without payment provenance makes the merged history

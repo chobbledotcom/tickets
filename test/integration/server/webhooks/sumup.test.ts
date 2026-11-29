@@ -23,6 +23,7 @@ import { configureTestEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 import { setupSumUp } from "#test-utils/settings.ts";
 import {
   expectBookedExactlyOnce,
@@ -87,6 +88,21 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       // A retried webhook resolves to the already-created attendee
       const retry = await handleRequest(mockWebhookRequest(sumupWebhookEvent));
       expect((await retry.json()).processed).toBe(true);
+    } finally {
+      restore.restore();
+    }
+  });
+
+  test("acknowledges a verified pending webhook without decrypting its order", async () => {
+    const { reference } = await stageSumupCheckout();
+    await runWrite(
+      sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
+    );
+    const restore = stubRetrieveCheckoutById(reference, "PENDING", "");
+    try {
+      const response = await postSumupWebhook();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "pending" });
     } finally {
       restore.restore();
     }
@@ -381,8 +397,19 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   };
 
   test("does not send a rejected SumUp charge twice while its first refund is not yet visible", async () => {
-    const { reference } = await stageSumupCheckout();
+    const text = "Call my parent";
+    const { reference } = await stageSignedSumupCheckout("co_e2e", 1000, {
+      booking: [{ questionId: 7, text }],
+    });
+    expect(await readSumupOrder("co_e2e", reference)).toMatchObject({
+      checkout_text_answers: expect.stringContaining(text),
+    });
+
     await expectOneRefundAcrossRetries(reference, "txn_rejected_once", "GB");
+
+    const redacted = await readSumupOrder("co_e2e", reference);
+    expect(redacted).toMatchObject({ name: "Alice" });
+    expect(redacted?.checkout_text_answers).toBeUndefined();
   });
 
   test("does not release a reserved failed booking into a second SumUp refund", async () => {

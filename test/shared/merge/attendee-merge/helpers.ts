@@ -273,6 +273,7 @@ export const saveLineAnswer = (
   listingId: number,
   questionId: number,
   text: string,
+  path?: Parameters<typeof testLineAnswer>[3],
 ) =>
   saveAttendeeAnswers(
     new Map([
@@ -280,7 +281,7 @@ export const saveLineAnswer = (
         attendeeId,
         {
           answerIds: [],
-          lineAnswers: [testLineAnswer(listingId, questionId, text)],
+          lineAnswers: [testLineAnswer(listingId, questionId, text, path)],
         },
       ],
     ]),
