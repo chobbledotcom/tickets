@@ -71,7 +71,6 @@ const dedupeByQuestionAndLine = (
 ): AttendeeLineAnswerWrite[] => {
   const byLine = new Map<string, AttendeeLineAnswerWrite>();
   for (const answer of answers) {
-    if (answer.unit !== 0) throw new Error("A listing answer must use unit 0");
     byLine.set(lineAnswerWriteKey(answer), answer);
   }
   return [...byLine.values()];

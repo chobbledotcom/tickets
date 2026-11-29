@@ -74,28 +74,41 @@ const REFUSED: [string, string | null, string][] = [
   ],
 ];
 
-const FORGED_FIELDS: [string, (shop: PupilShop) => string][] = [
+/** The refusal of an answer whose words the page cannot build. */
+const NOT_OFFERED =
+  "One answer is for something that you did not book. Reload the page and try again.";
+
+/** A refusal that names the question and the line. */
+const notBooked = (line: string) =>
+  `You did not book this, so clear its answer: Pupil name (${line})`;
+
+const FORGED_FIELDS: [string, (shop: PupilShop) => string, string][] = [
   [
     "a question that the page does not ask",
     ({ discoA }) => fieldFor(999_999, discoA),
+    NOT_OFFERED,
   ],
   [
     "a listing that the page does not offer",
     ({ discoA, question }) => fieldFor(question, { ...discoA, id: 999_999 }),
+    NOT_OFFERED,
   ],
   [
     "a package that the page does not offer",
     ({ discoA, question }) =>
       fieldFor(question, discoA, { packageId: 999_999 }),
+    NOT_OFFERED,
   ],
   [
     "a line under an unbooked parent",
     ({ discoA, discoB, question }) =>
       fieldFor(question, discoA, { parent: discoB }),
+    notBooked("Disco A with Disco B"),
   ],
   [
     "a second ticket of a booked listing",
     ({ discoA, question }) => fieldFor(question, discoA).replace(/0$/, "1"),
+    notBooked("Disco A"),
   ],
 ];
 
@@ -227,7 +240,7 @@ describeWithEnv(
       });
     }
 
-    for (const [name, field] of FORGED_FIELDS) {
+    for (const [name, field, message] of FORGED_FIELDS) {
       test(`refuses an answer for ${name} and books nothing`, async () => {
         const shop = await withPupilName(await openDiscos());
         const page = await bookAndRead(shop, [2, 0], {
@@ -235,9 +248,8 @@ describeWithEnv(
           [field(shop)]: "Zed",
         });
 
-        expect(textOf(page)).toContain(
-          "You did not book this, so clear its answer:",
-        );
+        expect(textOf(page)).toContain(message);
+        expect(textOf(page)).not.toContain(`: ${field(shop)}`);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
       });
     }

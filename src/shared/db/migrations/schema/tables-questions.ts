@@ -26,13 +26,9 @@ import {
 } from "./scalar-columns.ts";
 import { type Column, declaredTables, type Index } from "./types.ts";
 
-// Preserve the preview schema. A preview ticket question reads as a listing
-// question until the ticket feature is available.
-const STORED_ANSWER_LEVELS = [...QUESTION_ANSWER_LEVELS, "quantity"] as const;
-
 const answerLevelColumn = [
   "answer_level",
-  oneOf("answer_level", STORED_ANSWER_LEVELS)(defaulted(text, "booking")),
+  oneOf("answer_level", QUESTION_ANSWER_LEVELS)(defaulted(text, "booking")),
 ] as const satisfies Column;
 
 const bookingAnswerIndex = (name: string): Index => ({

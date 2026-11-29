@@ -230,6 +230,29 @@ const orNull = <Stored extends string, T>(
   read: (value: Stored) => Promise<T>,
 ): Promise<T | null> => (value === null ? Promise.resolve(null) : read(value));
 
+type ComparedTextRow = Pick<
+  ComparedRow,
+  | "booked_free_text"
+  | "booked_question_text"
+  | "changed"
+  | "free_text"
+  | "question_id"
+  | "question_text"
+>;
+
+/** The free texts, question words and change flag of a booking or line row. */
+const comparedTexts = async (
+  row: ComparedTextRow,
+  readFreeText: ReturnType<typeof ownerAnswerText>,
+) => ({
+  answer: await orNull(row.free_text, readFreeText),
+  answerAtBooking: await orNull(row.booked_free_text, readFreeText),
+  askedAs: row.booked_question_text,
+  changed: row.changed === 1,
+  question: row.question_text,
+  questionId: row.question_id,
+});
+
 /** The texts of a compared row, each read straight from its column, so the
  * client decodes each one through the codec of that column. */
 const COMPARED_TEXT_COLUMNS = (() => {
@@ -266,19 +289,15 @@ export async function getBookedAnswers(
       ),
     ),
   );
-  return mapParallel(
-    async (row: ComparedRow): Promise<BookedAnswer> => ({
-      answer: row.answer_text ?? (await orNull(row.free_text, readFreeText)),
-      answerAtBooking:
-        row.booked_answer_text ??
-        (await orNull(row.booked_free_text, readFreeText)),
-      askedAs: row.booked_question_text,
-      changed: row.changed === 1,
+  return mapParallel(async (row: ComparedRow): Promise<BookedAnswer> => {
+    const texts = await comparedTexts(row, readFreeText);
+    return {
+      ...texts,
+      answer: row.answer_text ?? texts.answer,
+      answerAtBooking: row.booked_answer_text ?? texts.answerAtBooking,
       changesPrice: row.changes_price === 1,
-      question: row.question_text,
-      questionId: row.question_id,
-    }),
-  )(rows);
+    };
+  })(rows);
 }
 
 /** The current and original free-text answer for a booked line, with the
@@ -290,15 +309,7 @@ export type BookedLineAnswer = BookedAnswer &
     startAt: string | null;
   };
 
-type ComparedLineRow = Pick<
-  ComparedRow,
-  | "booked_free_text"
-  | "booked_question_text"
-  | "changed"
-  | "free_text"
-  | "question_id"
-  | "question_text"
-> & {
+type ComparedLineRow = ComparedTextRow & {
   line_removed: number;
   listing_id: number;
   package_group_id: number;
@@ -350,26 +361,13 @@ export const getBookedLineAnswers = async (
   const rows = await queryAll<ComparedLineRow>(comparedLineAnswers(attendeeId));
   const readFreeText = ownerAnswerText(privateKey);
   return mapParallel(
-    async (row: ComparedLineRow): Promise<BookedLineAnswer> => {
-      const answer = await orNull(row.free_text, readFreeText);
-      const changed = row.changed === 1;
-      return {
-        ...lineSlotOfRow(row),
-        answer,
-        answerAtBooking: changed
-          ? await orNull(row.booked_free_text, readFreeText)
-          : row.booked_free_text === null
-            ? null
-            : answer,
-        askedAs: row.booked_question_text,
-        changed,
-        changesPrice: false,
-        lineRemoved: row.line_removed === 1,
-        quantity: row.quantity,
-        question: row.question_text,
-        questionId: row.question_id,
-        startAt: row.start_at,
-      };
-    },
+    async (row: ComparedLineRow): Promise<BookedLineAnswer> => ({
+      ...lineSlotOfRow(row),
+      ...(await comparedTexts(row, readFreeText)),
+      changesPrice: false,
+      lineRemoved: row.line_removed === 1,
+      quantity: row.quantity,
+      startAt: row.start_at,
+    }),
   )(rows);
 };

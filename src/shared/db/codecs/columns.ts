@@ -172,10 +172,7 @@ export const CODECS = {
     ticket_tokens: typed<EnvKeyEncrypted | "">(),
   },
   questions: {
-    answer_level: {
-      decode: (stored) => (stored === "quantity" ? "listing" : stored),
-      encode: (app) => app,
-    } satisfies Codec<QuestionAnswerLevel | "quantity", QuestionAnswerLevel>,
+    answer_level: typed<QuestionAnswerLevel>(),
     assign_all: yesNo,
     display_type: typed<QuestionDisplayType>(),
     text: sealed,

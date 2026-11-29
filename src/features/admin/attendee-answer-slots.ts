@@ -19,11 +19,11 @@ export const answerSlotOf = (line: {
   listingId: number;
   packageGroupId?: number | undefined;
   parentListingId?: number | undefined;
-  quantity?: number | undefined;
+  quantity: number;
 }): AnswerSlot => ({
   ...lineSlotOf({ ...line, packageGroupId: line.packageGroupId ?? 0 }),
   bookingPackageGroupId: line.packageGroupId ?? 0,
-  quantity: line.quantity ?? 1,
+  quantity: line.quantity,
   startAt: dateToStartEnd(line.date ?? null).startAt,
 });
 

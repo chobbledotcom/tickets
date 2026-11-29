@@ -63,15 +63,27 @@ const parseChoice = (
 };
 
 type AnswerContext = {
+  booked: AnswerSlot[];
   questionsById: Map<number, QuestionWithAnswers>;
   questionListingMap: QuestionListingMap;
-  slotsByListing: Map<number, AnswerSlot[]>;
 };
+
+/** Whether a booked row has the listing and each other field the answer names. */
+const hasNamedFields = (
+  line: v.InferOutput<typeof SCOPED_SLOT>,
+  slot: AnswerSlot,
+): boolean =>
+  slot.listingId === line.listing_id &&
+  (line.parent_listing_id === undefined ||
+    slot.parentListingId === line.parent_listing_id) &&
+  (line.start_at === undefined || slot.startAt === line.start_at) &&
+  (line.package_group_id === undefined ||
+    slot.bookingPackageGroupId === line.package_group_id);
 
 const parseScopedText = (
   entry: Record<string, unknown>,
   question: QuestionWithAnswers,
-  { questionListingMap, slotsByListing }: AnswerContext,
+  { booked, questionListingMap }: AnswerContext,
   at: string,
 ): Result<AttendeeLineAnswerWrite> => {
   const parsed = v.safeParse(SCOPED_SLOT, entry.line);
@@ -80,19 +92,9 @@ const parseScopedText = (
       `${at}.line needs a listing_id and valid booking row fields`,
     );
   }
-  const { listing_id, package_group_id, parent_listing_id, start_at } =
-    parsed.output;
-  const candidates =
-    slotsByListing
-      .get(listing_id)
-      ?.filter(
-        (slot) =>
-          (parent_listing_id === undefined ||
-            slot.parentListingId === parent_listing_id) &&
-          (start_at === undefined || slot.startAt === start_at) &&
-          (package_group_id === undefined ||
-            slot.bookingPackageGroupId === package_group_id),
-      ) ?? [];
+  const candidates = booked.filter((slot) =>
+    hasNamedFields(parsed.output, slot),
+  );
   if (candidates.length > 1) {
     return errorResult(`${at}.line must identify one booked row`);
   }
@@ -229,9 +231,9 @@ const parseApiAnswers = async (
   const { questions, questionListingMap } =
     await questionsForAnswerSlots(booked);
   const context = {
+    booked,
     questionListingMap,
     questionsById: byId(questions),
-    slotsByListing: Map.groupBy(booked, ({ listingId }) => listingId),
   };
   const answers = parseEach(raw, "answers", (entry, at) =>
     parseAnswer(entry, context, at),

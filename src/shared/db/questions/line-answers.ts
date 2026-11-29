@@ -317,15 +317,14 @@ const unowedAnswerOrNull = (
     const posted = ticketOfFieldOrNull(name);
     if (posted === null) continue;
     const question = questionById.get(posted.questionId);
-    return t("questions.line_answer.not_booked", {
-      name:
-        question === undefined || !namesKnown(posted.ticket, asked.names)
-          ? name
-          : lineAnswerName(
-              question.text,
-              lineLabel(posted.ticket, asked.names),
-            ),
-    });
+    return question === undefined || !namesKnown(posted.ticket, asked.names)
+      ? t("questions.line_answer.not_offered")
+      : t("questions.line_answer.not_booked", {
+          name: lineAnswerName(
+            question.text,
+            lineLabel(posted.ticket, asked.names),
+          ),
+        });
   }
   return null;
 };

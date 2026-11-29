@@ -360,7 +360,7 @@ export const toDesiredLines = (
       ...(stored?.start_at
         ? {
             date: stored.start_at.slice(0, 10),
-            durationDays: bookingDurationDays(stored) ?? 1,
+            durationDays: bookingDurationDays(stored),
           }
         : {}),
       exists: Boolean(line.existingBooking),

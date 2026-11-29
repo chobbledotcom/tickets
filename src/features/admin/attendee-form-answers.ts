@@ -90,7 +90,6 @@ export const loadEditLineAnswerFields = async (
 };
 
 type EditedAnswerField = {
-  name: string;
   questionId: number;
   text: string;
   ticket: LineTicket & AnswerRowDate;
@@ -104,21 +103,25 @@ type AnswerFields = {
 
 /** Validate changed text against the question and the row after the edit. */
 const resolveEditedAnswer = (
-  { name, questionId, text, ticket }: EditedAnswerField,
+  { questionId, text, ticket }: EditedAnswerField,
   { questionsById, questionListingMap, slotsByField }: AnswerFields,
 ): Result<{ answer: AttendeeLineAnswerWrite; label: string }> => {
   const slots = slotsByField.get(rowKey(ticket));
   const slot = slots?.length === 1 ? slots[0]?.target : undefined;
   const question = questionsById.get(questionId);
-  const label = question?.text ?? name;
+  if (question === undefined) {
+    return errorResult(t("attendee_form.line_answer_unknown"));
+  }
+  const label = question.text;
   if (
     ticket.startAt === undefined ||
     !slot ||
-    !question ||
     !asksOnSlot(question, slot, questionListingMap) ||
     ticket.unit !== 0
   ) {
-    return errorResult(t("questions.line_answer.not_booked", { name: label }));
+    return errorResult(
+      t("attendee_form.line_answer_not_asked", { name: label }),
+    );
   }
   const lengthError = lineAnswerLengthError(text, label);
   if (lengthError !== null) return errorResult(lengthError);
@@ -171,7 +174,8 @@ export const parseEditLineAnswers = async (
     if (!resolved.ok) return resolved;
     const { answer, label } = resolved.value;
     const targetKey = lineAnswerWriteKey(answer);
-    if (form.getAll(name).length > 1 || seen.has(targetKey)) {
+    // A repeated field, or two rows that the edit moves onto one row.
+    if (seen.has(targetKey)) {
       return errorResult(
         t("attendee_form.duplicate_line_answer", { name: label }),
       );
