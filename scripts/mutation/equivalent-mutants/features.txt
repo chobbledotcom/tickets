@@ -60,13 +60,13 @@ src/shared/db/name-registry.ts::isNameTakenAnywhere.ownedByOther~1x88e07  ?? →
 src/features/admin/catalog-transfer/bundle-groups.ts::validateGroups~0bnxwrf  ?? → || audited:1m08ncr # isPackage is boolean|undefined, and false equals the false fallback
 src/features/admin/catalog-transfer/bundle-site.ts::groupViewOf.isPackage~1hwf5fo  ?? → || audited:0qsndgn # isPackage is boolean|undefined, and false equals the false fallback
 src/features/admin/catalog-transfer/bundle-site.ts::collectPairs.isPackage~0bnxwrf  ?? → || audited:1j8dvjv # isPackage is boolean|undefined, and false equals the false fallback
-src/features/admin/catalog-transfer/schema.ts::formatTransferIssues.parts~0f9t11y  ?? → || audited:1w12n5i # formatTransferIssues flat.root: string[]|undefined — an array is always truthy
-src/features/admin/catalog-transfer/schema.ts::formatTransferIssues.parts~19zbaq1  ?? → || audited:1w12n5i # formatTransferIssues flat.nested: object|undefined — an object is always truthy
+src/shared/catalog-transfer/schema.ts::formatTransferIssues.parts~0f9t11y  ?? → || audited:1w12n5i # formatTransferIssues flat.root: string[]|undefined — an array is always truthy
+src/shared/catalog-transfer/schema.ts::formatTransferIssues.parts~19zbaq1  ?? → || audited:1w12n5i # formatTransferIssues flat.nested: object|undefined — an object is always truthy
 # isStorableDatetime: the first m[N] read sits in a `=== undefined` test that is
 # always false (m[0] is the whole match), each `? 0 :` fallback feeds a `> bound`
 # guard it can never trip, and the month/day range checks are redundant with the
 # UTC round-trip.
-src/features/admin/catalog-transfer/schema.ts::ListingDataSchema~0mwju9v  ?? → || audited:084b5xi # durationDays is validated to be at least 1, so `?? 1` and `|| 1` pick the same value
+src/shared/catalog-transfer/schema.ts::ListingDataSchema~0mwju9v  ?? → || audited:084b5xi # durationDays is validated to be at least 1, so `?? 1` and `|| 1` pick the same value
 
 # middleware.ts's Content-Type fallback already equals the only falsy string.
 # Once a tracking key is found, continuing instead of breaking can only
@@ -231,7 +231,6 @@ src/features/public/ticket-submit.ts::parseQuantityPrefill.promo~0tck3kx  ?? →
 src/features/public/ticket-submit.ts::parseQuantityPrefill.qty~15gaxm3  ?? → || audited:1ntpyzf # URLSearchParams.get answers a string or null, and the only falsy string is the empty fallback
 src/features/public/ticket-submit.ts::parseQuantityPrefill.qty~15gaxm3   → "mutated" audited:1ntpyzf # an absent quantity uses the fallback, and both fallback strings fail the positive-integer parser
 src/features/public/ticket-submit.ts::renderTicketFlow.prefill~160lbzo  ?? → || audited:1ntpyzf # a supplied prefill is an object, so every present value is truthy
-src/features/admin/api-groups.ts::parsePackageMember.dayPrices~1ac0u3a  ?? → || audited:1iurmhx # parseMemberDayPrices answers a DayPrices record object or undefined, never a falsy value, so the || fallback is unreachable
 src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:0y04i0d   # externalId is null or non-empty: parseLinkWrite reads a supplied id through requireEntityField with no stored value, and requireStrings refuses a blank one, so "" never reaches a stored link
 src/features/admin/api-questions.ts::createQuestionInput.assignAll~1g4dg5p  ?? → || audited:1gxyldu # the flag is a boolean or undefined, and the only falsy boolean is the false fallback itself
 src/features/admin/api-questions.ts::updateQuestionInput.displayType~0gcwri5 ??→||  audited:1hclmb5   # the schema's display_type picklist holds only non-empty type names, so a present value is never falsy
