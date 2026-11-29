@@ -20,7 +20,8 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* Callbacks and return visits can arrive at any time, and two can overlap.
 \* The bad outcomes: a second ticket, a ticket made from a receipt, a
 \* lost-order alarm for a session that is already settled, a lost order of a
-\* session that is not settled with no alarm, or a refund of a lost order.
+\* session that is not settled with no alarm, or a refund without an order
+\* or saved recovery work.
 \* For example, the webhook books, the receipt replaces the order, the prune
 \* deletes it, and a late return visit must not raise the alarm. A refunded
 \* session with no leg can lose its row first and keep its receipt. A visit
@@ -33,6 +34,9 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* production decisions: standingOf in
 \* src/features/api/payment-processing/session-standing.ts and
 \* callbackAnswerFor in src/features/api/payment-processing/missing-order.ts.
+\* The receipt-books control changes receiptServes and models a fresh
+\* booking from a receipt. The live receipt replay guard never reserves a row
+\* even if classification lets the receipt through.
 \* The rows that get a receipt come from settlesSession in
 \* src/features/api/payment-processing/index.ts, run on one result for each
 \* row state. Those facts are observed decisions.
@@ -64,11 +68,11 @@ VARIABLES
   \* Number of abstract ticket creations for the session, in whole tickets.
   \* @type: Int;
   bookings,
-  \* Remember whether every delivery so far kept the alarm for a session that
-  \* is not settled. This proof flag is not stored. Once FALSE, it stays FALSE.
+  \* Remember whether every settled session avoided the lost-order alarm.
+  \* This proof flag is not stored. Once FALSE, it stays FALSE.
   \* @type: Bool;
   noFalseAlarm,
-  \* Remember whether every lost order so far was refused with no refund.
+  \* Remember whether each missing order avoided a refund without recovery work.
   \* @type: Bool;
   noLostOrderRefund,
   \* Remember whether every lost order of a session that is not settled so
@@ -126,10 +130,15 @@ MissesAlarm(fact) ==
   /\ fact.rowBefore # "reserved"
   /\ ~fact.alarms
 
-\* An alarm must reach a retryable answer without any refund.
+\* An alarm requires a retry without a refund. A quiet reply also cannot
+\* refund without a whole order. Only the handled path can resume saved
+\* refund work, which the model covers separately in ResumeRefund and SafeReplay.
 \* @type: ($deliveryFactsFact) => Bool;
 RefundsLostOrder(fact) ==
-  fact.alarms /\ (fact.refunds \/ fact.answer # "unreadable")
+  \/ fact.alarms /\ (fact.refunds \/ fact.answer # "unreadable")
+  \/ /\ fact.bundle # "order"
+     /\ fact.rowBefore \notin {"failed", "refund_pending"}
+     /\ fact.refunds
 
 \* A receipt holds no buyer, so a ticket made from it is wrong.
 \* @type: ($deliveryFactsFact) => Bool;

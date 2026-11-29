@@ -79,6 +79,20 @@ export const checkoutMetadata = (
   return metadata;
 };
 
+/** Record the sale for the synthetic checkout used by the replay models. */
+export const recordCheckoutBooking = async (): Promise<void> => {
+  const booking = await mapBooking({
+    amountPaid: 600,
+    attendeeId: 1,
+    bookingFee: 0,
+    eventId: CHECKOUT_SESSION,
+    lines: [{ gross: 600, listingId: 1 }],
+    modifiers: [],
+    occurredAt: MODEL_TIME,
+  });
+  await postTransferGroups([booking]);
+};
+
 /** A booked row or orphaned sale is durable evidence of a successful purchase. */
 export const seedHonouredCheckout = async (
   orphaned: boolean,
@@ -93,17 +107,7 @@ export const seedHonouredCheckout = async (
   await execute(
     sql`UPDATE listing_attendees SET ledger_event_group = ${await bookingEventGroup(CHECKOUT_SESSION)} WHERE id = 2`,
   );
-  await postTransferGroups([
-    await mapBooking({
-      amountPaid: 600,
-      attendeeId: 1,
-      bookingFee: 0,
-      eventId: CHECKOUT_SESSION,
-      lines: [{ gross: 600, listingId: 1 }],
-      modifiers: [],
-      occurredAt: MODEL_TIME,
-    }),
-  ]);
+  await recordCheckoutBooking();
   if (orphaned) await execute(sql`DELETE FROM listing_attendees WHERE id = 2`);
 };
 

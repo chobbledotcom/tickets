@@ -92,6 +92,21 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
+  test("acknowledges a verified pending webhook without decrypting its order", async () => {
+    const { reference } = await stageSumupCheckout();
+    await execute(
+      sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
+    );
+    const restore = stubRetrieveCheckoutById(reference, "PENDING", "");
+    try {
+      const response = await postSumupWebhook();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "pending" });
+    } finally {
+      restore.restore();
+    }
+  });
+
   test("keeps typed answers sealed until the callback writes a receipt", async () => {
     const owner = createApp(inProcess);
     await owner.logIn();
@@ -380,8 +395,19 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   };
 
   test("does not send a rejected SumUp charge twice while its first refund is not yet visible", async () => {
-    const { reference } = await stageSumupCheckout();
+    const text = "Call my parent";
+    const { reference } = await stageSignedSumupCheckout("co_e2e", 1000, {
+      booking: [{ questionId: 7, text }],
+    });
+    expect(await readSumupOrder("co_e2e", reference)).toMatchObject({
+      checkout_text_answers: expect.stringContaining(text),
+    });
+
     await expectOneRefundAcrossRetries(reference, "txn_rejected_once", "GB");
+
+    const redacted = await readSumupOrder("co_e2e", reference);
+    expect(redacted).toMatchObject({ name: "Alice" });
+    expect(redacted?.checkout_text_answers).toBeUndefined();
   });
 
   test("does not release a reserved failed booking into a second SumUp refund", async () => {

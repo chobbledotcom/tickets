@@ -161,6 +161,19 @@ describeWithEnv("sumup checkout resolution", { db: true }, () => {
       restore.restore();
     }
   });
+
+  test("does not report an expired status for a different reference", async () => {
+    await stageSignedSumupCheckout("co_wrong_ref");
+    const restore = withSumupCheckoutStatus("not-our-reference", "EXPIRED", "");
+    try {
+      expect(await resolve("co_wrong_ref")).toEqual({
+        reading: "unusable",
+        resolved: "retry",
+      });
+    } finally {
+      restore.restore();
+    }
+  });
 });
 
 describeWithEnv("sumup session building", { db: true }, () => {

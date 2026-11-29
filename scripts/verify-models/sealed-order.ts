@@ -3,7 +3,10 @@ import type { RowHolding } from "#db/processed-payments.ts";
 import type { StoredPaymentFailure } from "#payment/row-state.ts";
 import type { CallbackOutcome } from "#routes/api/payment-callback.ts";
 import { settlesSession } from "#routes/api/payment-processing/index.ts";
-import { callbackAnswerFor } from "#routes/api/payment-processing/missing-order.ts";
+import {
+  type CallbackAnswer,
+  callbackAnswerFor,
+} from "#routes/api/payment-processing/missing-order.ts";
 import {
   receiptServes,
   standingOf,
@@ -141,34 +144,24 @@ const answerOf = (kind: CallbackOutcome["kind"]): Answer => {
  * decisions. The standing comes from what the row and the ledger hold: a
  * finalized row names a booking, and a failed row holds a final outcome. The
  * answer table then says whether the admin is told, and what the callback
- * answers. No branch of that path calls a provider, so it refunds nothing. A
- * receipt of a session that nothing settled takes this path too, so `bundle`
- * says which row the delivery found. */
+ * answers. The answer table itself does not refund. The separate replay
+ * observation covers refund recovery for a handled row. A receipt of a
+ * session that nothing settled takes this path too. */
 const missingOrderDelivery = (
   row: RowState,
   ledger: LedgerState,
-  { answerFor, standing }: Pick<OrderDecisions, "answerFor" | "standing">,
-  bundle: BundleState = "gone",
-): Delivery => {
-  const answer = answerFor(
-    standing({
-      claimed: row !== "none",
-      recorded: ledger === "recorded",
-      row: HOLDING_FOR_ROW[row],
-    }).kind,
-  );
-  return {
-    alarms: answer.reportsLostOrder,
-    answer: answerOf(answer.outcome.kind),
-    books: false,
-    bundle,
-    ledgerAfter: ledger,
-    ledgerBefore: ledger,
-    refunds: false,
-    rowAfter: row,
-    rowBefore: row,
-  };
-};
+  answer: CallbackAnswer,
+): Delivery => ({
+  alarms: answer.reportsLostOrder,
+  answer: answerOf(answer.outcome.kind),
+  books: false,
+  bundle: "gone",
+  ledgerAfter: ledger,
+  ledgerBefore: ledger,
+  refunds: false,
+  rowAfter: row,
+  rowBefore: row,
+});
 
 /** The deliveries that read an order or a receipt, from
  * `handleReservationConflict` and `replaySessionFromLedger` in index.ts:
@@ -176,16 +169,19 @@ const missingOrderDelivery = (
  * - a finalized or failed row replays its result;
  * - no row with a recorded ledger replays from the ledger and heals the row,
  *   to finalized for a live owner or to failed for an orphaned one;
- * - no row with no ledger leg books fresh. That path is the reserve and
- *   settle actions of the model. A receipt has no buyer, so it stands for the
- *   order only when `receiptServes` says so. In production it does not for a
- *   session that nothing settled, which then reads as a lost order. */
+ * - no row with no ledger leg books fresh. For a whole order, reserve and
+ *   settle model this path. A fault in `receiptServes` can admit a receipt
+ *   instead. This branch models that unsafe booking. The live receipt
+ *   replay guard would refuse to reserve even after that classification. */
 const readOrderDeliveries = (
   bundle: BundleState,
-  row: RowState,
-  ledger: LedgerState,
-  decisions: OrderDecisions,
+  missing: Delivery,
+  servesReceipt: boolean,
 ): Delivery[] => {
+  const { ledgerBefore: ledger, rowBefore: row } = missing;
+  if (bundle === "receipt" && !servesReceipt) {
+    return [{ ...missing, bundle }];
+  }
   const base = {
     alarms: false,
     bundle,
@@ -193,16 +189,6 @@ const readOrderDeliveries = (
     refunds: false,
     rowBefore: row,
   } as const;
-  if (bundle === "receipt") {
-    const standing = decisions.standing({
-      claimed: row !== "none",
-      recorded: ledger === "recorded",
-      row: HOLDING_FOR_ROW[row],
-    });
-    if (!decisions.receiptServes(standing)) {
-      return [missingOrderDelivery(row, ledger, decisions, "receipt")];
-    }
-  }
   if (row !== "none") {
     return [
       {
@@ -224,7 +210,15 @@ const readOrderDeliveries = (
     }));
   }
   if (bundle === "receipt") {
-    throw new Error("A receipt needs a payment row to serve the order.");
+    return [
+      {
+        ...base,
+        answer: "booked",
+        books: true,
+        ledgerAfter: "recorded",
+        rowAfter: "finalized",
+      },
+    ];
   }
   return [];
 };
@@ -234,12 +228,25 @@ const readableBundles = BUNDLE_FOR_READ.opened;
 /** Every delivery outcome for one session: one or two per state triple. */
 const deliveriesWith = (decisions: OrderDecisions): Delivery[] =>
   ROW_STATES.flatMap((row) =>
-    LEDGER_STATES.flatMap((ledger) => [
-      ...readableBundles.flatMap((bundle) =>
-        readOrderDeliveries(bundle, row, ledger, decisions),
-      ),
-      missingOrderDelivery(row, ledger, decisions),
-    ]),
+    LEDGER_STATES.flatMap((ledger) => {
+      const standing = decisions.standing({
+        claimed: row !== "none",
+        recorded: ledger === "recorded",
+        row: HOLDING_FOR_ROW[row],
+      });
+      const servesReceipt = decisions.receiptServes(standing);
+      const missing = missingOrderDelivery(
+        row,
+        ledger,
+        decisions.answerFor(standing.kind),
+      );
+      return [
+        ...readableBundles.flatMap((bundle) =>
+          readOrderDeliveries(bundle, missing, servesReceipt),
+        ),
+        missing,
+      ];
+    }),
   );
 
 const DELIVERIES: readonly Delivery[] = deliveriesWith(PRODUCTION_DECISIONS);
@@ -341,25 +348,11 @@ export const sealedOrderDataWithFault = (
 export const sealedOrderModelData: ModelDataSource = () =>
   moduleFor(DELIVERIES, RECEIPT_ROWS);
 
-/** The negative control for a booking made from a receipt: a receipt stands
- *  for the order of a session that nothing settled. */
-export const receiptBooksData: ModelDataSource = () =>
-  moduleFor(
-    corruptOneFact(
-      DELIVERIES,
-      (fact) => fact.bundle === "receipt" && fact.alarms,
-      "No lost receipt fact to corrupt.",
-      (fact) => ({
-        ...fact,
-        alarms: false,
-        answer: "booked",
-        books: true,
-        ledgerAfter: "recorded",
-        rowAfter: "finalized",
-      }),
-    ),
-    RECEIPT_ROWS,
-  );
+/** Admit the receipt of an open session to the modeled booking path. */
+export const receiptBooksData: ModelDataSource = sealedOrderDataWithFault({
+  receiptServes: (standing) =>
+    standing.kind === "open" || receiptServes(standing),
+});
 
 /** The negative control for an alarm for a settled session: the standing
  *  reads a refunded session as open. */
@@ -390,6 +383,21 @@ export const lostOrderRefundData = onLostOrder((delivery) => ({
   ...delivery,
   refunds: true,
 }));
+
+/** Refund after a quiet acknowledgement with only the ledger left. */
+export const recordedOrderRefundData: ModelDataSource = () =>
+  moduleFor(
+    corruptOneFact(
+      DELIVERIES,
+      (fact) =>
+        fact.bundle === "gone" &&
+        fact.rowBefore === "none" &&
+        fact.ledgerBefore === "recorded",
+      "No missing order with only a ledger leg exists.",
+      (fact) => ({ ...fact, refunds: true }),
+    ),
+    RECEIPT_ROWS,
+  );
 
 export const lostOrderAckData = onLostOrder((delivery) => ({
   ...delivery,
