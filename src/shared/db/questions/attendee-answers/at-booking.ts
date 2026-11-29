@@ -11,6 +11,7 @@ import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type {
+  AnswerBookingColumns,
   BookedAnswer,
   LineTicket,
   QuestionAnswerLevel,
@@ -316,17 +317,14 @@ type ComparedLineRow = Pick<
   | "free_text"
   | "question_id"
   | "question_text"
-> & {
-  answer_level: QuestionAnswerLevel;
-  id: number | null;
-  line_removed: number;
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
-  start_at: string | null;
-  string_id: number | null;
-  unit_index: number;
-};
+> &
+  AnswerBookingColumns & {
+    answer_level: QuestionAnswerLevel;
+    id: number | null;
+    line_removed: number;
+    string_id: number | null;
+    unit_index: number;
+  };
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
