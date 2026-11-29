@@ -289,6 +289,9 @@ describeWithEnv(
         [secondField]: "Changed hidden ticket",
         qty0: "1",
       });
+      expect(rejected.html).toContain(
+        "Keep the saved answer for Ticket note (Disco A, ticket 2), or raise the quantity before you edit it.",
+      );
       expect(rejected.html).toContain("Keep my draft");
       expect(rejected.html).toContain("Changed hidden ticket");
       expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");
