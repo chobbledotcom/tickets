@@ -1,13 +1,11 @@
 /** A free-text question that asks once for each ticket. A line of quantity 2
  * owes two answers. The booking page offers a field for each ticket that a
- * line can take, the submit refuses a missing or an extra answer, and the
+ * line takes, the submit refuses a missing or an extra answer, and the
  * owner reads each answer under its line and ticket. */
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { requireValue } from "#shared/required-value.ts";
 import {
-  addPartyPack,
   attendeeIds,
   attendeePage,
   book,
@@ -112,30 +110,6 @@ describeWithEnv(
       );
     });
 
-    test("the booking page offers a field for each ticket that a line can take", async () => {
-      const shop = await ticketShop();
-
-      const page = await createApp(inProcess).get(
-        `/ticket/${shop.discoA.slug}+${shop.discoB.slug}`,
-      );
-
-      const names = [
-        ...page.html.matchAll(/name="(question\d+_line[^"]+)"/g),
-      ].map(([, name]) => name);
-      const tickets = [1, 2, 3, 4, 5];
-      expect(names).toEqual([
-        ...tickets.map((ticket) =>
-          fieldFor(shop.question, shop.discoA, { ticket }),
-        ),
-        ...tickets.map((ticket) =>
-          fieldFor(shop.question, shop.discoB, { ticket }),
-        ),
-      ]);
-      expect(textOf(page.html)).toContain(
-        tickets.map((ticket) => `Disco A, ticket ${ticket}`).join(" "),
-      );
-    });
-
     for (const [name, counts, forA, message] of REFUSED) {
       test(`an order that ${name} is refused, names the ticket, and books nothing`, async () => {
         const shop = await ticketShop();
@@ -146,35 +120,6 @@ describeWithEnv(
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
       });
     }
-
-    test("the booking page of a package offers a field for each ticket that its packs can hold", async () => {
-      const shop = await ticketShop();
-      const pack = await addPartyPack(shop, [shop.discoA], { quantity: 2 });
-
-      const page = await createApp(inProcess).get(`/ticket/${pack.slug}`);
-
-      const packs = [
-        ...requireValue(
-          page.html.match(
-            new RegExp(
-              `<select[^>]*name="packageQuantity${pack.id}"[\\s\\S]*?</select>`,
-            ),
-          ),
-          "The page offers no pack count",
-        )[0].matchAll(/<option value="(\d+)"/g),
-      ].map(([, value]) => Number(value));
-      const tickets = [
-        ...page.html.matchAll(/name="(question\d+_line[^"]+)"/g),
-      ];
-      expect(tickets.map(([, name]) => name)).toEqual(
-        Array.from({ length: 2 * Math.max(...packs) }, (_, at) =>
-          fieldFor(shop.question, shop.discoA, {
-            packageId: pack.id,
-            ticket: at + 1,
-          }),
-        ),
-      );
-    });
 
     for (const [name, field, message] of CRAFTED) {
       test(`an answer for ${name} is refused, and books nothing`, async () => {

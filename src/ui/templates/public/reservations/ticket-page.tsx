@@ -315,8 +315,10 @@ export const ticketPage = ({
           addOns={addOns}
           answerLines={pageAnswerLines({
             childrenByParentId: childrenByParentId ?? new Map(),
+            hideQuantity,
             listings,
             packageLimits,
+            prefill,
             tree,
           })}
           cartConflicts={cartConflicts(
