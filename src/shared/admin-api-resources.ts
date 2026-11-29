@@ -206,10 +206,8 @@ export const SitePageRowSchema = v.looseObject({
 export type AdminApiSitePage = v.InferOutput<typeof SitePageRowSchema>;
 
 /* ===========================================================================
- * Request body schemas — the shapes a caller sends. Bodies for dynamic
- * catalog fields (groups, listings) come from their field lists in
- * `#shared/records/*-body.ts`. This table and the server's field read then
- * cannot disagree.
+ * Request body schemas — the shapes a caller sends. Group and listing
+ * bodies come from `#shared/records/*-body.ts`, the lists the server reads.
  * =========================================================================== */
 
 const attributeBodies = apiBodyPair(apiFieldsOf(ATTRIBUTE_FIELDS));
