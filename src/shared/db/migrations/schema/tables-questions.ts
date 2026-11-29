@@ -271,7 +271,8 @@ export const questionTables = declaredTables([
         // The booking line an answer belongs to. NULL for an answer to the
         // whole booking, which is every row before this column.
         ["booking_row_id", wholeNumberOrNull],
-        // Retained for preview schema compatibility; new answers use 0.
+        // The ticket of the line. This layer asks once for each line, so
+        // every answer uses 0.
         ["unit_index", wholeNumberStartingAtZero],
       ],
       indexes: [

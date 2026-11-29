@@ -703,7 +703,7 @@
   "src/shared/db/migrations/schema/tables-questions.ts": {
     "banned-modal": 1,
     "long-sentence": 4,
-    "semicolon": 3,
+    "semicolon": 2,
     "wordy": 1
   },
   "src/shared/db/modifier-resolve.ts": {

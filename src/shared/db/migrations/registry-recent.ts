@@ -164,24 +164,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   // the review URL.
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
   // A free-text question can ask once for each booked listing. The answer of
-  // one listing names its booking row. The id sorts after the newest id that a
-  // released build holds, so an older build refuses a backup that holds it.
+  // one listing names its booking row.
   entry(
     "2026-11-27_question_answer_level",
     () => import("./2026-11-27_question_answer_level.ts"),
-  ),
-  // Retain the marker for previews that added the unused string hold column.
-  entry(
-    "2026-11-27_string_hold_until",
-    () => import("./2026-11-27_string_hold_until.ts"),
-  ),
-  entry(
-    "2026-11-28_drop_string_hold_until",
-    () => import("./2026-11-28_drop_string_hold_until.ts"),
-  ),
-  entry(
-    "2026-11-28_line_answers_at_booking",
-    () => import("./2026-11-28_line_answers_at_booking.ts"),
   ),
 ];
 /* jscpd:ignore-end */
