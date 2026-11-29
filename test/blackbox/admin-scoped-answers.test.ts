@@ -8,6 +8,7 @@ import {
   attendeeIds,
   fieldFor,
   openDiscos,
+  textOf,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
@@ -358,6 +359,10 @@ describeWithEnv(
       );
       expect(cleared.status).toBe(302);
       expect(await textareaValue(owner, id, fieldOn(first))).toBe("");
+      const history = textOf((await owner.get(`/admin/attendees/${id}`)).html);
+      expect(history).toContain(
+        "No answer Changed. At booking: &quot;Day 1&quot;.",
+      );
       expect(await textareaValue(owner, id, fieldOn(second))).toBe(
         "Edited day 2",
       );
@@ -423,7 +428,7 @@ describeWithEnv(
         owner.submit(assignment, { listingIds }, `${assignment}/listings`);
       expect((await assign(null)).status).toBe(302);
       const field = `${fieldFor(question, discoA)}_at`;
-      expect(await textareaValue(owner, id, field)).toBeUndefined();
+      expect((await owner.get(edit(id))).html).not.toContain(`name="${field}"`);
       expect((await api.put(`${CREATE}/${id}`, { answers: [] })).status).toBe(
         200,
       );
@@ -483,7 +488,9 @@ describeWithEnv(
       expect(
         (await save({ [firstField]: "First ticket", qty0: "1" })).status,
       ).toBe(302);
-      expect(await textareaValue(owner, id, secondField)).toBeUndefined();
+      expect((await owner.get(edit(id))).html).not.toContain(
+        `name="${secondField}"`,
+      );
       expect((await save({ qty0: "2" })).status).toBe(302);
       expect(await textareaValue(owner, id, firstField)).toBe("First ticket");
       expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");
