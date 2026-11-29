@@ -54,6 +54,55 @@ import {
 import "#shared/square/limits.ts";
 import { withEnv } from "#test-utils/env.ts";
 
+/* jscpd:ignore-start -- static data, not code */
+/** Every exported tunable limit, by its environment key. */
+const TUNABLE_LIMIT_KEYS = [
+  "ACTIVITY_LOG_BACKFILL_BATCH",
+  "ADDRESS_CACHE_DAYS",
+  "ADDRESS_LOOKUP_LOCKOUT_MS",
+  "APIKEY_LOCKOUT_MS",
+  "ATTACHMENT_URL_MAX_AGE_S",
+  "BOOKING_LOCKOUT_MS",
+  "FORM_STASH_MAX_BYTES",
+  "FORM_STASH_MAX_ENTRIES",
+  "FORM_STASH_TTL_MS",
+  "LOGIN_LOCKOUT_MS",
+  "MAINTENANCE_PRUNE_BATCH",
+  "MAX_ADDRESS_LOOKUPS",
+  "MAX_APIKEY_ATTEMPTS",
+  "MAX_ATTACHMENT_SIZE",
+  "MAX_BACKUPS",
+  "MAX_BOOKING_ATTEMPTS",
+  "MAX_EMAIL_TEMPLATES",
+  "MAX_FORM_LINES",
+  "MAX_IMAGE_SIZE",
+  "MAX_LOGIN_ATTEMPTS",
+  "MAX_TEXTAREA_LENGTH",
+  "MAX_TOKEN_404S",
+  "PRUNE_CONTACTS_RETENTION_DAYS",
+  "PRUNE_INTERVAL_HOURS",
+  "PRUNE_LOGINS_RETENTION_DAYS",
+  "PRUNE_PAYMENTS_RETENTION_DAYS",
+  "PRUNE_SCAN_OPERATIONS_RETENTION_DAYS",
+  "PRUNE_SESSIONS_RETENTION_DAYS",
+  "PRUNE_SUMUP_RETENTION_HOURS",
+  "PRUNE_TOKENS_RETENTION_DAYS",
+  "PRUNE_UNUSED_STRINGS_RETENTION_DAYS",
+  "CHECKOUT_WINDOW_MINUTES",
+  "SCANNER_CSRF_MAX_AGE_S",
+  "SESSION_MAX_AGE_S",
+  "STALE_RESERVATION_MS",
+  "SUMUP_FIRST_CHECK_HOURS",
+  "SUMUP_RECHECK_HOURS",
+  "SUMUP_RECOVERY_BATCH",
+  "SUMUP_RECOVERY_INTERVAL_MINUTES",
+  "SUMUP_UNANSWERED_AFTER_HOURS",
+  "SUPPORT_FORM_NAG_DAYS",
+  "TOKEN_LOCKOUT_MS",
+  "TOKEN_WINDOW_MS",
+];
+/* jscpd:ignore-end */
+
 describe("limits", () => {
   describe("positiveIntOrDefault", () => {
     test("parses a positive integer string", () => {
@@ -210,53 +259,8 @@ describe("limits", () => {
      * new constant is added to limits.ts without an entry, this test fails.
      */
     test("entries match the set of exported tunable constants", () => {
-      const exportedKeys = [
-        "ACTIVITY_LOG_BACKFILL_BATCH",
-        "ADDRESS_CACHE_DAYS",
-        "ADDRESS_LOOKUP_LOCKOUT_MS",
-        "APIKEY_LOCKOUT_MS",
-        "ATTACHMENT_URL_MAX_AGE_S",
-        "BOOKING_LOCKOUT_MS",
-        "FORM_STASH_MAX_BYTES",
-        "FORM_STASH_MAX_ENTRIES",
-        "FORM_STASH_TTL_MS",
-        "LOGIN_LOCKOUT_MS",
-        "MAINTENANCE_PRUNE_BATCH",
-        "MAX_ADDRESS_LOOKUPS",
-        "MAX_APIKEY_ATTEMPTS",
-        "MAX_ATTACHMENT_SIZE",
-        "MAX_BACKUPS",
-        "MAX_BOOKING_ATTEMPTS",
-        "MAX_EMAIL_TEMPLATES",
-        "MAX_FORM_LINES",
-        "MAX_IMAGE_SIZE",
-        "MAX_LOGIN_ATTEMPTS",
-        "MAX_TEXTAREA_LENGTH",
-        "MAX_TOKEN_404S",
-        "PRUNE_CONTACTS_RETENTION_DAYS",
-        "PRUNE_INTERVAL_HOURS",
-        "PRUNE_LOGINS_RETENTION_DAYS",
-        "PRUNE_PAYMENTS_RETENTION_DAYS",
-        "PRUNE_SCAN_OPERATIONS_RETENTION_DAYS",
-        "PRUNE_SESSIONS_RETENTION_DAYS",
-        "PRUNE_SUMUP_RETENTION_HOURS",
-        "PRUNE_TOKENS_RETENTION_DAYS",
-        "PRUNE_UNUSED_STRINGS_RETENTION_DAYS",
-        "CHECKOUT_WINDOW_MINUTES",
-        "SCANNER_CSRF_MAX_AGE_S",
-        "SESSION_MAX_AGE_S",
-        "STALE_RESERVATION_MS",
-        "SUMUP_FIRST_CHECK_HOURS",
-        "SUMUP_RECHECK_HOURS",
-        "SUMUP_RECOVERY_BATCH",
-        "SUMUP_RECOVERY_INTERVAL_MINUTES",
-        "SUMUP_UNANSWERED_AFTER_HOURS",
-        "SUPPORT_FORM_NAG_DAYS",
-        "TOKEN_LOCKOUT_MS",
-        "TOKEN_WINDOW_MS",
-      ].sort();
       const entryKeys = LIMIT_ENTRIES.map((e) => e.envKey).sort();
-      expect(entryKeys).toEqual(exportedKeys);
+      expect(entryKeys).toEqual([...TUNABLE_LIMIT_KEYS].sort());
     });
 
     test("each entry's current value matches its exported constant", () => {
