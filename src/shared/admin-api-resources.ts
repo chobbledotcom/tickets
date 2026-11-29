@@ -27,6 +27,7 @@ import {
   ImageRowSchema,
   UpdateImageBodySchema,
 } from "#shared/admin-api-images.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
@@ -302,6 +303,9 @@ export type AdminApiResource = {
    *  replaces the standard delete handler. */
   custom?: Record<string, AdminApiCustomRoute>;
   createBodySchema?: v.GenericSchema;
+  /** The admin feature that owns the resource. While the feature is off, every
+   *  route of the resource answers its refusal, and the docs leave it out. */
+  feature?: AdminFeatureKey;
   /** The write fields of a resource whose only write keys are its field list. */
   fields?: FieldSpecs;
   /** The display name the server logs and confirms with ("Attribute"). The
@@ -379,6 +383,7 @@ export const ADMIN_API_RESOURCES = {
         responseSchema: attributeTableRow.singleSchema,
       },
     },
+    feature: "attributes",
     ...attributeTableRow,
     ...fieldBodies(ATTRIBUTE_FIELDS),
   },
@@ -403,6 +408,7 @@ export const ADMIN_API_RESOURCES = {
       linkSearch: { method: "GET", subpath: "links" },
       links: { method: "GET", subpath: ":sourceId/links" },
     },
+    feature: "externalSources",
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
     updateBodySchema: UpdateExternalSourceBodySchema,
   },
@@ -454,6 +460,7 @@ export const ADMIN_API_RESOURCES = {
       // attendee-answers link, newest booking first.
       bookings: { method: "GET", subpath: ":questionId/bookings" },
     },
+    feature: "questions",
     ...resourceTableRow("Question", "questions", QuestionRowSchema),
     updateBodySchema: questionBodies.update,
   },
@@ -484,6 +491,7 @@ export const ADMIN_API_RESOURCES = {
       "terms-post": { method: "POST", subpath: "terms" },
       "terms-put": { method: "PUT", subpath: "terms" },
     },
+    feature: "site",
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
   },
