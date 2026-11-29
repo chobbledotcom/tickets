@@ -288,6 +288,9 @@ export const recordSurfaceOf = (
  */
 export interface RecordSpec<
   Shape extends RecordShape,
+  NameField extends
+    | (keyof FullRowOf<Shape> & string)
+    | undefined = keyof FullRowOf<Shape> & string,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
 > extends AfterCommitConfig {
   /** The words the activity log uses for this record. */
@@ -328,7 +331,7 @@ export interface RecordSpec<
    * update input carries the values the row now holds. */
   readonly logName: (input: InputOf<Shape>) => string;
   /** The display-name column, for the JSON delete confirmation. */
-  readonly nameField?: keyof FullRowOf<Shape> & string;
+  readonly nameField?: NameField;
   /** The message key of the name a delete confirmation page asks for. */
   readonly nameLabel?: string;
   /** The row's display name: the delete confirmation and the activity log. */
@@ -378,8 +381,11 @@ export interface AdminRecord<
   Answers extends RecordAnswers<FullRowOf<Shape>> = RecordAnswers<
     FullRowOf<Shape>
   >,
+  NameField extends (keyof FullRowOf<Shape> & string) | undefined =
+    | (keyof FullRowOf<Shape> & string)
+    | undefined,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
-> extends RecordSpec<Shape, Surface>,
+> extends RecordSpec<Shape, NameField, Surface>,
     RecordSurface {
   readonly create: PlannedCommand<
     [input: InputOf<Shape>],
@@ -389,6 +395,9 @@ export interface AdminRecord<
   readonly getAll: GetAllCommand<ListRowOf<Shape>>;
   readonly load: LoadCommand<FullRowOf<Shape>>;
   readonly loadAfterWrite: LoadAfterWriteCommand<FullRowOf<Shape>>;
+  /** The display-name column. Undefined on a page-only record with no JSON
+   *  API, which the API record type then excludes. */
+  readonly nameField: NameField;
   readonly remove: DeleteCommand<Answers["remove"]>;
   readonly rule: RecordRule<InputOf<Shape>, RowOf<Shape>>;
   readonly update: PlannedCommand<

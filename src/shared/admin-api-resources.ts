@@ -27,6 +27,7 @@ import {
   ImageRowSchema,
   UpdateImageBodySchema,
 } from "#shared/admin-api-images.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
@@ -129,8 +130,6 @@ export const ListingRowSchema = v.looseObject({
   slug: v.string(),
 });
 
-export type AdminApiListing = v.InferOutput<typeof ListingRowSchema>;
-
 /** The three flags and the reservation amount of an attendee status answer
  *  the stored-column defaults (off, "0") when a create leaves them out. The
  *  row reads the update view, so it requires no flag. */
@@ -211,8 +210,6 @@ const attributeBodies = apiBodyPair(apiFieldsOf(ATTRIBUTE_FIELDS));
  *  surfaces alike. The server parses the same shape for the option's create
  *  and its update. */
 export const OptionBodySchema = v.object({ text: v.string() });
-export type AdminApiOptionBody = v.InferOutput<typeof OptionBodySchema>;
-
 /** The body a question create carries: the text and the display type are
  *  required, the same two fields the question form requires. The assign-all
  *  switch is optional and defaults to off. */
@@ -306,6 +303,9 @@ export type AdminApiResource = {
    *  replaces the standard delete handler. */
   custom?: Record<string, AdminApiCustomRoute>;
   createBodySchema?: v.GenericSchema;
+  /** The admin feature that owns the resource. While the feature is off, every
+   *  route of the resource answers its refusal, and the docs leave it out. */
+  feature?: AdminFeatureKey;
   /** The display name the server logs and confirms with ("Attribute"). The
    *  single-envelope key and the id param name derive from it lowercased. */
   label: string;
@@ -372,6 +372,7 @@ export const ADMIN_API_RESOURCES = {
       },
     },
     createBodySchema: attributeBodies.create,
+    feature: "attributes",
     ...attributeTableRow,
     updateBodySchema: attributeBodies.update,
   },
@@ -396,6 +397,7 @@ export const ADMIN_API_RESOURCES = {
       linkSearch: { method: "GET", subpath: "links" },
       links: { method: "GET", subpath: ":sourceId/links" },
     },
+    feature: "externalSources",
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
     updateBodySchema: UpdateExternalSourceBodySchema,
   },
@@ -448,6 +450,7 @@ export const ADMIN_API_RESOURCES = {
       // attendee-answers link, newest booking first.
       bookings: { method: "GET", subpath: ":questionId/bookings" },
     },
+    feature: "questions",
     ...resourceTableRow("Question", "questions", QuestionRowSchema),
     updateBodySchema: questionBodies.update,
   },
@@ -478,6 +481,7 @@ export const ADMIN_API_RESOURCES = {
       "terms-post": { method: "POST", subpath: "terms" },
       "terms-put": { method: "PUT", subpath: "terms" },
     },
+    feature: "site",
     ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
     updateBodySchema: UpdateSitePageBodySchema,
   },

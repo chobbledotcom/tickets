@@ -97,7 +97,8 @@ type DeclaredSpec<
   Update,
   Remove,
   Refusal,
-> = Omit<RecordSpec<Shape, Surface>, "deleteRefusal" | "write"> & {
+  NameField extends (keyof FullRowOf<Shape> & string) | undefined,
+> = Omit<RecordSpec<Shape, NameField, Surface>, "deleteRefusal" | "write"> & {
   readonly deleteRefusal?: Refusal;
   readonly write?: RecordWrites<
     InputOf<Shape>,
@@ -122,16 +123,35 @@ export type RecordDefiner<
   Update extends WriteVerdict<FullRowOf<Shape>> = never,
   Remove extends DeleteVerdict = never,
   Refusal extends DeleteRefusal = never,
+  NameField extends
+    | (keyof FullRowOf<Shape> & string)
+    | undefined = "nameField" extends Filled
+    ? keyof FullRowOf<Shape> & string
+    : undefined,
 >(
   spec: Omit<
-    DeclaredSpec<Shape, Surface, Create, Update, Remove, Refusal>,
+    DeclaredSpec<Shape, Surface, Create, Update, Remove, Refusal, NameField>,
     Filled
   >,
-) => AdminRecord<
+) => RecordResult<
   Shape,
   AnswersOf<FullRowOf<Shape>, Create, Update, Remove, Refusal>,
+  Filled,
+  NameField,
   Surface
 >;
+
+/** The record a definer answers. A definer that fills the name field gives a
+ *  concrete column, so the API can require it. */
+type RecordResult<
+  Shape extends RecordShape,
+  Answers extends RecordAnswers<FullRowOf<Shape>>,
+  Filled,
+  NameField extends (keyof FullRowOf<Shape> & string) | undefined,
+  Surface extends RecordAreaId | RecordSurface,
+> = "nameField" extends Filled
+  ? AdminRecord<Shape, Answers, keyof FullRowOf<Shape> & string, Surface>
+  : AdminRecord<Shape, Answers, NameField, Surface>;
 
 /** The input of a record with no domain rule passes unchanged. */
 const acceptInput = <Input>(input: Input) => okResult(input);
@@ -155,8 +175,13 @@ const buildRecord = <
     | RecordAreaId
     | RecordSurface,
 >(
-  spec: RecordSpec<Shape, Surface>,
-): AdminRecord<Shape, RecordAnswers<FullRowOf<Shape>>, Surface> => {
+  spec: RecordSpec<Shape, keyof FullRowOf<Shape> & string, Surface>,
+): AdminRecord<
+  Shape,
+  RecordAnswers<FullRowOf<Shape>>,
+  (keyof FullRowOf<Shape> & string) | undefined,
+  Surface
+> => {
   type Row = RowOf<Shape>;
   type Input = InputOf<Shape>;
   type FullRow = FullRowOf<Shape>;
@@ -439,6 +464,7 @@ const buildRecord = <
     getAll,
     load,
     loadAfterWrite,
+    nameField: spec.nameField,
     rule,
   };
 };
