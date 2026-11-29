@@ -236,11 +236,13 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   needs.
 - **Keep a pull request under 1,000 changed `src/` lines**: A pull request
   changes fewer than 1,000 lines in `src/`, unless the owner asks for more.
-  Count them with `deno task diff-code-lines`, and read its `src` total. It
-  counts the added and deleted code lines since the branch left `origin/main`.
-  Comments, blank lines, imports and re-exports do not count. Put this count in
-  the pull request description. Split a larger change into stacked pull
-  requests (see [Stacked Pull Requests](#stacked-pull-requests)).
+  Count them with `deno task diff-code-lines`, and read its `src` line total.
+  It counts the added and deleted code lines since the branch left
+  `origin/main`. Comments, blank lines, imports and re-exports do not count.
+  The same task also counts the changed code tokens, which a change of layout
+  does not move. Put both counts in the pull request description. Split a
+  larger change into stacked pull requests (see
+  [Stacked Pull Requests](#stacked-pull-requests)).
 - **Keep the admin guide up to date**: When a change adds or changes a feature
   that an operator uses, update `/admin/guide` in the same pull request. The
   guide is data in `src/ui/templates/admin/guide/`. Add or edit the section the
@@ -730,9 +732,11 @@ automatic.
 - `deno task lint:ci` — the strict read-only lint that precommit runs
 - `deno task build:edge` — build for Bunny Edge deployment
 - `deno task diff-code-lines [base]` — count the changed lines of the branch
-  by area (`src`, `test`, other) and by kind. Its `src` total is the count
-  for the 1,000-line limit: comments, blank lines, imports and re-exports do
-  not count
+  by area (`src`, `test`, other) and by kind, then the changed code tokens.
+  Its `src` line total is the count for the 1,000-line limit: comments, blank
+  lines, imports and re-exports do not count. The token count diffs each
+  changed file token by token, so a formatter that wraps a call over several
+  lines adds nothing
 - `deno task check:file-lengths` — the 500-line limit over every source tree,
   against the accepted list that only shrinks. Pass `--update` after a split.
   The update refuses a rise. The 400-line aim is policy, not a gate: a file

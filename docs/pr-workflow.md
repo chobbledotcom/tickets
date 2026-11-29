@@ -408,7 +408,8 @@ The final description must name:
 - current-system value and exact production caller;
 - trusted and observed facts affected;
 - old path deleted;
-- the `deno task diff-code-lines` `src` count and the total changed-line count
+- the `deno task diff-code-lines` `src` line and token counts, and the total
+  changed-line count
 - database and provider call counts where relevant;
 - tests and mutation commands run;
 - pure-line and effect root changes, when the branch moved them.
