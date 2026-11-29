@@ -249,17 +249,15 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     const { sent } = await bookWithTypedNotes(shop.owner, shop.listing);
     expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
+    const held = await stored(checkout);
+    if (held.status !== "opened") throw new Error("No full order");
+    const { checkout_text_answers: texts, ...redacted } = held.record;
+    expect(texts).toContain("Call my parent");
     using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
     expect(
       (await deliverPayment(shop, checkout, { currency: null })).status,
     ).toBe(200);
-    const order = await stored(checkout);
-    expect(order).toMatchObject({
-      record: { name: "Sealed Buyer" },
-      status: "opened",
-    });
-    if (order.status !== "opened") throw new Error("No refund order");
-    expect(order.record.checkout_text_answers).toBeUndefined();
+    expect(await stored(checkout)).toEqual(holding(redacted));
     expect(await tableRowCount("strings")).toBe(0);
     expect(
       (await deliverPayment(shop, checkout, { currency: null })).status,
