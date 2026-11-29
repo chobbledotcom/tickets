@@ -6,7 +6,6 @@ import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -389,12 +388,9 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
     await expectOneRefundAcrossRetries(reference, "txn_rejected_once", "GB");
 
-    const redacted = requireValue(
-      await readSumupOrder("co_e2e", reference),
-      "No redacted SumUp order",
-    );
-    expect(redacted.name).toBe("Alice");
-    expect(Object.keys(redacted)).not.toContain("checkout_text_answers");
+    const redacted = await readSumupOrder("co_e2e", reference);
+    expect(redacted).toMatchObject({ name: "Alice" });
+    expect(JSON.stringify(redacted)).not.toContain('"checkout_text_answers":');
   });
 
   test("does not release a reserved failed booking into a second SumUp refund", async () => {
