@@ -5,11 +5,11 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
+import { releasedTextMeta } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { freeTextQuestionsOn } from "#test-utils/db-helpers/question-seeds.ts";
-import { signedMeta, singleItem } from "#test-utils/factories.ts";
 import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { setupStripe } from "#test-utils/settings.ts";
@@ -43,17 +43,10 @@ describeWithEnv(
       const event = checkoutSessionEvent({
         amountTotal: 1000,
         eventId: "evt_released",
-        metadata: signedMeta(
-          {
-            email: "released@example.com",
-            items: singleItem(listing.id, 1, 1000),
-            name: "Released Buyer",
-            text_answer_ids: JSON.stringify({
-              [String(listing.id)]: [{ q: question.id, s: 1 }],
-            }),
-          },
-          1000,
-        ),
+        metadata: releasedTextMeta(listing.id, question.id, {
+          email: "released@example.com",
+          name: "Released Buyer",
+        }),
         paymentIntent: "pi_released",
         sessionId: "cs_released",
       });

@@ -356,8 +356,9 @@ Prune ==
   /\ UNCHANGED <<sampledAge, checkoutCreated, linkEndEstablished, attemptHistorySafe,
                  replyHistorySafe, removalHistorySafe, awaitingSettlement, answerHistorySafe>>
 
-\* A paid reply can remove the handle, but the sealed order must keep the
-\* answers through the retry margin while it awaits local settlement.
+\* A paid reply can remove the handle, but the sealed order and the text that
+\* a released checkout staged must keep the answers through the retry margin
+\* while the checkout awaits local settlement.
 ObserveAnswerCleanup ==
   /\ handleState = "gone"
   /\ awaitingSettlement
