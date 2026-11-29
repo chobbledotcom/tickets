@@ -1,5 +1,6 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { bookingRowDelete } from "#db/attendees/booking-rows.ts";
+import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { moveLineAnswerHistory } from "#db/questions/attendee-answers/at-booking.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
@@ -23,7 +24,8 @@ const bookingInsertStatement = (
 type HistorySlot = Parameters<typeof moveLineAnswerHistory>[2][number];
 
 /** Delete replaced slots, copy source rows, then move their original answers
- * before the merge removes the source rows. */
+ * before the merge removes the source rows. `copiedRows` keys each copied row
+ * by its slot. */
 export const mergeBookingWrites = (
   sourceId: number,
   targetId: number,
@@ -33,6 +35,7 @@ export const mergeBookingWrites = (
   bookingsMoved: number;
   bookingsReplacedTarget: number;
   bookingsSkipped: number;
+  copiedRows: Set<string>;
   rowStatements: SqlStatement[];
 } => {
   const rowStatements: SqlStatement[] = [];
@@ -70,6 +73,7 @@ export const mergeBookingWrites = (
     bookingsMoved,
     bookingsReplacedTarget,
     bookingsSkipped,
+    copiedRows: new Set(movedSlots.map((slot) => bookingSlotKey(...slot))),
     rowStatements,
   };
 };

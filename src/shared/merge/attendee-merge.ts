@@ -680,13 +680,19 @@ export const applyAttendeeMerge = async (
     bookingsMoved,
     bookingsSkipped,
     bookingsReplacedTarget,
+    copiedRows,
   } = mergeBookingWrites(sourceId, targetId, diff.bookingItems, (item) =>
     copiesSourceBooking(item, decision),
   );
 
   // Free-text answers are not part of the merge diff UI. They are read now,
   // before the batch below deletes the source's rows.
-  const freeTexts = await mergedFreeTexts(targetId, sourceId, privateKey);
+  const freeTexts = await mergedFreeTexts(
+    targetId,
+    sourceId,
+    privateKey,
+    copiedRows,
+  );
 
   // --- 4. Resolve decision-17 money for the discarded conflicting bookings ---
   const {
