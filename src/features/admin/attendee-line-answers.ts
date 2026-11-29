@@ -1,5 +1,3 @@
-import { getAllGroupNames } from "#db/groups.ts";
-import { getAllListings } from "#db/listings/records.ts";
 import {
   type BookedLineAnswer,
   getBookedLineAnswers,
@@ -7,7 +5,6 @@ import {
 import {
   isTicketHeld,
   lineLabel,
-  namesWithMissing,
   ticketAnswerName,
 } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
@@ -16,6 +13,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { answerNote, noteLines } from "#templates/admin/answer-rows.ts";
 import { questionTextFlat } from "#templates/admin/questions.tsx";
+import { loadAnswerLineNames } from "./attendee-answer-slots.ts";
 
 /** One answer as the attendee page shows it: what it answers, the answer, and
  * a note when its ticket is no longer booked. */
@@ -47,23 +45,7 @@ export const loadLineAnswerRows = async (
     requireRequestPrivateKey,
   );
   if (answers.length === 0) return [];
-  const [listings, packages] = await Promise.all([
-    getAllListings(),
-    getAllGroupNames(),
-  ]);
-  const names = {
-    listings: namesWithMissing(
-      new Map(listings.map((listing) => [listing.id, listing.name])),
-      answers.flatMap(({ listingId, parentListingId }) => [
-        listingId,
-        parentListingId,
-      ]),
-    ),
-    packages: namesWithMissing(
-      packages,
-      answers.map((answer) => answer.packageGroupId),
-    ),
-  };
+  const names = await loadAnswerLineNames(answers);
   return answers.map((answer) => {
     const showOriginal = answer.lineRemoved || answer.question === null;
     const wording = requireValue(

@@ -3,8 +3,6 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
-import { getAllGroupNames } from "#db/groups.ts";
-import { getAllListings } from "#db/listings/records.ts";
 import type {
   AnswerRowDate,
   AnswerRowIdentity,
@@ -21,14 +19,13 @@ import {
   heldFieldName,
   lineAnswerLengthError,
   lineLabel,
-  namesWithMissing,
   storedLineSlotOf,
   ticketAnswerName,
   ticketOfFieldOrNull,
   unitsAsked,
 } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
-import { byId, fieldById } from "#fp";
+import { byId } from "#fp";
 import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
@@ -40,6 +37,7 @@ import {
   type AnswerSlot,
   answerSlotOf,
   asksOnSlot,
+  loadAnswerLineNames,
   questionsForAnswerSlots,
   slotAsksUnit,
 } from "./attendee-answer-slots.ts";
@@ -120,17 +118,7 @@ const droppedTicketName = async (
   slot: AnswerSlot,
   unit: number,
 ): Promise<string> => {
-  const [listings, packages] = await Promise.all([
-    getAllListings(),
-    getAllGroupNames(),
-  ]);
-  const label = lineLabel(slot, {
-    listings: namesWithMissing(fieldById("name")(listings), [
-      slot.listingId,
-      slot.parentListingId,
-    ]),
-    packages: namesWithMissing(packages, [slot.packageGroupId]),
-  });
+  const label = lineLabel(slot, await loadAnswerLineNames([slot]));
   const date = formatDateRangeLabel(slot.startAt, null);
   return ticketAnswerName(
     { ...question, text: questionTextFlat(question.text) },
