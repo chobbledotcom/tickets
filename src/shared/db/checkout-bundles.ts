@@ -61,15 +61,15 @@ export const sealCheckoutBundle = async (
   return token;
 };
 
-/** Name the checkout that a sealed order belongs to, after the provider
- * makes it. A Square checkout can take payment for the link's whole lifetime,
- * so the prune keeps the order that long (see `prune.ts`). */
+/** After Square creates the link, start its retention clock. The seal
+ * predates the link and must not shorten the link's retry window. */
 export const linkCheckoutBundleToSession = async (
   token: string,
   sessionId: string,
 ): Promise<void> => {
   await execute(
     update(tables.checkout_bundles, {
+      createdAt: nowIso(),
       sessionIndex: await hmacHash(sessionId),
     }).where({ tokenIndex: await hmacHash(token) }),
   );

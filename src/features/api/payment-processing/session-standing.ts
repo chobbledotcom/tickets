@@ -8,9 +8,14 @@ import { bookingEventGroup } from "#accounting/mappers.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 import { queryOne } from "#db/client.ts";
-import { type RowHolding, rowHolding } from "#db/processed-payments.ts";
+import {
+  type RowHolding,
+  rowHolding,
+  STALE_RESERVATION_MS,
+} from "#db/processed-payments.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import type { StoredPaymentFailure } from "#payment/row-state.ts";
+import { isoBefore } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /**
@@ -18,8 +23,7 @@ import { requireValue } from "#shared/required-value.ts";
  * - handled: the payment row holds a final outcome, such as a refund.
  * - recorded: the payment row is gone, but the ledger holds the money, so the
  *   outcome is known only to be final.
- * - reserved: no outcome yet, but a payment row exists. Another delivery holds
- *   the session and is settling it.
+ * - reserved: another delivery still holds the session.
  * - open: none of these. The order is lost.
  */
 export type SessionStanding =
@@ -29,8 +33,8 @@ export type SessionStanding =
   | { kind: "reserved" }
   | { kind: "open" };
 
-/** What a standing read found: what the payment row holds, whether a row
- * exists at all, and whether the ledger holds a leg. */
+/** What the payment row holds, whether a delivery still holds the session,
+ * and whether the ledger holds a leg. */
 export type StandingFacts = {
   readonly row: RowHolding;
   readonly claimed: boolean;
@@ -72,7 +76,8 @@ export const sessionStanding = async (
         (SELECT payment.failure_data FROM processed_payments AS payment
           WHERE payment.payment_session_id = ${sessionId}) AS failure_data,
         EXISTS(SELECT 1 FROM processed_payments AS payment
-                WHERE payment.payment_session_id = ${sessionId}) AS claimed,
+                WHERE payment.payment_session_id = ${sessionId}
+                  AND payment.processed_at >= ${isoBefore(STALE_RESERVATION_MS)}) AS claimed,
         EXISTS(SELECT 1 FROM transfers AS transfer
                 WHERE transfer.event_group IN (${sqlList(eventGroups)})) AS recorded`,
   );
