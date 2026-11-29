@@ -928,7 +928,7 @@
     "contraction": 1
   },
   "src/shared/email/answers.ts": {
-    "long-sentence": 4
+    "long-sentence": 3
   },
   "src/shared/email/bulk.ts": {
     "banned-modal": 3,
