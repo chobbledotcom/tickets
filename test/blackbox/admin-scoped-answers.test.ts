@@ -407,7 +407,7 @@ describeWithEnv(
         owner.submit(assignment, { listingIds }, `${assignment}/listings`);
       expect((await assign(null)).status).toBe(302);
       const field = `${fieldFor(question, discoA)}_at`;
-      expect(await textareaValue(owner, id, field)).toBeUndefined();
+      expect((await owner.get(edit(id))).html).not.toContain(`name="${field}"`);
       expect((await api.put(`${CREATE}/${id}`, { answers: [] })).status).toBe(
         200,
       );
