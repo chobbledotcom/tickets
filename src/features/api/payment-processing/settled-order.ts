@@ -14,7 +14,9 @@ import { buildMetadata } from "#shared/payment-helpers.ts";
 import { receiptRecord } from "#shared/session-metadata.ts";
 
 /** Replace a settled session's sealed order with its receipt. A checkout that
- * carries its order in its own fields has nothing sealed to replace. */
+ * carries its order in its own fields has nothing sealed to replace. The
+ * write needs no guard: a receipt is the last state of the row, and a second
+ * write puts back the same fields. */
 export const keepOrderReceipt = async ({
   intent,
   session,

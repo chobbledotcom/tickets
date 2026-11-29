@@ -91,6 +91,11 @@ The prune task deletes the sealed checkout orders in `checkout_bundles`:
 - A Square order goes 183 days after Square makes the link. That holds the
   180-day link lifetime and the webhook retries.
 
+When a session settles, the site replaces its order with a receipt at once.
+The receipt keeps the lines, the origin, the balance attendee, the allocations,
+and the thank-you link. It keeps no personal details. The receipt stays until
+the prune deletes the row on the same schedule.
+
 An abandoned Square checkout keeps its whole sealed order for 183 days. The
 order holds the name, email address, phone number, postal address, and answers.
 The earlier release deleted the staged answers when the link ended. This trade
