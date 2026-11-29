@@ -5,7 +5,7 @@ import {
   type AttendeeLineAnswerWrite,
   lineAnswerWriteKey,
 } from "#db/questions/attendee-answers/save.ts";
-import { asksEachLine, lineKey } from "#db/questions/line-answers.ts";
+import { asksEachLine } from "#db/questions/line-answers.ts";
 import { findAnswerById } from "#db/questions/parsing.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
@@ -28,7 +28,7 @@ const POSITIVE_ID = integerAtLeast(1);
 const SCOPED_SLOT = v.strictObject({
   listing_id: POSITIVE_ID,
   package_group_id: v.optional(integerAtLeast(0)),
-  parent_listing_id: v.optional(integerAtLeast(0), 0),
+  parent_listing_id: v.optional(integerAtLeast(0)),
   start_at: OptionalNullableStringSchema,
   ticket: v.optional(integerAtLeast(0), 0),
 });
@@ -67,13 +67,13 @@ const parseChoice = (
 type AnswerContext = {
   questionsById: Map<number, QuestionWithAnswers>;
   questionListingMap: QuestionListingMap;
-  slotsByPath: Map<string, AnswerSlot[]>;
+  slotsByListing: Map<number, AnswerSlot[]>;
 };
 
 const parseScopedText = (
   entry: Record<string, unknown>,
   question: QuestionWithAnswers,
-  { questionListingMap, slotsByPath }: AnswerContext,
+  { questionListingMap, slotsByListing }: AnswerContext,
   at: string,
 ): Result<AttendeeLineAnswerWrite> => {
   const parsed = v.safeParse(SCOPED_SLOT, entry.line);
@@ -84,16 +84,13 @@ const parseScopedText = (
   }
   const { listing_id, package_group_id, parent_listing_id, start_at, ticket } =
     parsed.output;
-  const path = {
-    listingId: listing_id,
-    packageGroupId: parent_listing_id === 0 ? (package_group_id ?? 0) : 0,
-    parentListingId: parent_listing_id,
-  };
   const candidates =
-    slotsByPath
-      .get(lineKey(path))
+    slotsByListing
+      .get(listing_id)
       ?.filter(
         (slot) =>
+          (parent_listing_id === undefined ||
+            slot.parentListingId === parent_listing_id) &&
           (start_at === undefined || slot.startAt === start_at) &&
           (package_group_id === undefined ||
             slot.bookingPackageGroupId === package_group_id),
@@ -110,6 +107,7 @@ const parseScopedText = (
     return errorResult(`${at}.line.ticket is not asked on this booked row`);
   }
   const text = parseFreeText(entry.freeText, question.id, at);
+  const { quantity: _quantity, ...row } = slot;
   return text.ok
     ? okResult({
         ...text.value,
@@ -239,7 +237,7 @@ const parseApiAnswers = async (
   const context = {
     questionListingMap,
     questionsById: byId(questions),
-    slotsByPath: Map.groupBy(booked, lineKey),
+    slotsByListing: Map.groupBy(booked, ({ listingId }) => listingId),
   };
   const answers = parseEach(raw, "answers", (entry, at) =>
     parseAnswer(entry, context, at),

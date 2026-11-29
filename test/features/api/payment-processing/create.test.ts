@@ -241,6 +241,20 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     expect(specForFailure(result).code).toBe("unexpected_error");
   });
 
+  test("asks for a retry when it cannot seal the booking", async () => {
+    const error = new Error("The key could not seal the booking");
+    using _encrypt = stub(crypto.subtle, "encrypt", () =>
+      Promise.reject(error),
+    );
+    using create = stubSuccessfulBooking();
+
+    expect(await preparationResult({ total: 1000 })).toEqual({
+      error,
+      ok: null,
+    });
+    expect(create.calls).toHaveLength(0);
+  });
+
   test("reports a missing paid amount before the atomic write starts", async () => {
     using create = stubSuccessfulBooking();
 

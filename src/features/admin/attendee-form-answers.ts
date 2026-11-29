@@ -62,7 +62,7 @@ const rowKey = (slot: Omit<LineTicket, "unit"> & AnswerRowDate) =>
     slot.listingId,
     slot.startAt,
     slot.parentListingId,
-    slot.packageGroupId,
+    slot.bookingPackageGroupId ?? slot.packageGroupId,
   );
 
 const savedTexts = async (attendeeId: number): Promise<Map<string, string>> => {

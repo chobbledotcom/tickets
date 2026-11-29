@@ -9,6 +9,7 @@
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import { executeBatch, type TxScope } from "#db/client.ts";
 import type {
+  AnswerRowIdentity,
   BookingAnswers,
   LineTextAnswer,
   TextAnswer,
@@ -24,10 +25,12 @@ import { type SqlSlot, type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 
-/** Admin writes know the exact stored package, including for folded rows. */
-export type AttendeeLineAnswerWrite = LineTextAnswer & {
-  bookingPackageGroupId?: number;
-};
+/** Edits target booked rows only. Merge also carries answers on held rows
+ * whose quantity is now zero. */
+export type AttendeeLineAnswerWrite = LineTextAnswer &
+  AnswerRowIdentity & {
+    bookedOnly?: true;
+  };
 
 /** The question, booking row and ticket that the write targets. */
 export const lineAnswerWriteKey = (answer: AttendeeLineAnswerWrite): string =>
@@ -179,6 +182,7 @@ const lineAnswerStatements = (
   const rows = attendeeRows(normalized, (set) =>
     set.lineAnswers.map((answer) => ({
       ...lineSlotOf(answer),
+      bookedOnly: answer.bookedOnly ? 1 : 0,
       exactPackage: answer.bookingPackageGroupId ?? null,
       pinned: answer.startAt !== undefined,
       questionId: answer.questionId,
@@ -214,6 +218,7 @@ const lineAnswerStatements = (
     row.pinned ? 1 : 0,
     row.startAt,
     row.exactPackage,
+    row.bookedOnly,
   ];
   const statements: SqlStatement[] = [];
   pushAnswerRows(statements, ref, {

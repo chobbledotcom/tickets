@@ -5,6 +5,7 @@ import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
 import { expandChildAllocations } from "#db/attendees/order-parents.ts";
 import type {
   AnswerRowDate,
+  AnswerRowIdentity,
   LineSlot,
   LineTextAnswer,
   LineTicket,
@@ -71,16 +72,19 @@ export const answerKey = (
 export const ticketFieldName = (questionId: number, ticket: LineTicket) =>
   `question${questionId}_line${lineKey(ticket)}_ticket${ticket.unit}`;
 
-/** The name under which a sender holds one free-text answer. A stored answer
- * also names the date of its booking row, so two rows of one slot on different
- * dates keep their own texts. An answer typed at checkout has no date. */
+/** Checkout uses a short field. Stored answers also name the actual package
+ * and date of the booking row, even on a folded child. */
 export const heldFieldName = (
   questionId: number,
-  ticket: LineTicket & AnswerRowDate,
-): string =>
-  ticket.startAt === undefined
-    ? ticketFieldName(questionId, ticket)
-    : `${ticketFieldName(questionId, ticket)}_at${ticket.startAt ?? ""}`;
+  ticket: LineTicket & AnswerRowIdentity,
+): string => {
+  if (ticket.startAt === undefined) return ticketFieldName(questionId, ticket);
+  const row = {
+    ...ticket,
+    packageGroupId: ticket.bookingPackageGroupId ?? ticket.packageGroupId,
+  };
+  return `${ticketFieldName(questionId, row)}_at${ticket.startAt ?? ""}`;
+};
 
 const TICKET_FIELD =
   /^question(\d+)_line(\d+)_(\d+)_(\d+)_ticket(\d+)(?:_at(.*))?$/u;

@@ -161,6 +161,42 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
+  test("names the dates of two answers for the same listing", async () => {
+    const { attendee, listing } = await bookedBuyer("Hall");
+    const { question } = await seedListingLevelQuestion([listing.id], "Note");
+    const first = "2027-01-02";
+    const second = "2027-01-04";
+    const entries = [first, second].map((date) =>
+      makeEntry(listing, { date, id: attendee.id }),
+    );
+    const field = (date: string) =>
+      `question${question.id}_line${listing.id}_0_0_ticket0_at${date}T00:00:00Z`;
+    const lines = await loadOrderAnswerLines(
+      entries,
+      new Map([
+        [field(first), "Ava"],
+        [field(second), "Ben"],
+      ]),
+    );
+
+    expect(entries.map((entry) => lines.get(entryKey(entry)))).toEqual([
+      [
+        {
+          line_scoped: true,
+          question: "Note (Hall, Saturday 2 January 2027)",
+          text: "Ava",
+        },
+      ],
+      [
+        {
+          line_scoped: true,
+          question: "Note (Hall, Monday 4 January 2027)",
+          text: "Ben",
+        },
+      ],
+    ]);
+  });
+
   test("names the package of a row that rests under a parent", async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });

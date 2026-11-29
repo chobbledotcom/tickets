@@ -40,20 +40,25 @@ import { mapParallel } from "#fp";
 const recordAnswersStatement = (
   attendee: SqlSlot,
   listingIds: number[],
+  recordBlankLines = false,
 ): SqlStatement => sql`WITH booked(attendee_id, listing_id) AS (
       VALUES ${sqlRows(listingIds.map((listingId) => [attendee, listingId]))}
-    ), asked AS (
-      SELECT DISTINCT booked.attendee_id, question.id AS question_id
+    ), assigned AS (
+      SELECT DISTINCT booked.attendee_id, booked.listing_id, question.id AS question_id
       FROM booked
       INNER JOIN questions AS question
         ON question.assign_all = 1 OR question.id IN (
           SELECT listingQuestion.question_id FROM listing_questions AS listingQuestion
           WHERE listingQuestion.listing_id = booked.listing_id)
+    ), asked AS (
+      SELECT DISTINCT assigned.attendee_id, assigned.question_id
+      FROM assigned
+      INNER JOIN questions AS question ON question.id = assigned.question_id
       WHERE question.answer_level = 'booking' AND (question.display_type = 'free_text'
         OR EXISTS (SELECT 1 FROM answers AS offered
           WHERE offered.question_id = question.id AND offered.active = 1)
         OR EXISTS (SELECT 1 FROM attendee_answers AS given
-          WHERE given.attendee_id = booked.attendee_id AND given.question_id = question.id
+          WHERE given.attendee_id = assigned.attendee_id AND given.question_id = question.id
             AND given.booking_row_id IS NULL))
     ), original AS (
       SELECT asked.attendee_id, asked.question_id, given.answer_id, given.string_id,
@@ -109,7 +114,38 @@ export const bookedAnswersTail =
 export const recordAttendeeAnswersSql = (
   attendeeId: number,
   listingIds: number[],
-): SqlStatement => recordAnswersStatement(attendeeId, listingIds);
+): SqlStatement => recordAnswersStatement(attendeeId, listingIds, true);
+
+/** Move the original answers onto the new rows of a merged booking. */
+export const moveLineAnswerHistory = (
+  sourceId: number,
+  targetId: number,
+  slots: readonly (readonly [
+    listingId: number,
+    startAt: string | null,
+    parentListingId: number,
+    packageGroupId: number,
+  ])[],
+): SqlStatement =>
+  sql`WITH moved(listing_id, start_at, parent_listing_id, package_group_id) AS (
+        VALUES ${sqlRows(slots)}
+      )
+      UPDATE answers_at_booking AS original
+      SET attendee_id = ${targetId}, booking_row_id = target_line.id
+      FROM listing_attendees AS source_line
+      INNER JOIN listing_attendees AS target_line
+        ON target_line.attendee_id = ${targetId}
+        AND target_line.listing_id = source_line.listing_id
+        AND target_line.start_at IS source_line.start_at
+        AND target_line.parent_listing_id = source_line.parent_listing_id
+        AND target_line.package_group_id = source_line.package_group_id
+      INNER JOIN moved ON moved.listing_id = source_line.listing_id
+        AND moved.start_at IS source_line.start_at
+        AND moved.parent_listing_id = source_line.parent_listing_id
+        AND moved.package_group_id = source_line.package_group_id
+      WHERE original.attendee_id = ${sourceId}
+        AND source_line.attendee_id = original.attendee_id
+        AND source_line.id = original.booking_row_id`;
 
 /** Each question that an attendee with a record was asked at booking or
  * answers now, joined to both answers. Only an attendee with a record has
@@ -283,7 +319,7 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
       CASE WHEN line.id IS NULL THEN booked.start_at ELSE line.start_at END AS start_at,
       COALESCE(line.quantity, 0) AS quantity,
       line.id IS NULL AS line_removed,
-      (booked.free_text_index IS NOT NULL
+      (booked.question_text IS NOT NULL
         AND booked.free_text_index IS NOT givenString.text_index) AS changed
     FROM pair
     LEFT JOIN answers_at_booking AS booked
@@ -296,6 +332,7 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
       ON line.id = pair.booking_row_id AND line.attendee_id = ${attendeeId}
     LEFT JOIN strings AS givenString ON givenString.id = given.string_id
     LEFT JOIN questions AS question ON question.id = pair.question_id
+    WHERE booked.free_text IS NOT NULL OR given.string_id IS NOT NULL
     ORDER BY question.id IS NULL, question.sort_order,
       pair.question_id, pair.booking_row_id, pair.unit_index`);
 

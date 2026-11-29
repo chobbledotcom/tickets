@@ -15,6 +15,7 @@ import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
 import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import type { SumupCheckout } from "#shared/sumup-observation.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -82,8 +83,10 @@ export const stageSumupCheckout = async (): Promise<string> => {
 
 /** Inspect the stored order with the reference SumUp supplies. */
 export const readSumupOrder = async (sumupId: string, reference: string) => {
-  const sealed = await getSealedSumupCheckout({ sumupId });
-  if (sealed === null) throw new Error(`No staged checkout for ${sumupId}`);
+  const sealed = requireValue(
+    await getSealedSumupCheckout({ sumupId }),
+    `No staged checkout for ${sumupId}`,
+  );
   return (await openSumupCheckout(sealed, reference))?.metadata ?? null;
 };
 
@@ -96,14 +99,18 @@ export const readSumupOrder = async (sumupId: string, reference: string) => {
 export const stageSignedSumupCheckout = async (
   checkoutId: string,
   unitPrice = 1000,
+  textAnswers?: CheckoutIntent["textAnswers"],
 ): Promise<{
   listing: { id: number };
   reference: string;
   sessionId: string;
 }> => {
-  const staged = await stageSignedMultiItemSumupCheckout(checkoutId, 1, [
-    unitPrice,
-  ]);
+  const staged = await stageSignedMultiItemSumupCheckout(
+    checkoutId,
+    1,
+    [unitPrice],
+    textAnswers,
+  );
   const { listings, ...checkout } = staged;
   return { listing: listings[0]!, ...checkout };
 };
@@ -114,6 +121,7 @@ export const stageSignedMultiItemSumupCheckout = async (
   checkoutId: string,
   itemCount: number,
   unitPrices: number[] = [],
+  textAnswers?: CheckoutIntent["textAnswers"],
 ): Promise<{
   listings: { id: number }[];
   reference: string;
@@ -142,6 +150,7 @@ export const stageSignedMultiItemSumupCheckout = async (
     name: "Alice",
     phone: "",
     special_instructions: "",
+    textAnswers,
   };
   const sessionId = await storeSumupCheckout(
     reference,

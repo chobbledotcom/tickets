@@ -247,6 +247,7 @@ export const getAttendeeTextAnswers = async (
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
 export type LineAnswer = LineTicket & {
+  bookingPackageGroupId: number;
   /** The date of the booking row that holds the answer. */
   startAt: string | null;
   questionId: number;
@@ -289,6 +290,7 @@ const readLineAnswers = async (
   return mapParallel(async (row: LineAnswerRow & { attendee_id: number }) => ({
     attendeeId: row.attendee_id,
     ...lineSlotOfRow(row),
+    bookingPackageGroupId: row.package_group_id,
     quantity: row.quantity,
     questionId: row.question_id,
     startAt: row.start_at,

@@ -288,6 +288,11 @@ export const VERIFICATION_MODULES = [
         phase: "step",
       },
       {
+        data: sealedOrder((m) => m.recordedOrderRefundData),
+        name: "a refund of a settled session with no order",
+        phase: "step",
+      },
+      {
         data: sealedOrder((m) => m.lostOrderAckData),
         name: "an acknowledgement of a lost order with an alarm",
         phase: "step",

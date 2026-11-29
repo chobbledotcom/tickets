@@ -10,10 +10,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import type {
-  CreateAttendeeResult,
-  ListingBooking,
-} from "#db/attendee-types.ts";
+import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
 import {
@@ -190,6 +187,7 @@ const linkCreationWork =
 const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   const {
     adjustments,
+    bookings,
     created,
     lines,
     notifications,
@@ -198,12 +196,6 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     ticketToken,
   } = parsed;
   const { externalLink } = parsed;
-  const bookings: ListingBooking[] = lines.map((line) => ({
-    date: line.date,
-    ...(line.date === null ? {} : { durationDays: line.durationDays }),
-    listingId: line.listing.id,
-    quantity: line.quantity,
-  }));
   const order = toLedgerOrder(lines, adjustments);
   const receipts = { adjustments, payments };
   // Admin manual add can deliberately overbook (a warning shows, the system
@@ -239,6 +231,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
           ? emailPendingFor(lines)
           : PENDING_NOTIFICATION.none,
         name: parsed.name,
+        orderParentsAnnotated: true,
         phone: parsed.phone,
         remainingBalance,
         source: "admin",

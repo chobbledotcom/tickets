@@ -86,7 +86,7 @@ const ticketAnswer = (
   } = {},
 ) => ({
   listingId: 1,
-  packageGroupId,
+  packageGroupId: parentListingId === 0 ? packageGroupId : 0,
   parentListingId,
   quantity,
   questionId,

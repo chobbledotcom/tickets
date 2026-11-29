@@ -4,6 +4,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
+  linkCheckoutBundleToSession,
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
@@ -42,6 +43,24 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     clock.now += 1;
     await runDatabasePruning();
 
+    expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
+  });
+
+  test("keeps a Square order through retries measured from the created link", async () => {
+    using clock = new FakeTime();
+    const token = await sealCheckoutBundle(ORDER);
+    clock.now += 1_000;
+    await linkCheckoutBundleToSession(token, "square-order");
+
+    clock.now += 183 * DAY_MS;
+    await runDatabasePruning();
+    expect(await openCheckoutBundle(token)).toEqual({
+      record: ORDER,
+      status: "opened",
+    });
+
+    clock.now += 1;
+    await runDatabasePruning();
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
   });
 

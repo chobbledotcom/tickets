@@ -142,7 +142,6 @@ const indexLineAnswers = (
     const rowAnswers = answers?.get(row.id);
     if (!rowAnswers?.length) continue;
 
-    const slot = lineKey(lineSlotOfRow(row));
     for (const answer of rowAnswers) {
       // The export rows and answers are read separately. Hide a ticket's
       // answer if either read shows that the row no longer holds that ticket.
