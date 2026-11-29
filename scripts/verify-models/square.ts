@@ -55,72 +55,52 @@ const ageFields = {
 } as const;
 const ageMoveFields = { sourceAge: "Str", targetAge: "Str" } as const;
 
-type ReplyWitness = {
-  sampleTag: string;
-  expectedEvidence: "none" | "cancelled" | "missing" | "paid";
-  status: number;
-  text: string;
-};
+type ReplyWitness = readonly [
+  sampleTag: string,
+  expectedEvidence: "none" | "cancelled" | "missing" | "paid",
+  status: number,
+  text: string,
+];
 
-const paidReply: ReplyWitness = {
-  expectedEvidence: "paid",
-  sampleTag: "paid",
-  status: 409,
-  text: '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
-};
+const paidReply: ReplyWitness = [
+  "paid",
+  "paid",
+  409,
+  '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
+];
 
-const toFetchResult = (witness: ReplyWitness): FetchResult => ({
+const toFetchResult = ([, , status, text]: ReplyWitness): FetchResult => ({
   headers: new Headers(),
-  ok: witness.status >= 200 && witness.status < 300,
-  status: witness.status,
-  text: witness.text,
+  ok: status >= 200 && status < 300,
+  status,
+  text,
 });
 
 // Expected provider evidence must not be derived from the classifier's answer.
 const replyWitnesses: readonly ReplyWitness[] = [
-  {
-    expectedEvidence: "cancelled",
-    sampleTag: "cancelled",
-    status: 200,
-    text: '{"cancelled_order_id":"order"}',
-  },
-  {
-    expectedEvidence: "missing",
-    sampleTag: "missing",
-    status: 404,
-    text: '{"errors":[]}',
-  },
-  {
-    expectedEvidence: "paid",
-    sampleTag: "completed",
-    status: 400,
-    text: '{"errors":[{"code":"BAD_REQUEST","detail":"Order is COMPLETED and cannot be canceled"}]}',
-  },
+  ["cancelled", "cancelled", 200, '{"cancelled_order_id":"order"}'],
+  ["missing", "missing", 404, '{"errors":[]}'],
+  [
+    "completed",
+    "paid",
+    400,
+    '{"errors":[{"code":"BAD_REQUEST","detail":"Order is COMPLETED and cannot be canceled"}]}',
+  ],
   paidReply,
-  {
-    expectedEvidence: "none",
-    sampleTag: "success_without_id",
-    status: 200,
-    text: '{"id":"link"}',
-  },
-  {
-    expectedEvidence: "none",
-    sampleTag: "unreadable",
-    status: 200,
-    text: "not json",
-  },
-  {
-    expectedEvidence: "none",
-    sampleTag: "unpaid",
-    status: 400,
-    text: '{"errors":[{"code":"BAD_REQUEST","detail":"Order is UNPAID and cannot be canceled"}]}',
-  },
-  {
-    expectedEvidence: "none",
-    sampleTag: "unrelated_failure",
-    status: 400,
-    text: '{"errors":[{"code":"INVALID_VALUE","detail":"The field is wrong"}]}',
-  },
+  ["success_without_id", "none", 200, '{"id":"link"}'],
+  ["unreadable", "none", 200, "not json"],
+  [
+    "unpaid",
+    "none",
+    400,
+    '{"errors":[{"code":"BAD_REQUEST","detail":"Order is UNPAID and cannot be canceled"}]}',
+  ],
+  [
+    "unrelated_failure",
+    "none",
+    400,
+    '{"errors":[{"code":"INVALID_VALUE","detail":"The field is wrong"}]}',
+  ],
 ];
 const declared = movesIn(LINK_END_MOVES);
 
@@ -142,11 +122,11 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
   );
   const replyFacts = map(
     (witness: ReplyWitness): TlaFact<typeof replyFields> => {
-      const answer = toFetchResult(witness);
+      const [sampleTag, expectedEvidence] = witness;
       return {
-        eventId: squareLinkEndEventOf(answer),
-        expectedEvidence: witness.expectedEvidence,
-        sampleTag: witness.sampleTag,
+        eventId: squareLinkEndEventOf(toFetchResult(witness)),
+        expectedEvidence,
+        sampleTag,
       };
     },
   )(replyWitnesses);

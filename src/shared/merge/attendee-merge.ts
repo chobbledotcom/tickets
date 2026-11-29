@@ -633,26 +633,18 @@ const applyBookingDecisions = (
     const choice = decision.bookings[itemBookingKey(item)];
 
     if (item.conflictClass === "moveable") {
-      // No conflict — move source booking to target
-      insertStatements.push(
-        bookingInsertStatement(targetId, item.sourceBooking),
-      );
-      movedBookings.push(item.sourceBooking);
       bookingsMoved++;
     } else if (choice === "take_source" && item.targetBooking) {
-      // Swap in the source booking, in the one slot that the decision names.
       deleteTargetBookingStatements.push(
         bookingRowDelete(targetId, item.sourceBooking),
       );
-      insertStatements.push(
-        bookingInsertStatement(targetId, item.sourceBooking),
-      );
-      movedBookings.push(item.sourceBooking);
       bookingsReplacedTarget++;
     } else {
-      // keep_target or skip_source — do nothing for this booking
       bookingsSkipped++;
+      continue;
     }
+    movedBookings.push(item.sourceBooking);
+    insertStatements.push(bookingInsertStatement(targetId, item.sourceBooking));
   }
 
   return {

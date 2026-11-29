@@ -26,9 +26,6 @@ const paymentControl = dataFrom(
   () => import("#scripts/verify-models/counterexample.ts"),
 );
 const booking = dataFrom(() => import("#scripts/verify-models/booking.ts"));
-const sealedOrder = dataFrom(
-  () => import("#scripts/verify-models/sealed-order.ts"),
-);
 const workers = dataFrom(() => import("#scripts/verify-models/two-workers.ts"));
 const notification = dataFrom(
   () => import("#scripts/verify-models/notification-flag-lease.ts"),
@@ -245,7 +242,7 @@ export const VERIFICATION_MODULES = [
     kind: "model",
     module: "BookingReplay",
   },
-  {
+  modelFrom(() => import("#scripts/verify-models/sealed-order.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/sealed-order.ts",
@@ -267,51 +264,30 @@ export const VERIFICATION_MODULES = [
       "src/shared/db/prune.ts",
     ],
     controls: [
-      {
-        data: sealedOrder((m) => m.receiptBooksData),
-        name: "a booking made from a receipt",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.settledAlarmData),
-        name: "a lost-order alarm for a settled session",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.missedAlarmData),
-        name: "a lost order that raises no alarm",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.lostOrderRefundData),
-        name: "a refund of a lost order",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.recordedOrderRefundData),
-        name: "a refund of a settled session with no order",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.lostOrderAckData),
-        name: "an acknowledgement of a lost order with an alarm",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.earlyBundlePruneData),
-        name: "cleanup at the Stripe retry deadline",
-        phase: "step",
-      },
-      {
-        data: sealedOrder((m) => m.pendingRefundAckData),
-        name: "an acknowledgement of an unfinished refund",
-        phase: "step",
-      },
+      ["a booking made from a receipt", "step", "receiptBooksData"],
+      ["a lost-order alarm for a settled session", "step", "settledAlarmData"],
+      ["a lost order that raises no alarm", "step", "missedAlarmData"],
+      ["a refund of a lost order", "step", "lostOrderRefundData"],
+      [
+        "a refund of a settled session with no order",
+        "step",
+        "recordedOrderRefundData",
+      ],
+      [
+        "an acknowledgement of a lost order with an alarm",
+        "step",
+        "lostOrderAckData",
+      ],
+      ["cleanup at the Stripe retry deadline", "step", "earlyBundlePruneData"],
+      [
+        "an acknowledgement of an unfinished refund",
+        "step",
+        "pendingRefundAckData",
+      ],
     ],
-    data: sealedOrder((m) => m.sealedOrderModelData),
-    kind: "model",
+    data: "sealedOrderModelData",
     module: "SealedOrder",
-  },
+  }),
   {
     context: [
       "scripts/verify-models/two-workers.ts",
