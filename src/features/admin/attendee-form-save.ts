@@ -1,13 +1,16 @@
 import { logActivity } from "#db/activity-log.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type {
+  DesiredListingLine,
+  ListingAttendeeRow,
+} from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
+import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { t } from "#i18n";
 import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
@@ -16,7 +19,6 @@ import {
   type ParsedAttendeeForm,
   receiptsOf,
   toCreateInput,
-  toDesiredLines,
   toLedgerOrder,
 } from "#routes/admin/attendee-form-model.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
@@ -61,7 +63,7 @@ const savedRedirect = (
   });
 
 /** The submitted logistics assignment plan, or null when logistics is off. */
-type LogisticsPlan = {
+export type LogisticsPlan = {
   split: boolean;
   perListing: Map<number, LogisticsAssignment>;
 } | null;
@@ -129,6 +131,7 @@ export const applyCreate = async (
 };
 
 const EDIT_SAVE_ERRORS = {
+  answers_held: "attendee_form.error_answers_held",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
   subscription_live: "error.subscription_live",
@@ -139,11 +142,12 @@ export const applyEdit = async (
   attendeeId: number,
   parsed: ParsedAttendeeForm,
   attendee: Attendee,
-  questions: QuestionWithAnswers[],
-  answers: AttendeeAnswerSet,
+  desired: DesiredListingLine[],
+  answers: AttendeeAnswerSet | null,
   logisticsPlan: LogisticsPlan,
   existingByKey: Map<string, ListingAttendeeRow>,
   taxPlan: TaxSavePlan,
+  removedLineAnswers: RemovedLineAnswers,
 ): Promise<SaveOutcome> => {
   // Block marking an assigned built-site line no-quantity (no release path here).
   if (
@@ -164,15 +168,15 @@ export const applyEdit = async (
     return { ok: false, saveError: t("attendee_form.error_paid_no_qty") };
   }
 
-  const desired = toDesiredLines(parsed);
   const outcome = await saveAttendeeEdit({
     activity: `Attendee '${parsed.name}' updated`,
-    answers: questions.length > 0 ? answers : null,
+    answers,
     attendee,
     contact: parsed,
     desired,
     existingByKey,
     extraWork: [],
+    removedLineAnswers,
     statusId: parsed.statusId,
     taxPlan,
   });

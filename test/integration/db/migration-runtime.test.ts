@@ -180,6 +180,32 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       });
     }
 
+    test("keeps booking originals when the history key expands to lines and tickets", async () => {
+      await executeBatch([
+        sql`DROP TABLE answers_at_booking`,
+        sql`CREATE TABLE answers_at_booking (attendee_id INTEGER NOT NULL,
+          question_id INTEGER NOT NULL, question_text TEXT NOT NULL,
+          answer_id INTEGER, answer_text TEXT, free_text TEXT, free_text_index TEXT)`,
+        sql`CREATE UNIQUE INDEX idx_answers_at_booking_unique
+          ON answers_at_booking (attendee_id, question_id)`,
+        sql`INSERT INTO answers_at_booking VALUES (1, 2, 'original', NULL, NULL, NULL, NULL)`,
+      ]);
+      await markMigrationsPending(["2026-11-28_line_answers_at_booking"]);
+      await initDb();
+      await getDb().execute(sql`INSERT INTO answers_at_booking
+        (attendee_id, question_id, question_text, booking_row_id)
+        VALUES (1, 2, 'same question, another line', 3)`);
+      const { rows } = await getDb().execute(
+        sql`SELECT question_text, booking_row_id, unit_index FROM answers_at_booking
+          ORDER BY booking_row_id`,
+      );
+      expect(rows).toMatchObject([
+        { booking_row_id: null, question_text: "original", unit_index: 0 },
+        { booking_row_id: 3, unit_index: 0 },
+      ]);
+      await expectSchemaHashStored();
+    });
+
     test("baselining writes nothing when every migration is already recorded", async () => {
       const client = getDb();
       const batch = client.batch.bind(client);

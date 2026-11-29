@@ -21,9 +21,10 @@ import {
   THANK_YOU_URL,
   useCardShop,
 } from "#test/blackbox/card-shop.ts";
+import { attendeeIds, bookWithTypedNotes } from "#test/blackbox/discos.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
+import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -176,16 +177,21 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
   const errors = setupErrorSpy();
 
-  test("keeps booking text inside the sealed order until settlement", async () => {
+  test("keeps booking and listing free text inside the order until settlement", async () => {
     const shop = await open();
     const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing);
     expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
 
-    expect(await stored(checkout)).toMatchObject({
-      record: { checkout_text_answers: JSON.stringify(texts) },
-      status: "opened",
-    });
+    expect(await tableRowCount("strings")).toBe(0);
+
+    const order = await stored(checkout);
+    if (order.status !== "opened") throw new Error("No sealed order");
+    expect(
+      JSON.parse(
+        requireValue(order.record.checkout_text_answers, "No checkout text"),
+      ),
+    ).toEqual(texts);
     expect(Object.keys(checkout.metadata).sort()).toEqual([
       "_origin",
       "bundle",
@@ -211,6 +217,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     );
     expectIncludesAll(String(sentMail.emailCall()?.body?.text), [
       "Booking note: Call my parent",
+      "Listing note (Quiz Night): Ask for Ava",
     ]);
     expect(await stored(checkout)).toEqual(
       holding({
@@ -220,6 +227,10 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       }),
     );
     expect(await rosterOf(shop)).toEqual([["Sealed Buyer", 1]]);
+    const [id] = await attendeeIds(shop.api, shop.listing);
+    const detail = await shop.owner.get(`/admin/attendees/${id}`);
+    expectIncludesAll(detail.html, ["Call my parent", "Ask for Ava"]);
+    expect(await tableRowCount("strings")).toBe(2);
   });
 
   test("removes the email text after returning a malformed charge", async () => {
@@ -238,6 +249,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     });
     if (order.status !== "opened") throw new Error("No refund order");
     expect(order.record.checkout_text_answers).toBeUndefined();
+    expect(await tableRowCount("strings")).toBe(0);
     expect(
       (await deliverPayment(shop, checkout, { currency: null })).status,
     ).toBe(200);

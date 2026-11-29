@@ -91,7 +91,8 @@ describeWithEnv(
       // own migration test. The listing-fields trim backfill is data-only and
       // covered by its own migration test.
       // The checkout answer marker and table drop own no additive object.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 30);
+      // The string hold marker and column drop own no additive object.
+      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 32);
     });
 
     test("removes the old checkout answer table on upgrade", async () => {
@@ -103,6 +104,18 @@ describeWithEnv(
 
       await drop.up();
       await expect(drop.verify()).resolves.toBe(undefined);
+    });
+
+    test("removes the old string hold column on upgrade", async () => {
+      await getDb().execute(
+        sql`ALTER TABLE strings ADD COLUMN hold_until TEXT`,
+      );
+      await migrationById("2026-11-28_drop_string_hold_until").up();
+
+      const columns = await getDb().execute(
+        sql`SELECT name FROM pragma_table_info('strings') WHERE name = 'hold_until'`,
+      );
+      expect(columns.rows).toEqual([]);
     });
 
     test("restores triggers attached to a dropped table", async () => {

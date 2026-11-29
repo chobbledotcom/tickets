@@ -18,6 +18,7 @@ import type {
 } from "#db/attendee-types.ts";
 import { settings } from "#db/settings.ts";
 import { range } from "#fp";
+import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
   type PackagePricesByListingId,
   parseLines,
@@ -203,10 +204,13 @@ export const parseAttendeeForm = (
     email: form.getString("email"),
     lines: parseLines(
       form,
-      (id, key) => ({
-        existingBooking: key ? (existingByKey.get(key) ?? null) : null,
-        listing: listingsById.get(id) ?? null,
-      }),
+      (id, key) => {
+        const stored = existingByKey.get(key);
+        return {
+          existingBooking: stored?.listing_id === id ? stored : null,
+          listing: listingsById.get(id) ?? null,
+        };
+      },
       packagesByListingId,
     ),
     name: form.getString("name"),
@@ -344,18 +348,23 @@ export const receiptsOf = (parsed: ParsedAttendeeForm): CreateReceipts => ({
  */
 export const toDesiredLines = (
   parsed: ParsedAttendeeForm,
+  preserveStoredDates = false,
 ): DesiredListingLine[] =>
   // Retained lines, not just booked lines: a checked quantity-0 line must
   // persist (become/stay a quantity-0 row) rather than fall out and be
   // deleted.
-  parsed.lines.filter(isRetainedLine).map(
-    (line): DesiredListingLine => ({
-      // The shared fields include the line's own path: an existing row's
-      // stored values, or a blank line's chosen package. The edit therefore
-      // always targets exactly one slot.
+  parsed.lines.filter(isRetainedLine).map((line): DesiredListingLine => {
+    const stored = preserveStoredDates ? line.existingBooking : null;
+    return {
       ...lineBookingFields(line, parsed),
+      ...(stored?.start_at
+        ? {
+            date: stored.start_at.slice(0, 10),
+            durationDays: bookingDurationDays(stored) ?? 1,
+          }
+        : {}),
       exists: Boolean(line.existingBooking),
       key: line.key,
       parentListingId: line.parentListingId,
-    }),
-  );
+    };
+  });

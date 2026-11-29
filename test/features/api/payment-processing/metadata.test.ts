@@ -88,14 +88,25 @@ describe("reading a booking out of a paid checkout", () => {
   });
 
   test("reads everything the checkout can carry", async () => {
+    const textAnswers = {
+      booking: [{ questionId: 1, text: "Use the rear door" }],
+      lines: [
+        {
+          listingId: 1,
+          packageGroupId: 0,
+          parentListingId: 0,
+          questionId: 2,
+          text: "Ava",
+          unit: 0,
+        },
+      ],
+    };
     const intent = await extractIntent(
       session({
         allocations: JSON.stringify([{ childId: 2, parentId: 1, qty: 1 }]),
         answer_ids: JSON.stringify({ "1": [7] }),
         balance_attendee_id: "42",
-        checkout_text_answers: JSON.stringify({
-          booking: [{ questionId: 1, text: "Access" }],
-        }),
+        checkout_text_answers: JSON.stringify(textAnswers),
         date: "2026-08-01",
         day_count: "3",
         reservation_amount: "10%",
@@ -112,10 +123,27 @@ describe("reading a booking out of a paid checkout", () => {
       listingAnswerIds: { "1": [7] },
       reservationAmount: "10%",
       siteTokenIndex: "idx",
-      textAnswers: { booking: [{ questionId: 1, text: "Access" }] },
+      textAnswers,
       thankYouUrl: "https://example.com/thanks",
     });
   });
+
+  for (const [name, invalid] of [
+    ["a field-name map", { "1": "Hello" }],
+    ["missing booking", { lines: [] }],
+    ["non-string text", { booking: [{ questionId: 1, text: 42 }], lines: [] }],
+    ["extra fields", { booking: [], extra: true, lines: [] }],
+  ] as const) {
+    test(`rejects checkout text with ${name}`, async () => {
+      expect(
+        await extractIntent(
+          session({
+            checkout_text_answers: JSON.stringify(invalid),
+          }),
+        ),
+      ).toBeNull();
+    });
+  }
 
   test("reads the modifiers the buyer took", async () => {
     const intent = await extractIntent(

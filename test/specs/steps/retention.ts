@@ -67,6 +67,7 @@ Then(
       record: {
         checkout_text_answers: JSON.stringify({
           booking: [{ questionId: 3, text: "Arriving late" }],
+          lines: [],
         }),
       },
       status: "opened",

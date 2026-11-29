@@ -148,6 +148,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
           booking: [
             { questionId: textQuestion.id, text: "Vegetarian, please" },
           ],
+          lines: [],
         }),
         email,
         items: singleItem(listing.id, 1, 1000),

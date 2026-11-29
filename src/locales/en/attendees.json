@@ -22,6 +22,8 @@
   "attendee_detail.tel": "tel",
   "attendee_detail.whatsapp": "whatsapp",
   "attendee_detail.answers": "Answers",
+  "attendee_detail.line_answers": "Answers for each listing",
+  "attendee_detail.no_longer_booked": "No longer booked",
   "attendee_detail.answer_changed": "Changed. At booking: \"{answer}\".",
   "attendee_detail.answer_changed_from_blank": "Changed. At booking: no answer.",
   "attendee_detail.answer_changes_price": "Warning: This answer changes the price. The price was not updated.",
@@ -71,7 +73,7 @@
   "attendee_form.enter_ticket_token_placeholder": "Enter ticket token…",
   "attendee_form.search_button": "Search",
   "attendee_form.status_heading": "Status: {value}",
-  "attendee_form.mixed_timings_warning": "This attendee's existing daily listings have different start dates or lengths. Saving will put them all on the one date range above.",
+  "attendee_form.mixed_timings_warning": "These daily listings have different start dates or lengths. Change the date range above to apply it to all of them.",
   "attendees_list.all_listings": "All listings",
   "attendees_list.all_groups": "All groups",
   "attendees_list.deactivated": "(deactivated)",
@@ -91,6 +93,8 @@
   "attendee_form.details_heading": "Attendee Details",
   "attendee_form.phone_title": "Phone number (digits, spaces, hyphens, parentheses, optional leading +)",
   "attendee_form.custom_questions": "Custom Questions",
+  "attendee_form.dated_line_answer": "{listing} on {date}",
+  "attendee_form.duplicate_line_answer": "This answer was sent twice: {name}",
   "attendee_form.dates_heading": "Dates",
   "attendee_form.dates_hint": "Optional — the date only affects daily listings. A start date is required once you book a daily listing below.",
   "attendee_form.start_date": "Start date",
@@ -322,5 +326,8 @@
   "attendees.merge_source_required": "Source token is required",
   "attendees.merge_source_token_not_found": "Ticket token not found",
   "attendees.merge_self_refusal": "Cannot merge an attendee with themselves",
-  "attendees.name_label": "Attendee name"
+  "attendees.name_label": "Attendee name",
+  "attendee_form.delete_removed_answers": "Delete the answers for removed listings",
+  "attendee_form.error_answers_held": "A listing that you removed has answers. To remove it and delete its answers, tick \"Delete the answers for removed listings\".",
+  "error.answers_held": "A listing that you removed has answers. Remove it on the attendee's Edit tab, where you can choose to delete its answers."
 }

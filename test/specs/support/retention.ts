@@ -105,6 +105,7 @@ const plantSquareOrder = async (
   const token = await sealCheckoutBundle({
     checkout_text_answers: JSON.stringify({
       booking: [{ questionId: 3, text: answer }],
+      lines: [],
     }),
   });
   await linkCheckoutBundleToSession(token, session);

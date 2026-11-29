@@ -9,10 +9,7 @@ import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import type { AuthorizedRefundRequest } from "#payment/refund-provider-authorization.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
-import type {
-  CheckoutTextAnswers,
-  ListingAnswerRefs,
-} from "#shared/booking-intent.ts";
+import type { BookingIntent } from "#shared/booking-intent.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import { logDebug } from "#shared/logger.ts";
 import type { CalcKind, ModifierTrigger } from "#shared/price-modifier.ts";
@@ -135,17 +132,14 @@ type CheckoutMetaFields = {
   allocations?: ChildAllocation[] | undefined;
 };
 
-/** Fields shared by the booking and checkout intents: the contact, answer,
- * and deposit/redirect metadata plus the booking date and shared day count. */
+/** Checkout fields that also appear in the verified booking. */
 type CheckoutIntentBase = ContactInfo &
-  ListingAnswerRefs &
+  Pick<BookingIntent, "listingAnswerIds" | "textAnswers"> &
   CheckoutMetaFields & {
     date: string | null;
     /** Visitor-chosen day count for "customisable days" listings (shared across
      * the checkout). Absent when no selected listing is customisable. */
     dayCount?: number | undefined;
-    /** Booking text held only in the sealed order until settlement. */
-    textAnswers?: CheckoutTextAnswers | undefined;
   };
 
 /** Registration intent for checkout (one or more listings) */

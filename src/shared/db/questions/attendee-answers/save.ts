@@ -2,13 +2,18 @@
  * Saving attendee answers.
  *
  * Each attendee's chosen answer ids and free-text strings are written in one
- * atomic batch (deleting their old answers first so the string-refcount
- * trigger fires before the strings are recreated).
+ * atomic batch. The old booking answers go first, so the string count
+ * trigger fires before the strings are recreated.
  */
 
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import { executeBatch, type TxScope } from "#db/client.ts";
-import type { TextAnswer } from "#db/question-types.ts";
+import type {
+  BookingAnswers,
+  LineTextAnswer,
+  TextAnswer,
+} from "#db/question-types.ts";
+import { answerKey, lineSlotOf } from "#db/questions/line-answers.ts";
 import {
   internWriteStatements,
   type PreparedStringRow,
@@ -19,8 +24,21 @@ import { type SqlSlot, type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 
+/** Admin writes know the exact stored package, including for folded rows. */
+export type AttendeeLineAnswerWrite = LineTextAnswer & {
+  bookingPackageGroupId?: number;
+};
+
+/** The question and booking row that the write targets. */
+export const lineAnswerWriteKey = (answer: AttendeeLineAnswerWrite): string =>
+  `${answerKey(answer.questionId, answer)}:${answer.bookingPackageGroupId ?? ""}`;
+
 export type AttendeeAnswerSet = {
   answerIds: number[];
+  /** Free text for one booking line. An empty text clears that line's answer. */
+  lineAnswers?: AttendeeLineAnswerWrite[];
+  /** Booking question ids to replace. Absent replaces the whole booking set. */
+  replaceBookingAnswers?: number[];
   textAnswers?: TextAnswer[];
 };
 
@@ -44,13 +62,26 @@ const dedupeByQuestion = <T extends { questionId: number }>(
   return [...answerByQuestion.values()];
 };
 
+/** One answer for each question and booking row: a repeat keeps the last. */
+const dedupeByQuestionAndLine = (
+  answers: AttendeeLineAnswerWrite[],
+): AttendeeLineAnswerWrite[] => {
+  const byLine = new Map<string, AttendeeLineAnswerWrite>();
+  for (const answer of answers) {
+    if (answer.unit !== 0) throw new Error("A listing answer must use unit 0");
+    byLine.set(lineAnswerWriteKey(answer), answer);
+  }
+  return [...byLine.values()];
+};
+
 type NormalizedAnswerSet = AttendeeAnswerSet & {
+  lineAnswers: AttendeeLineAnswerWrite[];
   textAnswers: TextAnswer[];
 };
 
 /** An answer save with all caller-side work done: the sets normalized and the
- * free text encrypted and blind-indexed, so the write itself is plain
- * statements a transaction or batch can carry. */
+ * free text encrypted and blind-indexed. The write itself is then plain
+ * statements that a transaction or batch can carry. */
 export type PreparedAnswerSave = {
   normalized: Map<number, NormalizedAnswerSet>;
   preparedStringRows: PreparedStringRow[];
@@ -63,13 +94,17 @@ export type PreparedAnswerSave = {
 type AttendeeRef = {
   /** The attendee_id value of one row. */
   idOf: (attendeeId: number) => SqlSlot;
-  /** The delete that clears the attendee's previous answers. */
-  delete: (attendeeIds: number[]) => SqlStatement;
+  /** The delete that clears all or selected previous booking answers. */
+  delete: (attendeeIds: number[], questionIds?: number[]) => SqlStatement;
 };
 
 const idsRef: AttendeeRef = {
-  delete: (attendeeIds) =>
-    deleteFrom(tables.attendee_answers).where({ attendeeId: attendeeIds }),
+  delete: (attendeeIds, questionIds) =>
+    deleteFrom(tables.attendee_answers).where({
+      attendeeId: attendeeIds,
+      bookingRowId: null,
+      ...(questionIds === undefined ? {} : { questionId: questionIds }),
+    }),
   idOf: (attendeeId) => attendeeId,
 };
 
@@ -79,7 +114,10 @@ const bookedRef = (tokenIndex: string): AttendeeRef => {
   const attendee = attendeeByToken(tokenIndex);
   return {
     delete: () =>
-      deleteFrom(tables.attendee_answers).where({ attendeeId: attendee }),
+      deleteFrom(tables.attendee_answers).where({
+        attendeeId: attendee,
+        bookingRowId: null,
+      }),
     idOf: () => attendee,
   };
 };
@@ -131,13 +169,85 @@ const attendeeRows = <Row extends object>(
     rowsOf(set).map((row) => ({ attendeeId, ...row })),
   );
 
+const stringIdOf = (textIndex: string): SqlStatement =>
+  sql`(SELECT id FROM strings WHERE text_index = ${textIndex})`;
+
+/** Each write joins by booking path and, when given, by the row's start date.
+ * Omitted answers stay stored. */
+const lineAnswerStatements = (
+  normalized: Map<number, NormalizedAnswerSet>,
+  ref: AttendeeRef,
+  textIndexByText: Map<string, string>,
+): SqlStatement[] => {
+  const rows = attendeeRows(normalized, (set) =>
+    set.lineAnswers.map((answer) => ({
+      ...lineSlotOf(answer),
+      exactPackage: answer.bookingPackageGroupId ?? null,
+      pinned: answer.startAt !== undefined,
+      questionId: answer.questionId,
+      startAt: answer.startAt ?? null,
+      textIndex:
+        answer.text === ""
+          ? null
+          : requiredMapValue(textIndexByText, answer.text),
+    })),
+  );
+  const fromLine = sql`FROM selected
+    INNER JOIN questions AS question ON question.id = selected.question_id
+    INNER JOIN listing_attendees AS line
+      ON line.attendee_id = selected.attendee_id
+      AND line.listing_id = selected.listing_id
+      AND line.parent_listing_id = selected.parent_listing_id
+      AND CASE WHEN selected.exact_package IS NOT NULL
+        THEN line.package_group_id = selected.exact_package
+        ELSE selected.parent_listing_id != 0 OR line.package_group_id = selected.package_group_id
+      END
+      AND (selected.start_pinned = 0 OR line.start_at IS selected.start_at)
+      AND (selected.exact_package IS NULL OR line.quantity > 0)`;
+  const columns = sql`attendee_id, question_id, listing_id, parent_listing_id,
+    package_group_id, string_id, start_pinned, start_at, exact_package`;
+  const rowValues = (row: (typeof rows)[number]): SqlSlot[] => [
+    row.questionId,
+    row.listingId,
+    row.parentListingId,
+    row.packageGroupId,
+    row.textIndex === null ? null : stringIdOf(row.textIndex),
+    row.pinned ? 1 : 0,
+    row.startAt,
+    row.exactPackage,
+  ];
+  const statements: SqlStatement[] = [];
+  pushAnswerRows(statements, ref, {
+    afterValues: sql`DELETE FROM attendee_answers
+      WHERE (attendee_id, question_id, booking_row_id, unit_index) IN (
+        SELECT selected.attendee_id, selected.question_id, line.id, 0
+        ${fromLine}
+      )`,
+    columns,
+    rows: rows.filter((row) => row.textIndex === null),
+    rowValues,
+  });
+  pushAnswerRows(statements, ref, {
+    afterValues: sql`INSERT INTO attendee_answers
+          (attendee_id, question_id, string_id, booking_row_id, unit_index)
+        SELECT selected.attendee_id, selected.question_id, selected.string_id,
+          line.id, 0
+        ${fromLine}
+        WHERE true
+        ON CONFLICT (attendee_id, question_id, booking_row_id, unit_index)
+          WHERE booking_row_id IS NOT NULL
+        DO UPDATE SET string_id = excluded.string_id`,
+    columns,
+    rows: rows.filter((row) => row.textIndex !== null),
+    rowValues,
+  });
+  return statements;
+};
+
 /** The whole save as plain statements: delete the attendees' previous answers,
  * intern the prepared free-text strings, then re-insert the surviving choices
  * and texts. Deleted answers and questions drop out through the SQL joins, so
  * one deleted between checkout and finalize is skipped rather than orphaned.
- * The delete runs first so `used_count` is seen consistently: a string this
- * save drops to zero is re-created by interning.
- *
  * A prepared text answer binds its blind index and resolves the string id
  * inside the insert, in the same boundary that interned it. */
 const answerSaveStatements = (
@@ -146,8 +256,15 @@ const answerSaveStatements = (
   alongside: SqlStatement[] = [],
 ): SqlStatement[] => {
   const statements: SqlStatement[] = [];
-  const attendeeIds = [...normalized.keys()];
-  if (attendeeIds.length > 0) statements.push(ref.delete(attendeeIds));
+  const replaceAll: number[] = [];
+  for (const [attendeeId, set] of normalized) {
+    const questionIds = set.replaceBookingAnswers;
+    if (questionIds === undefined) replaceAll.push(attendeeId);
+    else if (questionIds.length > 0) {
+      statements.push(ref.delete([attendeeId], questionIds));
+    }
+  }
+  if (replaceAll.length > 0) statements.push(ref.delete(replaceAll));
   if (preparedStringRows.length > 0) {
     statements.push(...internWriteStatements(preparedStringRows));
   }
@@ -177,12 +294,7 @@ const answerSaveStatements = (
   const textIndexByText = new Map(
     preparedStringRows.map((row) => [row.text, row.textIndex]),
   );
-  const textRows = attendeeRows(normalized, (set) =>
-    set.textAnswers.map(({ questionId, text }) => ({
-      questionId,
-      textIndex: requiredMapValue(textIndexByText, text),
-    })),
-  );
+  const textRows = attendeeRows(normalized, (set) => set.textAnswers);
   pushAnswerRows(statements, ref, {
     // The questions join drops a question deleted between checkout and
     // finalize instead of inserting an orphan row.
@@ -194,10 +306,14 @@ const answerSaveStatements = (
     rows: textRows,
     rowValues: (row) => [
       row.questionId,
-      sql`(SELECT id FROM strings WHERE text_index = ${row.textIndex})`,
+      stringIdOf(requiredMapValue(textIndexByText, row.text)),
     ],
   });
-  return [...statements, ...alongside];
+  return [
+    ...statements,
+    ...lineAnswerStatements(normalized, ref, textIndexByText),
+    ...alongside,
+  ];
 };
 
 /**
@@ -217,15 +333,19 @@ export const prepareAttendeeAnswerSave = async (
         id,
         {
           ...answerSet,
+          lineAnswers: dedupeByQuestionAndLine(
+            arrayOrEmpty(answerSet.lineAnswers),
+          ),
           textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
         },
       ];
     }),
   );
   const preparedStringRows = await prepareStringRows(
-    [...normalized.values()].flatMap((set) =>
-      set.textAnswers.map((a) => a.text),
-    ),
+    [...normalized.values()].flatMap((set) => [
+      ...set.textAnswers.map((answer) => answer.text),
+      ...set.lineAnswers.flatMap(({ text }) => (text === "" ? [] : [text])),
+    ]),
   );
   return { normalized, preparedStringRows };
 };
@@ -256,13 +376,18 @@ export const saveAttendeeAnswersTx = async (
   await tx.batch(answerSaveStatements(prepared, idsRef, alongside));
 };
 
+/** Prepared answers for a batch that already owns the booking-row writes. */
+export const attendeeAnswerSaveStatements = (
+  prepared: PreparedAnswerSave,
+): SqlStatement[] => answerSaveStatements(prepared, idsRef);
+
 /** Save each attendee's answers in one atomic batch. */
 export const saveAttendeeAnswers = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
   alongside: SqlStatement[] = [],
 ): Promise<void> => {
+  if (answersByAttendee.size === 0 && alongside.length === 0) return;
   const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
-  if (prepared.normalized.size === 0 && alongside.length === 0) return;
   const statements = answerSaveStatements(prepared, idsRef, alongside);
   await executeBatch(statements);
 };
@@ -283,14 +408,29 @@ export type AttendeeListingEntry = {
   listing: { id: number };
 };
 
+/** Adds one listing's answers to its attendee's set. A booking answer keeps
+ * its last text. */
+const addListingAnswers = (
+  existing: AttendeeAnswerSet,
+  added: BookingAnswers,
+): void => {
+  existing.answerIds.push(...added.answerIds);
+  if (added.textAnswers.length > 0) {
+    existing.textAnswers = dedupeByQuestion([
+      ...arrayOrEmpty(existing.textAnswers),
+      ...added.textAnswers,
+    ]);
+  }
+};
+
 /**
  * Reduce per-listing answer selections to one answer set per attendee. An
  * attendee booking several listings in the same submission accumulates every
  * listing's answers; listings with no answers contribute nothing. Repeated
  * text answers for one question keep the last value, matching the
  * single-answer-per-question invariant. `listingTextAnswers` is optional
- * because a choice-only save legitimately has no text answers. Feeds the
- * map straight into `saveAttendeeAnswers`.
+ * because a choice-only save legitimately has no text answers.
+ * Feeds the map straight into `saveAttendeeAnswers`.
  */
 export const groupListingAnswerSets = (
   entries: AttendeeListingEntry[],
@@ -300,19 +440,30 @@ export const groupListingAnswerSets = (
   const answersByAttendee = new Map<number, AttendeeAnswerSet>();
   for (const { attendee, listing } of entries) {
     const key = String(listing.id);
-    const answerIds = arrayOrEmpty(listingAnswerIds[key]);
-    const textAnswers = arrayOrEmpty(listingTextAnswers[key]);
-    if (answerIds.length === 0 && textAnswers.length === 0) continue;
+    const added: BookingAnswers = {
+      answerIds: arrayOrEmpty(listingAnswerIds[key]),
+      textAnswers: arrayOrEmpty(listingTextAnswers[key]),
+    };
+    if (Object.values(added).every((answers) => answers.length === 0)) continue;
     const saved = answersByAttendee.get(attendee.id);
     const existing = saved === undefined ? { answerIds: [] } : saved;
-    existing.answerIds.push(...answerIds);
-    if (textAnswers.length > 0) {
-      existing.textAnswers = dedupeByQuestion([
-        ...arrayOrEmpty(existing.textAnswers),
-        ...textAnswers,
-      ]);
-    }
+    addListingAnswers(existing, added);
     answersByAttendee.set(attendee.id, existing);
   }
   return answersByAttendee;
+};
+
+/** Adds an order's line answers to the set of its one attendee. */
+export const withLineAnswers = (
+  sets: Map<number, AttendeeAnswerSet>,
+  attendeeId: number,
+  lineAnswers: LineTextAnswer[],
+): Map<number, AttendeeAnswerSet> => {
+  if (lineAnswers.length === 0) return sets;
+  const saved = sets.get(attendeeId);
+  sets.set(attendeeId, {
+    ...(saved === undefined ? { answerIds: [] } : saved),
+    lineAnswers,
+  });
+  return sets;
 };

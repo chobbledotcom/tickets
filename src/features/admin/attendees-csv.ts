@@ -5,7 +5,15 @@
  */
 
 import { isServicing } from "#db/attendees/kind.ts";
-import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
+import type {
+  AttendeeQuestionData,
+  LineAnswer,
+} from "#db/questions/attendee-answers/reads.ts";
+import {
+  asksEachLine,
+  lineKey,
+  lineSlotOfRow,
+} from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -100,9 +108,43 @@ export const listingInfoColumns = <T>(
     : []),
 ];
 
+const belongsToExportRow = (answer: LineAnswer, row: Attendee, slot: string) =>
+  Math.min(row.quantity, answer.quantity) > 0 &&
+  lineKey(answer) === slot &&
+  (answer.startAt?.slice(0, 10) ?? null) === row.date;
+
+/** Index each listing question's answer by its export row. An attendee can
+ * have multiple rows with different dates, packages or parents. */
+const indexLineAnswers = (
+  attendees: readonly Attendee[],
+  answers: AttendeeQuestionData["lineAnswerMap"],
+): Map<number, Map<Attendee, string>> => {
+  const texts = new Map<number, Map<Attendee, string>>();
+  for (const row of attendees) {
+    const rowAnswers = answers?.get(row.id);
+    if (!rowAnswers?.length) continue;
+
+    const slot = lineKey(lineSlotOfRow(row));
+    for (const answer of rowAnswers) {
+      if (!belongsToExportRow(answer, row, slot)) continue;
+
+      let rows = texts.get(answer.questionId);
+      if (rows === undefined) {
+        rows = new Map();
+        texts.set(answer.questionId, rows);
+      }
+      rows.set(row, answer.text);
+    }
+  }
+  return texts;
+};
+
 /** One column per custom question, each cell the attendee's chosen answer (for
  * choice questions) or their decrypted free-text answer (for free_text). */
-const questionColumns = (data?: AttendeeQuestionData): Column<Attendee>[] => {
+const questionColumns = (
+  attendees: readonly Attendee[],
+  data?: AttendeeQuestionData,
+): Column<Attendee>[] => {
   const questions = data?.questions ?? [];
   const answerMap = data?.attendeeAnswerMap ?? new Map<number, number[]>();
   const textMap = data?.textAnswerMap;
@@ -110,20 +152,32 @@ const questionColumns = (data?: AttendeeQuestionData): Column<Attendee>[] => {
   for (const q of questions) {
     for (const a of q.answers) answerText.set(a.id, a.text);
   }
-  return questions.map((q) => ({
-    header: q.text,
-    value: (a: Attendee) => {
-      if (q.displayType === "free_text") {
-        return textMap?.get(a.id)?.get(q.id) ?? "";
-      }
-      const ids = answerMap.get(a.id) ?? [];
-      const matched = ids.find((id) => q.answers.some((ans) => ans.id === id));
-      return matched ? requiredMapValue(answerText, matched) : "";
-    },
-  }));
+  const lineAnswers = questions.some(asksEachLine)
+    ? indexLineAnswers(attendees, data?.lineAnswerMap)
+    : undefined;
+  return questions.map((q) => {
+    if (asksEachLine(q)) {
+      const rows = lineAnswers?.get(q.id);
+      return { header: q.text, value: (row: Attendee) => rows?.get(row) ?? "" };
+    }
+    return {
+      header: q.text,
+      value: (row: Attendee) => {
+        if (q.displayType === "free_text") {
+          return textMap?.get(row.id)?.get(q.id) ?? "";
+        }
+        const ids = answerMap.get(row.id) ?? [];
+        const matched = ids.find((id) =>
+          q.answers.some((ans) => ans.id === id),
+        );
+        return matched ? requiredMapValue(answerText, matched) : "";
+      },
+    };
+  });
 };
 
 type AttendeeCsvOptions = {
+  attendees: readonly Attendee[];
   /** Prepend a Date column (the booking's day/range) for daily listings. */
   includeDate: boolean;
   domain: string;
@@ -135,6 +189,7 @@ type AttendeeCsvOptions = {
 
 /** Built per call so the active locale applies. */
 const attendeeColumns = ({
+  attendees,
   includeDate,
   domain,
   tz,
@@ -160,7 +215,7 @@ const attendeeColumns = ({
     },
   ),
   ...standardAttendeeColumns(domain),
-  ...questionColumns(questionData),
+  ...questionColumns(attendees, questionData),
 ];
 
 /**
@@ -176,6 +231,7 @@ export const generateAttendeesCsv = (
   CSV.generate(
     attendees,
     attendeeColumns({
+      attendees,
       domain: getEffectiveDomain(),
       includeDate,
       listingInfo,

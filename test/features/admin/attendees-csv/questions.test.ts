@@ -1,9 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
+import type {
+  LineTextAnswer,
+  QuestionWithAnswers,
+} from "#db/question-types.ts";
 import { generateAttendeesCsv } from "#routes/admin/attendees-csv.ts";
 import { testAttendee } from "#test-utils/factories.ts";
+import type { Attendee } from "#types";
 
 /** Build a question with answers that each have a distinct numeric id. */
 const question = (
@@ -11,6 +15,7 @@ const question = (
   text: string,
   answers: { id: number; text: string }[],
 ): QuestionWithAnswers => ({
+  answerLevel: "booking",
   answers: answers.map((a, i) => ({
     active: true,
     id: a.id,
@@ -35,6 +40,7 @@ const DIET_Q = question(2, "Dietary Requirements", [
 ]);
 
 const NOTES_Q: QuestionWithAnswers = {
+  answerLevel: "booking",
   answers: [],
   assignAll: false,
   displayType: "free_text",
@@ -59,6 +65,63 @@ const freeTextCsv = (answer: string): string[] =>
     questions: [NOTES_Q],
     textAnswerMap: new Map([[1, new Map([[3, answer]])]]),
   }).split("\n");
+
+/** A free-text question that asks once for each booking row. */
+const lineQuestion = (id: number, text: string): QuestionWithAnswers => ({
+  ...NOTES_Q,
+  answerLevel: "listing",
+  id,
+  text,
+});
+
+const PUPIL_Q = lineQuestion(4, "Pupil name");
+const GLOW_Q = lineQuestion(5, "Glow name");
+
+type CsvLineAnswer = LineTextAnswer & {
+  quantity: number;
+  startAt: string | null;
+};
+
+/** One stored answer for a booking row. */
+const lineAnswer = (
+  questionId: number,
+  text: string,
+  {
+    packageGroupId = 0,
+    parentListingId = 0,
+    quantity = 1,
+    startAt = null as string | null,
+  } = {},
+): CsvLineAnswer => ({
+  listingId: 1,
+  packageGroupId,
+  parentListingId,
+  quantity,
+  questionId,
+  startAt,
+  text,
+  unit: 0,
+});
+
+/** CSV lines for Alice and Bob with these line answers. */
+const lineAnswerCsv = (
+  questions: QuestionWithAnswers[],
+  aliceQuantity: number,
+  answers: [number, CsvLineAnswer[]][],
+): string[] =>
+  generateAttendeesCsv(
+    [
+      testAttendee({ id: 1, name: "Alice", quantity: aliceQuantity }),
+      testAttendee({ id: 2, name: "Bob" }),
+    ],
+    false,
+    undefined,
+    {
+      attendeeAnswerMap: new Map(),
+      lineAnswerMap: new Map(answers),
+      questions,
+    },
+  ).split("\n");
 
 describe("CSV with custom questions", () => {
   test("appends question text columns after the ticket URL column", () => {
@@ -193,4 +256,97 @@ describe("CSV with custom questions", () => {
     // And the data row should have the same number of cells (commas) as the header
     expect(row!.split(",").length).toBe(header!.split(",").length);
   });
+
+  test("a question for each line takes one column regardless of quantity", () => {
+    const [header, alice, bob] = lineAnswerCsv([GLOW_Q], 4, [
+      [1, [lineAnswer(5, "Kit", { quantity: 4 })]],
+    ]);
+
+    expect(header?.endsWith(",Glow name")).toBe(true);
+    expect(alice?.endsWith(",Kit")).toBe(true);
+    expect(bob?.endsWith(",")).toBe(true);
+  });
+
+  test("keeps a listing answer out of the export if that row is no longer booked", () => {
+    const [, alice] = lineAnswerCsv([GLOW_Q], 4, [
+      [1, [lineAnswer(5, "Kit", { quantity: 0 })]],
+    ]);
+
+    expect(alice?.endsWith(",")).toBe(true);
+  });
+
+  /** One attendee with two booking rows of one listing: the rows that the
+   * export holds, the attendee's answers, and how each row ends. A row holds
+   * only the answers of its own booking row. */
+  const ROW_CSVS: [
+    string,
+    QuestionWithAnswers,
+    Partial<Attendee>[],
+    CsvLineAnswer[],
+    string[],
+  ][] = [
+    [
+      "a standalone row and a package row",
+      PUPIL_Q,
+      [{ package_group_id: 0 }, { package_group_id: 9 }],
+      [lineAnswer(4, "Ann"), lineAnswer(4, "Ben", { packageGroupId: 9 })],
+      [",Ann", ",Ben"],
+    ],
+    [
+      "the same listing under two parents",
+      GLOW_Q,
+      [{ parent_listing_id: 3 }, { parent_listing_id: 4 }],
+      [
+        lineAnswer(5, "Kit", { parentListingId: 3 }),
+        lineAnswer(5, "Kim", { parentListingId: 4 }),
+      ],
+      [",Kit", ",Kim"],
+    ],
+    [
+      "the same listing under two parents that each sit in a package",
+      GLOW_Q,
+      [
+        { package_group_id: 9, parent_listing_id: 3 },
+        { package_group_id: 9, parent_listing_id: 4 },
+      ],
+      [
+        lineAnswer(5, "Kit", { parentListingId: 3 }),
+        lineAnswer(5, "Kim", { parentListingId: 4 }),
+      ],
+      [",Kit", ",Kim"],
+    ],
+    [
+      "the same listing on two dates",
+      PUPIL_Q,
+      [{ date: "2026-06-01" }, { date: "2026-06-08" }],
+      [
+        lineAnswer(4, "Ann", { startAt: "2026-06-01T00:00:00Z" }),
+        lineAnswer(4, "Ben", { startAt: "2026-06-08T00:00:00Z" }),
+      ],
+      [",Ann", ",Ben"],
+    ],
+  ];
+
+  for (const [name, asked, rows, answers, rowEnds] of ROW_CSVS) {
+    test(`an attendee with ${name} exports each row with its own answers`, () => {
+      const lines = generateAttendeesCsv(
+        rows.map((row) => testAttendee({ id: 1, ...row })),
+        false,
+        undefined,
+        {
+          attendeeAnswerMap: new Map(),
+          lineAnswerMap: new Map([[1, answers]]),
+          questions: [asked],
+        },
+      ).split("\n");
+
+      expect(
+        lines.slice(1).map((line, at) => line.slice(-rowEnds[at]!.length)),
+      ).toEqual(rowEnds);
+      expect(lines.slice(1).map((line) => line.split(",").length)).toEqual([
+        lines[0]!.split(",").length,
+        lines[0]!.split(",").length,
+      ]);
+    });
+  }
 });

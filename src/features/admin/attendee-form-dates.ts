@@ -38,8 +38,7 @@ export type SharedDates = {
   startDate: string;
   /** Shared day count (≥ 1). */
   dayCount: number;
-  /** True when the existing daily bookings disagree on start date or duration —
-   * saving will normalise them all onto the one chosen range. */
+  /** True when the existing daily bookings disagree on start date or duration. */
   hasMixedTimings: boolean;
 };
 
@@ -85,8 +84,8 @@ export const attendeeBookingsFromLines = (
 /**
  * Derive the shared date range from an attendee's existing bookings. Only dated
  * (daily) rows count. When they agree, that range is returned. When they
- * disagree, it seeds from the earliest start and longest duration and flags
- * mixed timings. The operator is then warned before saving normalises them.
+ * disagree, it seeds from the earliest start and longest duration. An edit
+ * preserves each existing range unless the operator changes the shared one.
  */
 export const resolveSharedDates = (
   bookings: ListingAttendeeRow[],

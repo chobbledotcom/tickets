@@ -30,6 +30,7 @@ import {
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settings } from "#db/settings.ts";
 import { filter, identity, mapById, requiredMapValue } from "#fp";
+import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
   AttendeeFormLine,
@@ -40,6 +41,7 @@ import { buildAttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts"
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { computeWarnings } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
@@ -351,6 +353,7 @@ interface BuildTemplateDataOpts {
   dateError?: string | null | undefined;
   formError?: string | null | undefined;
   hasMixedTimings?: boolean | undefined;
+  lineAnswerInput?: FormParams | undefined;
   questions?: QuestionWithAnswers[] | undefined;
   returnUrl?: string | undefined;
   saveError?: string | undefined;
@@ -441,6 +444,7 @@ const assembleTemplateData = (
       (l) => l.listing?.listingType === "daily",
     ),
     hasMixedTimings: opts.hasMixedTimings ?? false,
+    lineAnswerFields: [],
     lineWarnings: warnings.byListing,
     logistics,
     mode,
@@ -473,8 +477,17 @@ export const buildTemplateData = async (
     { attendee, mode, opts, parsed },
     await loadTemplateParts(parsed, attendee),
   );
-  if (attendee !== null)
-    data.taxPreview = (await buildTaxSavePlan(attendee.id)).preview;
+  if (attendee !== null) {
+    const rows = parsed.lines.flatMap(({ existingBooking }) =>
+      existingBooking === null ? [] : [existingBooking],
+    );
+    const [taxPlan, lineAnswerFields] = await Promise.all([
+      buildTaxSavePlan(attendee.id),
+      loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
+    ]);
+    data.taxPreview = taxPlan.preview;
+    data.lineAnswerFields = lineAnswerFields;
+  }
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };

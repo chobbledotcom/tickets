@@ -23,7 +23,6 @@ import {
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
-import type { TextAnswer } from "#db/question-types.ts";
 import { recordAttendeeAnswersSql } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type AttendeeAnswerSet,
@@ -58,7 +57,6 @@ import {
   holderOfExternalLink,
 } from "./api-attendees-external.ts";
 import {
-  type ApiAnswer,
   type ApiLine,
   lineListingIds,
   type ParsedApiCreate,
@@ -71,12 +69,13 @@ import { logLinkActivity } from "./api-external-sources.ts";
  * the same way slug_index goes from listing responses. */
 export type AdminApiAttendee = Omit<
   Attendee,
-  "pii_blob" | "ticket_token_index"
+  "parent_listing_id" | "pii_blob" | "ticket_token_index"
 >;
 
 /** One attendee as the API answers with it. The answer leaves out the
  *  sealed fields, and each key whose feature is off. */
 export const toApiAttendee = ({
+  parent_listing_id: ___,
   pii_blob: _,
   ticket_token_index: __,
   ...attendee
@@ -112,23 +111,6 @@ const toLedgerOrder = (
     taxableChargeAmounts(adjustments),
   );
 
-/** The parsed answers reduced to the shape the answer save prepares: the
- *  chosen option ids and the free-text answers. A choice entry's question is
- *  implied by its answer. The question ids ride on the free-text entries. */
-export const toAnswerSet = (answers: ApiAnswer[]): AttendeeAnswerSet => {
-  const answerIds: number[] = [];
-  const textAnswers: TextAnswer[] = [];
-  for (const answer of answers) {
-    if ("answerId" in answer) answerIds.push(answer.answerId);
-    else
-      textAnswers.push({
-        questionId: answer.questionId,
-        text: answer.freeText,
-      });
-  }
-  return { answerIds, textAnswers };
-};
-
 /** The answer write for one created attendee rides the create transaction.
  *  It runs the answer save, then the answers-at-booking record. A failing
  *  answers write rolls the booking back. The save is prepared before the
@@ -137,11 +119,11 @@ export const toAnswerSet = (answers: ApiAnswer[]): AttendeeAnswerSet => {
  *  checkout records the questions a booking was asked even when the buyer
  *  answered none. */
 const answersCreationWork = async (
-  answers: ApiAnswer[],
+  answers: AttendeeAnswerSet | null,
   listingIds: number[],
 ): Promise<AttendeeCreationWork> => {
   const prepared = await prepareAttendeeAnswerSave(
-    new Map(answers.length === 0 ? [] : [[0, toAnswerSet(answers)]]),
+    new Map(answers === null ? [] : [[0, answers]]),
   );
   return async (tx, attendeeId) => {
     await saveAttendeeAnswersTx(

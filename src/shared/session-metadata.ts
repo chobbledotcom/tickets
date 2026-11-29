@@ -24,6 +24,34 @@ const PACKED_KEYS = [
   "site_token_index",
 ] as const;
 
+/* jscpd:ignore-start -- static data, not code */
+/** Every field of the logical metadata, by its name. */
+const METADATA_FIELDS = [
+  "_origin",
+  "address",
+  "allocations",
+  "answer_ids",
+  "balance_attendee_id",
+  "bundle",
+  "date",
+  "day_count",
+  "email",
+  "items",
+  "listing",
+  "modifiers",
+  "name",
+  "phone",
+  "price_proof",
+  "reservation_amount",
+  "site_token_index",
+  "special_instructions",
+  "tax_policy",
+  "thank_you_url",
+] as const satisfies readonly (keyof SessionMetadata)[];
+/* jscpd:ignore-end */
+
+type MetadataField = (typeof METADATA_FIELDS)[number];
+
 /** The single metadata key the packed small fields are stored under. */
 const PACKED_FIELD = "b";
 
@@ -77,33 +105,16 @@ export const extractSessionMetadata = (
 ): ValidatedPaymentSession["metadata"] => {
   const raw = metadata[PACKED_FIELD];
   const packed = raw ? parsePackedFields(raw) : {};
-  const get = (key: keyof SessionMetadata): string =>
-    packed[key] || metadata[key] || "";
+  const fields = {} as Record<MetadataField, string>;
+  for (const key of METADATA_FIELDS) {
+    fields[key] = packed[key] || metadata[key] || "";
+  }
   const receipt = metadata._receipt;
   const text = metadata.checkout_text_answers;
   return {
-    _origin: get("_origin"),
-    address: get("address"),
-    allocations: get("allocations"),
-    answer_ids: get("answer_ids"),
-    balance_attendee_id: get("balance_attendee_id"),
-    bundle: get("bundle"),
-    date: get("date"),
-    day_count: get("day_count"),
-    email: get("email"),
-    items: get("items"),
-    listing: get("listing"),
-    modifiers: get("modifiers"),
-    name: get("name"),
-    phone: get("phone"),
-    price_proof: get("price_proof"),
-    reservation_amount: get("reservation_amount"),
-    site_token_index: get("site_token_index"),
-    special_instructions: get("special_instructions"),
-    tax_policy: get("tax_policy"),
+    ...fields,
     ...(receipt === undefined ? {} : { _receipt: receipt }),
     ...(text === undefined ? {} : { checkout_text_answers: text }),
-    thank_you_url: get("thank_you_url"),
   };
 };
 

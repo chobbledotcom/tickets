@@ -47,5 +47,5 @@ export const defineStoredJson = <TSchema extends v.GenericSchema>(
 /** A record of string keys to string values, as JSON. */
 export const stringRecordSchema = v.record(v.string(), v.string());
 
-/** The JSON shape of a sealed checkout record. */
+/** The stored JSON shape of a sealed checkout record. */
 export const stringRecordJson = defineStoredJson(stringRecordSchema);

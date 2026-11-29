@@ -231,7 +231,6 @@ export const applyQrTokenOverride = async (
   }
 };
 
-/** Compute listing-answer map if answers exist */
 export const computeListingAnswerMap = (
   ctx: TicketCtx,
   info: AnswerInfo,

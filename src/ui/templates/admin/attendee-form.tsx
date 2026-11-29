@@ -26,6 +26,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { START_DATE_BOX, START_DATE_FIELD } from "#shared/order-select.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { EditLineAnswers } from "#templates/admin/attendee-form/line-answers.tsx";
 import { ListingEditor } from "#templates/admin/attendee-form/listing-editor.tsx";
 import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
@@ -37,6 +38,7 @@ import { EditQuestions } from "#templates/admin/attendees.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
 import {
+  CheckboxLabel,
   type FormSection,
   FormSections,
 } from "#templates/components/aggregate-sections.tsx";
@@ -295,6 +297,12 @@ const editFormSections = (data: AttendeeFormTemplateData): FormSection[] =>
           legend: t("attendee_form.custom_questions"),
         }
       : undefined,
+    data.lineAnswerFields.length > 0
+      ? {
+          children: <EditLineAnswers data={data} />,
+          legend: t("attendee_detail.line_answers"),
+        }
+      : undefined,
     data.hasDailyListings
       ? {
           children: <SharedDateFields data={data} />,
@@ -398,6 +406,17 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
       <LogisticsSection logistics={data.logistics} />
 
       <hr />
+
+      {isEdit && (
+        <p>
+          <CheckboxLabel
+            checked={false}
+            label={` ${t("attendee_form.delete_removed_answers")}`}
+            name="delete_removed_answers"
+            value="1"
+          />
+        </p>
+      )}
 
       <SaveActions>
         {isEdit ? t("attendee_form.save") : t("attendee_form.create")}

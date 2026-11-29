@@ -1,23 +1,25 @@
 /**
  * The answers a booking gave, kept beside the answers as they are now.
  *
- * A booking copies each question it asked, and the answer, into
- * `answers_at_booking`. Admin edits change `attendee_answers` only, so the two
- * compare. The copy holds ciphertext, so the webhook can write it with no key.
+ * A booking copies the questions asked once per booking and each line answer
+ * into `answers_at_booking`. Admin edits change `attendee_answers` only. The
+ * copy holds ciphertext, so the webhook can write it without the owner key.
  */
-
-import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import type { BookedAnswer } from "#db/question-types.ts";
+import type { BookedAnswer, LineSlot } from "#db/question-types.ts";
+import {
+  type OwnerKeyReader,
+  ownerAnswerText,
+} from "#db/questions/attendee-answers/owner-text.ts";
 import {
   bookedAnswerSaveStatements,
   type PreparedAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
+import { lineSlotOfRow } from "#db/questions/line-answers.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -29,38 +31,56 @@ import {
 } from "#db/sql.ts";
 import { mapParallel } from "#fp";
 
-/** The answers-at-booking record: the questions the booked listings asked,
- * and the answer given for each. `attendee` is a known attendee id, or the
- * token subquery of the booking batch. */
+/** Save the booking's questions and the answers on its lines. `attendee` is
+ * a known attendee id or the token subquery of the booking batch. */
 const recordAnswersStatement = (
   attendee: SqlSlot,
   listingIds: number[],
 ): SqlStatement => sql`WITH booked(attendee_id, listing_id) AS (
       VALUES ${sqlRows(listingIds.map((listingId) => [attendee, listingId]))}
     ), asked AS (
-      SELECT DISTINCT booked.attendee_id, question.id AS question_id, question.text
+      SELECT DISTINCT booked.attendee_id, question.id AS question_id
       FROM booked
       INNER JOIN questions AS question
         ON question.assign_all = 1 OR question.id IN (
           SELECT listingQuestion.question_id FROM listing_questions AS listingQuestion
           WHERE listingQuestion.listing_id = booked.listing_id)
-      WHERE question.display_type = 'free_text'
+      WHERE question.answer_level = 'booking' AND (question.display_type = 'free_text'
         OR EXISTS (SELECT 1 FROM answers AS offered
           WHERE offered.question_id = question.id AND offered.active = 1)
         OR EXISTS (SELECT 1 FROM attendee_answers AS given
-          WHERE given.attendee_id = booked.attendee_id AND given.question_id = question.id)
+          WHERE given.attendee_id = booked.attendee_id AND given.question_id = question.id
+            AND given.booking_row_id IS NULL))
+    ), original AS (
+      SELECT asked.attendee_id, asked.question_id, given.answer_id, given.string_id,
+        NULL AS booking_row_id, 0 AS unit_index, 0 AS listing_id,
+        0 AS parent_listing_id, 0 AS package_group_id, NULL AS start_at
+      FROM asked
+      LEFT JOIN attendee_answers AS given
+        ON given.attendee_id = asked.attendee_id AND given.question_id = asked.question_id
+        AND given.booking_row_id IS NULL
+      UNION ALL
+      SELECT given.attendee_id, given.question_id, given.answer_id, given.string_id,
+        line.id, given.unit_index, line.listing_id,
+        line.parent_listing_id, line.package_group_id, line.start_at
+      FROM attendee_answers AS given
+      INNER JOIN listing_attendees AS line ON line.id = given.booking_row_id
+      WHERE given.attendee_id = ${attendee} AND given.unit_index = 0
     )
     INSERT INTO answers_at_booking
-      (attendee_id, question_id, question_text, answer_id, answer_text, free_text, free_text_index)
-    SELECT asked.attendee_id, asked.question_id, asked.text, answer.id, answer.text,
-      string.encrypted_text, string.text_index
-    FROM asked
-    LEFT JOIN attendee_answers AS given
-      ON given.attendee_id = asked.attendee_id AND given.question_id = asked.question_id
-    LEFT JOIN answers AS answer ON answer.id = given.answer_id
-    LEFT JOIN strings AS string ON string.id = given.string_id
+      (attendee_id, question_id, question_text, answer_id, answer_text,
+       free_text, free_text_index, booking_row_id, unit_index, listing_id,
+       parent_listing_id, package_group_id, start_at, answer_level)
+    SELECT original.attendee_id, question.id, question.text, answer.id, answer.text,
+      string.encrypted_text, string.text_index, original.booking_row_id, original.unit_index,
+      original.listing_id, original.parent_listing_id, original.package_group_id,
+      original.start_at, question.answer_level
+    FROM original
+    INNER JOIN questions AS question ON question.id = original.question_id
+    LEFT JOIN answers AS answer ON answer.id = original.answer_id
+    LEFT JOIN strings AS string ON string.id = original.string_id
     WHERE true
-    ON CONFLICT (attendee_id, question_id) DO NOTHING`;
+    ON CONFLICT DO NOTHING`;
 
 /** The answers a reservation boundary rides with its booking batch: the answer
  * save plus the answers-at-booking record, with the attendee resolved from the
@@ -97,20 +117,24 @@ const comparedAnswers = (
 ): SqlStatement =>
   sql`WITH recorded AS (
       SELECT DISTINCT attendee_id FROM answers_at_booking
-      WHERE attendee_id IN (${sqlList(attendeeIds)})
+      WHERE attendee_id IN (${sqlList(attendeeIds)}) AND booking_row_id IS NULL
     ), pair AS (
       SELECT booked.attendee_id, booked.question_id FROM answers_at_booking AS booked
       INNER JOIN recorded ON recorded.attendee_id = booked.attendee_id
+      WHERE booked.booking_row_id IS NULL
       UNION
       SELECT given.attendee_id, given.question_id FROM attendee_answers AS given
       INNER JOIN recorded ON recorded.attendee_id = given.attendee_id
+      WHERE given.booking_row_id IS NULL
     )
     SELECT ${columns}
     FROM pair
     LEFT JOIN answers_at_booking AS booked
       ON booked.attendee_id = pair.attendee_id AND booked.question_id = pair.question_id
+      AND booked.booking_row_id IS NULL
     LEFT JOIN attendee_answers AS given
       ON given.attendee_id = pair.attendee_id AND given.question_id = pair.question_id
+      AND given.booking_row_id IS NULL
     LEFT JOIN answers AS givenChoice ON givenChoice.id = given.answer_id
     LEFT JOIN answers AS bookedChoice ON bookedChoice.id = booked.answer_id
     LEFT JOIN strings AS givenString ON givenString.id = given.string_id
@@ -159,27 +183,30 @@ const orNull = <Stored extends string, T>(
 
 /** The texts of a compared row, each read straight from its column, so the
  * client decodes each one through the codec of that column. */
-const COMPARED_TEXTS = (() => {
+const COMPARED_TEXT_COLUMNS = (() => {
   const booked = tableNode(tables.answers_at_booking, "booked");
-  return pickedColumns({
-    answer_text: tableNode(tables.answers, "givenChoice").text,
-    booked_answer_text: booked.answerText,
+  return {
     booked_free_text: booked.freeText,
     booked_question_text: booked.questionText,
     free_text: tableNode(tables.strings, "givenString").encryptedText,
     question_text: tableNode(tables.questions, "question").text,
-  });
+  };
 })();
+
+const COMPARED_TEXTS = pickedColumns({
+  ...COMPARED_TEXT_COLUMNS,
+  answer_text: tableNode(tables.answers, "givenChoice").text,
+  booked_answer_text: tableNode(tables.answers_at_booking, "booked").answerText,
+});
 
 /** One attendee's answers now and at booking, in question order, with the
  * deleted questions last. Empty when the attendee has no record. The key is
  * fetched only when there is free text to read. */
-export const getBookedAnswers = async (
+export async function getBookedAnswers(
   attendeeId: number,
-  privateKey: () => Promise<CryptoKey>,
-): Promise<BookedAnswer[]> => {
-  const readFreeText = async (value: OwnerKeyEncrypted): Promise<string> =>
-    decryptWithOwnerKey(value, await privateKey());
+  privateKey: OwnerKeyReader,
+): Promise<BookedAnswer[]> {
+  const readFreeText = ownerAnswerText(privateKey);
   const rows = await queryAll<ComparedRow>(
     COMPARED_TEXTS.decoded(
       comparedAnswers(
@@ -202,5 +229,97 @@ export const getBookedAnswers = async (
       question: row.question_text,
       questionId: row.question_id,
     }),
+  )(rows);
+}
+
+/** The current and original free-text answer for a booked line, with the
+ * original supplying the line and question when either is deleted. */
+export type BookedLineAnswer = BookedAnswer &
+  LineSlot & {
+    lineRemoved: boolean;
+    quantity: number;
+    startAt: string | null;
+  };
+
+type ComparedLineRow = Pick<
+  ComparedRow,
+  | "booked_free_text"
+  | "booked_question_text"
+  | "changed"
+  | "free_text"
+  | "question_id"
+  | "question_text"
+> & {
+  line_removed: number;
+  listing_id: number;
+  package_group_id: number;
+  parent_listing_id: number;
+  quantity: number;
+  start_at: string | null;
+};
+
+const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
+
+const comparedLineAnswers = (attendeeId: number): SqlStatement =>
+  COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
+      SELECT booking_row_id, question_id FROM attendee_answers
+      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL AND unit_index = 0
+      UNION
+      SELECT booking_row_id, question_id FROM answers_at_booking
+      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL AND unit_index = 0
+    )
+    SELECT pair.question_id, ${COMPARED_LINE_TEXTS.list},
+      COALESCE(line.listing_id, booked.listing_id) AS listing_id,
+      COALESCE(line.parent_listing_id, booked.parent_listing_id) AS parent_listing_id,
+      COALESCE(line.package_group_id, booked.package_group_id) AS package_group_id,
+      CASE WHEN line.id IS NULL THEN booked.start_at ELSE line.start_at END AS start_at,
+      COALESCE(line.quantity, 0) AS quantity,
+      line.id IS NULL AS line_removed,
+      (booked.free_text_index IS NOT NULL
+        AND booked.free_text_index IS NOT givenString.text_index) AS changed
+    FROM pair
+    LEFT JOIN answers_at_booking AS booked
+      ON booked.attendee_id = ${attendeeId} AND booked.booking_row_id = pair.booking_row_id
+      AND booked.question_id = pair.question_id AND booked.unit_index = 0
+    LEFT JOIN attendee_answers AS given
+      ON given.attendee_id = ${attendeeId} AND given.booking_row_id = pair.booking_row_id
+      AND given.question_id = pair.question_id AND given.unit_index = 0
+    LEFT JOIN listing_attendees AS line
+      ON line.id = pair.booking_row_id AND line.attendee_id = ${attendeeId}
+    LEFT JOIN strings AS givenString ON givenString.id = given.string_id
+    LEFT JOIN questions AS question ON question.id = pair.question_id
+    ORDER BY question.id IS NULL, question.sort_order,
+      pair.question_id, pair.booking_row_id`);
+
+/** Answers for each listing row on the attendee detail page, including
+ * answers given before an operator changed or removed them. */
+export const getBookedLineAnswers = async (
+  attendeeId: number,
+  privateKey: OwnerKeyReader,
+) => {
+  const rows = await queryAll<ComparedLineRow>(comparedLineAnswers(attendeeId));
+  const readFreeText = ownerAnswerText(privateKey);
+  return mapParallel(
+    async (row: ComparedLineRow): Promise<BookedLineAnswer> => {
+      const answer = await orNull(row.free_text, readFreeText);
+      const changed = row.changed === 1;
+      return {
+        ...lineSlotOfRow(row),
+        answer,
+        answerAtBooking: changed
+          ? await orNull(row.booked_free_text, readFreeText)
+          : row.booked_free_text === null
+            ? null
+            : answer,
+        askedAs: row.booked_question_text,
+        changed,
+        changesPrice: false,
+        lineRemoved: row.line_removed === 1,
+        quantity: row.quantity,
+        question: row.question_text,
+        questionId: row.question_id,
+        startAt: row.start_at,
+      };
+    },
   )(rows);
 };

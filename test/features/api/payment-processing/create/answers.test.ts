@@ -2,11 +2,13 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { execute, getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import type { CreatedEntry } from "#routes/api/payment-processing/create.ts";
 import { paidBookingTail } from "#routes/api/payment-processing/tail.ts";
 import { bookingIntent } from "#test/features/api/payment-processing/index/helpers.ts";
+import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -68,6 +70,7 @@ describeWithEnv("paid booking answer saves", { db: true }, () => {
     const saved = await rideTail(entry, {
       textAnswers: {
         booking: [{ questionId: question.id, text: "The saved detail" }],
+        lines: [],
       },
     });
     expect(saved).toEqual([
@@ -77,6 +80,11 @@ describeWithEnv("paid booking answer saves", { db: true }, () => {
         string_id: expect.any(Number),
       },
     ]);
+    const texts = await getAttendeeTextAnswers(
+      entry.attendee.id,
+      await getTestPrivateKey(),
+    );
+    expect(texts.get(question.id)).toBe("The saved detail");
   });
 });
 

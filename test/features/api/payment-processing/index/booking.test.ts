@@ -5,29 +5,41 @@ import { spy, stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
+  linkCheckoutBundleToSession,
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
+import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
 import type { ValidatedSession } from "#routes/api/webhook-types.ts";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
+import { stageDue, storedRow } from "#test/shared/square/link-end-helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
+import {
+  seedListingLevelQuestion,
+  seedQuestion,
+} from "#test-utils/db-helpers/question-seeds.ts";
 import { createFreeTextQuestion } from "#test-utils/db-helpers/questions.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { signedMeta } from "#test-utils/factories.ts";
 import { useFetchStub } from "#test-utils/mocks.ts";
 import {
   expectSessionFailed,
   getProcessedPayment,
 } from "#test-utils/processed-payments.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import {
+  expectScheduledResponse,
+  scheduledRequest,
+  TEST_SCHEDULED_KEY,
+} from "#test-utils/scheduled.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import { stripeRefundRequestShape } from "#test-utils/stripe/fixtures.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
@@ -40,15 +52,33 @@ import {
   trustedPayment,
 } from "./helpers.ts";
 
+const pruneAgedSquareOrder = async (sessionId: string): Promise<void> => {
+  using _key = withEnv({ SCHEDULED_TASK_KEY: TEST_SCHEDULED_KEY });
+  const index = await hmacHash(sessionId);
+  await execute(
+    sql`UPDATE checkout_bundles
+        SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-100 days')
+        WHERE session_index = ${index}`,
+  );
+  await execute(
+    sql`UPDATE maintenance_tasks SET next_run_at = 0 WHERE name = 'database_pruning'`,
+  );
+  await expectScheduledResponse(await scheduledRequest(), 204);
+};
+
 describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   const fetch = useFetchStub();
 
   const checkoutWithTypedAnswer = async (id: string) => {
     const { data, listing } = await singleListingPayment(id, 1000);
-    const questionId = await createFreeTextQuestion([listing.id]);
-    const textAnswers = { booking: [{ questionId, text: "Arriving late" }] };
+    const freeText = await createFreeTextQuestion([listing.id]);
+    const textAnswers = {
+      booking: [{ questionId: freeText, text: "Arriving late" }],
+      lines: [],
+    };
     data.intent.textAnswers = textAnswers;
     const bundle = await sealCheckoutBundle({
+      ...data.session.metadata,
       checkout_text_answers: JSON.stringify(textAnswers),
     });
     data.session.metadata.bundle = bundle;
@@ -108,31 +138,6 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     expect(await getProcessedPayment(id)).toBeNull();
   });
 
-  test("takes a Square checkout's handle row when its payment books", async () => {
-    const id = "sq_direct_booking";
-    const listing = await createTestListing({
-      maxAttendees: 5,
-      unitPrice: 1000,
-    });
-    const data = trustedPayment(
-      id,
-      bookingIntent([{ e: listing.id, p: 1000, q: 1 }]),
-      1000,
-      "square",
-    );
-    await stageSquareLinkEnd(id, `link_${id}`, "2999-01-01T00:00:00Z");
-
-    const result = await processPaymentSession(id, data);
-
-    expect(result.success).toBe(true);
-    // A Square link dies with its first payment, so its end row is gone.
-    expect(
-      await queryOne(
-        sql`SELECT session_index FROM square_link_ends WHERE session_index = ${await hmacHash(id)}`,
-      ),
-    ).toBeNull();
-  });
-
   /** A paid booking costs three database calls, answered or not. The
    * answers, the questions-record, and the activity lines ride the create
    * batch — one write fewer than before the batch carried them, because the
@@ -170,25 +175,77 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     await expectBookedInThreeCalls(id, data);
   });
 
-  test("uses sealed booking text for the first confirmation email", async () => {
-    const id = "cs_sealed_answers";
-    const { data } = await checkoutWithTypedAnswer(id);
-    await configureTestEmail();
-
-    await withRequestContext(async () => {
-      expect((await processPaymentSession(id, data)).success).toBe(true);
+  for (const pruneFirst of [true, false]) {
+    test(`the first Square email includes listing answers when cleanup runs ${pruneFirst ? "before" : "after"} settlement`, async () => {
+      const id = "sq_staged_listing_answers";
+      const listing = await createTestListing({
+        maxAttendees: 5,
+        unitPrice: 1000,
+      });
+      const intent = bookingIntent([{ e: listing.id, p: 1000, q: 1 }]);
+      const data = trustedPayment(id, intent, 1000, "square");
+      const { question } = await seedListingLevelQuestion(
+        [listing.id],
+        "Pupil name",
+      );
+      const bundle = await sealCheckoutBundle({
+        ...data.session.metadata,
+        checkout_text_answers: JSON.stringify({
+          booking: [],
+          lines: [
+            {
+              listingId: listing.id,
+              packageGroupId: 0,
+              parentListingId: 0,
+              questionId: question.id,
+              text: "Ava",
+              unit: 0,
+            },
+          ],
+        }),
+      });
+      await linkCheckoutBundleToSession(bundle, id);
+      data.session.metadata = signedMeta(
+        {
+          bundle,
+          listing: String(listing.id),
+          name: "",
+        },
+        1000,
+      );
+      if (pruneFirst) await pruneAgedSquareOrder(id);
+      else await stageDue(id);
+      expect(await queryOne(sql`SELECT id FROM strings LIMIT 1`)).toBeNull();
+      await configureTestEmail();
+      await withRequestContext(async () => {
+        expect(
+          await settlePaymentCallback(data.session, "Webhook"),
+        ).toMatchObject({ kind: "booked" });
+      });
+      expect(await openCheckoutBundle(bundle)).toEqual({
+        record: {
+          _origin: "localhost",
+          _receipt: "1",
+          items: JSON.stringify(intent.items),
+        },
+        status: "opened",
+      });
+      if (!pruneFirst) {
+        expect(await storedRow(id)).toBeNull();
+        await pruneAgedSquareOrder(id);
+      }
+      expect(fetch.callCount()).toBe(1);
+      expect(
+        await queryOne(sql`SELECT id FROM strings LIMIT 1`),
+      ).not.toBeNull();
+      assertStringIncludes(
+        fetch.getFetchJsonBody().text,
+        `Pupil name (${listing.name}): Ava`,
+      );
     });
+  }
 
-    expect(
-      await queryOne(
-        sql`SELECT 1 FROM attendee_answers WHERE string_id IS NOT NULL`,
-      ),
-    ).not.toBeNull();
-    const body = fetch.getFetchJsonBody();
-    assertStringIncludes(body.text, "Anything else?: Arriving late");
-  });
-
-  test("a failed create batch writes nothing and keeps the sealed text", async () => {
+  test("a failed create batch writes nothing and keeps the sealed answers", async () => {
     const id = "cs_batch_fails";
     const { bundle, data, listing, textAnswers } =
       await checkoutWithTypedAnswer(id);
@@ -207,6 +264,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     expect(await queryOne(sql`SELECT 1 FROM answers_at_booking LIMIT 1`)).toBe(
       null,
     );
+    expect(await queryOne(sql`SELECT 1 FROM strings LIMIT 1`)).toBeNull();
     expect(
       (await getAllActivityLog()).filter((entry) =>
         entry.message.includes("Attendee registered"),
@@ -295,7 +353,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     await expectSessionFailed(id);
   });
 
-  test("replaces sealed text when a session ends refunded with no booking", async () => {
+  test("redacts the sealed answers when a session ends refunded", async () => {
     await setupStripe();
     const id = "cs_direct_refunded_answers";
     const { bundle, data, listing } = await checkoutWithTypedAnswer(id);
@@ -304,9 +362,13 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
 
     const result = await processPaymentSession(id, data);
 
-    expect(result.success).toBe(false);
-    expect(await openCheckoutBundle(bundle)).toMatchObject({
-      record: { _receipt: "1" },
+    expect(result).toMatchObject({ refunded: true, success: false });
+    expect(await openCheckoutBundle(bundle)).toEqual({
+      record: {
+        _origin: "localhost",
+        _receipt: "1",
+        items: JSON.stringify(data.intent.items),
+      },
       status: "opened",
     });
   });

@@ -119,17 +119,13 @@ const pruneStatements = (): PruneStatement[] => [
     "sumup_checkouts",
     sql`created_at < ${isoBefore(PRUNE_SUMUP_RETENTION_MS)} AND recovery_state IN (${sqlList(RECOVERY_PRUNABLE_NODES)})`,
   ),
-  // Use the provider limits, not the current checkout window. A Square order
-  // also waits for the link's own lifetime and the webhook retries after it.
-  // Square can report payment and drop its handle before the callback arrives,
-  // so the handle row does not show that payment is over.
+  // Square can report payment before the site settles it. Keep the sealed
+  // order through native expiry and webhook retries, even without a handle.
   boundedDelete(
     "checkout_bundles",
     sql`created_at < ${isoBefore(CHECKOUT_BUNDLE_RETENTION_MS)}
-       AND (
-         session_index IS NULL
-         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
-       )`,
+        AND (session_index IS NULL
+             OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)})`,
   ),
   // A Square link stops taking payment at Square's native lifetime (180 days)
   // at the latest, whatever the expiry task did, so a handle row older than
@@ -141,7 +137,8 @@ const pruneStatements = (): PruneStatement[] => [
   ),
   boundedDelete(
     "strings",
-    sql`used_count = 0 AND created < ${isoBefore(PRUNE_UNUSED_STRINGS_RETENTION_MS)}`,
+    sql`used_count = 0
+       AND created < ${isoBefore(PRUNE_UNUSED_STRINGS_RETENTION_MS)}`,
   ),
   addressCachePruneStatement(),
   boundedDelete(

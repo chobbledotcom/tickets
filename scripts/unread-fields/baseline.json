@@ -179,10 +179,6 @@
     {
       "path": [{ "name": "BookingIntent" }, { "name": "allocations" }, { "way": "[]" }],
       "fields": ["qty"]
-    },
-    {
-      "path": [{ "name": "ListingAnswerRefs" }],
-      "fields": ["listingAnswerIds"]
     }
   ],
   "src/shared/booking/cart-conflicts.ts": [

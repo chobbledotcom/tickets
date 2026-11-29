@@ -27,6 +27,7 @@ import type {
   PricedOrder,
   TicketPaymentBreakdown,
 } from "#shared/checkout-pricing.ts";
+import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 
@@ -60,8 +61,9 @@ export const handlePaidPath = async (
   if (!available) {
     return ticketFormErrorResponse(ctx)(TICKETS_UNAVAILABLE_MESSAGE);
   }
-  if (info.textAnswers.length > 0) {
-    intent.textAnswers = { booking: info.textAnswers };
+  const { lineTextAnswers: lines, textAnswers: booking } = info;
+  if (booking.length > 0 || lines.length > 0) {
+    intent.textAnswers = { booking, ...(lines.length > 0 ? { lines } : {}) };
   }
   return handlePaymentFlow(request, intent, ctx);
 };
@@ -151,9 +153,7 @@ export const handleFreePath = async (
     : undefined;
   // The typed free text travels with the notification, because the
   // strings table seals it to the owner key, which no notification can spend.
-  const freeTexts = new Map(
-    info.textAnswers.map(({ questionId, text }) => [questionId, text]),
-  );
+  const freeTexts = heldFreeTexts(info.textAnswers, info.lineTextAnswers);
   await queueRegistrationSends(result.entries, {
     freeTexts,
     siteTokenIndex,
