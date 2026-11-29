@@ -2,10 +2,11 @@
  * tickets keeps their answers, so the operator can raise the quantity again
  * or delete them. */
 
-import { executeBatch } from "#db/client.ts";
+import { executeBatchWithResults } from "#db/client.ts";
 import { type ReadByIds, rowsForIds } from "#db/rows-for-ids.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import { mapBy } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 type HiddenCountRow = { attendee_id: number; hidden: number };
 
@@ -34,13 +35,13 @@ export const countHiddenLineAnswers: ReadByIds<number> = async (attendeeIds) =>
 export const deleteHiddenLineAnswers = async (
   attendeeId: number,
   answerIds: readonly number[],
-): Promise<void> => {
+): Promise<number> => {
   const selected = sql`attendee_answer.attendee_id = ${attendeeId}
     AND attendee_answer.id IN (${sqlList([...answerIds])})
     AND attendee_answer.unit_index >= (
       SELECT line.quantity FROM listing_attendees AS line
        WHERE line.id = attendee_answer.booking_row_id)`;
-  await executeBatch([
+  const [, deleted] = await executeBatchWithResults([
     sql`DELETE FROM answers_at_booking
       WHERE attendee_id = ${attendeeId} AND (booking_row_id, question_id, unit_index) IN (
         SELECT booking_row_id, question_id, unit_index FROM attendee_answers AS attendee_answer
@@ -48,4 +49,6 @@ export const deleteHiddenLineAnswers = async (
       )`,
     sql`DELETE FROM attendee_answers AS attendee_answer WHERE ${selected}`,
   ]);
+  return requireValue(deleted, "Hidden answer delete has no result")
+    .rowsAffected;
 };
