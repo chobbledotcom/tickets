@@ -120,11 +120,11 @@ const cartConflicts = (
   cartDateItems: readonly CartDateItem[],
   listings: TicketListing[],
   packages: readonly PagePackage[],
-  childrenByParentId: Map<number, TicketListing[]> | undefined,
+  childrenByParentId: Map<number, TicketListing[]>,
   shownListingIds: ReadonlySet<number>,
 ): string[] => {
   const concealed = ctxStandInNames({
-    childrenByParentId: childrenByParentId ?? new Map(),
+    childrenByParentId,
     packages,
   }).byListingId;
   return cartConflictMessages({
@@ -175,6 +175,7 @@ export const ticketPage = ({
   attributesByListing = new Map(),
   nav,
 }: TicketPageOptions): string => {
+  const childrenOrNone = childrenByParentId ?? new Map();
   // The canonical booking tree drives node identity + the stable form field
   // names (via nodeQuantityFieldName/nodePriceFieldName): one node per
   // bookable path, so a member the cart also added by its own slug gets a
@@ -316,7 +317,7 @@ export const ticketPage = ({
           addOns={addOns}
           answerLines={once(() =>
             pageAnswerLines({
-              childrenByParentId: childrenByParentId ?? new Map(),
+              childrenByParentId: childrenOrNone,
               listings,
               packageLimits,
               tree,
@@ -326,7 +327,7 @@ export const ticketPage = ({
             cartDateItems,
             listings,
             packages,
-            childrenByParentId,
+            childrenOrNone,
             shownListingIds(tree.nodes),
           )}
           dates={dates}
