@@ -195,6 +195,20 @@ export const moveLineAnswerHistory = (
         AND source_line.attendee_id = original.attendee_id
         AND source_line.id = original.booking_row_id`;
 
+/** Move the original answers of the source's removed lines to the target as
+ * history. The line ids never return, so they stay unique on the target. */
+export const moveRemovedLineAnswerHistory = (
+  sourceId: number,
+  targetId: number,
+): SqlStatement =>
+  sql`UPDATE answers_at_booking AS original
+      SET attendee_id = ${targetId}
+      WHERE original.attendee_id = ${sourceId}
+        AND original.booking_row_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM listing_attendees AS line
+          WHERE line.id = original.booking_row_id
+            AND line.attendee_id = original.attendee_id)`;
+
 /** Each question that an attendee with a record was asked at booking or
  * answers now, joined to both answers. Only an attendee with a record has
  * rows, so a booking from before the record existed shows no changes. */

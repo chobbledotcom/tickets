@@ -5,14 +5,18 @@ import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
   type LineNames,
+  lineLabel,
   lineSlotOf,
   namesWithMissing,
+  ticketAnswerName,
 } from "#db/questions/line-answers.ts";
 import {
   getQuestionsWithListingIds,
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
 import { fieldById, unique } from "#fp";
+import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { questionTextFlat } from "#templates/admin/questions.tsx";
 
 export type AnswerSlot = LineSlot & {
   bookingPackageGroupId: number;
@@ -82,3 +86,23 @@ export const slotAsksUnit = (
   unit >= 0 &&
   unit < slot.quantity &&
   (question.answerLevel === "quantity" || unit === 0);
+
+/** The words for one ticket answer on a dated row: the question, then the
+ * line and its date, then the ticket. The caller reads the date, and gives
+ * the question wording that it shows and the names that it loaded. */
+export const datedTicketAnswerName = (
+  question: Pick<Question, "answerLevel" | "text">,
+  ticket: { slot: LineSlot; startAt: string | null; unit: number },
+  names: LineNames,
+): string => {
+  const line = lineLabel(ticket.slot, names);
+  const date = formatDateRangeLabel(ticket.startAt, null);
+  return ticketAnswerName(
+    {
+      answerLevel: question.answerLevel,
+      text: questionTextFlat(question.text),
+    },
+    date === "" ? line : `${line}, ${date}`,
+    ticket.unit,
+  );
+};

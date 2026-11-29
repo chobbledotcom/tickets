@@ -22,6 +22,7 @@ import {
 } from "#scripts/verify-models/data.ts";
 import {
   observeSealedOrder,
+  type ReplayedRow,
   replayFields,
   retentionFields,
 } from "#scripts/verify-models/sealed-order-observed.ts";
@@ -126,12 +127,12 @@ const HOLDING_FOR_ROW: Record<RowState, RowHolding> = {
   reserved: { kind: "none" },
 };
 
-/** What a delivery that finds a row answers: a reserved row is held, a
- * booking replays as booked, and a final outcome replays as settled. */
-const ROW_REPLAY: Record<Exclude<RowState, "none">, Answer> = {
-  failed: "settled",
-  finalized: "booked",
-  reserved: "held",
+/** What the producer observed with real callbacks: whether a reserved row
+ * still claims its session at each sampled age, and what a callback with the
+ * whole order answers when it finds each row with a live claim. */
+type Observed = {
+  readonly claims: readonly boolean[];
+  readonly rowReplays: Record<ReplayedRow, CallbackOutcome["kind"]>;
 };
 
 /** The answer of a callback outcome. An outcome outside the model stops the
@@ -169,13 +170,11 @@ const missingOrderDelivery = (
   rowBefore: row,
 });
 
-/** The deliveries that read an order or a receipt. This table is a
- * transcription of `handleReservationConflict` and `replaySessionFromLedger`
- * in index.ts, not an observation. The webhook tests in
- * sealed-order-settled.test.ts and sealed-order-gone.test.ts run these
+/** The deliveries that read an order or a receipt. A row with a live claim
+ * takes the answer that a real callback gave for that row. The rest is a
+ * transcription of `replaySessionFromLedger` in index.ts. The webhook tests
+ * in sealed-order-settled.test.ts and sealed-order-gone.test.ts run these
  * branches end to end, and they fail when production drifts from it:
- * - a reserved row answers held;
- * - a finalized or failed row replays its result;
  * - no row with a recorded ledger replays from the ledger and heals the row,
  *   to finalized for a live owner or to failed for an orphaned one;
  * - no row with no ledger leg books fresh. For a whole order, reserve and
@@ -188,6 +187,7 @@ const readOrderDeliveries = (
   bundle: BundleState,
   receiptAnswer: Delivery,
   servesReceipt: boolean,
+  rowReplays: Observed["rowReplays"],
 ): Delivery[] => {
   const { claimed, ledgerBefore: ledger, rowBefore: row } = receiptAnswer;
   if (bundle === "receipt" && !servesReceipt) {
@@ -205,7 +205,7 @@ const readOrderDeliveries = (
     return [
       {
         ...base,
-        answer: ROW_REPLAY[row],
+        answer: answerOf(rowReplays[row]),
         books: false,
         ledgerAfter: ledger,
         rowAfter: row,
@@ -251,6 +251,7 @@ const claimsFor = (
  * reservation. Only a live claim, or no row, reaches the replay branches. */
 const deliveriesFor = (
   decisions: OrderDecisions,
+  observed: Observed,
   row: RowState,
   ledger: LedgerState,
   claimed: boolean,
@@ -271,13 +272,19 @@ const deliveriesFor = (
     );
   const receiptStanding = standingWith(true);
   const missing = answerFrom(standingWith(false));
+  // A receipt is written only after a final row, and a delivery that reads
+  // one never reserves, so no receipt sits beside a reserved row.
+  const bundles = readableBundles.filter(
+    (bundle) => !(bundle === "receipt" && row === "reserved"),
+  );
   const replays =
     claimed === (row !== "none")
-      ? readableBundles.flatMap((bundle) =>
+      ? bundles.flatMap((bundle) =>
           readOrderDeliveries(
             bundle,
             answerFrom(receiptStanding),
             decisions.receiptServes(receiptStanding),
+            observed.rowReplays,
           ),
         )
       : [];
@@ -287,23 +294,21 @@ const deliveriesFor = (
 /** Every delivery outcome for one session. */
 const deliveriesWith = (
   decisions: OrderDecisions,
-  observedClaims: readonly boolean[],
+  observed: Observed,
 ): Delivery[] =>
   ROW_STATES.flatMap((row) =>
     LEDGER_STATES.flatMap((ledger) =>
-      claimsFor(row, observedClaims).flatMap((claimed) =>
-        deliveriesFor(decisions, row, ledger, claimed),
+      claimsFor(row, observed.claims).flatMap((claimed) =>
+        deliveriesFor(decisions, observed, row, ledger, claimed),
       ),
     ),
   );
 
-/** The deliveries for the observed claims, built from one set of decisions. */
-type DeliveriesFrom = (
-  observedClaims: readonly boolean[],
-) => readonly Delivery[];
+/** The deliveries for the observations, built from one set of decisions. */
+type DeliveriesFrom = (observed: Observed) => readonly Delivery[];
 
-const productionDeliveries: DeliveriesFrom = (observedClaims) =>
-  deliveriesWith(PRODUCTION_DECISIONS, observedClaims);
+const productionDeliveries: DeliveriesFrom = (observed) =>
+  deliveriesWith(PRODUCTION_DECISIONS, observed);
 
 /** The results that `processPaymentSession` can hold when it leaves each row
  * state, and so decide whether to write the receipt. This table is a
@@ -371,7 +376,8 @@ const moduleFor = async (
     facts: readonly TlaFact<typeof replayFields>[],
   ) => readonly TlaFact<typeof replayFields>[],
 ): Promise<string> => {
-  const { replays, reservationClaims, retention } = await observeSealedOrder();
+  const { replays, reservationClaims, retention, rowReplays } =
+    await observeSealedOrder();
   return tlaModule("SealedOrderData", [
     `BundleStates == ${tlaSet(BUNDLE_STATES)}`,
     `RowStates == ${tlaSet([...ROW_STATES, "refund_pending"])}`,
@@ -379,7 +385,7 @@ const moduleFor = async (
     tlaRecords(
       "DeliveryFacts",
       deliveryFields,
-      deliveriesFrom(reservationClaims),
+      deliveriesFrom({ claims: reservationClaims, rowReplays }),
     ),
     tlaRecords(
       "ReceiptFacts",
@@ -404,7 +410,7 @@ export const sealedOrderDataWithFault = (
   const decisions = { ...PRODUCTION_DECISIONS, ...fault };
   return async () =>
     moduleFor(
-      (observedClaims) => deliveriesWith(decisions, observedClaims),
+      (observed) => deliveriesWith(decisions, observed),
       receiptRowsWith(decisions.settles),
     );
 };
@@ -438,8 +444,8 @@ const onLostOrder =
   (change: (delivery: Delivery) => Delivery): ModelDataSource =>
   () =>
     moduleFor(
-      (observedClaims) =>
-        productionDeliveries(observedClaims).map((delivery) =>
+      (observed) =>
+        productionDeliveries(observed).map((delivery) =>
           delivery.alarms ? change(delivery) : delivery,
         ),
       RECEIPT_ROWS,
@@ -454,9 +460,9 @@ export const lostOrderRefundData = onLostOrder((delivery) => ({
 /** Refund after a quiet acknowledgement with only the ledger left. */
 export const recordedOrderRefundData: ModelDataSource = () =>
   moduleFor(
-    (observedClaims) =>
+    (observed) =>
       corruptOneFact(
-        productionDeliveries(observedClaims),
+        productionDeliveries(observed),
         (fact) =>
           fact.bundle === "gone" &&
           fact.rowBefore === "none" &&

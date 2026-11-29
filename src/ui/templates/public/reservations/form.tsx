@@ -208,7 +208,7 @@ export const TicketPageForm = ({
   questions: QuestionWithAnswers[] | undefined;
   questionListingMap: QuestionListingMap | undefined;
   /** The booked listings a question can ask once for each of. */
-  answerLines: readonly PageLine[];
+  answerLines: () => readonly PageLine[];
   terms: string | null | undefined;
   prefill?: BookingPrefill | undefined;
   addOns: AddOnOption[] | undefined;

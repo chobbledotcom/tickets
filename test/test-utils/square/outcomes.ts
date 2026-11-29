@@ -1,6 +1,8 @@
 import { assertThrows } from "@std/assert";
+import { stub } from "@std/testing/mock";
 import * as v from "valibot";
 import type { ProviderRead } from "#payment/provider-read.ts";
+import type { WebhookEvent } from "#shared/payments.ts";
 import type { SquareOrder, SquarePayment } from "#shared/square/wire.ts";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
 
@@ -34,3 +36,9 @@ export const squarePaymentRead = (
 /** Produce the boundary error Square adapters receive from malformed data. */
 export const squareBoundaryValidationError = (): unknown =>
   assertThrows(() => v.parse(v.string(), 1), v.ValiError);
+
+/** Accept every Square webhook signature, and read `event` as the body. */
+export const stubSquareWebhookVerify = (event: WebhookEvent) =>
+  stub(squarePaymentProvider, "verifyWebhookSignature", () =>
+    Promise.resolve({ listing: event, valid: true as const }),
+  );
