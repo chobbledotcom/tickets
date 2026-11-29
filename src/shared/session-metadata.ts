@@ -169,5 +169,5 @@ export const receiptRecord = (
 /** Whether a sealed record is a receipt. A receipt has no buyer in it, so it
  * can serve a replay of a settled session and can never book anyone. */
 export const isReceiptRecord = (
-  record: Readonly<Partial<Record<string, string>>>,
-): boolean => record[RECEIPT_MARK] === "1";
+  record: Pick<SessionMetadata, "_receipt">,
+): boolean => record._receipt === "1";

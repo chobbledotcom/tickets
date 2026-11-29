@@ -103,7 +103,8 @@ const toValidatedSession = async (
 const createStripeCheckoutSession = makeCreateCheckoutSession(
   "stripe",
   (...args) => stripeApi.createCheckoutSession(...args),
-  "id",
+  (result) => result.id,
+  (result) => result.url,
 );
 
 const readStripeCharge = mapProviderReader(

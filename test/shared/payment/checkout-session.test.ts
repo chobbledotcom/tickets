@@ -43,7 +43,12 @@ describeWithEnv("checkout session creation", { db: true }, () => {
     const create = spy(() =>
       Promise.resolve({ id: "cs_never", url: "https://pay.example" }),
     );
-    const square = makeCreateCheckoutSession("square", create, "id");
+    const square = makeCreateCheckoutSession(
+      "square",
+      create,
+      (result) => result.id,
+      (result) => result.url,
+    );
     const order = intent();
     const subscribed = {
       ...order,

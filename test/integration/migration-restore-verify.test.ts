@@ -90,7 +90,19 @@ describeWithEnv(
       // The custom CSS Bunny fonts backfill is data-only and covered by its
       // own migration test. The listing-fields trim backfill is data-only and
       // covered by its own migration test.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 28);
+      // The checkout answer marker and table drop own no additive object.
+      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 30);
+    });
+
+    test("removes the old checkout answer table on upgrade", async () => {
+      const drop = migrationById("2026-11-28_drop_checkout_pending_answers");
+      await getDb().execute(
+        sql`CREATE TABLE checkout_pending_answers (session_index TEXT PRIMARY KEY)`,
+      );
+      await expect(drop.verify()).rejects.toThrow("checkout_pending_answers");
+
+      await drop.up();
+      await expect(drop.verify()).resolves.toBe(undefined);
     });
 
     test("restores triggers attached to a dropped table", async () => {

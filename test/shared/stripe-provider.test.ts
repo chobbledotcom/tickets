@@ -239,7 +239,6 @@ describeStripe("stripe-provider", () => {
         () =>
           Promise.resolve(
             stripeCheckoutSession({
-              expires_at: 456,
               id: "cs_expired",
               metadata: {
                 email: "expired@example.com",

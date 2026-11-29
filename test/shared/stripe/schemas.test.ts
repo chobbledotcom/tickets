@@ -17,7 +17,6 @@ import { parseJson } from "#shared/validation/parse.ts";
 const checkout = () => ({
   amount_total: 1200,
   created: 123,
-  expires_at: 456,
   id: "cs_1",
   invoice: null,
   metadata: { booking: "signed" },
@@ -54,12 +53,12 @@ describe("Stripe schemas", () => {
     expect(
       v.parse(StripeCheckoutSessionSchema, {
         ...checkout(),
+        expires_at: 456,
         ignored: "large unused response",
       }),
     ).toEqual({
       amount_total: 1200,
       created: 123,
-      expires_at: 456,
       id: "cs_1",
       invoice: null,
       metadata: { booking: "signed" },

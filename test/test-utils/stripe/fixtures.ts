@@ -52,7 +52,6 @@ export const stripeCheckoutSession: StripeFixture<StripeCheckoutSession> = (
   amount_total: 1000,
   created: 123,
   currency: "gbp",
-  expires_at: 456,
   id: "cs_test",
   invoice: null,
   metadata: {},

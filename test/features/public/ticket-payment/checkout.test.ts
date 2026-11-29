@@ -82,7 +82,7 @@ describe("runCheckoutFlow", () => {
     ]);
   });
 
-  test("logs a successful provider checkout", async () => {
+  test("logs the session id but not the hosted checkout URL", async () => {
     const result = await captureProviderCheckout({
       checkoutUrl: "https://pay.example/session",
       sessionId: "session",
@@ -94,7 +94,7 @@ describe("runCheckoutFlow", () => {
       "[Payment] Resolving payment provider: stripe",
       "[Payment] Using provider=stripe for test",
       "[Payment] Creating checkout session baseUrl=https://tickets.example",
-      "[Payment] Checkout result for test: url=https://pay.example/session",
+      "[Payment] Checkout result for test: session=session",
     ]);
   });
 

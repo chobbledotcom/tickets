@@ -64,7 +64,8 @@ const createSumupCheckoutSession = makeCreateCheckoutSession(
   // A lambda, not the member itself: the checkout builder is captured once
   // at module load, and resolving the member per call keeps test stubs live.
   (intent, baseUrl) => sumupApi.createCheckout(intent, baseUrl),
-  "sessionId",
+  (result) => result.sessionId,
+  (result) => result.url,
 );
 
 /** SumUp payment provider implementation. */

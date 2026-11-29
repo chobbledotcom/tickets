@@ -253,7 +253,8 @@ const createSquareCheckoutSession = makeCreateCheckoutSession(
   // A lambda, not the member itself: the checkout builder is captured once
   // at module load, and resolving the member per call keeps test stubs live.
   (intent, baseUrl) => squareApi.createPaymentLink(intent, baseUrl),
-  "orderId",
+  (result) => result.orderId,
+  (result) => result.url,
 );
 
 /** Square payment provider implementation */

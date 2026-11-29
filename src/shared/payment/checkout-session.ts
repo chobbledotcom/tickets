@@ -46,19 +46,13 @@ const createdCheckout = (
   return { checkoutUrl: url, sessionId };
 };
 
-type CreatedCheckout<Id extends string> = Record<Id, string | undefined> & {
-  url?: string | null | undefined;
-};
-
 /** Check a provider's checkout id and hosted URL before returning them. */
 export const makeCreateCheckoutSession =
-  <Id extends string>(
+  <Result>(
     provider: PaymentProviderType,
-    create: (
-      intent: CheckoutIntent,
-      baseUrl: string,
-    ) => Promise<CreatedCheckout<Id> | null>,
-    idField: Id,
+    create: (intent: CheckoutIntent, baseUrl: string) => Promise<Result | null>,
+    idOf: (result: Result) => string | undefined,
+    urlOf: (result: Result) => string | null | undefined,
   ): ((
     intent: CheckoutIntent,
     baseUrl: string,
@@ -69,5 +63,5 @@ export const makeCreateCheckoutSession =
       if (refusal !== null) return { error: refusal };
       const result = await create(intent, baseUrl);
       if (result === null) return null;
-      return createdCheckout(provider, result[idField], result.url);
+      return createdCheckout(provider, idOf(result), urlOf(result));
     });
