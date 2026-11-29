@@ -165,7 +165,7 @@ export const ticketPage = ({
   addOns,
   promoCodesEnabled,
   renewal,
-  childrenByParentId,
+  childrenByParentId = new Map(),
   childDatesById,
   groupRemainingByGroupId = new Map(),
   groupIdsByListingId = new Map(),
@@ -175,7 +175,6 @@ export const ticketPage = ({
   attributesByListing = new Map(),
   nav,
 }: TicketPageOptions): string => {
-  const childrenOrNone = childrenByParentId ?? new Map();
   // The canonical booking tree drives node identity + the stable form field
   // names (via nodeQuantityFieldName/nodePriceFieldName): one node per
   // bookable path, so a member the cart also added by its own slug gets a
@@ -317,7 +316,7 @@ export const ticketPage = ({
           addOns={addOns}
           answerLines={once(() =>
             pageAnswerLines({
-              childrenByParentId: childrenOrNone,
+              childrenByParentId,
               listings,
               packageLimits,
               tree,
@@ -327,7 +326,7 @@ export const ticketPage = ({
             cartDateItems,
             listings,
             packages,
-            childrenOrNone,
+            childrenByParentId,
             shownListingIds(tree.nodes),
           )}
           dates={dates}
