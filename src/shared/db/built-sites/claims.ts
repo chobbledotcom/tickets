@@ -29,6 +29,12 @@ type BuyerPlanRead<Result> = (
   listingIds: readonly number[],
 ) => Result;
 
+/** A read over a list of buyers on their plan listings. */
+export type BuyersPlanRead<Result> = (
+  attendeeIds: readonly number[],
+  listingIds: readonly number[],
+) => Promise<Result>;
+
 /** A statement scoped to one buyer's plan listings. */
 export type BuyerPlanStatement = BuyerPlanRead<SqlStatement>;
 
@@ -53,10 +59,9 @@ export const hasAssignedBuiltSite: BuyerPlanRead<Promise<boolean>> = async (
  * whole list. A buyer with no site is absent. Pair the result with each
  * buyer's own plan listings: the read takes every listed buyer on every
  * listed listing. */
-export const assignedSiteListings = async (
-  attendeeIds: readonly number[],
-  listingIds: readonly number[],
-): Promise<Map<number, Set<number>>> => {
+export const assignedSiteListings: BuyersPlanRead<
+  Map<number, Set<number>>
+> = async (attendeeIds, listingIds) => {
   const rows = await queryAll<{
     assigned_attendee_id: number;
     assigned_listing_id: number;

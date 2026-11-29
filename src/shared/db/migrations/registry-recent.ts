@@ -188,5 +188,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-11-28_line_answers_at_booking",
     () => import("./2026-11-28_line_answers_at_booking.ts"),
   ),
+  // Attendee lists seek the sites of their plan buyers.
+  entry(
+    "2026-11-29_built_site_buyer_index",
+    () => import("./2026-11-29_built_site_buyer_index.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

@@ -1,7 +1,10 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
-import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
+import {
+  assignedSiteListings,
+  takePooledSiteForBuyer,
+} from "#db/built-sites/claims.ts";
 import {
   findBuiltSiteById,
   getAssignableBuiltSites,
@@ -10,6 +13,7 @@ import {
 } from "#db/built-sites.ts";
 import { getDb } from "#db/client.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { queryPlanOfSent } from "#test-utils/db-helpers/subscriptions.ts";
 import {
   beforeNextTransaction,
   wrapDbClient,
@@ -162,5 +166,20 @@ describeWithEnv("taking a pooled site for a buyer", { db: true }, () => {
     } finally {
       restore();
     }
+  });
+});
+
+describeWithEnv("reading the sites of a list of buyers", { db: true }, () => {
+  test("finds each buyer's assigned plan listings through the buyer index", async () => {
+    await insertBuiltSite("Assigned", "assigned.b-cdn.net", "", "", true);
+    await takePooledSiteForBuyer(await getAssignableBuiltSites(), 42, [7], 7);
+
+    const plan = await queryPlanOfSent("assigned_attendee_id IN", async () => {
+      expect(await assignedSiteListings([42, 43], [7, 8])).toEqual(
+        new Map([[42, new Set([7])]]),
+      );
+    });
+
+    expect(plan).toContain("USING COVERING INDEX idx_built_sites_buyer");
   });
 });

@@ -216,6 +216,11 @@ export const questionTables = declaredTables([
           name: "idx_built_sites_renewal_token_index",
           unique: true,
         },
+        // An attendee list reads the sites of all its plan buyers at once.
+        {
+          columns: ["assigned_attendee_id", "assigned_listing_id"],
+          name: "idx_built_sites_buyer",
+        },
       ],
     },
   ],

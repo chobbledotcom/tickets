@@ -8,7 +8,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 /** The identity hash of this group's declaration. A column, index, or trigger
  * change moves it. */
 const QUESTION_TABLES_HASH =
-  "8ddb5b57e3c952c28cfc7233a64ba1bb5d8355b2b8458f50dd79230d36d83e28";
+  "5e9cebacfb325b872909f7aa7c766d5341b45e7d1e796f7b91fe0a13877a4dd6";
 
 test("keeps the complete question and built-site schema exact", async () => {
   expect(await jsonHash(sqlText(questionTables))).toBe(QUESTION_TABLES_HASH);
