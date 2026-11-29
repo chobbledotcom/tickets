@@ -12,6 +12,7 @@ import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
+import type { AnswerBookingColumns } from "#db/question-types.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -28,13 +29,7 @@ type BookingAnswerFields = {
 };
 
 /** The booking line that holds a line answer, and which ticket of it. */
-type AnswerLine = {
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
-  start_at: string | null;
-  ticket: number;
-};
+type AnswerLine = AnswerBookingColumns & { ticket: number };
 
 /** One stored answer row, joined onto its booking and its answer text. The
  *  line columns are null for an answer that belongs to the booking. */
