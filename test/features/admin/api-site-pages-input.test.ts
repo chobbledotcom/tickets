@@ -240,4 +240,30 @@ describeWithEnv("Admin API - Site page input refusals", { db: true }, () => {
       },
     );
   });
+
+  test("a fixed page takes its content and refuses every other page field", async () => {
+    await assertJson(
+      apiRequest("/api/admin/site-pages/terms", {
+        body: { content: "Agree to the rules." },
+        method: "PUT",
+      }),
+      200,
+      (body) => {
+        expect(body.page).toEqual({
+          content: "Agree to the rules.",
+          name: "terms",
+        });
+      },
+    );
+    await assertJson(
+      apiRequest("/api/admin/site-pages/terms", {
+        body: { content: "New rules", parent: null },
+        method: "PUT",
+      }),
+      400,
+      (body) => {
+        expect(body.error).toBe("parent cannot change on a fixed page");
+      },
+    );
+  });
 });
