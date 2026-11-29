@@ -171,6 +171,27 @@ describeWithEnv(
       });
     });
 
+    test("a gone order with an abandoned reservation warns once and asks for a retry", async () => {
+      const opened = await open();
+      const checkout = await checkOut(opened);
+      await loseOrders();
+      await reservedPayment(checkout.id);
+      await runWrite(
+        sql`UPDATE processed_payments SET processed_at = ${"1970-01-01T00:00:00.000Z"}
+          WHERE payment_session_id = ${checkout.id}`,
+      );
+
+      expect((await deliverPayment(opened, checkout)).status).toBe(503);
+      expect((await returnPage(checkout)).status).toBe(503);
+      const report = reportOf(checkout, "bundle_missing");
+      expect(await shown(opened, report)).toEqual({
+        activity: 1,
+        error: 2,
+        note: 1,
+      });
+      await expectNothingBookedOrRefunded(opened);
+    });
+
     test("an order that will not open is reported with its own reason, and never refunded", async () => {
       const { checkout, opened } = await checkedOut();
       await runWrite(sql`UPDATE checkout_bundles SET sealed = ${"enc:1:AAAA"}`);

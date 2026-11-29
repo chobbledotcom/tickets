@@ -89,6 +89,7 @@ export const linkCheckoutBundleToSession = async (
 ): Promise<void> => {
   await execute(
     update(tables.checkout_bundles, {
+      createdAt: nowIso(),
       sessionIndex: await hmacHash(sessionId),
     }).where({ tokenIndex: await hmacHash(token) }),
   );
