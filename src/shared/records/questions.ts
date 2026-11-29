@@ -46,10 +46,10 @@ export const questionRule = (
   if (!capped.ok) return capped;
   if (stored === null) {
     // Only a free-text question can ask more than once for a booking.
-    const answerLevel =
-      input.displayType === "free_text"
-        ? (input.answerLevel ?? "booking")
-        : "booking";
+    const answerLevel = input.answerLevel ?? "booking";
+    if (answerLevel !== "booking" && input.displayType !== "free_text") {
+      return errorResult(t("questions.answer_level.free_text_only"));
+    }
     return okResult({ ...input, answerLevel, text: capped.value });
   }
   if (

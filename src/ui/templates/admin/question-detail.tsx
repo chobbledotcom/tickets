@@ -10,7 +10,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   answerTextForm,
-  questionTextForm,
+  getQuestionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/env.ts";
@@ -112,7 +112,7 @@ export const QuestionEditPanel = ({
         submitLabel={t("questions.edit.update")}
       >
         <Raw
-          html={questionTextForm.renderField(
+          html={getQuestionTextForm().renderField(
             "text",
             values?.text ?? question.text,
           )}

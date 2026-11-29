@@ -64,6 +64,29 @@ describeWithEnv("the answer level of a question", { db: true }, () => {
       "/admin/questions",
     );
     const page = await owner.get(location);
-    expect(page.html).toContain("Ask once per must be booking or listing");
+    expect(page.html).toContain(
+      "Ask must be one per booking or one per listing.",
+    );
   });
+
+  for (const displayType of ["radio", "select"]) {
+    test(`the add form refuses a ${displayType} question that asks once for each listing`, async () => {
+      const { owner } = await openDiscos();
+      const refused = await owner.submit("/admin/questions", {
+        answerLevel: "listing",
+        displayType,
+        text: "Shirt size",
+      });
+
+      const location = refused.location;
+      if (location === null) throw new Error("The form did not redirect.");
+      const page = await owner.get(location);
+      expect(page.html).toContain(
+        "Only a free-text question can ask once for each listing. Choose free text, or ask one per booking.",
+      );
+      expect((await owner.get("/admin/questions")).html).not.toContain(
+        "Shirt size",
+      );
+    });
+  }
 });
