@@ -313,21 +313,20 @@ export const APIKEY_LOCKOUT_MS = limit(
 // ---------------------------------------------------------------------------
 
 /**
- * The longest a payment provider keeps retrying a webhook before giving up
- * (Stripe and Square both retry for up to ~3 days). Processed payment rows that
- * no longer carry useful refund references MUST outlive this window: pruning one
- * while a retry can still arrive could re-process the paid session and re-issue
- * a refund. Database pruning keeps rows that are still needed for admin refunds.
+ * The longest a payment provider keeps retrying a webhook (Stripe and Square
+ * both retry for up to ~3 days). A payment row must outlive it, or a late
+ * retry can process the paid session again and refund it twice.
  */
 export const WEBHOOK_RETRY_WINDOW_DAYS = 3;
 
-/**
- * Validate the payments-retention config: reject a value that would let the
- * payment replay rows be pruned while a provider could still retry the webhook.
- * Throws (failing startup) rather than silently risking a duplicate refund.
- * Extracted from the constant below so the invariant is unit-testable without
- * having to construct a broken live environment.
- */
+/** Keep a sealed card order past the 24-hour Stripe checkout and the retries,
+ * and one more day, so a retry at the edge does not race the prune. */
+export const CHECKOUT_BUNDLE_RETENTION_MS =
+  (1 + WEBHOOK_RETRY_WINDOW_DAYS + 1) * DAY_MS;
+
+/** Reject a payments retention that could prune a payment row while a
+ * provider can still retry the webhook. It throws at startup rather than risk
+ * a duplicate refund, and a test can reach it apart from the constant below. */
 export const assertPaymentsRetentionSafe = (days: number): number => {
   if (days < WEBHOOK_RETRY_WINDOW_DAYS) {
     throw new Error(

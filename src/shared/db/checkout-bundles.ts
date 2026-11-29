@@ -22,14 +22,8 @@ import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
-import { DAY_MS, nowIso } from "#shared/now.ts";
+import { nowIso } from "#shared/now.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
-
-/** The Stripe expiry starts before the bundle is stored. Keep the bundle
- * past the longest possible expiry and the retry window. */
-export const CHECKOUT_BUNDLE_RETENTION_MS =
-  (1 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
 
 /** What opening a token found. A row that is gone and a row that will not open
  * are told apart, because an admin reads them differently. */
