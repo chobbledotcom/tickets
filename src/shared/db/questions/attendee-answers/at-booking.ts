@@ -70,7 +70,9 @@ const recordAnswersStatement = (
         line.parent_listing_id, line.package_group_id, line.start_at
       FROM attendee_answers AS given
       INNER JOIN listing_attendees AS line ON line.id = given.booking_row_id
-      WHERE given.attendee_id = ${attendee} AND given.unit_index = 0
+      INNER JOIN booked ON booked.attendee_id = given.attendee_id
+        AND booked.listing_id = line.listing_id
+      WHERE given.unit_index = 0
       UNION ALL
       SELECT line.attendee_id, assigned.question_id, NULL, NULL,
         line.id, 0, line.listing_id, line.parent_listing_id, line.package_group_id, line.start_at
@@ -196,7 +198,9 @@ const CHANGED = sql`(question.id IS NOT NULL AND (
     booked.answer_id IS NOT given.answer_id
     OR booked.free_text_index IS NOT givenString.text_index))`;
 
-/** The attendees with at least one answer changed since booking. */
+/** The attendees with at least one booking or listing answer changed since
+ * booking. A listing answer counts on a booked row only: a removed row keeps
+ * its original answer, which is no change. */
 export const attendeesWithChangedAnswers = async (
   attendeeIds: number[],
 ): Promise<Set<number>> =>
@@ -204,11 +208,25 @@ export const attendeesWithChangedAnswers = async (
     (attendeeIds.length === 0
       ? []
       : await queryAll<{ attendee_id: number }>(
-          comparedAnswers(
+          sql`${comparedAnswers(
             attendeeIds,
             sql`DISTINCT pair.attendee_id`,
             sql`WHERE ${CHANGED}`,
-          ),
+          )}
+          UNION SELECT booked.attendee_id
+          FROM answers_at_booking AS booked
+          INNER JOIN listing_attendees AS line
+            ON line.id = booked.booking_row_id
+            AND line.attendee_id = booked.attendee_id
+          INNER JOIN questions AS question ON question.id = booked.question_id
+          LEFT JOIN attendee_answers AS given
+            ON given.attendee_id = booked.attendee_id
+            AND given.booking_row_id = booked.booking_row_id
+            AND given.question_id = booked.question_id
+            AND given.unit_index = booked.unit_index
+          LEFT JOIN strings AS givenString ON givenString.id = given.string_id
+          WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+            AND booked.free_text_index IS NOT givenString.text_index`,
         )
     ).map((row) => row.attendee_id),
   );

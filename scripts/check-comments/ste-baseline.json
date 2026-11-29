@@ -821,7 +821,7 @@
   "src/shared/db/questions/attendee-answers/reads.ts": {
     "long-sentence": 3,
     "present-perfect": 1,
-    "semicolon": 3,
+    "semicolon": 2,
     "contraction": 2
   },
   "src/shared/db/questions/attendee-answers/save.ts": {

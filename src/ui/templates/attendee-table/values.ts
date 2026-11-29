@@ -34,14 +34,22 @@ const freeTextAnswerParts = (
   questionData: AttendeeQuestionData,
 ): AnswerParts => {
   const textByQuestion = questionData.textAnswerMap?.get(attendeeId);
+  const lineAnswers = questionData.lineAnswerMap?.get(attendeeId) ?? [];
   const texts: string[] = [];
   const tooltips: string[] = [];
   for (const question of questionData.questions) {
     if (question.displayType !== "free_text") continue;
-    const text = textByQuestion?.get(question.id);
-    if (!text) continue;
-    texts.push(text);
-    tooltips.push(`${question.text}: ${text}`);
+    const answered = [
+      textByQuestion?.get(question.id),
+      ...lineAnswers
+        .filter(({ questionId }) => questionId === question.id)
+        .map(({ text }) => text),
+    ];
+    for (const text of answered) {
+      if (!text) continue;
+      texts.push(text);
+      tooltips.push(`${question.text}: ${text}`);
+    }
   }
   return { texts, tooltips };
 };

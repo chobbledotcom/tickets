@@ -9,10 +9,9 @@
 import { getGroupRemainingByGroupId } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getGroupsByIds } from "#db/groups.ts";
-import { attendeesWithChangedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type AttendeeQuestionData,
-  getAttendeeAnswersBatch,
+  answeredQuestionData,
 } from "#db/questions/attendee-answers/reads.ts";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
 import {
@@ -142,24 +141,12 @@ export const filteredAttendeesHandler =
 export const loadListingQuestionData = async (
   listingId: number,
   attendeeIds: number[],
-): Promise<AttendeeQuestionData | undefined> => {
-  const [questions, answers, changedAttendeeIds] = await Promise.all([
-    getQuestionsForListing(listingId),
-    getAttendeeAnswersBatch(attendeeIds, {
-      privateKey: await requireRequestPrivateKey(),
-      texts: true,
-    }),
-    attendeesWithChangedAnswers(attendeeIds),
-  ]);
-  return questions.length > 0
-    ? {
-        attendeeAnswerMap: answers.answerIds,
-        changedAttendeeIds,
-        questions,
-        textAnswerMap: answers.textAnswers,
-      }
-    : undefined;
-};
+): Promise<AttendeeQuestionData | undefined> =>
+  answeredQuestionData(() => getQuestionsForListing(listingId))(
+    [listingId],
+    attendeeIds,
+    await requireRequestPrivateKey(),
+  );
 
 /** Fetch group + current usage when the listing sits in a capped group, so the
  *  detail page can render a row for the shared cap. Returns undefined for
