@@ -80,9 +80,10 @@ const showTicket = (field: HTMLElement) => {
  * name goes in last, so a name that holds a hole stays as it is. */
 const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
   const template = group.querySelector("template")!;
-  const field = template.content.firstElementChild!.cloneNode(
+  const field = document.importNode(
+    template.content.firstElementChild as HTMLElement,
     true,
-  ) as HTMLElement;
+  );
   field.dataset.unit = String(unit);
   field.firstChild!.textContent = group.dataset
     .label!.replace("{number}", String(unit + 1))
