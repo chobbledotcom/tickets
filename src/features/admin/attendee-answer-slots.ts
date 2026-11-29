@@ -1,11 +1,18 @@
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
+import { getAllGroupNames } from "#db/groups.ts";
+import { getAllListings } from "#db/listings/records.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
-import { asksEachLine, lineSlotOf } from "#db/questions/line-answers.ts";
+import {
+  asksEachLine,
+  type LineNames,
+  lineSlotOf,
+  namesWithMissing,
+} from "#db/questions/line-answers.ts";
 import {
   getQuestionsWithListingIds,
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
-import { unique } from "#fp";
+import { fieldById, unique } from "#fp";
 
 export type AnswerSlot = LineSlot & {
   bookingPackageGroupId: number;
@@ -32,6 +39,29 @@ export const questionsForAnswerSlots = (
   slots: readonly Pick<AnswerSlot, "listingId">[],
 ) =>
   getQuestionsWithListingIds(unique(slots.map(({ listingId }) => listingId)));
+
+/** Names of the listings, parents and packages that an answer refers to. */
+export const loadAnswerLineNames = async (
+  slots: readonly LineSlot[],
+): Promise<LineNames> => {
+  const [listings, packages] = await Promise.all([
+    getAllListings(),
+    getAllGroupNames(),
+  ]);
+  return {
+    listings: namesWithMissing(
+      fieldById("name")(listings),
+      slots.flatMap(({ listingId, parentListingId }) => [
+        listingId,
+        parentListingId,
+      ]),
+    ),
+    packages: namesWithMissing(
+      packages,
+      slots.map(({ packageGroupId }) => packageGroupId),
+    ),
+  };
+};
 
 /** A line answer names a question assigned to that row's listing. */
 export const asksOnSlot = (

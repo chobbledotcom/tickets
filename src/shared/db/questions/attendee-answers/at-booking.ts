@@ -333,7 +333,8 @@ const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 type LineAnswerScope = "booked" | "hidden";
 
 const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
-  booked: sql`line.id IS NULL OR pair.unit_index < line.quantity`,
+  booked: sql`(line.id IS NULL OR pair.unit_index < line.quantity)
+    AND (booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`,
   hidden: sql`given.id IS NOT NULL AND pair.unit_index >= line.quantity`,
 };
 
