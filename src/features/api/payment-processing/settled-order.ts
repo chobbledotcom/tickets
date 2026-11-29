@@ -12,6 +12,7 @@ import {
   redactBundleAnswers,
   rewriteCheckoutBundle,
 } from "#db/checkout-bundles.ts";
+import { dropStagedCheckoutAnswers } from "#db/checkout-pending-answers.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
 import type { ValidatedSession } from "#routes/api/webhook-types.ts";
 import { buildMetadata } from "#shared/payment-helpers.ts";
@@ -22,12 +23,17 @@ import {
   withoutCheckoutText,
 } from "#shared/session-metadata.ts";
 
-/** Replace the order without changing its agreed price. */
+/** Replace the order without changing its agreed price. A session with text
+ * can come from the earlier release, which staged that text in its own row,
+ * so settlement takes that row back too. */
 export const keepOrderReceipt = async ({
   intent,
   session,
   verdict,
 }: ValidatedSession): Promise<void> => {
+  if (intent.textAnswers !== undefined) {
+    await dropStagedCheckoutAnswers(session);
+  }
   const token = session.metadata.bundle;
   if (token === "" && session.replaceOrder === undefined) return;
   const receipt = receiptRecord(buildMetadata(intent));

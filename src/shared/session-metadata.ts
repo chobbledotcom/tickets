@@ -103,6 +103,7 @@ export const extractSessionMetadata = (
     tax_policy: get("tax_policy"),
     ...(receipt === undefined ? {} : { _receipt: receipt }),
     ...(text === undefined ? {} : { checkout_text_answers: text }),
+    text_answer_ids: get("text_answer_ids"),
     thank_you_url: get("thank_you_url"),
   };
 };
@@ -144,6 +145,7 @@ const RECEIPT_KEEPS: Record<keyof SessionMetadata, boolean> = {
   site_token_index: false,
   special_instructions: false,
   tax_policy: false,
+  text_answer_ids: false,
   thank_you_url: true,
 };
 /* jscpd:ignore-end */

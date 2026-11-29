@@ -10,10 +10,14 @@ import {
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
-import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
+import {
+  PRUNE_PAYMENTS_RETENTION_MS,
+  WEBHOOK_RETRY_WINDOW_DAYS,
+} from "#shared/limits.ts";
 import { DAY_MS, nowMs } from "#shared/now.ts";
 import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
 
@@ -94,5 +98,33 @@ describeWithEnv(
         }
       });
     }
+
+    test("text that a checkout from the released build staged stays while its Square link can take payment", async () => {
+      const clock = nowMs();
+      using _clock = stub(Date, "now", () => clock);
+      const old = new Date(
+        clock - PRUNE_PAYMENTS_RETENTION_MS - 1,
+      ).toISOString();
+      const ended = new Date(
+        clock - WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS - 1,
+      ).toISOString();
+      await seedReleasedCheckoutText("sq_held", { "7": "Held" }, old, ended);
+      await stageSquareLinkEnd("sq_held", "link_sq_held", ended);
+      await seedReleasedCheckoutText("sq_gone", { "7": "Gone" }, old, ended);
+      await seedReleasedCheckoutText("cs_old", { "7": "Old" }, old);
+      await seedReleasedCheckoutText(
+        "cs_new",
+        { "7": "New" },
+        new Date(clock).toISOString(),
+      );
+
+      await runDatabasePruning();
+
+      const kept = await Promise.all(["sq_held", "cs_new"].map(hmacHash));
+      await expectQueryRows(
+        sql`SELECT session_index FROM checkout_pending_answers ORDER BY session_index`,
+        kept.toSorted().map((index) => ({ session_index: index })),
+      );
+    });
   },
 );
