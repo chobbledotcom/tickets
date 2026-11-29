@@ -257,7 +257,8 @@ For each pull request, record:
   roots, and the module that each change moves.
 
 Keep each PR under 1,000 changed `src/` lines (see "Keep a pull request under
-1,000 changed `src/` lines" in AGENTS.md). If a complete behavior does not fit,
+1,000 changed `src/` lines" in AGENTS.md). Count them with
+`deno task diff-code-lines`. If a complete behavior does not fit,
 split by a smaller complete invariant. Do not split one invariant into dormant
 layers.
 
@@ -407,7 +408,7 @@ The final description must name:
 - current-system value and exact production caller;
 - trusted and observed facts affected;
 - old path deleted;
-- source and total changed-line counts;
+- the `deno task diff-code-lines` `src` count and the total changed-line count
 - database and provider call counts where relevant;
 - tests and mutation commands run;
 - pure-line and effect root changes, when the branch moved them.
