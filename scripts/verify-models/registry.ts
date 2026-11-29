@@ -262,6 +262,7 @@ export const VERIFICATION_MODULES = [
       "src/shared/db/listings/delete.ts",
       "src/shared/db/processed-payments.ts",
       "src/shared/db/prune.ts",
+      "src/shared/square/limits.ts",
     ],
     controls: [
       ["a booking made from a receipt", "step", "receiptBooksData"],

@@ -50,7 +50,10 @@ export const sealedOrder: ModelGuide = {
   limits: [
     "The model uses one session and selected ages for Stripe and Square. Direct database edits are outside the model.",
     "It assumes the atomic booking batch. It does not prove SQL atomicity or row locks.",
-    "A delivery that finds a reserved row and a pruned order waits and raises no alarm. If the delivery that holds the row never finishes, no alarm follows.",
+    "A delivery that finds a live reservation and a pruned order waits and raises no alarm. Once the reservation is stale, the next delivery raises the alarm.",
+    "The replay branches for a readable order and the result for each row state are copied from the code, not observed. The webhook tests for sealed orders catch a drift between them.",
+    "A SumUp order rests in its own row, with its own cleanup and recovery machine. The model does not cover that row or its receipt.",
+    "Removing the typed text from the order of a refused charge keeps every fact that a replay reads, so the model counts that order as whole.",
     "A failed session with no ledger leg is forgotten when retention deletes its row. A later delivery then raises the alarm for it.",
     "It does not prove that a callback, a receipt write, or a prune ever happens.",
   ],
@@ -82,14 +85,24 @@ export const sealedOrder: ModelGuide = {
           symbol: "processPaymentSession",
         },
       ],
-      rules: ["ReserveStep", "SettleBooked", "SettleFailed", "ReleaseReserved"],
+      rules: [
+        "ReserveStep",
+        "PendingReservation",
+        "SetRow",
+        "SettleBooked",
+        "SettleFailed",
+        "ReleaseReserved",
+        "KeepBookingState",
+        "KeepMissingOrderVerdicts",
+        "KeepDeliveryVerdicts",
+      ],
       title: "The first delivery reserves the row and settles it",
       values: [
         { name: "row", value: "none, then reserved, then finalized or failed" },
         { name: "ledger after", value: "recorded, or none for a failed check" },
         { name: "tickets after a booking", value: "1" },
       ],
-      what: "A delivery reserves the row. It can book a ticket, refuse the order, or save a placeholder that still needs a refund.",
+      what: "A delivery reserves the row. While the reservation is pending, it can book a ticket, refuse the order, or save a placeholder that still needs a refund. A step that changes only the row keeps the tickets, the ledger, and every earlier verdict.",
     },
     {
       code: [
@@ -100,14 +113,19 @@ export const sealedOrder: ModelGuide = {
         },
         { path: PRODUCER, symbol: "receiptBooksData" },
       ],
-      rules: ["KeepReceipt", "FinalRows", "NoReservationBesideReceipt"],
+      rules: [
+        "KeepReceipt",
+        "SetBundle",
+        "FinalRows",
+        "NoReservationBesideReceipt",
+      ],
       title: "A settled session keeps only a receipt",
       values: [
         { name: "row before", value: "finalized or failed" },
         { name: "bundle before", value: "order" },
         { name: "bundle after", value: "receipt" },
       ],
-      what: "A separate write replaces the order with a receipt. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control changes the receipt decision for an open session. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
+      what: "A separate write replaces the order with a receipt. The write changes only the sealed row. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control changes the receipt decision for an open session. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
     },
     {
       code: [
@@ -115,9 +133,14 @@ export const sealedOrder: ModelGuide = {
           path: "src/shared/db/checkout-bundles.ts",
           symbol: "CHECKOUT_BUNDLE_RETENTION_MS",
         },
+        {
+          path: "src/shared/square/limits.ts",
+          symbol: "SQUARE_NATIVE_LIFETIME_MS",
+        },
       ],
       rules: [
         "AdvanceTime",
+        "KeepOrderState",
         "RetentionSafe",
         "PruneBundle",
         "DeleteRow",
@@ -129,7 +152,7 @@ export const sealedOrder: ModelGuide = {
         { name: "retention", value: "finalized or failed becomes none" },
         { name: "ledger", value: "unchanged" },
       ],
-      what: "The model observes what the actual cleanup removes before, at, and after the provider deadline. The Square order exists before the link, but its age starts at the bind. An attendee delete has no age requirement. The ledger keeps its entries.",
+      what: "The provider deadline is how long the provider's checkout takes payment, then its webhook retries. It does not come from our cleanup settings. The model observes what the actual cleanup removes before, at, and after that deadline. Time passing changes no order, row, ledger, or verdict. The Square order exists before the link, but its age starts at the bind. An attendee delete has no age requirement. The ledger keeps its entries.",
     },
     {
       code: [
@@ -185,8 +208,9 @@ export const sealedOrder: ModelGuide = {
         { name: "bundle", value: "gone" },
         { name: "ledger only", value: "answer settled, no alarm or refund" },
         { name: "not settled", value: "alarm, retry, no refund" },
+        { name: "stale reservation", value: "alarm, retry, no refund" },
       ],
-      what: "A lost order with no settlement or reservation raises the alarm and asks for a retry. A reserved row waits without an alarm. The controls check that neither an alarm nor a quiet ledger-only reply can refund. A handled row can still resume saved refund work.",
+      what: "A lost order with no settlement or live reservation raises the alarm and asks for a retry. A live reservation waits without an alarm. A stale reservation claims nothing, so it raises the alarm. The controls check that neither an alarm nor a quiet ledger-only reply can refund. A handled row can still resume saved refund work.",
     },
     {
       code: [

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { sealedOrderDataWithFault } from "#scripts/verify-models/sealed-order.ts";
+import { observeSealedOrder } from "#scripts/verify-models/sealed-order-observed.ts";
 import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
 
@@ -19,7 +20,8 @@ const [
 type Fields = Record<string, string | number | boolean>;
 
 /** A delivery fact as the clean module emits it: the bundle, the row and the
- * ledger it finds, its answer, and what it changes. */
+ * ledger it finds, its answer, and what it changes. A row claims its session
+ * unless the change says the claim is stale. */
 const fact = (
   bundle: string,
   rowBefore: string,
@@ -31,6 +33,7 @@ const fact = (
   answer,
   books: false,
   bundle,
+  claimed: rowBefore !== "none",
   ledgerAfter: ledgerBefore,
   ledgerBefore,
   refunds: false,
@@ -40,19 +43,27 @@ const fact = (
 });
 
 const ALARM = { alarms: true };
+const STALE = { claimed: false };
 
 /** Every delivery that finds no readable order. Only a session that is not
- * settled, and that no delivery holds, raises the alarm. */
+ * settled, and that no live reservation holds, raises the alarm. Each row
+ * that exists has a live claim, then a stale one. */
 /* jscpd:ignore-start -- static data, not code */
 const MISSING_CASES: [string, string, string, Fields?][] = [
   ["none", "unrecorded", "unreadable", ALARM],
   ["none", "recorded", "settled"],
   ["reserved", "unrecorded", "held"],
+  ["reserved", "unrecorded", "unreadable", { ...ALARM, ...STALE }],
   ["reserved", "recorded", "settled"],
+  ["reserved", "recorded", "settled", STALE],
   ["finalized", "unrecorded", "settled"],
+  ["finalized", "unrecorded", "settled", STALE],
   ["finalized", "recorded", "settled"],
+  ["finalized", "recorded", "settled", STALE],
   ["failed", "unrecorded", "settled"],
+  ["failed", "unrecorded", "settled", STALE],
   ["failed", "recorded", "settled"],
+  ["failed", "recorded", "settled", STALE],
 ];
 /* jscpd:ignore-end */
 
@@ -121,6 +132,14 @@ describe("sealed order checker data", () => {
 
   test("answers a missing order as settled once the session is settled, and raises the alarm otherwise", async () => {
     expect(goneOnly(await deliveries(sealedOrderModelData))).toEqual(MISSING);
+  });
+
+  test("a reservation claims its session through the stale limit and not after it", async () => {
+    expect((await observeSealedOrder()).reservationClaims).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 
   test("replays a readable order from the row or the ledger, and reads a receipt with no row and no leg as a lost order", async () => {
