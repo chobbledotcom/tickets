@@ -5,7 +5,6 @@ import {
   getBookedLineAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import {
-  isTicketHeld,
   lineLabel,
   namesWithMissing,
   ticketAnswerName,
@@ -17,13 +16,14 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { answerNote, noteLines } from "#templates/admin/answer-rows.ts";
 import { questionTextFlat } from "#templates/admin/questions.tsx";
 
-/** One answer as the attendee page shows it: what it answers, the answer, and
- * a note when its ticket is no longer booked. */
+/** An answer on the attendee page, with its notes about the original. */
 export type LineAnswerRow = {
   answer: string;
   name: string;
   notes: string[];
 };
+
+export type HiddenLineAnswerRow = LineAnswerRow & { id: number };
 
 /** A removed line already shows its original as the answer, not as a change. */
 const lineAnswerNotes = (answer: BookedLineAnswer): string[] => {
@@ -31,20 +31,18 @@ const lineAnswerNotes = (answer: BookedLineAnswer): string[] => {
     answer.lineRemoved && answer.question !== null
       ? []
       : noteLines(answerNote(answer));
-  if (!isTicketHeld(answer.unit, answer.quantity)) {
-    notes.push(t("attendee_detail.no_longer_booked"));
-  }
+  if (answer.lineRemoved) notes.push(t("attendee_detail.no_longer_booked"));
   return notes;
 };
 
-/** The answers for each line and ticket, with the original preserved when
- * the answer changes, the question is deleted, or the line is removed. */
-export const loadLineAnswerRows = async (
+const loadAnswerRows = async (
   attendeeId: number,
-): Promise<LineAnswerRow[]> => {
+  scope: Parameters<typeof getBookedLineAnswers>[2],
+) => {
   const answers = await getBookedLineAnswers(
     attendeeId,
     requireRequestPrivateKey,
+    scope,
   );
   if (answers.length === 0) return [];
   const [listings, packages] = await Promise.all([
@@ -75,6 +73,7 @@ export const loadLineAnswerRows = async (
     const text = showOriginal ? answer.answerAtBooking : answer.answer;
     return {
       answer: text ?? t("attendee_form.no_answer"),
+      id: answer.id,
       name: ticketAnswerName(
         { answerLevel: answer.answerLevel, text: questionTextFlat(wording) },
         date ? `${listing}, ${date}` : listing,
@@ -84,3 +83,17 @@ export const loadLineAnswerRows = async (
     };
   });
 };
+
+/** Answers on booked tickets and the original answers of removed lines. */
+export const loadLineAnswerRows = (
+  attendeeId: number,
+): Promise<LineAnswerRow[]> => loadAnswerRows(attendeeId, "booked");
+
+/** Answers on tickets that the booking no longer holds. */
+export const loadHiddenLineAnswerRows = async (
+  attendeeId: number,
+): Promise<HiddenLineAnswerRow[]> =>
+  (await loadAnswerRows(attendeeId, "hidden")).map(({ id, ...row }) => ({
+    ...row,
+    id: requireValue(id, "A hidden answer has no stored row"),
+  }));

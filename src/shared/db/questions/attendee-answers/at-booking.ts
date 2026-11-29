@@ -241,8 +241,8 @@ export async function getBookedAnswers(
 export type BookedLineAnswer = BookedAnswer &
   LineTicket & {
     answerLevel: QuestionAnswerLevel;
+    id: number | null;
     lineRemoved: boolean;
-    quantity: number;
     startAt: string | null;
   };
 
@@ -256,18 +256,28 @@ type ComparedLineRow = Pick<
   | "question_text"
 > & {
   answer_level: QuestionAnswerLevel;
+  id: number | null;
   line_removed: number;
   listing_id: number;
   package_group_id: number;
   parent_listing_id: number;
-  quantity: number;
   start_at: string | null;
   unit_index: number;
 };
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
-const comparedLineAnswers = (attendeeId: number): SqlStatement =>
+type LineAnswerScope = "booked" | "hidden";
+
+const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
+  booked: sql`line.id IS NULL OR pair.unit_index < line.quantity`,
+  hidden: sql`given.id IS NOT NULL AND pair.unit_index >= line.quantity`,
+};
+
+const comparedLineAnswers = (
+  attendeeId: number,
+  scope: LineAnswerScope,
+): SqlStatement =>
   COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
       SELECT booking_row_id, question_id, unit_index FROM attendee_answers
       WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
@@ -276,12 +286,12 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
       WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
     )
     SELECT pair.question_id, pair.unit_index, ${COMPARED_LINE_TEXTS.list},
+      given.id,
       COALESCE(booked.answer_level, question.answer_level) AS answer_level,
       COALESCE(line.listing_id, booked.listing_id) AS listing_id,
       COALESCE(line.parent_listing_id, booked.parent_listing_id) AS parent_listing_id,
       COALESCE(line.package_group_id, booked.package_group_id) AS package_group_id,
       CASE WHEN line.id IS NULL THEN booked.start_at ELSE line.start_at END AS start_at,
-      COALESCE(line.quantity, 0) AS quantity,
       line.id IS NULL AS line_removed,
       (booked.free_text_index IS NOT NULL
         AND booked.free_text_index IS NOT givenString.text_index) AS changed
@@ -296,6 +306,7 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
       ON line.id = pair.booking_row_id AND line.attendee_id = ${attendeeId}
     LEFT JOIN strings AS givenString ON givenString.id = given.string_id
     LEFT JOIN questions AS question ON question.id = pair.question_id
+    WHERE ${LINE_SCOPE[scope]}
     ORDER BY question.id IS NULL, question.sort_order,
       pair.question_id, pair.booking_row_id, pair.unit_index`);
 
@@ -304,8 +315,11 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
 export const getBookedLineAnswers = async (
   attendeeId: number,
   privateKey: OwnerKeyReader,
+  scope: LineAnswerScope,
 ) => {
-  const rows = await queryAll<ComparedLineRow>(comparedLineAnswers(attendeeId));
+  const rows = await queryAll<ComparedLineRow>(
+    comparedLineAnswers(attendeeId, scope),
+  );
   const readFreeText = ownerAnswerText(privateKey);
   return mapParallel(
     async (row: ComparedLineRow): Promise<BookedLineAnswer> => {
@@ -323,8 +337,8 @@ export const getBookedLineAnswers = async (
         askedAs: row.booked_question_text,
         changed,
         changesPrice: false,
+        id: row.id,
         lineRemoved: row.line_removed === 1,
-        quantity: row.quantity,
         question: row.question_text,
         questionId: row.question_id,
         startAt: row.start_at,
