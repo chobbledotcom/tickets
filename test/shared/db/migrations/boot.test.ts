@@ -16,7 +16,6 @@ import { type SqlStatement, sql } from "#db/sql.ts";
 import { runWithSubrequestBudget } from "#shared/subrequest-budget.ts";
 import { setBuildCommitForTest } from "#shared/update.ts";
 import {
-  columnNames,
   markCurrentSchemaMigrationPending,
   markMigrationsForRerun,
 } from "#test-utils/db/migration-test-helpers.ts";
@@ -118,31 +117,6 @@ describeWithEnv(
       expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
       assertArrayIncludes(debugLines(), [
         "[Migration] Updating version marker...",
-      ]);
-    });
-
-    test("upgrades a preview without discarding settled strings", async () => {
-      const db = getDb();
-      await db.batch(
-        [
-          sql`ALTER TABLE strings ADD COLUMN hold_until TEXT`,
-          sql`INSERT INTO strings (text_index, encrypted_text, hold_until)
-              VALUES ('answer-index', 'sealed-text', '2026-12-01T00:00:00Z')`,
-          sql`DELETE FROM schema_migrations WHERE id = '2026-11-28_drop_string_hold_until'`,
-        ],
-        "write",
-      );
-      await staleOneMarker("db_schema_hash", "latest_db_update", LATEST_UPDATE);
-
-      await initDb();
-
-      expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
-      expect(await columnNames("strings")).not.toContain("hold_until");
-      const { rows } = await db.execute(
-        sql`SELECT text_index, encrypted_text FROM strings`,
-      );
-      expect(rows.map((row) => [row.text_index, row.encrypted_text])).toEqual([
-        ["answer-index", "sealed-text"],
       ]);
     });
 

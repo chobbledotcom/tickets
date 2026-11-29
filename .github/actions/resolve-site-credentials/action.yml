@@ -19,9 +19,6 @@ outputs:
   site_url:
     description: The site's public origin (siteUrl).
     value: ${{ steps.resolve.outputs.site_url }}
-  site_name:
-    description: The site's display name.
-    value: ${{ steps.resolve.outputs.site_name }}
   db_url:
     description: The site's database URL.
     value: ${{ steps.resolve.outputs.db_url }}
@@ -63,6 +60,5 @@ runs:
         echo "::add-mask::$db_url"
         echo "::add-mask::$db_token"
         echo "site_url=$(jq -r '.[0].siteUrl' <<<"$match")" >> "$GITHUB_OUTPUT"
-        echo "site_name=$(jq -r '.[0].name' <<<"$match")" >> "$GITHUB_OUTPUT"
         echo "db_url=$db_url" >> "$GITHUB_OUTPUT"
         echo "db_token=$db_token" >> "$GITHUB_OUTPUT"

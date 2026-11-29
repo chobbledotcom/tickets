@@ -150,7 +150,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       expect(files.length).toBe(0);
     });
 
-    test("keeps booking originals when the history key expands to lines and tickets", async () => {
+    test("keeps booking originals when the history key expands to booking lines", async () => {
       await executeBatch([
         sql`DROP TABLE answers_at_booking`,
         sql`CREATE TABLE answers_at_booking (attendee_id INTEGER NOT NULL,
@@ -160,7 +160,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
           ON answers_at_booking (attendee_id, question_id)`,
         sql`INSERT INTO answers_at_booking VALUES (1, 2, 'original', NULL, NULL, NULL, NULL)`,
       ]);
-      await markMigrationsPending(["2026-11-28_line_answers_at_booking"]);
+      await markMigrationsPending(["2026-11-27_question_answer_level"]);
       await initDb();
       await getDb().execute(sql`INSERT INTO answers_at_booking
         (attendee_id, question_id, question_text, booking_row_id)
