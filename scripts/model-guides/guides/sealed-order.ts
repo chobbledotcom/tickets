@@ -56,7 +56,7 @@ export const sealedOrder: ModelGuide = {
   ],
   module: "SealedOrder",
   safety:
-    "A booking has ledger entries. A receipt has no reservation or unfinished refund. A lost-order alarm accompanies a retry, not an acknowledgement.",
+    "A booking has ledger entries. A receipt has no reservation or unfinished refund. A lost-order alarm requires a retry. A quiet ledger-only reply cannot refund.",
   steps: [
     {
       code: [
@@ -107,7 +107,7 @@ export const sealedOrder: ModelGuide = {
         { name: "bundle before", value: "order" },
         { name: "bundle after", value: "receipt" },
       ],
-      what: "After the outcome, a separate write replaces the order with a receipt. A crash can leave the order in place, and a replay of the final row then writes the receipt again. A delivery that reads a receipt never reserves the row. The receipt-books control lets a receipt stand for the order of a session that nothing settled. The checker then finds a booking made from a receipt.",
+      what: "A separate write replaces the order with a receipt. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control changes the receipt decision for an open session. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
     },
     {
       code: [
@@ -129,7 +129,7 @@ export const sealedOrder: ModelGuide = {
         { name: "retention", value: "finalized or failed becomes none" },
         { name: "ledger", value: "unchanged" },
       ],
-      what: "The model advances to ages before, at, and after the provider deadline. It observes which rows the actual cleanup removes. An allowed attendee delete has no age requirement. The ledger keeps its entries.",
+      what: "The model observes what the actual cleanup removes before, at, and after the provider deadline. The Square order exists before the link, but its age starts at the bind. An attendee delete has no age requirement. The ledger keeps its entries.",
     },
     {
       code: [
@@ -170,6 +170,7 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "settledAlarmData" },
         { path: PRODUCER, symbol: "missedAlarmData" },
         { path: PRODUCER, symbol: "lostOrderRefundData" },
+        { path: PRODUCER, symbol: "recordedOrderRefundData" },
         { path: PRODUCER, symbol: "lostOrderAckData" },
       ],
       rules: [
@@ -182,10 +183,10 @@ export const sealedOrder: ModelGuide = {
       title: "A delivery with no order asks whether the session is settled",
       values: [
         { name: "bundle", value: "gone" },
-        { name: "settled", value: "answer settled, no alarm" },
+        { name: "ledger only", value: "answer settled, no alarm or refund" },
         { name: "not settled", value: "alarm, retry, no refund" },
       ],
-      what: "A lost order with no settlement or reservation raises the alarm and asks for a retry. A reserved row waits without an alarm. An alarm paired with an acknowledgement violates the law.",
+      what: "A lost order with no settlement or reservation raises the alarm and asks for a retry. A reserved row waits without an alarm. The controls check that neither an alarm nor a quiet ledger-only reply can refund. A handled row can still resume saved refund work.",
     },
     {
       code: [

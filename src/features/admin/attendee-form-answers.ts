@@ -5,6 +5,8 @@ import type {
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import type {
   AnswerRowDate,
+  AnswerRowIdentity,
+  LineSlot,
   LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
@@ -16,21 +18,26 @@ import {
 import {
   heldFieldName,
   lineAnswerLengthError,
-  lineSlotOfRow,
+  lineLabel,
+  storedLineSlotOf,
+  ticketAnswerName,
   ticketOfFieldOrNull,
   unitsAsked,
 } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
 import { t } from "#i18n";
+import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { questionTextFlat } from "#templates/admin/questions.tsx";
 import {
   type AnswerSlot,
   answerSlotOf,
   asksOnSlot,
+  loadAnswerLineNames,
   questionsForAnswerSlots,
   slotAsksUnit,
 } from "./attendee-answer-slots.ts";
@@ -43,19 +50,12 @@ export type EditLineAnswerField = {
   unit: number;
 };
 
-const storedSlotOf = (row: ListingAttendeeRow): AnswerSlot => ({
-  ...lineSlotOfRow(row),
-  bookingPackageGroupId: row.package_group_id,
-  quantity: row.quantity,
-  startAt: row.start_at,
-});
-
-const rowKey = (slot: Omit<LineTicket, "unit"> & AnswerRowDate) =>
+const rowKey = (slot: LineSlot & AnswerRowIdentity) =>
   bookingSlotKey(
     slot.listingId,
     slot.startAt,
     slot.parentListingId,
-    slot.packageGroupId,
+    slot.bookingPackageGroupId ?? slot.packageGroupId,
   );
 
 const savedTexts = async (attendeeId: number): Promise<Map<string, string>> => {
@@ -73,7 +73,9 @@ export const loadEditLineAnswerFields = async (
   rows: ListingAttendeeRow[],
   submitted?: FormParams,
 ): Promise<EditLineAnswerField[]> => {
-  const slots = rows.filter(({ quantity }) => quantity > 0).map(storedSlotOf);
+  const slots = rows
+    .filter(({ quantity }) => quantity > 0)
+    .map(storedLineSlotOf);
   if (slots.length === 0) return [];
   const { questionListingMap, questions } =
     await questionsForAnswerSlots(slots);
@@ -111,11 +113,25 @@ type AnswerFields = {
   slotsByField: ReadonlyMap<string, { target: AnswerSlot }[]>;
 };
 
+const droppedTicketName = async (
+  question: QuestionWithAnswers,
+  slot: AnswerSlot,
+  unit: number,
+): Promise<string> => {
+  const label = lineLabel(slot, await loadAnswerLineNames([slot]));
+  const date = formatDateRangeLabel(slot.startAt, null);
+  return ticketAnswerName(
+    { ...question, text: questionTextFlat(question.text) },
+    date === "" ? label : `${label}, ${date}`,
+    unit,
+  );
+};
+
 /** Validate changed text against the question and the row after the edit. */
-const resolveEditedAnswer = (
+const resolveEditedAnswer = async (
   { name, questionId, text, ticket }: EditedAnswerField,
   { questionsById, questionListingMap, slotsByField }: AnswerFields,
-): Result<{ answer: AttendeeLineAnswerWrite; label: string }> => {
+): Promise<Result<{ answer: AttendeeLineAnswerWrite; label: string }>> => {
   const slots = slotsByField.get(rowKey(ticket));
   const slot = slots?.length === 1 ? slots[0]?.target : undefined;
   const question = questionsById.get(questionId);
@@ -124,16 +140,24 @@ const resolveEditedAnswer = (
     ticket.startAt === undefined ||
     !slot ||
     !question ||
-    !asksOnSlot(question, slot, questionListingMap) ||
-    !slotAsksUnit(slot, question, ticket.unit)
+    !asksOnSlot(question, slot, questionListingMap)
   ) {
     return errorResult(t("questions.line_answer.not_booked", { name: label }));
+  }
+  if (!slotAsksUnit(slot, question, ticket.unit)) {
+    if (question.answerLevel !== "quantity") {
+      return errorResult(
+        t("questions.line_answer.not_booked", { name: label }),
+      );
+    }
+    const name = await droppedTicketName(question, slot, ticket.unit);
+    return errorResult(t("attendee_form.dropped_ticket_answer", { name }));
   }
   const lengthError = lineAnswerLengthError(text, label);
   if (lengthError !== null) return errorResult(lengthError);
   const { quantity: _quantity, ...row } = slot;
   return okResult({
-    answer: { ...row, questionId, text, unit: ticket.unit },
+    answer: { ...row, bookedOnly: true, questionId, text, unit: ticket.unit },
     label,
   });
 };
@@ -152,17 +176,19 @@ export const parseEditLineAnswers = async (
     return field ? [{ ...field, name, text }] : [];
   });
   if (edited.length === 0) return okResult([]);
-  const booked = desired.filter(({ quantity }) => quantity > 0);
   const [saved, { questionListingMap, questions }] = await Promise.all([
     savedTexts(attendeeId),
-    questionsForAnswerSlots(booked),
+    questionsForAnswerSlots(desired),
   ]);
   const questionsById = byId(questions);
   const slotsByField = Map.groupBy(
-    booked.map((line) => {
+    desired.map((line) => {
       const target = answerSlotOf(line);
       const before = line.exists ? existingByKey.get(line.key) : undefined;
-      return { field: rowKey(before ? storedSlotOf(before) : target), target };
+      return {
+        field: rowKey(before ? storedLineSlotOf(before) : target),
+        target,
+      };
     }),
     ({ field }) => field,
   );
@@ -174,7 +200,7 @@ export const parseEditLineAnswers = async (
     // Lowering the quantity or removing an answered line posts the old text
     // from the still-visible field. That is not an edit to the answer.
     if ((saved.get(name)?.trim() ?? "") === text) continue;
-    const resolved = resolveEditedAnswer(field, fields);
+    const resolved = await resolveEditedAnswer(field, fields);
     if (!resolved.ok) return resolved;
     const { answer, label } = resolved.value;
     const targetKey = lineAnswerWriteKey(answer);

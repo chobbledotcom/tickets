@@ -9,11 +9,13 @@ import {
   attendeeIds,
   book,
   type Discos,
+  fieldFor,
   openDiscos,
   textOf,
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
+import { createApp } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** The words of the warning about hidden answers. */
@@ -207,7 +209,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
 
-    const sent = await confirmDelete(shop, "2,x");
+    const sent = await confirmDelete(shop, "2:x");
     const page = await shop.owner.get(
       requireValue(sent.location, "The delete sent the owner nowhere"),
     );

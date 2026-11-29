@@ -16,7 +16,7 @@ import {
   type OwnerKeyReader,
   ownerAnswerText,
 } from "#db/questions/attendee-answers/owner-text.ts";
-import { lineSlotOfRow } from "#db/questions/line-answers.ts";
+import { storedLineSlotOf } from "#db/questions/line-answers.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
@@ -247,6 +247,7 @@ export const getAttendeeTextAnswers = async (
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
 export type LineAnswer = LineTicket & {
+  bookingPackageGroupId: number;
   /** The date of the booking row that holds the answer. */
   startAt: string | null;
   questionId: number;
@@ -288,10 +289,8 @@ const readLineAnswers = async (
   const readFreeText = ownerAnswerText(privateKey);
   return mapParallel(async (row: LineAnswerRow & { attendee_id: number }) => ({
     attendeeId: row.attendee_id,
-    ...lineSlotOfRow(row),
-    quantity: row.quantity,
+    ...storedLineSlotOf(row),
     questionId: row.question_id,
-    startAt: row.start_at,
     text: await readFreeText(row.encrypted_text),
     unit: row.unit_index,
   }))(rows);

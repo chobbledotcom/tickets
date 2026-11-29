@@ -1,10 +1,19 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
-import { addQuestion, fieldFor, openDiscos } from "#test/blackbox/discos.ts";
-import type { App } from "#test/blackbox/driver.ts";
+import {
+  addGlowPack,
+  addPartyPack,
+  addQuestion,
+  attendeeIds,
+  fieldFor,
+  openDiscos,
+} from "#test/blackbox/discos.ts";
+import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { configureTestEmail } from "#test-utils/email.ts";
+import { stubFetch } from "#test-utils/fetch-stub.ts";
 
 const CREATE = "/api/admin/attendees";
 
@@ -93,6 +102,182 @@ describeWithEnv(
       expect(cleared.status).toBe(200);
       expect(await bookingInputValue(owner, id, booking)).toBe("");
       expect(await textareaValue(owner, id, aField)).toBe("Updated A text");
+    });
+
+    for (const quantity of [1, 2]) {
+      const level = quantity === 1 ? "listing" : "quantity";
+      test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
+        const shop = await openDiscos();
+        const { api, discoA, discoB, owner } = shop;
+        const child = await addGlowPack(shop, [discoA]);
+        const question = await addQuestion(owner, "Child note", level, child);
+        const answer = freeTextAnswer(
+          question,
+          child.id,
+          "Kept child text",
+          quantity - 1,
+        );
+        const lines = [discoA, discoB, child].map(({ id: listingId }) => ({
+          listingId,
+          quantity,
+        }));
+        const createWithParent = (parent_listing_id: number) =>
+          api.post(CREATE, {
+            answers: [
+              { ...answer, line: { ...answer.line, parent_listing_id } },
+            ],
+            lines,
+            name: "Child Buyer",
+          });
+
+        expect((await createWithParent(0)).status).toBe(400);
+        expect((await createWithParent(discoB.id)).status).toBe(400);
+        const inferred = createdId(
+          await api.post(CREATE, {
+            answers: [answer],
+            lines,
+            name: "Child Buyer",
+          }),
+        );
+        const explicit = createdId(await createWithParent(discoA.id));
+        const field = `${fieldFor(question, child, {
+          parent: discoA,
+          ticket: quantity,
+        })}_at`;
+        expect(await textareaValue(owner, inferred, field)).toBe(
+          "Kept child text",
+        );
+        expect(await textareaValue(owner, explicit, field)).toBe(
+          "Kept child text",
+        );
+      });
+    }
+
+    test("keeps folded child answers separate through merge, Edit, export, and resend", async () => {
+      const shop = await openDiscos();
+      const { api, discoA, owner } = shop;
+      const child = await addGlowPack(shop, [discoA]);
+      const pack = await addPartyPack(shop, [discoA]);
+      const question = await addQuestion(owner, "Child note", "listing", child);
+      const publicField = fieldFor(question, child, { parent: discoA });
+      const path = `/ticket/${pack.slug}`;
+      const buyer = createApp(inProcess);
+      const contact = { email: "buyer@example.com", name: "Package Buyer" };
+      expect((await buyer.get(path)).html).toContain(`name="${publicField}"`);
+      expect(
+        (
+          await buyer.submit(path, {
+            ...contact,
+            [`packageQuantity${pack.id}`]: "1",
+            [publicField]: "Packaged note",
+          })
+        ).status,
+      ).toBe(302);
+      const [id = 0] = await attendeeIds(api, child);
+      expect(id).toBeGreaterThan(0);
+
+      const sourceToken = "folded-child-standalone";
+      const standalone = freeTextAnswer(question, child.id, "Standalone note");
+      createdId(
+        await api.post(CREATE, {
+          ...contact,
+          answers: [standalone],
+          lines: [discoA, child].map(({ id: listingId }) => ({
+            listingId,
+            quantity: 1,
+          })),
+          ticketToken: sourceToken,
+        }),
+      );
+      const attendee = `/admin/attendees/${id}`;
+      const merged = await owner.submit(
+        `${attendee}/actions?token=${sourceToken}`,
+        {},
+        `${attendee}/merge`,
+      );
+      expect(merged.status).toBe(302);
+
+      const saved = v.parse(
+        QUESTION_BOOKINGS,
+        (await api.get(`/api/admin/questions/${question}/bookings`)).body,
+      ).bookings;
+      const slot = (package_group_id: number) => ({
+        listing_id: child.id,
+        package_group_id,
+        parent_listing_id: discoA.id,
+        start_at: null,
+        ticket: 0,
+      });
+      expect(saved).toHaveLength(2);
+      expect(saved).toContainEqual({
+        free_text: "Packaged note",
+        line: slot(pack.id),
+      });
+      expect(saved).toContainEqual({
+        free_text: "Standalone note",
+        line: slot(0),
+      });
+      const update = (answers: Record<string, unknown>[]) =>
+        api.put(`${CREATE}/${id}`, { answers });
+      expect((await update([standalone])).status).toBe(400);
+      const patched = await update([
+        {
+          freeText: "Package API note",
+          line: slot(pack.id),
+          questionId: question,
+        },
+        {
+          freeText: "Standalone API note",
+          line: { ...standalone.line, package_group_id: 0 },
+          questionId: question,
+        },
+      ]);
+      expect(patched.status).toBe(200);
+
+      const packagedField = `${fieldFor(question, child, { packageId: pack.id, parent: discoA })}_at`;
+      const standaloneField = `${publicField}_at`;
+      expect(await textareaValue(owner, id, packagedField)).toBe(
+        "Package API note",
+      );
+      expect(await textareaValue(owner, id, standaloneField)).toBe(
+        "Standalone API note",
+      );
+      const edited = await owner.submit(
+        edit(id),
+        { [packagedField]: "Package Edit note" },
+        attendee,
+      );
+      expect(edited.status).toBe(302);
+
+      const exported = await owner.get(`/admin/listing/${child.id}/export`);
+      expect(exported.status).toBe(200);
+      const notes = exported.html
+        .trim()
+        .split("\n")
+        .slice(1)
+        .map((line) => line.trimEnd().split(",").at(-1));
+      expect(notes.sort()).toEqual([
+        "Package Edit note",
+        "Standalone API note",
+      ]);
+
+      await configureTestEmail();
+      let sent = "";
+      using _fetch = stubFetch((_url, init) => {
+        const body = JSON.parse(String(init?.body)) as {
+          text?: string;
+          to?: string[];
+        };
+        if (body.to?.[0] === contact.email) sent = body.text ?? "";
+        return new Response("{}");
+      });
+      const resend = `${attendee}/resend-notification`;
+      expect(
+        (await owner.submit(resend, { confirmIdentifier: contact.name }))
+          .status,
+      ).toBe(302);
+      expect(sent.split("Package Edit note")).toHaveLength(2);
+      expect(sent.split("Standalone API note")).toHaveLength(2);
     });
 
     test("uses each dated row's own field and requires a date for an ambiguous slot", async () => {
@@ -289,6 +474,9 @@ describeWithEnv(
         [secondField]: "Changed hidden ticket",
         qty0: "1",
       });
+      expect(rejected.html).toContain(
+        "Keep the saved answer for Ticket note (Disco A, ticket 2), or raise the quantity before you edit it.",
+      );
       expect(rejected.html).toContain("Keep my draft");
       expect(rejected.html).toContain("Changed hidden ticket");
       expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");

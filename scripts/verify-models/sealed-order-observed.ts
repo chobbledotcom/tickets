@@ -1,13 +1,11 @@
 import { FakeTime } from "@std/testing/time";
-import { mapBooking } from "#accounting/mappers.ts";
-import { postTransferGroups } from "#accounting/store.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import {
   linkCheckoutBundleToSession,
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
-import { queryOnePrimary } from "#db/client.ts";
+import { countRows } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import {
   finalizeSessionIfUnresolved,
@@ -15,7 +13,6 @@ import {
   reserveSession,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
-import { sql } from "#db/sql.ts";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
@@ -25,6 +22,7 @@ import {
   checkoutReadback,
   checkoutReference,
   checkoutStart,
+  recordCheckoutBooking,
   seedCheckout,
   withCheckoutProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
@@ -43,6 +41,7 @@ import {
   extractSessionMetadata,
   receiptRecord,
 } from "#shared/session-metadata.ts";
+import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 
 export const retentionFields = {
   age: "Int",
@@ -63,7 +62,6 @@ type CardProvider = keyof typeof RETRY_DEADLINES;
 /** Use independent provider bounds. Observe deletion through the real prune. */
 const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
   withModelClock(async (clock) => {
-    const start = clock.now;
     const deadline = RETRY_DEADLINES[provider];
     const ages = [
       ...new Set([
@@ -77,8 +75,11 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
     ].sort((left, right) => left - right);
     const token = await sealCheckoutBundle({});
     if (provider === "square") {
+      // Seal before the provider creates the link.
+      clock.now += DAY_MS;
       await linkCheckoutBundleToSession(token, CHECKOUT_SESSION);
     }
+    const start = clock.now;
     const facts: RetentionFact[] = [];
     for (const age of ages) {
       clock.now = start + age;
@@ -133,6 +134,37 @@ const paidSession = async (receipt: boolean) => {
 const callback = (session: ValidatedPaymentSession) =>
   settlePaymentCallback(session, "Webhook");
 
+type ReplayStep = Pick<ReplayFact, "answer" | "pass"> &
+  (
+    | { scenario: "delete_attendee" }
+    | { scenario: "refund"; providerRefunds: number }
+  );
+
+const observeReplay = async (
+  session: ValidatedPaymentSession,
+  start: SubscriptionStart,
+  step: ReplayStep,
+): Promise<ReplayFact> => {
+  const { authorityRows, held, quantity, refundLegs } =
+    await checkoutReadback(start);
+  const { answer, pass, scenario } = step;
+  return {
+    answer,
+    bookedRows:
+      scenario === "delete_attendee"
+        ? await countRows("listing_attendees")
+        : quantity,
+    bundle: (await openCheckoutBundle(session.metadata.bundle)).status,
+    held,
+    pass,
+    paymentRow: (await readSessionPaymentOrNull(session.id)) !== null,
+    refundLegs,
+    refunds:
+      scenario === "delete_attendee" ? authorityRows : step.providerRefunds,
+    scenario,
+  };
+};
+
 /** Delete the attendee through the application and replay the remaining receipt. */
 const replayAfterDelete = (): Promise<ReplayFact> =>
   withSubscriptionDb(async () => {
@@ -140,36 +172,14 @@ const replayAfterDelete = (): Promise<ReplayFact> =>
     const session = await paidSession(true);
     await reserveSession(session.id);
     await finalizeSessionIfUnresolved(session.id, 1, null);
-    await postTransferGroups([
-      await mapBooking({
-        amountPaid: 600,
-        attendeeId: 1,
-        bookingFee: 0,
-        eventId: session.id,
-        lines: [{ gross: 600, listingId: 1 }],
-        modifiers: [],
-        occurredAt: MODEL_TIME,
-      }),
-    ]);
+    await recordCheckoutBooking();
     await deleteAttendee(1);
     const answer = await callback(session);
-    const { authorityRows, held, refundLegs } = await checkoutReadback(
-      checkoutStart(),
-    );
-    const booking = await queryOnePrimary(
-      sql`SELECT 1 FROM listing_attendees LIMIT 1`,
-    );
-    return {
+    return observeReplay(session, checkoutStart(), {
       answer: answer.kind,
-      bookedRows: booking === null ? 0 : 1,
-      bundle: (await openCheckoutBundle(session.metadata.bundle)).status,
-      held,
       pass: 1,
-      paymentRow: (await readSessionPaymentOrNull(session.id)) !== null,
-      refundLegs,
-      refunds: authorityRows,
       scenario: "delete_attendee",
-    };
+    });
   });
 
 /** A failed cancellation leaves real work for a later provider delivery. */
@@ -203,18 +213,13 @@ const replayRefund = (): Promise<ReplayFact[]> =>
             ],
           ],
         );
-        const { held, quantity, refundLegs } = await checkoutReadback(start);
-        facts.push({
+        const fact = await observeReplay(session, start, {
           answer,
-          bookedRows: quantity,
-          bundle: (await openCheckoutBundle(session.metadata.bundle)).status,
-          held,
           pass,
-          paymentRow: (await readSessionPaymentOrNull(session.id)) !== null,
-          refundLegs,
-          refunds: probe.refunds,
+          providerRefunds: probe.refunds,
           scenario: "refund",
         });
+        facts.push(fact);
       }
       return facts;
     });

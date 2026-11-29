@@ -94,6 +94,7 @@
   "attendee_form.custom_questions": "Custom Questions",
   "attendee_form.dated_line_answer": "{listing} on {date}",
   "attendee_form.duplicate_line_answer": "This answer was sent twice: {name}",
+  "attendee_form.dropped_ticket_answer": "Keep the saved answer for {name}, or raise the quantity before you edit it.",
   "attendee_form.dates_heading": "Dates",
   "attendee_form.dates_hint": "Optional — the date only affects daily listings. A start date is required once you book a daily listing below.",
   "attendee_form.start_date": "Start date",

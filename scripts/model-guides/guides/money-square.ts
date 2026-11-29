@@ -270,7 +270,7 @@ export const squareLinkEnd: ModelGuide = {
           value: "Cleanup still keeps the answers at the exact deadline.",
         },
       ],
-      what: "The task receives a paid refusal. Cleanup keeps the answers inside the sealed order through the retry margin, even after the task deletes the handle. After the deadline, cleanup removes the order.",
+      what: "The order is sealed before the link exists. The age starts when the link binds to the order. The task receives a paid refusal and deletes the handle. Cleanup keeps the answers through the retry margin. After the deadline, cleanup removes the order.",
     },
   ],
   title:

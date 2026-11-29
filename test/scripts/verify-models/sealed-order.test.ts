@@ -10,6 +10,7 @@ const [
   settledAlarmData,
   missedAlarmData,
   lostOrderRefundData,
+  recordedOrderRefundData,
   lostOrderAckData,
   earlyBundlePruneData,
   pendingRefundAckData,
@@ -61,6 +62,11 @@ const MISSING = MISSING_CASES.map(([row, ledger, answer, change]) =>
 
 const HEALED_BOOKED = { rowAfter: "finalized" };
 const HEALED_FAILED = { rowAfter: "failed" };
+const RECEIPT_BOOKING = fact("receipt", "none", "unrecorded", "booked", {
+  books: true,
+  ledgerAfter: "recorded",
+  rowAfter: "finalized",
+});
 
 /** A reserved or final row decides the answer, whatever the bundle and the
  * ledger hold. The facts run ledger by ledger, then bundle by bundle. */
@@ -132,15 +138,24 @@ describe("sealed order checker data", () => {
     ]);
   });
 
-  test("pruning keeps both provider orders at the last retry instant", async () => {
+  test("pruning keeps both orders through the provider deadline and removes them after it", async () => {
     const facts = records(await sealedOrderModelData(), "RetentionFacts");
     expect(
       facts
-        .filter((fact) => fact.age === fact.deadline)
-        .map(({ provider, removed }) => [provider, removed]),
+        .filter(
+          ({ age, deadline }) =>
+            age === deadline || age === Number(deadline) + 1,
+        )
+        .map(({ provider, age, deadline, removed }) => [
+          provider,
+          Number(age) - Number(deadline),
+          removed,
+        ]),
     ).toEqual([
-      ["stripe", false],
-      ["square", false],
+      ["stripe", 0, false],
+      ["stripe", 1, true],
+      ["square", 0, false],
+      ["square", 1, true],
     ]);
     const early = records(await earlyBundlePruneData!(), "RetentionFacts");
     expect(
@@ -150,11 +165,12 @@ describe("sealed order checker data", () => {
     ).toEqual([true, false]);
   });
 
-  test("observes one refund after cleanup and no new row after attendee deletion", async () => {
+  test("observes one refund after cleanup and no booking or payment row after attendee deletion", async () => {
     const steps = (data: string) =>
       records(data, "ReplayFacts").map(
-        ({ answer, bundle, held, paymentRow, refunds }) => [
+        ({ answer, bookedRows, bundle, held, paymentRow, refunds }) => [
           answer,
+          bookedRows,
           bundle,
           held,
           paymentRow,
@@ -162,14 +178,15 @@ describe("sealed order checker data", () => {
         ],
       );
     expect(steps(await sealedOrderModelData())).toEqual([
-      ["settled", "opened", 0, false, 0],
-      ["retry", "opened", 1, true, 0],
-      ["retry", "missing", 1, true, 0],
-      ["settled", "missing", 0, true, 1],
-      ["settled", "missing", 0, true, 1],
+      ["settled", 0, "opened", 0, false, 0],
+      ["retry", 0, "opened", 1, true, 0],
+      ["retry", 0, "missing", 1, true, 0],
+      ["settled", 0, "missing", 0, true, 1],
+      ["settled", 0, "missing", 0, true, 1],
     ]);
     expect(steps(await pendingRefundAckData!())[2]).toEqual([
       "settled",
+      0,
       "missing",
       1,
       true,
@@ -210,16 +227,20 @@ describe("sealed order checker data", () => {
     );
   });
 
+  test("a receipt decision that admits an open session emits the modeled booking", async () => {
+    const faulty = sealedOrderDataWithFault({
+      receiptServes: ({ kind }) => kind === "open",
+    });
+
+    expect(await deliveries(faulty)).toContainEqual(RECEIPT_BOOKING);
+  });
+
   test("the receipt-books control books from a receipt with no row and no leg, and changes nothing else", async () => {
     const books = (delivery: Fields) =>
       delivery.bundle === "receipt" &&
       delivery.rowBefore === "none" &&
       delivery.ledgerBefore === "unrecorded"
-        ? fact("receipt", "none", "unrecorded", "booked", {
-            books: true,
-            ledgerAfter: "recorded",
-            rowAfter: "finalized",
-          })
+        ? RECEIPT_BOOKING
         : delivery;
 
     expect(await deliveries(receiptBooksData!)).toEqual(
@@ -256,6 +277,19 @@ describe("sealed order checker data", () => {
       (await deliveries(sealedOrderModelData))
         .filter((delivery) => delivery.alarms)
         .map((delivery) => ({ ...delivery, refunds: true })),
+    );
+  });
+
+  test("the recorded-order refund control changes only the quiet ledger-only reply", async () => {
+    const clean = await deliveries(sealedOrderModelData);
+    expect(await deliveries(recordedOrderRefundData!)).toEqual(
+      clean.map((delivery) =>
+        delivery.bundle === "gone" &&
+        delivery.rowBefore === "none" &&
+        delivery.ledgerBefore === "recorded"
+          ? { ...delivery, refunds: true }
+          : delivery,
+      ),
     );
   });
 });

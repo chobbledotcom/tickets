@@ -221,18 +221,20 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     assert(!html.includes("requires a child listing"));
   });
 
-  test("the edit tab of an attendee who booked only a parent warns its child is missing (usability #6)", async () => {
+  test("the edit tab of an attendee who booked only a parent names both missing children (usability #6)", async () => {
     const { bookAttendee } = await import(
       "#test-utils/db-helpers/attendee-payments.ts"
     );
-    const { parent } = await linkedParentChild();
+    const { parent, child } = await parentAndChild();
+    const second = await createTestListing({ name: "Extra" });
+    await postChildren(parent.id, [child.id, second.id]);
     // bookAttendee writes through the atomic path (no gate), creating exactly the
     // lone-parent state an admin manual add would.
     const result = await bookAttendee(parent, { name: "Ada" });
     const html = await attendeeEditHtml(result);
     assertStringIncludes(
       html,
-      "Base unit needs one of its child listings booked too (Add-on). Add one on the Edit tab.",
+      "Base unit needs one of its child listings booked too (Add-on, Extra). Add one on the Edit tab.",
     );
   });
 
