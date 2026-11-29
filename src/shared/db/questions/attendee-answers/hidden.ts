@@ -36,7 +36,7 @@ export type ConfirmedAnswer = [id: number, stringId: number];
  * original. Match both conditions again inside the batch. */
 export const deleteHiddenLineAnswers = async (
   attendeeId: number,
-  answerIds: readonly number[],
+  answers: readonly ConfirmedAnswer[],
 ): Promise<number> => {
   const selected = sql`attendee_answer.attendee_id = ${attendeeId}
     AND (attendee_answer.id, attendee_answer.string_id) IN (VALUES ${sqlRows(answers)})

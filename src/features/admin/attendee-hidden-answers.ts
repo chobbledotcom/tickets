@@ -60,8 +60,7 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
         t("attendee_warnings.answer_ids_invalid"),
       );
     }
-    const deleted = await deleteHiddenLineAnswers(attendee.id, answerIds);
-    // A stale page can confirm answers that are booked again: nothing goes.
+    const deleted = await deleteHiddenLineAnswers(attendee.id, answers);
     if (deleted > 0) {
       await logActivity(
         `Hidden answers deleted for '${attendee.name}'`,
