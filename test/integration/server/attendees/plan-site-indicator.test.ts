@@ -44,6 +44,27 @@ const detailReadsOfAttendeesPage = async (): Promise<number> => {
   return seen.filter((statement) => statement.includes("pii_blob")).length;
 };
 
+/** The reads of payment references in one load of a listing's attendees tab,
+ * and the text of the tab. */
+const referenceReadsOfRoster = async (
+  listingId: number,
+): Promise<{ reads: number; text: string }> => {
+  const seen: string[] = [];
+  const restore = recordQueries(seen);
+  let text: string;
+  try {
+    text = await (
+      await adminGet(`/admin/listing/${listingId}/attendees`)
+    ).text();
+  } finally {
+    restore();
+  }
+  const reads = seen.filter((statement) =>
+    statement.includes("SELECT DISTINCT attendee_id FROM processed_payments"),
+  ).length;
+  return { reads, text };
+};
+
 /** A paid plan sale: its payment reference (empty for none), what happens
  * after the sale, and whether the attendee page warns. A sale with no
  * payment reference never completed, so it owes no site yet. A refunded
@@ -269,6 +290,40 @@ describeWithEnv(
         assertStringIncludes(
           await (await adminGet("/admin/attendees")).text(),
           PLAN_WARNING,
+        );
+      });
+    });
+
+    describe("GET /admin/listing/:id/attendees lists plan buyers", () => {
+      test("reads the payment references once, for one buyer and for many", async () => {
+        using _env = withEnv({ CAN_BUILD_SITES: "true" });
+        await createTierListing();
+        const plan = await planListing("Site Plan");
+        const addBuyers = async (from: number, to: number) => {
+          for (let at = from; at < to; at++) {
+            await createPaidTestAttendee(
+              plan.id,
+              `Buyer ${at}`,
+              `buyer${at}@test.com`,
+              `pi_roster_${at}`,
+              300,
+            );
+          }
+        };
+
+        await addBuyers(0, 1);
+        const one = await referenceReadsOfRoster(plan.id);
+        await addBuyers(1, 4);
+        const many = await referenceReadsOfRoster(plan.id);
+
+        expect([one.reads, many.reads]).toEqual([1, 1]);
+        expectIncludesAll(one.text, [
+          "1 attendee has warnings about their whole booking",
+          PLAN_WARNING,
+        ]);
+        assertStringIncludes(
+          many.text,
+          "4 attendees have warnings about their whole booking",
         );
       });
     });

@@ -244,6 +244,7 @@ export const loadListingRosterPanel = async (
   const setup = rosterListSetup(listing, dateOptionsFor(listing, attendees));
   const state = readAttendeeListState(setup, ctx.query);
   const filteredByDate = filterByDate(attendees, state.date);
+  const paymentReferences = getAttendeeIdsWithPaymentReference(filteredByDate);
   const [
     questionData,
     childrenLinks,
@@ -268,9 +269,9 @@ export const loadListingRosterPanel = async (
       filteredByDate.map((a) => a.id),
       requireRequestPrivateKey,
     ),
-    getAttendeeIdsWithPaymentReference(filteredByDate),
+    paymentReferences,
     getPairBookings(filteredByDate.map(linePair)),
-    loadAttendeeWarnings(filteredByDate),
+    loadAttendeeWarnings(filteredByDate, () => paymentReferences),
   ]);
   await addNoteImageUrls(systemNotes);
   return ListingRosterPanel({
