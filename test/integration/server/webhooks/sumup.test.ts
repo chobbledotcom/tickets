@@ -10,7 +10,6 @@ import {
 } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { attendeeIds, bookWithTypedNotes } from "#test/blackbox/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
