@@ -119,20 +119,22 @@ describe("what a booking a payment carries may be", () => {
   }
 
   test("accepts structured free-text answers alongside a booking", () => {
-    acceptsIntent({
-      textAnswers: {
-        booking: [{ questionId: 1, text: "Window seat" }],
-        lines: [
-          {
-            listingId: 12,
-            packageGroupId: 0,
-            parentListingId: 0,
-            questionId: 2,
-            text: "Ava",
-            unit: 0,
-          },
-        ],
-      },
+    const textAnswers = {
+      booking: [{ questionId: 1, text: "Window seat" }],
+      lines: [
+        {
+          listingId: 12,
+          packageGroupId: 0,
+          parentListingId: 0,
+          questionId: 2,
+          text: "Ava",
+          unit: 0,
+        },
+      ],
+    };
+    const parsed = v.parse(BookingIntentSchema, {
+      ...validIntent,
+      textAnswers,
     });
     expect(parsed.textAnswers).toEqual(textAnswers);
   });

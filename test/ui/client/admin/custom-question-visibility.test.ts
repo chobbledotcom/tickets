@@ -7,8 +7,10 @@ import {
   type ElementSpec,
   type FakeElement,
   installFakeDom,
+  packageSelectorSpec,
   quantitySpec as quantity,
   restoreDocument,
+  soleChildSpec,
 } from "#test-utils/fake-dom.ts";
 
 const question = (listingIds: string, control: ElementSpec): ElementSpec => ({
@@ -63,6 +65,40 @@ describe("custom question visibility", () => {
     data: { source },
     tag: "label",
   });
+
+  const listingSources: [string, string, ElementSpec[]][] = [
+    ["its own quantity", "q:101", [quantity("101", "2")]],
+    ["a package", "p:3", [packageSelectorSpec(["101:2"], "1")]],
+    [
+      "a selected child",
+      "c:101:301",
+      [
+        quantity("101", "1"),
+        childSelectorSpec("101"),
+        childQtySpec("101", "301", "2"),
+      ],
+    ],
+    [
+      "a sole child",
+      "c:101:301",
+      [quantity("101", "2"), soleChildSpec("101", "301")],
+    ],
+  ];
+
+  for (const [label, source, controls] of listingSources) {
+    test(`requires one listing answer from ${label}`, () => {
+      const roots = installFakeDom([lineField(source), ...controls]);
+      const text = findControl(roots, "text");
+
+      initQuestionVisibility();
+
+      expect([roots[0]!.hidden, text.disabled, text.required]).toEqual([
+        false,
+        false,
+        true,
+      ]);
+    });
+  }
 
   test("a child's field stays hidden, disabled and optional while its parent is not in the cart", () => {
     const roots = installFakeDom([

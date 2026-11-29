@@ -8,6 +8,7 @@ import {
   attendeeIds,
   fieldFor,
   openDiscos,
+  textOf,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
@@ -342,6 +343,10 @@ describeWithEnv(
       );
       expect(cleared.status).toBe(302);
       expect(await textareaValue(owner, id, fieldOn(first))).toBe("");
+      const history = textOf((await owner.get(`/admin/attendees/${id}`)).html);
+      expect(history).toContain(
+        "No answer Changed. At booking: &quot;Day 1&quot;.",
+      );
       expect(await textareaValue(owner, id, fieldOn(second))).toBe(
         "Edited day 2",
       );
