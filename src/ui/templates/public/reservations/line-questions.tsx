@@ -18,7 +18,7 @@ import {
 } from "#db/questions/line-answers.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { questionTextContent } from "#templates/components/question-text.tsx";
+import { questionFieldset } from "#templates/components/question-text.tsx";
 
 /** The page control that a line's quantity comes from, for the visibility
  * script:
@@ -121,14 +121,15 @@ const lineField = (
 export const renderLineQuestion = (
   question: QuestionWithAnswers,
   lines: readonly PageLine[],
-): JSX.Element => (
-  <fieldset
-    class="custom-question"
-    data-listing-ids={[...new Set(lines.map((line) => line.listingId))].join(
-      " ",
-    )}
-  >
-    <legend>{questionTextContent(question)}</legend>
-    {lines.map((line) => lineField(question, line))}
-  </fieldset>
-);
+): JSX.Element | null =>
+  lines.length === 0
+    ? null
+    : questionFieldset(
+        {
+          listingIds: [
+            ...new Set(lines.map(({ listingId }) => listingId)),
+          ].join(" "),
+          q: question,
+        },
+        lines.map((line) => lineField(question, line)),
+      );

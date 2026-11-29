@@ -123,6 +123,23 @@ describeWithEnv(
       ]);
     });
 
+    test("uses the question prose to name a listing fieldset with rich text", async () => {
+      const discos = await openDiscos();
+      const question = await addQuestion(
+        discos.owner,
+        "What name?\n\nUse the **full name**.",
+        "listing",
+      );
+
+      const { html } = await createApp(inProcess).get(bothDiscos(discos));
+      const proseId = `question-${question}-prose`;
+      expect(html).toContain(`<fieldset aria-labelledby="${proseId}"`);
+      expect(html).toContain(
+        `<div class="prose" id="${proseId}"><p>What name?</p>`,
+      );
+      expect(html).toContain("<strong>full name</strong>");
+    });
+
     test("a question that asks once for the booking stays one field", async () => {
       const discos = await openDiscos();
       const note = await addQuestion(discos.owner, "Note", "booking");
