@@ -143,7 +143,8 @@ src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moog
 # question answers (features/admin/questions/answers.ts) — the ordered-insert
 # placeholder and a throw-only label that can never throw.
 src/features/admin/questions/answers.ts::addAnswerWithLog.sortOrder~1g336tf  0 → 1 audited:1hox5zn # the inserted sortOrder is a placeholder: insertScopedOrderedRow runs order.append in the same transaction, and append sets sort_order from MAX over siblings that explicitly exclude the row itself, then overwrites it unconditionally before commit — the placeholder value is never read by anything
-src/features/admin/questions/forms.ts::questionTextForm.fields.options~0y51s1u  Display as → "" audited:1prcbvl # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_DISPLAY_TYPES is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
+src/features/admin/questions/forms.ts::getQuestionTextForm.options~125r77u  Display as → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_DISPLAY_TYPES is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
+src/features/admin/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
 # guaranteed present, and a nullable-object fallback.
@@ -327,7 +328,6 @@ src/features/admin/guide.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?
 src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  ?? → || audited:1pm1i84 # clampDurationDays clamps into [1, MAX_DURATION_DAYS], so raw values 0 and 1 both clamp to 1 — no input distinguishes the two operators
 src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  1 → 0 audited:1pm1i84 # same clamp: a null raw clamps to 1 whether the fallback is 0 or 1, because clampDurationDays floors at 1
 src/features/admin/attendee-form-model.ts::resolveStatusId~11ecdpr  ?? → || audited:1pm1i84 # the two operators differ only at statusId 0, and the sole production caller (parseAttendeeForm) maps a non-positive raw to null before calling, so 0 never reaches the function
-src/features/admin/attendee-form-dates.ts::resolveSharedDates.dated.duration~04xi3o1  ?? → || audited:0g0gch9 # bookingDurationDays returns null or a span of at least one whole day, never 0, so the nullish and falsy arms agree on every reachable value
 src/features/admin/attendees-route-helpers.ts::loadPaymentReviewActionData.listingId~1glbb8m  ?? → || audited:09nlv1i # getFirstBooking returns a listing_attendees row, whose listingId comes from an AUTOINCREMENT key that starts at 1, so 0 never occurs and the nullish and falsy arms agree on every reachable value
 # Door-safe check-in projection: the fields it blanks are contact columns the
 # fixed DOOR_SAFE_COLUMNS layout never renders, so no rendered page can carry

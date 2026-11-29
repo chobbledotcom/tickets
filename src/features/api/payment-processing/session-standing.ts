@@ -1,13 +1,15 @@
 /**
- * Where a paid session stands when its sealed order cannot be read. The
- * answer table in missing-order.ts keys on this union, so a new standing is
- * a compile error until every surface says what it answers.
+ * Where a paid session stands, from its payment row, its ledger legs and its
+ * receipt. A session whose order cannot be read, or whose order is a receipt,
+ * is answered from here. The answer table in missing-order.ts keys on this
+ * union, so a new standing is a compile error until every surface says what
+ * it answers.
  */
 
 import { bookingEventGroup } from "#accounting/mappers.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
-import { queryOne } from "#db/client.ts";
+import { queryOnePrimary } from "#db/client.ts";
 import {
   type RowHolding,
   rowHolding,
@@ -21,8 +23,8 @@ import { requireValue } from "#shared/required-value.ts";
 /**
  * - booked: the payment row holds the booking.
  * - handled: the payment row holds a final outcome, such as a refund.
- * - recorded: the payment row is gone, but the ledger holds the money, so the
- *   outcome is known only to be final.
+ * - recorded: the payment row is gone. The ledger holds the money or a
+ *   receipt was kept, so the outcome is known only to be final.
  * - reserved: another delivery still holds the session.
  * - open: none of these. The order is lost.
  */
@@ -34,8 +36,8 @@ export type SessionStanding =
   | { kind: "open" };
 
 /** What the payment row holds, whether a delivery still holds the session,
- * and whether the ledger holds a leg. */
-export type StandingFacts = {
+ * and whether a ledger leg or a kept receipt shows the settle. */
+type StandingFacts = {
   readonly row: RowHolding;
   readonly claimed: boolean;
   readonly recorded: boolean;
@@ -68,16 +70,18 @@ export const receiptServes = (standing: SessionStanding): boolean =>
   RECEIPT_REPLAYS[standing.kind];
 
 /** Read where a session stands, from its payment row and its ledger groups.
- * The ledger outlives the payment row, so a late replay still reads as
- * settled. */
+ * The ledger and the receipt outlive the payment row, so a late replay still
+ * reads as settled. The read uses the primary, because the answer decides money and a
+ * lagging replica can miss a settle that just landed. */
 export const sessionStanding = async (
   sessionId: string,
+  receipt: boolean,
 ): Promise<SessionStanding> => {
   const eventGroups = await Promise.all([
     bookingEventGroup(sessionId),
     balanceEventGroup(sessionId),
   ]);
-  const read = await queryOne<{
+  const read = await queryOnePrimary<{
     attendee_id: number | null;
     claimed: number;
     failure_data: EnvKeyEncrypted | "" | null;
@@ -97,7 +101,7 @@ export const sessionStanding = async (
   const row = requireValue(read, "A session-standing read gives one row");
   return standingOf({
     claimed: row.claimed === 1,
-    recorded: row.recorded === 1,
+    recorded: receipt || row.recorded === 1,
     // A session with no payment row reads as a row that holds nothing.
     row: await rowHolding({
       attendeeId: row.attendee_id,

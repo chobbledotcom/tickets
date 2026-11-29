@@ -26,7 +26,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
       const { metadata } = await withProof(intent, provider);
 
-      const order = await readSessionOrder({ metadata });
+      const order = await readSessionOrder({
+        id: "cs_read",
+        metadata,
+        provider,
+      });
 
       expect(order).toMatchObject({
         intent: {
@@ -54,7 +58,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
       const { metadata } = await withProof(intent, provider);
 
-      const order = await readSessionOrder({ metadata });
+      const order = await readSessionOrder({
+        id: "cs_read",
+        metadata,
+        provider,
+      });
 
       expect(order.status).toBe("read");
       if (order.status !== "read") return;
@@ -78,7 +86,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
       const { metadata } = await withProof(intent, provider);
 
-      const order = await readSessionOrder({ metadata });
+      const order = await readSessionOrder({
+        id: "cs_read",
+        metadata,
+        provider,
+      });
 
       expect(order.status).toBe("read");
       if (order.status !== "read") return;
@@ -103,10 +115,12 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
 
     expect(
       await readSessionOrder({
+        id: "cs_read",
         metadata: { ...metadata, bundle: "never-sealed" },
+        provider: "stripe",
       }),
     ).toEqual({
-      status: "bundle_missing",
+      status: "order_missing",
     });
   });
 
@@ -115,7 +129,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
     const { metadata } = await withProof(checkoutIntent(), "stripe");
 
     expect(
-      await readSessionOrder({ metadata: { ...metadata, bundle } }),
+      await readSessionOrder({
+        id: "cs_read",
+        metadata: { ...metadata, bundle },
+        provider: "stripe",
+      }),
     ).toEqual({ status: "unreadable" });
   });
 });

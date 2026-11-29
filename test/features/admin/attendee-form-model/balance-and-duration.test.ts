@@ -5,19 +5,19 @@ import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts
 import { bookingRow } from "#test-utils/factories.ts";
 
 describe("bookingDurationDays", () => {
-  test("returns null when a range endpoint is missing or invalid", () => {
+  test("spans one day when a range endpoint is missing or invalid", () => {
     expect(
       bookingDurationDays(bookingRow({ end_at: "x", start_at: null })),
-    ).toBeNull();
+    ).toBe(1);
     expect(
       bookingDurationDays(bookingRow({ end_at: null, start_at: "x" })),
-    ).toBeNull();
+    ).toBe(1);
     expect(
       bookingDurationDays(bookingRow({ end_at: "bad", start_at: "bad" })),
-    ).toBeNull();
+    ).toBe(1);
   });
 
-  test("returns null for a zero-length range", () => {
+  test("spans one day for a zero-length range", () => {
     expect(
       bookingDurationDays(
         bookingRow({
@@ -25,7 +25,7 @@ describe("bookingDurationDays", () => {
           start_at: "2026-06-14T00:00:00Z",
         }),
       ),
-    ).toBeNull();
+    ).toBe(1);
   });
 
   test("counts whole days for a real range", () => {

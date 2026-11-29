@@ -186,6 +186,10 @@ export type SessionMetadata = ContactInfo & {
   day_count: string;
   answer_ids: string;
   checkout_text_answers?: string;
+  /** Set only by a checkout from the earlier release, whose price proof
+   * covers it. It names text staged in checkout_pending_answers ("" when the
+   * checkout staged none). */
+  text_answer_ids: string;
   site_token_index: string;
   /** Attendee id when this session settles an outstanding balance ("" if not). */
   balance_attendee_id: string;

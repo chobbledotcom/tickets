@@ -151,12 +151,12 @@ const replyToSave = (outcome: SaveOutcome, showErrors: ShowSubmitErrors) =>
 const submitEdit = async (
   form: FormParams,
   parsed: ParsedAttendeeForm,
-  { attendee, existingByKey, questions }: EditContext,
+  attendee: Attendee,
+  { existingByKey, questions }: EditContext,
   sharedDates: SharedDates,
   logisticsPlan: LogisticsPlan,
   showErrors: ShowSubmitErrors,
 ): Promise<Response> => {
-  if (attendee === null) return notFoundResponse();
   const bookingQuestions = questions.filter(({ id }) =>
     form.has(`question${id}`),
   );
@@ -294,10 +294,12 @@ const handleSubmitInner = async (
       )
     : null;
 
-  if (mode === "edit") {
+  // Only edit mode loads an attendee.
+  if (attendee !== null) {
     return submitEdit(
       form,
       parsed,
+      attendee,
       edit,
       sharedDates,
       logisticsPlan,

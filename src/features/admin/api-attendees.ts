@@ -12,7 +12,10 @@
 import { logActivity } from "#db/activity-log.ts";
 import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
+import {
+  type AttendeeCreationWork,
+  creationWorkInOrder,
+} from "#db/attendees/create-batch.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
@@ -20,13 +23,7 @@ import {
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
-import { recordAttendeeAnswersSql } from "#db/questions/attendee-answers/at-booking.ts";
-import {
-  type AttendeeAnswerSet,
-  bindPreparedSaveToAttendee,
-  prepareAttendeeAnswerSave,
-  saveAttendeeAnswersTx,
-} from "#db/questions/attendee-answers/save.ts";
+import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import { settings } from "#db/settings.ts";
 import { byId } from "#fp";
 import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
@@ -107,29 +104,6 @@ const toLedgerOrder = (
     settings.tax,
     taxableChargeAmounts(adjustments),
   );
-
-/** The answer write for one created attendee rides the create transaction.
- *  It runs the answer save, then the answers-at-booking record. A failing
- *  answers write rolls the booking back. The save is prepared before the
- *  transaction opens and bound onto the attendee id the insert just made.
- *  An answerless body skips the save. The record still runs: the public
- *  checkout records the questions a booking was asked even when the buyer
- *  answered none. */
-const answersCreationWork = async (
-  answers: AttendeeAnswerSet | null,
-  listingIds: number[],
-): Promise<AttendeeCreationWork> => {
-  const prepared = await prepareAttendeeAnswerSave(
-    new Map(answers === null ? [] : [[0, answers]]),
-  );
-  return async (tx, attendeeId) => {
-    await saveAttendeeAnswersTx(
-      tx,
-      bindPreparedSaveToAttendee(prepared, attendeeId),
-      [recordAttendeeAnswersSql(attendeeId, listingIds)],
-    );
-  };
-};
 
 /** The answer for an attendee that already exists, as the API reads it now. */
 const existingAttendeeResponse = async (
@@ -213,12 +187,11 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     parsed.answers,
     lineListingIds(lines),
   );
-  const linkWork = linkCreationWork(externalLink);
-  const creationWork: AttendeeCreationWork = async (tx, attendeeId) => {
-    await apiCreateLedgerPoster(order, receipts)(tx, attendeeId);
-    await answerWork(tx, attendeeId);
-    await linkWork(tx, attendeeId);
-  };
+  const creationWork = creationWorkInOrder(
+    apiCreateLedgerPoster(order, receipts),
+    answerWork,
+    linkCreationWork(externalLink),
+  );
   let result: CreateAttendeeResult;
   try {
     result = await attendeesApi.createAttendeeAtomic(

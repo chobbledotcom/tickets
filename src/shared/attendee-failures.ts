@@ -51,7 +51,7 @@ const FAILURE_MESSAGE_BUILDERS: Record<
   AttendeeFailureReason,
   FailureMessageBuilder
 > = {
-  answers_held: () => t("error.answers_held"),
+  answers_held: fallbackMessage,
   capacity_exceeded: capacityMessage,
   no_lines: fallbackMessage,
   subscription_live: () => t("error.subscription_live"),

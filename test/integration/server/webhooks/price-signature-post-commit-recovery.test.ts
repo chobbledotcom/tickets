@@ -368,7 +368,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             ({ message }) => message,
           );
           expect(finalMessages).toEqual([
-            "Error: Payment session error (Session already recorded in the ledger)",
+            "Error: Payment session error (Session already settled, as its ledger legs or its receipt show)",
             ...messages,
           ]);
           expect(refund.calls.length).toBe(0);

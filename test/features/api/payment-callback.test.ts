@@ -2,12 +2,14 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
+import { handleRequest } from "#routes";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
 } from "#routes/api/payment-callback.ts";
 import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { mockRequest } from "#test-utils/mocks.ts";
 import {
   BLANK_SESSION_METADATA,
   paidSession,
@@ -18,6 +20,7 @@ import {
   withSucceedingRefundFor,
 } from "#test-utils/rejected-charge.ts";
 import {
+  expectBookedExactlyOnce,
   stageSignedMultiItemSumupCheckout,
   stageSignedSumupCheckout,
   withSumupCheckoutStatus,
@@ -50,7 +53,53 @@ const settleStaged = async (
   }
 };
 
+/** Settle a staged checkout the way the released build did: it named a SumUp
+ * session by the raw checkout reference. */
+const settleAsReleasedBuild = async (
+  checkoutId: string,
+  reference: string,
+): Promise<CallbackOutcome> => {
+  const restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
+  try {
+    const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
+    if (
+      resolved === null ||
+      typeof resolved === "string" ||
+      !("paymentStatus" in resolved)
+    ) {
+      throw new Error("The staged checkout did not resolve to a session");
+    }
+    return await settlePaymentCallback(
+      { ...resolved, id: reference },
+      "Webhook",
+    );
+  } finally {
+    restore.restore();
+  }
+};
+
 describeWithEnv("settlePaymentCallback", { db: true }, () => {
+  test("replays a SumUp session that the released build booked under its raw reference, with no second booking", async () => {
+    const { reference } = await stageSignedSumupCheckout("co_released");
+    expect((await settleAsReleasedBuild("co_released", reference)).kind).toBe(
+      "booked",
+    );
+
+    const replay = await settleStaged("co_released", reference);
+    using _read = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
+    const returned = await handleRequest(
+      mockRequest(
+        `/payment/success?session_id=${encodeURIComponent(reference)}`,
+      ),
+    );
+
+    expect(replay.kind).toBe("booked");
+    expect(returned.headers.get("location")).toContain(
+      "/payment/success?tokens=",
+    );
+    await expectBookedExactlyOnce();
+  });
+
   test("asks to be tried again when the provider's answer was unusable", async () => {
     expect(await settlePaymentCallback("retry", "Webhook")).toEqual({
       kind: "refused",

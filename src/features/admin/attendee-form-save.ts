@@ -5,12 +5,14 @@ import type {
 } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { RemovedLineAnswers } from "#db/attendees/atomic-update.ts";
+import { creationWorkInOrder } from "#db/attendees/create-batch.ts";
 import { hasPaidLine } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import {
   type LogisticsAssignment,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
+import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { t } from "#i18n";
 import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
@@ -93,6 +95,11 @@ export const applyCreate = async (
   // the tax-inclusive total minus what was paid or written off.
   const receipts = receiptsOf(parsed);
   const order = toLedgerOrder(parsed, receipts.adjustments);
+  // The form takes no answers, but the record keeps the questions asked.
+  const answerWork = await answersCreationWork(
+    null,
+    input.bookings.map(({ listingId }) => listingId),
+  );
   const createResult = await attendeesApi.createAttendeeAtomic(
     {
       ...input,
@@ -101,7 +108,7 @@ export const applyCreate = async (
       remainingBalance: remainingBalanceOf(order, receipts),
       source: "admin",
     },
-    apiCreateLedgerPoster(order, receipts),
+    creationWorkInOrder(apiCreateLedgerPoster(order, receipts), answerWork),
   );
   if (!createResult.success) {
     return { ok: false, saveError: t("attendee_form.error_capacity") };

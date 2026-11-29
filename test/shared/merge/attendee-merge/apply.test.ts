@@ -179,13 +179,12 @@ describeWithEnv("attendee merge service", { db: true }, () => {
      * one listing, the text each gives, and what the target keeps. */
     const LINE_MERGES: [string, boolean, string, string, string[]][] = [
       [
-        "joins both answers for one line into one text, the target's first",
+        "keeps only the target's answer when it keeps the target booking",
         true,
         "Ava",
         "Ben",
-        ["Ava, Ben"],
+        ["Ava"],
       ],
-      ["does not repeat a text that both give", true, "Sam", "Sam", ["Sam"]],
       [
         "moves a line answer with its booking to the target",
         false,

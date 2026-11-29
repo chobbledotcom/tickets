@@ -86,8 +86,12 @@ const processSessionAndRedirect = async (
       : "";
 
   // The ticket token is finalized atomically with the booking, so a racing
-  // webhook and redirect always resolve the same attendee and token.
-  const result = await processPaymentSession(sessionId, validation.data);
+  // webhook and redirect always resolve the same attendee and token. The
+  // provider names the session: a return URL can carry an older name for it.
+  const result = await processPaymentSession(
+    validation.data.session.id,
+    validation.data,
+  );
 
   if (!result.success) {
     // Log once at the redirect boundary

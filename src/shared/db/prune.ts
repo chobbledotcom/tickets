@@ -3,7 +3,6 @@
 import { decrypt } from "#crypto/encryption.ts";
 import { addressCachePruneStatement } from "#db/address-cache.ts";
 import { attendeesRemoval } from "#db/attendees/delete.ts";
-import { CHECKOUT_BUNDLE_RETENTION_MS } from "#db/checkout-bundles.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { orphanIdsBatch } from "#db/orphan-attendees.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
@@ -19,6 +18,7 @@ import {
 } from "#payment/refund-authority-lifecycle.ts";
 import { RECOVERY_PRUNABLE_NODES } from "#payment/sumup-recovery-machine-spec.ts";
 import {
+  CHECKOUT_BUNDLE_RETENTION_MS,
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_CONTACTS_RETENTION_MS,
   PRUNE_LOGINS_RETENTION_MS,
@@ -27,9 +27,10 @@ import {
   PRUNE_SUMUP_RETENTION_MS,
   PRUNE_TOKENS_RETENTION_MS,
   PRUNE_UNUSED_STRINGS_RETENTION_MS,
+  WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { logDebug } from "#shared/logger.ts";
-import { isoBefore, now, nowMs } from "#shared/now.ts";
+import { DAY_MS, isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
@@ -119,8 +120,30 @@ const pruneStatements = (): PruneStatement[] => [
     "sumup_checkouts",
     sql`created_at < ${isoBefore(PRUNE_SUMUP_RETENTION_MS)} AND recovery_state IN (${sqlList(RECOVERY_PRUNABLE_NODES)})`,
   ),
-  // Square can report payment before the site settles it. Keep the sealed
-  // order through native expiry and webhook retries, even without a handle.
+  // Text staged by a checkout from the earlier release. The payments cutoff
+  // covers the short checkouts. A Square row also waits for its link to end,
+  // and only an observed end counts: its handle row must be gone. Past
+  // Square's own link lifetime plus the webhook window, the link cannot take
+  // payment, so the row goes even if its handle row remains.
+  boundedDelete(
+    "checkout_pending_answers",
+    sql`created_at < ${isoBefore(PRUNE_PAYMENTS_RETENTION_MS)}
+       AND (
+         link_ends_at IS NULL
+         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
+         OR (
+           link_ends_at < ${isoBefore(WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS)}
+           AND NOT EXISTS (
+             SELECT 1 FROM square_link_ends AS handle
+              WHERE handle.session_index = checkout_pending_answers.session_index
+           )
+         )
+       )`,
+  ),
+  // Use the provider limits, not the current checkout window. A Square order
+  // also waits for the link's own lifetime and the webhook retries after it.
+  // Square can report payment and drop its handle before the callback arrives,
+  // so the handle row does not show that payment is over.
   boundedDelete(
     "checkout_bundles",
     sql`created_at < ${isoBefore(CHECKOUT_BUNDLE_RETENTION_MS)}

@@ -79,6 +79,7 @@ export const formData = (
   formError: null,
   hasDailyListings: false,
   hasMixedTimings: false,
+  holdsLineAnswers: false,
   lineAnswerFields: [],
   lineWarnings: new Map(),
   mode: "create",

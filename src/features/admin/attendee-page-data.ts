@@ -10,6 +10,7 @@ import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import { getAttendeeActivityLog } from "#db/activity-log.ts";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
+  answeredListingIds,
   type ExistingLine,
   existingListingIds,
   loadExistingLines,
@@ -444,6 +445,7 @@ const assembleTemplateData = (
       (l) => l.listing?.listingType === "daily",
     ),
     hasMixedTimings: opts.hasMixedTimings ?? false,
+    holdsLineAnswers: false,
     lineAnswerFields: [],
     lineWarnings: warnings.byListing,
     logistics,
@@ -481,12 +483,14 @@ export const buildTemplateData = async (
     const rows = parsed.lines.flatMap(({ existingBooking }) =>
       existingBooking === null ? [] : [existingBooking],
     );
-    const [taxPlan, lineAnswerFields] = await Promise.all([
+    const [taxPlan, lineAnswerFields, answeredListings] = await Promise.all([
       buildTaxSavePlan(attendee.id),
       loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
+      answeredListingIds(attendee.id, rows),
     ]);
     data.taxPreview = taxPlan.preview;
     data.lineAnswerFields = lineAnswerFields;
+    data.holdsLineAnswers = answeredListings.length > 0;
   }
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;

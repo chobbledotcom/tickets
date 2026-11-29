@@ -67,7 +67,7 @@ const LineTextAnswerSchema = v.strictObject({
 });
 
 /** The text that stays in the sealed order until the booking commits. */
-type CheckoutTextAnswers = {
+export type CheckoutTextAnswers = {
   booking: TextAnswer[];
   lines?: (TextAnswer & LineTicket)[] | undefined;
 };
