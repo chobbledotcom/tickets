@@ -34,7 +34,8 @@ import {
   UNRECORDED_MIRROR,
 } from "#test-utils/payment-claim.ts";
 import { reservedPayment } from "#test-utils/processed-payments.ts";
-import { runWrite } from "#test-utils/raw-db.ts";
+import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
+import { wrapDbClient } from "#test-utils/record-queries.ts";
 
 type LostReason = "bundle_missing" | "bundle_unreadable";
 
@@ -199,6 +200,35 @@ describeWithEnv(
 
       expect(replay.status).toBe(503);
       expect(await rosterOf(opened)).toEqual([]);
+    });
+
+    test("a webhook retries when the payment row goes after it finds a receipt", async () => {
+      const { checkout, opened } = await checkedOut();
+      expect((await deliverPayment(opened, checkout)).status).toBe(200);
+
+      const db = rawDbClient();
+      const restore = wrapDbClient({
+        batch: () => {},
+        execute: (statement) => {
+          if (!statement.sql.includes("AS claimed")) return null;
+          return (async () => {
+            const standing = await db.execute(statement);
+            await db.execute(
+              sql`DELETE FROM processed_payments WHERE payment_session_id = ${checkout.id}`,
+            );
+            return standing;
+          })();
+        },
+      });
+      try {
+        expect((await deliverPayment(opened, checkout)).status).toBe(503);
+      } finally {
+        restore();
+      }
+
+      expect((await deliverPayment(opened, checkout)).status).toBe(200);
+      expect(await rosterOf(opened)).toEqual([["Sealed Buyer", 2]]);
+      expect(opened.fake.refunds).toEqual([]);
     });
 
     test("a receipt still answers after the owner deletes its attendee", async () => {
