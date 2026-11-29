@@ -42,14 +42,16 @@
       "evidence": "the CLI's servesVerb, the describe verb filter, and the route-derivation test read entry.serves[verb] by key, which the reader cannot trace to named fields"
     },
     {
-      "path": [{ "name": "AdminApiSitePage" }],
-      "kind": "external-output",
-      "evidence": "jsonResponse serialises the complete site-page row"
-    },
-    {
       "path": [{ "name": "AdminApiAttendeeStatus" }],
       "kind": "external-output",
       "evidence": "jsonResponse serialises the complete attendee-status row"
+    }
+  ],
+  "src/shared/admin-api-site-pages.ts": [
+    {
+      "path": [{ "name": "AdminApiSitePage" }],
+      "kind": "external-output",
+      "evidence": "jsonResponse serialises the complete site-page row"
     }
   ],
   "src/shared/bulk-email-targets/types.ts": [

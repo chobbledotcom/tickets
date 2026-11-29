@@ -9,11 +9,11 @@ import type {
   CreateSitePageBody,
   UpdateSitePageBody,
 } from "#routes/admin/api-site-pages-input.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
-  ADMIN_API_RESOURCES,
   type AdminApiSitePage,
   FixedPageBodySchema,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api-site-pages.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
