@@ -3,7 +3,7 @@ import { schemaMigration } from "./define.ts";
 
 export default schemaMigration(
   "2026-11-28_line_answers_at_booking",
-  "Keep the original encrypted answer for each answered booking line and ticket. Existing records still apply to the whole booking.",
+  "Keep the original encrypted answer for each answered booking line. Existing records still apply to the whole booking.",
   {
     columns: {
       answers_at_booking: [

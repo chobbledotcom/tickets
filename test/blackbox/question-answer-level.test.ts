@@ -9,11 +9,11 @@ import {
   openDiscos,
   withPupilName,
 } from "#test/blackbox/discos.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 const ASKS_EACH_LISTING = "This question asks: One per listing.";
 
-describeWithEnv("the answer level of a question", { db: true }, () => {
+describeWithQuestions("the answer level of a question", { db: true }, () => {
   test("the add form creates a question that asks once for each listing", async () => {
     const { owner, question } = await withPupilName(await openDiscos());
 
@@ -87,6 +87,21 @@ describeWithEnv("the answer level of a question", { db: true }, () => {
       expect((await owner.get("/admin/questions")).html).not.toContain(
         "Shirt size",
       );
+    });
+
+    test(`the API refuses a ${displayType} question that asks once for each listing`, async () => {
+      const { api } = await openDiscos();
+      const refused = await api.post("/api/admin/questions", {
+        answer_level: "listing",
+        display_type: displayType,
+        text: "Shirt size",
+      });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        error:
+          "Only a free-text question can ask once for each listing. Choose free text, or ask one per booking.",
+      });
     });
   }
 });

@@ -170,4 +170,20 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(reply.status).toBe(302);
     expect(await textareaText(owner, id, field)).toBe("Added with the listing");
   });
+
+  test("offers to delete the answers of removed listings only when a row holds one", async () => {
+    const { discoA, id, line, owner } = await openBooking();
+    const path = `/admin/attendees/${id}/edit`;
+    const offer = 'name="delete_removed_answers"';
+
+    expect((await owner.get(path)).html).not.toContain(offer);
+    const saved = await owner.submit(
+      path,
+      { [`${fieldFor(line, discoA)}_at`]: "Ava" },
+      `/admin/attendees/${id}`,
+    );
+
+    expect(saved.status).toBe(302);
+    expect((await owner.get(path)).html).toContain(offer);
+  });
 });

@@ -380,19 +380,19 @@ export type AttendeeEditOptions = Partial<EditRules> & {
   work?: AttendeeEditWork;
 };
 
-/** The listings among the removed rows that hold answers. */
-const answeredListingIds = async (
+/** The listings among these rows that hold answers. */
+export const answeredListingIds = async (
   attendeeId: number,
-  removed: readonly ListingAttendeeRow[],
+  bookings: readonly ListingAttendeeRow[],
 ): Promise<number[]> => {
-  if (removed.length === 0) return [];
+  if (bookings.length === 0) return [];
   const row = tableNode(tables.listing_attendees, "listingAttendee");
   const rows = await queryAll<{ listing_id: number }>(
     sql`SELECT DISTINCT listingAttendee.listing_id
       FROM listing_attendees AS listingAttendee${whereTail([
         HOLDS_ANSWERS,
         or(
-          ...removed.map((booking) =>
+          ...bookings.map((booking) =>
             and(...inBookingSlot(attendeeId, booking)(row)),
           ),
         ),

@@ -259,7 +259,7 @@ export const AttendeeAnswersTable = (
     : answersBlock(t("attendee_detail.answers"), rows);
 };
 
-/** One row per listing or ticket answer, including originals for a question
+/** One row per listing answer, including originals for a question
  * or line that was removed. */
 export const AttendeeLineAnswersTable = (
   rows: readonly LineAnswerRow[],

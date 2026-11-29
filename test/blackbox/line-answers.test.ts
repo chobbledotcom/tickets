@@ -293,11 +293,11 @@ describeWithEnv(
       );
     });
 
-    test("a choice question asks once for the booking, whatever level the form sends", async () => {
+    test("a choice question that asks once for the booking keeps that level", async () => {
       const { api, owner } = await openDiscos();
 
       const added = await owner.submit("/admin/questions", {
-        answerLevel: "listing",
+        answerLevel: "booking",
         displayType: "radio",
         text: "Size",
       });

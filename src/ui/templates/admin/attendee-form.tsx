@@ -407,7 +407,7 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
 
       <hr />
 
-      {isEdit && (
+      {data.holdsLineAnswers && (
         <p>
           <CheckboxLabel
             checked={false}
