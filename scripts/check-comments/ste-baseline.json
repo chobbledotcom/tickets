@@ -1037,11 +1037,10 @@
     "semicolon": 3
   },
   "src/shared/merge/attendee-merge.ts": {
-    "long-sentence": 16,
-    "semicolon": 5,
+    "long-sentence": 15,
+    "semicolon": 4,
     "banned-modal": 3,
-    "participle": 1,
-    "contraction": 1
+    "participle": 1
   },
   "src/shared/order-select.ts": {
     "contraction": 2,

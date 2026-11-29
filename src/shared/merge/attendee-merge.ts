@@ -44,6 +44,10 @@ import type {
   BuildAttendeeMergeDiffInput,
   MergeBookingChoice,
 } from "#shared/merge/attendee-merge-types.ts";
+import {
+  applyAnswerDecisions,
+  applyPiiDecisions,
+} from "#shared/merge/decisions.ts";
 import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
 import { nowIso } from "#shared/now.ts";
 
@@ -497,102 +501,6 @@ const strandedPaymentErrors = (
 // ---------------------------------------------------------------------------
 // applyAttendeeMerge
 // ---------------------------------------------------------------------------
-
-/** Apply PII decisions — mutates mergedPii and returns fields taken from source */
-const applyPiiDecisions = (
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-  targetPii: Record<string, unknown>,
-  sourcePii: Record<string, unknown>,
-): { mergedPii: Record<string, unknown>; piiFieldsFromSource: string[] } => {
-  const piiFieldsFromSource: string[] = [];
-  const mergedPii = { ...targetPii };
-  for (const field of diff.piiFields) {
-    if (decision.pii[field.field] === "source") {
-      (mergedPii as Record<string, string>)[field.field] = (
-        sourcePii as Record<string, string>
-      )[field.field]!;
-      piiFieldsFromSource.push(field.field);
-    }
-  }
-  return { mergedPii, piiFieldsFromSource };
-};
-
-/** Apply an answer decision item; returns counter deltas */
-const takeSourceAnswer = (
-  finalAnswers: Map<number, number>,
-  qid: number,
-  sourceAnswerId: number,
-): { kept: number; taken: number; cleared: number } => {
-  finalAnswers.set(qid, sourceAnswerId);
-  return { cleared: 0, kept: 0, taken: 1 };
-};
-
-/** The answer decision's "keep target, change nothing" outcome — reached
- * either by an explicit "target"/default conflict choice or by there being no
- * conflict to resolve at all. */
-const KEEP_TARGET_ANSWER = { cleared: 0, kept: 1, taken: 0 } as const;
-
-const applyAnswerDecision = (
-  item: AttendeeMergeDiffAnswerItem,
-  decision: AttendeeMergeDecisionInput,
-  finalAnswers: Map<number, number>,
-): { kept: number; taken: number; cleared: number } => {
-  const qid = item.questionId;
-  const choice = decision.answers[String(qid)];
-
-  if (item.conflict) {
-    if (choice === "source" && item.sourceAnswerId !== null) {
-      return takeSourceAnswer(finalAnswers, qid, item.sourceAnswerId);
-    }
-    if (choice === "clear") {
-      finalAnswers.delete(qid);
-      return { cleared: 1, kept: 0, taken: 0 };
-    }
-    // "target" or default — keep target
-    return KEEP_TARGET_ANSWER;
-  }
-  if (item.sourceAnswerId !== null && item.targetAnswerId === null) {
-    // Source has answer, target doesn't — adopt source answer
-    return takeSourceAnswer(finalAnswers, qid, item.sourceAnswerId);
-  }
-  // Target has an answer (diff items require at least one side non-null and
-  // the conflict/source-only branches are exhausted).
-  return KEEP_TARGET_ANSWER;
-};
-
-/** Apply all answer decisions — returns final answer map and summary counts */
-const applyAnswerDecisions = async (
-  targetId: number,
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-): Promise<{
-  finalAnswers: Map<number, number>;
-  answersKept: number;
-  answersTakenFromSource: number;
-  answersCleared: number;
-}> => {
-  const targetAnswers = await getAttendeeAnswersByQuestion(targetId);
-
-  // Start with target's answers as the base
-  const finalAnswers = new Map<number, number>();
-  for (const [qid, { answerId }] of targetAnswers) {
-    finalAnswers.set(qid, answerId);
-  }
-
-  let answersKept = 0;
-  let answersTakenFromSource = 0;
-  let answersCleared = 0;
-
-  for (const item of diff.answerItems) {
-    const delta = applyAnswerDecision(item, decision, finalAnswers);
-    answersKept += delta.kept;
-    answersTakenFromSource += delta.taken;
-    answersCleared += delta.cleared;
-  }
-
-  return { answersCleared, answersKept, answersTakenFromSource, finalAnswers };
-};
 
 /** One decision-17 reversal: a `writeoff` adjustment moving `account`'s balance
  *  by `delta` (credit-the-account terms). */
