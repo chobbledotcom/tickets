@@ -4,7 +4,6 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  * from the per-feature settings-*.ts modules into a single route table.
  */
 
-import { handleAddressLookupPost } from "#routes/admin/settings-address-lookup.ts";
 import {
   handleCustomDomainPost,
   handleCustomDomainValidatePost,
@@ -19,24 +18,11 @@ import {
   handleFeatureGet,
   handleFeaturePost,
 } from "#routes/admin/settings-features.ts";
+import { settingsFormRoute } from "#routes/admin/settings-form-savers.ts";
 import {
-  handleAttendeeColumnOrderPost,
-  handleBookingFeePost,
-  handleBusinessEmailPost,
-  handleCalendarFeedsPost,
-  handleCustomCssPost,
-  handleDashboardTypePost,
-  handleEmbedHostsPost,
-  handleExternalOrderPost,
-  handleListingColumnOrderPost,
-  handleListingModePost,
   handlePaymentProviderPost,
   handlePaymentProviderRecoveryPost,
   handleResetDatabasePost,
-  handleShowPublicApiPost,
-  handleSiteFooterPost,
-  handleTermsPost,
-  handleThemePost,
 } from "#routes/admin/settings-general.ts";
 import {
   handleHeaderImageDeletePost,
@@ -60,55 +46,12 @@ import {
 import { stripeRoutes } from "#routes/admin/settings-stripe.ts";
 import { sumupRoutes } from "#routes/admin/settings-sumup.ts";
 import { handleSuperuserPost } from "#routes/admin/settings-superuser.ts";
-import { handleTaxPost } from "#routes/admin/settings-tax.ts";
 import {
   handleAppleWalletPost,
   handleGoogleWalletPost,
 } from "#routes/admin/settings-wallets.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
-import {
-  SETTINGS_FORM_DEFINITIONS,
-  type SettingsFormName,
-} from "#shared/settings/forms.ts";
-
-/** The request handler that saves one settings form. The switch is exhaustive:
- *  without a `default`, a new form fails to compile until it returns here. */
-const formHandler = (name: SettingsFormName): RequestRoute => {
-  switch (name) {
-    case "addressLookup":
-      return handleAddressLookupPost;
-    case "attendeeColumnOrder":
-      return handleAttendeeColumnOrderPost;
-    case "bookingFee":
-      return handleBookingFeePost;
-    case "businessEmail":
-      return handleBusinessEmailPost;
-    case "calendarFeeds":
-      return handleCalendarFeedsPost;
-    case "customCss":
-      return handleCustomCssPost;
-    case "dashboardType":
-      return handleDashboardTypePost;
-    case "embedHosts":
-      return handleEmbedHostsPost;
-    case "externalOrder":
-      return handleExternalOrderPost;
-    case "listingColumnOrder":
-      return handleListingColumnOrderPost;
-    case "listingMode":
-      return handleListingModePost;
-    case "showPublicApi":
-      return handleShowPublicApiPost;
-    case "siteFooter":
-      return handleSiteFooterPost;
-    case "tax":
-      return handleTaxPost;
-    case "terms":
-      return handleTermsPost;
-    case "theme":
-      return handleThemePost;
-  }
-};
+import { SETTINGS_FORM_DEFINITIONS } from "#shared/settings/forms.ts";
 
 type SettingsFormAction = (typeof SETTINGS_FORM_DEFINITIONS)[number]["action"];
 type SettingsFormRoute = `POST ${SettingsFormAction}`;
@@ -117,7 +60,7 @@ type SettingsFormRoute = `POST ${SettingsFormAction}`;
 const settingsFormRoutes = Object.fromEntries(
   SETTINGS_FORM_DEFINITIONS.map((definition) => [
     `POST ${definition.action}`,
-    formHandler(definition.name),
+    settingsFormRoute(definition.name),
   ]),
 ) as { [Key in SettingsFormRoute]: RequestRoute };
 

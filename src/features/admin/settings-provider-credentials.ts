@@ -6,6 +6,7 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import {
+  formTask,
   processSecretField,
   SETTINGS_PATH,
   type SecretFieldResult,
@@ -121,8 +122,9 @@ export const defineProviderCredentialsRoute = <T>(
         return settingsFlash(cfg.unchangedMessage);
       }
 
-      const task = await settings.withCurrentTask(
+      const task = await formTask(
         `payment-provider-${cfg.provider}`,
+        form,
         async () => {
           const saveError = await persistProviderCredentials(
             cfg,
@@ -134,7 +136,6 @@ export const defineProviderCredentialsRoute = <T>(
           await logActivity(cfg.logMessage);
           return settingsFlash(cfg.successMessage);
         },
-        form.getOptionalInt("settingsVersion"),
       );
       return task.ok ? task.value : errorPage(task.error, formId);
     }),

@@ -41,6 +41,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     fields: [
       {
         fieldName: "taxMode",
+        invalidKey: "settings.tax_invalid",
         kind: "radios",
         options: [
           { labelKey: "settings.tax_none", value: "none" },
@@ -97,6 +98,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     fields: [
       {
         fieldName: "theme",
+        invalidKey: "error.invalid_theme",
         kind: "radios",
         options: [
           { labelKey: "settings.theme_light", value: "light" },
@@ -129,6 +131,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     fields: [
       {
         fieldName: "dashboardType",
+        invalidKey: "error.invalid_dashboard_type",
         kind: "radios",
         options: [
           { labelKey: "settings.dashboard_type_listings", value: "listings" },
@@ -352,6 +355,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     fields: [
       {
         fieldName: "addressLookupProvider",
+        invalidKey: "address_lookup.settings.provider_invalid",
         kind: "select",
         labelKey: "address_lookup.settings.provider",
         options: () =>
@@ -374,7 +378,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     kind: "fields",
     name: "addressLookup",
     page: "advanced",
-    routeLabel: "Address lookup",
+    routeLabel: "Address lookup settings",
   }),
   definition({
     action: "/admin/settings/listing-mode",
@@ -386,6 +390,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     fields: [
       {
         fieldName: "listingMode",
+        invalidKey: "error.invalid_listing_mode",
         kind: "radios",
         options: [
           { labelKey: "settings.advanced.listing_mode_text", value: "text" },
