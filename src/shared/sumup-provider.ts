@@ -8,7 +8,11 @@
  */
 
 import * as v from "valibot";
-import { getSealedSumupCheckout } from "#db/sumup-checkouts.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import {
+  getSealedSumupCheckout,
+  type SealedSumupCheckout,
+} from "#db/sumup-checkouts.ts";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
 import {
   type RefundAttemptResult,
@@ -68,6 +72,15 @@ const createSumupCheckoutSession = makeCreateCheckoutSession(
   (result) => result.url,
 );
 
+/** The staged checkout that a return names. A return names it by the
+ * reference index. A return from a checkout that the released build made
+ * names it by the raw reference, whose HMAC is the index. */
+const sealedCheckoutForReturn = async (
+  sessionId: string,
+): Promise<SealedSumupCheckout | null> =>
+  (await getSealedSumupCheckout({ referenceIndex: sessionId })) ??
+  getSealedSumupCheckout({ referenceIndex: await hmacHash(sessionId) });
+
 /** SumUp payment provider implementation. */
 export const sumupPaymentProvider: PaymentProvider = {
   checkoutCompletedEventType: "CHECKOUT_STATUS_CHANGED",
@@ -112,7 +125,7 @@ export const sumupPaymentProvider: PaymentProvider = {
      Square fetches the order and its payment from the API). */
   async retrieveSession(sessionId: string): Promise<RetrieveSessionResult> {
     /* jscpd:ignore-end */
-    const sealed = await getSealedSumupCheckout({ referenceIndex: sessionId });
+    const sealed = await sealedCheckoutForReturn(sessionId);
     if (!sealed?.sumupId) return null;
     const read = await sumupApi.readCheckoutById(sealed.sumupId);
     // SumUp being unreachable is temporary: throwing keeps the browser's

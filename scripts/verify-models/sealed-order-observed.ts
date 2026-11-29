@@ -14,6 +14,7 @@ import {
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
+import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
   CHECKOUT_SESSION,
@@ -33,7 +34,12 @@ import {
   withModelClock,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
-import { PRUNE_PAYMENTS_RETENTION_MS } from "#shared/limits.ts";
+import {
+  CHECKOUT_BUNDLE_RETENTION_MS,
+  PRUNE_PAYMENTS_RETENTION_MS,
+  STALE_RESERVATION_MS,
+  WEBHOOK_RETRY_WINDOW_DAYS,
+} from "#shared/limits.ts";
 import { DAY_MS } from "#shared/now.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
@@ -41,6 +47,7 @@ import {
   extractSessionMetadata,
   receiptRecord,
 } from "#shared/session-metadata.ts";
+import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 
 export const retentionFields = {
@@ -53,9 +60,21 @@ export const retentionFields = {
 
 type RetentionFact = TlaFact<typeof retentionFields>;
 
+/** How long a provider's checkout takes payment. Stripe ends a Checkout
+ * Session at most one day after it starts (`STRIPE_MAX_EXPIRY_S` in
+ * src/shared/stripe.ts). Square keeps an unpaid link payable for its native
+ * lifetime. */
+const PAYMENT_WINDOWS = {
+  square: SQUARE_NATIVE_LIFETIME_MS,
+  stripe: DAY_MS,
+} as const;
+
+/** The last time a provider can deliver a payment: its payment window, then
+ * its webhook retries. These are provider windows, not the retention that the
+ * prune uses, so a retention that is too short fails RetentionSafe. */
 const RETRY_DEADLINES = {
-  square: 183 * DAY_MS,
-  stripe: 4 * DAY_MS,
+  square: PAYMENT_WINDOWS.square + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS,
+  stripe: PAYMENT_WINDOWS.stripe + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS,
 } as const;
 type CardProvider = keyof typeof RETRY_DEADLINES;
 
@@ -196,7 +215,7 @@ const replayRefund = (): Promise<ReplayFact[]> =>
       const facts: ReplayFact[] = [];
       for (const pass of [1, 2, 3, 4]) {
         if (pass === 2) {
-          clock.now = createdAt + RETRY_DEADLINES.stripe + 1;
+          clock.now = createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1;
           await runDatabasePruning();
         }
         probe.cancelRefused = pass <= 2;
@@ -225,8 +244,24 @@ const replayRefund = (): Promise<ReplayFact[]> =>
     });
   });
 
+/** Whether a reserved row still claims its session, read by the real
+ * standing query at each sampled age: new, at the stale limit, and past it. */
+const observeReservationClaims = (): Promise<boolean[]> =>
+  withModelClock(async (clock) => {
+    await reserveSession(CHECKOUT_SESSION);
+    const start = clock.now;
+    const claims: boolean[] = [];
+    for (const age of [0, STALE_RESERVATION_MS, STALE_RESERVATION_MS + 1]) {
+      clock.now = start + age;
+      const standing = await sessionStanding(CHECKOUT_SESSION, false);
+      claims.push(standing.kind === "reserved");
+    }
+    return claims;
+  });
+
 type Observations = {
   replays: readonly ReplayFact[];
+  reservationClaims: readonly boolean[];
   retention: readonly RetentionFact[];
 };
 
@@ -239,6 +274,7 @@ const observe = async (): Promise<Observations> => {
   const recovery = await replayRefund();
   return {
     replays: [deletion, ...recovery],
+    reservationClaims: await observeReservationClaims(),
     retention: [...stripe, ...square],
   };
 };

@@ -268,19 +268,27 @@ export const requireRefundClaim = (
   }
 };
 
+/** The answer that a stored outcome replays as. */
+const replayedAnswer = (
+  outcome: StoredPaymentFailure,
+): PaymentFailureResult => ({
+  ...sessionAnswerOf(outcome),
+  success: false,
+});
+
 /**
- * A redelivered session whose stored outcome can carry the completion
- * marker: finish whatever tail is still open and answer with the result.
- * Null means there is nothing to finish — the caller replays the stored
- * outcome exactly as it is. Unmarked outcomes cost no extra reads.
+ * The answer to a redelivered session whose payment row holds a final
+ * outcome. An outcome with the completion marker can still owe refund work:
+ * finish whatever tail is still open and answer with the result. Any other
+ * outcome replays exactly as it is stored, with no extra reads.
  */
-export const resumePlaceholderSession = async (
+export const replayHandledSession = async (
   session: ValidatedPaymentSession,
   listingId: () => number,
   stored: StoredPaymentFailure,
-): Promise<PaymentFailureResult | null> => {
+): Promise<PaymentFailureResult> => {
   const marker = stored.completion;
-  if (marker === undefined) return null;
+  if (marker === undefined) return replayedAnswer(stored);
   const spec = placeholderRefund(marker.code)(
     `Resumed after a crashed delivery of session ${session.id}`,
   );
@@ -303,14 +311,14 @@ export const resumePlaceholderSession = async (
   // No held claim: the tail is done except, possibly, the final words. A
   // crash between the release and the advance leaves the pending outcome on
   // a refund the durable authority knows completed.
-  if (stored.refunded === true) return null;
+  if (stored.refunded === true) return replayedAnswer(stored);
   if (session.subscription !== undefined) {
     requireRefundClaim(session.id, search.rows);
   }
   if (!search.rows.some((row) => row.refundStateName === "completed")) {
-    return null;
+    return replayedAnswer(stored);
   }
   const final = storedPlaceholderOutcome(spec, true);
   await advanceSessionFailure(session.id, stored, final);
-  return { ...sessionAnswerOf(final), success: false };
+  return replayedAnswer(final);
 };

@@ -43,7 +43,6 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-09-28_answers_at_booking",
     () => import("./2026-09-28_answers_at_booking.ts"),
   ),
-  // Historical no-op: the later drop removes the retired table where it exists.
   entry(
     "2026-09-29_checkout_pending_answers",
     () => import("./2026-09-29_checkout_pending_answers.ts"),
@@ -179,10 +178,6 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   entry(
     "2026-11-28_drop_string_hold_until",
     () => import("./2026-11-28_drop_string_hold_until.ts"),
-  ),
-  entry(
-    "2026-11-28_drop_checkout_pending_answers",
-    () => import("./2026-11-28_drop_checkout_pending_answers.ts"),
   ),
   entry(
     "2026-11-28_line_answers_at_booking",
