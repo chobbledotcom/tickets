@@ -42,15 +42,14 @@ export type SharedDates = {
   hasMixedTimings: boolean;
 };
 
-/** Whole-day span of a stored booking row, or null when it has no range. */
-export const bookingDurationDays = (
-  booking: ListingAttendeeRow,
-): number | null => {
-  if (!booking.start_at || !booking.end_at) return null;
+/** Whole-day span of a stored booking row. A row with no range, or a range
+ * shorter than one day, spans one day. */
+export const bookingDurationDays = (booking: ListingAttendeeRow): number => {
+  if (!booking.start_at || !booking.end_at) return 1;
   const ms =
     new Date(booking.end_at).getTime() - new Date(booking.start_at).getTime();
   const days = Math.round(ms / DAY_MS);
-  return days >= 1 ? days : null;
+  return days >= 1 ? days : 1;
 };
 
 /**
@@ -93,7 +92,7 @@ export const resolveSharedDates = (
   const dated = bookings
     .filter((b) => b.start_at && b.end_at)
     .map((b) => ({
-      duration: bookingDurationDays(b) ?? 1,
+      duration: bookingDurationDays(b),
       startDate: b.start_at!.slice(0, 10),
     }));
   if (dated.length === 0) {

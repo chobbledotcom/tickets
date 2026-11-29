@@ -313,4 +313,17 @@ describe("workflow secrets", () => {
       'echo "db_token=$db_token" >> "$GITHUB_OUTPUT"',
     ]);
   });
+
+  // The site name is the client's own name, and this repository is public. A
+  // log line and a step output both reach that public, and no job needs the
+  // name to do its work.
+  test("no workflow or action carries a site name", () => {
+    const found = flatMap(({ path, text }: YamlFile) =>
+      codeLines(text)
+        .filter((line) => /site_name/i.test(line))
+        .map((line) => `${path}: ${line.trim()}`),
+    )([...workflowFiles(), ...actionFiles()]);
+
+    expect(found).toEqual([]);
+  });
 });

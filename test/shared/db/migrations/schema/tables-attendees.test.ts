@@ -4,11 +4,12 @@ import { describe, it as test } from "@std/testing/bdd";
 import { attendeeTables } from "#db/migrations/schema/tables-attendees.ts";
 import { RECOVERY_NODES } from "#payment/sumup-recovery-machine-spec.ts";
 import { schemaTableNamed } from "#test-utils/db/schema-declaration.ts";
+import { jsonHash } from "#test-utils/hash.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
-test("does not declare a separate checkout answer table", () => {
-  expect(attendeeTables.map(([name]) => name)).not.toContain(
-    "checkout_pending_answers",
+test("keeps the complete attendee schema declaration exact", async () => {
+  expect(await jsonHash(sqlText(attendeeTables))).toBe(
+    "483ab4b8b41424e15d8a685a0c2c1a985025d1a94e6c014f3e654a5711551bde",
   );
 });
 

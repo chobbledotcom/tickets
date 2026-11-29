@@ -136,7 +136,7 @@ the Storage API hostname shown on Bunny's Storage **Access** page for
   startup. SumUp closes its own hosted page after 30 minutes, so it reads
   nothing here.
   A shorter window does not change the expiry of an existing Stripe checkout.
-  The site retains sealed Stripe orders for at least four days.
+  The site retains sealed Stripe orders for five days.
   An interrupted refund can continue from the saved payment records.
 - `DEBUG_KEY` - Optional diagnostic key. `GET /health` returns a plain `Up :)`
   by default; a request with a matching `X-Debug-Key` header instead returns

@@ -1,6 +1,7 @@
 /** The free-text answers of two attendees, merged onto the target. They are
  * read before the merge batch deletes the source's rows. */
 
+import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import type { TextAnswer } from "#db/question-types.ts";
 import {
   getAttendeeLineAnswers,
@@ -8,39 +9,42 @@ import {
   type LineAnswer,
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
-import {
-  type AttendeeLineAnswerWrite,
-  lineAnswerWriteKey,
-} from "#db/questions/attendee-answers/save.ts";
+import type { AttendeeLineAnswerWrite } from "#db/questions/attendee-answers/save.ts";
 import { equal, notEqual } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 
-/** The line answers of both attendees, one for each question, booking row and
- * ticket. Two answers for one key join into one comma-separated text, the
- * target's first. A text that both give is not repeated. */
-export const joinedLineAnswers = (
-  target: readonly LineAnswer[],
-  source: readonly LineAnswer[],
-): AttendeeLineAnswerWrite[] =>
-  [...Map.groupBy([...target, ...source], lineAnswerWriteKey).values()].map(
-    (same) => {
-      const { quantity: _quantity, ...first } = same[0]!;
-      return {
-        ...first,
-        text: [...new Set(same.map(({ text }) => text))].join(", "),
-      };
-    },
+/** The key of the booking row that holds a line answer. */
+const rowKeyOf = (answer: LineAnswer): string =>
+  bookingSlotKey(
+    answer.listingId,
+    answer.startAt,
+    answer.parentListingId,
+    answer.bookingPackageGroupId,
   );
 
+/** The line answers of the booking rows that the merge keeps. A copied source
+ * row replaces a target row on the same slot, so its answer replaces the
+ * target's answer. */
+export const keptLineAnswers = (
+  target: readonly LineAnswer[],
+  source: readonly LineAnswer[],
+  copiedRows: ReadonlySet<string>,
+): AttendeeLineAnswerWrite[] =>
+  [
+    ...target.filter((answer) => !copiedRows.has(rowKeyOf(answer))),
+    ...source.filter((answer) => copiedRows.has(rowKeyOf(answer))),
+  ].map(({ quantity: _quantity, ...answer }) => answer);
+
 /** Both attendees' free-text answers as the target keeps them. A booking
- * answer keeps the target's text, and a source-only one is adopted. The line
- * answers join by key (see {@link joinedLineAnswers}). */
+ * answer keeps the target's text, and a source-only one is adopted. A line
+ * answer follows its booking row (see {@link keptLineAnswers}). */
 export const mergedFreeTexts = async (
   targetId: number,
   sourceId: number,
   privateKey: CryptoKey,
+  copiedRows: ReadonlySet<string>,
 ): Promise<{
   lineAnswers: AttendeeLineAnswerWrite[];
   textAnswers: TextAnswer[];
@@ -54,7 +58,7 @@ export const mergedFreeTexts = async (
       getAttendeeLineAnswers(sourceId, ownerKey),
     ]);
   return {
-    lineAnswers: joinedLineAnswers(targetLines, sourceLines),
+    lineAnswers: keptLineAnswers(targetLines, sourceLines, copiedRows),
     textAnswers: textAnswersOf(new Map([...sourceTexts, ...targetTexts])),
   };
 };

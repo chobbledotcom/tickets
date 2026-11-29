@@ -1,0 +1,73 @@
+/**
+ * The free-text answers that a checkout from an earlier release staged beside
+ * its session. That release signed `text_answer_ids` into the price proof and
+ * kept the text here, sealed with `DB_ENCRYPTION_KEY`. A current checkout
+ * keeps its text in the sealed order, so nothing writes this table now.
+ *
+ * A session from that release can still be paid after this release goes
+ * live. Its booking reads the staged text here, and settlement takes the row
+ * back. Drop the table in a later release, once no checkout from before this
+ * release can still be paid.
+ */
+
+import { decrypt } from "#crypto/encryption.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
+import { execute, queryOne } from "#db/client.ts";
+import { tables } from "#db/select/tables.ts";
+import { sql } from "#db/sql.ts";
+import { deleteFrom } from "#db/write.ts";
+import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
+import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { stringRecordJson } from "#shared/validation/stored-json.ts";
+import type { PaymentProviderType } from "#types";
+
+type StagedSession = Pick<ValidatedPaymentSession, "id" | "provider">;
+
+/** The staged row's key for each provider. The earlier release keyed the row
+ * by the HMAC of the session id. Stripe and Square keep that id. A SumUp
+ * session id is now that HMAC itself. */
+const STAGED_INDEX: Record<
+  PaymentProviderType,
+  (sessionId: string) => Promise<string>
+> = {
+  square: hmacHash,
+  stripe: hmacHash,
+  sumup: (sessionId) => Promise.resolve(sessionId),
+};
+
+const stagedIndex = (session: StagedSession): Promise<string> =>
+  STAGED_INDEX[session.provider](session.id);
+
+/** The text that a session from the earlier release staged, in the shape of
+ * a current sealed order. Null when settlement already took the row back:
+ * a replay of a settled session reads its result, not this text. */
+export const readStagedCheckoutAnswersOrNull = async (
+  session: StagedSession,
+): Promise<CheckoutTextAnswers | null> => {
+  const row = await queryOne<{ sealed: EnvKeyEncrypted }>(
+    sql`SELECT sealed FROM checkout_pending_answers WHERE session_index = ${await stagedIndex(session)}`,
+  );
+  if (row === null) return null;
+  const staged = stringRecordJson.read(
+    await decrypt(row.sealed),
+    "checkout answers",
+  );
+  return {
+    booking: Object.entries(staged).map(([questionId, text]) => ({
+      questionId: Number(questionId),
+      text,
+    })),
+  };
+};
+
+/** Take back the text that a settled session staged, if it staged any. */
+export const dropStagedCheckoutAnswers = async (
+  session: StagedSession,
+): Promise<void> => {
+  await execute(
+    deleteFrom(tables.checkout_pending_answers).where({
+      sessionIndex: await stagedIndex(session),
+    }),
+  );
+};

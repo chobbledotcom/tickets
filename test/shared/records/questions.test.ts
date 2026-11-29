@@ -72,12 +72,6 @@ describe("the question rule", () => {
       stored: null,
     },
     {
-      input: { ...LISTING, displayType: "radio" as const },
-      kept: { ...LISTING, answerLevel: "booking", displayType: "radio" },
-      name: "keeps a new choice question at one per booking whatever the input says",
-      stored: null,
-    },
-    {
       input: { displayType: "free_text" as const, text: "Q" },
       kept: LISTING,
       name: "keeps the stored level on an edit that names none",
@@ -96,6 +90,16 @@ describe("the question rule", () => {
       expect(questionRule(input, from)).toEqual({ ok: true, value: kept });
     });
   }
+
+  test("refuses a new choice question that asks once for each listing", () => {
+    expect(
+      questionRule({ ...LISTING, displayType: "radio" as const }, null),
+    ).toEqual({
+      error:
+        "Only a free-text question can ask once for each listing or ticket. Choose free text, or ask one per booking.",
+      ok: false,
+    });
+  });
 
   test("refuses an edit that changes the answer level", () => {
     expect(questionRule(LISTING, stored("free_text"))).toEqual({

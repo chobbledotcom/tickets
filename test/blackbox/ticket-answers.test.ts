@@ -53,33 +53,33 @@ const absent = (shop: TicketShop): SeededListing => ({
   id: NO_SUCH_ID,
 });
 
+/** The refusal of an answer whose words the page cannot build. */
+const NOT_OFFERED =
+  "One answer is for something that you did not book. Reload the page and try again.";
+
 /** Crafted answer fields that name something the order does not book: the
- * field, and the words for it in the refusal. A field that names a question,
- * listing or package that the page does not know keeps its own name. */
-const CRAFTED: [
-  string,
-  (shop: TicketShop) => string,
-  (shop: TicketShop) => string,
-][] = [
+ * field, and the refusal. A field that names a question, listing or package
+ * that the page does not know gets a refusal without its name. */
+const CRAFTED: [string, (shop: TicketShop) => string, string][] = [
   [
     "a question that the page does not ask",
     (shop) => fieldFor(NO_SUCH_ID, shop.discoA),
-    (shop) => fieldFor(NO_SUCH_ID, shop.discoA),
+    NOT_OFFERED,
   ],
   [
     "a listing that the page does not offer",
     (shop) => fieldFor(shop.question, absent(shop)),
-    (shop) => fieldFor(shop.question, absent(shop)),
+    NOT_OFFERED,
   ],
   [
     "a package that the page does not offer",
     (shop) => fieldFor(shop.question, shop.discoA, { packageId: NO_SUCH_ID }),
-    (shop) => fieldFor(shop.question, shop.discoA, { packageId: NO_SUCH_ID }),
+    NOT_OFFERED,
   ],
   [
     "a line under a parent that the order does not book",
     (shop) => fieldFor(shop.question, shop.discoA, { parent: shop.discoB }),
-    () => "Pupil name (Disco A with Disco B, ticket 1)",
+    "You did not book this, so clear its answer: Pupil name (Disco A with Disco B, ticket 1)",
   ],
 ];
 
@@ -176,7 +176,7 @@ describeWithEnv(
       );
     });
 
-    for (const [name, field, words] of CRAFTED) {
+    for (const [name, field, message] of CRAFTED) {
       test(`an answer for ${name} is refused, and books nothing`, async () => {
         const shop = await ticketShop();
 
@@ -185,9 +185,8 @@ describeWithEnv(
           [field(shop)]: "Zed",
         });
 
-        expect(textOf(page)).toContain(
-          `You did not book this, so clear its answer: ${words(shop)}`,
-        );
+        expect(textOf(page)).toContain(message);
+        expect(textOf(page)).not.toContain(`: ${field(shop)}`);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
       });
     }

@@ -7,7 +7,10 @@
  */
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { attendeeByToken } from "#db/attendees/create-batch.ts";
+import {
+  type AttendeeCreationWork,
+  attendeeByToken,
+} from "#db/attendees/create-batch.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type {
@@ -20,8 +23,12 @@ import {
   ownerAnswerText,
 } from "#db/questions/attendee-answers/owner-text.ts";
 import {
+  type AttendeeAnswerSet,
+  bindPreparedSaveToAttendee,
   bookedAnswerSaveStatements,
   type PreparedAnswerSave,
+  prepareAttendeeAnswerSave,
+  saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
 import { lineSlotOfRow } from "#db/questions/line-answers.ts";
 import { tableNode } from "#db/select/query.ts";
@@ -88,7 +95,8 @@ const recordAnswersStatement = (
         line.parent_listing_id, line.package_group_id, line.start_at
       FROM attendee_answers AS given
       INNER JOIN listing_attendees AS line ON line.id = given.booking_row_id
-      WHERE given.attendee_id = ${attendee}
+      INNER JOIN booked ON booked.attendee_id = given.attendee_id
+        AND booked.listing_id = line.listing_id
       UNION ALL
       SELECT line.attendee_id, asked_units.question_id, NULL, NULL,
         line.id, asked_units.unit_index, line.listing_id,
@@ -134,12 +142,26 @@ export const bookedAnswersTail =
     recordAnswersStatement(attendeeByToken(tokenIndex), listingIds),
   ];
 
-/** The answers-at-booking record for one known attendee, to ride a standalone
- * answer save on a caller's own create transaction. */
-export const recordAttendeeAnswersSql = (
-  attendeeId: number,
+/** The answer write for one attendee that an admin creates. It rides the
+ * create transaction: the answer save, then the answers-at-booking record. A
+ * failing answers write rolls the booking back. The save is prepared before
+ * the transaction opens. With no answers the save is skipped, but the record
+ * still keeps the questions the booking was asked. */
+export const answersCreationWork = async (
+  answers: AttendeeAnswerSet | null,
   listingIds: number[],
-): SqlStatement => recordAnswersStatement(attendeeId, listingIds, true);
+): Promise<AttendeeCreationWork> => {
+  const prepared = await prepareAttendeeAnswerSave(
+    new Map(answers === null ? [] : [[0, answers]]),
+  );
+  return async (tx, attendeeId) => {
+    await saveAttendeeAnswersTx(
+      tx,
+      bindPreparedSaveToAttendee(prepared, attendeeId),
+      [recordAnswersStatement(attendeeId, listingIds, true)],
+    );
+  };
+};
 
 /** Move the original answers onto the new rows of a merged booking. */
 export const moveLineAnswerHistory = (
@@ -212,7 +234,9 @@ const CHANGED = sql`(question.id IS NOT NULL AND (
     booked.answer_id IS NOT given.answer_id
     OR booked.free_text_index IS NOT givenString.text_index))`;
 
-/** The attendees with at least one answer changed since booking. */
+/** The attendees with at least one booking or listing answer changed since
+ * booking. A listing answer counts on a booked row only: a removed row keeps
+ * its original answer, which is no change. */
 export const attendeesWithChangedAnswers = async (
   attendeeIds: number[],
 ): Promise<Set<number>> =>
@@ -220,11 +244,25 @@ export const attendeesWithChangedAnswers = async (
     (attendeeIds.length === 0
       ? []
       : await queryAll<{ attendee_id: number }>(
-          comparedAnswers(
+          sql`${comparedAnswers(
             attendeeIds,
             sql`DISTINCT pair.attendee_id`,
             sql`WHERE ${CHANGED}`,
-          ),
+          )}
+          UNION SELECT booked.attendee_id
+          FROM answers_at_booking AS booked
+          INNER JOIN listing_attendees AS line
+            ON line.id = booked.booking_row_id
+            AND line.attendee_id = booked.attendee_id
+          INNER JOIN questions AS question ON question.id = booked.question_id
+          LEFT JOIN attendee_answers AS given
+            ON given.attendee_id = booked.attendee_id
+            AND given.booking_row_id = booked.booking_row_id
+            AND given.question_id = booked.question_id
+            AND given.unit_index = booked.unit_index
+          LEFT JOIN strings AS givenString ON givenString.id = given.string_id
+          WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+            AND booked.free_text_index IS NOT givenString.text_index`,
         )
     ).map((row) => row.attendee_id),
   );
@@ -245,6 +283,29 @@ const orNull = <Stored extends string, T>(
   value: Stored | null,
   read: (value: Stored) => Promise<T>,
 ): Promise<T | null> => (value === null ? Promise.resolve(null) : read(value));
+
+type ComparedTextRow = Pick<
+  ComparedRow,
+  | "booked_free_text"
+  | "booked_question_text"
+  | "changed"
+  | "free_text"
+  | "question_id"
+  | "question_text"
+>;
+
+/** The free texts, question words and change flag of a booking or line row. */
+const comparedTexts = async (
+  row: ComparedTextRow,
+  readFreeText: ReturnType<typeof ownerAnswerText>,
+) => ({
+  answer: await orNull(row.free_text, readFreeText),
+  answerAtBooking: await orNull(row.booked_free_text, readFreeText),
+  askedAs: row.booked_question_text,
+  changed: row.changed === 1,
+  question: row.question_text,
+  questionId: row.question_id,
+});
 
 /** The texts of a compared row, each read straight from its column, so the
  * client decodes each one through the codec of that column. */
@@ -282,19 +343,15 @@ export async function getBookedAnswers(
       ),
     ),
   );
-  return mapParallel(
-    async (row: ComparedRow): Promise<BookedAnswer> => ({
-      answer: row.answer_text ?? (await orNull(row.free_text, readFreeText)),
-      answerAtBooking:
-        row.booked_answer_text ??
-        (await orNull(row.booked_free_text, readFreeText)),
-      askedAs: row.booked_question_text,
-      changed: row.changed === 1,
+  return mapParallel(async (row: ComparedRow): Promise<BookedAnswer> => {
+    const texts = await comparedTexts(row, readFreeText);
+    return {
+      ...texts,
+      answer: row.answer_text ?? texts.answer,
+      answerAtBooking: row.booked_answer_text ?? texts.answerAtBooking,
       changesPrice: row.changes_price === 1,
-      question: row.question_text,
-      questionId: row.question_id,
-    }),
-  )(rows);
+    };
+  })(rows);
 }
 
 /** The current and original free-text answer for a line and unit. The
@@ -307,15 +364,7 @@ export type BookedLineAnswer = BookedAnswer &
     startAt: string | null;
   };
 
-type ComparedLineRow = Pick<
-  ComparedRow,
-  | "booked_free_text"
-  | "booked_question_text"
-  | "changed"
-  | "free_text"
-  | "question_id"
-  | "question_text"
-> & {
+type ComparedLineRow = ComparedTextRow & {
   answer_level: QuestionAnswerLevel;
   line_removed: number;
   listing_id: number;
@@ -370,28 +419,15 @@ export const getBookedLineAnswers = async (
   const rows = await queryAll<ComparedLineRow>(comparedLineAnswers(attendeeId));
   const readFreeText = ownerAnswerText(privateKey);
   return mapParallel(
-    async (row: ComparedLineRow): Promise<BookedLineAnswer> => {
-      const answer = await orNull(row.free_text, readFreeText);
-      const changed = row.changed === 1;
-      return {
-        ...lineSlotOfRow(row),
-        answer,
-        answerAtBooking: changed
-          ? await orNull(row.booked_free_text, readFreeText)
-          : row.booked_free_text === null
-            ? null
-            : answer,
-        answerLevel: row.answer_level,
-        askedAs: row.booked_question_text,
-        changed,
-        changesPrice: false,
-        lineRemoved: row.line_removed === 1,
-        quantity: row.quantity,
-        question: row.question_text,
-        questionId: row.question_id,
-        startAt: row.start_at,
-        unit: row.unit_index,
-      };
-    },
+    async (row: ComparedLineRow): Promise<BookedLineAnswer> => ({
+      ...lineSlotOfRow(row),
+      ...(await comparedTexts(row, readFreeText)),
+      answerLevel: row.answer_level,
+      changesPrice: false,
+      lineRemoved: row.line_removed === 1,
+      quantity: row.quantity,
+      startAt: row.start_at,
+      unit: row.unit_index,
+    }),
   )(rows);
 };

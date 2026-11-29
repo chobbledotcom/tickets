@@ -72,10 +72,9 @@ const FORMAT_CASES = [
     reason: "subscription_live",
   },
   {
-    expected:
-      "A listing that you removed has answers. Remove it on the attendee's Edit tab, where you can choose to delete its answers.",
+    expected: "fallback",
     listingName: "My Listing",
-    name: "sends a removed line that holds answers to the Edit tab, whatever the surface says",
+    name: "uses the fallback for a removed line that holds answers",
     reason: "answers_held",
   },
 ] as const;

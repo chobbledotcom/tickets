@@ -16,6 +16,8 @@ export interface AttendeeFormTemplateData extends SelectedQuestionAnswers {
   formError: string | null;
   hasDailyListings: boolean;
   hasMixedTimings: boolean;
+  /** True when a booking row of the attendee holds a listing answer. */
+  holdsLineAnswers: boolean;
   lineAnswerFields: EditLineAnswerField[];
   lineWarnings: Map<number, string[]>;
   logistics?: AttendeeLogisticsData | undefined;
