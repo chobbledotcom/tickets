@@ -4,6 +4,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
 import {
   attendeeIds,
@@ -11,12 +12,14 @@ import {
   type Discos,
   fieldFor,
   openDiscos,
+  pupilNames,
   textOf,
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { createApp } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 
 /** The words of the warning about hidden answers. */
 const hidden = (count: number) =>
@@ -27,13 +30,35 @@ const HIDDEN = "no longer booked. Raise the quantity";
 
 type Shop = Discos & { readonly question: number };
 
+/** The booking of a shop's only parent on disco A. */
+const withBooking = async (shop: Shop): Promise<Shop & { id: number }> => {
+  const [id] = await attendeeIds(shop.api, shop.discoA);
+  return { ...shop, id: requireValue(id, "Disco A has no booking") };
+};
+
 /** A parent books three places on disco A, and types a name for each. */
 const bookedThree = async (): Promise<Shop & { id: number }> => {
   const shop = await withPupilName(await openDiscos(), undefined, "quantity");
   await book(shop, [3, 0], ticketNames(shop, ["Ava", "Amy", "Abe"]));
-  const [id] = await attendeeIds(shop.api, shop.discoA);
-  return { ...shop, id: requireValue(id, "Disco A has no booking") };
+  return withBooking(shop);
 };
+
+const QUESTION_BOOKINGS = v.object({
+  bookings: v.array(
+    v.object({ free_text: v.string(), line: v.object({ ticket: v.number() }) }),
+  ),
+});
+
+/** Each answer that the admin API lists for the shop's question, as its
+ * ticket and its text. */
+const apiAnswers = async (shop: Shop) =>
+  v
+    .parse(
+      QUESTION_BOOKINGS,
+      (await shop.api.get(`/api/admin/questions/${shop.question}/bookings`))
+        .body,
+    )
+    .bookings.map(({ free_text, line }) => [line.ticket, free_text]);
 
 /** The owner sets the quantity of the booking's only line. */
 const setQuantity = (shop: Shop & { id: number }, quantity: number) =>
@@ -108,6 +133,47 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
       "Answers for each listing Pupil name (Disco A, ticket 1) Ava",
     );
     expect(page.split("Answers for each listing")[1]).not.toContain("Amy");
+  });
+
+  test("the admin API lists only the answers of booked tickets", async () => {
+    const shop = await bookedThree();
+
+    await setQuantity(shop, 2);
+
+    expect(await apiAnswers(shop)).toEqual([
+      [0, "Ava"],
+      [1, "Amy"],
+    ]);
+  });
+
+  test("a listing answer on a line with no quantity is an answer for a ticket that is no longer booked", async () => {
+    const shop = await withPupilName(await openDiscos());
+    await book(shop, [1, 0], pupilNames(shop, "Ava", null));
+    const booked = await withBooking(shop);
+
+    await shop.owner.submit(
+      `/admin/attendees/${booked.id}/edit`,
+      { noqty0: "1", qty0: "0" },
+      `/admin/attendees/${booked.id}`,
+    );
+
+    expect(await tabText(booked)).toContain(
+      `Warning ${hidden(1)} Pupil name (Disco A) Ava Delete these answers`,
+    );
+    expect(await apiAnswers(shop)).toEqual([]);
+  });
+
+  test("a read-only site shows the warning without the delete link", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 2);
+
+    using _env = withEnv({ READ_ONLY_FROM: "2000-01-01" });
+    const page = await shop.owner.get(`/admin/attendees/${shop.id}`);
+
+    expect(textOf(page.html)).toContain(
+      `Warning ${hidden(1)} Pupil name (Disco A, ticket 3) Abe`,
+    );
+    expect(page.html).not.toContain(deletePath(shop.id));
   });
 
   test("a booking whose answers are all booked shows no warning", async () => {
