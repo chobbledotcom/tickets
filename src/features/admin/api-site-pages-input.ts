@@ -18,7 +18,7 @@ import {
   CreateSitePageBodySchema,
   FixedPageBodySchema,
   UpdateSitePageBodySchema,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api-site-pages.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { parseApiBody, writeEntityName } from "#shared/rest/crud-parsers.ts";

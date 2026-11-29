@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { UpdateSitePageBodySchema } from "#shared/admin-api-resources.ts";
+import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { objectEntries } from "#shared/rest/api-body-fields.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
