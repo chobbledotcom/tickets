@@ -15,7 +15,6 @@ import {
   ADDRESS_LOOKUP_LOCKOUT_MS,
   ATTACHMENT_URL_MAX_AGE_S,
   assertCheckoutWindowSafe,
-  assertPaymentsRetentionSafe,
   CHECKOUT_BUNDLE_RETENTION_MS,
   CHECKOUT_WINDOW_MINUTES,
   FORM_STASH_MAX_BYTES,
@@ -38,9 +37,11 @@ import {
   PRUNE_INTERVAL_MS,
   PRUNE_LOGINS_RETENTION_DAYS,
   PRUNE_PAYMENTS_RETENTION_DAYS,
+  PRUNE_PAYMENTS_RETENTION_MS,
   PRUNE_SESSIONS_RETENTION_DAYS,
   PRUNE_SUMUP_RETENTION_HOURS,
   PRUNE_UNUSED_STRINGS_RETENTION_DAYS,
+  paymentsRetentionDays,
   positiveIntOrDefault,
   readLimit,
   SCANNER_CSRF_MAX_AGE_S,
@@ -53,8 +54,54 @@ import {
 import "#shared/square/limits.ts";
 import { withEnv } from "#test-utils/env.ts";
 
-/** One day in milliseconds. */
-const DAY_MS = 24 * 60 * 60 * 1000;
+/* jscpd:ignore-start -- static data, not code */
+/** Every exported tunable limit, by its environment key. */
+const TUNABLE_LIMIT_KEYS = [
+  "ACTIVITY_LOG_BACKFILL_BATCH",
+  "ADDRESS_CACHE_DAYS",
+  "ADDRESS_LOOKUP_LOCKOUT_MS",
+  "APIKEY_LOCKOUT_MS",
+  "ATTACHMENT_URL_MAX_AGE_S",
+  "BOOKING_LOCKOUT_MS",
+  "FORM_STASH_MAX_BYTES",
+  "FORM_STASH_MAX_ENTRIES",
+  "FORM_STASH_TTL_MS",
+  "LOGIN_LOCKOUT_MS",
+  "MAINTENANCE_PRUNE_BATCH",
+  "MAX_ADDRESS_LOOKUPS",
+  "MAX_APIKEY_ATTEMPTS",
+  "MAX_ATTACHMENT_SIZE",
+  "MAX_BACKUPS",
+  "MAX_BOOKING_ATTEMPTS",
+  "MAX_EMAIL_TEMPLATES",
+  "MAX_FORM_LINES",
+  "MAX_IMAGE_SIZE",
+  "MAX_LOGIN_ATTEMPTS",
+  "MAX_TEXTAREA_LENGTH",
+  "MAX_TOKEN_404S",
+  "PRUNE_CONTACTS_RETENTION_DAYS",
+  "PRUNE_INTERVAL_HOURS",
+  "PRUNE_LOGINS_RETENTION_DAYS",
+  "PRUNE_PAYMENTS_RETENTION_DAYS",
+  "PRUNE_SCAN_OPERATIONS_RETENTION_DAYS",
+  "PRUNE_SESSIONS_RETENTION_DAYS",
+  "PRUNE_SUMUP_RETENTION_HOURS",
+  "PRUNE_TOKENS_RETENTION_DAYS",
+  "PRUNE_UNUSED_STRINGS_RETENTION_DAYS",
+  "CHECKOUT_WINDOW_MINUTES",
+  "SCANNER_CSRF_MAX_AGE_S",
+  "SESSION_MAX_AGE_S",
+  "STALE_RESERVATION_MS",
+  "SUMUP_FIRST_CHECK_HOURS",
+  "SUMUP_RECHECK_HOURS",
+  "SUMUP_RECOVERY_BATCH",
+  "SUMUP_RECOVERY_INTERVAL_MINUTES",
+  "SUMUP_UNANSWERED_AFTER_HOURS",
+  "SUPPORT_FORM_NAG_DAYS",
+  "TOKEN_LOCKOUT_MS",
+  "TOKEN_WINDOW_MS",
+];
+/* jscpd:ignore-end */
 
 describe("limits", () => {
   describe("positiveIntOrDefault", () => {
@@ -108,36 +155,45 @@ describe("limits", () => {
     });
   });
 
-  describe("assertPaymentsRetentionSafe", () => {
+  describe("paymentsRetentionDays", () => {
     test("uses the providers' three-day webhook retry window", () => {
       expect(WEBHOOK_RETRY_WINDOW_DAYS).toBe(3);
     });
 
-    test("keeps a payment row at least as long as a sealed order, which is kept a day past the retries", () => {
-      const orderDays = CHECKOUT_BUNDLE_RETENTION_MS / DAY_MS;
-      expect(orderDays).toBe(WEBHOOK_RETRY_WINDOW_DAYS + 2);
-      expect(assertPaymentsRetentionSafe(orderDays)).toBe(orderDays);
-      expect(assertPaymentsRetentionSafe(90)).toBe(90);
+    test("keeps a sealed order a day past the checkout and the retries", () => {
+      expect(CHECKOUT_BUNDLE_RETENTION_MS).toBe(5 * 24 * 60 * 60 * 1000);
     });
 
-    test("throws when retention is below the sealed order retention", () => {
-      // A payment can arrive as late as the end of the longest checkout window
-      // (24 hours), and its provider then retries for 3 days. A payment row
-      // pruned before its sealed order could let a retry book the session
-      // again.
-      expect(() => assertPaymentsRetentionSafe(4)).toThrow(
-        "PRUNE_PAYMENTS_RETENTION_DAYS=4 is below the 5-day minimum: " +
-          "a 24-hour checkout, the provider's webhook retries, and one day of " +
-          "margin. A shorter retention can prune a payment row while a retry is " +
-          "due, which would risk a duplicate refund. Set it to at least 5 (the default is 90).",
+    test("returns a value at or above the sealed order retention", () => {
+      expect(paymentsRetentionDays(5)).toBe(5);
+      expect(paymentsRetentionDays(90)).toBe(90);
+    });
+
+    test("runs three or four days, which earlier releases accepted, as the sealed order retention", () => {
+      // A payment row pruned before its sealed order lets a late retry book
+      // the session again. A site that set three must still start.
+      expect(paymentsRetentionDays(3)).toBe(5);
+      expect(paymentsRetentionDays(4)).toBe(5);
+    });
+
+    test("throws when retention is below the webhook-retry window", () => {
+      // A retention shorter than the provider retry window could prune a
+      // payment's idempotency row while a retry can still arrive, re-processing
+      // the paid session and risking a duplicate refund — so it must fail loudly.
+      expect(() =>
+        paymentsRetentionDays(WEBHOOK_RETRY_WINDOW_DAYS - 1),
+      ).toThrow(
+        "PRUNE_PAYMENTS_RETENTION_DAYS=2 is below the 3-day provider " +
+          "webhook-retry window. A shorter retention can prune a payment's " +
+          "idempotency row while the provider is still retrying its webhook, " +
+          "which would re-process the session and risk a duplicate refund. " +
+          "Set it to at least 3 (the default is 90).",
       );
     });
 
-    test("the live retention constant satisfies its own floor", () => {
-      // PRUNE_PAYMENTS_RETENTION_DAYS is validated at import; pin the invariant
-      // so a future default change can't silently drop below the floor.
-      expect(PRUNE_PAYMENTS_RETENTION_DAYS).toBeGreaterThanOrEqual(
-        WEBHOOK_RETRY_WINDOW_DAYS,
+    test("the live retention constant outlives a sealed order", () => {
+      expect(PRUNE_PAYMENTS_RETENTION_MS).toBeGreaterThanOrEqual(
+        CHECKOUT_BUNDLE_RETENTION_MS,
       );
     });
   });
@@ -203,53 +259,8 @@ describe("limits", () => {
      * new constant is added to limits.ts without an entry, this test fails.
      */
     test("entries match the set of exported tunable constants", () => {
-      const exportedKeys = [
-        "ACTIVITY_LOG_BACKFILL_BATCH",
-        "ADDRESS_CACHE_DAYS",
-        "ADDRESS_LOOKUP_LOCKOUT_MS",
-        "APIKEY_LOCKOUT_MS",
-        "ATTACHMENT_URL_MAX_AGE_S",
-        "BOOKING_LOCKOUT_MS",
-        "FORM_STASH_MAX_BYTES",
-        "FORM_STASH_MAX_ENTRIES",
-        "FORM_STASH_TTL_MS",
-        "LOGIN_LOCKOUT_MS",
-        "MAINTENANCE_PRUNE_BATCH",
-        "MAX_ADDRESS_LOOKUPS",
-        "MAX_APIKEY_ATTEMPTS",
-        "MAX_ATTACHMENT_SIZE",
-        "MAX_BACKUPS",
-        "MAX_BOOKING_ATTEMPTS",
-        "MAX_EMAIL_TEMPLATES",
-        "MAX_FORM_LINES",
-        "MAX_IMAGE_SIZE",
-        "MAX_LOGIN_ATTEMPTS",
-        "MAX_TEXTAREA_LENGTH",
-        "MAX_TOKEN_404S",
-        "PRUNE_CONTACTS_RETENTION_DAYS",
-        "PRUNE_INTERVAL_HOURS",
-        "PRUNE_LOGINS_RETENTION_DAYS",
-        "PRUNE_PAYMENTS_RETENTION_DAYS",
-        "PRUNE_SCAN_OPERATIONS_RETENTION_DAYS",
-        "PRUNE_SESSIONS_RETENTION_DAYS",
-        "PRUNE_SUMUP_RETENTION_HOURS",
-        "PRUNE_TOKENS_RETENTION_DAYS",
-        "PRUNE_UNUSED_STRINGS_RETENTION_DAYS",
-        "CHECKOUT_WINDOW_MINUTES",
-        "SCANNER_CSRF_MAX_AGE_S",
-        "SESSION_MAX_AGE_S",
-        "STALE_RESERVATION_MS",
-        "SUMUP_FIRST_CHECK_HOURS",
-        "SUMUP_RECHECK_HOURS",
-        "SUMUP_RECOVERY_BATCH",
-        "SUMUP_RECOVERY_INTERVAL_MINUTES",
-        "SUMUP_UNANSWERED_AFTER_HOURS",
-        "SUPPORT_FORM_NAG_DAYS",
-        "TOKEN_LOCKOUT_MS",
-        "TOKEN_WINDOW_MS",
-      ].sort();
       const entryKeys = LIMIT_ENTRIES.map((e) => e.envKey).sort();
-      expect(entryKeys).toEqual(exportedKeys);
+      expect(entryKeys).toEqual([...TUNABLE_LIMIT_KEYS].sort());
     });
 
     test("each entry's current value matches its exported constant", () => {

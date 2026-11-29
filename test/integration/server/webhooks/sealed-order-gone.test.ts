@@ -39,14 +39,22 @@ import { wrapDbClient } from "#test-utils/record-queries.ts";
 
 type LostReason = "order_missing" | "order_unreadable";
 
+/** What the site knows of a refund of the lost order's payment. */
+type RefundWords = "refund_asked" | "refund_none" | "refund_returned";
+
 /** What the admin reads about a lost 20.00 order: the note on the listing,
  * the activity line, and the start of the error log entry. */
-const reportOf = (checkout: FakeCheckout, why: LostReason) => {
+const reportOf = (
+  checkout: FakeCheckout,
+  why: LostReason,
+  refund: RefundWords = "refund_none",
+) => {
   const facts = {
     amount: "£20",
     provider: "Stripe",
     reason: t(`payment.lost_order.${why}`),
     reference: checkout.paymentIntent,
+    refund: t(`payment.lost_order.${refund}`),
   };
   return {
     activity: t("payment.lost_order.activity", facts),
@@ -161,6 +169,44 @@ describeWithEnv(
         status: 503,
       });
     });
+
+    /** A payment refused because its listing closed, whose refund Stripe
+     * finished or still holds: whether Stripe holds the refund, the answer
+     * to the first delivery, and what the report says of the refund. */
+    const REFUSED_PAYMENTS: [string, boolean, number, RefundWords][] = [
+      ["has not finished", true, 503, "refund_asked"],
+      ["finished", false, 200, "refund_returned"],
+    ];
+
+    for (const [name, held, firstStatus, refund] of REFUSED_PAYMENTS) {
+      test(`a refused payment whose refund Stripe ${name} is reported with that refund, not as never refunded`, async () => {
+        const opened = await open();
+        if (held) opened.fake.holdRefunds();
+        const checkout = await checkOut(opened);
+        const closed = await opened.api.put(
+          `/api/admin/listings/${opened.listing.id}`,
+          { active: false },
+        );
+        expect(closed.status).toBe(200);
+        expect((await deliverPayment(opened, checkout)).status).toBe(
+          firstStatus,
+        );
+        await loseOrders();
+        await runWrite(sql`DELETE FROM processed_payments`);
+
+        expect((await deliverPayment(opened, checkout)).status).toBe(503);
+
+        expect(
+          await shown(opened, reportOf(checkout, "order_missing", refund)),
+        ).toEqual({ activity: 1, error: 1, note: 1 });
+        expect(
+          await shown(opened, reportOf(checkout, "order_missing")),
+        ).toEqual({ ...NOT_REPORTED, error: 1 });
+        expect(opened.fake.refunds).toEqual([
+          { amount: 2000, paymentIntent: checkout.paymentIntent },
+        ]);
+      });
+    }
 
     test("a delivery that finds another delivery's reservation on a gone order is told to wait, with no note", async () => {
       const { checkout, opened } = await checkedOut();

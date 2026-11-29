@@ -80,7 +80,8 @@ const RECEIPT_BOOKING = fact("receipt", "none", "unrecorded", "booked", {
 });
 
 /** A reserved or final row decides the answer, whatever the bundle and the
- * ledger hold. The facts run ledger by ledger, then bundle by bundle. */
+ * ledger hold. The facts run ledger by ledger, then bundle by bundle. No
+ * receipt sits beside a reserved row, so that pair has no fact. */
 const ROW_ANSWERS = [
   ["reserved", "held"],
   ["finalized", "booked"],
@@ -88,10 +89,14 @@ const ROW_ANSWERS = [
 ] as const;
 
 const ROW_DECIDES = ROW_ANSWERS.flatMap(([row, answer]) =>
-  ["unrecorded", "recorded"].flatMap((ledger) => [
-    fact("order", row, ledger, answer),
-    fact("receipt", row, ledger, row === "reserved" ? "settled" : answer),
-  ]),
+  ["unrecorded", "recorded"].flatMap((ledger) =>
+    row === "reserved"
+      ? [fact("order", row, ledger, answer)]
+      : [
+          fact("order", row, ledger, answer),
+          fact("receipt", row, ledger, answer),
+        ],
+  ),
 );
 
 /** Every delivery that reads an order or a receipt. With no row, a ledger
@@ -135,6 +140,12 @@ describe("sealed order checker data", () => {
       true,
       false,
     ]);
+  });
+
+  test("a real callback with the whole order answers each row that claims its session", async () => {
+    expect((await observeSealedOrder()).rowReplays).toEqual(
+      Object.fromEntries(ROW_ANSWERS),
+    );
   });
 
   test("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {

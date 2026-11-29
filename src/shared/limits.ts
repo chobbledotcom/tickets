@@ -48,7 +48,7 @@ const REGISTRY: LimitEntry[] = [];
 
 /** Register a computed limit whose value is derived from another limit (e.g.
  * `SCANNER_CSRF_MAX_AGE_S` defaults to `SESSION_MAX_AGE_S`, or
- * `PRUNE_PAYMENTS_RETENTION_DAYS` goes through `assertPaymentsRetentionSafe`).
+ * `PRUNE_PAYMENTS_RETENTION_DAYS` goes through `paymentsRetentionDays`).
  * Records its metadata for the debug table and returns the value. */
 const computedLimit = (
   current: number,
@@ -321,29 +321,29 @@ export const WEBHOOK_RETRY_WINDOW_DAYS = 3;
 
 /** Days to keep a sealed card order: the 24-hour Stripe checkout, the
  * retries, and one more day, so a retry at the edge does not race the prune. */
-const CHECKOUT_BUNDLE_RETENTION_DAYS = WEBHOOK_RETRY_WINDOW_DAYS + 2;
+const CHECKOUT_BUNDLE_RETENTION_DAYS = 1 + WEBHOOK_RETRY_WINDOW_DAYS + 1;
 export const CHECKOUT_BUNDLE_RETENTION_MS =
   CHECKOUT_BUNDLE_RETENTION_DAYS * DAY_MS;
 
-/** Reject a payments retention shorter than the sealed order retention. A
- * payment row must outlive every order that can still book, or a late retry
- * can book or refund the session twice. It throws at startup. */
-export const assertPaymentsRetentionSafe = (days: number): number => {
-  if (days < CHECKOUT_BUNDLE_RETENTION_DAYS) {
+/** The payments retention for the prune. Below the webhook retry window it
+ * throws at startup. Below the sealed order retention it runs as that
+ * retention, so a site that set three or four days still starts. */
+export const paymentsRetentionDays = (days: number): number => {
+  if (days < WEBHOOK_RETRY_WINDOW_DAYS) {
     throw new Error(
-      `PRUNE_PAYMENTS_RETENTION_DAYS=${days} is below the ${CHECKOUT_BUNDLE_RETENTION_DAYS}-day minimum: ` +
-        "a 24-hour checkout, the provider's webhook retries, and one day of " +
-        "margin. A shorter retention can prune a payment row while a retry is " +
-        `due, which would risk a duplicate refund. Set it to at least ${CHECKOUT_BUNDLE_RETENTION_DAYS} (the default is 90).`,
+      `PRUNE_PAYMENTS_RETENTION_DAYS=${days} is below the ${WEBHOOK_RETRY_WINDOW_DAYS}-day ` +
+        "provider webhook-retry window. A shorter retention can prune a payment's " +
+        "idempotency row while the provider is still retrying its webhook, which would " +
+        "re-process the session and risk a duplicate refund. Set it to at least " +
+        `${WEBHOOK_RETRY_WINDOW_DAYS} (the default is 90).`,
     );
   }
-  return days;
+  return Math.max(days, CHECKOUT_BUNDLE_RETENTION_DAYS);
 };
 
-/** Retention (days) for resolved processed_payments rows (default: 90).
- * A value below the sealed order retention throws at startup. */
+/** Retention (days) for resolved processed_payments rows (default: 90). */
 export const PRUNE_PAYMENTS_RETENTION_DAYS = computedLimit(
-  assertPaymentsRetentionSafe(readLimit("PRUNE_PAYMENTS_RETENTION_DAYS", 90)),
+  paymentsRetentionDays(readLimit("PRUNE_PAYMENTS_RETENTION_DAYS", 90)),
   90,
   "PRUNE_PAYMENTS_RETENTION_DAYS",
   "Prune: payments retention",
