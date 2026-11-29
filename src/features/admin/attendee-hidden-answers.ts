@@ -1,9 +1,11 @@
-/** The delete of the answers that no booked ticket shows. The page names the
- * answers that the operator saw, and the delete takes only those that are
- * still hidden. */
+/** The delete takes only answers that still have the text that the operator
+ * saw and are still hidden. */
 
 import { logActivity } from "#db/activity-log.ts";
-import { deleteHiddenLineAnswers } from "#db/questions/attendee-answers/hidden.ts";
+import {
+  type ConfirmedAnswer,
+  deleteHiddenLineAnswers,
+} from "#db/questions/attendee-answers/hidden.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
@@ -22,12 +24,15 @@ const ACTION = "delete-hidden-answers";
 
 const PATTERN = "/admin/attendees/:attendeeId/delete-hidden-answers";
 
-/** The answer ids that the page sent, or null when they are not a list of
- * ids. */
-const answerIdsOrNull = (form: FormParams): number[] | null => {
-  const ids = form.getString("answer_ids").split(",").map(Number);
-  return ids.every(isPositiveSafeInteger) ? ids : null;
+/** The stored row and text IDs from the confirmation page. */
+const confirmedAnswersOrNull = (form: FormParams): ConfirmedAnswer[] | null => {
+  const values = form.getString("answer_ids").split(",");
+  const answers = values.map((value) => value.split(":").map(Number));
+  return answers.every(isAnswerPair) ? answers : null;
 };
+
+const isAnswerPair = (pair: number[]): pair is ConfirmedAnswer =>
+  pair.length === 2 && pair.every(isPositiveSafeInteger);
 
 const handleHiddenAnswersGet = attendeeActions[ACTION].page(
   PATTERN,
@@ -44,8 +49,8 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
   PATTERN,
   undefined,
   async ({ attendee }, form) => {
-    const answerIds = answerIdsOrNull(form);
-    if (answerIds === null) {
+    const answers = confirmedAnswersOrNull(form);
+    if (answers === null) {
       return errorRedirect(
         attendeeActionUrlWithReturn(
           attendee.id,
@@ -55,7 +60,7 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
         t("attendee_warnings.answer_ids_invalid"),
       );
     }
-    await deleteHiddenLineAnswers(attendee.id, answerIds);
+    await deleteHiddenLineAnswers(attendee.id, answers);
     await logActivity(
       `Hidden answers deleted for '${attendee.name}'`,
       null,

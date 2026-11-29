@@ -244,6 +244,7 @@ export type BookedLineAnswer = BookedAnswer &
     id: number | null;
     lineRemoved: boolean;
     startAt: string | null;
+    stringId: number | null;
   };
 
 type ComparedLineRow = Pick<
@@ -262,6 +263,7 @@ type ComparedLineRow = Pick<
   package_group_id: number;
   parent_listing_id: number;
   start_at: string | null;
+  string_id: number | null;
   unit_index: number;
 };
 
@@ -286,7 +288,7 @@ const comparedLineAnswers = (
       WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
     )
     SELECT pair.question_id, pair.unit_index, ${COMPARED_LINE_TEXTS.list},
-      given.id,
+      given.id, given.string_id,
       COALESCE(booked.answer_level, question.answer_level) AS answer_level,
       COALESCE(line.listing_id, booked.listing_id) AS listing_id,
       COALESCE(line.parent_listing_id, booked.parent_listing_id) AS parent_listing_id,
@@ -342,6 +344,7 @@ export const getBookedLineAnswers = async (
         question: row.question_text,
         questionId: row.question_id,
         startAt: row.start_at,
+        stringId: row.string_id,
         unit: row.unit_index,
       };
     },

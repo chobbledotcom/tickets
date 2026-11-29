@@ -4,7 +4,7 @@
 
 import { executeBatch } from "#db/client.ts";
 import { type ReadByIds, rowsForIds } from "#db/rows-for-ids.ts";
-import { sql, sqlList } from "#db/sql.ts";
+import { sql, sqlRows } from "#db/sql.ts";
 import { mapBy } from "#fp";
 
 type HiddenCountRow = { attendee_id: number; hidden: number };
@@ -29,14 +29,16 @@ export const countHiddenLineAnswers: ReadByIds<number> = async (attendeeIds) =>
     ),
   );
 
-/** Delete each confirmed answer that is still hidden and its original.
- * An answer that the booking holds again or that a later edit hid stays. */
+export type ConfirmedAnswer = [id: number, stringId: number];
+
+/** Delete each confirmed answer that is still hidden and unchanged, and its
+ * original. Match both conditions again inside the batch. */
 export const deleteHiddenLineAnswers = async (
   attendeeId: number,
-  answerIds: readonly number[],
+  answers: readonly ConfirmedAnswer[],
 ): Promise<void> => {
   const selected = sql`attendee_answer.attendee_id = ${attendeeId}
-    AND attendee_answer.id IN (${sqlList([...answerIds])})
+    AND (attendee_answer.id, attendee_answer.string_id) IN (VALUES ${sqlRows(answers)})
     AND attendee_answer.unit_index >= (
       SELECT line.quantity FROM listing_attendees AS line
        WHERE line.id = attendee_answer.booking_row_id)`;

@@ -23,7 +23,10 @@ export type LineAnswerRow = {
   notes: string[];
 };
 
-export type HiddenLineAnswerRow = LineAnswerRow & { id: number };
+export type HiddenLineAnswerRow = LineAnswerRow & {
+  id: number;
+  stringId: number;
+};
 
 /** A removed line already shows its original as the answer, not as a change. */
 const lineAnswerNotes = (answer: BookedLineAnswer): string[] => {
@@ -80,6 +83,7 @@ const loadAnswerRows = async (
         answer.unit,
       ),
       notes: lineAnswerNotes(answer),
+      stringId: answer.stringId,
     };
   });
 };
@@ -93,7 +97,10 @@ export const loadLineAnswerRows = (
 export const loadHiddenLineAnswerRows = async (
   attendeeId: number,
 ): Promise<HiddenLineAnswerRow[]> =>
-  (await loadAnswerRows(attendeeId, "hidden")).map(({ id, ...row }) => ({
-    ...row,
-    id: requireValue(id, "A hidden answer has no stored row"),
-  }));
+  (await loadAnswerRows(attendeeId, "hidden")).map(
+    ({ id, stringId, ...row }) => ({
+      ...row,
+      id: requireValue(id, "A hidden answer has no stored row"),
+      stringId: requireValue(stringId, "A hidden answer has no stored text"),
+    }),
+  );

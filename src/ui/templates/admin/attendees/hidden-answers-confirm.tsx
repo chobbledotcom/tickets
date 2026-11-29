@@ -22,7 +22,9 @@ export const adminHiddenAnswersPage = attendeeRouteConfirm<{
 }>("delete-hidden-answers", hiddenAnswersConfirm, ({ hiddenAnswers }) => ({
   body: <HiddenAnswerList answers={hiddenAnswers} />,
   hiddenFields: {
-    answer_ids: hiddenAnswers.map(({ id }) => id).join(","),
+    answer_ids: hiddenAnswers
+      .map(({ id, stringId }) => `${id}:${stringId}`)
+      .join(","),
   },
 }));
 

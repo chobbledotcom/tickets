@@ -9,11 +9,13 @@ import {
   attendeeIds,
   book,
   type Discos,
+  fieldFor,
   openDiscos,
   textOf,
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
+import { createApp } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** The words of the warning about hidden answers. */
@@ -159,6 +161,35 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     });
   }
 
+  test("a delete from a page opened earlier keeps a changed answer and its original", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 1);
+    const answerIds = await offeredIds(shop);
+
+    const otherAdmin = createApp(shop.owner.target);
+    await otherAdmin.logIn();
+    const otherShop = { ...shop, owner: otherAdmin };
+    await setQuantity(otherShop, 2);
+    const field = `${fieldFor(shop.question, shop.discoA, { ticket: 2 })}_at`;
+    const attendeePath = `/admin/attendees/${shop.id}`;
+    const saved = await otherAdmin.submit(
+      `${attendeePath}/edit`,
+      { [field]: "Bea" },
+      attendeePath,
+    );
+    expect(saved.status).toBe(302);
+    await setQuantity(otherShop, 1);
+
+    await confirmDelete(shop, answerIds);
+
+    const page = await tabText(shop);
+    expect(page).toContain(hidden(1));
+    expect(page).toContain(
+      "Pupil name (Disco A, ticket 2) Bea Changed. At booking: &quot;Amy&quot;.",
+    );
+    expect(page).not.toContain("Abe");
+  });
+
   test("the delete page of a booking with no hidden answers says so and offers no form", async () => {
     const shop = await bookedThree();
 
@@ -188,7 +219,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
 
-    const sent = await confirmDelete(shop, "2,x");
+    const sent = await confirmDelete(shop, "2:x");
     const page = await shop.owner.get(
       requireValue(sent.location, "The delete sent the owner nowhere"),
     );
