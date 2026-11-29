@@ -23,6 +23,7 @@ import { configureTestEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 import { setupSumUp } from "#test-utils/settings.ts";
 import {
   expectBookedExactlyOnce,
@@ -94,7 +95,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   test("acknowledges a verified pending webhook without decrypting its order", async () => {
     const { reference } = await stageSumupCheckout();
-    await execute(
+    await runWrite(
       sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
     );
     const restore = stubRetrieveCheckoutById(reference, "PENDING", "");

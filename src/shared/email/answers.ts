@@ -12,6 +12,7 @@
 import { getAllGroupNames } from "#db/groups.ts";
 import type {
   AnswerRowDate,
+  AnswerRowIdentity,
   LineTextAnswer,
   LineTicket,
   QuestionWithAnswers,
@@ -34,6 +35,7 @@ import {
 } from "#db/questions/queries.ts";
 import { compact, filter, requiredMapValue, unique, uniqueBy } from "#fp";
 import { withMessageGroups } from "#i18n";
+import { formatDateLabel } from "#shared/date-labels.ts";
 import type { EmailEntry } from "#shared/email.ts";
 
 /** One answered question: the words the buyer saw, and the answer they gave.
@@ -42,6 +44,7 @@ import type { EmailEntry } from "#shared/email.ts";
  * those words. */
 export type AnswerLine = {
   concealedQuestion?: string;
+  line_scoped?: true;
   question: string;
   text: string;
 };
@@ -61,7 +64,7 @@ export type FreeTextAnswers = ReadonlyMap<string, string>;
  * line answers it has in plaintext. */
 export const heldFreeTexts = (
   textAnswers: readonly TextAnswer[],
-  lineAnswers: readonly LineTextAnswer[],
+  lineAnswers: readonly (LineTextAnswer & AnswerRowIdentity)[],
 ): Map<string, string> =>
   new Map([
     ...textAnswers.map(({ questionId, text }): [string, string] => [
@@ -132,8 +135,8 @@ const linesForEntry = (
   });
 };
 
-/** Match the answer to its booking row. An answer typed at checkout names no
- * date. A folded child uses its parent's package. */
+/** Checkout names a folded child's parent only. A stored answer names the
+ * exact package and date of the row. */
 const heldOnEntry = (
   { ticket }: { ticket: LineTicket & AnswerRowDate },
   { attendee, listing }: EmailEntry,
@@ -141,10 +144,13 @@ const heldOnEntry = (
   ticket.listingId === listing.id &&
   ticket.unit === 0 &&
   ticket.parentListingId === (attendee.parent_listing_id ?? 0) &&
-  (ticket.parentListingId !== 0 ||
+  ((ticket.startAt === undefined && ticket.parentListingId !== 0) ||
     ticket.packageGroupId === attendee.package_group_id) &&
   (ticket.startAt === undefined ||
     (ticket.startAt?.slice(0, 10) ?? null) === attendee.date);
+
+const lineWithDate = (line: string, date: string | null): string =>
+  date === null ? line : `${line}, ${formatDateLabel(date)}`;
 
 /** The listed-line answer to a question for this entry's booking row. */
 const lineAnswersFor = (
@@ -156,7 +162,7 @@ const lineAnswersFor = (
     const held = ticketOfFieldOrNull(key);
     if (held === null || held.questionId !== question.id) return [];
     if (!heldOnEntry(held, entry)) return [];
-    const { package_group_id: packageId } = entry.attendee;
+    const { date, package_group_id: packageId } = entry.attendee;
     return [
       {
         ...(packageId === 0
@@ -164,10 +170,14 @@ const lineAnswersFor = (
           : {
               concealedQuestion: lineAnswerName(
                 question.text,
-                requiredMapValue(names.packages, packageId),
+                lineWithDate(requiredMapValue(names.packages, packageId), date),
               ),
             }),
-        question: lineAnswerName(question.text, lineLabel(held.ticket, names)),
+        line_scoped: true,
+        question: lineAnswerName(
+          question.text,
+          lineWithDate(lineLabel(held.ticket, names), date),
+        ),
         text,
       },
     ];

@@ -9,11 +9,7 @@ import type {
   AttendeeQuestionData,
   LineAnswer,
 } from "#db/questions/attendee-answers/reads.ts";
-import {
-  asksEachLine,
-  lineKey,
-  lineSlotOfRow,
-} from "#db/questions/line-answers.ts";
+import { asksEachLine } from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -108,9 +104,11 @@ export const listingInfoColumns = <T>(
     : []),
 ];
 
-const belongsToExportRow = (answer: LineAnswer, row: Attendee, slot: string) =>
+const belongsToExportRow = (answer: LineAnswer, row: Attendee) =>
   Math.min(row.quantity, answer.quantity) > 0 &&
-  lineKey(answer) === slot &&
+  answer.listingId === row.listing_id &&
+  answer.parentListingId === row.parent_listing_id &&
+  answer.bookingPackageGroupId === row.package_group_id &&
   (answer.startAt?.slice(0, 10) ?? null) === row.date;
 
 /** Index each listing question's answer by its export row. An attendee can
@@ -124,9 +122,8 @@ const indexLineAnswers = (
     const rowAnswers = answers?.get(row.id);
     if (!rowAnswers?.length) continue;
 
-    const slot = lineKey(lineSlotOfRow(row));
     for (const answer of rowAnswers) {
-      if (!belongsToExportRow(answer, row, slot)) continue;
+      if (!belongsToExportRow(answer, row)) continue;
 
       let rows = texts.get(answer.questionId);
       if (rows === undefined) {

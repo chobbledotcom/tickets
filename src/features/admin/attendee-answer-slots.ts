@@ -15,16 +15,16 @@ export type AnswerSlot = LineSlot & {
 
 /** The exact row the desired booking will write. */
 export const answerSlotOf = (line: {
-  date: string | null;
+  date?: string | null | undefined;
   listingId: number;
   packageGroupId?: number | undefined;
   parentListingId?: number | undefined;
-  quantity: number;
+  quantity?: number | undefined;
 }): AnswerSlot => ({
   ...lineSlotOf({ ...line, packageGroupId: line.packageGroupId ?? 0 }),
   bookingPackageGroupId: line.packageGroupId ?? 0,
-  quantity: line.quantity,
-  startAt: dateToStartEnd(line.date).startAt,
+  quantity: line.quantity ?? 1,
+  startAt: dateToStartEnd(line.date ?? null).startAt,
 });
 
 /** Read the questions assigned to at least one of these booking rows. */

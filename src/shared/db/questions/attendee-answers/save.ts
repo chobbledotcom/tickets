@@ -9,6 +9,7 @@
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import { executeBatch, type TxScope } from "#db/client.ts";
 import type {
+  AnswerRowIdentity,
   BookingAnswers,
   LineTextAnswer,
   TextAnswer,
@@ -24,10 +25,12 @@ import { type SqlSlot, type SqlStatement, sql, sqlRows } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 
-/** Admin writes know the exact stored package, including for folded rows. */
-export type AttendeeLineAnswerWrite = LineTextAnswer & {
-  bookingPackageGroupId?: number;
-};
+/** Edits target booked rows only. Merge also carries answers on held rows
+ * whose quantity is now zero. */
+export type AttendeeLineAnswerWrite = LineTextAnswer &
+  AnswerRowIdentity & {
+    bookedOnly?: true;
+  };
 
 /** The question and booking row that the write targets. */
 export const lineAnswerWriteKey = (answer: AttendeeLineAnswerWrite): string =>
@@ -182,6 +185,7 @@ const lineAnswerStatements = (
   const rows = attendeeRows(normalized, (set) =>
     set.lineAnswers.map((answer) => ({
       ...lineSlotOf(answer),
+      bookedOnly: answer.bookedOnly ? 1 : 0,
       exactPackage: answer.bookingPackageGroupId ?? null,
       pinned: answer.startAt !== undefined,
       questionId: answer.questionId,
@@ -203,9 +207,9 @@ const lineAnswerStatements = (
         ELSE selected.parent_listing_id != 0 OR line.package_group_id = selected.package_group_id
       END
       AND (selected.start_pinned = 0 OR line.start_at IS selected.start_at)
-      AND (selected.exact_package IS NULL OR line.quantity > 0)`;
+      AND (selected.booked_only = 0 OR line.quantity > 0)`;
   const columns = sql`attendee_id, question_id, listing_id, parent_listing_id,
-    package_group_id, string_id, start_pinned, start_at, exact_package`;
+    package_group_id, string_id, start_pinned, start_at, exact_package, booked_only`;
   const rowValues = (row: (typeof rows)[number]): SqlSlot[] => [
     row.questionId,
     row.listingId,
@@ -215,6 +219,7 @@ const lineAnswerStatements = (
     row.pinned ? 1 : 0,
     row.startAt,
     row.exactPackage,
+    row.bookedOnly,
   ];
   const statements: SqlStatement[] = [];
   pushAnswerRows(statements, ref, {

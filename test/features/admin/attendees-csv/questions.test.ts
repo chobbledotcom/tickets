@@ -78,6 +78,7 @@ const PUPIL_Q = lineQuestion(4, "Pupil name");
 const GLOW_Q = lineQuestion(5, "Glow name");
 
 type CsvLineAnswer = LineTextAnswer & {
+  bookingPackageGroupId: number;
   quantity: number;
   startAt: string | null;
 };
@@ -93,8 +94,9 @@ const lineAnswer = (
     startAt = null as string | null,
   } = {},
 ): CsvLineAnswer => ({
+  bookingPackageGroupId: packageGroupId,
   listingId: 1,
-  packageGroupId,
+  packageGroupId: parentListingId === 0 ? packageGroupId : 0,
   parentListingId,
   quantity,
   questionId,
@@ -310,8 +312,18 @@ describe("CSV with custom questions", () => {
         { package_group_id: 9, parent_listing_id: 4 },
       ],
       [
+        lineAnswer(5, "Kit", { packageGroupId: 9, parentListingId: 3 }),
+        lineAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 4 }),
+      ],
+      [",Kit", ",Kim"],
+    ],
+    [
+      "the same listing under the same parent with and without a package",
+      GLOW_Q,
+      [{ parent_listing_id: 3 }, { package_group_id: 9, parent_listing_id: 3 }],
+      [
         lineAnswer(5, "Kit", { parentListingId: 3 }),
-        lineAnswer(5, "Kim", { parentListingId: 4 }),
+        lineAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 3 }),
       ],
       [",Kit", ",Kim"],
     ],

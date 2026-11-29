@@ -1,14 +1,17 @@
 /** The free-text answers of two attendees, merged onto the target. They are
  * read before the merge batch deletes the source's rows. */
 
-import type { LineTextAnswer, TextAnswer } from "#db/question-types.ts";
+import type { TextAnswer } from "#db/question-types.ts";
 import {
   getAttendeeLineAnswers,
   getAttendeeTextAnswers,
   type LineAnswer,
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
-import { answerKey } from "#db/questions/line-answers.ts";
+import {
+  type AttendeeLineAnswerWrite,
+  lineAnswerWriteKey,
+} from "#db/questions/attendee-answers/save.ts";
 import { equal, notEqual } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
@@ -20,18 +23,16 @@ import { deleteFrom } from "#db/write.ts";
 export const joinedLineAnswers = (
   target: readonly LineAnswer[],
   source: readonly LineAnswer[],
-): LineTextAnswer[] =>
-  [
-    ...Map.groupBy([...target, ...source], (answer) =>
-      answerKey(answer.questionId, answer),
-    ).values(),
-  ].map((same) => {
-    const { quantity: _quantity, ...first } = same[0]!;
-    return {
-      ...first,
-      text: [...new Set(same.map(({ text }) => text))].join(", "),
-    };
-  });
+): AttendeeLineAnswerWrite[] =>
+  [...Map.groupBy([...target, ...source], lineAnswerWriteKey).values()].map(
+    (same) => {
+      const { quantity: _quantity, ...first } = same[0]!;
+      return {
+        ...first,
+        text: [...new Set(same.map(({ text }) => text))].join(", "),
+      };
+    },
+  );
 
 /** Both attendees' free-text answers as the target keeps them. A booking
  * answer keeps the target's text, and a source-only one is adopted. The line
@@ -40,7 +41,10 @@ export const mergedFreeTexts = async (
   targetId: number,
   sourceId: number,
   privateKey: CryptoKey,
-): Promise<{ lineAnswers: LineTextAnswer[]; textAnswers: TextAnswer[] }> => {
+): Promise<{
+  lineAnswers: AttendeeLineAnswerWrite[];
+  textAnswers: TextAnswer[];
+}> => {
   const ownerKey = () => Promise.resolve(privateKey);
   const [targetTexts, sourceTexts, targetLines, sourceLines] =
     await Promise.all([

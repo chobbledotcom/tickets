@@ -154,9 +154,46 @@ describeWithEnv("order answer lines", { db: true }, () => {
     expect(lines).toEqual([
       {
         concealedQuestion: "Pupil name (Party Pack)",
+        line_scoped: true,
         question: "Pupil name (Hall in Party Pack)",
         text: "Ava",
       },
+    ]);
+  });
+
+  test("names the dates of two answers for the same listing", async () => {
+    const { attendee, listing } = await bookedBuyer("Hall");
+    const { question } = await seedListingLevelQuestion([listing.id], "Note");
+    const first = "2027-01-02";
+    const second = "2027-01-04";
+    const entries = [first, second].map((date) =>
+      makeEntry(listing, { date, id: attendee.id }),
+    );
+    const field = (date: string) =>
+      `question${question.id}_line${listing.id}_0_0_ticket0_at${date}T00:00:00Z`;
+    const lines = await loadOrderAnswerLines(
+      entries,
+      new Map([
+        [field(first), "Ava"],
+        [field(second), "Ben"],
+      ]),
+    );
+
+    expect(entries.map((entry) => lines.get(entryKey(entry)))).toEqual([
+      [
+        {
+          line_scoped: true,
+          question: "Note (Hall, Saturday 2 January 2027)",
+          text: "Ava",
+        },
+      ],
+      [
+        {
+          line_scoped: true,
+          question: "Note (Hall, Monday 4 January 2027)",
+          text: "Ben",
+        },
+      ],
     ]);
   });
 
@@ -361,8 +398,8 @@ describe("order answer lines from staged question data", () => {
     );
 
     expect([lines.get(entryKey(discoA)), lines.get(entryKey(discoB))]).toEqual([
-      [{ question: "Pupil name (Disco A)", text: "Sam" }],
-      [{ question: "Pupil name (Disco B)", text: "Ben" }],
+      [{ line_scoped: true, question: "Pupil name (Disco A)", text: "Sam" }],
+      [{ line_scoped: true, question: "Pupil name (Disco B)", text: "Ben" }],
     ]);
   });
 
@@ -430,10 +467,13 @@ describe("order answer lines from staged question data", () => {
       new Map([[5, "Party Pack"]]),
     );
 
-    expect(plain).toEqual([{ question: "Pupil name (Disco A)", text: "Sam" }]);
+    expect(plain).toEqual([
+      { line_scoped: true, question: "Pupil name (Disco A)", text: "Sam" },
+    ]);
     expect(packaged).toEqual([
       {
         concealedQuestion: "Pupil name (Party Pack)",
+        line_scoped: true,
         question: "Pupil name (Disco A in Party Pack)",
         text: "Ben",
       },
@@ -452,7 +492,9 @@ describe("order answer lines from staged question data", () => {
       ]),
     );
 
-    expect(lines).toEqual([{ question: "Pupil name (Disco A)", text: "Sam" }]);
+    expect(lines).toEqual([
+      { line_scoped: true, question: "Pupil name (Disco A)", text: "Sam" },
+    ]);
   });
 
   test("keeps the answers of one slot on two dates apart", () => {

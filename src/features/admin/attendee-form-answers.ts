@@ -5,6 +5,7 @@ import type {
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import type {
   AnswerRowDate,
+  AnswerRowIdentity,
   LineSlot,
   LineTicket,
   QuestionWithAnswers,
@@ -48,12 +49,12 @@ const storedSlotOf = (row: ListingAttendeeRow): AnswerSlot => ({
   startAt: row.start_at,
 });
 
-const rowKey = (slot: LineSlot & AnswerRowDate) =>
+const rowKey = (slot: LineSlot & AnswerRowIdentity) =>
   bookingSlotKey(
     slot.listingId,
     slot.startAt,
     slot.parentListingId,
-    slot.packageGroupId,
+    slot.bookingPackageGroupId ?? slot.packageGroupId,
   );
 
 const savedTexts = async (attendeeId: number): Promise<Map<string, string>> => {
@@ -128,7 +129,7 @@ const resolveEditedAnswer = (
   if (lengthError !== null) return errorResult(lengthError);
   const { quantity: _quantity, ...row } = slot;
   return okResult({
-    answer: { ...row, questionId, text, unit: 0 },
+    answer: { ...row, bookedOnly: true, questionId, text, unit: 0 },
     label,
   });
 };
