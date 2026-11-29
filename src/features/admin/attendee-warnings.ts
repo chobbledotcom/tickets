@@ -23,7 +23,6 @@ import {
   unique,
 } from "#fp";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
 import {
@@ -42,10 +41,10 @@ export type AttendeeWarning =
 
 type WarningKind = AttendeeWarning["kind"];
 
-/** What every kind reads from: the attendees, and their booking lines. */
+/** What every kind reads from: the attendees, and the lines that they book. */
 type WarningSubject = {
   attendeeIds: readonly number[];
-  lines: readonly BookedLine[];
+  booked: readonly BookedLine[];
 };
 
 /** One kind's warnings for each attendee. An attendee with none is absent. */
@@ -78,20 +77,25 @@ const parentsWithoutChild = (
 
 /** The plan warning for one buyer, or null when the buyer needs none. One
  * site serves every plan row the buyer holds. A refunded plan's claim still
- * holds the site, so the claim check reads every plan row. A sale that never
- * completed cannot owe a site. */
+ * holds the site, so the claim check reads every plan row. Each row has its
+ * own refund and sale, so each row decides if it owes a site. A sale that
+ * never completed cannot owe a site. */
 const planWarningOrNull = async (
+  buyerId: number,
   rows: readonly Attendee[],
   hasPaymentReference: boolean,
   names: ReadonlyMap<number, string>,
 ): Promise<AttendeeWarning | null> => {
-  const first = requireValue(rows[0], "A buyer's plan rows hold a row");
-  const owed = rows.filter((row) => row.quantity >= 1 && !row.refunded);
+  const owed = rows.filter(
+    (row) =>
+      row.quantity >= 1 &&
+      !row.refunded &&
+      !isIncompletePayment(row, true, hasPaymentReference),
+  );
   if (
     owed.length === 0 ||
-    isIncompletePayment(first, true, hasPaymentReference) ||
     (await hasAssignedBuiltSite(
-      first.id,
+      buyerId,
       unique(rows.map((row) => row.listing_id)),
     ))
   ) {
@@ -113,8 +117,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         [{ count, kind: "hidden_answers" }],
       ]),
     ),
-  parent_without_child: async ({ lines }) => {
-    const booked = lines.filter((line) => line.quantity > 0);
+  parent_without_child: async ({ booked }) => {
     if (booked.length === 0) return new Map();
     const [{ listingsByKey }, listings] = await Promise.all([
       hydrateListingLinks(
@@ -140,14 +143,14 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         .filter(([, warnings]) => warnings.length > 0),
     );
   },
-  plan_without_site: async ({ lines }) => {
+  plan_without_site: async ({ booked }) => {
     const listings = await getAllListings();
     const planIds = new Set(
       listings.filter((l) => l.assignBuiltSite).map((l) => l.id),
     );
     const buyerIds = unique(
-      lines
-        .filter((line) => line.quantity > 0 && planIds.has(line.listingId))
+      booked
+        .filter((line) => planIds.has(line.listingId))
         .map((line) => line.attendeeId),
     );
     if (buyerIds.length === 0) return new Map();
@@ -167,6 +170,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
       async ([id, buyerRows]: [number, Attendee[]]) => ({
         id,
         warning: await planWarningOrNull(
+          id,
           buyerRows,
           withReference.has(id),
           names,
@@ -186,7 +190,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
 export const loadAttendeeWarnings: ReadByIds<AttendeeWarning[]> = async (
   attendeeIds,
 ) => {
-  const subject = { attendeeIds, lines: await getBookedLines(attendeeIds) };
+  const subject = { attendeeIds, booked: await getBookedLines(attendeeIds) };
   const byKind = await Promise.all(
     Object.values(WARNING_LOADERS).map((load) => load(subject)),
   );
