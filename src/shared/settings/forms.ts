@@ -6,7 +6,9 @@ import {
 } from "#shared/address-lookup/types.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
 import { definition } from "#shared/settings/definition.ts";
+import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
   emailTemplateSettingsFields,
@@ -415,6 +417,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     routeLabel: "External order buttons",
     stateField: "externalOrderEnabled",
   }),
+  ...CREDENTIAL_FORM_DEFINITIONS,
 ] as const satisfies readonly SettingsFormConfig[];
 
 type SettingsFormDefinition = (typeof SETTINGS_FORM_DEFINITIONS)[number];
@@ -442,43 +445,6 @@ export const settingsFormFields = (formId: string): readonly Field[] => {
   const definition: SettingsFormConfig | undefined =
     SETTINGS_FORM_DEFINITIONS.find((form) => form.formId === formId);
   return definition ? settingsDefinitionFields(definition) : [];
-};
-
-export const settingsDefinitionFields = (
-  definition: SettingsFormConfig,
-): readonly Field[] => {
-  if (definition.kind === "boolean") return [];
-  if (definition.kind === "fields") {
-    return definition.fields.flatMap((field): Field[] =>
-      field.kind === "secret"
-        ? [
-            {
-              label: t(field.labelKey),
-              maxlength: field.maxlength,
-              name: field.fieldName,
-              type: "password",
-            },
-          ]
-        : [],
-    );
-  }
-  const base = {
-    label: t(definition.copy.labelKey),
-    name: definition.fieldName,
-  };
-  if (definition.kind === "textarea") {
-    return [{ ...base, type: "textarea" }];
-  }
-  return [
-    {
-      ...base,
-      type: definition.inputType,
-      // The declared bounds travel with the field so the POST guard and the
-      // rendered input read one declaration.
-      ...(definition.min !== undefined && { min: definition.min }),
-      ...(definition.max !== undefined && { max: definition.max }),
-    },
-  ];
 };
 
 export const settingsFormFieldAttributes = (

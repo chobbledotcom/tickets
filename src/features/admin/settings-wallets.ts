@@ -19,14 +19,19 @@ import {
 } from "#shared/apple-wallet/certificate.ts";
 import { isValidAppleSigningPair } from "#shared/apple-wallet/cms.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
+import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 
-/** One credential on a wallet form: the form field it comes from, its label
- *  (for length refusals naming the field), and where it is stored.
- *  `missingKey` is the error when the operator leaves it blank. */
+/** A field that one of the two wallet form definitions declares. */
+type WalletFieldName =
+  (typeof SETTINGS_FORMS)[WalletFormName]["fields"][number]["fieldName"];
+
+type WalletFormName = "appleWallet" | "googleWallet";
+
+/** One credential on a wallet form: the form field it comes from and where it
+ *  is stored. `missingKey` is the error when the operator leaves it blank. */
 type WalletTextField = {
-  labelKey: string;
   missingKey: string;
-  name: string;
+  name: WalletFieldName;
   save: (value: string) => Promise<void>;
 };
 
@@ -42,7 +47,7 @@ type WalletSecretField = WalletTextField & {
  * and whether it already holds saved config to fall back on. */
 type WalletForm = {
   clearedKey: string;
-  formId: string;
+  form: WalletFormName;
   hasSavedConfig: () => boolean;
   secrets: readonly WalletSecretField[];
   texts: readonly WalletTextField[];
@@ -157,7 +162,7 @@ const walletSettingsHandler = (wallet: WalletForm): RequestRoute =>
         wallet.texts.map((field) => [field.name, form.getString(field.name)]),
       ),
     }),
-    formId: wallet.formId,
+    formId: SETTINGS_FORMS[wallet.form].formId,
     log: (values) =>
       t(isAllCleared(wallet, values) ? wallet.clearedKey : wallet.updatedKey),
     save: (values) => saveWallet(wallet, values),
@@ -168,7 +173,6 @@ const walletSettingsHandler = (wallet: WalletForm): RequestRoute =>
  *  because the pair check needs to read both back. */
 const APPLE_SIGNING_CERT: WalletSecretField = {
   invalidKey: "error.apple_signing_cert_invalid",
-  labelKey: "settings.advanced.apple_signing_cert",
   looksValid: isValidAppleCertificate,
   missingKey: "error.apple_signing_cert_required",
   name: "appleWalletSigningCert",
@@ -178,7 +182,6 @@ const APPLE_SIGNING_CERT: WalletSecretField = {
 
 const APPLE_SIGNING_KEY: WalletSecretField = {
   invalidKey: "error.apple_signing_key_invalid",
-  labelKey: "settings.advanced.apple_signing_key",
   looksValid: isValidRsaPrivateKey,
   missingKey: "error.apple_signing_key_required",
   name: "appleWalletSigningKey",
@@ -188,7 +191,6 @@ const APPLE_SIGNING_KEY: WalletSecretField = {
 
 const APPLE_WWDR_CERT: WalletSecretField = {
   invalidKey: "error.apple_wwdr_cert_invalid",
-  labelKey: "settings.advanced.apple_wwdr_cert",
   looksValid: isValidCertificate,
   missingKey: "error.apple_wwdr_cert_required",
   name: "appleWalletWwdrCert",
@@ -201,7 +203,7 @@ const APPLE_WWDR_CERT: WalletSecretField = {
  */
 export const handleAppleWalletPost = walletSettingsHandler({
   clearedKey: "success.apple_wallet_cleared",
-  formId: "settings-apple-wallet",
+  form: "appleWallet",
   hasSavedConfig: () => settings.appleWallet.hasDbConfig,
   pairCheck: async (uploadedValue) =>
     (await isValidAppleSigningPair(
@@ -213,13 +215,11 @@ export const handleAppleWalletPost = walletSettingsHandler({
   secrets: [APPLE_SIGNING_CERT, APPLE_SIGNING_KEY, APPLE_WWDR_CERT],
   texts: [
     {
-      labelKey: "settings.advanced.apple_pass_type_id",
       missingKey: "error.apple_pass_type_id_required",
       name: "appleWalletPassTypeId",
       save: (value) => settings.update.appleWallet.passTypeId(value),
     },
     {
-      labelKey: "settings.advanced.apple_team_id",
       missingKey: "error.apple_team_id_required",
       name: "appleWalletTeamId",
       save: (value) => settings.update.appleWallet.teamId(value),
@@ -233,12 +233,11 @@ export const handleAppleWalletPost = walletSettingsHandler({
  */
 export const handleGoogleWalletPost = walletSettingsHandler({
   clearedKey: "success.google_wallet_cleared",
-  formId: "settings-google-wallet",
+  form: "googleWallet",
   hasSavedConfig: () => settings.googleWallet.hasDbConfig,
   secrets: [
     {
       invalidKey: "error.google_service_key_invalid",
-      labelKey: "settings.advanced.google_service_key",
       looksValid: isValidRsaPrivateKey,
       missingKey: "error.google_service_key_required",
       name: "googleWalletServiceAccountKey",
@@ -248,13 +247,11 @@ export const handleGoogleWalletPost = walletSettingsHandler({
   ],
   texts: [
     {
-      labelKey: "settings.advanced.google_issuer_id",
       missingKey: "error.google_issuer_id_required",
       name: "googleWalletIssuerId",
       save: (value) => settings.update.googleWallet.issuerId(value),
     },
     {
-      labelKey: "settings.advanced.google_service_email",
       missingKey: "error.google_service_email_required",
       name: "googleWalletServiceAccountEmail",
       save: (value) => settings.update.googleWallet.serviceAccountEmail(value),

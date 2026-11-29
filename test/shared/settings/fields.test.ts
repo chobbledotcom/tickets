@@ -16,17 +16,14 @@ import {
 import { byName } from "#test-utils/fields.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const en = await allEnglishMessages(["settings", "sms"]);
+const en = await allEnglishMessages(["settings"]);
 
 /** The custom form ids the settings routes pass to withSettingsFields. */
 const ROUTE_FORM_IDS = [
-  "settings-apple-wallet",
   "settings-custom-domain",
   "settings-email",
-  "settings-google-wallet",
   "settings-host-subdomain",
   "settings-logistics-run-sheet",
-  "settings-sms-gateway",
   "settings-square",
   "settings-square-webhook",
   "settings-stripe",
@@ -62,9 +59,9 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
     expect(byName(fieldsOf("settings-host-subdomain"), "subdomain").label).toBe(
       en["settings.subdomain.subdomain_label"],
     );
-    expect(
-      byName(fieldsOf("settings-sms-gateway"), "smsGatewayUsername").label,
-    ).toBe(en["sms.settings.username"]);
+    expect(byName(fieldsOf("settings-email"), "emailFromAddress").label).toBe(
+      en["settings.advanced.from_address"],
+    );
   });
 
   test("caps every secret at the limit its input kind accepts", () => {
@@ -128,17 +125,15 @@ describe("emailTemplateSettingsFields", () => {
 
 describe("settingsFieldAttributes", () => {
   test("answers a named field's browser limit", () => {
-    const appleWallet = fieldsOf("settings-apple-wallet");
-    expect(settingsFieldAttributes(appleWallet, "appleWalletTeamId")).toEqual({
-      maxlength: MAX_INPUT_LENGTH,
-      name: "appleWalletTeamId",
-    });
     expect(
-      settingsFieldAttributes(appleWallet, "appleWalletSigningCert"),
-    ).toEqual({
-      maxlength: MAX_TEXTAREA_LENGTH,
-      name: "appleWalletSigningCert",
-    });
+      settingsFieldAttributes(fieldsOf("settings-email"), "emailFromAddress"),
+    ).toEqual({ maxlength: MAX_INPUT_LENGTH, name: "emailFromAddress" });
+    expect(
+      settingsFieldAttributes(
+        fieldsOf("settings-logistics-run-sheet"),
+        "heading",
+      ),
+    ).toEqual({ maxlength: MAX_TEXTAREA_LENGTH, name: "heading" });
   });
 
   test("throws for a name no declared field carries", () => {

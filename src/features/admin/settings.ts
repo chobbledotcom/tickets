@@ -77,6 +77,8 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
   switch (name) {
     case "addressLookup":
       return handleAddressLookupPost;
+    case "appleWallet":
+      return handleAppleWalletPost;
     case "attendeeColumnOrder":
       return handleAttendeeColumnOrderPost;
     case "bookingFee":
@@ -93,6 +95,8 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
       return handleEmbedHostsPost;
     case "externalOrder":
       return handleExternalOrderPost;
+    case "googleWallet":
+      return handleGoogleWalletPost;
     case "listingColumnOrder":
       return handleListingColumnOrderPost;
     case "listingMode":
@@ -101,6 +105,8 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
       return handleShowPublicApiPost;
     case "siteFooter":
       return handleSiteFooterPost;
+    case "smsGateway":
+      return handleSmsGatewayPost;
     case "tax":
       return handleTaxPost;
     case "terms":
@@ -131,7 +137,6 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/features/:slug": handleFeaturePost,
   "POST /admin/listing-defaults": handleListingDefaultsPost,
   "POST /admin/settings": handleAdminSettingsPost,
-  "POST /admin/settings/apple-wallet": handleAppleWalletPost,
   "POST /admin/settings/custom-domain": handleCustomDomainPost,
   "POST /admin/settings/custom-domain/validate": handleCustomDomainValidatePost,
   "POST /admin/settings/email": handleEmailPost,
@@ -140,7 +145,6 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/settings/email-templates/confirmation":
     handleEmailTemplatePost("confirmation"),
   "POST /admin/settings/email/test": handleEmailTestPost,
-  "POST /admin/settings/google-wallet": handleGoogleWalletPost,
   "POST /admin/settings/header-image": handleHeaderImagePost,
   "POST /admin/settings/header-image/delete": handleHeaderImageDeletePost,
   "POST /admin/settings/host-subdomain": handleHostSubdomainPost,
@@ -149,7 +153,6 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/settings/payment-provider-recovery":
     handlePaymentProviderRecoveryPost,
   "POST /admin/settings/reset-database": handleResetDatabasePost,
-  "POST /admin/settings/sms-gateway": handleSmsGatewayPost,
   "POST /admin/settings/square": squareRoutes.save,
   "POST /admin/settings/square-webhook": handleAdminSquareWebhookPost,
   "POST /admin/settings/square/test": squareRoutes.test,

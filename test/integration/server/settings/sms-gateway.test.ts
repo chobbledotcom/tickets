@@ -59,7 +59,8 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       // so the server carries the cap for every single-line value, including
       // newly chosen secrets (these choose a secret, they never re-enter one
       // an older site stored). The URL stays structurally valid so the
-      // length refusal, not the format refusal, is what answers.
+      // length refusal, not the format refusal, is what answers. The guard
+      // checks the boxes in page order, so the password answers first.
       const { response } = await post({
         // 251 characters in all: the 24-character start pushes it over.
         smsGatewayBaseUrl: `https://sms.example.com/${"u".repeat(227)}`,
@@ -71,11 +72,21 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(response.status).toBe(302);
       expectFlash(
         response,
-        "Server URL must be 250 characters or fewer",
+        "Phone app password must be 250 characters or fewer",
         false,
       );
       expect(settings.smsGatewayUsername).toBe("");
       expect(settings.smsGatewayPassphrase).toBe("");
+
+      const urlOnly = await post({
+        smsGatewayBaseUrl: `https://sms.example.com/${"u".repeat(227)}`,
+        smsGatewayUsername: "user",
+      });
+      expectFlash(
+        urlOnly.response,
+        "Server URL must be 250 characters or fewer",
+        false,
+      );
     });
 
     test("rejects a newly chosen secret past the input length", async () => {
