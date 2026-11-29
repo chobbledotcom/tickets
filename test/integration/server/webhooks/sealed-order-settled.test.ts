@@ -257,13 +257,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     expect(
       (await deliverPayment(shop, checkout, { currency: null })).status,
     ).toBe(200);
-    const order = await stored(checkout);
-    expect(order).toMatchObject({
-      record: { name: "Sealed Buyer" },
-      status: "opened",
-    });
-    if (order.status !== "opened") throw new Error("No refund order");
-    expect(order.record.checkout_text_answers).toBeUndefined();
+    expect(await stored(checkout)).toEqual(holding(redacted));
     expect(await tableRowCount("strings")).toBe(0);
     expect(
       (await deliverPayment(shop, checkout, { currency: null })).status,
