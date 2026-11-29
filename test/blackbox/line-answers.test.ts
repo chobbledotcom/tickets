@@ -83,6 +83,77 @@ describeWithEnv(
       );
     });
 
+    test("marks an answer added after an API booking as blank at booking", async () => {
+      const shop = await withPupilName(await openDiscos());
+      const id = await addBooking(shop.api, shop.discoA, {
+        name: "PTA Parent",
+      });
+      expect(await attendeePage(shop)).not.toContain(HEADING);
+
+      const edited = await shop.api.put(`/api/admin/attendees/${id}`, {
+        answers: [
+          {
+            freeText: "Amy",
+            line: { listing_id: shop.discoA.id },
+            questionId: shop.question,
+          },
+        ],
+      });
+
+      expect(edited.status).toBe(200);
+      expect(await attendeePage(shop)).toContain(
+        "Pupil name (Disco A) Amy Changed. At booking: no answer.",
+      );
+    });
+
+    for (const replace of [false, true]) {
+      test(`keeps the original after a merge ${replace ? "replaces" : "moves"} a line`, async () => {
+        const shop = await withPupilName(await openDiscos());
+        const sourceToken = "source-line-history";
+        const targetId = await addBooking(
+          shop.api,
+          replace ? shop.discoA : shop.discoB,
+          { name: "PTA Parent" },
+        );
+        const answer = {
+          freeText: "Ava",
+          line: { listing_id: shop.discoA.id },
+          questionId: shop.question,
+        };
+        const created = await shop.api.post("/api/admin/attendees", {
+          answers: [answer],
+          email: "buyer@example.com",
+          lines: [{ listingId: shop.discoA.id, quantity: 1 }],
+          name: "PTA Parent",
+          ticketToken: sourceToken,
+        });
+        expect(created.status).toBe(201);
+        const ids = await attendeeIds(shop.api, shop.discoA);
+        const sourceId = requireValue(
+          ids.find((id) => id !== targetId),
+          "The merge has no source booking",
+        );
+        const edited = await shop.api.put(`/api/admin/attendees/${sourceId}`, {
+          answers: [{ ...answer, freeText: "Amy" }],
+        });
+        expect(edited.status).toBe(200);
+
+        const target = `/admin/attendees/${targetId}`;
+        const merged = await shop.owner.submit(
+          `${target}/actions?token=${sourceToken}`,
+          replace
+            ? { [`booking${shop.discoA.id}:null:0:0`]: "take_source" }
+            : {},
+          `${target}/merge`,
+        );
+        expect(merged.status).toBe(302);
+        expect(await attendeeIds(shop.api, shop.discoA)).toEqual([targetId]);
+        expect(textOf((await shop.owner.get(target)).html)).toContain(
+          "Pupil name (Disco A) Amy Changed. At booking: &quot;Ava&quot;.",
+        );
+      });
+    }
+
     test("an API booking keeps a different original for each date on the same listing", async () => {
       const shop = await openDiscos();
       const listing = await addListing(shop.api, {

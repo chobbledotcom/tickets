@@ -126,5 +126,24 @@ describe("the whole email the site's own wording sends with answers", () => {
         "Any allergies? (Test Listing): Peanuts &lt;b&gt;and&lt;/b&gt; nuts",
       );
     });
+
+    test("the admin notification does not repeat a line answer's listing", async () => {
+      const data = await buildTestData([entry], {
+        answerLines: answerLinesOf([
+          entry,
+          [
+            {
+              line_scoped: true,
+              question: "Pupil name (Test Listing)",
+              text: "Ava",
+            },
+          ],
+        ]),
+      });
+      const sent = await renderEmailContent("admin", data);
+
+      assertStringIncludes(sent.text, "Pupil name (Test Listing): Ava");
+      assertStringIncludes(sent.html, "Pupil name (Test Listing): Ava");
+    });
   });
 });

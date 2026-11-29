@@ -125,6 +125,8 @@ export type AttendeeInput = ContactFields & {
   kind?: AttendeeKind;
   paymentId?: string;
   bookings: ListingBooking[];
+  /** The caller already resolved parents against these exact bookings. */
+  orderParentsAnnotated?: true;
   parentIdsByChild?: ReadonlyMap<number, readonly number[]>;
   /** Order-level remaining balance in minor units (plaintext). Defaults to 0. */
   remainingBalance?: number;

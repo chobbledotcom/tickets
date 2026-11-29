@@ -33,7 +33,7 @@ test("the payable-link control removes a pending link's cancellation handle", as
   ).toEqual(clean);
 });
 
-test("keeps checkout answers after a paid reply through the retry deadline", async () => {
+test("keeps checkout answers through the retry deadline measured from the Square link bind", async () => {
   const clean = records(await squareModelData(), "PaidAnswerFacts");
   expect(clean).toEqual([
     { ageState: "native_before", answersKept: true, handleGone: true },

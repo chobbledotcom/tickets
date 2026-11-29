@@ -6,12 +6,11 @@
 
 import { isServicing } from "#db/attendees/kind.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import {
-  asksEachLine,
-  lineKey,
-  lineSlotOfRow,
-} from "#db/questions/line-answers.ts";
+import type {
+  AttendeeQuestionData,
+  LineAnswer,
+} from "#db/questions/attendee-answers/reads.ts";
+import { asksEachLine } from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -111,6 +110,14 @@ type LineAnswerIndex = {
   texts: Map<number, Map<Attendee, string[]>>;
 };
 
+/** The reads can disagree on quantity; both must still hold the ticket. */
+const belongsToExportRow = (answer: LineAnswer, row: Attendee) =>
+  answer.unit < Math.min(row.quantity, answer.quantity) &&
+  answer.listingId === row.listing_id &&
+  answer.parentListingId === row.parent_listing_id &&
+  answer.bookingPackageGroupId === row.package_group_id &&
+  (answer.startAt?.slice(0, 10) ?? null) === row.date;
+
 const unitsFor = (
   texts: LineAnswerIndex["texts"],
   questionId: number,
@@ -142,17 +149,8 @@ const indexLineAnswers = (
     const rowAnswers = answers?.get(row.id);
     if (!rowAnswers?.length) continue;
 
-    const slot = lineKey(lineSlotOfRow(row));
     for (const answer of rowAnswers) {
-      // The export rows and answers are read separately. Hide a ticket's
-      // answer if either read shows that the row no longer holds that ticket.
-      if (
-        answer.unit >= Math.min(row.quantity, answer.quantity) ||
-        lineKey(answer) !== slot ||
-        (answer.startAt?.slice(0, 10) ?? null) !== row.date
-      ) {
-        continue;
-      }
+      if (!belongsToExportRow(answer, row)) continue;
 
       unitsFor(texts, answer.questionId, row)[answer.unit] = answer.text;
     }

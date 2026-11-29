@@ -8,6 +8,7 @@ import { it as test } from "@std/testing/bdd";
 import {
   CHECKOUT_BUNDLE_RETENTION_MS,
   openCheckoutBundle,
+  redactBundleAnswers,
   rewriteCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
@@ -96,6 +97,7 @@ describeWithEnv("checkout bundles", { db: true }, () => {
   });
 
   test("reads an unknown token as missing", async () => {
+    await redactBundleAnswers("never-sealed");
     expect(await openCheckoutBundle("never-sealed")).toEqual({
       status: "missing",
     });
@@ -104,6 +106,7 @@ describeWithEnv("checkout bundles", { db: true }, () => {
   test("reads a row whose sealed text was changed as unreadable", async () => {
     const token = await sealCheckoutBundle(ORDER);
     await runWrite(sql`UPDATE checkout_bundles SET sealed = ${"enc:1:AAAA"}`);
+    await redactBundleAnswers(token);
 
     expect(await openCheckoutBundle(token)).toEqual({ status: "unreadable" });
   });

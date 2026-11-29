@@ -121,6 +121,11 @@ export type LineTicket = LineSlot & { unit: number };
  *  row for each slot. */
 export type AnswerRowDate = { startAt?: string | null };
 
+/** The stored package is separate from the short checkout slot of a child. */
+export type AnswerRowIdentity = AnswerRowDate & {
+  bookingPackageGroupId?: number;
+};
+
 /** A free-text answer for one ticket of one booking line. */
 export type LineTextAnswer = TextAnswer & LineTicket & AnswerRowDate;
 
