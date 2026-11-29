@@ -15,7 +15,6 @@ import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockWebhookRequest, withMocks } from "#test-utils/mocks.ts";
-import { chargeMoney, completedRefund } from "#test-utils/payment-state.ts";
 import { createMockClient } from "#test-utils/square/harness.ts";
 import {
   squareOrderRead,
@@ -216,9 +215,7 @@ export const withCompletedSquarePayment = (
     () => ({
       order: stub(squareApi, "readOrder", () => Promise.resolve(order)),
       payment: stub(squareApi, "readPayment", () => Promise.resolve(payment)),
-      refund: stub(squareApi, "refundCharge", () =>
-        Promise.resolve(completedRefund(chargeMoney())),
-      ),
+      refund: stub(squareApi, "refundCharge"),
       verify: stubSquareWebhookVerify(event),
     }),
     (mocks) =>
