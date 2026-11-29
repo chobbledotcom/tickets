@@ -46,7 +46,7 @@ const textareaText = async (owner: App, id: number, field: string) =>
   )?.[1];
 
 describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
-  test("refuses a booking note with line coordinates and a line note with blank text", async () => {
+  test("refuses a booking note with line coordinates and a line note that is not text", async () => {
     const { api, discoA, id, line, owner } = await openBooking();
     const booking = await addQuestion(owner, "Booking note", "booking");
     const path = `/api/admin/attendees/${id}`;
@@ -56,7 +56,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
         "Do not save this",
         "answers[0] names a booking question, which does not take booking row fields",
       ],
-      [line, "  ", "answers[0].freeText must be non-empty text"],
+      [line, 5, "answers[0].freeText must be text"],
     ] as const) {
       const response = await api.put(path, {
         answers: [{ freeText, line: { listing_id: discoA.id }, questionId }],

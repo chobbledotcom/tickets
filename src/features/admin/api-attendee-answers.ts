@@ -31,13 +31,14 @@ const SCOPED_SLOT = v.strictObject({
   start_at: OptionalNullableStringSchema,
 });
 
+/** A blank text is no answer, so it clears the answer. */
 const parseFreeText = (
   raw: unknown,
   questionId: number,
   at: string,
 ): Result<TextAnswer> => {
-  if (typeof raw !== "string" || raw.trim() === "") {
-    return errorResult(`${at}.freeText must be non-empty text`);
+  if (typeof raw !== "string") {
+    return errorResult(`${at}.freeText must be text`);
   }
   const text = raw.trim();
   return text.length > MAX_TEXTAREA_LENGTH
@@ -202,7 +203,8 @@ const answerSetFor = (
   for (const answer of answers) {
     if ("listingId" in answer) lineAnswers.push(answer);
     else if ("answerId" in answer) answerIds.push(answer.answerId);
-    else textAnswers.push(answer);
+    // The replace clears a blank booking answer.
+    else if (answer.text !== "") textAnswers.push(answer);
   }
   const replaceBooking =
     answers.length === 0 || lineAnswers.length < answers.length;
