@@ -27,27 +27,6 @@ export type BodyDoc =
   | { fields: FieldDoc[]; kind: "fields" }
   | { kind: "server" };
 
-/** The JSON type one shape names. An optional or nullable wrapper changes
- *  requiredness, not type. */
-const typeOf = (shape: SchemaShape): string => {
-  switch (shape.kind) {
-    case "array":
-      return "array";
-    case "object":
-      return "object";
-    case "boolean":
-    case "number":
-    case "string":
-      return shape.kind;
-    case "nullable":
-    case "optional":
-      return typeOf(shape.of);
-    case "picklist":
-    case "unknown":
-      return "unknown";
-  }
-};
-
 /** Read one field's JSON type and nested shape off its schema shape. A shape
  *  the walker cannot name answers "unknown" rather than a guess. */
 const fieldDoc = (
@@ -55,26 +34,35 @@ const fieldDoc = (
   shape: SchemaShape,
   required: boolean,
 ): FieldDoc => {
-  if (shape.kind === "optional") {
-    // An optional key a write may omit; a nullable key must travel, so its
-    // requiredness stays as it is.
-    return fieldDoc(name, shape.of, false);
+  switch (shape.kind) {
+    case "optional":
+      // An optional key a write may omit; a nullable key must travel, so its
+      // requiredness stays as it is.
+      return fieldDoc(name, shape.of, false);
+    case "nullable":
+      return fieldDoc(name, shape.of, required);
+    case "array":
+      return {
+        items: { type: fieldDoc("", shape.item, true).type },
+        name,
+        required,
+        type: "array",
+      };
+    case "object":
+      return {
+        fields: fieldsOf(shape.entries),
+        name,
+        required,
+        type: "object",
+      };
+    case "boolean":
+    case "number":
+    case "string":
+      return { name, required, type: shape.kind };
+    case "picklist":
+    case "unknown":
+      return { name, required, type: "unknown" };
   }
-  if (shape.kind === "nullable") {
-    return fieldDoc(name, shape.of, required);
-  }
-  if (shape.kind === "array") {
-    return {
-      items: { type: typeOf(shape.item) },
-      name,
-      required,
-      type: "array",
-    };
-  }
-  if (shape.kind === "object") {
-    return { fields: fieldsOf(shape.entries), name, required, type: "object" };
-  }
-  return { name, required, type: typeOf(shape) };
 };
 
 const fieldsOf = (entries: Record<string, SchemaShape>): FieldDoc[] =>
