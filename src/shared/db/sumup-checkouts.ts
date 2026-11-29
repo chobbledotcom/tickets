@@ -123,13 +123,19 @@ export const getSealedSumupCheckout = async (
   };
 };
 
+/** Verify the provider reference without opening the order. */
+export const matchesSumupCheckoutReference = async (
+  sealed: SealedSumupCheckout,
+  reference: string,
+): Promise<boolean> => (await hmacHash(reference)) === sealed.referenceIndex;
+
 /** Open a sealed order only if the provider reference names this row. */
 export const openSumupCheckout = async (
   sealed: SealedSumupCheckout,
   reference: string,
 ) => {
   const { metadata, referenceIndex, wrappedKey } = sealed;
-  if ((await hmacHash(reference)) !== referenceIndex) return null;
+  if (!(await matchesSumupCheckoutReference(sealed, reference))) return null;
   const key = await unwrapKeyWithToken(wrappedKey, reference);
   const context = `sumup_checkouts.metadata for reference_index ${referenceIndex}`;
   return {
