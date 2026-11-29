@@ -181,15 +181,17 @@ const missingOrderDelivery = (
  * - no row with no ledger leg books fresh. For a whole order, reserve and
  *   settle model this path. A fault in `receiptServes` can admit a receipt
  *   instead. This branch models that unsafe booking. The live receipt
- *   replay guard would refuse to reserve even after that classification. */
+ *   replay guard would refuse to reserve even after that classification.
+ * A receipt that does not serve takes the answer of its own standing, in
+ * which the receipt itself shows the settle. */
 const readOrderDeliveries = (
   bundle: BundleState,
-  missing: Delivery,
+  receiptAnswer: Delivery,
   servesReceipt: boolean,
 ): Delivery[] => {
-  const { claimed, ledgerBefore: ledger, rowBefore: row } = missing;
+  const { claimed, ledgerBefore: ledger, rowBefore: row } = receiptAnswer;
   if (bundle === "receipt" && !servesReceipt) {
-    return [{ ...missing, bundle }];
+    return [{ ...receiptAnswer, bundle }];
   }
   const base = {
     alarms: false,
@@ -253,22 +255,30 @@ const deliveriesFor = (
   ledger: LedgerState,
   claimed: boolean,
 ): Delivery[] => {
-  const standing = decisions.standing({
-    claimed,
-    recorded: ledger === "recorded",
-    row: HOLDING_FOR_ROW[row],
-  });
-  const servesReceipt = decisions.receiptServes(standing);
-  const missing = missingOrderDelivery(
-    row,
-    ledger,
-    claimed,
-    decisions.answerFor(standing.kind),
-  );
+  // `sessionStanding` counts a kept receipt as a settle, like a ledger leg.
+  const standingWith = (receipt: boolean) =>
+    decisions.standing({
+      claimed,
+      recorded: receipt || ledger === "recorded",
+      row: HOLDING_FOR_ROW[row],
+    });
+  const answerFrom = (standing: ReturnType<typeof standingWith>) =>
+    missingOrderDelivery(
+      row,
+      ledger,
+      claimed,
+      decisions.answerFor(standing.kind),
+    );
+  const receiptStanding = standingWith(true);
+  const missing = answerFrom(standingWith(false));
   const replays =
     claimed === (row !== "none")
       ? readableBundles.flatMap((bundle) =>
-          readOrderDeliveries(bundle, missing, servesReceipt),
+          readOrderDeliveries(
+            bundle,
+            answerFrom(receiptStanding),
+            decisions.receiptServes(receiptStanding),
+          ),
         )
       : [];
   return [...replays, missing];
@@ -403,10 +413,11 @@ export const sealedOrderDataWithFault = (
 export const sealedOrderModelData: ModelDataSource = () =>
   moduleFor(productionDeliveries, RECEIPT_ROWS);
 
-/** Admit the receipt of an open session to the modeled booking path. */
+/** Admit a receipt that only the ledger or the receipt itself settles to
+ * the modeled booking path. */
 export const receiptBooksData: ModelDataSource = sealedOrderDataWithFault({
   receiptServes: (standing) =>
-    standing.kind === "open" || receiptServes(standing),
+    standing.kind === "recorded" || receiptServes(standing),
 });
 
 /** The negative control for an alarm for a settled session: the standing

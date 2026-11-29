@@ -3,7 +3,6 @@
 import { decrypt } from "#crypto/encryption.ts";
 import { addressCachePruneStatement } from "#db/address-cache.ts";
 import { attendeesRemoval } from "#db/attendees/delete.ts";
-import { CHECKOUT_BUNDLE_RETENTION_MS } from "#db/checkout-bundles.ts";
 import { executeBatchWithResults, queryAll } from "#db/client.ts";
 import { orphanIdsBatch } from "#db/orphan-attendees.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
@@ -19,6 +18,7 @@ import {
 } from "#payment/refund-authority-lifecycle.ts";
 import { RECOVERY_PRUNABLE_NODES } from "#payment/sumup-recovery-machine-spec.ts";
 import {
+  CHECKOUT_BUNDLE_RETENTION_MS,
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_CONTACTS_RETENTION_MS,
   PRUNE_LOGINS_RETENTION_MS,

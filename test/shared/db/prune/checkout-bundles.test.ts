@@ -26,14 +26,16 @@ import { setupStripe } from "#test-utils/settings.ts";
 const ORDER = { email: "pat@example.com", items: '[{"e":1,"p":500,"q":1}]' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RETRY_DEADLINE_MS = 4 * DAY_MS;
+/** The longest Stripe checkout of 1 day, the 3 days of retries, and 1 day
+ * of margin, so a retry at the edge does not race the prune. */
+const KEPT_MS = 5 * DAY_MS;
 
 describeWithEnv("pruning checkout bundles", { db: true }, () => {
-  test("keeps the order through the longest Stripe retry window, then prunes it", async () => {
+  test("keeps the order through the longest Stripe retry window and a day of margin, then prunes it", async () => {
     using clock = new FakeTime();
     const token = await sealCheckoutBundle(ORDER);
 
-    clock.now += RETRY_DEADLINE_MS;
+    clock.now += KEPT_MS;
     await runDatabasePruning();
     expect(await openCheckoutBundle(token)).toEqual({
       record: ORDER,
@@ -84,7 +86,7 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
       async ({ cancel, refund }) => {
         clock.now += 2 * DAY_MS;
         expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(503);
-        clock.now += 2 * DAY_MS + 1;
+        clock.now += KEPT_MS - 2 * DAY_MS + 1;
         await runDatabasePruning();
         expect(await openCheckoutBundle(metadata.bundle!)).toEqual({
           status: "missing",

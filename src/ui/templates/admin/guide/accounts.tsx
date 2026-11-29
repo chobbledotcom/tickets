@@ -84,6 +84,7 @@ export const accountsSections = (): GuideSection[] => [
       faq("attendee_data_protection"),
       faq("encryption_overview"),
       faq("privacy_first_by_default"),
+      faq("checkout_details_kept"),
       faq("lost_password"),
       faq("export_attendee_data"),
       faq("reset_database"),

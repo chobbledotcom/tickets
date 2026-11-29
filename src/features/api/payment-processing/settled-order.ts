@@ -23,9 +23,14 @@ import {
   withoutCheckoutText,
 } from "#shared/session-metadata.ts";
 
-/** Replace the order without changing its agreed price. A session with text
- * can come from the earlier release, which staged that text in its own row,
- * so settlement takes that row back too. */
+/** Replace a settled session's order with its receipt: the sealed bundle of a
+ * Stripe or Square checkout, or the sealed row of a SumUp checkout. A checkout
+ * that carries its order in its own provider fields has nothing to replace.
+ * The bundle write needs no guard: a receipt is the last state of the row,
+ * and a second write puts back the same fields. The SumUp write replaces only
+ * the row that it read, as every write to that row does. A session with text
+ * can come from the earlier release, which staged that text in its own
+ * row, so settlement takes that row back too. */
 export const keepOrderReceipt = async ({
   intent,
   session,
@@ -50,7 +55,9 @@ export const keepOrderReceipt = async ({
 };
 
 /** A rejected charge cannot book after a refund. Refund replay still reads
- * the order, but it does not need the text for an email. */
+ * the order, but it does not need the text for an email. Unlike the bundle
+ * receipt write, this write replaces only the order that it read. Thus it
+ * never puts the text back over a receipt that another delivery stored. */
 export const redactRejectedOrderAnswers = async ({
   metadata,
   replaceOrder,

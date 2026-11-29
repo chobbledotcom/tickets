@@ -35,6 +35,7 @@ import {
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import {
+  CHECKOUT_BUNDLE_RETENTION_MS,
   PRUNE_PAYMENTS_RETENTION_MS,
   STALE_RESERVATION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
@@ -214,7 +215,7 @@ const replayRefund = (): Promise<ReplayFact[]> =>
       const facts: ReplayFact[] = [];
       for (const pass of [1, 2, 3, 4]) {
         if (pass === 2) {
-          clock.now = createdAt + RETRY_DEADLINES.stripe + 1;
+          clock.now = createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1;
           await runDatabasePruning();
         }
         probe.cancelRefused = pass <= 2;
@@ -252,7 +253,7 @@ const observeReservationClaims = (): Promise<boolean[]> =>
     const claims: boolean[] = [];
     for (const age of [0, STALE_RESERVATION_MS, STALE_RESERVATION_MS + 1]) {
       clock.now = start + age;
-      const standing = await sessionStanding(CHECKOUT_SESSION);
+      const standing = await sessionStanding(CHECKOUT_SESSION, false);
       claims.push(standing.kind === "reserved");
     }
     return claims;

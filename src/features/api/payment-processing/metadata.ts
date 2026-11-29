@@ -29,8 +29,8 @@ import {
 import { NO_TAX } from "#shared/tax/types.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
-/** The listing id from the verified sealed checkout metadata. */
-export const requireSealedListingId = (
+/** The listing id that the verified checkout metadata names. */
+export const requireSignedListingId = (
   session: ValidatedPaymentSession,
 ): number =>
   requireValue(
@@ -89,7 +89,7 @@ type HasMetadata = { readonly metadata: SessionMetadata };
 export type SessionOrder =
   | { status: "read"; intent: BookingIntent; receipt: boolean }
   | { status: "unreadable" }
-  | { status: "bundle_missing" | "bundle_unreadable" };
+  | { status: "order_missing" | "order_unreadable" };
 
 /** The booking that a set of order fields describes, or `unreadable`. Text
  * that a checkout from the earlier release staged takes the place of the
@@ -126,7 +126,7 @@ const orderFrom = (
 /** The fields of a session's order, or why there are none. */
 type OrderFields =
   | { status: "fields"; fields: SessionMetadata; receipt: boolean }
-  | { status: "bundle_missing" | "bundle_unreadable" };
+  | { status: "order_missing" | "order_unreadable" };
 
 /**
  * Find a session's order. A Stripe or Square checkout names its sealed order
@@ -145,7 +145,7 @@ const orderFieldsOf = async (
     };
   }
   const bundle = await openCheckoutBundle(metadata.bundle);
-  if (bundle.status !== "opened") return { status: `bundle_${bundle.status}` };
+  if (bundle.status !== "opened") return { status: `order_${bundle.status}` };
   return {
     fields: extractSessionMetadata(bundle.record),
     receipt: isReceiptRecord(bundle.record),

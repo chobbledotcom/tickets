@@ -252,7 +252,7 @@ export const VERIFICATION_MODULES = [
       "src/features/api/payment-callback.ts",
       "src/features/api/payment-processing/classify.ts",
       "src/features/api/payment-processing/index.ts",
-      "src/features/api/payment-processing/lost-bundle.ts",
+      "src/features/api/payment-processing/lost-order.ts",
       "src/features/api/payment-processing/missing-order.ts",
       "src/features/api/payment-processing/placeholder-resume.ts",
       "src/features/api/payment-processing/session-standing.ts",

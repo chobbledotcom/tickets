@@ -74,7 +74,7 @@ const sumupSessionId = async (
   reference: string,
   referenceIndex: string,
 ): Promise<string> =>
-  (await sessionStanding(reference)).kind === "open"
+  (await sessionStanding(reference, false)).kind === "open"
     ? referenceIndex
     : reference;
 

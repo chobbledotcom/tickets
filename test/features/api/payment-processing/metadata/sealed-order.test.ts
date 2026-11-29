@@ -120,7 +120,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
         provider: "stripe",
       }),
     ).toEqual({
-      status: "bundle_missing",
+      status: "order_missing",
     });
   });
 

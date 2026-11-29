@@ -994,7 +994,7 @@
     "wordy": 1,
     "long-sentence": 13,
     "semicolon": 3,
-    "banned-modal": 9,
+    "banned-modal": 7,
     "present-perfect": 2
   },
   "src/shared/listing-defaults.ts": {

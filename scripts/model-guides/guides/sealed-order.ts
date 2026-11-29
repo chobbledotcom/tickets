@@ -54,7 +54,7 @@ export const sealedOrder: ModelGuide = {
     "The replay branches for a readable order and the result for each row state are copied from the code, not observed. The webhook tests for sealed orders catch a drift between them.",
     "A SumUp order rests in its own row, with its own cleanup and recovery machine. The model does not cover that row or its receipt.",
     "Removing the typed text from the order of a refused charge keeps every fact that a replay reads, so the model counts that order as whole.",
-    "A failed session with no ledger leg is forgotten when retention deletes its row. A later delivery then raises the alarm for it.",
+    "A failed session with no ledger leg is forgotten when retention deletes both its row and its receipt. A later delivery then raises the alarm for it.",
     "It does not prove that a callback, a receipt write, or a prune ever happens.",
   ],
   module: "SealedOrder",
@@ -125,14 +125,11 @@ export const sealedOrder: ModelGuide = {
         { name: "bundle before", value: "order" },
         { name: "bundle after", value: "receipt" },
       ],
-      what: "A separate write replaces the order with a receipt. The write changes only the sealed row. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control changes the receipt decision for an open session. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
+      what: "A separate write replaces the order with a receipt. The write changes only the sealed row. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control lets a receipt that only the ledger or the receipt itself settles serve the replay. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
     },
     {
       code: [
-        {
-          path: "src/shared/db/checkout-bundles.ts",
-          symbol: "CHECKOUT_BUNDLE_RETENTION_MS",
-        },
+        { path: "src/shared/db/prune.ts", symbol: "runDatabasePruning" },
         {
           path: "src/shared/square/limits.ts",
           symbol: "SQUARE_NATIVE_LIFETIME_MS",
@@ -162,7 +159,7 @@ export const sealedOrder: ModelGuide = {
         },
         {
           path: "src/features/api/payment-processing/placeholder-resume.ts",
-          symbol: "resumePlaceholderSession",
+          symbol: "replayHandledSession",
         },
         { path: PRODUCER, symbol: "pendingRefundAckData" },
       ],
@@ -230,11 +227,11 @@ export const sealedOrder: ModelGuide = {
         { name: "reserved row", value: "held" },
         { name: "final row", value: "replay" },
         {
-          name: "receipt and ledger with no row",
-          value: "replay without a reservation",
+          name: "receipt with no row",
+          value: "settled, with no reservation or alarm",
         },
       ],
-      what: "An allowed attendee delete removes the payment row. The receipt can then replay the ledger without creating a payment row or a ticket.",
+      what: "An allowed attendee delete, or retention, removes the payment row. The receipt was written only after a final row, so it shows that the session settled. A delivery that finds it answers settled without a payment row, a ticket, or an alarm, whether or not a ledger leg remains.",
     },
     {
       code: [{ path: PRODUCER, symbol: "sealedOrderModelData" }],

@@ -16,6 +16,7 @@ import {
   ATTACHMENT_URL_MAX_AGE_S,
   assertCheckoutWindowSafe,
   assertPaymentsRetentionSafe,
+  CHECKOUT_BUNDLE_RETENTION_MS,
   CHECKOUT_WINDOW_MINUTES,
   FORM_STASH_MAX_BYTES,
   FORM_STASH_MAX_ENTRIES,
@@ -51,6 +52,9 @@ import {
 // registry holds every entry.
 import "#shared/square/limits.ts";
 import { withEnv } from "#test-utils/env.ts";
+
+/** One day in milliseconds. */
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe("limits", () => {
   describe("positiveIntOrDefault", () => {
@@ -109,24 +113,23 @@ describe("limits", () => {
       expect(WEBHOOK_RETRY_WINDOW_DAYS).toBe(3);
     });
 
-    test("returns the value when it meets the floor of the checkout window and the retry window", () => {
-      expect(assertPaymentsRetentionSafe(WEBHOOK_RETRY_WINDOW_DAYS + 1)).toBe(
-        WEBHOOK_RETRY_WINDOW_DAYS + 1,
-      );
+    test("keeps a payment row at least as long as a sealed order, which is kept a day past the retries", () => {
+      const orderDays = CHECKOUT_BUNDLE_RETENTION_MS / DAY_MS;
+      expect(orderDays).toBe(WEBHOOK_RETRY_WINDOW_DAYS + 2);
+      expect(assertPaymentsRetentionSafe(orderDays)).toBe(orderDays);
       expect(assertPaymentsRetentionSafe(90)).toBe(90);
     });
 
-    test("throws when retention is below the checkout window plus the webhook-retry window", () => {
+    test("throws when retention is below the sealed order retention", () => {
       // A payment can arrive as late as the end of the longest checkout window
       // (24 hours), and its provider then retries for 3 days. A payment row
-      // pruned before that could let a retry process the paid session again.
-      expect(() =>
-        assertPaymentsRetentionSafe(WEBHOOK_RETRY_WINDOW_DAYS),
-      ).toThrow(
-        "PRUNE_PAYMENTS_RETENTION_DAYS=3 is below the 4-day minimum: " +
-          "a 24-hour checkout, then the provider's webhook retries. A shorter " +
-          "retention can prune a payment row while a retry is due, which would " +
-          "risk a duplicate refund. Set it to at least 4 (the default is 90).",
+      // pruned before its sealed order could let a retry book the session
+      // again.
+      expect(() => assertPaymentsRetentionSafe(4)).toThrow(
+        "PRUNE_PAYMENTS_RETENTION_DAYS=4 is below the 5-day minimum: " +
+          "a 24-hour checkout, the provider's webhook retries, and one day of " +
+          "margin. A shorter retention can prune a payment row while a retry is " +
+          "due, which would risk a duplicate refund. Set it to at least 5 (the default is 90).",
       );
     });
 

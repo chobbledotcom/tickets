@@ -11,13 +11,14 @@ import { isSessionRejection } from "#payment/validated-session.ts";
 import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
 import {
   readSessionOrder,
-  requireSealedListingId,
+  requireSignedListingId,
 } from "#routes/api/payment-processing/metadata.ts";
 import {
   type MissingOrder,
   missingOrderReturnPage,
+  type OrderStanding,
 } from "#routes/api/payment-processing/missing-order.ts";
-import { resumePlaceholderSession } from "#routes/api/payment-processing/placeholder-resume.ts";
+import { replayHandledSession } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { answerRejectedSession } from "#routes/api/payment-processing/rejected-target.ts";
 import {
   receiptServes,
@@ -173,18 +174,21 @@ export const classifySession = async (
     : { agreed: evaluation.total, verdict: "mismatch" };
 };
 
-/** A saved placeholder can still hold refund work after order cleanup. */
+/** A saved placeholder can still hold refund work after order cleanup, so a
+ * handled session answers with its replay. */
 const missingOrderStanding = async (
   session: ValidatedPaymentSession,
   standing: SessionStanding,
-): Promise<SessionStanding> => {
+): Promise<OrderStanding> => {
   if (standing.kind !== "handled") return standing;
-  const resumed = await resumePlaceholderSession(
-    session,
-    () => requireSealedListingId(session),
-    standing.failure,
-  );
-  return resumed === null ? standing : { ...standing, failure: resumed };
+  return {
+    answer: await replayHandledSession(
+      session,
+      () => requireSignedListingId(session),
+      standing.failure,
+    ),
+    kind: "handled",
+  };
 };
 
 /** Classify both ownership and the booking carried by a paid session. */
@@ -199,12 +203,15 @@ export const classifySessionIntent = async (
     return { kind: "unreadable" };
   }
   // Each surface answers a missing order from where the session stands. A
-  // receipt stands for an order that settled. It serves a replay, and it
-  // books nobody: a session that nothing settled lost its order.
+  // receipt proves that the session settled. It serves a replay, and it
+  // books nobody.
   const standing =
     order.status === "read" && !order.receipt
       ? null
-      : await sessionStanding(session.id);
+      : await sessionStanding(
+          session.id,
+          order.status === "read" && order.receipt,
+        );
   if (
     order.status === "read" &&
     (standing === null || receiptServes(standing))
@@ -219,7 +226,7 @@ export const classifySessionIntent = async (
   return {
     kind: "missing",
     missing: {
-      reason: order.status === "read" ? "bundle_missing" : order.status,
+      reason: order.status === "read" ? "order_missing" : order.status,
       session,
       standing: await missingOrderStanding(
         session,

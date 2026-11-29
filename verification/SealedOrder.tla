@@ -25,8 +25,9 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* For example, the webhook books, the receipt replaces the order, the prune
 \* deletes it, and a late return visit must not raise the alarm. A refunded
 \* session with no leg can lose its row first and keep its receipt. A visit
-\* then finds a receipt of a session that nothing settled, and that is a lost
-\* order, never a booking.
+\* then finds only the receipt. A receipt is written only after a final row,
+\* so it shows that the session settled: the visit answers settled, raises
+\* no alarm, and never books.
 \* scripts/verify-models/sealed-order.ts builds SealedOrderData. It keys the
 \* bundle states on BundleRead in src/shared/db/checkout-bundles.ts and the
 \* answers on CallbackOutcome in src/features/api/payment-callback.ts.
@@ -148,20 +149,22 @@ Settled(rowState, ledgerState) ==
   rowState # "refund_pending" /\
   (rowState \in FinalRows \/ ledgerState = "recorded")
 
-\* An alarm is false when the session it names is already settled.
+\* An alarm is false when the session it names is already settled. A receipt
+\* also shows the settle, because KeepReceipt writes it only after a final
+\* row, even when the row and the ledger leg are gone.
 \* @type: ($deliveryFactsFact) => Bool;
 AlarmsWhenSettled(fact) ==
-  fact.alarms /\ Settled(fact.rowBefore, fact.ledgerBefore)
+  /\ fact.alarms
+  /\ (Settled(fact.rowBefore, fact.ledgerBefore) \/ fact.bundle = "receipt")
 
-\* A lost order of a session that is not settled must reach the admin. A
-\* receipt stands for an order only when the session settled. A reserved row
+\* A lost order of a session that is not settled must reach the admin. Only a
+\* pruned order can be lost: a receipt shows the settle. A reserved row
 \* that still claims the session means another delivery is settling it, so
 \* a delivery that finds it waits and raises no alarm. A stale reservation
 \* claims nothing. Its delivery is lost, so the next delivery must alarm.
 \* @type: ($deliveryFactsFact) => Bool;
 MissesAlarm(fact) ==
-  /\ fact.bundle # "order"
-  /\ ~(fact.bundle = "receipt" /\ Settled(fact.rowBefore, fact.ledgerBefore))
+  /\ fact.bundle = "gone"
   /\ ~Settled(fact.rowBefore, fact.ledgerBefore)
   /\ ~(fact.rowBefore = "reserved" /\ fact.claimed)
   /\ ~fact.alarms
@@ -180,11 +183,11 @@ RefundsLostOrder(fact) ==
 \* @type: ($deliveryFactsFact) => Bool;
 BooksFromReceipt(fact) == fact.books /\ fact.bundle = "receipt"
 
-\* A ledger-only receipt must answer without a reservation or money action.
+\* A receipt with no payment row must answer settled without a reservation or
+\* a money action, with or without a ledger leg.
 \* @type: ($deliveryFactsFact) => Bool;
 KeepsRecordedReceipt(fact) ==
-  (fact.bundle = "receipt" /\ fact.rowBefore = "none" /\
-   fact.ledgerBefore = "recorded") =>
+  (fact.bundle = "receipt" /\ fact.rowBefore = "none") =>
   (fact.answer = "settled" /\ fact.rowAfter = "none" /\ ~fact.books /\ ~fact.refunds)
 
 \* A ticket and a booked row need ledger legs, because one batch writes them

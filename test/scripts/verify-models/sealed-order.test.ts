@@ -90,19 +90,14 @@ const ROW_ANSWERS = [
 const ROW_DECIDES = ROW_ANSWERS.flatMap(([row, answer]) =>
   ["unrecorded", "recorded"].flatMap((ledger) => [
     fact("order", row, ledger, answer),
-    fact(
-      "receipt",
-      row,
-      ledger,
-      row === "reserved" && ledger === "recorded" ? "settled" : answer,
-    ),
+    fact("receipt", row, ledger, row === "reserved" ? "settled" : answer),
   ]),
 );
 
 /** Every delivery that reads an order or a receipt. With no row, a ledger
- * leg heals the row. A receipt with no row and no leg is a lost order. */
+ * leg heals the row. A receipt with no row shows the settle by itself. */
 const READABLE = [
-  fact("receipt", "none", "unrecorded", "unreadable", ALARM),
+  fact("receipt", "none", "unrecorded", "settled"),
   fact("order", "none", "recorded", "booked", HEALED_BOOKED),
   fact("order", "none", "recorded", "settled", HEALED_FAILED),
   fact("receipt", "none", "recorded", "settled"),
@@ -142,7 +137,7 @@ describe("sealed order checker data", () => {
     ]);
   });
 
-  test("replays a readable order from the row or the ledger, and reads a receipt with no row and no leg as a lost order", async () => {
+  test("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {
     const facts = await deliveries(sealedOrderModelData);
 
     expect(facts.filter((delivery) => delivery.bundle !== "gone")).toEqual(
@@ -172,7 +167,7 @@ describe("sealed order checker data", () => {
         ]),
     ).toEqual([
       ["stripe", 0, false],
-      ["stripe", 1, true],
+      ["stripe", 1, false],
       ["square", 0, false],
       ["square", 1, true],
     ]);
@@ -246,24 +241,22 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("a receipt decision that admits an open session emits the modeled booking", async () => {
+  test("a receipt decision that admits a session only the receipt settles emits the modeled booking", async () => {
     const faulty = sealedOrderDataWithFault({
-      receiptServes: ({ kind }) => kind === "open",
+      receiptServes: ({ kind }) => kind === "recorded",
     });
 
     expect(await deliveries(faulty)).toContainEqual(RECEIPT_BOOKING);
   });
 
-  test("the receipt-books control books from a receipt with no row and no leg, and changes nothing else", async () => {
-    const books = (delivery: Fields) =>
-      delivery.bundle === "receipt" &&
-      delivery.rowBefore === "none" &&
-      delivery.ledgerBefore === "unrecorded"
-        ? RECEIPT_BOOKING
-        : delivery;
+  test("the receipt-books control books from a receipt with no row and no leg, and changes no delivery without a receipt", async () => {
+    const control = await deliveries(receiptBooksData!);
+    const noReceipt = (facts: Fields[]) =>
+      facts.filter(({ bundle }) => bundle !== "receipt");
 
-    expect(await deliveries(receiptBooksData!)).toEqual(
-      (await deliveries(sealedOrderModelData)).map(books),
+    expect(control).toContainEqual(RECEIPT_BOOKING);
+    expect(noReceipt(control)).toEqual(
+      noReceipt(await deliveries(sealedOrderModelData)),
     );
   });
 
