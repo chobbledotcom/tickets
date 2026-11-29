@@ -15,7 +15,6 @@ import {
   ADDRESS_LOOKUP_LOCKOUT_MS,
   ATTACHMENT_URL_MAX_AGE_S,
   assertCheckoutWindowSafe,
-  assertPaymentsRetentionSafe,
   CHECKOUT_BUNDLE_RETENTION_MS,
   CHECKOUT_WINDOW_MINUTES,
   FORM_STASH_MAX_BYTES,
@@ -38,9 +37,11 @@ import {
   PRUNE_INTERVAL_MS,
   PRUNE_LOGINS_RETENTION_DAYS,
   PRUNE_PAYMENTS_RETENTION_DAYS,
+  PRUNE_PAYMENTS_RETENTION_MS,
   PRUNE_SESSIONS_RETENTION_DAYS,
   PRUNE_SUMUP_RETENTION_HOURS,
   PRUNE_UNUSED_STRINGS_RETENTION_DAYS,
+  paymentsRetentionDays,
   positiveIntOrDefault,
   readLimit,
   SCANNER_CSRF_MAX_AGE_S,
@@ -52,9 +53,6 @@ import {
 // registry holds every entry.
 import "#shared/square/limits.ts";
 import { withEnv } from "#test-utils/env.ts";
-
-/** One day in milliseconds. */
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe("limits", () => {
   describe("positiveIntOrDefault", () => {
@@ -108,36 +106,45 @@ describe("limits", () => {
     });
   });
 
-  describe("assertPaymentsRetentionSafe", () => {
+  describe("paymentsRetentionDays", () => {
     test("uses the providers' three-day webhook retry window", () => {
       expect(WEBHOOK_RETRY_WINDOW_DAYS).toBe(3);
     });
 
-    test("keeps a payment row at least as long as a sealed order, which is kept a day past the retries", () => {
-      const orderDays = CHECKOUT_BUNDLE_RETENTION_MS / DAY_MS;
-      expect(orderDays).toBe(WEBHOOK_RETRY_WINDOW_DAYS + 2);
-      expect(assertPaymentsRetentionSafe(orderDays)).toBe(orderDays);
-      expect(assertPaymentsRetentionSafe(90)).toBe(90);
+    test("keeps a sealed order a day past the checkout and the retries", () => {
+      expect(CHECKOUT_BUNDLE_RETENTION_MS).toBe(5 * 24 * 60 * 60 * 1000);
     });
 
-    test("throws when retention is below the sealed order retention", () => {
-      // A payment can arrive as late as the end of the longest checkout window
-      // (24 hours), and its provider then retries for 3 days. A payment row
-      // pruned before its sealed order could let a retry book the session
-      // again.
-      expect(() => assertPaymentsRetentionSafe(4)).toThrow(
-        "PRUNE_PAYMENTS_RETENTION_DAYS=4 is below the 5-day minimum: " +
-          "a 24-hour checkout, the provider's webhook retries, and one day of " +
-          "margin. A shorter retention can prune a payment row while a retry is " +
-          "due, which would risk a duplicate refund. Set it to at least 5 (the default is 90).",
+    test("returns a value at or above the sealed order retention", () => {
+      expect(paymentsRetentionDays(5)).toBe(5);
+      expect(paymentsRetentionDays(90)).toBe(90);
+    });
+
+    test("runs three or four days, which earlier releases accepted, as the sealed order retention", () => {
+      // A payment row pruned before its sealed order lets a late retry book
+      // the session again. A site that set three must still start.
+      expect(paymentsRetentionDays(3)).toBe(5);
+      expect(paymentsRetentionDays(4)).toBe(5);
+    });
+
+    test("throws when retention is below the webhook-retry window", () => {
+      // A retention shorter than the provider retry window could prune a
+      // payment's idempotency row while a retry can still arrive, re-processing
+      // the paid session and risking a duplicate refund — so it must fail loudly.
+      expect(() =>
+        paymentsRetentionDays(WEBHOOK_RETRY_WINDOW_DAYS - 1),
+      ).toThrow(
+        "PRUNE_PAYMENTS_RETENTION_DAYS=2 is below the 3-day provider " +
+          "webhook-retry window. A shorter retention can prune a payment's " +
+          "idempotency row while the provider is still retrying its webhook, " +
+          "which would re-process the session and risk a duplicate refund. " +
+          "Set it to at least 3 (the default is 90).",
       );
     });
 
-    test("the live retention constant satisfies its own floor", () => {
-      // PRUNE_PAYMENTS_RETENTION_DAYS is validated at import; pin the invariant
-      // so a future default change can't silently drop below the floor.
-      expect(PRUNE_PAYMENTS_RETENTION_DAYS).toBeGreaterThanOrEqual(
-        WEBHOOK_RETRY_WINDOW_DAYS,
+    test("the live retention constant outlives a sealed order", () => {
+      expect(PRUNE_PAYMENTS_RETENTION_MS).toBeGreaterThanOrEqual(
+        CHECKOUT_BUNDLE_RETENTION_MS,
       );
     });
   });

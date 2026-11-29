@@ -48,6 +48,8 @@ export interface FakeStripe {
     checkout: FakeCheckout,
     changes?: { charged?: number; metadata?: Record<string, string> },
   ): Promise<{ body: string; signature: string }>;
+  /** Stripe accepts each later refund, but does not finish it. */
+  holdRefunds(): void;
   /** The buyer pays at Stripe. No callback is sent, so the app learns of the
    * payment only when it reads the checkout. */
   pay(checkout: FakeCheckout): void;
@@ -127,6 +129,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
   const paidAs = new Map<string, number>();
   const refunds: FakeRefund[] = [];
   let refusing = false;
+  let refundStatus: "pending" | "succeeded" = "succeeded";
 
   const intentJson = (id: string) => {
     const captured = requireValue(
@@ -198,7 +201,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       id: `re_blackbox_${refunds.length}`,
       object: "refund",
       payment_intent: asked.paymentIntent,
-      status: "succeeded",
+      status: refundStatus,
     });
   };
 
@@ -281,6 +284,9 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
         type: "checkout.session.completed",
       });
       return { body, signature: await signatureFor(body) };
+    },
+    holdRefunds: () => {
+      refundStatus = "pending";
     },
     pay: (checkout) => {
       paidAs.set(checkout.paymentIntent, checkout.amountTotal);
