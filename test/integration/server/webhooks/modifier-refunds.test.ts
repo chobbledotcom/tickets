@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { singleModifierMeta } from "#test-utils/factories.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { setupStripe } from "#test-utils/settings.ts";
@@ -83,11 +86,7 @@ describeWithEnv(
     });
 
     test("keeps and refunds when a modifier sold out before the webhook finalized", async () => {
-      await setupStripe();
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
       const modifier = await insertModifier({
         calcKind: "percent",
         calcValue: 10,

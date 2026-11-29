@@ -5,12 +5,12 @@ import { handleRequest } from "#routes";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  createTestListing,
+  createStripeTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
 import { mockWebhookRequest } from "#test-utils/mocks.ts";
-import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
+import { stubWebhookVerify } from "#test-utils/settings.ts";
 import { stripeRefundRequestShape } from "#test-utils/stripe/fixtures.ts";
 import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
@@ -30,12 +30,7 @@ const findRefundActivityEntry = async (listingId: number) => {
 
 describeWithEnv("server webhooks > refund logging", { db: true }, () => {
   test("logs success when the durable refund completes", async () => {
-    await setupStripe();
-
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     await deactivateTestListing(listing.id);
 
     const mockVerify = await stubWebhookVerify(
@@ -93,12 +88,7 @@ describeWithEnv("server webhooks > refund logging", { db: true }, () => {
   });
 
   test("automatic refund logs to activity log for price mismatch", async () => {
-    await setupStripe();
-
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
 
     const mockVerify = await stubWebhookVerify(
       checkoutSessionEvent({

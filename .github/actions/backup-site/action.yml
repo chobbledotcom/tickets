@@ -36,10 +36,8 @@ runs:
     - name: Back up the matching site
       shell: devenv --profile ci shell bash -- -e {0}
       env:
-        SITE_NAME: ${{ steps.resolve.outputs.site_name }}
         DB_URL: ${{ steps.resolve.outputs.db_url }}
         DB_TOKEN: ${{ steps.resolve.outputs.db_token }}
-        SCRIPT_ID: ${{ inputs.script_id }}
         STORAGE_ZONE_NAME: ${{ inputs.storage_zone_name }}
         STORAGE_ZONE_KEY: ${{ inputs.storage_zone_key }}
       run: |
@@ -47,5 +45,4 @@ runs:
         # Keep the returned token out of the logs.
         echo "::add-mask::$DB_TOKEN"
 
-        echo "Backing up $SITE_NAME ($SCRIPT_ID)"
         deno task backup
