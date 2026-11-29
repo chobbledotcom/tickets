@@ -97,8 +97,8 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
     desc: [
       "List all questions with their answers and each answer's selection total (owner only)",
       "Get a single question by ID, with its answers and their selection totals (owner only)",
-      "Create a question (owner only). Free-text questions may set answer_level to listing to ask once per booking row. The default is booking.",
-      "Update a question (owner only, all fields optional). The answer level cannot change after creation.",
+      "Create a question (owner only). Free text can ask once per booking, listing, or ticket.",
+      "Update a question (owner only). Its answer level cannot change.",
       "Delete a question (owner only, requires the question text as confirmation)",
     ],
     entry: ADMIN_API_RESOURCES.questions,
@@ -110,7 +110,7 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
   }),
   {
     description:
-      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A listing question gives one answer for each booked line it asks, and `line` names that row. `line` is null for an answer to the booking.",
+      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. `line` is null for an answer to the booking.",
     method: "GET",
     path: `${QUESTIONS_BASE}/:questionId/bookings`,
     response: json(ADMIN_API_EXAMPLE_QUESTION_BOOKINGS),

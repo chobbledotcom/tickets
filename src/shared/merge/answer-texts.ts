@@ -14,9 +14,9 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 
-/** The line answers of both attendees, one for each question and booking
- * row. Two answers for one key join into a comma-separated text, the target's
- * first. A text that both give is not repeated. */
+/** The line answers of both attendees, one for each question, booking row and
+ * ticket. Two answers for one key join into one comma-separated text, the
+ * target's first. A text that both give is not repeated. */
 export const joinedLineAnswers = (
   target: readonly LineAnswer[],
   source: readonly LineAnswer[],

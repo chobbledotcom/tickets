@@ -1,5 +1,5 @@
-/** Reads each stored answer straight from the tables, without merging answers
- * on distinct booking rows that happen to say the same thing. */
+/** Reads every answer stored for a booking line straight from the tables: one
+ * for each row and ticket, with no merging of rows that say the same. */
 
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
@@ -7,7 +7,8 @@ import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 
-/** One stored answer, including its booking row reference and unit column. */
+/** One stored answer: the question, the line and ticket it answers, and the
+ * words. */
 export type StoredLineAnswer = {
   listingId: number;
   packageGroupId: number;
@@ -17,7 +18,8 @@ export type StoredLineAnswer = {
   unit: number;
 };
 
-/** The attendee's line answers in question, line, then unit order. */
+/** The attendee's line answers, one for each row and ticket, in question,
+ * then line, then ticket order. */
 export const readStoredLineAnswers = async (
   attendeeId: number,
 ): Promise<StoredLineAnswer[]> => {

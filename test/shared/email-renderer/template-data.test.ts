@@ -73,8 +73,8 @@ describeEmailRenderer(() => {
       );
       const lines = [
         {
-          concealedQuestion: "Pupil name (Hidden bundle)",
-          question: "Pupil name (Secret Member in Hidden bundle)",
+          concealedQuestion: "Pupil name (Hidden bundle, ticket 1)",
+          question: "Pupil name (Secret Member in Hidden bundle, ticket 1)",
           text: "Ava",
         },
       ];
@@ -92,10 +92,10 @@ describeEmailRenderer(() => {
       const admin = await buildTestData([member], options);
 
       expect(buyer.entries[0]!.attendee.answers).toEqual([
-        { question: "Pupil name (Hidden bundle)", text: "Ava" },
+        { question: "Pupil name (Hidden bundle, ticket 1)", text: "Ava" },
       ]);
       expect(admin.entries[0]!.attendee.answers[0]?.question).toBe(
-        "Pupil name (Secret Member in Hidden bundle)",
+        "Pupil name (Secret Member in Hidden bundle, ticket 1)",
       );
     });
 

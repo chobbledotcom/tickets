@@ -135,12 +135,13 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  test("names a listing answer in a package by its package", async () => {
+  test("names a ticket answer in a package by its package", async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });
     const { question } = await seedListingLevelQuestion(
       [listing.id],
       "Pupil name",
+      "quantity",
     );
     const field = `question${question.id}_line${listing.id}_0_${pack.id}_ticket0`;
 
@@ -153,8 +154,8 @@ describeWithEnv("order answer lines", { db: true }, () => {
 
     expect(lines).toEqual([
       {
-        concealedQuestion: "Pupil name (Party Pack)",
-        question: "Pupil name (Hall in Party Pack)",
+        concealedQuestion: "Pupil name (Party Pack, ticket 1)",
+        question: "Pupil name (Hall in Party Pack, ticket 1)",
         text: "Ava",
       },
     ]);
@@ -166,6 +167,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     const { question } = await seedListingLevelQuestion(
       [listing.id],
       "Pupil name",
+      "quantity",
     );
     const field = `question${question.id}_line${listing.id}_900_0_ticket0`;
 
@@ -178,7 +180,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     );
 
     expect(lines?.map(({ concealedQuestion }) => concealedQuestion)).toEqual([
-      "Pupil name (Party Pack)",
+      "Pupil name (Party Pack, ticket 1)",
     ]);
   });
 
@@ -213,6 +215,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       const { question } = await seedListingLevelQuestion(
         [listing.id],
         "Pupil name",
+        "quantity",
       );
       const field = `question${question.id}${fieldEnd(listing.id)}`;
 
@@ -225,7 +228,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       );
 
       expect(lines?.map(({ question }) => question)).toEqual([
-        `Pupil name (${words})`,
+        `Pupil name (${words}, ticket 1)`,
       ]);
     });
   }
@@ -307,7 +310,7 @@ describe("order answer lines from staged question data", () => {
   });
 
   const pupilName = question(13, "Pupil name", [], {
-    answerLevel: "listing",
+    answerLevel: "quantity",
     displayType: "free_text",
   });
 
@@ -346,7 +349,7 @@ describe("order answer lines from staged question data", () => {
     ]);
   });
 
-  test("shows each line answer under its listing's entry, named by its line", () => {
+  test("shows each line answer under its listing's entry, named by its line and ticket", () => {
     const discoA = makeEntry({ id: 101 }, { id: 7 });
     const discoB = makeEntry({ id: 102 }, { id: 7 });
     const lines = orderAnswerLines(
@@ -355,15 +358,20 @@ describe("order answer lines from staged question data", () => {
         [pupilName],
         new Map([
           ["question13_line101_0_0_ticket0", "Sam"],
+          ["question13_line101_0_0_ticket1", "Sam"],
           ["question13_line102_0_0_ticket0", "Ben"],
         ]),
       ),
     );
 
     expect([lines.get(entryKey(discoA)), lines.get(entryKey(discoB))]).toEqual([
-      [{ question: "Pupil name (Disco A)", text: "Sam" }],
-      [{ question: "Pupil name (Disco B)", text: "Ben" }],
+      [
+        { question: "Pupil name (Disco A, ticket 1)", text: "Sam" },
+        { question: "Pupil name (Disco A, ticket 2)", text: "Sam" },
+      ],
+      [{ question: "Pupil name (Disco B, ticket 1)", text: "Ben" }],
     ]);
+    expect(eachAnswerOnce(lines.get(entryKey(discoA)) ?? [])).toHaveLength(2);
   });
 
   test("omits a free-text question when no text was held for it", () => {
@@ -430,16 +438,18 @@ describe("order answer lines from staged question data", () => {
       new Map([[5, "Party Pack"]]),
     );
 
-    expect(plain).toEqual([{ question: "Pupil name (Disco A)", text: "Sam" }]);
+    expect(plain).toEqual([
+      { question: "Pupil name (Disco A, ticket 1)", text: "Sam" },
+    ]);
     expect(packaged).toEqual([
       {
-        concealedQuestion: "Pupil name (Party Pack)",
-        question: "Pupil name (Disco A in Party Pack)",
+        concealedQuestion: "Pupil name (Party Pack, ticket 1)",
+        question: "Pupil name (Disco A in Party Pack, ticket 1)",
         text: "Ben",
       },
     ]);
     expect(packaged?.map(withoutMemberNames)).toEqual([
-      { question: "Pupil name (Party Pack)", text: "Ben" },
+      { question: "Pupil name (Party Pack, ticket 1)", text: "Ben" },
     ]);
   });
 
@@ -452,7 +462,9 @@ describe("order answer lines from staged question data", () => {
       ]),
     );
 
-    expect(lines).toEqual([{ question: "Pupil name (Disco A)", text: "Sam" }]);
+    expect(lines).toEqual([
+      { question: "Pupil name (Disco A, ticket 1)", text: "Sam" },
+    ]);
   });
 
   test("keeps the answers of one slot on two dates apart", () => {

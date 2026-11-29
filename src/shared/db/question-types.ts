@@ -20,17 +20,22 @@ export type QuestionDisplayType = v.InferOutput<
 
 export const isQuestionDisplayType = guardFor(QuestionDisplayTypeSchema);
 
-/** A free-text question asks once for the whole order or once for each booking
- *  line. A choice question always asks once for the order, because its answer
- *  can change the price. */
-export const QUESTION_ANSWER_LEVELS = ["booking", "listing"] as const;
+/** How often a free-text question asks. `booking` asks once for the order.
+ *  `listing` asks once for each booking line, and `quantity` once for each
+ *  ticket of a line. A choice question always asks once for the order,
+ *  because its answer can change the price. */
+export const QUESTION_ANSWER_LEVELS = [
+  "booking",
+  "listing",
+  "quantity",
+] as const;
 export const QuestionAnswerLevelSchema = v.picklist(QUESTION_ANSWER_LEVELS);
 export type QuestionAnswerLevel = v.InferOutput<
   typeof QuestionAnswerLevelSchema
 >;
 
 export const questionAnswerLevelError =
-  "Ask once per must be booking or listing";
+  "Ask once per must be booking, listing, or ticket";
 
 export const questionDisplayTypeError =
   "Display as must be radio buttons, a select box, or free text";
@@ -106,7 +111,8 @@ export type LineSlot = {
   parentListingId: number;
 };
 
-/** A booking line answer's stored unit. Listed-line answers always use 0. */
+/** One ticket of one booking line. The first ticket is unit 0. A question for
+ *  each line asks unit 0 only. */
 export type LineTicket = LineSlot & { unit: number };
 
 /** The date of the booking row that holds an answer. Two rows of one slot
@@ -115,7 +121,7 @@ export type LineTicket = LineSlot & { unit: number };
  *  row for each slot. */
 export type AnswerRowDate = { startAt?: string | null };
 
-/** A free-text answer for one booking line. */
+/** A free-text answer for one ticket of one booking line. */
 export type LineTextAnswer = TextAnswer & LineTicket & AnswerRowDate;
 
 /** One booking's chosen answers and free text, not attached to a line. */

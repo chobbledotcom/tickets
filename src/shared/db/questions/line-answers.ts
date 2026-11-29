@@ -1,4 +1,5 @@
-/** Questions that keep one answer on each booking line they ask on. */
+/** Questions that keep their answers on booking lines: one answer for each
+ * line, or one for each ticket of a line. */
 
 import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
 import { expandChildAllocations } from "#db/attendees/order-parents.ts";
@@ -8,6 +9,7 @@ import type {
   LineTextAnswer,
   LineTicket,
   Question,
+  QuestionAnswerLevel,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
 import { requiredMapValue } from "#fp";
@@ -15,11 +17,12 @@ import { t } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
-/** Whether the question keeps one answer on each booking line. */
+/** Whether the question keeps its answers on booking lines: one for each line,
+ * or one for each ticket of a line. */
 export const asksEachLine = (
   question: Pick<Question, "answerLevel" | "displayType">,
 ): boolean =>
-  question.displayType === "free_text" && question.answerLevel === "listing";
+  question.displayType === "free_text" && question.answerLevel !== "booking";
 
 /** The slot of a booking row. A row under a parent is named by its listing and
  * parent, because one parent gives one row of a child. The package of such a
@@ -56,14 +59,15 @@ export const lineKey = ({
   parentListingId,
 }: LineSlot): string => `${listingId}_${parentListingId}_${packageGroupId}`;
 
-/** One answer for each question and booking row. A row of one slot on
- * another date holds its own answer. */
+/** One answer for each question, ticket and booking row. A row of one slot
+ * on another date holds its own answer. */
 export const answerKey = (
   questionId: number,
-  line: LineSlot & AnswerRowDate,
-): string => `${questionId}:${lineKey(line)}:${line.startAt ?? ""}`;
+  ticket: LineTicket & AnswerRowDate,
+): string =>
+  `${questionId}:${lineKey(ticket)}:${ticket.startAt ?? ""}:${ticket.unit}`;
 
-/** The form field that holds the answer to a question on one booking line. */
+/** The form field that holds the answer to a question for one ticket. */
 export const ticketFieldName = (questionId: number, ticket: LineTicket) =>
   `question${questionId}_line${lineKey(ticket)}_ticket${ticket.unit}`;
 
@@ -81,8 +85,8 @@ export const heldFieldName = (
 const TICKET_FIELD =
   /^question(\d+)_line(\d+)_(\d+)_(\d+)_ticket(\d+)(?:_at(.*))?$/u;
 
-/** Recognize the scoped field namespace so a posted value for an unasked
- * line or an unsupported unit can be refused. */
+/** The question and ticket that a held answer name names. Any other name is
+ * not a ticket answer, so it reads as null. */
 export const ticketOfFieldOrNull = (
   name: string,
 ): { questionId: number; ticket: LineTicket & AnswerRowDate } | null => {
@@ -105,8 +109,24 @@ export const ticketOfFieldOrNull = (
   };
 };
 
-/** A booking line and the words a buyer reads for it. */
-export type AnswerLine = LineSlot & { label: string };
+/** Whether a stored answer is still held: the buyer still has the ticket that
+ * it names. A ticket at or above the booked quantity is gone. */
+export const isTicketHeld = (unit: number, quantity: number) => unit < quantity;
+
+/** The tickets of a line that a level asks about: unit 0 for each line, or
+ * one unit for each ticket of the line's quantity. Every line it is given
+ * takes at least one ticket. */
+export const unitsAsked = (
+  level: QuestionAnswerLevel,
+  quantity: number,
+): number[] =>
+  level === "quantity"
+    ? Array.from({ length: quantity }, (_, unit) => unit)
+    : [0];
+
+/** A booking line as a question names it: its slot, its booked quantity, and
+ * the words a buyer reads for it. */
+export type AnswerLine = LineSlot & { label: string; quantity: number };
 
 /** The names that a line's words are made from, by listing and by package. */
 export type LineNames = {
@@ -192,23 +212,38 @@ export const lineLabel = (slot: LineSlot, names: LineNames): string => {
       });
 };
 
-/** The words a buyer reads for one answer: the question, then the line. */
-export const lineAnswerName = (question: string, line: string): string =>
-  t("questions.line_answer.name", { line, question });
+/** The words a buyer reads for one answer: the question, then the line, then
+ * the ticket when the question asks for each ticket. */
+export const ticketAnswerName = (
+  question: Pick<Question, "answerLevel" | "text">,
+  lineWords: string,
+  unit: number,
+): string =>
+  t("questions.line_answer.name", {
+    line:
+      question.answerLevel === "quantity"
+        ? t("questions.line_answer.ticket", {
+            line: lineWords,
+            number: unit + 1,
+          })
+        : lineWords,
+    question: question.text,
+  });
 
 /** A booking row whose package and quantity are known. */
 type LineRow = { packageGroupId: number; quantity: number };
 
-/** The booking lines that an order makes. They come from the same split into
- * rows that the booking itself runs. */
-export const orderAnswerSlots = (
+/** The booking lines that an order makes, with their quantities. They come
+ * from the same split into rows that the booking itself runs, so each line
+ * here is one row that the booking creates. */
+export const orderLineQuantities = (
   items: readonly {
     listingId: number;
     packageGroupId?: number | undefined;
     quantity: number;
   }[],
   allocations: ChildAllocation[],
-): LineSlot[] => {
+): (LineSlot & { quantity: number })[] => {
   const bookings: (ListingBooking & LineRow)[] = items.map((item) => ({
     listingId: item.listingId,
     packageGroupId: item.packageGroupId ?? 0,
@@ -216,7 +251,7 @@ export const orderAnswerSlots = (
   }));
   return expandChildAllocations(bookings, allocations)
     .filter((row) => row.quantity > 0)
-    .map(lineSlotOf);
+    .map((row) => ({ ...lineSlotOf(row), quantity: row.quantity }));
 };
 
 /** The lines a question asks: all, or the ones whose listing is on its list. */
@@ -239,10 +274,11 @@ export type OrderQuestions = {
   names: LineNames;
 };
 
-/** One answer that the order owes: its question and line. */
+/** One answer that the order owes: its question, line and ticket. */
 type OwedAnswer = {
   question: QuestionWithAnswers;
   line: AnswerLine;
+  unit: number;
 };
 
 const answersOwed = ({
@@ -251,10 +287,13 @@ const answersOwed = ({
   questions,
 }: OrderQuestions): OwedAnswer[] =>
   questions.filter(asksEachLine).flatMap((question) =>
-    linesAskedBy(lines, questionListingMap?.get(question.id)).map((line) => ({
-      line,
-      question,
-    })),
+    linesAskedBy(lines, questionListingMap?.get(question.id)).flatMap((line) =>
+      unitsAsked(question.answerLevel, line.quantity).map((unit) => ({
+        line,
+        question,
+        unit,
+      })),
+    ),
   );
 
 /** A scoped answer has the same text limit on the booking page and Edit tab. */
@@ -269,11 +308,11 @@ export const lineAnswerLengthError = (
 /** Read one owed answer: present, and within the limit. */
 const readOwedAnswer = (
   form: URLSearchParams,
-  { line, question }: OwedAnswer,
+  { line, question, unit }: OwedAnswer,
 ): Result<LineTextAnswer> => {
-  const ticket: LineTicket = { ...lineSlotOf(line), unit: 0 };
+  const ticket: LineTicket = { ...lineSlotOf(line), unit };
   const text = (form.get(ticketFieldName(question.id, ticket)) ?? "").trim();
-  const name = lineAnswerName(question.text, line.label);
+  const name = ticketAnswerName(question, line.label, unit);
   const error =
     lineAnswerLengthError(text, name) ??
     (text === "" ? t("questions.line_answer.missing", { name }) : null);
@@ -282,16 +321,17 @@ const readOwedAnswer = (
     : errorResult(error);
 };
 
-/** The first posted answer that the order does not owe, whether for an
- * unbooked line, unasked question or unsupported unit. A blank is no answer. */
+/** The first posted answer that the order does not owe. It can be for a
+ * ticket above a line's quantity, a line the order does not book, or a
+ * question the order does not ask. A blank field is no answer. */
 const unowedAnswerOrNull = (
   form: URLSearchParams,
   asked: OrderQuestions,
   owed: readonly OwedAnswer[],
 ): string | null => {
   const owedFields = new Set(
-    owed.map(({ line, question }) =>
-      ticketFieldName(question.id, { ...lineSlotOf(line), unit: 0 }),
+    owed.map(({ line, question, unit }) =>
+      ticketFieldName(question.id, { ...lineSlotOf(line), unit }),
     ),
   );
   const questionById = new Map(asked.questions.map((q) => [q.id, q]));
@@ -304,9 +344,10 @@ const unowedAnswerOrNull = (
       name:
         question === undefined || !namesKnown(posted.ticket, asked.names)
           ? name
-          : lineAnswerName(
-              question.text,
+          : ticketAnswerName(
+              question,
               lineLabel(posted.ticket, asked.names),
+              posted.ticket.unit,
             ),
     });
   }

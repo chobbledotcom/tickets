@@ -13,6 +13,7 @@ import {
   getAttendeeTextAnswers,
   textAnswersOf,
 } from "#db/questions/attendee-answers/reads.ts";
+import { isTicketHeld } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
 import {
@@ -368,7 +369,7 @@ const resendNotification = async (
   ]);
   const freeTexts = heldFreeTexts(
     textAnswersOf(bookingTexts),
-    lineAnswers.filter(({ quantity }) => quantity > 0),
+    lineAnswers.filter(({ unit, quantity }) => isTicketHeld(unit, quantity)),
   );
 
   // The flags are the record of what never went out, so the claim captures

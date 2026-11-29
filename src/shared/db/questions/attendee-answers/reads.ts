@@ -192,8 +192,8 @@ export type AttendeeQuestionData = {
   /** The attendees whose answers changed since booking. Present only when the
    * loader feeds the answers cells, which mark a changed answer. */
   changedAttendeeIds?: ReadonlySet<number>;
-  /** attendeeId → the answers on the loaded listing's booking rows. The CSV
-   * export loads them. */
+  /** attendeeId → the line and ticket answers on the loaded listing, in line
+   * and ticket order. The CSV export loads them. */
   lineAnswerMap?: Map<number, LineAnswer[]>;
 };
 
@@ -244,7 +244,8 @@ export const getAttendeeTextAnswers = async (
     attendeeId,
   ) ?? new Map();
 
-/** One listing answer and its booking row's date and quantity. */
+/** One answer for one ticket of one booking line, with the line's booked
+ * quantity. A ticket at or above the quantity is no longer booked. */
 export type LineAnswer = LineTicket & {
   /** The date of the booking row that holds the answer. */
   startAt: string | null;
@@ -261,10 +262,11 @@ type LineAnswerRow = {
   quantity: number;
   question_id: number;
   start_at: string | null;
+  unit_index: number;
 };
 
 /** The line answers that `where` picks, decrypted for the owner, in the
- * owner's question order, then by booking row. */
+ * owner's question order, then by line, then by ticket. */
 const readLineAnswers = async (
   where: SqlStatement,
   privateKey: OwnerKeyReader,
@@ -272,16 +274,16 @@ const readLineAnswers = async (
   const rows = await queryAll<LineAnswerRow & { attendee_id: number }>(
     sql`SELECT attendee_answer.attendee_id, line.listing_id,
          line.parent_listing_id, line.package_group_id, line.quantity,
-         line.start_at, attendee_answer.question_id,
+         line.start_at, attendee_answer.question_id, attendee_answer.unit_index,
          string.encrypted_text
        FROM attendee_answers AS attendee_answer
        INNER JOIN listing_attendees AS line
          ON line.id = attendee_answer.booking_row_id
        INNER JOIN strings AS string ON string.id = attendee_answer.string_id
        LEFT JOIN questions AS question ON question.id = attendee_answer.question_id
-      WHERE ${where} AND attendee_answer.unit_index = 0
+      WHERE ${where}
       ORDER BY question.id IS NULL, question.sort_order,
-        attendee_answer.question_id, line.id`,
+        attendee_answer.question_id, line.id, attendee_answer.unit_index`,
   );
   const readFreeText = ownerAnswerText(privateKey);
   return mapParallel(async (row: LineAnswerRow & { attendee_id: number }) => ({
@@ -291,12 +293,12 @@ const readLineAnswers = async (
     questionId: row.question_id,
     startAt: row.start_at,
     text: await readFreeText(row.encrypted_text),
-    unit: 0,
+    unit: row.unit_index,
   }))(rows);
 };
 
-/** The attendee's listed-line answers, decrypted for the owner, in question
- * order and then booking row order. */
+/** The attendee's answers for each line and ticket, decrypted for the owner,
+ * in the owner's question order, then by line, then by ticket. */
 export const getAttendeeLineAnswers = (
   attendeeId: number,
   privateKey: OwnerKeyReader,

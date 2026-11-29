@@ -188,18 +188,18 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("accepts a listing answer level but not a ticket answer level", async () => {
-      const body = { display_type: "free_text", text: "Listing note" };
-      await expectQuestion(
-        postJson(QUESTIONS, { ...body, answer_level: "listing" }),
-        201,
-        (question) => expect(question.answer_level).toBe("listing"),
-      );
-      await expectApiError(
-        postJson(QUESTIONS, { ...body, answer_level: "quantity" }),
-        400,
-        "answer_level must be booking or listing",
-      );
+    test("accepts listing and ticket answer levels for free-text questions", async () => {
+      for (const answer_level of ["listing", "quantity"]) {
+        await expectQuestion(
+          postJson(QUESTIONS, {
+            answer_level,
+            display_type: "free_text",
+            text: "Booking note",
+          }),
+          201,
+          (question) => expect(question.answer_level).toBe(answer_level),
+        );
+      }
     });
 
     test("assigns the question to every listing when asked", async () => {

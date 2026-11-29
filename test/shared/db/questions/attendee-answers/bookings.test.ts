@@ -126,13 +126,13 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     expect(row!.listing_ids).toEqual([]);
   });
 
-  test("gives one row for each answered listing, naming its line", async () => {
+  test("gives one row for each ticket of a line question, naming its line", async () => {
     const disco = await createTestListing({ maxQuantity: 2, name: "Disco" });
-    const fair = await createTestListing({ name: "Fair" });
-    const attendee = await bookTestAttendee([disco.id, fair.id], "Parent");
+    const attendee = await bookTestAttendee([disco.id], "Parent");
     const { question } = await seedListingLevelQuestion(
-      [disco.id, fair.id],
+      [disco.id],
       "Pupil name",
+      "quantity",
     );
     await saveAttendeeAnswers(
       new Map([
@@ -141,8 +141,8 @@ describeWithEnv("db > question bookings", { db: true }, () => {
           {
             answerIds: [],
             lineAnswers: [
-              testLineAnswer(disco.id, question.id, "Ava"),
-              testLineAnswer(fair.id, question.id, "Amy"),
+              testLineAnswer(disco.id, question.id, "Ava", { unit: 0 }),
+              testLineAnswer(disco.id, question.id, "Amy", { unit: 1 }),
             ],
           },
         ],
@@ -155,13 +155,14 @@ describeWithEnv("db > question bookings", { db: true }, () => {
     );
 
     expect(rows.map(({ free_text, line }) => [free_text, line])).toEqual(
-      ["Ava", "Amy"].map((text, index) => [
+      ["Ava", "Amy"].map((text, ticket) => [
         text,
         {
-          listing_id: [disco.id, fair.id][index],
+          listing_id: disco.id,
           package_group_id: 0,
           parent_listing_id: 0,
           start_at: null,
+          ticket,
         },
       ]),
     );

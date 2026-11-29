@@ -10,7 +10,11 @@ import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import type { BookedAnswer, LineSlot } from "#db/question-types.ts";
+import type {
+  BookedAnswer,
+  LineTicket,
+  QuestionAnswerLevel,
+} from "#db/question-types.ts";
 import {
   type OwnerKeyReader,
   ownerAnswerText,
@@ -65,7 +69,7 @@ const recordAnswersStatement = (
         line.parent_listing_id, line.package_group_id, line.start_at
       FROM attendee_answers AS given
       INNER JOIN listing_attendees AS line ON line.id = given.booking_row_id
-      WHERE given.attendee_id = ${attendee} AND given.unit_index = 0
+      WHERE given.attendee_id = ${attendee}
     )
     INSERT INTO answers_at_booking
       (attendee_id, question_id, question_text, answer_id, answer_text,
@@ -232,10 +236,11 @@ export async function getBookedAnswers(
   )(rows);
 }
 
-/** The current and original free-text answer for a booked line, with the
- * original supplying the line and question when either is deleted. */
+/** The current and original free-text answer for a line and unit. The
+ * original still supplies the line and question when either is deleted. */
 export type BookedLineAnswer = BookedAnswer &
-  LineSlot & {
+  LineTicket & {
+    answerLevel: QuestionAnswerLevel;
     lineRemoved: boolean;
     quantity: number;
     startAt: string | null;
@@ -250,25 +255,28 @@ type ComparedLineRow = Pick<
   | "question_id"
   | "question_text"
 > & {
+  answer_level: QuestionAnswerLevel;
   line_removed: number;
   listing_id: number;
   package_group_id: number;
   parent_listing_id: number;
   quantity: number;
   start_at: string | null;
+  unit_index: number;
 };
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
 const comparedLineAnswers = (attendeeId: number): SqlStatement =>
   COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
-      SELECT booking_row_id, question_id FROM attendee_answers
-      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL AND unit_index = 0
+      SELECT booking_row_id, question_id, unit_index FROM attendee_answers
+      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
       UNION
-      SELECT booking_row_id, question_id FROM answers_at_booking
-      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL AND unit_index = 0
+      SELECT booking_row_id, question_id, unit_index FROM answers_at_booking
+      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
     )
-    SELECT pair.question_id, ${COMPARED_LINE_TEXTS.list},
+    SELECT pair.question_id, pair.unit_index, ${COMPARED_LINE_TEXTS.list},
+      COALESCE(booked.answer_level, question.answer_level) AS answer_level,
       COALESCE(line.listing_id, booked.listing_id) AS listing_id,
       COALESCE(line.parent_listing_id, booked.parent_listing_id) AS parent_listing_id,
       COALESCE(line.package_group_id, booked.package_group_id) AS package_group_id,
@@ -280,18 +288,18 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
     FROM pair
     LEFT JOIN answers_at_booking AS booked
       ON booked.attendee_id = ${attendeeId} AND booked.booking_row_id = pair.booking_row_id
-      AND booked.question_id = pair.question_id AND booked.unit_index = 0
+      AND booked.question_id = pair.question_id AND booked.unit_index = pair.unit_index
     LEFT JOIN attendee_answers AS given
       ON given.attendee_id = ${attendeeId} AND given.booking_row_id = pair.booking_row_id
-      AND given.question_id = pair.question_id AND given.unit_index = 0
+      AND given.question_id = pair.question_id AND given.unit_index = pair.unit_index
     LEFT JOIN listing_attendees AS line
       ON line.id = pair.booking_row_id AND line.attendee_id = ${attendeeId}
     LEFT JOIN strings AS givenString ON givenString.id = given.string_id
     LEFT JOIN questions AS question ON question.id = pair.question_id
     ORDER BY question.id IS NULL, question.sort_order,
-      pair.question_id, pair.booking_row_id`);
+      pair.question_id, pair.booking_row_id, pair.unit_index`);
 
-/** Answers for each listing row on the attendee detail page, including
+/** Answers for each line or ticket on the attendee detail page, including
  * answers given before an operator changed or removed them. */
 export const getBookedLineAnswers = async (
   attendeeId: number,
@@ -311,6 +319,7 @@ export const getBookedLineAnswers = async (
           : row.booked_free_text === null
             ? null
             : answer,
+        answerLevel: row.answer_level,
         askedAs: row.booked_question_text,
         changed,
         changesPrice: false,
@@ -319,6 +328,7 @@ export const getBookedLineAnswers = async (
         question: row.question_text,
         questionId: row.question_id,
         startAt: row.start_at,
+        unit: row.unit_index,
       };
     },
   )(rows);

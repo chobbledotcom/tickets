@@ -53,7 +53,7 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
     expect({ ...stored.rows[0] }).toEqual({ answer_level: "booking" });
   });
 
-  test("keeps a stored booking answer and refuses a second answer for the booking or the same row", async () => {
+  test("keeps a stored answer for the booking, and refuses a second answer to a question for the booking or for one ticket of a row", async () => {
     await removeAnswerLevel();
     await executeBatch([
       sql`INSERT INTO questions (id, text, display_type) VALUES (9201, 'Name?', 'free_text')`,
@@ -65,11 +65,11 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
 
     await questionAnswerLevel(context).up();
 
-    const answer = (bookingRow: number | null) =>
+    const answer = (bookingRow: number | null, unit = 0) =>
       execute(
         sql`INSERT INTO attendee_answers
-              (attendee_id, question_id, string_id, booking_row_id)
-              VALUES (1, 9201, 9401, ${bookingRow})`,
+              (attendee_id, question_id, string_id, booking_row_id, unit_index)
+              VALUES (1, 9201, 9401, ${bookingRow}, ${unit})`,
       );
     const stored = await getDb().execute(
       sql`SELECT booking_row_id, unit_index FROM attendee_answers WHERE question_id = 9201`,
@@ -80,6 +80,8 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
     await expect(answer(null)).rejects.toThrow("UNIQUE constraint failed");
     await answer(9501);
     await expect(answer(9501)).rejects.toThrow("UNIQUE constraint failed");
+    await answer(9501, 1);
+    await expect(answer(9501, 1)).rejects.toThrow("UNIQUE constraint failed");
   });
 
   test("indexes only the answers for a booking row, and a row delete finds them by that index", async () => {

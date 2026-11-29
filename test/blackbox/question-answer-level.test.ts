@@ -45,25 +45,6 @@ describeWithEnv("the answer level of a question", { db: true }, () => {
 
     expect(form.html).toMatch(/<option value="booking"[^>]*>One per booking</);
     expect(form.html).toMatch(/<option value="listing"[^>]*>One per listing</);
-    expect(form.html).not.toContain('value="quantity"');
     expect(page.html).toContain("This question asks: One per booking.");
-  });
-
-  test("the add form refuses a forged ticket answer level", async () => {
-    const { owner } = await openDiscos();
-    const refused = await owner.submit("/admin/questions", {
-      answerLevel: "quantity",
-      displayType: "free_text",
-      text: "Ticket note",
-    });
-
-    expect(refused.status).toBe(302);
-    const location = refused.location;
-    if (location === null) throw new Error("The form did not redirect.");
-    expect(new URL(location, "https://localhost").pathname).toBe(
-      "/admin/questions",
-    );
-    const page = await owner.get(location);
-    expect(page.html).toContain("Ask once per must be booking or listing");
   });
 });

@@ -95,7 +95,7 @@ describeWithEnv(
       expect(batch.get(attendeeId)).toEqual([a1.id]);
     });
 
-    test("settles booking-only text metadata without a lines property", async () => {
+    test("saves the submitted text only after the checkout settles", async () => {
       await setupStripe();
 
       const listing = await createTestListing({

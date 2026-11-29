@@ -267,7 +267,7 @@ export const mergedLineTexts = async (
   return (await readStoredLineAnswers(target.id)).map(({ text }) => text);
 };
 
-/** Save one answer for an attendee's own row on a listing. */
+/** Save one answer for the first ticket of an attendee's own row on a listing. */
 export const saveLineAnswer = (
   attendeeId: number,
   listingId: number,

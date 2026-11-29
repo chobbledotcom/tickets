@@ -21,7 +21,11 @@ import {
   THANK_YOU_URL,
   useCardShop,
 } from "#test/blackbox/card-shop.ts";
-import { attendeeIds, bookWithTypedNotes } from "#test/blackbox/discos.ts";
+import {
+  attendeeIds,
+  bookWithTypedNotes,
+  textOf,
+} from "#test/blackbox/discos.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -177,7 +181,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
   const errors = setupErrorSpy();
 
-  test("keeps booking and listing free text inside the order until settlement", async () => {
+  test("keeps free text at every answer level inside the order until settlement", async () => {
     const shop = await open();
     const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing);
     expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
@@ -218,6 +222,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     expectIncludesAll(String(sentMail.emailCall()?.body?.text), [
       "Booking note: Call my parent",
       "Listing note (Quiz Night): Ask for Ava",
+      "Ticket note (Quiz Night, ticket 1): Leave a blue badge",
     ]);
     expect(await stored(checkout)).toEqual(
       holding({
@@ -227,10 +232,16 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       }),
     );
     expect(await rosterOf(shop)).toEqual([["Sealed Buyer", 1]]);
-    const [id] = await attendeeIds(shop.api, shop.listing);
-    const detail = await shop.owner.get(`/admin/attendees/${id}`);
-    expectIncludesAll(detail.html, ["Call my parent", "Ask for Ava"]);
-    expect(await tableRowCount("strings")).toBe(2);
+    const [attendeeId] = await attendeeIds(shop.api, shop.listing);
+    const id = requireValue(attendeeId, "No settled booking");
+    const page = await shop.owner.get(`/admin/attendees/${id}`);
+    expect(page.status).toBe(200);
+    expectIncludesAll(textOf(page.html), [
+      "Booking note Call my parent",
+      "Listing note (Quiz Night) Ask for Ava",
+      "Ticket note (Quiz Night, ticket 1) Leave a blue badge",
+    ]);
+    expect(await tableRowCount("strings")).toBe(3);
   });
 
   test("removes the email text after returning a malformed charge", async () => {

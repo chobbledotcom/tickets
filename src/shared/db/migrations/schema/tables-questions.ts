@@ -26,13 +26,9 @@ import {
 } from "./scalar-columns.ts";
 import { type Column, declaredTables, type Index } from "./types.ts";
 
-// Preserve the preview schema. A preview ticket question reads as a listing
-// question until the ticket feature is available.
-const STORED_ANSWER_LEVELS = [...QUESTION_ANSWER_LEVELS, "quantity"] as const;
-
 const answerLevelColumn = [
   "answer_level",
-  oneOf("answer_level", STORED_ANSWER_LEVELS)(defaulted(text, "booking")),
+  oneOf("answer_level", QUESTION_ANSWER_LEVELS)(defaulted(text, "booking")),
 ] as const satisfies Column;
 
 const bookingAnswerIndex = (name: string): Index => ({
@@ -100,7 +96,7 @@ export const questionTables = declaredTables([
         sortOrderColumn,
         // The price modifier this answer triggers (an "answer"-trigger
         // modifier), or NULL for an answer with no price effect. Many answers
-        // may point at one tier. An answer has at most one modifier.
+        // may point at one "pricing tier" modifier; an answer has at most one.
         ["modifier_id", wholeNumberOrNull],
         // Precomputed COUNT of attendee_answers rows for this answer,
         // maintained by the ANSWER_AGGREGATE_TRIGGERS so the question/answer
@@ -275,7 +271,8 @@ export const questionTables = declaredTables([
         // The booking line an answer belongs to. NULL for an answer to the
         // whole booking, which is every row before this column.
         ["booking_row_id", wholeNumberOrNull],
-        // Retained for preview schema compatibility; new answers use 0.
+        // The ticket of the line, from 0. A question for each line, and an
+        // answer to the whole booking, keep 0.
         ["unit_index", wholeNumberStartingAtZero],
       ],
       indexes: [

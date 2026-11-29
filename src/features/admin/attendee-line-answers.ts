@@ -5,9 +5,10 @@ import {
   getBookedLineAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import {
-  lineAnswerName,
+  isTicketHeld,
   lineLabel,
   namesWithMissing,
+  ticketAnswerName,
 } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -16,8 +17,8 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { answerNote, noteLines } from "#templates/admin/answer-rows.ts";
 import { questionTextFlat } from "#templates/admin/questions.tsx";
 
-/** One answer as the attendee page shows it, with a note when its line is no
- * longer booked. */
+/** One answer as the attendee page shows it: what it answers, the answer, and
+ * a note when its ticket is no longer booked. */
 export type LineAnswerRow = {
   answer: string;
   name: string;
@@ -30,12 +31,14 @@ const lineAnswerNotes = (answer: BookedLineAnswer): string[] => {
     answer.lineRemoved && answer.question !== null
       ? []
       : noteLines(answerNote(answer));
-  if (answer.quantity < 1) notes.push(t("attendee_detail.no_longer_booked"));
+  if (!isTicketHeld(answer.unit, answer.quantity)) {
+    notes.push(t("attendee_detail.no_longer_booked"));
+  }
   return notes;
 };
 
-/** The answers for each line, with the original preserved when the answer
- * changes, the question is deleted, or the line is removed. */
+/** The answers for each line and ticket, with the original preserved when
+ * the answer changes, the question is deleted, or the line is removed. */
 export const loadLineAnswerRows = async (
   attendeeId: number,
 ): Promise<LineAnswerRow[]> => {
@@ -72,9 +75,10 @@ export const loadLineAnswerRows = async (
     const text = showOriginal ? answer.answerAtBooking : answer.answer;
     return {
       answer: text ?? t("attendee_form.no_answer"),
-      name: lineAnswerName(
-        questionTextFlat(wording),
+      name: ticketAnswerName(
+        { answerLevel: answer.answerLevel, text: questionTextFlat(wording) },
         date ? `${listing}, ${date}` : listing,
+        answer.unit,
       ),
       notes: lineAnswerNotes(answer),
     };

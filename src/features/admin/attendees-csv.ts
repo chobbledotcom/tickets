@@ -5,10 +5,8 @@
  */
 
 import { isServicing } from "#db/attendees/kind.ts";
-import type {
-  AttendeeQuestionData,
-  LineAnswer,
-} from "#db/questions/attendee-answers/reads.ts";
+import type { QuestionWithAnswers } from "#db/question-types.ts";
+import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
 import {
   asksEachLine,
   lineKey,
@@ -108,35 +106,75 @@ export const listingInfoColumns = <T>(
     : []),
 ];
 
-const belongsToExportRow = (answer: LineAnswer, row: Attendee, slot: string) =>
-  Math.min(row.quantity, answer.quantity) > 0 &&
-  lineKey(answer) === slot &&
-  (answer.startAt?.slice(0, 10) ?? null) === row.date;
+type LineAnswerIndex = {
+  mostTickets: number;
+  texts: Map<number, Map<Attendee, string[]>>;
+};
 
-/** Index each listing question's answer by its export row. An attendee can
- * have multiple rows with different dates, packages or parents. */
+const unitsFor = (
+  texts: LineAnswerIndex["texts"],
+  questionId: number,
+  row: Attendee,
+): string[] => {
+  let rows = texts.get(questionId);
+  if (rows === undefined) {
+    rows = new Map();
+    texts.set(questionId, rows);
+  }
+  let units = rows.get(row);
+  if (units === undefined) {
+    units = [];
+    rows.set(row, units);
+  }
+  return units;
+};
+
+/** Keep each row's answers at their stored ticket positions. The same
+ * attendee can have several rows, each with its own line slot and date. */
 const indexLineAnswers = (
   attendees: readonly Attendee[],
   answers: AttendeeQuestionData["lineAnswerMap"],
-): Map<number, Map<Attendee, string>> => {
-  const texts = new Map<number, Map<Attendee, string>>();
+): LineAnswerIndex => {
+  const texts: LineAnswerIndex["texts"] = new Map();
+  let mostTickets = 1;
   for (const row of attendees) {
+    mostTickets = Math.max(mostTickets, row.quantity);
     const rowAnswers = answers?.get(row.id);
     if (!rowAnswers?.length) continue;
 
     const slot = lineKey(lineSlotOfRow(row));
     for (const answer of rowAnswers) {
-      if (!belongsToExportRow(answer, row, slot)) continue;
-
-      let rows = texts.get(answer.questionId);
-      if (rows === undefined) {
-        rows = new Map();
-        texts.set(answer.questionId, rows);
+      // The export rows and answers are read separately. Hide a ticket's
+      // answer if either read shows that the row no longer holds that ticket.
+      if (
+        answer.unit >= Math.min(row.quantity, answer.quantity) ||
+        lineKey(answer) !== slot ||
+        (answer.startAt?.slice(0, 10) ?? null) !== row.date
+      ) {
+        continue;
       }
-      rows.set(row, answer.text);
+
+      unitsFor(texts, answer.questionId, row)[answer.unit] = answer.text;
     }
   }
-  return texts;
+  return { mostTickets, texts };
+};
+
+/** The columns of a line question. A question for each ticket takes one
+ * column for each ticket, up to the most tickets that a row holds. A question
+ * for each line takes one column, with the answer of the row's line. */
+const lineQuestionColumns = (
+  q: QuestionWithAnswers,
+  { mostTickets, texts }: LineAnswerIndex,
+): Column<Attendee>[] => {
+  const rows = texts.get(q.id);
+  const perTicket = q.answerLevel === "quantity";
+  return Array.from({ length: perTicket ? mostTickets : 1 }, (_, unit) => ({
+    header: perTicket
+      ? t("csv.col.ticket_answer", { number: unit + 1, question: q.text })
+      : q.text,
+    value: (row: Attendee) => rows?.get(row)?.[unit] ?? "",
+  }));
 };
 
 /** One column per custom question, each cell the attendee's chosen answer (for
@@ -155,25 +193,25 @@ const questionColumns = (
   const lineAnswers = questions.some(asksEachLine)
     ? indexLineAnswers(attendees, data?.lineAnswerMap)
     : undefined;
-  return questions.map((q) => {
-    if (asksEachLine(q)) {
-      const rows = lineAnswers?.get(q.id);
-      return { header: q.text, value: (row: Attendee) => rows?.get(row) ?? "" };
-    }
-    return {
-      header: q.text,
-      value: (row: Attendee) => {
-        if (q.displayType === "free_text") {
-          return textMap?.get(row.id)?.get(q.id) ?? "";
-        }
-        const ids = answerMap.get(row.id) ?? [];
-        const matched = ids.find((id) =>
-          q.answers.some((ans) => ans.id === id),
-        );
-        return matched ? requiredMapValue(answerText, matched) : "";
-      },
-    };
-  });
+  return questions.flatMap((q) =>
+    lineAnswers && asksEachLine(q)
+      ? lineQuestionColumns(q, lineAnswers)
+      : [
+          {
+            header: q.text,
+            value: (a: Attendee) => {
+              if (q.displayType === "free_text") {
+                return textMap?.get(a.id)?.get(q.id) ?? "";
+              }
+              const ids = answerMap.get(a.id) ?? [];
+              const matched = ids.find((id) =>
+                q.answers.some((ans) => ans.id === id),
+              );
+              return matched ? requiredMapValue(answerText, matched) : "";
+            },
+          },
+        ],
+  );
 };
 
 type AttendeeCsvOptions = {

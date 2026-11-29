@@ -61,7 +61,8 @@ export const testFreeTextQuestion = (
 ): QuestionWithAnswers =>
   testQuestion({ displayType: "free_text", id, text, ...overrides });
 
-/** A free-text answer for one booking line, by default the listing's own row. */
+/** A free-text answer for one ticket of one booking line: by default the
+ * first ticket of the listing's own row. */
 export const testLineAnswer = (
   listingId: number,
   questionId: number,

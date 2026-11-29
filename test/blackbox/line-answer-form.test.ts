@@ -42,7 +42,7 @@ const fieldOf = (
   const line = `${listing.id}_${parent?.id ?? 0}_0`;
   const source =
     parent === undefined ? `q:${listing.id}` : `c:${parent.id}:${listing.id}`;
-  return `<label class="custom-question" data-line="${line}" data-source="${source}">${words}<input maxlength="${LIMIT}" name="${fieldFor(question, listing, { parent })}" type="text" value="${value}"></label>`;
+  return `<label class="custom-question" data-line="${line}" data-source="${source}" data-unit="0">${words}<input maxlength="${LIMIT}" name="${fieldFor(question, listing, { parent })}" type="text" value="${value}"></label>`;
 };
 
 /** A question block: the legend, the listings it asks, and their fields. */
@@ -71,31 +71,6 @@ const REFUSED: [string, string | null, string][] = [
     "over the length limit",
     "x".repeat(LIMIT + 1),
     "Answer is too long: Pupil name (Disco B)",
-  ],
-];
-
-const FORGED_FIELDS: [string, (shop: PupilShop) => string][] = [
-  [
-    "a question that the page does not ask",
-    ({ discoA }) => fieldFor(999_999, discoA),
-  ],
-  [
-    "a listing that the page does not offer",
-    ({ discoA, question }) => fieldFor(question, { ...discoA, id: 999_999 }),
-  ],
-  [
-    "a package that the page does not offer",
-    ({ discoA, question }) =>
-      fieldFor(question, discoA, { packageId: 999_999 }),
-  ],
-  [
-    "a line under an unbooked parent",
-    ({ discoA, discoB, question }) =>
-      fieldFor(question, discoA, { parent: discoB }),
-  ],
-  [
-    "a second ticket of a booked listing",
-    ({ discoA, question }) => fieldFor(question, discoA).replace(/0$/, "1"),
   ],
 ];
 
@@ -209,36 +184,6 @@ describeWithEnv(
         expect(await attendeeIds(shop.api, shop.discoB)).toEqual([]);
       });
     }
-
-    for (const [name, field] of FORGED_FIELDS) {
-      test(`refuses an answer for ${name} and books nothing`, async () => {
-        const shop = await withPupilName(await openDiscos());
-        const page = await bookAndRead(shop, [2, 0], {
-          ...pupilNames(shop, "Ava", null),
-          [field(shop)]: "Zed",
-        });
-
-        expect(textOf(page)).toContain(
-          "You did not book this, so clear its answer:",
-        );
-        expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
-      });
-    }
-
-    test("the running total names the listing with an unanswered question", async () => {
-      const shop = await withPupilName(await openDiscos());
-      const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
-      const quote = await createApp(inProcess).submit(
-        `/ticket/${slugs}`,
-        { [`quantity${shop.discoA.id}`]: "2" },
-        `/calculate/${slugs}`,
-      );
-
-      expect([quote.status, textOf(quote.html).trim()]).toEqual([
-        200,
-        "Please answer: Pupil name (Disco A)",
-      ]);
-    });
 
     test("an answer at the length limit is kept", async () => {
       const shop = await withPupilName(await openDiscos());

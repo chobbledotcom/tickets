@@ -63,10 +63,7 @@ const LineTextAnswerSchema = v.strictObject({
   listingId: positiveInt,
   packageGroupId: integerAtLeast(0),
   parentListingId: integerAtLeast(0),
-  unit: v.pipe(
-    v.number(),
-    v.check((unit) => unit === 0),
-  ),
+  unit: integerAtLeast(0),
 });
 
 /** The text that stays in the sealed order until the booking commits. */

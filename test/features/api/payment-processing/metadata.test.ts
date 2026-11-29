@@ -97,7 +97,7 @@ describe("reading a booking out of a paid checkout", () => {
           parentListingId: 0,
           questionId: 2,
           text: "Ava",
-          unit: 0,
+          unit: 1,
         },
       ],
     };

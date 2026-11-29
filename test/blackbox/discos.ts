@@ -77,19 +77,21 @@ export const addQuestion = async (
 };
 
 /** How often a question asks, as the add form names it. */
-type AnswerLevel = "booking" | "listing";
+export type AnswerLevel = "booking" | "listing" | "quantity";
 
 /** Two discos and a "Pupil name" question that asks once for each listing. */
 export type PupilShop = Discos & { readonly question: number };
 
-/** The owner adds a "Pupil name" question that asks once for each listing.
- * The question is asked on `askedOn`, or on every listing. */
+/** The owner adds a "Pupil name" question that asks once for each listing, or
+ * once for each ticket. The question is asked on `askedOn`, or on every
+ * listing. */
 export const withPupilName = async (
   discos: Discos,
   askedOn?: SeededListing,
+  level: AnswerLevel = "listing",
 ): Promise<PupilShop> => ({
   ...discos,
-  question: await addQuestion(discos.owner, "Pupil name", "listing", askedOn),
+  question: await addQuestion(discos.owner, "Pupil name", level, askedOn),
 });
 
 /** Where a booking line comes from: the parent it is booked under, or the
@@ -97,26 +99,29 @@ export const withPupilName = async (
 export type LinePath = {
   readonly parent?: SeededListing | undefined;
   readonly packageId?: number;
+  readonly ticket?: number;
 };
 
-/** The field of the booking form that answers a question for one booking line. */
+/** The field of the booking form that answers a question for one ticket of
+ * one booking line. The first ticket is 1. */
 export const fieldFor = (
   question: number,
   listing: SeededListing,
-  { packageId = 0, parent }: LinePath = {},
+  { packageId = 0, parent, ticket = 1 }: LinePath = {},
 ): string =>
-  `question${question}_line${listing.id}_${parent?.id ?? 0}_${packageId}_ticket0`;
+  `question${question}_line${listing.id}_${parent?.id ?? 0}_${packageId}_ticket${ticket - 1}`;
 
-/** Book one place with typed booking and listing answers. */
+/** Book one place with a typed answer at each level. */
 export const bookWithTypedNotes = async (
   owner: App,
   listing: SeededListing,
 ) => {
   const booking = await addQuestion(owner, "Booking note", "booking");
   const line = await addQuestion(owner, "Listing note", "listing");
+  const ticket = await addQuestion(owner, "Ticket note", "quantity");
   const lineField = fieldFor(line, listing);
+  const ticketField = fieldFor(ticket, listing);
   const bookingText = "Call my parent";
-  const lineText = "Ask for Ava";
   const slot = {
     listingId: listing.id,
     packageGroupId: 0,
@@ -125,14 +130,18 @@ export const bookWithTypedNotes = async (
   };
   const texts = {
     booking: [{ questionId: booking, text: bookingText }],
-    lines: [{ ...slot, questionId: line, text: lineText }],
+    lines: [
+      { ...slot, questionId: line, text: "Ask for Ava" },
+      { ...slot, questionId: ticket, text: "Leave a blue badge" },
+    ],
   };
   const sent = await createApp(inProcess).submit(`/ticket/${listing.slug}`, {
     email: "buyer@example.com",
     name: "Sealed Buyer",
     [`quantity${listing.id}`]: "1",
     [`question${booking}`]: bookingText,
-    [lineField]: lineText,
+    [lineField]: texts.lines[0]!.text,
+    [ticketField]: texts.lines[1]!.text,
   });
   return { sent, texts };
 };
@@ -147,6 +156,23 @@ export const pupilNames = (
   [fieldFor(question, discoA)]: forA,
   [fieldFor(question, discoB)]: forB,
 });
+
+/** The pupil names of a shop, ticket by ticket, on disco A then disco B. */
+export const ticketNames = (
+  { discoA, discoB, question }: PupilShop,
+  forA: readonly string[],
+  forB: readonly string[] = [],
+): Fields =>
+  Object.fromEntries([
+    ...forA.map((name, at) => [
+      fieldFor(question, discoA, { ticket: at + 1 }),
+      name,
+    ]),
+    ...forB.map((name, at) => [
+      fieldFor(question, discoB, { ticket: at + 1 }),
+      name,
+    ]),
+  ]);
 
 /** A parent books places on both discos through the booking form. */
 export const book = (

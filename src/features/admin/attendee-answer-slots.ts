@@ -42,3 +42,14 @@ export const asksOnSlot = (
   asksEachLine(question) &&
   (question.assignAll ||
     assignments.get(question.id)?.includes(slot.listingId) === true);
+
+/** Only questions for each ticket ask after the first ticket. */
+export const slotAsksUnit = (
+  slot: AnswerSlot,
+  question: Question,
+  unit: number,
+): boolean =>
+  Number.isSafeInteger(unit) &&
+  unit >= 0 &&
+  unit < slot.quantity &&
+  (question.answerLevel === "quantity" || unit === 0);

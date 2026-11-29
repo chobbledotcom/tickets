@@ -124,7 +124,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     expect(await usedCounts()).toEqual([2]);
   });
 
-  test("keeps the last answer when one line repeats a question", async () => {
+  test("keeps the last answer when one ticket repeats a question", async () => {
     const saved = await savedOnTwoDiscos(({ a, q }) => ({
       lineAnswers: [
         testLineAnswer(a, q, "First"),
@@ -133,6 +133,24 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     }));
     expect(await saved.read()).toEqual([
       testLineAnswer(saved.a, saved.q, "Last"),
+    ]);
+  });
+
+  test("files one answer for each ticket of a line", async () => {
+    const disco = await createTestListing({ name: "Disco A" });
+    const attendee = await bookTestAttendee(
+      [{ listingId: disco.id, quantity: 2 }],
+      "Parent",
+    );
+    const pupil = await listingLevelQuestion();
+    await saveFor(attendee.id, {
+      lineAnswers: [0, 1].map((unit) =>
+        testLineAnswer(disco.id, pupil.id, `Pupil ${unit + 1}`, { unit }),
+      ),
+    });
+    expect(await readStoredLineAnswers(attendee.id)).toEqual([
+      testLineAnswer(disco.id, pupil.id, "Pupil 1", { unit: 0 }),
+      testLineAnswer(disco.id, pupil.id, "Pupil 2", { unit: 1 }),
     ]);
   });
 

@@ -10,8 +10,8 @@ import {
   attendeePage,
   book,
   openDiscos,
-  pupilNames,
   textOf,
+  ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import type { Fields } from "#test/blackbox/driver.ts";
@@ -22,10 +22,10 @@ const REFUSED =
   "A listing that you removed has answers. To remove it and delete its answers, tick &quot;Delete the answers for removed listings&quot;.";
 
 /** A parent books two places on disco A and one on disco B, with a name for
- * each listing. */
+ * each. */
 const bookedBoth = async () => {
-  const shop = await withPupilName(await openDiscos());
-  await book(shop, [2, 1], pupilNames(shop, "Ava", "Ben"));
+  const shop = await withPupilName(await openDiscos(), undefined, "quantity");
+  await book(shop, [2, 1], ticketNames(shop, ["Ava", "Amy"], ["Ben"]));
   const id = requireValue(
     (await attendeeIds(shop.api, shop.discoA))[0],
     "Disco A has no booking",
@@ -77,7 +77,9 @@ describeWithEnv(
 
       expect(sent.status).toBe(200);
       expect(textOf(sent.html)).toContain(REFUSED);
-      expect(await attendeePage(shop)).toContain("Pupil name (Disco B) Ben");
+      expect(await attendeePage(shop)).toContain(
+        "Pupil name (Disco B, ticket 1) Ben",
+      );
     });
 
     test("with the box ticked, removes the line but keeps the original answer in history", async () => {
@@ -87,8 +89,12 @@ describeWithEnv(
 
       expect(sent.status).toBe(302);
       const page = await attendeePage(shop);
-      expect(page).toContain("Pupil name (Disco A) Ava");
-      expect(page).toContain("Pupil name (Disco B) Ben No longer booked");
+      expect(page).toContain(
+        "Pupil name (Disco A, ticket 1) Ava Pupil name (Disco A, ticket 2) Amy",
+      );
+      expect(page).toContain(
+        "Pupil name (Disco B, ticket 1) Ben No longer booked",
+      );
     });
 
     test("the box does not delete the answers of a line that stays", async () => {
@@ -97,7 +103,9 @@ describeWithEnv(
         qty1: "1",
       });
 
-      expect(await attendeePage(shop)).toContain("Pupil name (Disco B) Ben");
+      expect(await attendeePage(shop)).toContain(
+        "Pupil name (Disco B, ticket 1) Ben",
+      );
     });
 
     for (const [name, extra, reason] of API_REFUSALS) {
@@ -105,7 +113,9 @@ describeWithEnv(
         const { answer, shop } = await updateWithoutDiscoB(extra);
 
         expect([answer.status, answer.body]).toEqual([400, { error: reason }]);
-        expect(await attendeePage(shop)).toContain("Pupil name (Disco B) Ben");
+        expect(await attendeePage(shop)).toContain(
+          "Pupil name (Disco B, ticket 1) Ben",
+        );
       });
     }
 
@@ -117,7 +127,7 @@ describeWithEnv(
       expect(answer.status).toBe(200);
       expect(await attendeeIds(shop.api, shop.discoB)).toEqual([]);
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco B) Ben No longer booked",
+        "Pupil name (Disco B, ticket 1) Ben No longer booked",
       );
     });
   },

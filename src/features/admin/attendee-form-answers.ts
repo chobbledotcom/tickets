@@ -5,7 +5,6 @@ import type {
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import type {
   AnswerRowDate,
-  LineSlot,
   LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
@@ -19,6 +18,7 @@ import {
   lineAnswerLengthError,
   lineSlotOfRow,
   ticketOfFieldOrNull,
+  unitsAsked,
 } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
@@ -32,6 +32,7 @@ import {
   answerSlotOf,
   asksOnSlot,
   questionsForAnswerSlots,
+  slotAsksUnit,
 } from "./attendee-answer-slots.ts";
 
 export type EditLineAnswerField = {
@@ -39,6 +40,7 @@ export type EditLineAnswerField = {
   question: QuestionWithAnswers;
   slot: AnswerSlot;
   text: string;
+  unit: number;
 };
 
 const storedSlotOf = (row: ListingAttendeeRow): AnswerSlot => ({
@@ -48,7 +50,7 @@ const storedSlotOf = (row: ListingAttendeeRow): AnswerSlot => ({
   startAt: row.start_at,
 });
 
-const rowKey = (slot: LineSlot & AnswerRowDate) =>
+const rowKey = (slot: Omit<LineTicket, "unit"> & AnswerRowDate) =>
   bookingSlotKey(
     slot.listingId,
     slot.startAt,
@@ -82,15 +84,18 @@ export const loadEditLineAnswerFields = async (
   );
   if (asked.length === 0) return [];
   const saved = await savedTexts(attendeeId);
-  return asked.map(({ question, slot }) => {
-    const name = heldFieldName(question.id, { ...slot, unit: 0 });
-    return {
-      name,
-      question,
-      slot,
-      text: submitted?.get(name) ?? saved.get(name) ?? "",
-    };
-  });
+  return asked.flatMap(({ question, slot }) =>
+    unitsAsked(question.answerLevel, slot.quantity).map((unit) => {
+      const name = heldFieldName(question.id, { ...slot, unit });
+      return {
+        name,
+        question,
+        slot,
+        text: submitted?.get(name) ?? saved.get(name) ?? "",
+        unit,
+      };
+    }),
+  );
 };
 
 type EditedAnswerField = {
@@ -120,7 +125,7 @@ const resolveEditedAnswer = (
     !slot ||
     !question ||
     !asksOnSlot(question, slot, questionListingMap) ||
-    ticket.unit !== 0
+    !slotAsksUnit(slot, question, ticket.unit)
   ) {
     return errorResult(t("questions.line_answer.not_booked", { name: label }));
   }
@@ -128,7 +133,7 @@ const resolveEditedAnswer = (
   if (lengthError !== null) return errorResult(lengthError);
   const { quantity: _quantity, ...row } = slot;
   return okResult({
-    answer: { ...row, questionId, text, unit: 0 },
+    answer: { ...row, questionId, text, unit: ticket.unit },
     label,
   });
 };
@@ -166,7 +171,8 @@ export const parseEditLineAnswers = async (
   const fields = { questionListingMap, questionsById, slotsByField };
   for (const field of edited) {
     const { name, text } = field;
-    // Removing an answered line can post its old, unchanged text.
+    // Lowering the quantity or removing an answered line posts the old text
+    // from the still-visible field. That is not an edit to the answer.
     if ((saved.get(name)?.trim() ?? "") === text) continue;
     const resolved = resolveEditedAnswer(field, fields);
     if (!resolved.ok) return resolved;

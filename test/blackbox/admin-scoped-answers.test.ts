@@ -16,11 +16,12 @@ const QUESTION_BOOKINGS = v.object({
   bookings: v.array(
     v.object({
       free_text: v.string(),
-      line: v.strictObject({
+      line: v.object({
         listing_id: v.number(),
         package_group_id: v.number(),
         parent_listing_id: v.number(),
         start_at: v.nullable(v.string()),
+        ticket: v.number(),
       }),
     }),
   ),
@@ -52,7 +53,8 @@ const freeTextAnswer = (
   questionId: number,
   listingId: number,
   freeText: string,
-) => ({ freeText, line: { listing_id: listingId }, questionId });
+  unit = 0,
+) => ({ freeText, line: { listing_id: listingId, ticket: unit }, questionId });
 
 describeWithEnv(
   "admin writes of scoped free text",
@@ -176,7 +178,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses a wrong assignment, unsupported field, or duplicate before touching the booking", async () => {
+    test("refuses a wrong assignment, unit, or duplicate before touching the booking", async () => {
       const { api, discoA, discoB, owner } = await openDiscos();
       const line = await addQuestion(owner, "Listing note", "listing", discoA);
       const valid = freeTextAnswer(line, discoA.id, "Kept text");
@@ -193,7 +195,7 @@ describeWithEnv(
       );
       for (const answers of [
         [freeTextAnswer(line, discoB.id, "Wrong assignment")],
-        [{ ...valid, line: { ...valid.line, ticket: 1 } }],
+        [freeTextAnswer(line, discoA.id, "Wrong unit", 1)],
         [valid, { ...valid, freeText: "Duplicate" }],
       ]) {
         expect(
@@ -251,6 +253,52 @@ describeWithEnv(
       ).toBe(302);
       expect((await assign(String(discoA.id))).status).toBe(302);
       expect(await textareaValue(owner, id, field)).toBe("Keep this answer");
+    });
+
+    test("checks tickets against the desired quantity and preserves a dropped ticket's answer", async () => {
+      const { api, discoA, owner } = await openDiscos();
+      const question = await addQuestion(
+        owner,
+        "Ticket note",
+        "quantity",
+        discoA,
+      );
+      const ticket = freeTextAnswer(question, discoA.id, "Second ticket", 1);
+      const firstField = `${fieldFor(question, discoA)}_at`;
+      const secondField = `${fieldFor(question, discoA, { ticket: 2 })}_at`;
+      const id = createdId(
+        await api.post(CREATE, {
+          lines: [{ listingId: discoA.id, quantity: 1 }],
+          name: "Ticket Buyer",
+        }),
+      );
+      const booking = `${CREATE}/${id}`;
+      expect((await api.put(booking, { answers: [ticket] })).status).toBe(400);
+      expect(
+        (
+          await api.put(booking, {
+            answers: [ticket],
+            lines: [{ listingId: discoA.id, quantity: 2 }],
+          })
+        ).status,
+      ).toBe(200);
+      const save = (fields: Record<string, string>) =>
+        owner.submit(edit(id), fields, `/admin/attendees/${id}`);
+      const rejected = await save({
+        [firstField]: "Keep my draft",
+        [secondField]: "Changed hidden ticket",
+        qty0: "1",
+      });
+      expect(rejected.html).toContain("Keep my draft");
+      expect(rejected.html).toContain("Changed hidden ticket");
+      expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");
+      expect(
+        (await save({ [firstField]: "First ticket", qty0: "1" })).status,
+      ).toBe(302);
+      expect(await textareaValue(owner, id, secondField)).toBeUndefined();
+      expect((await save({ qty0: "2" })).status).toBe(302);
+      expect(await textareaValue(owner, id, firstField)).toBe("First ticket");
+      expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");
     });
   },
 );

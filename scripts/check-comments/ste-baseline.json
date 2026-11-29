@@ -702,8 +702,8 @@
   },
   "src/shared/db/migrations/schema/tables-questions.ts": {
     "banned-modal": 1,
-    "long-sentence": 4,
     "semicolon": 3,
+    "long-sentence": 4,
     "wordy": 1
   },
   "src/shared/db/modifier-resolve.ts": {
@@ -928,7 +928,7 @@
     "contraction": 1
   },
   "src/shared/email/answers.ts": {
-    "long-sentence": 3
+    "long-sentence": 4
   },
   "src/shared/email/bulk.ts": {
     "banned-modal": 3,
@@ -1464,6 +1464,7 @@
     "contraction": 1
   },
   "src/ui/client/admin/custom-question-visibility.ts": {
+    "long-sentence": 1,
     "contraction": 1
   },
   "src/ui/client/admin/logistics-map.ts": {

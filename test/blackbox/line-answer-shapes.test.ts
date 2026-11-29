@@ -72,19 +72,14 @@ const wholeOrder = (shop: PupilShop, shape: Shape): Fields => ({
   ),
 });
 
-const HALL = {
-  max_attendees: 20,
-  max_quantity: 4,
-  name: "Hall",
-  unit_price: 0,
-};
+const HALL = { max_attendees: 20, name: "Hall", unit_price: 0 };
 
 /** A package of the Hall, that hides or shows its member. */
 const hallPackage =
   (hidden: boolean) =>
   async (discos: Discos): Promise<[PupilShop, Shape]> => {
     const member = await addListing(discos.api, HALL);
-    const pack = await addPartyPack(discos, [member], { hidden, quantity: 2 });
+    const pack = await addPartyPack(discos, [member], { hidden });
     const shop = await withPupilName(discos);
     const line = { listing: member, packageId: pack.id };
     return [

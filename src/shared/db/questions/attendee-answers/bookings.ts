@@ -1,9 +1,10 @@
 /**
  * The bookings that answered a question: the read side of the
  * `attendee_answers` link. One row per stored answer, newest booking first. A
- * booking answer gives one row for the booking. A listing answer gives one
- * row for each answered line. A choice answer names its answer row. A
- * free-text answer carries the decrypted words the buyer typed.
+ * booking answer gives one row for the booking. A line question gives one row
+ * for each line or ticket that it asks, and the row names its line. A choice
+ * answer names its answer row. A free-text answer carries the decrypted words
+ * the buyer typed.
  */
 
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
@@ -26,12 +27,13 @@ type BookingAnswerFields = {
   created: string;
 };
 
-/** The booking row that holds a listing answer. */
+/** The booking line that holds a line answer, and which ticket of it. */
 type AnswerLine = {
   listing_id: number;
   package_group_id: number;
   parent_listing_id: number;
   start_at: string | null;
+  ticket: number;
 };
 
 /** One stored answer row, joined onto its booking and its answer text. The
@@ -43,6 +45,7 @@ type QuestionBookingRow = BookingAnswerFields & {
   line_parent_listing_id: number | null;
   line_start_at: string | null;
   listing_ids: string | null;
+  unit_index: number;
 };
 
 /** One booking that answered a question, as the admin API answers with it.
@@ -66,6 +69,7 @@ const lineOfRow = (row: QuestionBookingRow): AnswerLine | null =>
         package_group_id: row.line_package_group_id!,
         parent_listing_id: row.line_parent_listing_id!,
         start_at: row.line_start_at,
+        ticket: row.unit_index,
       };
 
 /**
@@ -90,6 +94,7 @@ export const getQuestionBookings = async (
             line.package_group_id AS line_package_group_id,
             line.parent_listing_id AS line_parent_listing_id,
             line.start_at AS line_start_at,
+            attendee_answer.unit_index,
             attendee.created,
             (SELECT GROUP_CONCAT(DISTINCT listingAttendee.listing_id)
                FROM listing_attendees AS listingAttendee
@@ -105,8 +110,8 @@ export const getQuestionBookings = async (
        LEFT JOIN listing_attendees AS line
          ON line.id = attendee_answer.booking_row_id
       WHERE attendee_answer.question_id = ${questionId}
-        AND attendee_answer.unit_index = 0
-      ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC, line.id`,
+      ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC,
+        line.id, attendee_answer.unit_index`,
     ),
   );
   return mapParallel(async (row: QuestionBookingRow) => {

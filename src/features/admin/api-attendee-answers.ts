@@ -18,6 +18,7 @@ import {
   type AnswerSlot,
   asksOnSlot,
   questionsForAnswerSlots,
+  slotAsksUnit,
 } from "./attendee-answer-slots.ts";
 
 type BookingChoice = { answerId: number; questionId: number };
@@ -29,6 +30,7 @@ const SCOPED_SLOT = v.strictObject({
   package_group_id: v.optional(integerAtLeast(0)),
   parent_listing_id: v.optional(integerAtLeast(0), 0),
   start_at: OptionalNullableStringSchema,
+  ticket: v.optional(integerAtLeast(0), 0),
 });
 
 const parseFreeText = (
@@ -80,7 +82,7 @@ const parseScopedText = (
       `${at}.line needs a listing_id and valid booking row fields`,
     );
   }
-  const { listing_id, package_group_id, parent_listing_id, start_at } =
+  const { listing_id, package_group_id, parent_listing_id, start_at, ticket } =
     parsed.output;
   const path = {
     listingId: listing_id,
@@ -104,6 +106,9 @@ const parseScopedText = (
   if (!asksOnSlot(question, slot, questionListingMap)) {
     return errorResult(`${at} names a question this listing does not ask`);
   }
+  if (!slotAsksUnit(slot, question, ticket)) {
+    return errorResult(`${at}.line.ticket is not asked on this booked row`);
+  }
   const text = parseFreeText(entry.freeText, question.id, at);
   return text.ok
     ? okResult({
@@ -111,7 +116,7 @@ const parseScopedText = (
         ...path,
         bookingPackageGroupId: slot.bookingPackageGroupId,
         startAt: slot.startAt,
-        unit: 0,
+        unit: ticket,
       })
     : text;
 };
@@ -181,7 +186,7 @@ const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
     const scoped = "listingId" in answer;
     const key = scoped ? lineAnswerWriteKey(answer) : String(answer.questionId);
     if (seen.has(key)) {
-      const target = scoped ? " for the same booking row" : "";
+      const target = scoped ? " for the same booking row and unit" : "";
       return errorResult(
         `answers[${index}] answers question ${answer.questionId} twice${target}`,
       );

@@ -16,7 +16,7 @@ import {
   asksEachLine,
   inHiddenPackage,
   lineLabel,
-  orderAnswerSlots,
+  orderLineQuantities,
   pageLineNames,
   parseLineTextAnswers,
 } from "#db/questions/line-answers.ts";
@@ -68,7 +68,7 @@ const namedLines = (
   namedListingIds: ReadonlySet<number>,
 ): AnswerLine[] => {
   const names = pageLineNames(ctx);
-  return orderAnswerSlots(items, allocations)
+  return orderLineQuantities(items, allocations)
     .filter(
       (line) =>
         namedListingIds.has(line.listingId) &&

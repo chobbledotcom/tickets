@@ -20,6 +20,7 @@ import { formattingHint } from "#templates/components/formatting-hint.ts";
 const ANSWER_LEVEL_FORM_LABELS: Record<QuestionAnswerLevel, string> = {
   booking: "One per booking",
   listing: "One per listing",
+  quantity: "One per ticket",
 };
 
 export const questionTextForm = defineForm({
@@ -55,7 +56,7 @@ export const questionTextForm = defineForm({
     },
     {
       hintHtml:
-        "Only a free-text question can ask once for each listing. You cannot change this after you add the question.",
+        "Only a free-text question can ask once for each listing or ticket. You cannot change this after you add the question.",
       invalidMessage: questionAnswerLevelError,
       label: "Ask",
       name: "answerLevel",

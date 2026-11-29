@@ -215,7 +215,7 @@ export const OptionBodySchema = v.object({ text: v.string() });
 const optionalAnswerLevel = v.optional(
   v.picklist(
     QuestionAnswerLevelSchema.options,
-    "answer_level must be booking or listing",
+    "answer_level must be booking, listing, or quantity",
   ),
 );
 const questionBodies = apiBodyPair({

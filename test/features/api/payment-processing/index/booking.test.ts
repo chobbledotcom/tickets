@@ -176,8 +176,8 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   });
 
   for (const pruneFirst of [true, false]) {
-    test(`the first Square email includes listing answers when cleanup runs ${pruneFirst ? "before" : "after"} settlement`, async () => {
-      const id = "sq_staged_listing_answers";
+    test(`the first Square email includes ticket answers when cleanup runs ${pruneFirst ? "before" : "after"} settlement`, async () => {
+      const id = "sq_staged_ticket_answers";
       const listing = await createTestListing({
         maxAttendees: 5,
         unitPrice: 1000,
@@ -187,6 +187,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       const { question } = await seedListingLevelQuestion(
         [listing.id],
         "Pupil name",
+        "quantity",
       );
       const bundle = await sealCheckoutBundle({
         ...data.session.metadata,
@@ -240,7 +241,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       ).not.toBeNull();
       assertStringIncludes(
         fetch.getFetchJsonBody().text,
-        `Pupil name (${listing.name}): Ava`,
+        `Pupil name (${listing.name}, ticket 1): Ava`,
       );
     });
   }

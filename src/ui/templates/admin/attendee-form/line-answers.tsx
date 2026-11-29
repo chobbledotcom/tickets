@@ -1,7 +1,7 @@
 import {
-  lineAnswerName,
   lineLabel,
   namesWithMissing,
+  ticketAnswerName,
 } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -28,7 +28,7 @@ export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
   };
   return (
     <>
-      {fields.map(({ name, question, slot, text }) => {
+      {fields.map(({ name, question, slot, text, unit }) => {
         const listing = lineLabel(slot, names);
         const date = slot.startAt?.slice(0, 10);
         const line =
@@ -38,7 +38,11 @@ export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
                 date: formatDateLabel(date),
                 listing,
               });
-        const label = lineAnswerName(questionTextFlat(question.text), line);
+        const label = ticketAnswerName(
+          { ...question, text: questionTextFlat(question.text) },
+          line,
+          unit,
+        );
         return (
           <label for={name}>
             {label}

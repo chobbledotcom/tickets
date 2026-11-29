@@ -6,7 +6,7 @@
  * owner key. They cost a session to read, so the sender passes the texts it
  * already holds. These are the request that took the booking, or the staged
  * copy that the checkout gives back at completion. A line answer shows under
- * the entry of its booking row, named by its line.
+ * the entry of its booking row, named by its line and ticket.
  */
 
 import { getAllGroupNames } from "#db/groups.ts";
@@ -22,10 +22,10 @@ import {
   asksEachLine,
   heldFieldName,
   type LineNames,
-  lineAnswerName,
   lineLabel,
   listingNamesOf,
   namesWithMissing,
+  ticketAnswerName,
   ticketOfFieldOrNull,
 } from "#db/questions/line-answers.ts";
 import {
@@ -54,7 +54,7 @@ export const entryKey = ({ attendee, listing }: EmailEntry): string =>
   `${attendee.id}:${listing.id}:${attendee.parent_listing_id ?? 0}:${attendee.package_group_id}:${attendee.date ?? ""}`;
 
 /** The free-text answers a sender holds. A booking answer rests under its
- * question id, and a listing answer under its line field name. */
+ * question id, and a line answer under its ticket field name. */
 export type FreeTextAnswers = ReadonlyMap<string, string>;
 
 /** The free-text answers a sender holds, from the booking answers and the
@@ -132,21 +132,22 @@ const linesForEntry = (
   });
 };
 
-/** Match the answer to its booking row. An answer typed at checkout names no
- * date. A folded child uses its parent's package. */
+/** Whether a held ticket belongs to this entry's booking row: the same
+ * listing, the same package for a row outside a parent, and the same date when
+ * the answer names one. An answer typed at checkout names no date. */
 const heldOnEntry = (
   { ticket }: { ticket: LineTicket & AnswerRowDate },
   { attendee, listing }: EmailEntry,
 ): boolean =>
   ticket.listingId === listing.id &&
-  ticket.unit === 0 &&
   ticket.parentListingId === (attendee.parent_listing_id ?? 0) &&
   (ticket.parentListingId !== 0 ||
     ticket.packageGroupId === attendee.package_group_id) &&
   (ticket.startAt === undefined ||
     (ticket.startAt?.slice(0, 10) ?? null) === attendee.date);
 
-/** The listed-line answer to a question for this entry's booking row. */
+/** The held answers of one line question for the entry's booking row, each
+ * named by its line and ticket. */
 const lineAnswersFor = (
   question: QuestionWithAnswers,
   entry: EmailEntry,
@@ -162,12 +163,17 @@ const lineAnswersFor = (
         ...(packageId === 0
           ? {}
           : {
-              concealedQuestion: lineAnswerName(
-                question.text,
+              concealedQuestion: ticketAnswerName(
+                question,
                 requiredMapValue(names.packages, packageId),
+                held.ticket.unit,
               ),
             }),
-        question: lineAnswerName(question.text, lineLabel(held.ticket, names)),
+        question: ticketAnswerName(
+          question,
+          lineLabel(held.ticket, names),
+          held.ticket.unit,
+        ),
         text,
       },
     ];

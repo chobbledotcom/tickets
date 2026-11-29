@@ -1,4 +1,6 @@
-/** One booking form field for each booking line a listing question asks on. */
+/** The booking form fields for a question that asks for each booking line, or
+ * for each ticket of a line. The question has one field group, with a field
+ * for each line and ticket that the page can book. */
 
 import type { TicketListing } from "#booking/model.ts";
 import type { PackageBundleLimit } from "#booking/package-cap.ts";
@@ -15,7 +17,10 @@ import {
   lineLabel,
   pageLineNames,
   ticketFieldName,
+  unitsAsked,
 } from "#db/questions/line-answers.ts";
+import { requiredMapValue, sum } from "#fp";
+import { t } from "#i18n";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { questionTextContent } from "#templates/components/question-text.tsx";
@@ -23,13 +28,15 @@ import { questionTextContent } from "#templates/components/question-text.tsx";
 /** The page control that a line's quantity comes from, for the visibility
  * script:
  * - `q:<listing>`: a listing's own quantity
- * - `p:<package>`: a package's quantity
+ * - `p:<package>:<fixed>`: a package count times the member's fixed quantity
  * - `c:<parent>:<child>`: a child's quantity under one parent */
 type LineSource = string;
 
-/** A booking line's slot and the control its quantity comes from. A package
- * member that is also a child of a page parent is offered as a child. */
-type LineShape = LineSlot & { source: LineSource };
+/** A booking line before its words: its slot, the most tickets it can take on
+ * this page, and the control its quantity comes from. Each line comes from one
+ * page path: a package member that is a child of a page parent is not offered
+ * in the package. */
+type LineShape = LineSlot & { cap: number; source: LineSource };
 
 /** A booking line that the page can make, with its words. */
 export type PageLine = LineShape & { label: string };
@@ -49,27 +56,40 @@ const packageOf = (
 ): PackageBundleLimit<PagePackage> | undefined =>
   packageLimits.find(({ pkg }) => isMemberNodeOf(pkg.groupId)(node));
 
-/** The slot and selection control of one shown top-level node. */
+/** The slot and cap of one shown top-level node. */
 const topLevelLine = (
   node: BookingNode,
-  { packageLimits }: LinePageInput,
+  { listings, packageLimits }: LinePageInput,
 ): LineShape => {
   const bundle = packageOf(node, packageLimits);
-  const packageGroupId = bundle?.pkg.groupId ?? 0;
+  const info = requiredMapValue(
+    new Map(listings.map((listing) => [listing.listing.id, listing])),
+    node.listingId,
+  );
+  const fixed =
+    bundle === undefined || node.quantityRule.kind !== "FIXED"
+      ? null
+      : {
+          groupId: bundle.pkg.groupId,
+          limit: bundle.limit,
+          qty: node.quantityRule.qty,
+        };
   return {
+    cap: fixed === null ? info.maxPurchasable : fixed.qty * fixed.limit,
     listingId: node.listingId,
-    packageGroupId,
+    packageGroupId: bundle === undefined ? 0 : bundle.pkg.groupId,
     parentListingId: 0,
     source:
-      bundle !== undefined && node.quantityRule.kind === "FIXED"
-        ? `p:${packageGroupId}`
-        : `q:${node.listingId}`,
+      fixed === null
+        ? `q:${node.listingId}`
+        : `p:${fixed.groupId}:${fixed.qty}`,
   };
 };
 
 /** The booking lines a buyer can make on the page, in page order. First come
- * the shown paths, then each child under each parent that can carry it. A line
- * of a hidden package is never named. */
+ * the shown paths, then each child under each parent that can carry it. A child line
+ * takes as many tickets as its parent's lines can. Each parent ticket carries
+ * one child. A line of a hidden package is never named. */
 export const pageAnswerLines = (input: LinePageInput): PageLine[] => {
   const { childrenByParentId, listings, packageLimits, tree } = input;
   const packages = packageLimits.map(({ pkg }) => pkg);
@@ -77,9 +97,10 @@ export const pageAnswerLines = (input: LinePageInput): PageLine[] => {
     .filter((node) => node.visibility === "SHOWN")
     .map((node) => topLevelLine(node, input))
     .filter((line) => !inHiddenPackage(line, packages));
-  const parents = new Set(topLevel.map(({ listingId }) => listingId));
-  const children = [...parents].flatMap((parentId) =>
+  const parentCaps = Map.groupBy(topLevel, ({ listingId }) => listingId);
+  const children = [...parentCaps].flatMap(([parentId, parentLines]) =>
     (childrenByParentId.get(parentId) ?? []).map(({ listing }) => ({
+      cap: sum(parentLines.map(({ cap }) => cap)),
       listingId: listing.id,
       packageGroupId: 0,
       parentListingId: parentId,
@@ -93,19 +114,27 @@ export const pageAnswerLines = (input: LinePageInput): PageLine[] => {
   }));
 };
 
-/** The field for one line, visible only while that line is booked. */
-const lineField = (
+/** The text field for one ticket of one line. The line key and the ticket let
+ * the visibility script show the field only while the line takes the ticket. */
+const ticketField = (
   question: QuestionWithAnswers,
   line: PageLine,
+  unit: number,
 ): JSX.Element => {
-  const name = ticketFieldName(question.id, { ...line, unit: 0 });
+  const name = ticketFieldName(question.id, { ...line, unit });
   return (
     <label
       class="custom-question"
       data-line={lineKey(line)}
       data-source={line.source}
+      data-unit={String(unit)}
     >
-      {line.label}
+      {question.answerLevel === "quantity"
+        ? t("questions.line_answer.ticket", {
+            line: line.label,
+            number: unit + 1,
+          })
+        : line.label}
       <input
         maxlength={MAX_TEXTAREA_LENGTH}
         name={name}
@@ -116,8 +145,10 @@ const lineField = (
   );
 };
 
-/** One field for each line the question asks. The visibility script marks an
- * active line's field required, and the server checks the same rule. */
+/** One question's fields: one for each line it asks, or one for each ticket a
+ * line can take. The listing ids let the visibility script show the question
+ * only while one of its listings is in the order. The script adds `required`,
+ * and the server holds the rule. */
 export const renderLineQuestion = (
   question: QuestionWithAnswers,
   lines: readonly PageLine[],
@@ -129,6 +160,10 @@ export const renderLineQuestion = (
     )}
   >
     <legend>{questionTextContent(question)}</legend>
-    {lines.map((line) => lineField(question, line))}
+    {lines.flatMap((line) =>
+      unitsAsked(question.answerLevel, line.cap).map((unit) =>
+        ticketField(question, line, unit),
+      ),
+    )}
   </fieldset>
 );

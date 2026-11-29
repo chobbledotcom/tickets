@@ -206,7 +206,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       const lineAnswers = await getAttendeeLineAnswers(id, getTestPrivateKey);
       expect(lineAnswers).toHaveLength(texts.lines.length);
       expect(lineAnswers).toMatchObject(texts.lines);
-      expect(await queryAll(sql`SELECT id FROM strings`)).toHaveLength(2);
+      expect(await queryAll(sql`SELECT id FROM strings`)).toHaveLength(3);
     } finally {
       paid.restore();
       mail.restore();
@@ -321,7 +321,8 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
-  /** Keep the transaction's refund events stale until the refund appears. */
+  /** Keep the transaction's refund events stale until the test makes the
+   * returned money visible. The real SumUp adapter interprets them. */
   const stubRefundRead = (returned: () => boolean) =>
     stub(sumupApi, "readTransactionMoney", () =>
       Promise.resolve({

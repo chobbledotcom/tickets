@@ -29,13 +29,13 @@ export type AttendeeLineAnswerWrite = LineTextAnswer & {
   bookingPackageGroupId?: number;
 };
 
-/** The question and booking row that the write targets. */
+/** The question, booking row and ticket that the write targets. */
 export const lineAnswerWriteKey = (answer: AttendeeLineAnswerWrite): string =>
   `${answerKey(answer.questionId, answer)}:${answer.bookingPackageGroupId ?? ""}`;
 
 export type AttendeeAnswerSet = {
   answerIds: number[];
-  /** Free text for one booking line. An empty text clears that line's answer. */
+  /** Free text for one line or ticket. An empty text clears that exact answer. */
   lineAnswers?: AttendeeLineAnswerWrite[];
   /** Booking question ids to replace. Absent replaces the whole booking set. */
   replaceBookingAnswers?: number[];
@@ -62,17 +62,14 @@ const dedupeByQuestion = <T extends { questionId: number }>(
   return [...answerByQuestion.values()];
 };
 
-/** One answer for each question and booking row: a repeat keeps the last. */
-const dedupeByQuestionAndLine = (
+/** One answer for each question and ticket: a repeat keeps the last. */
+const dedupeByQuestionAndTicket = (
   answers: AttendeeLineAnswerWrite[],
-): AttendeeLineAnswerWrite[] => {
-  const byLine = new Map<string, AttendeeLineAnswerWrite>();
-  for (const answer of answers) {
-    if (answer.unit !== 0) throw new Error("A listing answer must use unit 0");
-    byLine.set(lineAnswerWriteKey(answer), answer);
-  }
-  return [...byLine.values()];
-};
+): AttendeeLineAnswerWrite[] => [
+  ...new Map(
+    answers.map((answer) => [lineAnswerWriteKey(answer), answer]),
+  ).values(),
+];
 
 type NormalizedAnswerSet = AttendeeAnswerSet & {
   lineAnswers: AttendeeLineAnswerWrite[];
@@ -173,7 +170,7 @@ const stringIdOf = (textIndex: string): SqlStatement =>
   sql`(SELECT id FROM strings WHERE text_index = ${textIndex})`;
 
 /** Each write joins by booking path and, when given, by the row's start date.
- * Omitted answers stay stored. */
+ * Omitted answers, including those for tickets no longer booked, stay stored. */
 const lineAnswerStatements = (
   normalized: Map<number, NormalizedAnswerSet>,
   ref: AttendeeRef,
@@ -190,6 +187,7 @@ const lineAnswerStatements = (
         answer.text === ""
           ? null
           : requiredMapValue(textIndexByText, answer.text),
+      unit: answer.unit,
     })),
   );
   const fromLine = sql`FROM selected
@@ -203,14 +201,15 @@ const lineAnswerStatements = (
         ELSE selected.parent_listing_id != 0 OR line.package_group_id = selected.package_group_id
       END
       AND (selected.start_pinned = 0 OR line.start_at IS selected.start_at)
-      AND (selected.exact_package IS NULL OR line.quantity > 0)`;
+      AND (selected.exact_package IS NULL OR line.quantity > selected.unit_index)`;
   const columns = sql`attendee_id, question_id, listing_id, parent_listing_id,
-    package_group_id, string_id, start_pinned, start_at, exact_package`;
+    package_group_id, unit_index, string_id, start_pinned, start_at, exact_package`;
   const rowValues = (row: (typeof rows)[number]): SqlSlot[] => [
     row.questionId,
     row.listingId,
     row.parentListingId,
     row.packageGroupId,
+    row.unit,
     row.textIndex === null ? null : stringIdOf(row.textIndex),
     row.pinned ? 1 : 0,
     row.startAt,
@@ -220,7 +219,7 @@ const lineAnswerStatements = (
   pushAnswerRows(statements, ref, {
     afterValues: sql`DELETE FROM attendee_answers
       WHERE (attendee_id, question_id, booking_row_id, unit_index) IN (
-        SELECT selected.attendee_id, selected.question_id, line.id, 0
+        SELECT selected.attendee_id, selected.question_id, line.id, selected.unit_index
         ${fromLine}
       )`,
     columns,
@@ -231,7 +230,7 @@ const lineAnswerStatements = (
     afterValues: sql`INSERT INTO attendee_answers
           (attendee_id, question_id, string_id, booking_row_id, unit_index)
         SELECT selected.attendee_id, selected.question_id, selected.string_id,
-          line.id, 0
+          line.id, selected.unit_index
         ${fromLine}
         WHERE true
         ON CONFLICT (attendee_id, question_id, booking_row_id, unit_index)
@@ -253,7 +252,7 @@ const lineAnswerStatements = (
 const answerSaveStatements = (
   { normalized, preparedStringRows }: PreparedAnswerSave,
   ref: AttendeeRef,
-  alongside: SqlStatement[] = [],
+  alongside: readonly SqlStatement[] = [],
 ): SqlStatement[] => {
   const statements: SqlStatement[] = [];
   const replaceAll: number[] = [];
@@ -333,7 +332,7 @@ export const prepareAttendeeAnswerSave = async (
         id,
         {
           ...answerSet,
-          lineAnswers: dedupeByQuestionAndLine(
+          lineAnswers: dedupeByQuestionAndTicket(
             arrayOrEmpty(answerSet.lineAnswers),
           ),
           textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
@@ -364,14 +363,11 @@ export const bindPreparedSaveToAttendee = (
   ),
 });
 
-/** Run a prepared answer save on the caller's open transaction, so a caller
- *  that already holds one keeps its own atomicity. The save always writes
- *  something: the caller's guard rules out an empty save, and a save with
- *  attendees always emits its delete. */
+/** Save prepared answers and accompanying writes in the caller's transaction. */
 export const saveAttendeeAnswersTx = async (
   tx: TxScope,
   prepared: PreparedAnswerSave,
-  alongside: SqlStatement[] = [],
+  alongside?: readonly SqlStatement[],
 ): Promise<void> => {
   await tx.batch(answerSaveStatements(prepared, idsRef, alongside));
 };
@@ -381,15 +377,15 @@ export const attendeeAnswerSaveStatements = (
   prepared: PreparedAnswerSave,
 ): SqlStatement[] => answerSaveStatements(prepared, idsRef);
 
-/** Save each attendee's answers in one atomic batch. */
+/** Save answers in one atomic batch. Prepared text resolves to string ids
+ * in the same batch that interns it. */
 export const saveAttendeeAnswers = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
-  alongside: SqlStatement[] = [],
+  alongside: readonly SqlStatement[] = [],
 ): Promise<void> => {
   if (answersByAttendee.size === 0 && alongside.length === 0) return;
   const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
-  const statements = answerSaveStatements(prepared, idsRef, alongside);
-  await executeBatch(statements);
+  await executeBatch(answerSaveStatements(prepared, idsRef, alongside));
 };
 
 /** The save's statements for a reservation boundary: the one attendee is

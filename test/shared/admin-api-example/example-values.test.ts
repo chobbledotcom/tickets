@@ -70,7 +70,7 @@ describe("documented example values", () => {
         { freeText: "Vegetarian", questionId: 5 },
         {
           freeText: "Blue badge",
-          line: { listing_id: 4 },
+          line: { listing_id: 4, ticket: 0 },
           questionId: 6,
         },
       ],

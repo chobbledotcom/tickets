@@ -7,8 +7,10 @@
  * is required, while that child is chosen under an in-cart parent (see
  * selectedListingIds). This mirrors the server, which requires it only then.
  *
- * A booking line field carries the control for its line (`data-source`).
- * Hidden fields are disabled so the form only posts answers for held lines. */
+ * A field for one ticket of one booking line carries `data-unit` and the
+ * control of its line's quantity (`data-source`). It shows while the line
+ * takes that ticket. A hidden one is disabled, so the form never posts an
+ * answer for a ticket that the order does not take. */
 import {
   namedControlQty,
   onSelectionChange,
@@ -21,16 +23,19 @@ import {
 const FIELD_CONTROLS =
   'input[type="radio"], input[type="text"], textarea, select';
 
-/** Whether a line is booked: in its own quantity control, with a package,
- * or under one parent. A sole child is always taken with its parent. */
-const lineIsBooked = (source: string): boolean => {
+/** How many tickets a line takes from its source: a listing's own quantity, a
+ * package count times the member's fixed quantity, or a child's quantity under
+ * one parent. A parent's sole child takes all of the parent's tickets. A child
+ * takes none while its parent is not in the cart, as the order books none. */
+const sourceQty = (source: string): number => {
   const [kind = "", first = "", second = ""] = source.split(":");
-  if (kind === "q") return namedControlQty(`quantity${first}`) > 0;
-  if (kind === "p") return namedControlQty(`packageQuantity${first}`) > 0;
-  if (soleChildId(first) === second) return parentUnits(first) > 0;
-  return (
-    parentInCart(first) && namedControlQty(`childQty${first}_${second}`) > 0
-  );
+  if (kind === "q") return namedControlQty(`quantity${first}`);
+  if (kind === "p")
+    return namedControlQty(`packageQuantity${first}`) * Number(second);
+  if (soleChildId(first) === second) return parentUnits(first);
+  return parentInCart(first)
+    ? namedControlQty(`childQty${first}_${second}`)
+    : 0;
 };
 
 /** The text, choice and select controls of one field. */
@@ -40,12 +45,12 @@ const controlsOf = (field: HTMLElement) => [
   >(FIELD_CONTROLS),
 ];
 
-/** Show a question while one of its listings is active. The controls of a
- * line field inside it are instead managed by {@link showLine}. */
+/** Show a question while one of its listings is active. A ticket field inside
+ * it keeps its own state, so its controls are left to {@link showTicket}. */
 const showQuestion = (
   field: HTMLElement,
   active: Set<string>,
-  lineControls: ReadonlySet<Element>,
+  ticketControls: ReadonlySet<Element>,
 ) => {
   const listingIds = field.dataset.listingIds!.split(" ");
   const hasSelected = listingIds.some((id) => active.has(id));
@@ -53,13 +58,13 @@ const showQuestion = (
   // Drop `required` while the question is hidden so a collapsed control
   // can't silently block form submission.
   for (const control of controlsOf(field)) {
-    if (!lineControls.has(control)) control.required = hasSelected;
+    if (!ticketControls.has(control)) control.required = hasSelected;
   }
 };
 
-/** Show a line field while its line is booked. */
-const showLine = (field: HTMLElement) => {
-  const taken = lineIsBooked(field.dataset.source!);
+/** Show a ticket field while its line takes the ticket. */
+const showTicket = (field: HTMLElement) => {
+  const taken = sourceQty(field.dataset.source!) > Number(field.dataset.unit);
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
     control.disabled = !taken;
@@ -71,18 +76,20 @@ export const initQuestionVisibility = (): void => {
   const questionFields = document.querySelectorAll<HTMLElement>(
     ".custom-question[data-listing-ids]",
   );
-  const lineFields = document.querySelectorAll<HTMLElement>(
-    ".custom-question[data-source]",
+  const ticketFields = document.querySelectorAll<HTMLElement>(
+    ".custom-question[data-unit]",
   );
-  if (questionFields.length === 0 && lineFields.length === 0) return;
-  const lineControls = new Set<Element>([...lineFields].flatMap(controlsOf));
+  if (questionFields.length === 0 && ticketFields.length === 0) return;
+  const ticketControls = new Set<Element>(
+    [...ticketFields].flatMap(controlsOf),
+  );
 
   const updateVisibility = () => {
     const active = selectedListingIds();
     for (const field of questionFields) {
-      showQuestion(field, active, lineControls);
+      showQuestion(field, active, ticketControls);
     }
-    for (const field of lineFields) showLine(field);
+    for (const field of ticketFields) showTicket(field);
   };
   // Re-run whenever a quantity or per-parent child selection changes.
   onSelectionChange(updateVisibility);
