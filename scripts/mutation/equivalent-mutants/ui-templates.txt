@@ -47,17 +47,17 @@ src/ui/templates/admin/backup.tsx::backupsTable.key~1tpb30l  size → "" audited
 src/ui/templates/admin/backup.tsx::backupsTable.key~120g5gv  actions → "" audited:1yglink # same as backup.tsx's created key — the backups table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
 # news list page (ui/templates/admin/news.tsx) — column keys the page never
 # reads back, same class as the backups list table above.
-src/ui/templates/admin/news.tsx::newsTable.key~1qw07sv  name → "" audited:09ud7v6 # a column `key` is read only by renderTable's columnKeys/hiddenKeys lookups and saved-filter value rendering; adminNewsListPage renders the news table with none of those options, so this key is never read
-src/ui/templates/admin/news.tsx::newsTable.key~1353jpe  created → "" audited:09ud7v6 # same as news.tsx's name key — the news list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-src/ui/templates/admin/news.tsx::newsTable.key~1rsequ7  delete → "" audited:09ud7v6 # same as news.tsx's name key — the news list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
+src/ui/templates/admin/news.tsx::newsColumns.key~1qw07sv  name → "" audited:0wn0ula # a column `key` is read only by renderTable's columnKeys/hiddenKeys lookups and saved-filter value rendering; newsPages renders the news table with none of those options, so this key is never read
+src/ui/templates/admin/news.tsx::newsColumns.key~1353jpe  created → "" audited:0wn0ula # same as news.tsx's name key — the news list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
+src/ui/templates/admin/news.tsx::newsColumns.key~1rsequ7  delete → "" audited:0wn0ula # same as news.tsx's name key — the news list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
 src/ui/templates/admin/settings-statuses.tsx::statusColumns~1m0nc07  flags → "" audited:0oj6dv6 # the statuses list renders these columns with only a reorder option, so it supplies no columnKeys, no hiddenKeys, and no filters, and statusColumns never reaches renderColumnReference, so no reader of a column key is in play
 # attributes list (ui/templates/admin/attributes.tsx) — column keys nothing
 # reads back, same class as the statuses table above.
 src/ui/templates/admin/attributes.tsx::adminAttributesPage.columns.key~0vgsq6i  attribute → "" audited:0yvsr6r # reorderableListPage renders these columns through renderTable with a reorder option and nothing else, so it supplies no columnKeys, no hiddenKeys, and no filters, and the table never reaches renderColumnReference
 src/ui/templates/admin/attributes.tsx::adminAttributesPage.columns.key~0flrsnk  options → "" audited:0yvsr6r # same as the attribute key above — the attributes list supplies only reorder, so no reader of a column key is in play
 # groups list — one more table whose column keys nothing reads back.
-src/ui/templates/admin/groups/list.tsx::groupColumns~0ixy9zk  name → "" audited:1iejhtb # adminGroupsPage renders these columns with a context and nothing else, so it supplies no columnKeys, no hiddenKeys, and no filters, and groupColumns never reaches renderColumnReference
-src/ui/templates/admin/groups/list.tsx::groupColumns~1bp6sm8  slug → "" audited:1iejhtb # same as the name key above — the groups list supplies only a context, so no reader of a column key is in play
+src/ui/templates/admin/groups/pages.tsx::groupColumns~0ixy9zk  name → "" audited:1ahxfst # groupPages renders these columns with nothing else, so it supplies no columnKeys, no hiddenKeys, and no filters, and groupColumns never reaches renderColumnReference
+src/ui/templates/admin/groups/pages.tsx::groupColumns~1bp6sm8  slug → "" audited:1ahxfst # same as the name key above — the groups list supplies none of them, so no reader of a column key is in play
 src/ui/templates/admin/logistics.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:1h8woep # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1d3i5m5 ??→|| audited:1a8uqhr # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/listings/form-values.tsx::renderDayPricesFieldset.prices~1ayuh9s ??→||  audited:0wcomif   # dayPrices is a DayPrices object or undefined, and a present object is always truthy, so || reads it exactly as ?? does
@@ -181,3 +181,6 @@ src/ui/templates/admin/bulk-email.tsx::bulkEmailComposePage.checked~0aepv7o  ?? 
 
 # activity log page (ui/templates/admin/activity-log.tsx) — the route that the nav marks.
 src/ui/templates/admin/activity-log.tsx::activityLogPage.active~0wlvs02  /admin/log → "" audited:1i6vfn0 # No nav link or section names /admin/log, and none names the empty route, so the nav marks nothing for either value. The page renders the same HTML for every role.
+
+# resource page factory (ui/templates/admin/resource-pages.tsx).
+src/ui/templates/admin/resource-pages.tsx::confirmDeleteSpec.confirmName~15dadqb  ?? → || audited:0skdsdn # confirmName is a function or undefined, and a function is always truthy, so || keeps exactly what ?? keeps

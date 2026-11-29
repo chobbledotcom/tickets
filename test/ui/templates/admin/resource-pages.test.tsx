@@ -4,7 +4,10 @@ import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   type AdminResourcePagesConfig,
+  confirmDeleteSpec,
   defineAdminResourcePages,
+  deleteLinkColumn,
+  editNameColumn,
   pageLabels,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
@@ -32,7 +35,7 @@ const secondEntity: SyntheticResource = {
   name: "Widget Two",
 };
 
-const config: AdminResourcePagesConfig<SyntheticResource> = {
+const config = {
   active: "/admin/settings",
   basePath: "/admin/widgets",
   delete: {
@@ -46,16 +49,8 @@ const config: AdminResourcePagesConfig<SyntheticResource> = {
     name: ({ name }) => name,
     prompt: ({ name }) => ({ args: { name }, key: "news.delete_prompt" }),
   },
-  labels: {
-    addHeading: "Add synthetic widget",
-    addSubmit: "Create synthetic widget",
-    addTitle: "New synthetic widget",
-    deleteButton: "Delete synthetic widget",
-    deleteTitle: "Delete synthetic widget",
-    listTitle: "Synthetic widgets",
-  },
   list: {
-    actions: <a href="/admin/widgets/new">Add synthetic widget</a>,
+    add: "statuses.add_status_button",
     columns: [
       writableNameColumn(
         ({ id }) => `/admin/widgets/${id}/edit`,
@@ -68,23 +63,24 @@ const config: AdminResourcePagesConfig<SyntheticResource> = {
       },
     ],
     empty: <p>No synthetic widgets.</p>,
-    guideFooter: <p data-guide-footer="true">Synthetic widget guide</p>,
+    guide: "attendee-statuses",
     intro: <p data-list-intro="true">Manage synthetic widgets.</p>,
     reorder: {
       anchor: ({ id }) => String(id),
       path: ({ id }) => `/admin/widgets/${id}`,
     },
   },
-  renderFields: (current) => (
-    <input
-      name="widgetName"
-      type="text"
-      value={current === undefined ? "new widget" : current.name}
-    />
+  renderFields: () => (
+    <input name="widgetName" type="text" value="new widget" />
   ),
-};
+  resource: "statuses",
+} satisfies AdminResourcePagesConfig<SyntheticResource>;
 
-const pages = defineAdminResourcePages(config);
+const pages = defineAdminResourcePages<
+  SyntheticResource,
+  SyntheticResource,
+  typeof config
+>(config);
 
 const listPage = (
   entities: SyntheticResource[],
@@ -114,6 +110,32 @@ describe("admin resource page factory", () => {
     });
   });
 
+  test("the usual delete spec names the entity and warns as dangerous", () => {
+    const spec = confirmDeleteSpec<SyntheticResource>({
+      label: "Widget name",
+      name: ({ name }) => name,
+      resource: "redirects",
+    });
+    expect(spec.danger).toBe(true);
+    expect(spec.confirm?.(entity)).toEqual({
+      args: { name: "Widget & One" },
+      key: "redirects.delete.confirm",
+    });
+  });
+
+  test("the delete link column opens the row's delete page", () => {
+    const column = deleteLinkColumn<SyntheticResource>(
+      ({ id }) => `/delete/${id}`,
+    );
+    expect(column.key).toBe("actions");
+    expect(
+      String(typeof column.header === "function" ? column.header() : ""),
+    ).toBe("Actions");
+    expect(String(column.cell(entity, undefined, 0, [entity]))).toBe(
+      '<a href="/delete/17">Delete</a>',
+    );
+  });
+
   test("the writable name column keys itself as the row's name", () => {
     const column = writableNameColumn<SyntheticResource>(
       (item) => `/edit/${item.id}`,
@@ -124,6 +146,19 @@ describe("admin resource page factory", () => {
     expect(column.key).toBe("name");
     const cell = String(column.cell(entity, undefined, 0, [entity]));
     expectIncludesAll(cell, ["/edit/17", "Widget &amp; One"]);
+  });
+
+  test("the edit name column links staff and shows bare text when read-only", () => {
+    const column = editNameColumn<"imageEdit", SyntheticResource>("imageEdit");
+    expect(column.key).toBe("name");
+    expect(typeof column.header === "function" ? column.header() : "").toBe(
+      "Name",
+    );
+    expect(String(column.cell(entity, undefined, 0, [entity]))).toBe(
+      '<a href="/admin/images/17/edit">Widget &amp; One</a>',
+    );
+    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+    expect(column.cell(entity, undefined, 0, [entity])).toBe("Widget & One");
   });
 
   test("renders the synthetic list schema and writable row link", () => {
@@ -143,8 +178,12 @@ describe("admin resource page factory", () => {
       "<td>W-17</td>",
       'action="/admin/widgets/17/move-after"',
       'action="/admin/widgets/18/move-before"',
-      '<a href="/admin/widgets/new">Add synthetic widget</a>',
-      '<p data-guide-footer="true">Synthetic widget guide</p>',
+      "<title>Attendee statuses",
+      '<a class="btn" href="/admin/widgets/new">',
+      "<span>Add status</span>",
+      '<p class="guide-footer">',
+      'href="/admin/guide#attendee-statuses"',
+      "Attendee statuses guide",
     ]);
   });
 
@@ -164,7 +203,7 @@ describe("admin resource page factory", () => {
     assert(!html.includes('href="/admin/widgets/new"'));
     assert(!html.includes('class="col-reorder"'));
     assert(!html.includes("/move-"));
-    assertStringIncludes(html, "Synthetic widget guide");
+    assertStringIncludes(html, "Attendee statuses guide");
   });
 
   test("renders the create form from the synthetic field callback", () => {
@@ -173,10 +212,13 @@ describe("admin resource page factory", () => {
     expectIncludesAll(html, [
       'action="/admin/widgets"',
       "Widget name is required.",
-      "<h1>Add synthetic widget</h1>",
+      "<title>Add attendee status",
+      "<h1>Add attendee status</h1>",
       '<input name="widgetName" type="text" value="new widget">',
-      "Create synthetic widget",
+      "Create status",
       "/icons.svg#plus",
+      // The sub-nav links no widget create page, so the list's nav key stays.
+      '<a class="active" href="/admin/settings">',
     ]);
   });
 
@@ -190,13 +232,13 @@ describe("admin resource page factory", () => {
     expectIncludesAll(html, [
       'action="/admin/widgets/17/delete"',
       "Widget did not match.",
-      "<h1>Delete synthetic widget</h1>",
+      "<h1>Delete attendee status</h1>",
       'Type the status name "Widget &amp; One" to confirm deletion:',
       "Type the post name &quot;Widget &amp; One&quot; to confirm deletion.",
       '<p data-delete-extra="true">Code: W-17</p>',
       'name="confirmIdentifier" placeholder="Widget &amp; One" required',
       '<button class="danger" type="submit">',
-      "Delete synthetic widget",
+      "Delete status",
     ]);
   });
 });

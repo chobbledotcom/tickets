@@ -69,7 +69,7 @@ Given(
     await owner.fill("hostingId", "42");
     await owner.check("assignable");
     await owner.clickButton(
-      await catalogWords("built-sites", "built_sites.create_built_site_button"),
+      await catalogWords("built-sites", "built_sites.add.submit"),
     );
     world.registeredSite = site;
     world.recordPhase("pooled-site-registered");

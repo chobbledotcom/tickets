@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import type { Holiday } from "#db/holidays.ts";
 import {
-  adminHolidaysPage,
   getHolidayPages,
   HolidayEditPanel,
 } from "#templates/admin/holidays.tsx";
@@ -23,9 +22,9 @@ const holiday: Holiday = {
 describe("holiday templates", () => {
   beforeAll(setupAdminPageTest);
 
-  describe("adminHolidaysPage (resource factory list page)", () => {
+  describe("holidayPages.listPage (resource factory list page)", () => {
     test("renders the add-holiday action and guide link in the action row", () => {
-      const html = adminHolidaysPage([holiday], OWNER_SESSION);
+      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         'href="/admin/holidays/new"',
         "Add holiday",
@@ -34,7 +33,7 @@ describe("holiday templates", () => {
     });
 
     test("renders the table with name links and start/end columns", () => {
-      const html = adminHolidaysPage([holiday], OWNER_SESSION);
+      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         '<a class="active" href="/admin/holidays">Holidays</a>',
         'href="/admin/holidays/42"',
@@ -45,7 +44,7 @@ describe("holiday templates", () => {
     });
 
     test("renders the empty state when there are no holidays", () => {
-      const html = adminHolidaysPage([], OWNER_SESSION);
+      const html = getHolidayPages().listPage([], OWNER_SESSION);
       // The empty-state paragraph; assert no edit links (the only /admin/holidays
       // links are the nav link and the add action).
       assertStringIncludes(html, "No holidays configured");
@@ -53,13 +52,17 @@ describe("holiday templates", () => {
     });
 
     test("renders the success flash when a success message is passed", () => {
-      const html = adminHolidaysPage([], OWNER_SESSION, "Holiday deleted");
+      const html = getHolidayPages().listPage(
+        [],
+        OWNER_SESSION,
+        "Holiday deleted",
+      );
       assertStringIncludes(html, "Holiday deleted");
     });
 
     test("shows holiday data without write links in read-only mode", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const html = adminHolidaysPage([holiday], OWNER_SESSION);
+      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       assertStringIncludes(html, "Christmas");
       assert(!html.includes('href="/admin/holidays/new"'));
       assert(!html.includes('href="/admin/holidays/42"'));
