@@ -1,4 +1,4 @@
-import { getAllGroupNames } from "#db/groups.ts";
+import { getGroupNamesByIds } from "#db/groups/names.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
   type BookedLineAnswer,
@@ -44,9 +44,11 @@ export const loadLineAnswerRows = async (
     requireRequestPrivateKey,
   );
   if (answers.length === 0) return [];
+  const packageIds = answers.map((answer) => answer.packageGroupId);
+  // getAllListings is the listing cache that also serves one-listing reads.
   const [listings, packages] = await Promise.all([
     getAllListings(),
-    getAllGroupNames(),
+    getGroupNamesByIds(packageIds.filter((id) => id !== 0)),
   ]);
   const names = {
     listings: namesWithMissing(
@@ -56,10 +58,7 @@ export const loadLineAnswerRows = async (
         parentListingId,
       ]),
     ),
-    packages: namesWithMissing(
-      packages,
-      answers.map((answer) => answer.packageGroupId),
-    ),
+    packages: namesWithMissing(packages, packageIds),
   };
   return answers.map((answer) => {
     const showOriginal = answer.lineRemoved || answer.question === null;
