@@ -18,11 +18,17 @@ import {
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
-import { createApp } from "#test/blackbox/driver.ts";
+import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import {
+  createTestAgentSession,
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
 
 /** The words of the warning about hidden answers. */
 const hidden = (count: number) =>
@@ -71,6 +77,14 @@ const setQuantity = (shop: Shop & { id: number }, quantity: number) =>
     `/admin/attendees/${shop.id}`,
   );
 
+/** The style and the text of each flash message on a page. */
+const flashesOf = (html: string): [string, string][] =>
+  [
+    ...html.matchAll(
+      /<div [^>]*class="(\w+)" role="alert"[^>]*>([^<]*)<\/div>/g,
+    ),
+  ].map(([, style = "", text = ""]) => [style, text.trim()]);
+
 /** The text of one tab of the attendee page. */
 const tabText = async (shop: Shop & { id: number }, tab = "") =>
   textOf((await shop.owner.get(`/admin/attendees/${shop.id}${tab}`)).html);
@@ -78,14 +92,21 @@ const tabText = async (shop: Shop & { id: number }, tab = "") =>
 const deletePath = (id: number) =>
   `/admin/attendees/${id}/delete-hidden-answers`;
 
-/** The answers that the delete page offers to delete. */
-const offeredIds = async (shop: Shop & { id: number }): Promise<string> => {
+/** The value of one hidden field of the owner's delete page. */
+const ownerFormValue = async (
+  shop: Shop & { id: number },
+  name: string,
+): Promise<string> => {
   const page = await shop.owner.get(deletePath(shop.id));
   return requireValue(
-    page.html.match(/name="answer_ids"[^>]*value="([^"]*)"/)?.[1],
-    "The delete page offers no answers",
+    page.html.match(new RegExp(`name="${name}"[^>]*value="([^"]*)"`))?.[1],
+    `The delete page has no ${name} field`,
   );
 };
+
+/** The answers that the delete page offers to delete. */
+const offeredIds = (shop: Shop & { id: number }): Promise<string> =>
+  ownerFormValue(shop, "answer_ids");
 
 /** The owner confirms the delete page. `answerIds` replaces the answers that
  * the page offers, as a page opened earlier sends them. */
@@ -94,6 +115,35 @@ const confirmDelete = (shop: Shop & { id: number }, answerIds?: string) =>
     confirmIdentifier: "PTA Parent",
     ...(answerIds === undefined ? {} : { answer_ids: answerIds }),
   });
+
+/** Each role below staff, as a visitor with its session. */
+const rolesBelowStaff = async (): Promise<[string, App][]> => [
+  ["editor", createApp(inProcess, (await createTestEditorSession()).cookie)],
+  ["agent", createApp(inProcess, (await createTestAgentSession()).cookie)],
+  ["scanner", createApp(inProcess, (await createTestScannerSession()).cookie)],
+];
+
+/** The visitor posts the fields of a valid confirmation, as the form sends
+ * them. The visitor cannot open the page, so the fields come from the
+ * owner's copy of it. */
+const postConfirmation = async (
+  visitor: App,
+  path: string,
+  fields: Record<string, string>,
+): Promise<{ body: string; status: number }> => {
+  const response = await visitor.target(
+    new Request(`http://localhost${path}`, {
+      body: new URLSearchParams(fields).toString(),
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        cookie: visitor.cookieHeader(),
+        host: "localhost",
+      },
+      method: "POST",
+    }),
+  );
+  return { body: await response.text(), status: response.status };
+};
 
 /** A delete page opened at one quantity, and sent after the owner sets
  * another: what the attendee page still shows, and what is gone. */
@@ -246,6 +296,64 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain("Abe");
   });
 
+  test("a manager who can edit the attendee deletes the hidden answers", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 1);
+    const manager = createApp(inProcess, await createTestManagerSession());
+
+    const sent = await manager.submit(deletePath(shop.id), {
+      confirmIdentifier: "PTA Parent",
+    });
+    await setQuantity(shop, 3);
+
+    expect([sent.status, sent.location?.split("?")[0]]).toEqual([
+      302,
+      `/admin/attendees/${shop.id}`,
+    ]);
+    const page = await tabText(shop);
+    expect(page).not.toContain(HIDDEN);
+    expect(page).not.toContain("Amy");
+    expect(page).not.toContain("Abe");
+  });
+
+  test("a role below staff can neither open the delete page nor send it", async () => {
+    const shop = await bookedThree();
+    await setQuantity(shop, 1);
+    const path = deletePath(shop.id);
+    const confirmation = {
+      answer_ids: await offeredIds(shop),
+      confirmIdentifier: "PTA Parent",
+      csrfToken: await ownerFormValue(shop, "csrfToken"),
+    };
+    const refused = "Ask the site owner for help.";
+
+    const refusals = [];
+    for (const [role, visitor] of await rolesBelowStaff()) {
+      const opened = await visitor.get(path);
+      const sent = await postConfirmation(visitor, path, confirmation);
+      refusals.push([
+        role,
+        opened.status,
+        opened.html.includes(refused),
+        sent.status,
+        sent.body.includes(refused),
+      ]);
+    }
+
+    expect(refusals).toEqual([
+      ["editor", 403, true, 403, true],
+      ["agent", 403, true, 403, true],
+      ["scanner", 403, true, 403, true],
+    ]);
+    expect(await tabText(shop)).toContain(
+      `${hidden(2)} Pupil name (Disco A, ticket 2) Amy Pupil name (Disco A, ticket 3) Abe`,
+    );
+    const manager = createApp(inProcess, await createTestManagerSession());
+    const control = await postConfirmation(manager, path, confirmation);
+    expect(control.status).toBe(302);
+    expect(await tabText(shop)).not.toContain(HIDDEN);
+  });
+
   test("the delete link brings the owner back to the tab where they clicked it", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
@@ -314,7 +422,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain("Abe");
   });
 
-  test("a delete whose answers are all booked again says nothing was deleted and logs no delete", async () => {
+  test("a delete whose answers are all booked again says nothing was deleted as an error and logs no delete", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const [bookedAgain] = (await offeredIds(shop)).split(",");
@@ -326,12 +434,12 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     );
     const log = await shop.owner.get("/admin/log");
 
-    expect(textOf(page.html)).toContain(
-      "Nothing was deleted. Open the page again to check the answers.",
-    );
-    expect(textOf(page.html)).not.toContain(
-      "Deleted the answers for tickets that are no longer booked.",
-    );
+    expect(flashesOf(page.html)).toEqual([
+      [
+        "error",
+        "Nothing was deleted. Open the page again to check the answers.",
+      ],
+    ]);
     expect(textOf(log.html)).not.toContain(
       "answers for tickets that are no longer booked deleted",
     );

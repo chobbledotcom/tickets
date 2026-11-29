@@ -85,7 +85,7 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
           ? "attendee_warnings.hidden_answers_deleted"
           : "attendee_warnings.nothing_deleted",
       ),
-      true,
+      deleted > 0,
       { form },
     );
   },
