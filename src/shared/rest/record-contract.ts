@@ -291,6 +291,7 @@ export interface RecordSpec<
   NameField extends
     | (keyof FullRowOf<Shape> & string)
     | undefined = keyof FullRowOf<Shape> & string,
+  Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
 > extends AfterCommitConfig {
   /** The words the activity log uses for this record. */
   readonly activityName: string;
@@ -363,7 +364,7 @@ export interface RecordSpec<
   readonly storedValues?: (row: FullRowOf<Shape>) => RowOf<Shape>;
   /** Where the record lives: the record area that declares its routes and
    * its audience, or the route ids of a record outside a record area. */
-  readonly surface: RecordAreaId | RecordSurface;
+  readonly surface: Surface;
   /** The table that the generated writes change. */
   readonly table?: TableHandle<RecordTableOf<Shape>>;
   /** A record whose writes go through a domain boundary rather than its table
@@ -373,7 +374,8 @@ export interface RecordSpec<
 }
 
 /** One admin record, with its write commands. `Answers` is what its
- * declaration says each command can answer. */
+ * declaration says each command can answer. `Surface` is the declared home:
+ * an area id, or the ids of a record outside a record area. */
 export interface AdminRecord<
   Shape extends RecordShape,
   Answers extends RecordAnswers<FullRowOf<Shape>> = RecordAnswers<
@@ -382,7 +384,8 @@ export interface AdminRecord<
   NameField extends (keyof FullRowOf<Shape> & string) | undefined =
     | (keyof FullRowOf<Shape> & string)
     | undefined,
-> extends RecordSpec<Shape, NameField>,
+  Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
+> extends RecordSpec<Shape, NameField, Surface>,
     RecordSurface {
   readonly create: PlannedCommand<
     [input: InputOf<Shape>],
