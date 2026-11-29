@@ -128,6 +128,14 @@ export const createTestListing = async (
   };
 };
 
+/** Take payments through Stripe and create a paid listing with 50 places at
+ * 1000 pence: the setup that most webhook tests share. */
+export const createStripeTestListing = async (): Promise<ListingWithCount> => {
+  const { setupStripe } = await import("#test-utils/settings.ts");
+  await setupStripe();
+  return createTestListing({ maxAttendees: 50, unitPrice: 1000 });
+};
+
 /**
  * Duplicate a listing the way the admin duplicate form does: POST a valid create
  * body to `/admin/listing` carrying the hidden `duplicated_from` field, then

@@ -2,9 +2,8 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { setupStripe } from "#test-utils/settings.ts";
 import {
   checkoutSessionEvent,
   expectWebhookPending,
@@ -13,11 +12,7 @@ import {
 
 describeWithEnv("server webhooks > delayed payment", { db: true }, () => {
   test("books the ticket when the async success event follows an unpaid completion", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     const event = (opts: {
       eventId: string;
       paymentStatus: string;

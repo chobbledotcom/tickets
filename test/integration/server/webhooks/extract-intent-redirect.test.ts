@@ -8,7 +8,10 @@ import { stripeApi } from "#shared/stripe.ts";
 import { followRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { signMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 import { setupStripe } from "#test-utils/settings.ts";
@@ -51,12 +54,7 @@ describeWithEnv(
     });
 
     test("extractIntent preserves quantity 0 from metadata", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       const mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 0,
@@ -303,12 +301,7 @@ describeWithEnv(
     });
 
     test("payment success reads orderId param for Square redirect", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       const mockRetrieve = stubRetrieveCheckoutSession({
         amountTotal: 1000,
