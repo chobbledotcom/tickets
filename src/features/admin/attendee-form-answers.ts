@@ -7,6 +7,8 @@ import { getAllGroupNames } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import type {
   AnswerRowDate,
+  AnswerRowIdentity,
+  LineSlot,
   LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
@@ -19,8 +21,8 @@ import {
   heldFieldName,
   lineAnswerLengthError,
   lineLabel,
-  lineSlotOfRow,
   namesWithMissing,
+  storedLineSlotOf,
   ticketAnswerName,
   ticketOfFieldOrNull,
   unitsAsked,
@@ -50,14 +52,7 @@ export type EditLineAnswerField = {
   unit: number;
 };
 
-const storedSlotOf = (row: ListingAttendeeRow): AnswerSlot => ({
-  ...lineSlotOfRow(row),
-  bookingPackageGroupId: row.package_group_id,
-  quantity: row.quantity,
-  startAt: row.start_at,
-});
-
-const rowKey = (slot: Omit<LineTicket, "unit"> & AnswerRowDate) =>
+const rowKey = (slot: LineSlot & AnswerRowIdentity) =>
   bookingSlotKey(
     slot.listingId,
     slot.startAt,
@@ -80,7 +75,9 @@ export const loadEditLineAnswerFields = async (
   rows: ListingAttendeeRow[],
   submitted?: FormParams,
 ): Promise<EditLineAnswerField[]> => {
-  const slots = rows.filter(({ quantity }) => quantity > 0).map(storedSlotOf);
+  const slots = rows
+    .filter(({ quantity }) => quantity > 0)
+    .map(storedLineSlotOf);
   if (slots.length === 0) return [];
   const { questionListingMap, questions } =
     await questionsForAnswerSlots(slots);
@@ -172,7 +169,7 @@ const resolveEditedAnswer = async (
   if (lengthError !== null) return errorResult(lengthError);
   const { quantity: _quantity, ...row } = slot;
   return okResult({
-    answer: { ...row, questionId, text, unit: ticket.unit },
+    answer: { ...row, bookedOnly: true, questionId, text, unit: ticket.unit },
     label,
   });
 };
@@ -200,7 +197,10 @@ export const parseEditLineAnswers = async (
     desired.map((line) => {
       const target = answerSlotOf(line);
       const before = line.exists ? existingByKey.get(line.key) : undefined;
-      return { field: rowKey(before ? storedSlotOf(before) : target), target };
+      return {
+        field: rowKey(before ? storedLineSlotOf(before) : target),
+        target,
+      };
     }),
     ({ field }) => field,
   );

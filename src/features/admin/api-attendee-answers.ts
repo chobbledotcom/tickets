@@ -111,9 +111,8 @@ const parseScopedText = (
   return text.ok
     ? okResult({
         ...text.value,
-        ...path,
-        bookingPackageGroupId: slot.bookingPackageGroupId,
-        startAt: slot.startAt,
+        ...row,
+        bookedOnly: true,
         unit: ticket,
       })
     : text;

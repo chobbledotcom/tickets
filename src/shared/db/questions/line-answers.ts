@@ -53,6 +53,19 @@ export const lineSlotOfRow = (row: {
     parentListingId: row.parent_listing_id,
   });
 
+/** The slot and quantity of a stored booking row, with no package or date lost. */
+export const storedLineSlotOf = (
+  row: Parameters<typeof lineSlotOfRow>[0] & {
+    quantity: number;
+    start_at: string | null;
+  },
+) => ({
+  ...lineSlotOfRow(row),
+  bookingPackageGroupId: row.package_group_id,
+  quantity: row.quantity,
+  startAt: row.start_at,
+});
+
 /** A line slot as one word, the same on the page and on the server. */
 export const lineKey = ({
   listingId,

@@ -205,9 +205,10 @@ const lineAnswerStatements = (
         ELSE selected.parent_listing_id != 0 OR line.package_group_id = selected.package_group_id
       END
       AND (selected.start_pinned = 0 OR line.start_at IS selected.start_at)
-      AND (selected.exact_package IS NULL OR line.quantity > selected.unit_index)`;
+      AND (selected.booked_only = 0 OR line.quantity > selected.unit_index)`;
   const columns = sql`attendee_id, question_id, listing_id, parent_listing_id,
-    package_group_id, unit_index, string_id, start_pinned, start_at, exact_package`;
+    package_group_id, unit_index, string_id, start_pinned, start_at,
+    exact_package, booked_only`;
   const rowValues = (row: (typeof rows)[number]): SqlSlot[] => [
     row.questionId,
     row.listingId,

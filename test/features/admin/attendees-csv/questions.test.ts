@@ -85,6 +85,7 @@ const ticketAnswer = (
     unit = 0,
   } = {},
 ) => ({
+  bookingPackageGroupId: packageGroupId,
   listingId: 1,
   packageGroupId: parentListingId === 0 ? packageGroupId : 0,
   parentListingId,
@@ -355,8 +356,18 @@ describe("CSV with custom questions", () => {
         { package_group_id: 9, parent_listing_id: 4 },
       ],
       [
+        ticketAnswer(5, "Kit", { packageGroupId: 9, parentListingId: 3 }),
+        ticketAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 4 }),
+      ],
+      [",Kit", ",Kim"],
+    ],
+    [
+      "the same listing under the same parent with and without a package",
+      GLOW_Q,
+      [{ parent_listing_id: 3 }, { package_group_id: 9, parent_listing_id: 3 }],
+      [
         ticketAnswer(5, "Kit", { parentListingId: 3 }),
-        ticketAnswer(5, "Kim", { parentListingId: 4 }),
+        ticketAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 3 }),
       ],
       [",Kit", ",Kim"],
     ],

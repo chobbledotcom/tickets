@@ -155,6 +155,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     expect(lines).toEqual([
       {
         concealedQuestion: "Pupil name (Party Pack, ticket 1)",
+        line_scoped: true,
         question: "Pupil name (Hall in Party Pack, ticket 1)",
         text: "Ava",
       },
@@ -402,10 +403,24 @@ describe("order answer lines from staged question data", () => {
 
     expect([lines.get(entryKey(discoA)), lines.get(entryKey(discoB))]).toEqual([
       [
-        { question: "Pupil name (Disco A, ticket 1)", text: "Sam" },
-        { question: "Pupil name (Disco A, ticket 2)", text: "Sam" },
+        {
+          line_scoped: true,
+          question: "Pupil name (Disco A, ticket 1)",
+          text: "Sam",
+        },
+        {
+          line_scoped: true,
+          question: "Pupil name (Disco A, ticket 2)",
+          text: "Sam",
+        },
       ],
-      [{ question: "Pupil name (Disco B, ticket 1)", text: "Ben" }],
+      [
+        {
+          line_scoped: true,
+          question: "Pupil name (Disco B, ticket 1)",
+          text: "Ben",
+        },
+      ],
     ]);
     expect(eachAnswerOnce(lines.get(entryKey(discoA)) ?? [])).toHaveLength(2);
   });
@@ -475,11 +490,16 @@ describe("order answer lines from staged question data", () => {
     );
 
     expect(plain).toEqual([
-      { question: "Pupil name (Disco A, ticket 1)", text: "Sam" },
+      {
+        line_scoped: true,
+        question: "Pupil name (Disco A, ticket 1)",
+        text: "Sam",
+      },
     ]);
     expect(packaged).toEqual([
       {
         concealedQuestion: "Pupil name (Party Pack, ticket 1)",
+        line_scoped: true,
         question: "Pupil name (Disco A in Party Pack, ticket 1)",
         text: "Ben",
       },
@@ -499,7 +519,11 @@ describe("order answer lines from staged question data", () => {
     );
 
     expect(lines).toEqual([
-      { question: "Pupil name (Disco A, ticket 1)", text: "Sam" },
+      {
+        line_scoped: true,
+        question: "Pupil name (Disco A, ticket 1)",
+        text: "Sam",
+      },
     ]);
   });
 
