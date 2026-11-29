@@ -29,26 +29,34 @@ const oneLineBooking = (item: Record<string, unknown>) => ({
   ...validIntent,
   items: [item],
 });
-const accepts = (item: Record<string, unknown>) =>
-  expect(v.is(BookingIntentSchema, oneLineBooking(item))).toBe(true);
-const rejects = (item: Record<string, unknown>) =>
-  expect(v.is(BookingIntentSchema, oneLineBooking(item))).toBe(false);
+const acceptsLine = (item: Record<string, unknown>) =>
+  v.is(BookingIntentSchema, oneLineBooking({ ...validItem, ...item }));
 
 describe("booking line validation", () => {
-  test("accepts a minimal signed line", () => {
-    accepts(validItem);
-  });
-
-  test("accepts the optional edge tag with both kinds", () => {
-    accepts({ ...validItem, k: "p", r: 1 });
-    accepts({ ...validItem, k: "g", r: 2 });
-  });
-
-  test("the edge tag is a pair: k and r are both present or both absent", () => {
-    accepts(validItem); // neither
-    rejects({ ...validItem, k: "p" }); // k without r
-    rejects({ ...validItem, r: 1 }); // r without k
-  });
+  for (const [label, fields, allowed] of [
+    ["a minimal signed line", {}, true],
+    ["a package edge", { k: "p", r: 1 }, true],
+    ["a group edge", { k: "g", r: 2 }, true],
+    ["an edge kind without a group id", { k: "p" }, false],
+    ["a group id without an edge kind", { r: 1 }, false],
+    ["an unknown edge kind", { k: "x", r: 1 }, false],
+    ["a zero listing id", { e: 0 }, false],
+    ["a negative listing id", { e: -1 }, false],
+    ["a fractional listing id", { e: 1.5 }, false],
+    ["a zero quantity", { q: 0 }, true],
+    ["a negative quantity", { q: -1 }, false],
+    ["a fractional quantity", { q: 1.5 }, false],
+    ["a negative total", { p: -250 }, true],
+    ["a fractional total", { p: 12.5 }, false],
+    ["an infinite total", { p: Number.POSITIVE_INFINITY }, false],
+    ["a non-numeric total", { p: Number.NaN }, false],
+    ["a zero group id", { k: "p", r: 0 }, false],
+    ["a fractional group id", { k: "p", r: 1.5 }, false],
+  ] as const) {
+    test(`${allowed ? "accepts" : "refuses"} ${label}`, () => {
+      expect(acceptsLine(fields)).toBe(allowed);
+    });
+  }
 
   test("the paired-edge-tag rejection carries its explanatory message", () => {
     const result = v.safeParse(
@@ -59,43 +67,6 @@ describe("booking line validation", () => {
     assertArrayIncludes(result.issues?.map((issue) => issue.message) ?? [], [
       "edge tag k and r must both be present or both absent",
     ]);
-  });
-
-  test("the listing id (e) must be a positive integer", () => {
-    accepts({ ...validItem, e: 1 });
-    rejects({ ...validItem, e: 0 });
-    rejects({ ...validItem, e: -1 });
-    rejects({ ...validItem, e: 1.5 });
-  });
-
-  test("the quantity (q) must be a non-negative integer", () => {
-    // A signed line may deliberately carry quantity 0 (an admin sentinel or a
-    // refunded/deleted-listing placeholder), preserved rather than coerced to 1.
-    accepts({ ...validItem, q: 1 });
-    accepts({ ...validItem, q: 0 });
-    rejects({ ...validItem, q: -1 });
-    rejects({ ...validItem, q: 1.5 });
-  });
-
-  test("the line total (p) is a signed integer of minor units", () => {
-    accepts({ ...validItem, p: -250 });
-    accepts({ ...validItem, p: 0 });
-    // p is unitPrice * quantity, both integer minor units — a fraction is corrupt.
-    rejects({ ...validItem, p: 12.5 });
-    rejects({ ...validItem, p: Number.POSITIVE_INFINITY });
-    rejects({ ...validItem, p: Number.NaN });
-  });
-
-  test("the edge kind (k) only accepts the two literals", () => {
-    accepts({ ...validItem, k: "p", r: 1 });
-    accepts({ ...validItem, k: "g", r: 1 });
-    rejects({ ...validItem, k: "x", r: 1 });
-  });
-
-  test("the group id (r) must be a positive integer when present", () => {
-    accepts({ ...validItem, k: "p", r: 1 });
-    rejects({ ...validItem, k: "p", r: 0 });
-    rejects({ ...validItem, k: "p", r: 1.5 });
   });
 });
 
@@ -126,13 +97,11 @@ describe("how many lines a booking may carry", () => {
 });
 
 const acceptsIntent = (extra: Record<string, unknown>) =>
-  expect(v.is(BookingIntentSchema, { ...validIntent, ...extra })).toBe(true);
-const rejectsIntent = (extra: Record<string, unknown>) =>
-  expect(v.is(BookingIntentSchema, { ...validIntent, ...extra })).toBe(false);
+  v.is(BookingIntentSchema, { ...validIntent, ...extra });
 
 describe("what a booking a payment carries may be", () => {
   test("accepts the smallest booking", () => {
-    acceptsIntent({});
+    expect(acceptsIntent({})).toBe(true);
   });
 
   // Answers are filed under a listing id. A key in any other shape matches no
@@ -145,8 +114,7 @@ describe("what a booking a payment carries may be", () => {
     ["a listing id with spaces around it", " 12 ", false],
   ] as const) {
     test(`${allowed ? "accepts" : "refuses"} answers filed under ${name}`, () => {
-      const check = allowed ? acceptsIntent : rejectsIntent;
-      check({ listingAnswerIds: { [key]: [1] } });
+      expect(acceptsIntent({ listingAnswerIds: { [key]: [1] } })).toBe(allowed);
     });
   }
 
@@ -166,6 +134,7 @@ describe("what a booking a payment carries may be", () => {
         ],
       },
     });
+    expect(parsed.textAnswers).toEqual(textAnswers);
   });
 
   for (const textAnswers of [
@@ -175,31 +144,35 @@ describe("what a booking a payment carries may be", () => {
     { booking: [{ questionId: 3, s: 5, text: "Yes" }] },
   ]) {
     test(`rejects invalid booking text ${JSON.stringify(textAnswers)}`, () => {
-      rejectsIntent({ textAnswers });
+      expect(acceptsIntent({ textAnswers })).toBe(false);
     });
   }
 
   test("accepts paying off a balance with the one line it owes", () => {
-    acceptsIntent({ balanceAttendeeId: 1 });
+    expect(acceptsIntent({ balanceAttendeeId: 1 })).toBe(true);
   });
 
   test("refuses paying off a balance with something added on top", () => {
     // Settling clears the line's own amount, so an add-on would be charged for
     // and then left out of the money record entirely.
-    rejectsIntent({ balanceAttendeeId: 1, modifiers: [{ i: 3, q: 1 }] });
+    expect(
+      acceptsIntent({ balanceAttendeeId: 1, modifiers: [{ i: 3, q: 1 }] }),
+    ).toBe(false);
   });
 
   test("refuses paying off a balance that carries a second line", () => {
     // Only the balance line is settled, so a second line would be charged for
     // and then neither booked nor given back.
-    rejectsIntent({ balanceAttendeeId: 1, items: [validItem, validItem] });
+    expect(
+      acceptsIntent({ balanceAttendeeId: 1, items: [validItem, validItem] }),
+    ).toBe(false);
   });
 
   test("refuses a deposit nobody can read", () => {
-    rejectsIntent({ reservationAmount: "half of it" });
+    expect(acceptsIntent({ reservationAmount: "half of it" })).toBe(false);
   });
 
   test("accepts a deposit written as a share of the price", () => {
-    acceptsIntent({ reservationAmount: "10%" });
+    expect(acceptsIntent({ reservationAmount: "10%" })).toBe(true);
   });
 });

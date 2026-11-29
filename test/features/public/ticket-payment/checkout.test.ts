@@ -33,17 +33,18 @@ const captureCheckout = async (
   run: (
     onError: (message: string, status: number) => Response,
   ) => Promise<Response>,
-): Promise<{ failure: CheckoutFailure | undefined; messages: unknown[] }> => {
+) => {
   setSuppressDebugLogs(false);
   using debug = spy(console, "debug");
   let failure: CheckoutFailure | undefined;
-  await run((message, status) => {
+  const response = await run((message, status) => {
     failure = { message, status };
     return new Response("error");
   });
   return {
     failure,
     messages: debug.calls.map((call) => call.args[0]),
+    response,
   };
 };
 
@@ -88,7 +89,9 @@ describe("runCheckoutFlow", () => {
       sessionId: "session",
     });
 
-    expect(result.failure).toBeUndefined();
+    expect(result.response.headers.get("Location")).toBe(
+      "https://pay.example/session",
+    );
     expect(result.messages).toEqual([
       "[Payment] Starting test checkout",
       "[Payment] Resolving payment provider: stripe",
