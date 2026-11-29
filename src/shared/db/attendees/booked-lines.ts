@@ -1,20 +1,16 @@
 /** The listings that a list of attendees books. */
 
+import type { TicketPair } from "#booking/ticket-moves.ts";
 import { mapBookingRows } from "#db/logistics.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
 import { sql } from "#db/sql.ts";
 
-/** One booking line that books at least one ticket. A no-quantity line books
- * nothing, so it is not a booked line. */
-export type BookedLine = {
-  attendeeId: number;
-  listingId: number;
-};
-
-/** Every booked line of the attendees, in one indexed read. */
+/** Each line of the attendees that books at least one ticket, as its person
+ * and listing, in one indexed read. A no-quantity line books nothing, so it is
+ * left out. */
 export const getBookedLines = async (
   attendeeIds: readonly number[],
-): Promise<BookedLine[]> =>
+): Promise<TicketPair[]> =>
   mapBookingRows(
     await rowsForIds<{ attendee_id: number; listing_id: number }>(
       attendeeIds,

@@ -5,7 +5,8 @@
  * Each kind reads the whole list of attendees at once, so a list page costs
  * the same few reads as one attendee page. */
 
-import { type BookedLine, getBookedLines } from "#db/attendees/booked-lines.ts";
+import type { TicketPair } from "#booking/ticket-moves.ts";
+import { getBookedLines } from "#db/attendees/booked-lines.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeesByIds } from "#db/attendees/queries.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
@@ -44,7 +45,7 @@ type WarningKind = AttendeeWarning["kind"];
 /** What every kind reads from: the attendees, and the lines that they book. */
 type WarningSubject = {
   attendeeIds: readonly number[];
-  booked: readonly BookedLine[];
+  booked: readonly TicketPair[];
 };
 
 /** One kind's warnings for each attendee. An attendee with none is absent. */
@@ -127,8 +128,8 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
       getAllListings(),
     ]);
     const byAttendee = groupToMap(
-      (line: BookedLine) => line.attendeeId,
-      (line: BookedLine) => line.listingId,
+      (line: TicketPair) => line.attendeeId,
+      (line: TicketPair) => line.listingId,
     )(booked);
     return new Map(
       [...byAttendee]
