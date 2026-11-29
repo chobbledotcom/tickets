@@ -27,7 +27,6 @@ import { forgetSquareLinkEnd } from "#db/square-link-ends.ts";
 import { t } from "#i18n";
 import { placeholderRefund } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
-import { sessionAnswerOf } from "#payment/row-state.ts";
 import { paymentReferenceOf } from "#payment/validated-session.ts";
 import { completePaidBooking } from "#routes/api/payment-processing/completion.ts";
 import {
@@ -36,7 +35,7 @@ import {
   sessionSuccess,
 } from "#routes/api/payment-processing/create.ts";
 import { validateAllItems } from "#routes/api/payment-processing/items.ts";
-import { resumePlaceholderSession } from "#routes/api/payment-processing/placeholder-resume.ts";
+import { replayHandledSession } from "#routes/api/payment-processing/placeholder-resume.ts";
 import {
   checkoutIntentForSession,
   paidPricingRefund,
@@ -91,14 +90,12 @@ const handleReservationConflict = async (
   if (holding.kind === "handled") {
     // A completion marker says the placeholder can still owe money records:
     // finish them before answering, so a crashed first delivery cannot park
-    // the books. Unmarked failures replay with no extra reads.
-    const resumed = await resumePlaceholderSession(
+    // the books.
+    return replayHandledSession(
       data.session,
       () => data.intent.items[0]!.e,
       holding.failure,
     );
-    if (resumed) return resumed;
-    return { ...sessionAnswerOf(holding.failure), success: false };
   }
   // Otherwise reserved but not finalized — another request is mid-flight.
   return {

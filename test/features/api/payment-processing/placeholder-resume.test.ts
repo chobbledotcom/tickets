@@ -23,7 +23,7 @@ import { businessTime } from "#routes/api/payment-processing/metadata.ts";
 import { completePlaceholderMoney } from "#routes/api/payment-processing/placeholder-completion.ts";
 import {
   findHeldAnchor,
-  resumePlaceholderSession,
+  replayHandledSession,
   settlementForHeldClaim,
 } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { requestSessionRefund } from "#routes/api/payment-processing/refunds.ts";
@@ -363,7 +363,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     });
   });
 
-  test("a stored refunded answer resumes to nothing, even beside a completed charge", async () => {
+  test("a stored refunded answer replays as it is stored, even beside a completed charge", async () => {
     const sessionId = "cs_resume_already_told";
     const placeholder = await crashedPlaceholderStore(sessionId);
     await finishMoneyByHand(placeholder, await rebuiltSettlement());
@@ -375,15 +375,20 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
       "the advanced outcome is missing",
     );
     expect(stored.refunded).toBe(true);
-    // Nothing is left to finish: the resume must answer null so the caller
-    // replays the stored outcome, not rebuild it beside the completed charge.
+    // Nothing is left to finish: the replay gives the stored outcome, and
+    // does not rebuild it beside the completed charge.
     expect(
-      await resumePlaceholderSession(
+      await replayHandledSession(
         placeholder.data.session,
         () => placeholder.listing.id,
         stored,
       ),
-    ).toBeNull();
+    ).toEqual({
+      error: stored.error,
+      refunded: true,
+      status: 200,
+      success: false,
+    });
   });
 
   test("a redelivery finishes the refund when the crash left the claim over no charge", async () => {

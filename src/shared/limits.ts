@@ -313,37 +313,35 @@ export const APIKEY_LOCKOUT_MS = limit(
 // ---------------------------------------------------------------------------
 
 /**
- * The longest a payment provider keeps retrying a webhook before giving up
- * (Stripe and Square both retry for up to ~3 days). Processed payment rows that
- * no longer carry useful refund references MUST outlive this window: pruning one
- * while a retry can still arrive could re-process the paid session and re-issue
- * a refund. Database pruning keeps rows that are still needed for admin refunds.
+ * The longest a payment provider keeps retrying a webhook (Stripe and Square
+ * both retry for up to ~3 days). A payment row must outlive it, or a late
+ * retry can process the paid session again and refund it twice.
  */
 export const WEBHOOK_RETRY_WINDOW_DAYS = 3;
 
-/** The shortest payment retention in days: a 24-hour checkout, then the retries. */
-export const PAYMENTS_RETENTION_MIN_DAYS = WEBHOOK_RETRY_WINDOW_DAYS + 1;
+/** Days to keep a sealed card order: the 24-hour Stripe checkout, the
+ * retries, and one more day, so a retry at the edge does not race the prune. */
+const CHECKOUT_BUNDLE_RETENTION_DAYS = WEBHOOK_RETRY_WINDOW_DAYS + 2;
+export const CHECKOUT_BUNDLE_RETENTION_MS =
+  CHECKOUT_BUNDLE_RETENTION_DAYS * DAY_MS;
 
-/**
- * Reject a payments retention that could let a payment row be pruned while a
- * provider can still retry the webhook. It throws at startup rather than risk
- * a duplicate refund. A test can reach it apart from the constant below.
- */
+/** Reject a payments retention shorter than the sealed order retention. A
+ * payment row must outlive every order that can still book, or a late retry
+ * can book or refund the session twice. It throws at startup. */
 export const assertPaymentsRetentionSafe = (days: number): number => {
-  if (days < PAYMENTS_RETENTION_MIN_DAYS) {
+  if (days < CHECKOUT_BUNDLE_RETENTION_DAYS) {
     throw new Error(
-      `PRUNE_PAYMENTS_RETENTION_DAYS=${days} is below the ${PAYMENTS_RETENTION_MIN_DAYS}-day minimum: ` +
-        "a 24-hour checkout, then the provider's webhook retries. A shorter " +
-        "retention can prune a payment row while a retry is due, which would " +
-        `risk a duplicate refund. Set it to at least ${PAYMENTS_RETENTION_MIN_DAYS} (the default is 90).`,
+      `PRUNE_PAYMENTS_RETENTION_DAYS=${days} is below the ${CHECKOUT_BUNDLE_RETENTION_DAYS}-day minimum: ` +
+        "a 24-hour checkout, the provider's webhook retries, and one day of " +
+        "margin. A shorter retention can prune a payment row while a retry is " +
+        `due, which would risk a duplicate refund. Set it to at least ${CHECKOUT_BUNDLE_RETENTION_DAYS} (the default is 90).`,
     );
   }
   return days;
 };
 
 /** Retention (days) for resolved processed_payments rows (default: 90).
- * Floored at PAYMENTS_RETENTION_MIN_DAYS, so a too-short value throws at
- * startup. */
+ * A value below the sealed order retention throws at startup. */
 export const PRUNE_PAYMENTS_RETENTION_DAYS = computedLimit(
   assertPaymentsRetentionSafe(readLimit("PRUNE_PAYMENTS_RETENTION_DAYS", 90)),
   90,

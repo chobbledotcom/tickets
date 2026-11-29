@@ -1,5 +1,5 @@
 /**
- * A paid checkout of ours whose sealed order is gone or will not open.
+ * A paid checkout of ours whose stored order is gone or will not open.
  *
  * The buyer paid and the site cannot book them. The callback stays retryable,
  * because a lost row can come back from a restore. The site sends no refund:
@@ -16,7 +16,7 @@ import { withTransaction } from "#db/client.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { noteTargets } from "#db/notes/target.ts";
 import { t } from "#i18n";
-import { requireSealedListingId } from "#routes/api/payment-processing/metadata.ts";
+import { requireSignedListingId } from "#routes/api/payment-processing/metadata.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
@@ -24,11 +24,11 @@ import type { ValidatedPaymentSession } from "#shared/payments.ts";
 
 /** Why the order cannot be opened, in the words an admin reads. */
 const REASON_TEXT = {
-  bundle_missing: () => t("payment.lost_order.bundle_missing"),
-  bundle_unreadable: () => t("payment.lost_order.bundle_unreadable"),
+  order_missing: () => t("payment.lost_order.order_missing"),
+  order_unreadable: () => t("payment.lost_order.order_unreadable"),
 } as const;
 
-export type LostBundleReason = keyof typeof REASON_TEXT;
+export type LostOrderReason = keyof typeof REASON_TEXT;
 
 /** The subscription that the checkout started, for the error log. */
 const subscriptionDetail = (session: ValidatedPaymentSession): string =>
@@ -50,14 +50,14 @@ const noteFor = (
       });
 
 /** Tell the admin about a paid checkout that cannot be booked. */
-export const reportLostBundle = async (
+export const reportLostOrder = async (
   session: ValidatedPaymentSession,
-  reason: LostBundleReason,
+  reason: LostOrderReason,
 ): Promise<void> => {
-  const listingId = requireSealedListingId(session);
+  const listingId = requireSignedListingId(session);
   logError({
     code: ErrorCode.PAYMENT_SESSION,
-    detail: `Paid checkout has no usable sealed order: ${reason} (session=${session.id}, provider=${session.provider}, payment=${session.paymentReference}, amount=${session.amountTotal} ${session.currency}${subscriptionDetail(session)})`,
+    detail: `Paid checkout has no usable order: ${reason} (session=${session.id}, provider=${session.provider}, payment=${session.paymentReference}, amount=${session.amountTotal} ${session.currency}${subscriptionDetail(session)})`,
     listingId,
   });
   const facts = {
@@ -70,7 +70,7 @@ export const reportLostBundle = async (
     const written = await createSystemNote(
       noteTargets.of("listing")(listingId),
       noteFor(session, facts),
-      { key: await hmacHash(session.id), purpose: "checkout_bundle_lost" },
+      { key: await hmacHash(session.id), purpose: "checkout_order_lost" },
       tx,
     );
     if (written) {

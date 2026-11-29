@@ -7,7 +7,7 @@
 import { bookingEventGroup } from "#accounting/mappers.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
-import { queryOne } from "#db/client.ts";
+import { queryOnePrimary } from "#db/client.ts";
 import {
   type RowHolding,
   rowHolding,
@@ -35,7 +35,7 @@ export type SessionStanding =
 
 /** What the payment row holds, whether a delivery still holds the session,
  * and whether the ledger holds a leg. */
-export type StandingFacts = {
+type StandingFacts = {
   readonly row: RowHolding;
   readonly claimed: boolean;
   readonly recorded: boolean;
@@ -69,7 +69,8 @@ export const receiptServes = (standing: SessionStanding): boolean =>
 
 /** Read where a session stands, from its payment row and its ledger groups.
  * The ledger outlives the payment row, so a late replay still reads as
- * settled. */
+ * settled. The read uses the primary, because the answer decides money and a
+ * lagging replica can miss a settle that just landed. */
 export const sessionStanding = async (
   sessionId: string,
 ): Promise<SessionStanding> => {
@@ -77,7 +78,7 @@ export const sessionStanding = async (
     bookingEventGroup(sessionId),
     balanceEventGroup(sessionId),
   ]);
-  const read = await queryOne<{
+  const read = await queryOnePrimary<{
     attendee_id: number | null;
     claimed: number;
     failure_data: EnvKeyEncrypted | "" | null;

@@ -19,18 +19,12 @@ import {
 } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
-import { execute, queryOne } from "#db/client.ts";
+import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
-import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
-import { DAY_MS, nowIso } from "#shared/now.ts";
+import { nowIso } from "#shared/now.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
-
-/** The Stripe expiry starts before the bundle is stored. Keep the bundle
- * past the longest possible expiry and the retry window. */
-export const CHECKOUT_BUNDLE_RETENTION_MS =
-  (1 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
 
 /** What opening a token found. A row that is gone and a row that will not open
  * are told apart, because an admin reads them differently. */
@@ -97,11 +91,15 @@ export const linkCheckoutBundleToSession = async (
 
 /** Open the order that a token seals. A row that fails to unwrap, decrypt or
  * parse is damaged or was never ours. It reads as `unreadable`, and the caller
- * raises it. */
+ * raises it. The read uses the primary, because a lagging replica can miss a
+ * row that was just written. */
 export const openCheckoutBundle = async (
   token: string,
 ): Promise<BundleRead> => {
-  const row = await queryOne<{ sealed: KeyEncrypted; wrapped_key: WrappedKey }>(
+  const row = await queryOnePrimary<{
+    sealed: KeyEncrypted;
+    wrapped_key: WrappedKey;
+  }>(
     sql`SELECT sealed, wrapped_key FROM checkout_bundles WHERE token_index = ${await hmacHash(token)}`,
   );
   if (row === null) return { status: "missing" };

@@ -37,7 +37,7 @@ import { reservedPayment } from "#test-utils/processed-payments.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
 
-type LostReason = "bundle_missing" | "bundle_unreadable";
+type LostReason = "order_missing" | "order_unreadable";
 
 /** What the admin reads about a lost 20.00 order: the note on the listing,
  * the activity line, and the start of the error log entry. */
@@ -50,7 +50,7 @@ const reportOf = (checkout: FakeCheckout, why: LostReason) => {
   };
   return {
     activity: t("payment.lost_order.activity", facts),
-    error: `Paid checkout has no usable sealed order: ${why} (session=${checkout.id}`,
+    error: `Paid checkout has no usable order: ${why} (session=${checkout.id}`,
     note: t("payment.lost_order.note", facts),
   };
 };
@@ -135,7 +135,7 @@ describeWithEnv(
 
       expect(page.status).toBe(answer.status);
       expect(page.html).toContain(answer.message);
-      expect(await shown(opened, reportOf(checkout, "bundle_missing"))).toEqual(
+      expect(await shown(opened, reportOf(checkout, "order_missing"))).toEqual(
         answer.seen,
       );
       await expectNothingBookedOrRefunded(opened);
@@ -143,7 +143,7 @@ describeWithEnv(
 
     test("a paid session that is not settled is reported once, refused for a retry, and never refunded", async () => {
       const { checkout, opened } = await checkedOut();
-      const report = reportOf(checkout, "bundle_missing");
+      const report = reportOf(checkout, "order_missing");
       expect(await shown(opened, report)).toEqual(NOT_REPORTED);
       await loseOrders();
 
@@ -183,7 +183,7 @@ describeWithEnv(
 
       expect((await deliverPayment(opened, checkout)).status).toBe(503);
       expect((await returnPage(checkout)).status).toBe(503);
-      const report = reportOf(checkout, "bundle_missing");
+      const report = reportOf(checkout, "order_missing");
       expect(await shown(opened, report)).toEqual({
         activity: 1,
         error: 2,
@@ -199,7 +199,7 @@ describeWithEnv(
       expect((await deliverPayment(opened, checkout)).status).toBe(503);
 
       expect(
-        await shown(opened, reportOf(checkout, "bundle_unreadable")),
+        await shown(opened, reportOf(checkout, "order_unreadable")),
       ).toEqual({ activity: 1, error: 1, note: 1 });
       await expectNothingBookedOrRefunded(opened);
     });
@@ -230,10 +230,13 @@ describeWithEnv(
       const db = rawDbClient();
       const restore = wrapDbClient({
         batch: () => {},
-        execute: (statement) => {
-          if (!statement.sql.includes("AS claimed")) return null;
+        execute: () => null,
+        takeBatch: (statements, mode) => {
+          if (!statements.some(({ sql }) => sql.includes("AS claimed"))) {
+            return null;
+          }
           return (async () => {
-            const standing = await db.execute(statement);
+            const standing = await db.batch(statements, mode);
             await db.execute(
               sql`DELETE FROM processed_payments WHERE payment_session_id = ${checkout.id}`,
             );
@@ -320,7 +323,7 @@ describeWithEnv(
           ),
         ).toBe(1);
         expect(
-          await shown(opened, reportOf(checkout, "bundle_missing")),
+          await shown(opened, reportOf(checkout, "order_missing")),
         ).toEqual(NOT_REPORTED);
       });
     }
@@ -351,7 +354,7 @@ describeWithEnv(
           "Session already ended with a final outcome, and its sealed order was pruned",
         ),
       ).toBe(1);
-      expect(await shown(opened, reportOf(checkout, "bundle_missing"))).toEqual(
+      expect(await shown(opened, reportOf(checkout, "order_missing"))).toEqual(
         NOT_REPORTED,
       );
     });
@@ -374,11 +377,46 @@ describeWithEnv(
           await logged(opened, "Session already recorded in the ledger"),
         ).toBe(1);
         expect(
-          await shown(opened, reportOf(checkout, "bundle_missing")),
+          await shown(opened, reportOf(checkout, "order_missing")),
         ).toEqual(NOT_REPORTED);
         expect(opened.fake.refunds).toEqual([]);
       });
     }
+
+    test("reads the order and where the session stands from the primary, so a lagging replica cannot reopen a settled session", async () => {
+      const { checkout, opened } = await checkedOut();
+      await deliverPayment(opened, checkout);
+      await loseOrders();
+      const reads: [string, string][] = [];
+      const label = (text: string): string | null => {
+        if (text.includes("FROM checkout_bundles")) return "order";
+        if (text.includes("AS recorded")) return "standing";
+        return null;
+      };
+      const restore = wrapDbClient({
+        batch: (statements, mode) => {
+          for (const statement of statements) {
+            const read = label(statement.sql);
+            if (read !== null) reads.push([read, `batch:${mode}`]);
+          }
+        },
+        execute: (statement) => {
+          const read = label(statement.sql);
+          if (read !== null) reads.push([read, "execute"]);
+          return null;
+        },
+      });
+      try {
+        await deliverPayment(opened, checkout);
+      } finally {
+        restore();
+      }
+
+      expect(reads).toEqual([
+        ["order", "batch:write"],
+        ["standing", "batch:write"],
+      ]);
+    });
 
     test("the cancel page still answers, with no link back to the booking page", async () => {
       const { checkout, opened } = await checkedOut();
