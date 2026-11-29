@@ -24,6 +24,7 @@ import {
   type PagePackage,
 } from "#booking/page-packages.ts";
 import { shownListingIds } from "#booking/tree.ts";
+import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
 import { isReadOnly } from "#shared/env.ts";
@@ -119,11 +120,11 @@ const cartConflicts = (
   cartDateItems: readonly CartDateItem[],
   listings: TicketListing[],
   packages: readonly PagePackage[],
-  childrenByParentId: Map<number, TicketListing[]> | undefined,
+  childrenByParentId: Map<number, TicketListing[]>,
   shownListingIds: ReadonlySet<number>,
 ): string[] => {
   const concealed = ctxStandInNames({
-    childrenByParentId: childrenByParentId ?? new Map(),
+    childrenByParentId,
     packages,
   }).byListingId;
   return cartConflictMessages({
@@ -164,7 +165,7 @@ export const ticketPage = ({
   addOns,
   promoCodesEnabled,
   renewal,
-  childrenByParentId,
+  childrenByParentId = new Map(),
   childDatesById,
   groupRemainingByGroupId = new Map(),
   groupIdsByListingId = new Map(),
@@ -313,14 +314,16 @@ export const ticketPage = ({
         <TicketPageForm
           actionUrl={actionUrl}
           addOns={addOns}
-          answerLines={pageAnswerLines({
-            childrenByParentId: childrenByParentId ?? new Map(),
-            hideQuantity,
-            listings,
-            packageLimits,
-            prefill,
-            tree,
-          })}
+          answerLines={once(() =>
+            pageAnswerLines({
+              childrenByParentId,
+              hideQuantity,
+              listings,
+              packageLimits,
+              prefill,
+              tree,
+            }),
+          )}
           cartConflicts={cartConflicts(
             cartDateItems,
             listings,

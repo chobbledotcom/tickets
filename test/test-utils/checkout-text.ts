@@ -1,6 +1,8 @@
 import { expect } from "@std/expect";
+import type { SessionMetadata } from "#shared/payments.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import type { SeededListing } from "#test/blackbox/seed.ts";
+import { signedMeta, singleItem } from "#test-utils/factories.ts";
 
 export const bookWithTypedNotes = async (
   owner: App,
@@ -25,3 +27,22 @@ export const bookWithTypedNotes = async (
   });
   return { sent, texts: { booking: [{ questionId, text }] } };
 };
+
+/** The signed metadata of a checkout that the released build made: one
+ * place at 1000, with `text_answer_ids` naming the free-text answer it
+ * staged for `questionId`. */
+export const releasedTextMeta = (
+  listingId: number,
+  questionId: number,
+  buyer: { email: string; name: string },
+): SessionMetadata =>
+  signedMeta(
+    {
+      ...buyer,
+      items: singleItem(listingId, 1, 1000),
+      text_answer_ids: JSON.stringify({
+        [String(listingId)]: [{ q: questionId, s: 1 }],
+      }),
+    },
+    1000,
+  );

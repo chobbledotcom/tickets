@@ -100,28 +100,28 @@ describeWithEnv(
       });
     }
 
-    test("text that a checkout from the released build staged stays while its Square link can take payment", async () => {
+    test("text that a checkout from the released build staged stays for the Square link's whole lifetime, even after its handle is gone", async () => {
       const clock = nowMs();
       using _clock = stub(Date, "now", () => clock);
-      const old = new Date(
-        clock - PRUNE_PAYMENTS_RETENTION_MS - 1,
-      ).toISOString();
-      const ended = new Date(
-        clock - WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS - 1,
-      ).toISOString();
+      const at = (ageMs: number): string =>
+        new Date(clock - ageMs).toISOString();
+      const old = at(PRUNE_PAYMENTS_RETENTION_MS + 1);
+      const ended = at(WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS + 1);
       await seedReleasedCheckoutText("sq_held", { "7": "Held" }, old, ended);
       await stageSquareLinkEnd("sq_held", "link_sq_held", ended);
       await seedReleasedCheckoutText("sq_gone", { "7": "Gone" }, old, ended);
+      const square = at(requiredSquareRetentionMs);
+      await seedReleasedCheckoutText("sq_last", { "7": "Last" }, square, ended);
+      const past = at(requiredSquareRetentionMs + 1);
+      await seedReleasedCheckoutText("sq_past", { "7": "Past" }, past, ended);
       await seedReleasedCheckoutText("cs_old", { "7": "Old" }, old);
-      await seedReleasedCheckoutText(
-        "cs_new",
-        { "7": "New" },
-        new Date(clock).toISOString(),
-      );
+      await seedReleasedCheckoutText("cs_new", { "7": "New" }, at(0));
 
       await runDatabasePruning();
 
-      const kept = await Promise.all(["sq_held", "cs_new"].map(hmacHash));
+      const kept = await Promise.all(
+        ["sq_held", "sq_gone", "sq_last", "cs_new"].map(hmacHash),
+      );
       await expectQueryRows(
         sql`SELECT session_index FROM checkout_pending_answers ORDER BY session_index`,
         kept.toSorted().map((index) => ({ session_index: index })),
