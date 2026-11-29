@@ -24,6 +24,7 @@ import {
   type PagePackage,
 } from "#booking/page-packages.ts";
 import { shownListingIds } from "#booking/tree.ts";
+import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
 import { isReadOnly } from "#shared/env.ts";
@@ -313,12 +314,14 @@ export const ticketPage = ({
         <TicketPageForm
           actionUrl={actionUrl}
           addOns={addOns}
-          answerLines={pageAnswerLines({
-            childrenByParentId: childrenByParentId ?? new Map(),
-            listings,
-            packageLimits,
-            tree,
-          })}
+          answerLines={once(() =>
+            pageAnswerLines({
+              childrenByParentId: childrenByParentId ?? new Map(),
+              listings,
+              packageLimits,
+              tree,
+            }),
+          )}
           cartConflicts={cartConflicts(
             cartDateItems,
             listings,
