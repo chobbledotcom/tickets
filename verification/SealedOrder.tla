@@ -89,6 +89,12 @@ VARIABLES
   \* @type: Bool;
   replaySafe
 
+\* Group the verdicts that a missing order can change. Other steps preserve
+\* them even when a booking changes the verdict about receipts.
+MissingOrderVerdicts == <<noFalseAlarm, noLostOrderRefund, noMissedAlarm>>
+DeliveryVerdicts == <<MissingOrderVerdicts, noReceiptBooking>>
+OrderState == <<bundle, row, ledger, bookings, DeliveryVerdicts>>
+
 \* Membership in a generated set uses \in. The count domain rejects a second
 \* ticket even when a step leaves the ledger label unchanged.
 TypeOK ==
@@ -199,8 +205,7 @@ Coverage ==
 ObserveReplay ==
   \E fact \in ReplayFacts:
     /\ replaySafe' := ChecksStillPass(replaySafe, SafeReplay(fact))
-    /\ UNCHANGED <<bundle, row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                   noMissedAlarm, noReceiptBooking, timing>>
+    /\ UNCHANGED <<OrderState, timing>>
 
 \* Safety combines the state laws and the verdicts the steps keep.
 Safety ==
@@ -251,6 +256,18 @@ DeliveryStep ==
            ~BooksFromReceipt(fact) /\ KeepsRecordedReceipt(fact))
     /\ UNCHANGED <<bundle, timing, replaySafe>>
 
+\* Change only the temporary payment row.
+\* @type: (Str) => Bool;
+SetRow(nextRow) ==
+  /\ row' := nextRow
+  /\ UNCHANGED <<bundle, ledger, bookings, DeliveryVerdicts, timing, replaySafe>>
+
+\* Change only the sealed bundle.
+\* @type: (Str) => Bool;
+SetBundle(nextBundle) ==
+  /\ bundle' := nextBundle
+  /\ UNCHANGED <<row, ledger, bookings, DeliveryVerdicts, timing, replaySafe>>
+
 \* A delivery that reads an order and finds no row and no leg reserves the
 \* row. This exposes the gap before the outcome. A second delivery in the
 \* gap finds the reserved row and takes the held fact. A receipt never
@@ -259,38 +276,30 @@ ReserveStep ==
   /\ bundle = "order"
   /\ row = "none"
   /\ ledger = "unrecorded"
-  /\ row' := "reserved"
-  /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+  /\ SetRow("reserved")
+
+PendingReservation == row = "reserved" /\ ledger = "unrecorded"
 
 \* The reserved delivery books. One batch writes the ticket, the legs and the
 \* finalized row. This step assumes that atomic boundary. The kept verdict
 \* records a ticket made from a receipt.
 SettleBooked ==
-  /\ row = "reserved"
-  /\ ledger = "unrecorded"
+  /\ PendingReservation
   /\ row' := "finalized"
   /\ ledger' := "recorded"
   /\ bookings' := bookings + 1
   /\ noReceiptBooking' := ChecksStillPass(noReceiptBooking, bundle # "receipt")
-  /\ UNCHANGED <<bundle, noFalseAlarm, noLostOrderRefund, noMissedAlarm,
-                 timing, replaySafe>>
+  /\ UNCHANGED <<bundle, MissingOrderVerdicts, timing, replaySafe>>
 
 \* A final refusal can have no ledger. A stored placeholder is not final
 \* until its refund work finishes or passes to the durable recovery process.
 SettleFailed ==
-  /\ row = "reserved"
-  /\ ledger = "unrecorded"
-  /\ row' := "failed"
-  /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+  /\ PendingReservation
+  /\ SetRow("failed")
 
 StartRefund ==
-  /\ row = "reserved"
-  /\ ledger = "unrecorded"
-  /\ row' := "refund_pending"
-  /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+  /\ PendingReservation
+  /\ SetRow("refund_pending")
 
 \* Completion keeps the outcome but drops the claim. The money goes back
 \* or the durable authority takes over. Both record a payment leg.
@@ -298,17 +307,14 @@ ResumeRefund ==
   /\ row = "refund_pending"
   /\ row' := "failed"
   /\ ledger' := "recorded"
-  /\ UNCHANGED <<bundle, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+  /\ UNCHANGED <<bundle, bookings, DeliveryVerdicts, timing, replaySafe>>
 
 \* The payment row goes from one of the named states and nothing else
 \* changes. The sealed row and the ledger stay as they are.
 \* @type: (Set(Str)) => Bool;
 RowGoes(fromRows) ==
   /\ row \in fromRows
-  /\ row' := "none"
-  /\ UNCHANGED <<bundle, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+  /\ SetRow("none")
 
 \* A retryable failure or the stale cleanup releases a reserved row. The whole
 \* order stays, so the provider's retry can book.
@@ -322,9 +328,7 @@ KeepReceipt ==
   \E fact \in ReceiptFacts :
     /\ fact.rowBefore = row
     /\ bundle = "order"
-    /\ bundle' := "receipt"
-    /\ UNCHANGED <<row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                   noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+    /\ SetBundle("receipt")
 
 \* The clock stays in the same provider's sampled ages and never goes back.
 AdvanceTime ==
@@ -332,17 +336,14 @@ AdvanceTime ==
     /\ sample.provider = timing.provider
     /\ sample.age >= timing.age
     /\ timing' := sample
-    /\ UNCHANGED <<bundle, row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                   noMissedAlarm, noReceiptBooking, replaySafe>>
+    /\ UNCHANGED <<OrderState, replaySafe>>
 
 \* The production cleanup facts enable deletion. Safety checks the deadline
 \* separately, so an early deletion can fail the proof.
 PruneBundle ==
   /\ bundle # "gone"
   /\ timing.removed
-  /\ bundle' := "gone"
-  /\ UNCHANGED <<row, ledger, bookings, noFalseAlarm, noLostOrderRefund,
-                 noMissedAlarm, noReceiptBooking, timing, replaySafe>>
+  /\ SetBundle("gone")
 
 \* The final row can go by either supported route. The cleanup clock starts
 \* no earlier than checkout. That age is a lower bound, not the per-row
@@ -370,9 +371,7 @@ Next ==
   \/ KeepReceipt
   \/ PruneBundle
   \/ DeleteRow
-  \/ UNCHANGED <<bundle, row, ledger, bookings, noFalseAlarm,
-                 noLostOrderRefund, noMissedAlarm,
-                 noReceiptBooking, timing, replaySafe>>
+  \/ UNCHANGED <<OrderState, timing, replaySafe>>
 
 \* The samples do not prove actual delivery or task timing. They use the
 \* provider limits and the local cleanup clock. The model assumes the
