@@ -167,7 +167,10 @@ describe("adminAttendeesListPage", () => {
         systemNotes: [noteRow],
       }),
     );
-    expectIncludesAll(html, ["1 attendee has notes", "needs a follow-up call"]);
+    expectIncludesAll(html, [
+      "1 attendee on this page has notes",
+      "needs a follow-up call",
+    ]);
   });
 
   test("offers no check-in control — the browser table is read-only", () => {

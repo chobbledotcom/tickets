@@ -339,7 +339,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       isOwner: ctx.session.adminLevel === "owner",
       notes,
       statuses: await attendeeStatuses.getAll(),
-      warnings: await loadAttendeePageWarnings(attendee.id),
+      warnings: await loadAttendeePageWarnings(attendee),
     });
   },
   destination: "attendee",

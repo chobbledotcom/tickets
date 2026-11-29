@@ -15,12 +15,14 @@ import {
   bookTestAttendee,
   createTestAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTierListing,
   planListing,
 } from "#test-utils/db-helpers/site-plans.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { postListingSale, refundBookedOrder } from "#test-utils/ledger.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 /** The words of the warning about a plan with no site. */
@@ -28,6 +30,19 @@ const PLAN_WARNING =
   "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page, then send the notification again.";
 
 const nothingMore = (): Promise<void> => Promise.resolve();
+
+/** The statements of one load of the attendees page that read the encrypted
+ * attendee details. */
+const detailReadsOfAttendeesPage = async (): Promise<number> => {
+  const seen: string[] = [];
+  const restore = recordQueries(seen);
+  try {
+    await (await adminGet("/admin/attendees")).text();
+  } finally {
+    restore();
+  }
+  return seen.filter((statement) => statement.includes("pii_blob")).length;
+};
 
 /** A paid plan sale: its payment reference (empty for none), what happens
  * after the sale, and whether the attendee page warns. A sale with no
@@ -199,7 +214,28 @@ describeWithEnv(
         expect(page.status).toBe(200);
         assertStringIncludes(
           await page.text(),
-          `${buyers} attendees have warnings`,
+          `${buyers} attendees on this page have warnings`,
+        );
+      });
+
+      test("reads no encrypted attendee details to find a plan buyer's warning", async () => {
+        using _env = withEnv({ CAN_BUILD_SITES: "true" });
+        await createTierListing();
+        const plain = await createTestListing({
+          maxAttendees: 100,
+          name: "Plain",
+          unitPrice: 300,
+        });
+        await createPaidTestAttendee(plain.id, "A", "a@test.com", "pi_a", 300);
+        const withoutPlan = await detailReadsOfAttendeesPage();
+
+        const plan = await planListing("Site Plan");
+        await createPaidTestAttendee(plan.id, "B", "b@test.com", "pi_b", 300);
+
+        expect(await detailReadsOfAttendeesPage()).toBe(withoutPlan);
+        assertStringIncludes(
+          await (await adminGet("/admin/attendees")).text(),
+          PLAN_WARNING,
         );
       });
     });

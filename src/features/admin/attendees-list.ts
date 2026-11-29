@@ -151,7 +151,7 @@ export const handleAttendeesListGet: TypedRouteHandler<
       const attendeeIds = unique(decrypted.map((a) => a.id));
       const [systemNotes, warnings] = await Promise.all([
         loadNotesForAttendees(attendeeIds, () => Promise.resolve(privateKey)),
-        loadAttendeeWarnings(attendeeIds),
+        loadAttendeeWarnings(decrypted),
       ]);
 
       await addNoteImageUrls(systemNotes);

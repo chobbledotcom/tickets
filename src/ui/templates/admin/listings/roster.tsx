@@ -1,4 +1,5 @@
 import { fieldById, map, pipe } from "#fp";
+import { t } from "#i18n";
 import {
   attendeeListHref,
   attendeeListOrder,
@@ -113,7 +114,11 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         ),
         sharedRows: v.sharedRows,
       })}
-      <AttendeeWarningsSummary names={names} warnings={opts.warnings} />
+      <AttendeeWarningsSummary
+        names={names}
+        summary={(count) => t("attendee_warnings.summary", { count })}
+        warnings={opts.warnings}
+      />
       <AttendeeNotesSummary
         isOwner={opts.isOwner}
         names={names}

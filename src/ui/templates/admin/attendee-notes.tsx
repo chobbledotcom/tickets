@@ -191,6 +191,10 @@ export const AddNoteLink = ({ href }: { href: string }): JSX.Element => (
 export const addNoteLinkProse = (href: string): Promise<JSX.Element | null> =>
   Promise.resolve(isReadOnly() ? null : AddNoteLink({ href }));
 
+/** The words at the top of an attendee list summary, for a count of
+ * attendees. */
+export type SummaryWords = (count: number) => string;
+
 /**
  * A red expandable shown above an attendee list when any listed attendee has
  * an alert: each attendee (linked) and their alerts, in order. Read-only —
@@ -206,7 +210,7 @@ export const AttendeeAlertsSummary = <Alert,>({
   alerts: ReadonlyMap<number, readonly Alert[]>;
   names: Map<number, string>;
   render: (alert: Alert) => JSX.Element;
-  summary: (count: number) => string;
+  summary: SummaryWords;
 }): JSX.Element | null =>
   alerts.size === 0 ? null : (
     <details class="system-note-alert attendee-notes-summary">
@@ -225,12 +229,17 @@ export const AttendeeAlertsSummary = <Alert,>({
   );
 
 /** The notes summary above an attendee list: {@link AttendeeAlertsSummary}
- * over each listed attendee's notes. */
+ * over each listed attendee's notes. A page that lists only some of the
+ * matches passes words that say so. */
 export const AttendeeNotesSummary = ({
   notes,
   names,
   isOwner,
-}: NotesViewProps & { names: Map<number, string> }): JSX.Element | null =>
+  summary = (count) => t("notes.summary", { count }),
+}: NotesViewProps & {
+  names: Map<number, string>;
+  summary?: SummaryWords;
+}): JSX.Element | null =>
   AttendeeAlertsSummary({
     alerts: groupNotesByTargetId(notes),
     names,
@@ -239,7 +248,7 @@ export const AttendeeNotesSummary = ({
         <NoteBody isOwner={isOwner} note={note} />
       </div>
     ),
-    summary: (count) => t("notes.summary", { count }),
+    summary,
   });
 
 /** The operator add-note page. `noteAction` is the record kind's POST target

@@ -57,10 +57,6 @@ import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
-  completePaymentAttendees,
-  filterAttendees,
-} from "#templates/admin/listings/attendees.tsx";
-import {
   ListingOverviewPanel,
   overviewStatsFromDbStats,
 } from "#templates/admin/listings/overview.tsx";
@@ -248,7 +244,6 @@ export const loadListingRosterPanel = async (
   const setup = rosterListSetup(listing, dateOptionsFor(listing, attendees));
   const state = readAttendeeListState(setup, ctx.query);
   const filteredByDate = filterByDate(attendees, state.date);
-  const paymentReferences = getAttendeeIdsWithPaymentReference(filteredByDate);
   const [
     questionData,
     childrenLinks,
@@ -266,26 +261,16 @@ export const loadListingRosterPanel = async (
     // The date-scoped group cap for the per-date capacity summary. A no-op
     // (null date) when no daily date is selected.
     loadGroupContext(listing, state.date),
-    // The contact/history notes summary, for the on-screen (date-filtered)
-    // attendees.
+    // The notes and warnings summaries cover the same people: everyone
+    // booked for the chosen date, Failed Payments included, whatever the
+    // check-in filter shows.
     loadNotesForAttendees(
       filteredByDate.map((a) => a.id),
       requireRequestPrivateKey,
     ),
-    paymentReferences,
+    getAttendeeIdsWithPaymentReference(filteredByDate),
     getPairBookings(filteredByDate.map(linePair)),
-    paymentReferences.then((ids) => {
-      const completeAttendees = completePaymentAttendees(
-        listing,
-        filteredByDate,
-        ids,
-      );
-      const visibleAttendees = filterAttendees(
-        completeAttendees,
-        state.checkin,
-      );
-      return loadAttendeeWarnings(unique(visibleAttendees.map((a) => a.id)));
-    }),
+    loadAttendeeWarnings(filteredByDate),
   ]);
   await addNoteImageUrls(systemNotes);
   return ListingRosterPanel({

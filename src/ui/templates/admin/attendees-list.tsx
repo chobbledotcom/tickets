@@ -50,12 +50,14 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
         <PageBlock>
           <AttendeeWarningsSummary
             names={props.names}
+            summary={(count) => t("attendee_warnings.summary_page", { count })}
             warnings={props.warnings}
           />
           <AttendeeNotesSummary
             isOwner={isOwnerRole(props.session.adminLevel)}
             names={props.names}
             notes={props.systemNotes}
+            summary={(count) => t("notes.summary_page", { count })}
           />
 
           <FilteredAttendeeTable

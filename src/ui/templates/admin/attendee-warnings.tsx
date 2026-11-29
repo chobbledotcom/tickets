@@ -8,7 +8,10 @@ import type {
   AttendeeWarning,
   WarningsByAttendee,
 } from "#routes/admin/attendee-warnings.ts";
-import { AttendeeAlertsSummary } from "#templates/admin/attendee-notes.tsx";
+import {
+  AttendeeAlertsSummary,
+  type SummaryWords,
+} from "#templates/admin/attendee-notes.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 
 /** What the page knows besides the warning itself. */
@@ -107,12 +110,15 @@ export const AttendeeWarningsBox = ({
   );
 
 /** The warnings summary above an attendee list: each listed attendee with
- * warnings, and the words of each warning. */
+ * warnings, and the words of each warning. Each attendee shows every warning
+ * of their attendee page, so a warning can be about another listing. */
 export const AttendeeWarningsSummary = ({
   names,
+  summary,
   warnings,
 }: {
   names: Map<number, string>;
+  summary: SummaryWords;
   warnings: WarningsByAttendee;
 }): JSX.Element | null =>
   AttendeeAlertsSummary({
@@ -121,5 +127,5 @@ export const AttendeeWarningsSummary = ({
     render: (warning: AttendeeWarning) => (
       <div class="system-note">{messageOf(warning)}</div>
     ),
-    summary: (count) => t("attendee_warnings.summary", { count }),
+    summary,
   });

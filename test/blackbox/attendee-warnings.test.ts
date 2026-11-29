@@ -6,6 +6,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  addGlowPack,
   attendeeIds,
   book,
   type Discos,
@@ -16,7 +17,9 @@ import {
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { createApp } from "#test/blackbox/driver.ts";
+import { addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 
 /** The words of the warning about hidden answers. */
 const hidden = (count: number) =>
@@ -87,13 +90,35 @@ const STALE_DELETES: [string, number, number, string, string][] = [
 ];
 
 /** The lists of attendees that sum up their warnings, and their paths. */
-const LIST_PAGES: [string, (shop: Shop) => string][] = [
-  ["the attendees page", () => "/admin/attendees"],
+const LIST_PAGES: [string, (shop: Shop) => string, string][] = [
+  [
+    "the attendees page",
+    () => "/admin/attendees",
+    "1 attendee on this page has warnings about their whole booking",
+  ],
   [
     "a listing's attendees tab",
     (shop) => `/admin/listing/${shop.discoA.id}/attendees`,
+    "1 attendee has warnings about their whole booking",
   ],
 ];
+
+/** The summary words on a listing's attendees tab. */
+const ROSTER_SUMMARY = "attendee has warnings about their whole booking";
+
+/** The text of a listing's attendees tab, with the query `query`. */
+const rosterText = async (
+  { owner }: Discos,
+  listing: { id: number },
+  query = "",
+) =>
+  textOf(
+    (await owner.get(`/admin/listing/${listing.id}/attendees${query}`)).html,
+  );
+
+/** The warning about a listing booked without its Glow Pack. */
+const withoutGlowPack = (parent: string) =>
+  `${parent} needs one of its child listings booked too (Glow Pack). Add one on the Edit tab.`;
 
 describeWithEnv("the warnings about an attendee", { db: true }, () => {
   test("an answer for a ticket that the booking no longer takes shows in a warning on every tab", async () => {
@@ -258,14 +283,14 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(await tabText(shop)).toContain(hidden(2));
   });
 
-  for (const [list, path] of LIST_PAGES) {
+  for (const [list, path, summary] of LIST_PAGES) {
     test(`${list} names each attendee with warnings, and what is wrong`, async () => {
       const shop = await bookedThree();
       await setQuantity(shop, 2);
 
       const page = textOf((await shop.owner.get(path(shop))).html);
 
-      expect(page).toContain(`1 attendee has warnings PTA Parent ${hidden(1)}`);
+      expect(page).toContain(`${summary} PTA Parent ${hidden(1)}`);
     });
 
     test(`${list} shows no warnings summary when no attendee has one`, async () => {
@@ -277,22 +302,67 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     });
   }
 
-  test("the listing warning summary only names attendees shown by the check-in filter", async () => {
+  test("the listing warning summary names an attendee whatever the check-in choice shows", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 2);
-    const roster = `/admin/listing/${shop.discoA.id}/attendees`;
 
-    const checkedOut = textOf(
-      (await shop.owner.get(`${roster}?filter=out`)).html,
-    );
-    const checkedIn = textOf(
-      (await shop.owner.get(`${roster}?filter=in`)).html,
-    );
+    const checkedIn = await rosterText(shop, shop.discoA, "?filter=in");
 
-    expect(checkedOut).toContain(
-      `1 attendee has warnings PTA Parent ${hidden(1)}`,
+    expect(checkedIn).toContain(`1 ${ROSTER_SUMMARY} PTA Parent ${hidden(1)}`);
+  });
+
+  test("a listing's warning summary names a warning about another listing in the booking", async () => {
+    const shop = await openDiscos();
+    await book(shop, [1, 1], {});
+
+    await addGlowPack(shop, [shop.discoA]);
+
+    expect(await rosterText(shop, shop.discoB)).toContain(
+      `1 ${ROSTER_SUMMARY} PTA Parent ${withoutGlowPack("Disco A")}`,
     );
-    expect(checkedIn).not.toContain("PTA Parent");
-    expect(checkedIn).not.toContain("has warnings");
+  });
+
+  test("a listing's warning summary names only the attendees of the chosen date", async () => {
+    const shop = await openDiscos();
+    const fair = await addListing(shop.api, {
+      listing_type: "daily",
+      max_attendees: 10,
+      name: "Daily Fair",
+    });
+    for (const [date, name] of [
+      ["2027-01-02", "Day One Buyer"],
+      ["2027-01-04", "Day Two Buyer"],
+    ]) {
+      await shop.api.post("/api/admin/attendees", {
+        lines: [{ date, listingId: fair.id, quantity: 1 }],
+        name,
+      });
+    }
+    await addGlowPack(shop, [fair]);
+
+    const firstDay = await rosterText(shop, fair, "?date=2027-01-02");
+
+    expect(firstDay).toContain(
+      `1 ${ROSTER_SUMMARY} Day One Buyer ${withoutGlowPack("Daily Fair")}`,
+    );
+    expect(firstDay).not.toContain("Day Two Buyer");
+  });
+
+  test("a listing's warning summary names an attendee under Failed Payments", async () => {
+    const shop = await openDiscos();
+    const paid = await addListing(shop.api, {
+      max_attendees: 10,
+      name: "Paid Disco",
+      unit_price: 300,
+    });
+    await createPaidTestAttendee(paid.id, "Unpaid", "u@example.com", "", 300);
+
+    await addGlowPack(shop, [paid]);
+
+    const page = await rosterText(shop, paid);
+    expect(page).toContain("Failed Payments");
+    expect(page).toContain(
+      `1 ${ROSTER_SUMMARY} Unpaid ${withoutGlowPack("Paid Disco")}`,
+    );
   });
 });
