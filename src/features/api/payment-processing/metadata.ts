@@ -27,8 +27,8 @@ import {
 import { NO_TAX } from "#shared/tax/types.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 
-/** The listing id from the verified sealed checkout metadata. */
-export const requireSealedListingId = (
+/** The listing id that the verified checkout metadata names. */
+export const requireSignedListingId = (
   session: ValidatedPaymentSession,
 ): number =>
   requireValue(
@@ -87,7 +87,7 @@ type HasMetadata = { readonly metadata: SessionMetadata };
 export type SessionOrder =
   | { status: "read"; intent: BookingIntent }
   | { status: "unreadable" }
-  | { status: "bundle_missing" | "bundle_unreadable" };
+  | { status: "order_missing" | "order_unreadable" };
 
 /** The booking that a set of order fields describes, or `unreadable`. */
 const orderFrom = (metadata: SessionMetadata): SessionOrder => {
@@ -129,7 +129,7 @@ export const readSessionOrder = async ({
 }: HasMetadata): Promise<SessionOrder> => {
   if (metadata.bundle === "") return orderFrom(metadata);
   const bundle = await openCheckoutBundle(metadata.bundle);
-  if (bundle.status !== "opened") return { status: `bundle_${bundle.status}` };
+  if (bundle.status !== "opened") return { status: `order_${bundle.status}` };
   return hasRequiredSessionMetadata(bundle.record)
     ? orderFrom(extractSessionMetadata(bundle.record))
     : { status: "unreadable" };

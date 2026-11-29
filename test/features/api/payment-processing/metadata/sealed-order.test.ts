@@ -106,7 +106,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
         metadata: { ...metadata, bundle: "never-sealed" },
       }),
     ).toEqual({
-      status: "bundle_missing",
+      status: "order_missing",
     });
   });
 
