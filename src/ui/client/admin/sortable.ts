@@ -14,6 +14,7 @@
 import type { MovePlace } from "#shared/reorder.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  cloneContent,
   createHiddenInput,
   forEachMatch,
   requiredChild,
@@ -86,9 +87,7 @@ const moveFor = (item: HTMLElement): { anchor: string; place: MovePlace } => {
 const postMove = (item: HTMLElement): void => {
   const move = moveFor(item);
   const path = requireValue(handleOf(item).dataset.sortablePath, "path");
-  const form = requiredChild<HTMLFormElement>(item, "form").cloneNode(
-    true,
-  ) as HTMLFormElement;
+  const form = cloneContent(requiredChild<HTMLFormElement>(item, "form"));
   form.action = `${path}/move-${move.place}`;
   form.querySelector('input[name="anchor"]')?.remove();
   form.append(
