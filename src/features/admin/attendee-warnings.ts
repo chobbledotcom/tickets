@@ -131,15 +131,12 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
       (line: TicketPair) => line.attendeeId,
       (line: TicketPair) => line.listingId,
     )(booked);
+    const names = fieldById("name")(listings);
     return new Map(
       [...byAttendee]
         .map(([id, bookedIds]): [number, AttendeeWarning[]] => [
           id,
-          parentsWithoutChild(
-            bookedIds,
-            listingsByKey,
-            fieldById("name")(listings),
-          ),
+          parentsWithoutChild(bookedIds, listingsByKey, names),
         ])
         .filter(([, warnings]) => warnings.length > 0),
     );
