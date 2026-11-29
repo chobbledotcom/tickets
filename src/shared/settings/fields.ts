@@ -2,6 +2,7 @@ import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { t } from "#i18n";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
   getSquareWebhookFields,
   getStripeKeyFields,
@@ -41,9 +42,28 @@ export const runSheetTemplateSettingsFields = (): readonly Field[] => [
   },
 ];
 
-/** Custom settings layouts use the same fields as their POST routes. */
-export const CUSTOM_SETTINGS_FIELDS: Record<string, () => readonly Field[]> = {
-  "settings-apple-wallet": () => [
+export const emailTemplateSettingsFields = (): readonly Field[] => [
+  text("subject", "settings.advanced.subject"),
+  ...(["html", "text"] as const).map(
+    (name): Field => ({
+      label: t(
+        name === "html"
+          ? "settings.advanced.html_body"
+          : "settings.advanced.plain_text_body",
+      ),
+      maxlength: MAX_EMAIL_TEMPLATE_LENGTH,
+      name,
+      type: "textarea",
+    }),
+  ),
+];
+
+/** Custom settings layouts use the same fields as their POST routes. The
+ *  table forms in `forms.ts` declare their own fields. */
+export const CUSTOM_SETTINGS_FIELDS: {
+  readonly [Name in SettingsEndpointName]?: () => readonly Field[];
+} = {
+  appleWallet: () => [
     text("appleWalletPassTypeId", "settings.advanced.apple_pass_type_id"),
     text("appleWalletTeamId", "settings.advanced.apple_team_id"),
     secret(
@@ -62,14 +82,14 @@ export const CUSTOM_SETTINGS_FIELDS: Record<string, () => readonly Field[]> = {
       "textarea",
     ),
   ],
-  "settings-custom-domain": () => [
-    text("customDomain", "settings.advanced.domain_label"),
-  ],
-  "settings-email": () => [
+  customDomain: () => [text("customDomain", "settings.advanced.domain_label")],
+  email: () => [
     secret("emailApiKey", "settings.advanced.api_key"),
     text("emailFromAddress", "settings.advanced.from_address", "email"),
   ],
-  "settings-google-wallet": () => [
+  emailTemplatesAdmin: emailTemplateSettingsFields,
+  emailTemplatesConfirmation: emailTemplateSettingsFields,
+  googleWallet: () => [
     text("googleWalletIssuerId", "settings.advanced.google_issuer_id"),
     text(
       "googleWalletServiceAccountEmail",
@@ -82,38 +102,22 @@ export const CUSTOM_SETTINGS_FIELDS: Record<string, () => readonly Field[]> = {
       "textarea",
     ),
   ],
-  "settings-host-subdomain": () => [
+  hostSubdomain: () => [
     text("subdomain", "settings.subdomain.subdomain_label"),
   ],
-  "settings-logistics-run-sheet": runSheetTemplateSettingsFields,
-  "settings-sms-gateway": () => [
+  logisticsRunSheet: runSheetTemplateSettingsFields,
+  smsGateway: () => [
     text("smsGatewayUsername", "sms.settings.username"),
     text("smsGatewayBaseUrl", "sms.settings.base_url", "url"),
     secret("smsGatewayPassword", "sms.settings.password"),
     secret("smsGatewayPassphrase", "sms.settings.passphrase"),
     secret("smsGatewayWebhookSecret", "sms.settings.webhook_secret"),
   ],
-  "settings-square": squareAccessTokenFields,
-  "settings-square-webhook": getSquareWebhookFields,
-  "settings-stripe": getStripeKeyFields,
-  "settings-sumup": sumupFields,
+  square: squareAccessTokenFields,
+  squareWebhook: getSquareWebhookFields,
+  stripe: getStripeKeyFields,
+  sumup: sumupFields,
 };
-
-export const emailTemplateSettingsFields = (): readonly Field[] => [
-  text("subject", "settings.advanced.subject"),
-  ...(["html", "text"] as const).map(
-    (name): Field => ({
-      label: t(
-        name === "html"
-          ? "settings.advanced.html_body"
-          : "settings.advanced.plain_text_body",
-      ),
-      maxlength: MAX_EMAIL_TEMPLATE_LENGTH,
-      name,
-      type: "textarea",
-    }),
-  ),
-];
 
 export const settingsFieldAttributes = (
   fields: readonly Field[],

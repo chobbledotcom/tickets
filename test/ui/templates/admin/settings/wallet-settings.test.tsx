@@ -33,16 +33,13 @@ describe("hostOverrideHint", () => {
 describe("WalletSettingsForm", () => {
   beforeAll(setupAdminPageTest);
 
-  // The scaffold reads its field limits from the registered settings fields,
-  // so the probe reuses the Google Wallet form's field names without reusing
-  // its page copy.
+  // The scaffold reads its route and field limits from the Google Wallet
+  // endpoint, so the probe reuses its field names without its page copy.
   const probe = (configured: boolean): string =>
     String(
-      WalletSettingsForm({
-        action: "/admin/settings/probe-wallet",
+      WalletSettingsForm("googleWallet", {
         configured,
         description: <p>Probe description.</p>,
-        formId: "settings-google-wallet",
         secretFields: [
           {
             labelKey: "settings.advanced.google_service_key",
@@ -68,8 +65,8 @@ describe("WalletSettingsForm", () => {
     const html = probe(false);
 
     expectIncludesAll(html, [
-      'action="/admin/settings/probe-wallet"',
-      'id="settings-probe-wallet"',
+      'action="/admin/settings/google-wallet"',
+      'id="settings-google-wallet"',
       "<h2>Probe Wallet</h2>",
       "Probe description.",
       "Save the wallet",

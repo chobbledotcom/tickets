@@ -19,8 +19,8 @@ const makeClearable = (
 ) => {
   const saveFn = mockFn(() => Promise.resolve());
   const handler = clearableFieldHandler({
+    endpoint: "superuser",
     field: "email",
-    formId: "settings-email",
     label: "Email",
     save: saveFn as (v: string) => Promise<void>,
     validate: (v) => (!v.includes("@") ? "Invalid email" : null),
@@ -81,7 +81,7 @@ describeWithEnv("clearableFieldHandler", { db: true }, () => {
     expect(saveFn).not.toHaveBeenCalled();
     expect(mockErrorPage).toHaveBeenCalledWith(
       "Invalid email",
-      "settings-email",
+      "settings-superuser",
     );
   });
 
@@ -98,7 +98,6 @@ describeWithEnv("clearableFieldHandler", { db: true }, () => {
   test("saves without validate function", async () => {
     const { handler, saveFn } = makeClearable({
       field: "my_field",
-      formId: "settings-field",
       label: "My field",
       validate: undefined,
     });
@@ -112,11 +111,10 @@ describeWithEnv("clearableFieldHandler", { db: true }, () => {
     expect(saveFn).toHaveBeenCalledWith("some value");
   });
 
-  test("redirects to /admin/settings-advanced when advanced is true", async () => {
+  test("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
     const { handler } = makeClearable({
-      advanced: true,
+      endpoint: "resetDatabase",
       field: "my_field",
-      formId: undefined,
       label: "My field",
       validate: undefined,
     });
