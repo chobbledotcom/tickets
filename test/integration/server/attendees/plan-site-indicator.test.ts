@@ -25,7 +25,7 @@ import { adminGet } from "#test-utils/session.ts";
 
 /** The words of the warning about a plan with no site. */
 const PLAN_WARNING =
-  "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page, then send the notification again.";
+  "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page. Then click Re-send notification on the attendee's Actions tab.";
 
 const nothingMore = (): Promise<void> => Promise.resolve();
 
@@ -152,6 +152,39 @@ describeWithEnv(
         const html = await page.text();
         // The claim on the refunded plan holds the buyer's one site, so no
         // row asks for a second one.
+        assert(!html.includes("no site is assigned yet"));
+      });
+
+      test("a refunded first plan row does not make an incomplete second row owe a site", async () => {
+        using _env = withEnv({ CAN_BUILD_SITES: "true" });
+        await createTierListing();
+        const refundedPlan = await planListing("Refunded Plan");
+        const unpaidPlan = await planListing("Unpaid Plan");
+        // No payment reference: the sale of the second plan never completed.
+        const attendee = bookedAttendee(
+          await attendeesApi.createAttendeeAtomic({
+            bookings: [
+              { listingId: refundedPlan.id },
+              { listingId: unpaidPlan.id },
+            ],
+            email: "una@test.com",
+            name: "Una",
+            paymentId: "",
+          }),
+        );
+        await resaveAttendee(attendee);
+        for (const plan of [refundedPlan, unpaidPlan]) {
+          await postListingSale({
+            attendeeId: attendee.id,
+            gross: 300,
+            listingId: plan.id,
+          });
+        }
+        await refundBookedOrder(attendee.id, refundedPlan.id);
+
+        const page = await adminGet(`/admin/attendees/${attendee.id}`);
+        const html = await page.text();
+        expectIncludesAll(html, ["Refunded Plan", "Unpaid Plan"]);
         assert(!html.includes("no site is assigned yet"));
       });
 

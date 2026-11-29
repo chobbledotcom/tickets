@@ -9,11 +9,19 @@ import {
   openDiscos,
   withPupilName,
 } from "#test/blackbox/discos.ts";
-import { describeWithEnv } from "#test-utils/db.ts";
+import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 const ASKS_EACH_LISTING = "This question asks: One per listing.";
 
-describeWithEnv("the answer level of a question", { db: true }, () => {
+/** A choice question at a level that only free text can take: its display,
+ * its level, and the words for what it asks once for. */
+const CHOICE_AT_EACH: [string, string, string][] = [
+  ["radio", "listing", "listing"],
+  ["select", "listing", "listing"],
+  ["radio", "quantity", "ticket"],
+];
+
+describeWithQuestions("the answer level of a question", { db: true }, () => {
   test("the add form creates a question that asks once for each listing", async () => {
     const { owner, question } = await withPupilName(await openDiscos());
 
@@ -47,4 +55,40 @@ describeWithEnv("the answer level of a question", { db: true }, () => {
     expect(form.html).toMatch(/<option value="listing"[^>]*>One per listing</);
     expect(page.html).toContain("This question asks: One per booking.");
   });
+
+  for (const [displayType, answerLevel, each] of CHOICE_AT_EACH) {
+    test(`the add form refuses a ${displayType} question that asks once for each ${each}`, async () => {
+      const { owner } = await openDiscos();
+      const refused = await owner.submit("/admin/questions", {
+        answerLevel,
+        displayType,
+        text: "Shirt size",
+      });
+
+      const location = refused.location;
+      if (location === null) throw new Error("The form did not redirect.");
+      const page = await owner.get(location);
+      expect(page.html).toContain(
+        "Only a free-text question can ask once for each listing or ticket. Choose free text, or ask one per booking.",
+      );
+      expect((await owner.get("/admin/questions")).html).not.toContain(
+        "Shirt size",
+      );
+    });
+
+    test(`the API refuses a ${displayType} question that asks once for each ${each}`, async () => {
+      const { api } = await openDiscos();
+      const refused = await api.post("/api/admin/questions", {
+        answer_level: answerLevel,
+        display_type: displayType,
+        text: "Shirt size",
+      });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        error:
+          "Only a free-text question can ask once for each listing or ticket. Choose free text, or ask one per booking.",
+      });
+    });
+  }
 });

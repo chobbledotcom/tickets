@@ -96,7 +96,7 @@ export const questionTables = declaredTables([
         sortOrderColumn,
         // The price modifier this answer triggers (an "answer"-trigger
         // modifier), or NULL for an answer with no price effect. Many answers
-        // may point at one "pricing tier" modifier; an answer has at most one.
+        // may point at one tier. An answer has at most one modifier.
         ["modifier_id", wholeNumberOrNull],
         // Precomputed COUNT of attendee_answers rows for this answer,
         // maintained by the ANSWER_AGGREGATE_TRIGGERS so the question/answer

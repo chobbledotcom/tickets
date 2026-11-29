@@ -11,6 +11,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
+  createStripeTestListing,
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
@@ -128,11 +129,7 @@ describeWithEnv(
       });
 
       test("a handled failure replays the same outcome on a redelivered callback", async () => {
-        await setupStripe();
-        const listing = await createTestListing({
-          maxAttendees: 50,
-          unitPrice: 1000,
-        });
+        const listing = await createStripeTestListing();
         await deactivateTestListing(listing.id);
 
         await withMocks(

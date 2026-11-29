@@ -11,14 +11,14 @@
  */
 
 import { t } from "#i18n";
-import { sessionAnswerOf } from "#payment/row-state.ts";
 import type { CallbackOutcome } from "#routes/api/payment-callback.ts";
 import { formatPaymentError } from "#routes/api/payment-processing/index.ts";
 import {
-  type LostBundleReason,
-  reportLostBundle,
-} from "#routes/api/payment-processing/lost-bundle.ts";
+  type LostOrderReason,
+  reportLostOrder,
+} from "#routes/api/payment-processing/lost-order.ts";
 import type { SessionStanding } from "#routes/api/payment-processing/session-standing.ts";
+import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
 import { paymentErrorResponse } from "#routes/payment-response.ts";
 import { publicPageResponse } from "#routes/response.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
@@ -26,16 +26,22 @@ import { successPage } from "#templates/payment.tsx";
 
 type StandingKind = SessionStanding["kind"];
 
+/** Where a session with no readable order stands. A handled session carries
+ * the answer that its replay gives, after any refund work it still owed. */
+export type OrderStanding =
+  | Exclude<SessionStanding, { kind: "handled" }>
+  | { kind: "handled"; answer: PaymentFailureResult };
+
 /** A paid session of ours whose order cannot be read, and where it stands. */
 export type MissingOrder<Kind extends StandingKind = StandingKind> = {
-  readonly reason: LostBundleReason;
+  readonly reason: LostOrderReason;
   readonly session: ValidatedPaymentSession;
-  readonly standing: Extract<SessionStanding, { kind: Kind }>;
+  readonly standing: Extract<OrderStanding, { kind: Kind }>;
 };
 
 /** What the return page needs from its caller: the refusal page that carries
  * the staff diagnostics of the request. */
-export type ReturnPageTools = {
+type ReturnPageTools = {
   readonly refuse: (message: string, status: number) => Promise<Response>;
 };
 
@@ -73,7 +79,7 @@ const raiseLostOrder = ({
   reason,
   session,
 }: Pick<MissingOrder, "reason" | "session">): Promise<void> =>
-  reportLostBundle(session, reason);
+  reportLostOrder(session, reason);
 
 const MISSING_ORDER_ANSWERS: AnswerTable = {
   booked: {
@@ -89,13 +95,8 @@ const MISSING_ORDER_ANSWERS: AnswerTable = {
     callback: settledCallback(
       "Session already ended with a final outcome, and its sealed order was pruned",
     ),
-    returnPage: ({ standing }) => {
-      const answer = sessionAnswerOf(standing.failure);
-      return paymentErrorResponse(
-        formatPaymentError({ ...answer, success: false }),
-        answer.status,
-      );
-    },
+    returnPage: ({ standing: { answer } }) =>
+      paymentErrorResponse(formatPaymentError(answer), answer.status),
   },
   open: {
     callback: { outcome: { kind: "unreadable" }, reportsLostOrder: true },
@@ -105,7 +106,9 @@ const MISSING_ORDER_ANSWERS: AnswerTable = {
     },
   },
   recorded: {
-    callback: settledCallback("Session already recorded in the ledger"),
+    callback: settledCallback(
+      "Session already settled, as its ledger legs or its receipt show",
+    ),
     returnPage: () =>
       paymentErrorResponse(t("payment.error.already_handled"), 200),
   },

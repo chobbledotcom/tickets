@@ -7,6 +7,7 @@ import {
   deleteHiddenLineAnswers,
 } from "#db/questions/attendee-answers/hidden.ts";
 import { t } from "#i18n";
+import { loadHiddenLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -34,15 +35,23 @@ const confirmedAnswersOrNull = (form: FormParams): ConfirmedAnswer[] | null => {
 const isAnswerPair = (pair: number[]): pair is ConfirmedAnswer =>
   pair.length === 2 && pair.every(isPositiveSafeInteger);
 
+/** Only the page reads the hidden answers. The POST takes the answers that
+ * the page sent. */
 const handleHiddenAnswersGet = attendeeActions[ACTION].page(
   PATTERN,
-  ({ hiddenAnswers }) =>
-    hiddenAnswers.length === 0
+  async ({ attendee }) => {
+    const hiddenAnswers = await loadHiddenLineAnswerRows(attendee.id);
+    return hiddenAnswers.length === 0
       ? {
           reason: t("attendee_warnings.no_hidden_answers"),
           render: adminNoHiddenAnswersPage,
         }
-      : { reason: null, render: adminHiddenAnswersPage },
+      : {
+          reason: null,
+          render: (data, ...page) =>
+            adminHiddenAnswersPage({ ...data, hiddenAnswers }, ...page),
+        };
+  },
 );
 
 const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
@@ -63,7 +72,7 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
     const deleted = await deleteHiddenLineAnswers(attendee.id, answers);
     if (deleted > 0) {
       await logActivity(
-        `Hidden answers deleted for '${attendee.name}'`,
+        `Attendee '${attendee.name}': answers for tickets that are no longer booked deleted`,
         null,
         attendee.id,
       );

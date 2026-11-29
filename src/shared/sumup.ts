@@ -202,8 +202,7 @@ export const sumupApi: {
 
     const reference = crypto.randomUUID();
     // SumUp carries no provider metadata: the booking fields are stored locally
-    // (db/sumup-checkouts.ts), so its registry caps are unbounded and the
-    // operator's thank_you_url is always retained.
+    // (db/sumup-checkouts.ts).
     const sessionId = await storeSumupCheckout(
       reference,
       await checkoutMetadata("sumup", intent, order, totalMinor),

@@ -1,7 +1,10 @@
 import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem, webhookMeta } from "#test-utils/factories.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 import {
@@ -17,7 +20,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
   test("webhook with checkout listing type but no extractable session acknowledges without processing", async () => {
     await setupStripe();
 
-    // Listing type matches checkoutCompletedEventType but data lacks metadata
+    // Listing type matches checkoutCompletedEventTypes but data lacks metadata
     // so extractSessionFromListing returns null (covers lines 498-500)
     // and data object has no id/order_id so sessionId is null (covers lines 597-602)
     // Returns 200 to prevent provider retries
@@ -83,12 +86,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
   });
 
   test("webhook fails loudly for an invalid payment status", async () => {
-    await setupStripe();
-
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
 
     await expectWebhookRejected(
       checkoutSessionEvent({

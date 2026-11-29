@@ -20,7 +20,7 @@ import {
   type OwnerKeyReader,
   ownerAnswerText,
 } from "#db/questions/attendee-answers/owner-text.ts";
-import { storedLineSlotOf } from "#db/questions/line-answers.ts";
+import { asksEachLine, storedLineSlotOf } from "#db/questions/line-answers.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
@@ -196,41 +196,61 @@ export type AttendeeQuestionData = {
   /** The attendees whose answers changed since booking. Present only when the
    * loader feeds the answers cells, which mark a changed answer. */
   changedAttendeeIds?: ReadonlySet<number>;
-  /** attendeeId → the line and ticket answers on the loaded listing, in line
-   * and ticket order. The CSV export loads them. */
+  /** attendeeId → the line and ticket answers on the loaded listings' booking
+   * rows, in line and ticket order. Present with the free-text answers. */
   lineAnswerMap?: Map<number, LineAnswer[]>;
 };
 
-/**
- * Load the questions for a set of listings together with each attendee's chosen
- * answers, in parallel. Returns `undefined` when there's nothing to render —
- * no listings, no attendees, or no questions assigned — so callers can skip the
- * answers UI without an extra emptiness check.
- */
-export const loadAttendeeQuestionData = async (
+/** Loads the questions of these listings with the answers of these
+ * attendees, or gives `undefined` when there is nothing to show. */
+type QuestionDataLoader = (
   listingIds: number[],
   attendeeIds: number[],
   privateKey?: CryptoKey,
-): Promise<AttendeeQuestionData | undefined> => {
+) => Promise<AttendeeQuestionData | undefined>;
+
+/** The questions that `loadQuestions` reads, with each attendee's chosen
+ * answers and changed marks, or `undefined` when there are no questions. A
+ * private key adds the decrypted free texts: the booking answers, and the
+ * listing answers on the listings. The listing answers are read only when a
+ * question asks once for each listing. */
+export const answeredQuestionData =
+  (loadQuestions: () => Promise<QuestionWithAnswers[]>): QuestionDataLoader =>
+  async (listingIds, attendeeIds, privateKey) => {
+    const [questions, attendeeAnswerMap, changedAttendeeIds] =
+      await Promise.all([
+        loadQuestions(),
+        choiceAnswerIdsBatch(attendeeIds),
+        attendeesWithChangedAnswers(attendeeIds),
+      ]);
+    if (questions.length === 0) return;
+    const loaded = { attendeeAnswerMap, changedAttendeeIds, questions };
+    if (privateKey === undefined) return loaded;
+    const [textAnswerMap, lineAnswerMap] = await Promise.all([
+      getAttendeeTextAnswersBatch(attendeeIds, privateKey),
+      questions.some(asksEachLine)
+        ? getLineAnswersOnListings(attendeeIds, listingIds, privateKey)
+        : new Map<number, LineAnswer[]>(),
+    ]);
+    return { ...loaded, lineAnswerMap, textAnswerMap };
+  };
+
+/**
+ * Load the questions for a set of listings together with each attendee's chosen
+ * answers. Returns `undefined` when there's nothing to render — no listings,
+ * no attendees, or no questions assigned — so callers can skip the answers UI
+ * without an extra emptiness check.
+ */
+export const loadAttendeeQuestionData: QuestionDataLoader = async (
+  listingIds,
+  attendeeIds,
+  privateKey,
+) => {
   if (attendeeIds.length === 0 || listingIds.length === 0) return;
-  const [{ questions }, answers, changedAttendeeIds] = await Promise.all([
-    getQuestionsWithListingIds(listingIds),
-    privateKey
-      ? getAttendeeAnswersBatch(attendeeIds, { privateKey, texts: true })
-      : getAttendeeAnswersBatch(attendeeIds, { texts: false }),
-    attendeesWithChangedAnswers(attendeeIds),
-  ]);
-  if (questions.length === 0) return;
-  // `texts: false` returns a plain choice-answer Map; `texts: true` returns the
-  // choice map plus decrypted free-text answers for the table cells.
-  return answers instanceof Map
-    ? { attendeeAnswerMap: answers, changedAttendeeIds, questions }
-    : {
-        attendeeAnswerMap: answers.answerIds,
-        changedAttendeeIds,
-        questions,
-        textAnswerMap: answers.textAnswers,
-      };
+  return answeredQuestionData(async () => {
+    const { questions } = await getQuestionsWithListingIds(listingIds);
+    return questions;
+  })(listingIds, attendeeIds, privateKey);
 };
 
 /** Free-text answers keyed by question id, as a list of answers. */

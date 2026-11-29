@@ -480,7 +480,7 @@ describeWithEnv(
         qty0: "1",
       });
       expect(rejected.html).toContain(
-        "Keep the saved answer for Ticket note (Disco A, ticket 2), or raise the quantity before you edit it.",
+        "Ticket note (Disco A, ticket 2) is for a ticket that you removed. To remove the ticket, put its answer back as it was and save. Then click Delete these answers in the warning. To edit the answer, keep the ticket booked.",
       );
       expect(rejected.html).toContain("Keep my draft");
       expect(rejected.html).toContain("Changed hidden ticket");

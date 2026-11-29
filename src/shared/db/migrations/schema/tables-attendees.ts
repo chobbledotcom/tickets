@@ -391,6 +391,27 @@ export const attendeeTables = declaredTables([
   ],
 
   [
+    // Free-text answers that a checkout from an earlier release staged
+    // between checkout creation and payment. A current checkout keeps its
+    // text in the sealed order instead. Sealed with DB_ENCRYPTION_KEY and
+    // keyed by the HMAC of the session id that the checkout had. Settlement
+    // deletes the row. Survivors prune on the payments clock, and a Square
+    // row also waits for its link to end. Drop the table in a later release,
+    // once no checkout from before this release can still be paid.
+    "checkout_pending_answers",
+    /* jscpd:ignore-start -- static data, not code */
+    {
+      columns: [
+        ["session_index", textKey],
+        ["sealed", text],
+        ["created_at", text],
+        ["link_ends_at", textOrNull],
+      ],
+    },
+    /* jscpd:ignore-end */
+  ],
+
+  [
     // The whole order of a Stripe or Square checkout, sealed under a fresh
     // key. Only the provider's copy of the checkout holds the token. The row
     // is keyed by the HMAC of the token. The data key is wrapped with the

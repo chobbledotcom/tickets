@@ -130,13 +130,6 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
     ]);
   };
 
-  const expectRetiredAnswerTableAbsent = async (): Promise<void> => {
-    const { rows } = await getDb().execute(
-      sql`PRAGMA table_info(checkout_pending_answers)`,
-    );
-    expect(rows).toEqual([]);
-  };
-
   describe("migration behaviour", () => {
     test("migrates an existing database without taking an inline backup", async () => {
       using tmpDir = tempDir();
@@ -157,30 +150,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       expect(files.length).toBe(0);
     });
 
-    for (const tableExists of [true, false]) {
-      test(`retires staged checkout answers ${tableExists ? "after" : "before"} the old checkpoint`, async () => {
-        const pending = ["2026-11-28_drop_checkout_pending_answers"];
-        if (tableExists) {
-          await executeBatch([
-            sql`CREATE TABLE checkout_pending_answers (
-              session_index TEXT PRIMARY KEY, sealed TEXT NOT NULL,
-              created_at TEXT NOT NULL, link_ends_at TEXT
-            )`,
-            sql`INSERT INTO checkout_pending_answers VALUES ('index', 'sealed', '2026-10-01', NULL)`,
-          ]);
-        } else {
-          pending.push("2026-09-29_checkout_pending_answers");
-        }
-        await markMigrationsPending(pending);
-
-        await initDb();
-
-        await expectSchemaHashStored();
-        await expectRetiredAnswerTableAbsent();
-      });
-    }
-
-    test("keeps booking originals when the history key expands to lines and tickets", async () => {
+    test("keeps booking originals when the history key expands to booking lines", async () => {
       await executeBatch([
         sql`DROP TABLE answers_at_booking`,
         sql`CREATE TABLE answers_at_booking (attendee_id INTEGER NOT NULL,
@@ -190,7 +160,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
           ON answers_at_booking (attendee_id, question_id)`,
         sql`INSERT INTO answers_at_booking VALUES (1, 2, 'original', NULL, NULL, NULL, NULL)`,
       ]);
-      await markMigrationsPending(["2026-11-28_line_answers_at_booking"]);
+      await markMigrationsPending(["2026-11-27_question_answer_level"]);
       await initDb();
       await getDb().execute(sql`INSERT INTO answers_at_booking
         (attendee_id, question_id, question_text, booking_row_id)
@@ -431,7 +401,6 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       // falls through to a fresh login after setup completes.
       resetTestSession();
       await initDb({ allowMissingSettings: true });
-      await expectRetiredAnswerTableAbsent();
 
       await settings.setup.complete(
         TEST_ADMIN_USERNAME,
@@ -460,7 +429,6 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
 
       // Every app-schema table, index, and trigger is present...
       await verifyCurrentAppSchema();
-      await expectRetiredAnswerTableAbsent();
       // ...and the schema markers were written, so a normal boot treats the
       // database as fully migrated rather than throwing MissingSettingsTable.
       await initDb();

@@ -25,8 +25,9 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* For example, the webhook books, the receipt replaces the order, the prune
 \* deletes it, and a late return visit must not raise the alarm. A refunded
 \* session with no leg can lose its row first and keep its receipt. A visit
-\* then finds a receipt of a session that nothing settled, and that is a lost
-\* order, never a booking.
+\* then finds only the receipt. A receipt is written only after a final row,
+\* so it shows that the session settled: the visit answers settled, raises
+\* no alarm, and never books.
 \* scripts/verify-models/sealed-order.ts builds SealedOrderData. It keys the
 \* bundle states on BundleRead in src/shared/db/checkout-bundles.ts and the
 \* answers on CallbackOutcome in src/features/api/payment-callback.ts.
@@ -40,10 +41,29 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* The rows that get a receipt come from settlesSession in
 \* src/features/api/payment-processing/index.ts, run on one result for each
 \* row state. Those facts are observed decisions.
-\* The producer transcribes readable order replay. The observations in
-\* sealed-order-observed.ts run the real prune, attendee delete, and callback.
-\* They use an isolated database and supplied provider answers. They observe
-\* no concurrent SQL race or live provider delivery.
+\* Whether a reservation still claims its session is observed: the real
+\* sessionStanding read runs on a reserved row before and after
+\* STALE_RESERVATION_MS. A stale reservation claims nothing.
+\* Two tables are transcribed, not observed. readOrderDeliveries in the
+\* producer copies the replay branches of handleReservationConflict and
+\* replaySessionFromLedger in index.ts. RESULTS_FOR_ROW copies one result
+\* for each row state. The webhook tests in sealed-order-settled.test.ts and
+\* sealed-order-gone.test.ts run those branches end to end. They catch a
+\* drift of production from these tables, but the model cannot.
+\* The observations in sealed-order-observed.ts run the real prune, attendee
+\* delete, standing read, and callback. They use an isolated database and
+\* supplied provider answers. They observe no concurrent SQL race or live
+\* provider delivery.
+\* The retry deadline of each provider comes from the provider windows: how
+\* long its checkout takes payment, then the webhook retry window. It does
+\* not come from the retention that the prune uses, so a short retention
+\* fails RetentionSafe.
+\* Two order writes are outside this model. A SumUp checkout keeps its order
+\* in its own sumup_checkouts row, which replaceOrder turns into a receipt.
+\* That row has its own prune clock and the SumUp recovery machine, so this
+\* model does not cover it. redactRejectedOrderAnswers removes only the typed
+\* text from the order of a rejected charge. The order keeps every fact that
+\* a replay or a refund reads, so the model counts it as the order.
 \* The proof checks Init against Safety, then checks that each Next step
 \* from any state that satisfies Safety keeps Safety. This is induction. It
 \* does not prove all production inputs, durable atomicity or completion.
@@ -129,21 +149,24 @@ Settled(rowState, ledgerState) ==
   rowState # "refund_pending" /\
   (rowState \in FinalRows \/ ledgerState = "recorded")
 
-\* An alarm is false when the session it names is already settled.
+\* An alarm is false when the session it names is already settled. A receipt
+\* also shows the settle, because KeepReceipt writes it only after a final
+\* row, even when the row and the ledger leg are gone.
 \* @type: ($deliveryFactsFact) => Bool;
 AlarmsWhenSettled(fact) ==
-  fact.alarms /\ Settled(fact.rowBefore, fact.ledgerBefore)
+  /\ fact.alarms
+  /\ (Settled(fact.rowBefore, fact.ledgerBefore) \/ fact.bundle = "receipt")
 
-\* A lost order of a session that is not settled must reach the admin. A
-\* receipt stands for an order only when the session settled. A reserved row
-\* means another delivery is settling the session, so a delivery that finds
-\* it waits and raises no alarm.
+\* A lost order of a session that is not settled must reach the admin. Only a
+\* pruned order can be lost: a receipt shows the settle. A reserved row
+\* that still claims the session means another delivery is settling it, so
+\* a delivery that finds it waits and raises no alarm. A stale reservation
+\* claims nothing. Its delivery is lost, so the next delivery must alarm.
 \* @type: ($deliveryFactsFact) => Bool;
 MissesAlarm(fact) ==
-  /\ fact.bundle # "order"
-  /\ ~(fact.bundle = "receipt" /\ Settled(fact.rowBefore, fact.ledgerBefore))
+  /\ fact.bundle = "gone"
   /\ ~Settled(fact.rowBefore, fact.ledgerBefore)
-  /\ fact.rowBefore # "reserved"
+  /\ ~(fact.rowBefore = "reserved" /\ fact.claimed)
   /\ ~fact.alarms
 
 \* An alarm requires a retry without a refund. A quiet reply also cannot
@@ -160,11 +183,11 @@ RefundsLostOrder(fact) ==
 \* @type: ($deliveryFactsFact) => Bool;
 BooksFromReceipt(fact) == fact.books /\ fact.bundle = "receipt"
 
-\* A ledger-only receipt must answer without a reservation or money action.
+\* A receipt with no payment row must answer settled without a reservation or
+\* a money action, with or without a ledger leg.
 \* @type: ($deliveryFactsFact) => Bool;
 KeepsRecordedReceipt(fact) ==
-  (fact.bundle = "receipt" /\ fact.rowBefore = "none" /\
-   fact.ledgerBefore = "recorded") =>
+  (fact.bundle = "receipt" /\ fact.rowBefore = "none") =>
   (fact.answer = "settled" /\ fact.rowAfter = "none" /\ ~fact.books /\ ~fact.refunds)
 
 \* A ticket and a booked row need ledger legs, because one batch writes them
@@ -245,7 +268,8 @@ Init ==
   /\ replaySafe := Coverage
 
 \* Select a supplied fact whose bundle, row and ledger match the current
-\* state. \E means that at least one fact supplies the step. These are
+\* state. A reserved row has a fact for a live claim and a fact for a stale
+\* one, because time can make any reservation stale. \E means that at least one fact supplies the step. These are
 \* checker choices, not instructions that run a callback. Unprimed names are
 \* current values. A prime marks the next value. /\ requires every condition.
 \* The fact sets the row and the ledger and adds its ticket. A delivery never

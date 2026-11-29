@@ -43,7 +43,6 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-09-28_answers_at_booking",
     () => import("./2026-09-28_answers_at_booking.ts"),
   ),
-  // Historical no-op: the later drop removes the retired table where it exists.
   entry(
     "2026-09-29_checkout_pending_answers",
     () => import("./2026-09-29_checkout_pending_answers.ts"),
@@ -161,32 +160,14 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-11-24_subscription_index",
     () => import("./2026-11-24_subscription_index.ts"),
   ),
-  // A free-text question can ask once for each booked listing. The answer of
-  // one listing names its booking row. The id sorts after the newest id that a
-  // released build holds, so an older build refuses a backup that holds it.
-  entry(
-    "2026-11-25_question_answer_level",
-    () => import("./2026-11-25_question_answer_level.ts"),
-  ),
   // Customer reviews: a sealed row per review, with a unique blind index over
   // the review URL.
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
-  // Retain the marker for previews that added the unused string hold column.
+  // A free-text question can ask once for each booked listing. The answer of
+  // one listing names its booking row.
   entry(
-    "2026-11-27_string_hold_until",
-    () => import("./2026-11-27_string_hold_until.ts"),
-  ),
-  entry(
-    "2026-11-28_drop_string_hold_until",
-    () => import("./2026-11-28_drop_string_hold_until.ts"),
-  ),
-  entry(
-    "2026-11-28_drop_checkout_pending_answers",
-    () => import("./2026-11-28_drop_checkout_pending_answers.ts"),
-  ),
-  entry(
-    "2026-11-28_line_answers_at_booking",
-    () => import("./2026-11-28_line_answers_at_booking.ts"),
+    "2026-11-27_question_answer_level",
+    () => import("./2026-11-27_question_answer_level.ts"),
   ),
 ];
 /* jscpd:ignore-end */

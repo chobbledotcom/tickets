@@ -43,6 +43,7 @@ const renderBanner = (
     attendee: testAttendee({ status_id: 1 }),
     isOwner,
     notes,
+    returnUrl: "/admin/attendees/1",
     statuses,
     warnings: { hiddenAnswers: [], warnings: [] },
   });
