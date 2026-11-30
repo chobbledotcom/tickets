@@ -9,6 +9,7 @@ import {
   fieldFor,
   openDiscos,
   textOf,
+  withPupilName,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
@@ -66,6 +67,12 @@ const freeTextAnswer = (
   unit = 0,
 ) => ({ freeText, line: { listing_id: listingId, ticket: unit }, questionId });
 
+/** A folded child's answer level, and the places that each line books. */
+const FOLDED_CHILD_ORDERS = [
+  ["listing", 1],
+  ["quantity", 2],
+] as const;
+
 describeWithEnv(
   "admin writes of scoped free text",
   { db: true, triggers: true },
@@ -105,8 +112,7 @@ describeWithEnv(
       expect(await textareaValue(owner, id, aField)).toBe("Updated A text");
     });
 
-    for (const quantity of [1, 2]) {
-      const level = quantity === 1 ? "listing" : "quantity";
+    for (const [level, quantity] of FOLDED_CHILD_ORDERS) {
       test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
         const shop = await openDiscos();
         const { api, discoA, discoB, owner } = shop;
@@ -141,10 +147,8 @@ describeWithEnv(
           }),
         );
         const explicit = createdId(await createWithParent(discoA.id));
-        const field = `${fieldFor(question, child, {
-          parent: discoA,
-          ticket: quantity,
-        })}_at`;
+        const path = { parent: discoA, ticket: quantity };
+        const field = `${fieldFor(question, child, path)}_at`;
         expect(await textareaValue(owner, inferred, field)).toBe(
           "Kept child text",
         );
@@ -446,16 +450,15 @@ describeWithEnv(
     });
 
     test("checks tickets against the desired quantity and preserves a dropped ticket's answer", async () => {
-      const { api, discoA, owner } = await openDiscos();
-      const question = await addQuestion(
-        owner,
-        "Ticket note",
+      const shop = await withPupilName(
+        await openDiscos(),
+        undefined,
         "quantity",
-        discoA,
       );
-      const ticket = freeTextAnswer(question, discoA.id, "Second ticket", 1);
-      const firstField = `${fieldFor(question, discoA)}_at`;
-      const secondField = `${fieldFor(question, discoA, { ticket: 2 })}_at`;
+      const { api, discoA, owner, question: asked } = shop;
+      const ticket = freeTextAnswer(asked, discoA.id, "Second ticket", 1);
+      const firstField = `${fieldFor(asked, discoA)}_at`;
+      const secondField = `${fieldFor(asked, discoA, { ticket: 2 })}_at`;
       const id = createdId(
         await api.post(CREATE, {
           lines: [{ listingId: discoA.id, quantity: 1 }],
@@ -464,13 +467,9 @@ describeWithEnv(
       );
       const booking = `${CREATE}/${id}`;
       expect((await api.put(booking, { answers: [ticket] })).status).toBe(400);
+      const raised = [{ listingId: discoA.id, quantity: 2 }];
       expect(
-        (
-          await api.put(booking, {
-            answers: [ticket],
-            lines: [{ listingId: discoA.id, quantity: 2 }],
-          })
-        ).status,
+        (await api.put(booking, { answers: [ticket], lines: raised })).status,
       ).toBe(200);
       const save = (fields: Record<string, string>) =>
         owner.submit(edit(id), fields, `/admin/attendees/${id}`);
@@ -480,7 +479,7 @@ describeWithEnv(
         qty0: "1",
       });
       expect(rejected.html).toContain(
-        "Ticket note (Disco A, ticket 2) is for a ticket that you removed. To remove the ticket, put its answer back as it was and save. Then click Delete these answers in the warning. To edit the answer, keep the ticket booked.",
+        "Pupil name (Disco A, ticket 2) is for a ticket that you removed. To remove the ticket, put its answer back as it was and save. Then click Delete these answers in the warning. To edit the answer, keep the ticket booked.",
       );
       expect(rejected.html).toContain("Keep my draft");
       expect(rejected.html).toContain("Changed hidden ticket");

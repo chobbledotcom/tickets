@@ -5,10 +5,10 @@ import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
   type LineNames,
+  lineAnswerName,
   lineLabel,
   lineSlotOf,
   namesWithMissing,
-  ticketAnswerName,
 } from "#db/questions/line-answers.ts";
 import {
   getQuestionsWithListingIds,
@@ -97,7 +97,7 @@ export const datedTicketAnswerName = (
 ): string => {
   const line = lineLabel(ticket.slot, names);
   const date = formatDateRangeLabel(ticket.startAt, null);
-  return ticketAnswerName(
+  return lineAnswerName(
     {
       answerLevel: question.answerLevel,
       text: questionTextFlat(question.text),

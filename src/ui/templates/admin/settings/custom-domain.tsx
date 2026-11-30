@@ -5,6 +5,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
@@ -18,10 +19,7 @@ export const CustomDomainForm = (
 ): JSX.Element | null =>
   s.bunnyCdnEnabled ? (
     <PageBlock>
-      <CsrfForm
-        action="/admin/settings/custom-domain"
-        id="settings-custom-domain"
-      >
+      <CsrfForm {...settingsFormTarget("customDomain")}>
         <div class="prose">
           <h2>{t("settings.advanced.custom_domain")}</h2>
           <p>
@@ -32,10 +30,7 @@ export const CustomDomainForm = (
         </div>
         <TextField
           label={t("settings.advanced.domain_label")}
-          {...settingsFormFieldAttributes(
-            "settings-custom-domain",
-            "customDomain",
-          )}
+          {...settingsFormFieldAttributes("customDomain", "customDomain")}
           placeholder={t("settings.advanced.custom_domain_placeholder")}
           type="text"
           value={s.customDomain}
@@ -48,9 +43,8 @@ export const CustomDomainForm = (
 
       {s.customDomain && (
         <SaveForm
-          action="/admin/settings/custom-domain/validate"
+          {...settingsFormTarget("customDomainValidate")}
           disabled={s.paymentProviderRecoveryNeeded}
-          id="settings-custom-domain-validate"
           submitIcon="check"
           submitLabel={t("settings.advanced.validate_custom_domain")}
         >

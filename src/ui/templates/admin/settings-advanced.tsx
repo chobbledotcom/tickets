@@ -7,18 +7,16 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { ResetDatabaseForm } from "#templates/admin/database-reset.tsx";
-import { AppleWalletForm } from "#templates/admin/settings/apple-wallet.tsx";
 import { CustomDomainForm } from "#templates/admin/settings/custom-domain.tsx";
 import { EmailNotificationsForm } from "#templates/admin/settings/email.tsx";
 import { AdminEmailTemplateForm } from "#templates/admin/settings/email-tpl-admin.tsx";
 import { ConfirmationEmailTemplateForm } from "#templates/admin/settings/email-tpl-confirmation.tsx";
-import { GoogleWalletForm } from "#templates/admin/settings/google-wallet.tsx";
 import { LogisticsRunSheetTemplateForm } from "#templates/admin/settings/logistics-run-sheet.tsx";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
-import { SmsGatewayForm } from "#templates/admin/settings/sms-gateway.tsx";
 import { HostSubdomainForm } from "#templates/admin/settings/subdomain.tsx";
 import type { EmailContent } from "#templates/email/shared.ts";
 import type { AdminSession, PaymentProviderType, Theme } from "#types";
@@ -75,6 +73,11 @@ export type AdvancedSettingsPageState = {
   scheduledTaskKey: string | undefined;
 };
 
+/** One form on the advanced settings page, built from the page state. */
+export type AdvancedSettingsSection = (
+  s: AdvancedSettingsPageState,
+) => JSX.Element;
+
 /** One titled note of plain paragraphs. */
 const Note = ({
   children,
@@ -116,9 +119,9 @@ export const adminAdvancedSettingsPage = (
       {settingsForm(SETTINGS_FORMS.showPublicApi, s)}
       {settingsForm(SETTINGS_FORMS.listingMode, s)}
       {settingsForm(SETTINGS_FORMS.externalOrder, s)}
-      {GoogleWalletForm(s)}
-      {AppleWalletForm(s)}
-      {SmsGatewayForm(s)}
+      {settingsForm(SETTINGS_FORMS.googleWallet, s)}
+      {settingsForm(SETTINGS_FORMS.appleWallet, s)}
+      {settingsForm(SETTINGS_FORMS.smsGateway, s)}
       {settingsForm(SETTINGS_FORMS.addressLookup, s)}
       <Note title={t("settings.advanced.redirects_title")}>
         <p>{t("settings.advanced.redirects_intro")}</p>
@@ -141,9 +144,6 @@ export const adminAdvancedSettingsPage = (
         )}
       </Note>
 
-      <ResetDatabaseForm
-        action="/admin/settings/reset-database"
-        id="settings-reset-database"
-      />
+      <ResetDatabaseForm {...settingsFormTarget("resetDatabase")} />
     </>,
   );

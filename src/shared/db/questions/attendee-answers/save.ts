@@ -65,8 +65,8 @@ const dedupeByQuestion = <T extends { questionId: number }>(
   return [...answerByQuestion.values()];
 };
 
-/** One answer for each question and ticket: a repeat keeps the last. */
-const dedupeByQuestionAndTicket = (
+/** One answer for each write key: a repeat keeps the last. */
+const dedupeByWriteKey = (
   answers: AttendeeLineAnswerWrite[],
 ): AttendeeLineAnswerWrite[] => [
   ...new Map(
@@ -338,9 +338,7 @@ export const prepareAttendeeAnswerSave = async (
         id,
         {
           ...answerSet,
-          lineAnswers: dedupeByQuestionAndTicket(
-            arrayOrEmpty(answerSet.lineAnswers),
-          ),
+          lineAnswers: dedupeByWriteKey(arrayOrEmpty(answerSet.lineAnswers)),
           textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
         },
       ];
@@ -369,11 +367,14 @@ export const bindPreparedSaveToAttendee = (
   ),
 });
 
-/** Save prepared answers and accompanying writes in the caller's transaction. */
+/** Run a prepared answer save on the caller's open transaction, so a caller
+ *  that already holds one keeps its own atomicity. The save always writes
+ *  something: the caller's guard rules out an empty save, and a save with
+ *  attendees always emits its delete. */
 export const saveAttendeeAnswersTx = async (
   tx: TxScope,
   prepared: PreparedAnswerSave,
-  alongside?: readonly SqlStatement[],
+  alongside: readonly SqlStatement[] = [],
 ): Promise<void> => {
   await tx.batch(answerSaveStatements(prepared, idsRef, alongside));
 };

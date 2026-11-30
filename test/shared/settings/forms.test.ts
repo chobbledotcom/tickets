@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
+  SETTINGS_ENDPOINTS,
+  settingsFormTarget,
+} from "#shared/settings/endpoints.ts";
+import {
   SETTINGS_FORM_DEFINITIONS,
   SETTINGS_FORMS,
   settingsFormFieldAttributes,
@@ -9,7 +13,12 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const en = await allEnglishMessages(["settings", "address-lookup", "sms"]);
+const en = await allEnglishMessages([
+  "settings",
+  "address-lookup",
+  "sms",
+  "tickets",
+]);
 
 type FormName = keyof typeof SETTINGS_FORMS;
 type Page = "main" | "advanced";
@@ -215,34 +224,78 @@ const EXPECTED_FORM_ROWS = [
     "External order buttons",
     "externalOrderEnabled",
   ),
+  multi(
+    "googleWallet",
+    "advanced",
+    "/admin/settings/google-wallet",
+    "settings-google-wallet",
+    [
+      "googleWalletIssuerId",
+      "googleWalletServiceAccountEmail",
+      "googleWalletServiceAccountKey",
+    ],
+    "Google Wallet",
+  ),
+  multi(
+    "appleWallet",
+    "advanced",
+    "/admin/settings/apple-wallet",
+    "settings-apple-wallet",
+    [
+      "appleWalletPassTypeId",
+      "appleWalletTeamId",
+      "appleWalletSigningCert",
+      "appleWalletSigningKey",
+      "appleWalletWwdrCert",
+    ],
+    "Apple Wallet",
+  ),
+  multi(
+    "smsGateway",
+    "advanced",
+    "/admin/settings/sms-gateway",
+    "settings-sms-gateway",
+    [
+      "smsGatewayUsername",
+      "smsGatewayPassword",
+      "smsGatewayPassphrase",
+      "smsGatewayBaseUrl",
+      "smsGatewayWebhookSecret",
+    ],
+    "SMS gateway",
+  ),
 ];
+
+/** Where a definition posts, and the page and form id its endpoint gives. */
+const endpointRow = (definition: SettingsFormDefinition) => {
+  const { action, id } = settingsFormTarget(definition.name);
+  return { action, formId: id, page: SETTINGS_ENDPOINTS[definition.name].page };
+};
 
 /** The definition reduced to the same identity shape the tables above use. */
 const definitionRow = (definition: SettingsFormDefinition) =>
   definition.kind === "fields"
     ? {
-        action: definition.action,
+        ...endpointRow(definition),
         fieldNames: definition.fields.map((field) => field.fieldName),
-        formId: definition.formId,
         kind: definition.kind,
         name: definition.name,
-        page: definition.page,
         routeLabel: definition.routeLabel,
       }
     : {
-        action: definition.action,
+        ...endpointRow(definition),
         fieldName: definition.fieldName,
-        formId: definition.formId,
         key: definition.key,
         kind: definition.kind,
         name: definition.name,
-        page: definition.page,
         routeLabel: definition.routeLabel,
         stateField: definition.stateField,
       };
 
 const values = (field: "name" | "action" | "formId"): string[] =>
-  SETTINGS_FORM_DEFINITIONS.map((definition) => String(definition[field]));
+  SETTINGS_FORM_DEFINITIONS.map((definition) =>
+    String(definitionRow(definition)[field]),
+  );
 
 /** The catalog keys named by one field spec's own copy properties. */
 const specOwnCopyKeys = (spec: object): string[] =>
@@ -345,11 +398,22 @@ describe("settings form schema", () => {
 
   test("answers a field's browser limits from its declaration", () => {
     expect(
-      settingsFormFieldAttributes("settings-business-email", "businessEmail"),
+      settingsFormFieldAttributes("businessEmail", "businessEmail"),
     ).toEqual({ maxlength: 250, name: "businessEmail" });
     expect(() =>
-      settingsFormFieldAttributes("settings-business-email", "not_a_field"),
+      settingsFormFieldAttributes("businessEmail", "not_a_field"),
     ).toThrow("Settings field does not exist: not_a_field");
+  });
+
+  test("names the host-config state each wallet form reads", () => {
+    expect(SETTINGS_FORMS.appleWallet.hostOverride).toEqual({
+      configuredStateField: "appleWalletConfigured",
+      labelStateField: "hostAppleWalletLabel",
+    });
+    expect(SETTINGS_FORMS.googleWallet.hostOverride).toEqual({
+      configuredStateField: "googleWalletConfigured",
+      labelStateField: "hostGoogleWalletLabel",
+    });
   });
 
   test("spells out the tags a column order can use", () => {

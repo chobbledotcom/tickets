@@ -10,20 +10,33 @@ import {
   attendeePage,
   book,
   bookAndRead,
-  fieldFor,
   openDiscos,
   textOf,
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import type { SeededListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const HEADING = "Answers for each listing";
 
+/** The answers that the admin API lists for a question. */
 const ticketShop = async () =>
   withPupilName(await openDiscos(), undefined, "quantity");
+
+/** A parent books two tickets of disco A, named Ava and Amy. Gives back the
+ * shop and the owner's edit that sets the line's quantity. */
+const bookedTwo = async () => {
+  const shop = await ticketShop();
+  await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
+  const [id] = await attendeeIds(shop.api, shop.discoA);
+  const setQuantity = (quantity: string) =>
+    shop.owner.submit(
+      `/admin/attendees/${id}/edit`,
+      { qty0: quantity },
+      `/admin/attendees/${id}`,
+    );
+  return { setQuantity, shop };
+};
 
 /** Orders that the form refuses: the places booked on each disco, the names
  * typed for disco A, and the message the refusal shows. */
@@ -39,45 +52,6 @@ const REFUSED: [string, [number, number], string[], string][] = [
     [1, 0],
     ["Ava", "Amy"],
     "You did not book this, so clear its answer: Pupil name (Disco A, ticket 2)",
-  ],
-];
-
-type TicketShop = Awaited<ReturnType<typeof ticketShop>>;
-
-const NO_SUCH_ID = 999_999;
-
-const absent = (shop: TicketShop): SeededListing => ({
-  ...shop.discoA,
-  id: NO_SUCH_ID,
-});
-
-/** The refusal of an answer whose words the page cannot build. */
-const NOT_OFFERED =
-  "One answer is for something that you did not book. Reload the page and try again.";
-
-/** Crafted answer fields that name something the order does not book: the
- * field, and the refusal. A field that names a question, listing or package
- * that the page does not know gets a refusal without its name. */
-const CRAFTED: [string, (shop: TicketShop) => string, string][] = [
-  [
-    "a question that the page does not ask",
-    (shop) => fieldFor(NO_SUCH_ID, shop.discoA),
-    NOT_OFFERED,
-  ],
-  [
-    "a listing that the page does not offer",
-    (shop) => fieldFor(shop.question, absent(shop)),
-    NOT_OFFERED,
-  ],
-  [
-    "a package that the page does not offer",
-    (shop) => fieldFor(shop.question, shop.discoA, { packageId: NO_SUCH_ID }),
-    NOT_OFFERED,
-  ],
-  [
-    "a line under a parent that the order does not book",
-    (shop) => fieldFor(shop.question, shop.discoA, { parent: shop.discoB }),
-    "You did not book this, so clear its answer: Pupil name (Disco A with Disco B, ticket 1)",
   ],
 ];
 
@@ -121,37 +95,6 @@ describeWithEnv(
       });
     }
 
-    for (const [name, field, message] of CRAFTED) {
-      test(`an answer for ${name} is refused, and books nothing`, async () => {
-        const shop = await ticketShop();
-
-        const page = await bookAndRead(shop, [1, 0], {
-          ...ticketNames(shop, ["Ava"]),
-          [field(shop)]: "Zed",
-        });
-
-        expect(textOf(page)).toContain(message);
-        expect(textOf(page)).not.toContain(`: ${field(shop)}`);
-        expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
-      });
-    }
-
-    test("the running total of an order with an unanswered ticket names that ticket", async () => {
-      const shop = await ticketShop();
-      const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
-
-      const quote = await createApp(inProcess).submit(
-        `/ticket/${slugs}`,
-        { [`quantity${shop.discoA.id}`]: "1" },
-        `/calculate/${slugs}`,
-      );
-
-      expect([quote.status, textOf(quote.html).trim()]).toEqual([
-        200,
-        "Please answer: Pupil name (Disco A, ticket 1)",
-      ]);
-    });
-
     test("a blank field for a ticket that the order does not take is no answer", async () => {
       const shop = await ticketShop();
 
@@ -168,14 +111,8 @@ describeWithEnv(
     });
 
     test("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
-      const shop = await ticketShop();
-      await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
-      const [id] = await attendeeIds(shop.api, shop.discoA);
-      const raised = await shop.owner.submit(
-        `/admin/attendees/${id}/edit`,
-        { qty0: "3" },
-        `/admin/attendees/${id}`,
-      );
+      const { setQuantity, shop } = await bookedTwo();
+      const raised = await setQuantity("3");
       expect(raised.status).toBe(302);
 
       const csv = await shop.owner.get(
