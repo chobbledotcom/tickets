@@ -18,9 +18,13 @@ export type SumupCheckoutReading = SumupCheckoutStatus | "unusable";
 /** What a settled callback says about the money, for a checkout SumUp has
  * confirmed was paid. Every outcome maps to exactly one, so a new outcome
  * stops this compiling until someone decides what it means for the money. */
+/* jscpd:ignore-start -- static data, not code */
 const PAID_EVENTS: Record<CallbackOutcome["kind"], RecoveryEventId> = {
   // Booked, so the money is accounted for by a ticket.
   booked: "read_paid_booked",
+  // The engine read the checkout as declined or expired, but SumUp says it
+  // is paid: the two disagree about a checkout we created.
+  failed: "read_paid_contradiction",
   // Someone else holds the reservation right now; ask again shortly.
   held: "read_paid_unreadable",
   // The engine says the payment is not complete, but SumUp says it is: the
@@ -29,6 +33,11 @@ const PAID_EVENTS: Record<CallbackOutcome["kind"], RecoveryEventId> = {
   // The reference did not open the staged row, so we can neither read the
   // booking nor prove the charge is ours to return.
   refused: "read_paid_contradiction",
+  // The charge did not read, and nothing is left owing.
+  rejected: "read_paid_settled",
+  // The charge did not read, and a return that was needed did not go
+  // through.
+  rejected_unsettled: "read_paid_unsettled",
   // No booking, and nothing is left owing.
   settled: "read_paid_settled",
   unpaid: "read_paid_contradiction",
@@ -46,6 +55,7 @@ const PAID_EVENTS: Record<CallbackOutcome["kind"], RecoveryEventId> = {
   // trust. Kept for the operator rather than closed.
   unverifiable: "read_paid_contradiction",
 };
+/* jscpd:ignore-end */
 
 /** The event a check amounted to, from what SumUp said and what settling it
  * produced. The callback outcome is only consulted for a checkout SumUp
@@ -53,7 +63,7 @@ const PAID_EVENTS: Record<CallbackOutcome["kind"], RecoveryEventId> = {
  * trustworthy of the two and settles the matter on its own. */
 export const sumupRecoveryOutcome = (
   reading: SumupCheckoutReading,
-  outcome: CallbackOutcome,
+  outcomeKind: CallbackOutcome["kind"],
 ): RecoveryEventId => {
   switch (reading) {
     case "unusable":
@@ -64,6 +74,6 @@ export const sumupRecoveryOutcome = (
     case "FAILED":
       return "read_expired_or_failed";
     case "PAID":
-      return PAID_EVENTS[outcome.kind];
+      return PAID_EVENTS[outcomeKind];
   }
 };
