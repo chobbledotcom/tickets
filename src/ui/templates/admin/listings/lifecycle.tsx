@@ -1,9 +1,7 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import {
-  entityDeletePage,
-  type TCall,
-} from "#templates/admin/confirm-page.tsx";
+import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { DeactivationEffects } from "#templates/components/deactivation-effects.tsx";
 import { MessageParagraph } from "#templates/components/message-para.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
@@ -15,7 +13,6 @@ type ListingConfirmOptions = {
   buttonText: string;
   danger?: boolean;
   warning?: Child;
-  prompt?: TCall;
   children?: Child;
 };
 
@@ -33,14 +30,14 @@ const listingConfirmPageFrom = (
 ): ListingConfirmPage =>
   entityDeletePage((listing: ListingWithCount) => ({
     active: "/admin/",
-    label: t("listings_table.listing_name"),
+    label: t("listings_table.delete.confirm_label"),
     name: listing.name,
     ...buildOptions(listing),
   }));
 
 /** The actions the listing confirm pages share wording for: the URL segment,
  * the button key, and the title key all build from this one word. */
-type ListingVerb = "delete" | "deactivate" | "reactivate";
+type ListingVerb = "deactivate" | "reactivate";
 
 /** Bind the shared confirm shell to one lifecycle verb: the action posts to
  * `/admin/listing/<id>/<verb>`, and the button and title read the verb's
@@ -76,19 +73,13 @@ const confirmParagraph =
     <MessageParagraph messageKey={messageKey} values={{ name: listing.name }} />
   );
 
-export const adminListingDeletePage: ListingConfirmPage = listingVerbPage(
-  "delete",
-)((listing) => ({
-  prompt: {
-    args: { name: listing.name },
-    key: "listings_table.delete_confirmation_text",
+export const adminListingDeletePage: ListingConfirmPage = recordDeletePage(
+  "listingDelete",
+  {
+    args: (listing: ListingWithCount) => ({ count: listing.attendeeCount }),
+    name: recordName,
   },
-  warning: warningText(
-    t("listings_table.delete_warning_text", {
-      count: listing.attendeeCount,
-    }),
-  ),
-}));
+);
 
 export const adminDeactivateListingPage: ListingConfirmPage = listingVerbPage(
   "deactivate",
