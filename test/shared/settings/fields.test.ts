@@ -16,19 +16,16 @@ import {
 import { byName } from "#test-utils/fields.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const en = await allEnglishMessages(["settings", "sms"]);
+const en = await allEnglishMessages(["settings"]);
 
 /** The custom endpoints whose routes check their fields. */
 const ROUTE_ENDPOINTS = [
-  "appleWallet",
   "customDomain",
   "email",
   "emailTemplatesAdmin",
   "emailTemplatesConfirmation",
-  "googleWallet",
   "hostSubdomain",
   "logisticsRunSheet",
-  "smsGateway",
   "square",
   "squareWebhook",
   "stripe",
@@ -69,8 +66,8 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
     expect(byName(fieldsOf("hostSubdomain"), "subdomain").label).toBe(
       en["settings.subdomain.subdomain_label"],
     );
-    expect(byName(fieldsOf("smsGateway"), "smsGatewayUsername").label).toBe(
-      en["sms.settings.username"],
+    expect(byName(fieldsOf("email"), "emailFromAddress").label).toBe(
+      en["settings.advanced.from_address"],
     );
   });
 
@@ -142,17 +139,12 @@ describe("emailTemplateSettingsFields", () => {
 
 describe("settingsFieldAttributes", () => {
   test("answers a named field's browser limit", () => {
-    const appleWallet = fieldsOf("appleWallet");
-    expect(settingsFieldAttributes(appleWallet, "appleWalletTeamId")).toEqual({
-      maxlength: MAX_INPUT_LENGTH,
-      name: "appleWalletTeamId",
-    });
     expect(
-      settingsFieldAttributes(appleWallet, "appleWalletSigningCert"),
-    ).toEqual({
-      maxlength: MAX_TEXTAREA_LENGTH,
-      name: "appleWalletSigningCert",
-    });
+      settingsFieldAttributes(fieldsOf("email"), "emailFromAddress"),
+    ).toEqual({ maxlength: MAX_INPUT_LENGTH, name: "emailFromAddress" });
+    expect(
+      settingsFieldAttributes(fieldsOf("logisticsRunSheet"), "heading"),
+    ).toEqual({ maxlength: MAX_TEXTAREA_LENGTH, name: "heading" });
   });
 
   test("throws for a name no declared field carries", () => {

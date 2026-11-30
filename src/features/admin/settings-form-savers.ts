@@ -13,7 +13,12 @@ import {
   type SettingsFormSaver,
   type SettingsFormValues,
 } from "#routes/admin/settings-form-handler.ts";
+import { smsGatewaySaver } from "#routes/admin/settings-sms.ts";
 import { saveTaxSettings } from "#routes/admin/settings-tax.ts";
+import {
+  appleWalletSaver,
+  googleWalletSaver,
+} from "#routes/admin/settings-wallets.ts";
 import {
   FOOTER_DEMO_FIELDS,
   TERMS_DEMO_FIELDS,
@@ -68,6 +73,7 @@ const columnOrderSaver = (
 
 const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   addressLookup: addressLookupSaver,
+  appleWallet: appleWalletSaver,
   attendeeColumnOrder: columnOrderSaver(
     "attendee",
     settings.update.attendeeColumnOrder,
@@ -123,6 +129,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     validate: validateEmbedHosts,
   },
   externalOrder: { save: settings.update.externalOrderEnabled },
+  googleWallet: googleWalletSaver,
   listingColumnOrder: columnOrderSaver(
     "listing",
     settings.update.listingColumnOrder,
@@ -141,6 +148,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     ),
     save: settings.update.siteFooter,
   },
+  smsGateway: smsGatewaySaver,
   tax: {
     log: () => t("settings.tax_saved"),
     save: saveTaxSettings,

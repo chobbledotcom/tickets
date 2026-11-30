@@ -38,7 +38,6 @@ import {
   handleAdminSettingsGet,
 } from "#routes/admin/settings-page.ts";
 import { handleAdminSettingsPost } from "#routes/admin/settings-password.ts";
-import { handleSmsGatewayPost } from "#routes/admin/settings-sms.ts";
 import {
   handleAdminSquareWebhookPost,
   squareRoutes,
@@ -46,10 +45,6 @@ import {
 import { stripeRoutes } from "#routes/admin/settings-stripe.ts";
 import { sumupRoutes } from "#routes/admin/settings-sumup.ts";
 import { handleSuperuserPost } from "#routes/admin/settings-superuser.ts";
-import {
-  handleAppleWalletPost,
-  handleGoogleWalletPost,
-} from "#routes/admin/settings-wallets.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
   SETTINGS_ENDPOINT_NAMES,
@@ -73,14 +68,12 @@ const ENDPOINT_HANDLERS: {
       settingsFormRoute(definition.name),
     ]),
   ) as Record<SettingsFormName, RequestRoute>),
-  appleWallet: handleAppleWalletPost,
   customDomain: handleCustomDomainPost,
   customDomainValidate: handleCustomDomainValidatePost,
   email: handleEmailPost,
   emailTemplatesAdmin: handleEmailTemplatePost("admin"),
   emailTemplatesConfirmation: handleEmailTemplatePost("confirmation"),
   emailTest: handleEmailTestPost,
-  googleWallet: handleGoogleWalletPost,
   headerImage: handleHeaderImagePost,
   headerImageDelete: handleHeaderImageDeletePost,
   hostSubdomain: handleHostSubdomainPost,
@@ -88,7 +81,6 @@ const ENDPOINT_HANDLERS: {
   paymentProvider: handlePaymentProviderPost,
   paymentProviderRecovery: handlePaymentProviderRecoveryPost,
   resetDatabase: handleResetDatabasePost,
-  smsGateway: handleSmsGatewayPost,
   square: squareRoutes.save,
   squareTest: squareRoutes.test,
   squareWebhook: handleAdminSquareWebhookPost,

@@ -122,6 +122,37 @@ export type SecretFieldSpec = {
   configuredStateField: string;
 };
 
+/** A stored passphrase in a masked password input. The browser asks for the
+ *  shortest length. The route checks it again with its own message, so the
+ *  length stays out of the field guard. */
+export type PassphraseFieldSpec = Omit<SecretFieldSpec, "kind"> & {
+  kind: "passphrase";
+  minlength: number;
+  /** Trusted catalog help shown inside the label, under the input. */
+  helpHtmlKey: string;
+};
+
+/** A stored certificate or key, edited through a masked text area. */
+export type SecretTextareaFieldSpec = {
+  kind: "secretTextarea";
+  fieldName: string;
+  labelKey: string;
+  /** The first line of the expected file, as an example. */
+  placeholder: string;
+  configuredStateField: string;
+};
+
+/** A text input that shows the saved value. */
+export type InputFieldSpec = FieldSpecBase & {
+  kind: "input";
+  inputType: "email" | "text" | "url";
+  labelKey: string;
+  /** Placeholder: a catalog key, or an example value that is the same in
+   *  every language. Set at most one. */
+  placeholderKey?: string;
+  placeholder?: string;
+};
+
 /** Decimal text keeps the submitted precision available to the route guard. */
 export type NumericTextFieldSpec = FieldSpecBase & {
   kind: "numericText";
@@ -137,18 +168,35 @@ export type HiddenFieldSpec = FieldSpecBase & {
 export type FieldSpec =
   | CheckboxFieldSpec
   | HiddenFieldSpec
+  | InputFieldSpec
   | NumericTextFieldSpec
+  | PassphraseFieldSpec
   | RadiosFieldSpec
   | SecretFieldSpec
+  | SecretTextareaFieldSpec
   | SelectFieldSpec;
+
+/** Credentials the host supplies, which the site falls back to until it saves
+ *  its own. Names the page-state fields for the host's label and for whether
+ *  the site has its own. */
+export type HostOverride = {
+  labelStateField: string;
+  configuredStateField: string;
+};
 
 /** A form of several fields saved together. Its saver receives one value
  *  for each field. */
 export type FieldsSettingsFormConfig = SettingsFormIdentity<
-  FormCopyBase & { submitLabelKey: string }
+  FormCopyBase & {
+    submitLabelKey: string;
+    /** Trusted catalog note after the fields, with its own markup. */
+    footerHtmlKey?: string;
+  }
 > & {
   kind: "fields";
   fields: readonly FieldSpec[];
+  /** Adds the fall-back or override sentence to the description. */
+  hostOverride?: HostOverride;
 };
 
 export type SettingsFormConfig =

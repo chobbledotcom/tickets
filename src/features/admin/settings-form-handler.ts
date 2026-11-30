@@ -40,7 +40,7 @@ type OfferedValue<Options> = Options extends () => readonly {
  *  with an `invalidKey` gives only a value that it offers. */
 type FieldValue<Field> = Field extends { kind: "checkbox" }
   ? boolean
-  : Field extends { kind: "secret" }
+  : Field extends { kind: "secret" | "passphrase" | "secretTextarea" }
     ? SecretFieldResult
     : Field extends { invalidKey: string; options: infer Options }
       ? OfferedValue<Options>
@@ -81,10 +81,13 @@ const FIELD_READS: Record<
 > = {
   checkbox: isTicked,
   hidden: readText,
+  input: readText,
   // The rate check reads the text exactly as typed.
   numericText: (form, name) => form.get(name) ?? "",
+  passphrase: processSecretField,
   radios: readText,
   secret: processSecretField,
+  secretTextarea: processSecretField,
   select: readText,
 };
 

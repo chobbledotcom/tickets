@@ -1,33 +1,34 @@
 /**
- * Admin wallet settings routes - Apple Wallet and Google Wallet configuration
- * Owner-only access enforced via settingsHandler
+ * The savers of the Apple Wallet and Google Wallet settings forms.
  */
 
 import { isValidRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { settings } from "#db/settings.ts";
 import { firstProblem } from "#fp";
 import { t } from "#i18n";
+import type { SettingsFormSaver } from "#routes/admin/settings-form-handler.ts";
 import {
-  processSecretField,
   type SecretFieldResult,
   saveSecret,
-  settingsHandler,
 } from "#routes/admin/settings-helpers.ts";
 import {
   isValidAppleCertificate,
   isValidCertificate,
 } from "#shared/apple-wallet/certificate.ts";
 import { isValidAppleSigningPair } from "#shared/apple-wallet/cms.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
-import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
+import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 
-/** One credential on a wallet form: the form field it comes from, its label
- *  (for length refusals naming the field), and where it is stored.
- *  `missingKey` is the error when the operator leaves it blank. */
+/** A field that one of the two wallet form definitions declares. */
+type WalletFieldName =
+  (typeof SETTINGS_FORMS)[WalletFormName]["fields"][number]["fieldName"];
+
+type WalletFormName = "appleWallet" | "googleWallet";
+
+/** One credential on a wallet form: the form field it comes from and where it
+ *  is stored. `missingKey` is the error when the operator leaves it blank. */
 type WalletTextField = {
-  labelKey: string;
   missingKey: string;
-  name: string;
+  name: WalletFieldName;
   save: (value: string) => Promise<void>;
 };
 
@@ -43,7 +44,6 @@ type WalletSecretField = WalletTextField & {
  * and whether it already holds saved config to fall back on. */
 type WalletForm = {
   clearedKey: string;
-  endpoint: SettingsEndpointName;
   hasSavedConfig: () => boolean;
   secrets: readonly WalletSecretField[];
   texts: readonly WalletTextField[];
@@ -55,11 +55,9 @@ type WalletForm = {
   ) => Promise<string | null>;
 };
 
-/** One submitted wallet form, keyed by form field name. */
-type WalletValues = {
-  secrets: Record<string, SecretFieldResult>;
-  texts: Record<string, string>;
-};
+/** One submitted wallet form, keyed by form field name. The definition reads
+ *  each text box as text and each upload as a masked secret. */
+type WalletValues = Readonly<Record<string, string | SecretFieldResult>>;
 
 /** The uploaded secret, or the saved value when the masked field was kept. */
 const effectiveSecretValue = (
@@ -70,9 +68,9 @@ const effectiveSecretValue = (
 /** True when the operator emptied every box, which means "turn this wallet
  * off" rather than "save these details". */
 const isAllCleared = (wallet: WalletForm, values: WalletValues): boolean =>
-  wallet.texts.every((field) => !values.texts[field.name]) &&
+  wallet.texts.every((field) => !values[field.name]) &&
   wallet.secrets.every(
-    (field) => values.secrets[field.name]?.action === "cleared",
+    (field) => (values[field.name] as SecretFieldResult).action === "cleared",
   );
 
 /** First problem found across the wallet's secrets, checked in form order.
@@ -87,7 +85,7 @@ const firstSecretProblem =
   ): Promise<string | null> =>
     firstProblem((field: WalletSecretField) =>
       // A field the form always posts, so a missing entry is a wiring bug.
-      problemWith(field, values.secrets[field.name] as SecretFieldResult),
+      problemWith(field, values[field.name] as SecretFieldResult),
     )(wallet.secrets);
 
 const validateWallet = async (
@@ -95,7 +93,7 @@ const validateWallet = async (
   values: WalletValues,
 ): Promise<string | null> => {
   if (isAllCleared(wallet, values)) return null;
-  const blankText = wallet.texts.find((field) => !values.texts[field.name]);
+  const blankText = wallet.texts.find((field) => !values[field.name]);
   if (blankText) return t(blankText.missingKey);
   const checkSecrets = firstSecretProblem(wallet, values);
   if (!wallet.hasSavedConfig()) {
@@ -114,7 +112,7 @@ const validateWallet = async (
   return wallet.pairCheck
     ? wallet.pairCheck((field) =>
         effectiveSecretValue(
-          values.secrets[field.name] as SecretFieldResult,
+          values[field.name] as SecretFieldResult,
           field.savedValue(),
         ),
       )
@@ -132,43 +130,26 @@ const saveWallet = async (
     return;
   }
   for (const field of wallet.texts) {
-    await field.save(values.texts[field.name] as string);
+    await field.save(values[field.name] as string);
   }
   for (const field of wallet.secrets) {
-    await saveSecret(
-      values.secrets[field.name] as SecretFieldResult,
-      field.save,
-    );
+    await saveSecret(values[field.name] as SecretFieldResult, field.save);
   }
 };
 
-/** The owner-only POST that saves one wallet's settings. Both wallets are this
- * one handler, told which fields they have. */
-const walletSettingsHandler = (wallet: WalletForm): RequestRoute =>
-  settingsHandler<WalletValues>({
-    endpoint: wallet.endpoint,
-    extract: (form) => ({
-      secrets: Object.fromEntries(
-        wallet.secrets.map((field) => [
-          field.name,
-          processSecretField(form, field.name),
-        ]),
-      ),
-      texts: Object.fromEntries(
-        wallet.texts.map((field) => [field.name, form.getString(field.name)]),
-      ),
-    }),
-    log: (values) =>
-      t(isAllCleared(wallet, values) ? wallet.clearedKey : wallet.updatedKey),
-    save: (values) => saveWallet(wallet, values),
-    validate: (values) => validateWallet(wallet, values),
-  });
+/** The saver of one wallet's settings form. Both wallets are this one saver,
+ * told which fields they have. */
+const walletSaver = (wallet: WalletForm): SettingsFormSaver<WalletValues> => ({
+  log: (values) =>
+    t(isAllCleared(wallet, values) ? wallet.clearedKey : wallet.updatedKey),
+  save: (values) => saveWallet(wallet, values),
+  validate: (values) => validateWallet(wallet, values),
+});
 
 /** The three secret uploads on the Apple Wallet form. The signing pair is named
  *  because the pair check needs to read both back. */
 const APPLE_SIGNING_CERT: WalletSecretField = {
   invalidKey: "error.apple_signing_cert_invalid",
-  labelKey: "settings.advanced.apple_signing_cert",
   looksValid: isValidAppleCertificate,
   missingKey: "error.apple_signing_cert_required",
   name: "appleWalletSigningCert",
@@ -178,7 +159,6 @@ const APPLE_SIGNING_CERT: WalletSecretField = {
 
 const APPLE_SIGNING_KEY: WalletSecretField = {
   invalidKey: "error.apple_signing_key_invalid",
-  labelKey: "settings.advanced.apple_signing_key",
   looksValid: isValidRsaPrivateKey,
   missingKey: "error.apple_signing_key_required",
   name: "appleWalletSigningKey",
@@ -188,7 +168,6 @@ const APPLE_SIGNING_KEY: WalletSecretField = {
 
 const APPLE_WWDR_CERT: WalletSecretField = {
   invalidKey: "error.apple_wwdr_cert_invalid",
-  labelKey: "settings.advanced.apple_wwdr_cert",
   looksValid: isValidCertificate,
   missingKey: "error.apple_wwdr_cert_required",
   name: "appleWalletWwdrCert",
@@ -196,12 +175,8 @@ const APPLE_WWDR_CERT: WalletSecretField = {
   savedValue: () => settings.appleWallet.wwdrCert,
 };
 
-/**
- * Handle POST /admin/settings/apple-wallet - owner only
- */
-export const handleAppleWalletPost = walletSettingsHandler({
+export const appleWalletSaver = walletSaver({
   clearedKey: "success.apple_wallet_cleared",
-  endpoint: "appleWallet",
   hasSavedConfig: () => settings.appleWallet.hasDbConfig,
   pairCheck: async (uploadedValue) =>
     (await isValidAppleSigningPair(
@@ -213,13 +188,11 @@ export const handleAppleWalletPost = walletSettingsHandler({
   secrets: [APPLE_SIGNING_CERT, APPLE_SIGNING_KEY, APPLE_WWDR_CERT],
   texts: [
     {
-      labelKey: "settings.advanced.apple_pass_type_id",
       missingKey: "error.apple_pass_type_id_required",
       name: "appleWalletPassTypeId",
       save: (value) => settings.update.appleWallet.passTypeId(value),
     },
     {
-      labelKey: "settings.advanced.apple_team_id",
       missingKey: "error.apple_team_id_required",
       name: "appleWalletTeamId",
       save: (value) => settings.update.appleWallet.teamId(value),
@@ -228,17 +201,12 @@ export const handleAppleWalletPost = walletSettingsHandler({
   updatedKey: "success.apple_wallet_updated",
 });
 
-/**
- * Handle POST /admin/settings/google-wallet - owner only
- */
-export const handleGoogleWalletPost = walletSettingsHandler({
+export const googleWalletSaver = walletSaver({
   clearedKey: "success.google_wallet_cleared",
-  endpoint: "googleWallet",
   hasSavedConfig: () => settings.googleWallet.hasDbConfig,
   secrets: [
     {
       invalidKey: "error.google_service_key_invalid",
-      labelKey: "settings.advanced.google_service_key",
       looksValid: isValidRsaPrivateKey,
       missingKey: "error.google_service_key_required",
       name: "googleWalletServiceAccountKey",
@@ -248,13 +216,11 @@ export const handleGoogleWalletPost = walletSettingsHandler({
   ],
   texts: [
     {
-      labelKey: "settings.advanced.google_issuer_id",
       missingKey: "error.google_issuer_id_required",
       name: "googleWalletIssuerId",
       save: (value) => settings.update.googleWallet.issuerId(value),
     },
     {
-      labelKey: "settings.advanced.google_service_email",
       missingKey: "error.google_service_email_required",
       name: "googleWalletServiceAccountEmail",
       save: (value) => settings.update.googleWallet.serviceAccountEmail(value),
