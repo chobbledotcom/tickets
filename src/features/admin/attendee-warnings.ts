@@ -2,19 +2,23 @@
  * operator must see. They come from the booking each time, so a warning goes
  * away when the booking no longer needs it. No one can dismiss one.
  *
- * Each kind reads the whole list of attendees at once, so a list page costs
- * the same few reads as one attendee page. */
+ * Each kind reads the whole list of attendees at once. Only the site claim
+ * check reads one plan buyer at a time. */
 
 import type { TicketPair } from "#booking/ticket-moves.ts";
 import { getBookedLines } from "#db/attendees/booked-lines.ts";
-import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getAttendeesByIds } from "#db/attendees/queries.ts";
+import {
+  getPlanSaleRows,
+  type PlanSaleRow,
+} from "#db/attendees/plan-sale-rows.ts";
 import { hasAssignedBuiltSite } from "#db/built-sites/claims.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
+import {
+  getAttendeeIdsWithPaymentReference,
+  type RefundPaymentReferenceSource,
+} from "#db/payment-references.ts";
 import { countHiddenLineAnswers } from "#db/questions/attendee-answers/hidden.ts";
-import type { ReadByIds } from "#db/rows-for-ids.ts";
 import {
   compact,
   fieldById,
@@ -24,8 +28,7 @@ import {
   unique,
 } from "#fp";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { Attendee } from "#types";
+import type { ListingWithCount } from "#types";
 import {
   type HiddenLineAnswerRow,
   loadHiddenLineAnswerRows,
@@ -42,10 +45,15 @@ export type AttendeeWarning =
 
 type WarningKind = AttendeeWarning["kind"];
 
-/** What every kind reads from: the attendees, and the lines that they book. */
+/** What every kind reads from: the attendees, the lines that they book, and
+ * every listing with its name. */
 type WarningSubject = {
   attendeeIds: readonly number[];
+  /** The decrypted payment id of each attendee, from the caller's rows. */
+  attendees: readonly RefundPaymentReferenceSource[];
   booked: readonly TicketPair[];
+  listings: readonly ListingWithCount[];
+  names: ReadonlyMap<number, string>;
 };
 
 /** One kind's warnings for each attendee. An attendee with none is absent. */
@@ -81,27 +89,19 @@ const parentsWithoutChild = (
  * holds the site, so the claim check reads every plan row. Each row has its
  * own refund and sale, so each row decides if it owes a site. A sale that
  * never completed cannot owe a site. */
-const planWarningOrNull = async (
-  buyerId: number,
-  rows: readonly Attendee[],
+const planWarningOrNull = (
+  rows: readonly PlanSaleRow[],
   hasPaymentReference: boolean,
+  hasSite: boolean,
   names: ReadonlyMap<number, string>,
-): Promise<AttendeeWarning | null> => {
+): AttendeeWarning | null => {
   const owed = rows.filter(
     (row) =>
       row.quantity >= 1 &&
       !row.refunded &&
       !isIncompletePayment(row, true, hasPaymentReference),
   );
-  if (
-    owed.length === 0 ||
-    (await hasAssignedBuiltSite(
-      buyerId,
-      unique(rows.map((row) => row.listing_id)),
-    ))
-  ) {
-    return null;
-  }
+  if (owed.length === 0 || hasSite) return null;
   return {
     kind: "plan_without_site",
     listings: unique(
@@ -118,20 +118,16 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         [{ count, kind: "hidden_answers" }],
       ]),
     ),
-  parent_without_child: async ({ booked }) => {
+  parent_without_child: async ({ booked, names }) => {
     if (booked.length === 0) return new Map();
-    const [{ listingsByKey }, listings] = await Promise.all([
-      hydrateListingLinks(
-        listingChildren,
-        unique(booked.map((line) => line.listingId)),
-      ),
-      getAllListings(),
-    ]);
+    const { listingsByKey } = await hydrateListingLinks(
+      listingChildren,
+      unique(booked.map((line) => line.listingId)),
+    );
     const byAttendee = groupToMap(
       (line: TicketPair) => line.attendeeId,
       (line: TicketPair) => line.listingId,
     )(booked);
-    const names = fieldById("name")(listings);
     return new Map(
       [...byAttendee]
         .map(([id, bookedIds]): [number, AttendeeWarning[]] => [
@@ -141,8 +137,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         .filter(([, warnings]) => warnings.length > 0),
     );
   },
-  plan_without_site: async ({ booked }) => {
-    const listings = await getAllListings();
+  plan_without_site: async ({ attendees, booked, listings, names }) => {
     const planIds = new Set(
       listings.filter((l) => l.assignBuiltSite).map((l) => l.id),
     );
@@ -152,25 +147,27 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
         .map((line) => line.attendeeId),
     );
     if (buyerIds.length === 0) return new Map();
-    // The payment reference test reads the stored payment id, so it needs
-    // the decrypted row.
-    const rows = await decryptAttendees(
-      await getAttendeesByIds(buyerIds),
-      await requireRequestPrivateKey(),
-    );
+    const buyers = new Set(buyerIds);
+    const [rows, withReference] = await Promise.all([
+      getPlanSaleRows(buyerIds, [...planIds]),
+      getAttendeeIdsWithPaymentReference(
+        attendees.filter((attendee) => buyers.has(attendee.id)),
+      ),
+    ]);
     const planRows = groupToMap(
-      (row: Attendee) => row.id,
-      (row: Attendee) => row,
-    )(rows.filter((row) => planIds.has(row.listing_id)));
-    const withReference = await getAttendeeIdsWithPaymentReference(rows);
-    const names = fieldById("name")(listings);
+      (row: PlanSaleRow) => row.id,
+      (row: PlanSaleRow) => row,
+    )(rows);
     const found = await mapParallel(
-      async ([id, buyerRows]: [number, Attendee[]]) => ({
+      async ([id, buyerRows]: [number, PlanSaleRow[]]) => ({
         id,
-        warning: await planWarningOrNull(
-          id,
+        warning: planWarningOrNull(
           buyerRows,
           withReference.has(id),
+          await hasAssignedBuiltSite(
+            id,
+            unique(buyerRows.map((row) => row.listing_id)),
+          ),
           names,
         ),
       }),
@@ -184,11 +181,23 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
 };
 
 /** Every warning for each attendee in the list, in the order of the kinds. An
- * attendee with none is absent. */
-export const loadAttendeeWarnings: ReadByIds<AttendeeWarning[]> = async (
-  attendeeIds,
-) => {
-  const subject = { attendeeIds, booked: await getBookedLines(attendeeIds) };
+ * attendee with none is absent. The caller passes the rows it already
+ * decrypted, so no warning decrypts an attendee. */
+export const loadAttendeeWarnings = async (
+  attendees: readonly RefundPaymentReferenceSource[],
+): Promise<Map<number, AttendeeWarning[]>> => {
+  const attendeeIds = unique(attendees.map(({ id }) => id));
+  const [booked, listings] = await Promise.all([
+    getBookedLines(attendeeIds),
+    getAllListings(),
+  ]);
+  const subject = {
+    attendeeIds,
+    attendees,
+    booked,
+    listings,
+    names: fieldById("name")(listings),
+  };
   const byKind = await Promise.all(
     Object.values(WARNING_LOADERS).map((load) => load(subject)),
   );
@@ -212,13 +221,13 @@ export type AttendeePageWarnings = {
 };
 
 export const loadAttendeePageWarnings = async (
-  attendeeId: number,
+  attendee: RefundPaymentReferenceSource,
 ): Promise<AttendeePageWarnings> => {
   const warnings =
-    (await loadAttendeeWarnings([attendeeId])).get(attendeeId) ?? [];
+    (await loadAttendeeWarnings([attendee])).get(attendee.id) ?? [];
   return {
     hiddenAnswers: warnings.some(({ kind }) => kind === "hidden_answers")
-      ? await loadHiddenLineAnswerRows(attendeeId)
+      ? await loadHiddenLineAnswerRows(attendee.id)
       : [],
     warnings,
   };

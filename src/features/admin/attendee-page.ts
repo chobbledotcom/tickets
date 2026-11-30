@@ -340,7 +340,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       notes,
       returnUrl: ctx.returnUrl,
       statuses: await attendeeStatuses.getAll(),
-      warnings: await loadAttendeePageWarnings(attendee.id),
+      warnings: await loadAttendeePageWarnings(attendee),
     });
   },
   destination: "attendee",

@@ -15,12 +15,14 @@ import {
   bookTestAttendee,
   createTestAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTierListing,
   planListing,
 } from "#test-utils/db-helpers/site-plans.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { postListingSale, refundBookedOrder } from "#test-utils/ledger.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 /** The words of the warning about a plan with no site. */
@@ -28,6 +30,33 @@ const PLAN_WARNING =
   "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page. Then click Re-send notification on the attendee's Actions tab.";
 
 const nothingMore = (): Promise<void> => Promise.resolve();
+
+/** The statements of one load of an admin page that match, and the text of
+ * the page. */
+const readsOfPage = async (
+  path: string,
+  matches: (statement: string) => boolean,
+): Promise<{ reads: number; text: string }> => {
+  const seen: string[] = [];
+  const restore = recordQueries(seen);
+  let text: string;
+  try {
+    text = await (await adminGet(path)).text();
+  } finally {
+    restore();
+  }
+  return { reads: seen.filter(matches).length, text };
+};
+
+/** The reads of encrypted attendee details on the page of a paid buyer of
+ * the listing, and the text of the page. */
+const detailReadsOfBuyerPage = async (listingId: number, paymentId: string) => {
+  const email = `${paymentId}@test.com`;
+  const buyer = await createPaidTestAttendee(listingId, "B", email, paymentId);
+  return readsOfPage(`/admin/attendees/${buyer.id}`, (statement) =>
+    statement.includes("pii_blob"),
+  );
+};
 
 /** A paid plan sale: its payment reference (empty for none), what happens
  * after the sale, and whether the attendee page warns. A sale with no
@@ -87,6 +116,23 @@ describeWithEnv(
         const after = await served.text();
         assertStringIncludes(after, "Site Plan");
         assert(!after.includes("no site is assigned yet"));
+      });
+
+      test("decrypts the attendee once to find a plan buyer's warning", async () => {
+        using _env = withEnv({ CAN_BUILD_SITES: "true" });
+        await createTierListing();
+        const plain = await createTestListing({
+          maxAttendees: 100,
+          name: "Plain",
+          unitPrice: 300,
+        });
+        const plan = await planListing("Site Plan");
+
+        const withoutPlan = await detailReadsOfBuyerPage(plain.id, "pi_a");
+        const withPlan = await detailReadsOfBuyerPage(plan.id, "pi_b");
+
+        expect(withPlan.reads).toBe(withoutPlan.reads);
+        assertStringIncludes(withPlan.text, PLAN_WARNING);
       });
 
       for (const [name, paymentId, afterSale, shown] of PAID_PLAN_CASES) {

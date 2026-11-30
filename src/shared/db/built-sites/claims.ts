@@ -29,6 +29,12 @@ type BuyerPlanRead<Result> = (
   listingIds: readonly number[],
 ) => Result;
 
+/** A read over a list of buyers on their plan listings. */
+export type BuyersPlanRead<Result> = (
+  attendeeIds: readonly number[],
+  listingIds: readonly number[],
+) => Promise<Result>;
+
 /** A statement scoped to one buyer's plan listings. */
 export type BuyerPlanStatement = BuyerPlanRead<SqlStatement>;
 
