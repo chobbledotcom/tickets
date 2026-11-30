@@ -10,6 +10,7 @@ import { findAnswerById } from "#db/questions/parsing.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
 import { parseEach } from "#shared/booking-inputs.ts";
+import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -41,11 +42,10 @@ const parseFreeText = (
     return errorResult(`${at}.freeText must be text`);
   }
   const text = raw.trim();
-  return text.length > MAX_TEXTAREA_LENGTH
-    ? errorResult(
-        `${at}.freeText must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
-      )
-    : okResult({ questionId, text });
+  return withinCaps(
+    [{ label: `${at}.freeText`, max: MAX_TEXTAREA_LENGTH, text }],
+    { questionId, text },
+  );
 };
 
 const parseChoice = (

@@ -3,13 +3,17 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttributeListingRow } from "#routes/admin/attribute-page-data.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
-import { warningDeletePage } from "#templates/admin/confirm-page.tsx";
+import {
+  recordDeletePage,
+  rowDeletePage,
+} from "#templates/admin/delete-page.tsx";
 import { BackButton, SubmitButton } from "#templates/components/actions.tsx";
 import {
   FormSections,
@@ -35,8 +39,9 @@ import {
 } from "./listing-panel-frame.tsx";
 import { WritableDangerLink, WritableOnly } from "./writable-only.tsx";
 
-export const attributeNameFlat = (name: string): string =>
-  name.replace(/\r?\n/g, " / ");
+/** An attribute's name on one line: the name its pages show. */
+const attributeName = (attribute: AttributeWithOptions): string =>
+  flatText(attribute.name);
 
 /** A listing an attribute belongs to. A listing nobody can book is dimmed. */
 const attributeListingLink = linkCell(
@@ -75,7 +80,7 @@ export const adminAttributesPage = (
         cell: linkCell(
           (attribute: AttributeWithOptions) =>
             adminPath("attribute", { id: attribute.id }),
-          (attribute) => attributeNameFlat(attribute.name),
+          attributeName,
         ),
         header: t("attributes.attribute_column"),
         key: "attribute",
@@ -133,7 +138,7 @@ export const adminAttributePage = (
 ): string =>
   errorAdminPage(
     t("attributes.detail_title", {
-      name: attributeNameFlat(attribute.name),
+      name: flatText(attribute.name),
     }),
     adminPattern("attributes"),
   )(
@@ -141,7 +146,7 @@ export const adminAttributePage = (
     error,
   )(
     <>
-      <h1>{attributeNameFlat(attribute.name)}</h1>
+      <h1>{flatText(attribute.name)}</h1>
 
       <WritableOnly>
         <SaveForm
@@ -208,7 +213,7 @@ export const adminAttributeOptionEditPage = (
     backHref: adminPath("attribute", { id: attribute.id }),
     backLabel: t("attributes.edit_option.back_to_attribute"),
     context: t("attributes.edit_option.attribute_context", {
-      name: attributeNameFlat(attribute.name),
+      name: flatText(attribute.name),
     }),
     formAction: optionPath("attributeOptionEdit", attribute.id, option.id),
     heading: t("attributes.edit_option.heading"),
@@ -244,68 +249,20 @@ export const adminAttributeOptionEditPage = (
           class="danger"
           href={optionPath("attributeOptionDelete", attribute.id, option.id)}
         >
-          {t("attributes.delete_option.link")}
+          {t("attributes.option.delete.link")}
         </a>
       </p>
     </>,
   );
 
-/** The warning-led delete page on the attributes nav. */
-const attributeDeletePage = warningDeletePage(adminPattern("attributes"));
+export const adminAttributeDeletePage = recordDeletePage("attributeDelete", {
+  name: attributeName,
+});
 
-export const adminAttributeDeletePage = (
-  attribute: AttributeWithOptions,
-  session: AdminSession,
-  error?: string | undefined,
-): string => {
-  const name = attributeNameFlat(attribute.name);
-  return attributeDeletePage(
-    {
-      action: adminPath("attributeDelete", { id: attribute.id }),
-      buttonText: t("attributes.delete.submit"),
-      heading: t("attributes.delete.heading"),
-      label: t("attributes.delete.confirm_label"),
-      name,
-      prompt: {
-        args: { name },
-        key: "attributes.delete.confirm_prompt",
-      },
-      warning: <p>{t("attributes.delete.warning")}</p>,
-    },
-    session,
-    error,
-  );
-};
-
-export const adminAttributeOptionDeletePage = (
-  attribute: AttributeWithOptions,
-  option: AttributeOption,
-  session: AdminSession,
-  error?: string | undefined,
-): string =>
-  attributeDeletePage(
-    {
-      action: optionPath("attributeOptionDelete", attribute.id, option.id),
-      buttonText: t("attributes.delete_option.submit"),
-      heading: t("attributes.delete_option.heading"),
-      label: t("attributes.delete_option.confirm_label"),
-      name: option.text,
-      prompt: {
-        args: { text: option.text },
-        key: "attributes.delete_option.confirm_prompt",
-      },
-      warning: (
-        <p>
-          {t("attributes.delete_option.warning", {
-            attribute: attributeNameFlat(attribute.name),
-            option: option.text,
-          })}
-        </p>
-      ),
-    },
-    session,
-    error,
-  );
+export const adminAttributeOptionDeletePage = rowDeletePage(
+  "attributeOptionDelete",
+  attributeName,
+);
 
 type ListingAttributesPanelProps = ListingPanelProps & {
   attributes: AttributeWithOptions[];

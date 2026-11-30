@@ -31,8 +31,8 @@ export const ownerPostsNews = (
 export const ownerTakesDownNews: TakesOneThingDown = takesDownFromList(
   recordPageUnder("/admin/site/news"),
   {
-    deleteLinkKey: "news.delete_title",
-    submitKey: "news.delete_submit",
+    deleteLinkKey: "news.delete.heading",
+    submitKey: "news.delete.submit",
   },
 );
 
