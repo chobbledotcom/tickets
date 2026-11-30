@@ -33,6 +33,21 @@ export type ApiRequestInit = Omit<RequestInit, "headers"> & {
   headers?: Record<string, string>;
 };
 
+/** Why an ok answer's body cannot be read: the text is not JSON, or the JSON
+ * document fails its schema. */
+export type BodyFault = "torn" | "schema";
+
+/** The words each body fault puts after "<label> returned". */
+const BODY_FAULT_TEXT: Record<BodyFault, string> = {
+  schema: "an invalid response",
+  torn: "invalid JSON",
+};
+
+/** The unreadable-body error that names the fault, for a client whose callers
+ * tell torn JSON apart from a document that fails its schema. */
+export const faultNamingError = (label: string, fault: BodyFault): string =>
+  `${label} returned ${BODY_FAULT_TEXT[fault]}`;
+
 /** The shared request steps, configured for one API. A client whose errors
  * are the shared message string can leave both error parsers off. A client
  * with its own error shape must supply both, so a half-configured factory
@@ -50,26 +65,40 @@ export type ApiClientConfig<E = string> = {
   parseError?: (response: FetchResult, label: string) => E;
   /** How a body that is not readable JSON, or fails its schema, becomes the
    * error branch. Defaults to the shared "returned an invalid response"
-   * message. */
-  unreadableError?: (label: string) => E;
+   * message for both faults. */
+  unreadableError?: (label: string, fault: BodyFault) => E;
   /** The fetch step. Defaults to `fetchText`. */
   fetchImpl?: ApiClientFetch;
 } & ([E] extends [string]
   ? Record<never, never>
   : {
       parseError: (response: FetchResult, label: string) => E;
-      unreadableError: (label: string) => E;
+      unreadableError: (label: string, fault: BodyFault) => E;
     });
 
-/** One status-checked call: a path, an init, and a label for failures. The
- * shared shape of `fetch` (whole answer) and `send` (no body read). */
-export type CheckedRequest<E, T> = (
+/** The value a 404 answers in place of an error. Use it where a missing
+ * record is a normal outcome, such as no matches or no such database. */
+export type NotFoundAnswer<N> = { notFound: N };
+
+/** The last arguments of every status-checked call: the label for failures,
+ * and the optional `notFound` answer. */
+type CheckTail<N> = [label: string, options?: NotFoundAnswer<N>];
+
+/** What a status-checked call answers: the value, the `notFound` answer, or
+ * the error. */
+type Checked<T, N, E> = Promise<Result<T | N, E>>;
+
+/** One status-checked call: a path, an init, a label for failures, and an
+ * optional `notFound` answer. The shared shape of `fetch` (whole answer) and
+ * `send` (no body read). With a `notFound` answer, a 404 is a success that
+ * carries that value. */
+export type CheckedRequest<E, T> = <N = never>(
   path: string,
   init: ApiRequestInit,
-  label: string,
-) => Promise<Result<T, E>>;
+  ...tail: CheckTail<N>
+) => Checked<T, N, E>;
 
-/** One configured client: the shared request, send, and raw steps. */
+/** One configured client: the shared request, send, read, and raw steps. */
 export type ApiClient<E = string> = {
   /** Fetch one URL with the client's base and headers, no status handling. */
   raw: (path: string, init?: ApiRequestInit) => Promise<FetchResult>;
@@ -78,13 +107,20 @@ export type ApiClient<E = string> = {
   fetch: CheckedRequest<E, FetchResult>;
   /** Ask once, check the status, and read no body. */
   send: CheckedRequest<E, void>;
+  /** Validate an answer's JSON body through a schema. A caller that must
+   * tell a refused call from an unreadable answer reads after `fetch`. */
+  read: <T>(
+    response: FetchResult,
+    schema: GenericSchema<unknown, T>,
+    label: string,
+  ) => Result<T, E>;
   /** Ask once, check the status, and validate the JSON body through a schema. */
-  request: <T>(
+  request: <T, N = never>(
     path: string,
     init: ApiRequestInit,
     schema: GenericSchema<unknown, T>,
-    label: string,
-  ) => Promise<Result<T, E>>;
+    ...tail: CheckTail<N>
+  ) => Checked<T, N, E>;
 };
 
 /** The default error parse: the shared status-and-message text. */
@@ -97,7 +133,7 @@ const defaultParseError = (
 /** The shared JSON read: one parsed body, or undefined when the text is torn.
  * JSON.parse never produces undefined for a real document, so undefined can
  * only mean torn text — a body of `null` still reads as null. */
-export const jsonBodyOrUndefined = (text: string): unknown | undefined => {
+const jsonBodyOrUndefined = (text: string): unknown | undefined => {
   try {
     return JSON.parse(text);
   } catch {
@@ -125,7 +161,7 @@ export const defineApiClient = <E = string>(
     config.parseError ??
     ((response, label) =>
       defaultParseError(response, label, config.errorKeys) as E);
-  const unreadableError: (label: string) => E =
+  const unreadableError: (label: string, fault: BodyFault) => E =
     config.unreadableError ?? ((label) => defaultUnreadableError(label) as E);
   const fetchImpl = config.fetchImpl ?? defaultFetch;
 
@@ -138,36 +174,42 @@ export const defineApiClient = <E = string>(
       },
     }));
 
-  /** One status-checked call: run the request, then either hand the answer to
-   * `onOk` or report the parsed error. */
-  const check = async <T>(
-    path: string,
-    init: ApiRequestInit,
-    label: string,
-    onOk: (response: FetchResult) => Result<T, E>,
-  ): Promise<Result<T, E>> => {
-    const response = await raw(path, init);
-    return response.ok
-      ? onOk(response)
-      : errorResult(parseError(response, label));
+  /** Build one status-checked call. An ok answer goes to `onOk`. A 404 gives
+   * the `notFound` value when the caller supplies one. Any other answer gives
+   * the parsed error. */
+  const checked =
+    <T>(onOk: (response: FetchResult) => Result<T, E>): CheckedRequest<E, T> =>
+    async (path, init, label, options) => {
+      const response = await raw(path, init);
+      if (response.ok) return onOk(response);
+      if (options !== undefined && response.status === 404) {
+        return okResult(options.notFound);
+      }
+      return errorResult(parseError(response, label));
+    };
+
+  const read: ApiClient<E>["read"] = (response, schema, label) => {
+    const parsed = jsonBodyOrUndefined(response.text);
+    if (parsed === undefined) {
+      return errorResult(unreadableError(label, "torn"));
+    }
+    const validated = safeParse(schema, parsed);
+    return validated.success
+      ? okResult(validated.output)
+      : errorResult(unreadableError(label, "schema"));
   };
 
   const client: ApiClient<E> = {
-    fetch: (path, init, label) => check(path, init, label, okResult),
+    fetch: checked(okResult),
     raw,
-    request: (path, init, schema, label) =>
-      check(path, init, label, (response) => {
-        const parsed = jsonBodyOrUndefined(response.text);
-        if (parsed === undefined) {
-          return errorResult(unreadableError(label));
-        }
-        const validated = safeParse(schema, parsed);
-        return validated.success
-          ? okResult(validated.output)
-          : errorResult(unreadableError(label));
-      }),
-    send: (path, init, label) =>
-      check(path, init, label, () => okResult(undefined)),
+    read,
+    request: (path, init, schema, ...tail) =>
+      checked((response) => read(response, schema, tail[0]))(
+        path,
+        init,
+        ...tail,
+      ),
+    send: checked(() => okResult(undefined)),
   };
   return client;
 };

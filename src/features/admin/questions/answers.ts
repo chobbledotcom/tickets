@@ -186,7 +186,13 @@ const answerFlashRoute = (
 /** Handle GET /admin/questions/:id/answers/:answerId/delete */
 const handleDeleteAnswerGet = answerFlashRoute(
   (question, answer, session, flash) =>
-    htmlResponse(adminAnswerDeletePage(question, answer, session, flash.error)),
+    htmlResponse(
+      adminAnswerDeletePage(
+        { parent: question, row: answer },
+        session,
+        flash.error,
+      ),
+    ),
 );
 
 /** Handle POST /admin/questions/:id/answers/:answerId/delete */

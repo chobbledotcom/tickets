@@ -112,7 +112,7 @@ describeWithEnv("the holiday rule", { db: true }, () => {
     );
   });
 
-  test("the API refuses a name that the form cannot save", async () => {
+  test("the API refuses a name that the form cannot save, in the form's words", async () => {
     await assertJson(
       apiRequest("/api/admin/holidays", {
         body: {
@@ -124,7 +124,7 @@ describeWithEnv("the holiday rule", { db: true }, () => {
       }),
       400,
       (body: { error: string }) => {
-        expect(body.error).toBe("Name must be 250 characters or fewer");
+        expect(body.error).toBe("Holiday name must be 250 characters or fewer");
       },
     );
   });

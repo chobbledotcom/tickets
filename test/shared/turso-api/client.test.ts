@@ -1,4 +1,4 @@
-import { assertRejects, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import type { Result } from "#shared/result.ts";
@@ -80,7 +80,13 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
         const interrupted = createTursoApi("tok", controller.signal);
         expect((await interrupted.deleteDatabase("o", "db")).ok).toBe(true);
         // Cleanup deletes ignore the signal, so none was handed to the fetch.
-        expect(seen.init?.signal).toBeUndefined();
+        expect(seen.init).toEqual({
+          headers: {
+            Authorization: "Bearer tok",
+            "Content-Type": "application/json",
+          },
+          method: "DELETE",
+        });
 
         await interrupted.listOrganizations();
         expect(seen.init?.signal).toBe(controller.signal);
@@ -205,16 +211,14 @@ describeWithEnv("turso api client", { env: TEST_TURSO_ENV }, () => {
     await withMocks(
       () => stubFetch(() => new Response("not json")),
       async () => {
-        await assertRejects(
-          () => client().listGroups("myorg"),
-          Error,
-          "List Turso groups returned invalid JSON",
-        );
-        await assertRejects(
-          () => client().listOrganizations(),
-          Error,
-          "List Turso organizations returned invalid JSON",
-        );
+        expect(await client().listGroups("myorg")).toEqual({
+          error: "List Turso groups returned invalid JSON",
+          ok: false,
+        });
+        expect(await client().listOrganizations()).toEqual({
+          error: "List Turso organizations returned invalid JSON",
+          ok: false,
+        });
       },
     );
   });
