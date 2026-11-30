@@ -7,7 +7,7 @@ import {
   adminImageDeletePage,
   adminImageEditPage,
   adminImageNewPage,
-  adminImagesPage,
+  getImagePages,
   type ImageEditContent,
   ItemImagesPanel,
   imageEditBody,
@@ -64,7 +64,7 @@ const expectThumbnailRule = (html: string, count: number): void =>
 
 /** The image library page for `images`, rendered with file storage on. */
 const libraryPage = (images: Image[]): string =>
-  withStorageEnabled(() => adminImagesPage(images, OWNER_SESSION));
+  withStorageEnabled(() => getImagePages().listPage(images, OWNER_SESSION));
 
 /** The full edit page for one image's content, rendered with storage on. */
 const editPage = (content: ImageEditContent): string =>
@@ -145,7 +145,10 @@ describe("admin image templates", () => {
 
   test("hides the image library table and actions when storage is disabled", () => {
     withStorageDisabled(() => {
-      const html = adminImagesPage([image(8, "Poster")], OWNER_SESSION);
+      const html = getImagePages().listPage(
+        [image(8, "Poster")],
+        OWNER_SESSION,
+      );
       assertStringIncludes(
         html,
         '<p class="notice">File storage is not configured.</p>',
