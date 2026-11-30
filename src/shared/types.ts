@@ -13,6 +13,7 @@ import type {
 } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";
 
@@ -68,21 +69,15 @@ export const isContactField = guardFor(ContactFieldSchema);
  *  for name only. `parseListingFields` enforces it at runtime. */
 export type ListingFields = string;
 
-/** Attendee contact details — the core PII fields collected at registration */
-export type ContactInfo = {
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  special_instructions: string;
-};
+/** Attendee contact details: the name, then each field a listing can ask for.
+ *  `CONTACT_INFO_FIELDS` in `#shared/contact-info.ts` describes each one. */
+export type ContactInfo = Record<"name" | ContactField, string>;
 
 /** Required name+email with optional phone/address/special_instructions from ContactInfo */
 export type ContactFields = Pick<ContactInfo, "name" | "email"> &
-  Partial<Pick<ContactInfo, "phone" | "address" | "special_instructions">>;
+  Partial<Omit<ContactInfo, "name" | "email">>;
 
-/** UI theme */
-export type Theme = "light" | "dark";
+export type Theme = SettingChoice<"theme">;
 
 /** Schema for supported payment provider identifiers */
 export const PaymentProviderSchema = v.picklist(["stripe", "square", "sumup"]);
@@ -316,20 +311,6 @@ export interface Attendee extends ContactInfo {
   /** Registration webhooks still owed. Same values as `email_pending`. */
   webhooks_pending: number;
 }
-
-/** Short keys used in the PII blob JSON to minimize encrypted payload size */
-export type PiiBlob = {
-  v: number; // schema version (1 = current)
-  n: string; // name
-  e: string; // email
-  p: string; // phone
-  a: string; // address
-  s: string; // special_instructions
-  pi: string; // payment_id
-  t: string; // ticket_token
-  la?: string | undefined; // latitude (absent = not pinned; set by admins, never at booking)
-  lo?: string | undefined; // longitude (absent = not pinned; set by admins, never at booking)
-};
 
 export type Session = Omit<
   DecodedRowOf<"sessions">,

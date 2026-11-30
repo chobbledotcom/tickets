@@ -1,11 +1,12 @@
 /**
- * The two ways a validated, priced order completes: through the payment
+ * The two ways a validated, priced web order completes: through the payment
  * provider (paid) or straight to a stored reservation (free / zero-total /
- * payments-disabled). Both take the same parsed order facts; the caller
- * decides which path the priced total demands.
+ * payments-disabled). `placeOrder` decides which step the priced total
+ * demands, and {@link ticketPlacementResponse} answers each outcome.
  */
 
 import type { OrderSpan } from "#booking/order-span.ts";
+import type { OutcomeTable, PlacedOrder } from "#booking/place-order.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { requirePublicDefaultStatus } from "#db/attendee-statuses.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
@@ -16,17 +17,21 @@ import {
   listingAnswerMaps,
   ticketFormErrorResponse,
 } from "#routes/public/ticket-form.ts";
+import { ticketPageUrl } from "#routes/public/ticket-page-url.ts";
 import {
-  checkAvailability,
-  handlePaymentFlow,
+  type CheckoutStart,
+  checkoutStartResponses,
+  startProviderCheckout,
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { redirectResponse } from "#routes/response.ts";
-import type {
-  ModifierApplication,
-  PricedOrder,
-  TicketPaymentBreakdown,
+import { errorRedirect, redirectResponse } from "#routes/response.ts";
+import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
+import {
+  type PricedOrder,
+  priceCheckout,
+  ticketPaymentBreakdown,
 } from "#shared/checkout-pricing.ts";
+import { isPaymentsEnabled } from "#shared/config.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 
@@ -36,34 +41,37 @@ export type PathParams = OrderSpan & {
   info: AnswerInfo;
 };
 
-export type PaymentPathParams = Pick<
-  PathParams,
-  "ctx" | "date" | "dayCount" | "quantities" | "info"
-> & { intent: CheckoutIntent };
+export type PaymentPathParams = Pick<PathParams, "ctx" | "info"> & {
+  intent: CheckoutIntent;
+};
+
+/** A stored web reservation, or the reason the write refused it. */
+type TicketReservation =
+  | { kind: "reserved"; token: string }
+  | { kind: "not_reserved"; error: string };
+
+/** How a web order ended. */
+export type TicketPlacement = PlacedOrder<CheckoutStart, TicketReservation>;
 
 /** Shown when a cart's tickets sell out between page load and submission. */
 export const TICKETS_UNAVAILABLE_MESSAGE =
   "Sorry, some tickets are no longer available";
 
-/** Handle the paid registration path */
-export const handlePaidPath = async (
+/** Start the paid checkout. `placeOrder` runs this only after the
+ * availability check passed. */
+export const startTicketCheckout = async (
   request: Request,
   params: PaymentPathParams,
-): Promise<Response> => {
-  const { ctx, quantities, date, dayCount, info, intent } = params;
-  const available = await checkAvailability(
-    ctx.listings,
-    quantities,
-    date,
-    dayCount,
-  );
-  if (!available) {
-    return ticketFormErrorResponse(ctx)(TICKETS_UNAVAILABLE_MESSAGE);
-  }
+): Promise<CheckoutStart> => {
+  const { info, intent } = params;
   if (info.textAnswers.length > 0) {
     intent.textAnswers = { booking: info.textAnswers };
   }
-  return handlePaymentFlow(request, intent, ctx);
+  return startProviderCheckout(
+    `ticket items=${intent.items.length}`,
+    request,
+    intent,
+  );
 };
 
 /**
@@ -82,7 +90,7 @@ export const publicReservationAmount = async (): Promise<
 };
 
 /**
- * Complete a reservation without a payment provider. A sold-out race rolls the
+ * Store a reservation without a payment provider. A sold-out race rolls the
  * whole order back.
  *
  * Reached for every zero-total cart, and for every cart when payments are
@@ -90,18 +98,15 @@ export const publicReservationAmount = async (): Promise<
  * consumed, so a stock-limited answer tier stays capped across free bookings,
  * not only paid ones.
  */
-export const handleFreePath = async (
+export const reserveTicketOrder = async (
   params: PathParams & {
     items: CheckoutItem[];
-    modifierUsages: ModifierApplication[];
-    paymentBreakdown?: TicketPaymentBreakdown;
-    /** Pre-fold single-parent thank-you URL, kept across the fold so a parent +
-     * its folded children still redirects to the parent's configured URL. */
-    thankYouUrl?: string | null;
-    ledgerOrder: PricedOrder | null;
+    /** The final priced order and the intent it was priced from. */
+    intent: CheckoutIntent;
+    pricedOrder: PricedOrder;
     allocations?: ChildAllocation[];
   },
-): Promise<Response> => {
+): Promise<TicketReservation> => {
   const {
     ctx,
     items,
@@ -109,12 +114,22 @@ export const handleFreePath = async (
     dayCount,
     contact,
     info,
-    modifierUsages,
-    paymentBreakdown,
-    thankYouUrl,
-    ledgerOrder,
+    intent,
+    pricedOrder,
     allocations,
   } = params;
+  const paymentsEnabled = isPaymentsEnabled();
+  // With no payment provider configured we still accept bookings for paid
+  // items. The order is recorded exactly like a zero-deposit reservation.
+  // Nothing is collected up front. The full value of the booking becomes the
+  // amount owed. reservationAmount "0" charges every line zero. The remaining
+  // balance then captures the full order value. The public-default status
+  // configures a reservation amount, but no deposit can be taken without a
+  // provider, so the configured value does not apply here.
+  const breakdownIntent: CheckoutIntent = paymentsEnabled
+    ? intent
+    : { ...intent, reservationAmount: "0" };
+  const paymentBreakdown = ticketPaymentBreakdown(breakdownIntent);
   const result = await createFreeReservation({
     allocations,
     contact,
@@ -124,21 +139,35 @@ export const handleFreePath = async (
     // (overlapping packages, or a package plus standalone) keeps one row per
     // path, each carrying its own package id and charged amount.
     items,
-    // The caller decides whether this booking dual-writes the ledger: an enabled,
-    // zero-total checkout posts the same gross-sale / discount / owed legs a paid
-    // one would; a provider-less booking passes null and records nothing here
-    // (stock is consumed in the create transaction either way).
-    ledgerOrder,
+    // Always dual-write the ledger. The outstanding balance is projected from
+    // it, so an owed booking must record its legs at creation. A paid or
+    // enabled zero-total checkout posts the priced order. That case is a fully
+    // discounted or zero-deposit reservation. A provider-less booking is
+    // recast as an OWED order. Nothing was collected and no fee is booked, so
+    // `owedOrderForLedger` drops every extra and zeroes the total. The posts
+    // carry the gross `sale`/owed legs. A surcharge add-on posts its own
+    // `modifier` leg. No `fee` or `payment` leg appears. The breakdown intent
+    // stays fee-bearing and still drives the remaining balance.
+    ledgerOrder: paymentsEnabled
+      ? pricedOrder
+      : owedOrderForLedger(priceCheckout(breakdownIntent)),
     // The answers commit in the same atomic boundary as the booking, so a
     // failing answers write rolls the reservation back instead of leaving a
     // booked order with no answers.
     listingAnswers: listingAnswerMaps(info, ctx.questionListingMap),
     listings: ctx.listings,
-    modifierUsages,
-    paidByItem: paymentBreakdown?.paidByItem,
-    remainingBalance: paymentBreakdown?.remainingBalance,
+    // Record modifier usage (and consume stock) on every completion. This
+    // includes bookings taken with no payment provider, so a stock-limited
+    // answer tier is capped across all bookings. The cap is not limited to the
+    // paid bookings that the webhook consumes. The applied amounts are the real
+    // per-modifier impact. A provider-less booking owes the full order value,
+    // modifiers included, so its modifiers count like a zero-deposit
+    // reservation's.
+    modifierUsages: pricedOrder.modifierApplications,
+    paidByItem: paymentBreakdown.paidByItem,
+    remainingBalance: paymentBreakdown.remainingBalance,
   });
-  if (!result.success) return ticketFormErrorResponse(ctx)(result.error);
+  if (!result.success) return { error: result.error, kind: "not_reserved" };
 
   // Notify only after stock is committed; a rolled-back order should not
   // trigger a registration notification. The registration activity lines
@@ -159,11 +188,44 @@ export const handleFreePath = async (
     siteTokenIndex,
     source: "public",
   });
-
-  // The caller resolves the redirect from the pre-fold listing set (a single
-  // listing's — or a single parent + its folded children's — thank-you URL), so
-  // folding a child never drops it.
-  if (thankYouUrl) return redirectResponse(thankYouUrl);
-  const token = encodeURIComponent(result.token);
-  return redirectResponse(`/ticket/reserved?tokens=${token}`);
+  return { kind: "reserved", token: result.token };
 };
+
+/** The pages a web order outcome can send the buyer back to. */
+type PlacementPages = {
+  /** The page the buyer submitted. */
+  page: TicketCtx;
+  /** The page listings plus the folded children. */
+  folded: TicketCtx;
+  /** Pre-fold single-parent thank-you URL, kept across the fold so a parent +
+   * its folded children still redirects to the parent's configured URL. */
+  thankYouUrl: string | null;
+};
+
+/** The page response for each web order outcome. */
+const ticketPlacementResponses = ({
+  folded,
+  page,
+  thankYouUrl,
+}: PlacementPages): OutcomeTable<
+  TicketPlacement,
+  Response | Promise<Response>
+> => ({
+  ...checkoutStartResponses((message) =>
+    errorRedirect(ticketPageUrl(folded), message),
+  ),
+  not_reserved: ({ error }) => ticketFormErrorResponse(folded)(error),
+  refused: ({ error }) => ticketFormErrorResponse(page)(error),
+  reserved: ({ token }) =>
+    redirectResponse(
+      thankYouUrl || `/ticket/reserved?tokens=${encodeURIComponent(token)}`,
+    ),
+  sold_out: () => ticketFormErrorResponse(folded)(TICKETS_UNAVAILABLE_MESSAGE),
+});
+
+/** Answer a web order outcome. */
+export const ticketPlacementResponse = (
+  pages: PlacementPages,
+  placement: TicketPlacement,
+): Response | Promise<Response> =>
+  ticketPlacementResponses(pages)[placement.kind](placement as never);
