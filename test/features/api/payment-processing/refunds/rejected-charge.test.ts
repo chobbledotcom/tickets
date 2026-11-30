@@ -120,8 +120,9 @@ describeWithEnv("rejected session refunds", { db: true }, () => {
     reference: string,
   ): Promise<{ status: number; page: string; logged: string[] }> => {
     const logged: string[] = [];
+    const rejection = ourRejection(reference);
     const response = await answerRejectedSession(
-      ourRejection(reference),
+      { receipt: await settleRejectedCharge(rejection), rejection },
       (detail: string) => logged.push(detail),
     );
     return { logged, page: await response.text(), status: response.status };

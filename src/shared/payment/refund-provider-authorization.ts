@@ -1,7 +1,13 @@
 /** The unforgeable permit carried by every provider refund call. */
 
-import type { RefundRequest } from "#payment/refund-attempt.ts";
+import type { ProviderReader } from "#payment/provider-read.ts";
+import {
+  type RefundAttemptResult,
+  type RefundRequest,
+  refundWithOneReread,
+} from "#payment/refund-attempt.ts";
 import { requireRefundGeneration } from "#payment/refund-generation.ts";
+import type { ChargeMoney } from "#payment/resources.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import type { PaymentProviderType } from "#types";
 
@@ -121,3 +127,17 @@ export function requireProviderRefundAuthorization<
     throw new Error(`Refund authorization does not permit ${provider}`);
   }
 }
+
+/** A keyed provider's refund call: refuse a permit for another provider, send
+ * the refund, and read the charge once more after an inconclusive answer. */
+export const keyedRefund = <Provider extends KeyedProvider>(
+  provider: Provider,
+  send: (
+    request: AuthorizedRefundRequest<Provider>,
+  ) => Promise<RefundAttemptResult>,
+  readCharge: ProviderReader<ChargeMoney>,
+): ((request: AuthorizedRefundRequest) => Promise<RefundAttemptResult>) =>
+  refundWithOneReread((request: AuthorizedRefundRequest) => {
+    requireProviderRefundAuthorization(request, provider);
+    return send(request);
+  }, readCharge);

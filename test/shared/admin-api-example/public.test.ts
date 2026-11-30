@@ -169,19 +169,23 @@ describe("documented public endpoints", () => {
   });
 
   test("document a children entry with the keys the server reads", () => {
-    const children = documented(
-      PUBLIC_API_ENDPOINTS,
-      "POST",
-      "/api/packages/:slug/book",
-    ).fields!.find((row) => row.key === "children");
-
-    expect(children?.value).toEqual({
+    /** The documented entry keys of one booking path's `children`. */
+    const childKeysOf = (path: string) =>
+      documented(PUBLIC_API_ENDPOINTS, "POST", path).fields!.find(
+        (row) => row.key === "children",
+      )?.value;
+    const listOfEntries = (names: string[]) => ({
       form: "list_of",
-      of: {
-        form: "object",
-        names: ["customPrice", "parent", "quantity", "slug"],
-      },
+      of: { form: "object", names },
     });
+
+    // Only a package entry names the member it chooses an add-on for.
+    expect(childKeysOf("/api/packages/:slug/book")).toEqual(
+      listOfEntries(["customPrice", "parent", "quantity", "slug"]),
+    );
+    expect(childKeysOf("/api/listings/:slug/book")).toEqual(
+      listOfEntries(["customPrice", "quantity", "slug"]),
+    );
   });
 
   test("every key of a booking example is a documented field", () => {
