@@ -35,10 +35,8 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import {
-  ADMIN_API_RESOURCES,
-  type AdminApiSitePage,
-} from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type { AdminApiSitePage } from "#shared/admin-api-site-pages.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type { CrudApiHandlers } from "#shared/rest/crud-api-types.ts";

@@ -5,12 +5,14 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
   adminApiServes,
-  CreateSitePageBodySchema,
   HolidayRowSchema,
   QuestionRowSchema,
+} from "#shared/admin-api-resources.ts";
+import {
+  CreateSitePageBodySchema,
   SitePageRowSchema,
   UpdateSitePageBodySchema,
-} from "#shared/admin-api-resources.ts";
+} from "#shared/admin-api-site-pages.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 
 const RESOURCES: Record<string, AdminApiResource> = ADMIN_API_RESOURCES;
