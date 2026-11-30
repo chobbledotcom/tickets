@@ -14,8 +14,8 @@ import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {
   JsonDayPricesSchema,
   RequiredTextSchema,
-  transferSchema,
-} from "#shared/rest/field-values.ts";
+} from "#shared/rest/field-kinds.ts";
+import { transferSchema } from "#shared/rest/field-values.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 
 /** Bump when the format changes incompatibly. A blob at another version is

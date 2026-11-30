@@ -39,6 +39,9 @@ const dateMessage = (field: string) =>
 const picklistMessage = (field: string, refusedMessage: string) =>
   issueMessage(`${field} is required`, refusedMessage);
 
+/** One view for both a create and an update. */
+export const sameViews = <View>(view: View) => ({ create: view, update: view });
+
 /** Text without the white space around it. */
 export const trimText = (text: string): string => text.trim();
 

@@ -5,19 +5,11 @@
  */
 
 import type * as v from "valibot";
-import { QUESTION_DISPLAY_TYPES } from "#db/question-types.ts";
 import { columnName } from "#shared/column-names.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
-import type {
-  FieldKind,
-  FieldSpec,
-  FieldSpecs,
-} from "#shared/rest/field-specs.ts";
+import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
 import { type SchemaShape, schemaShape } from "#shared/rest/schema-shape.ts";
-import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
-import { MAX_RATING } from "#shared/validation/rating.ts";
-import { ListingTypeSchema, MAX_DURATION_DAYS } from "#types";
 import { TEXT } from "./value-forms.ts";
 
 /** The form of one field's value. The docs page has one text for each form. */
@@ -55,47 +47,6 @@ export type FieldDocs = {
   update: readonly FieldDocRow[];
 };
 
-const TIME: ValueForm = { form: "time" };
-
-/** The value form of each field kind. */
-const KIND_FORMS: Record<FieldKind, (field: FieldSpec) => ValueForm> = {
-  contactFields: () => ({ form: "contact_fields" }),
-  count: (field) => ({ form: "whole_number", min: field.min ?? 0 }),
-  date: () => ({ form: "date" }),
-  datetime: () => ({ form: "or_empty", of: TIME }),
-  dayPrices: () => ({ form: "day_prices" }),
-  durationDays: () => ({
-    form: "whole_number_range",
-    max: MAX_DURATION_DAYS,
-    min: 1,
-  }),
-  listingType: () => ({ form: "one_of", names: ListingTypeSchema.options }),
-  name: () => TEXT,
-  optionalDatetime: () => ({ form: "or_null", of: TIME }),
-  optionalUrl: () => ({ form: "or_null", of: TEXT }),
-  price: () => ({ form: "price" }),
-  privateText: () => TEXT,
-  questionDisplayType: () => ({
-    form: "one_of",
-    names: QUESTION_DISPLAY_TYPES,
-  }),
-  rating: () => ({
-    form: "or_null",
-    of: { form: "whole_number_range", max: MAX_RATING, min: 1 },
-  }),
-  recurringInterval: () => ({
-    form: "or_empty",
-    of: { form: "one_of", names: RecurringIntervalSchema.options },
-  }),
-  sealedText: () => TEXT,
-  switch: () => ({ form: "switch" }),
-  text: () => TEXT,
-  weekdays: () => ({
-    form: "list_of",
-    of: { form: "one_of", names: VALID_DAY_NAMES },
-  }),
-};
-
 /** JSON text of a value, or null when there is no value to show. */
 const jsonOrNull = (value: unknown): string | null =>
   value === undefined || value === "" ? null : JSON.stringify(value);
@@ -110,7 +61,7 @@ const createRow = (field: FieldSpec): FieldDocRow => {
       : null,
     key: columnName(field.key),
     required: !read.ok,
-    value: KIND_FORMS[field.kind](field),
+    value: FIELD_KINDS[field.kind].docs(field),
   };
 };
 

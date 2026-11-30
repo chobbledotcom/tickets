@@ -10,8 +10,6 @@ export const StableIdSchema = v.pipe(
   v.regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/, "Invalid stable id"),
 );
 
-export const NonEmptyTextSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
-
 /** A parser for one document schema: it validates any value against it. */
 export const parserFor =
   <Schema extends v.GenericSchema>(schema: Schema) =>

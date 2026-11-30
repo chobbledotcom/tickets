@@ -9,13 +9,14 @@
  */
 
 import * as v from "valibot";
+import { RequiredTextSchema } from "#shared/rest/field-kinds.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { NonEmptyTextSchema, StableIdSchema } from "./schema-parts.ts";
+import { StableIdSchema } from "./schema-parts.ts";
 
 const WHOLE_ADDRESS_PATTERN = /^\/(?!.*\{).*$/;
 
 const WholeAddressSchema = v.pipe(
-  NonEmptyTextSchema,
+  RequiredTextSchema,
   v.regex(WHOLE_ADDRESS_PATTERN, "Guide path must be a whole address"),
 );
 const WholeNumberSchema = integerAtLeast(0);
@@ -72,25 +73,25 @@ export interface GuideStoryboard {
 /* jscpd:ignore-start -- the action table is static data, one shape per action */
 const ActionSchema: v.GenericSchema<GuideAction> = v.variant("kind", [
   v.strictObject({ kind: v.literal("open"), path: WholeAddressSchema }),
-  v.strictObject({ kind: v.literal("click"), selector: NonEmptyTextSchema }),
-  v.strictObject({ kind: v.literal("openLink"), selector: NonEmptyTextSchema }),
+  v.strictObject({ kind: v.literal("click"), selector: RequiredTextSchema }),
+  v.strictObject({ kind: v.literal("openLink"), selector: RequiredTextSchema }),
   v.strictObject({
     kind: v.literal("type"),
     perCharacterMs: v.optional(integerAtLeast(1)),
-    selector: NonEmptyTextSchema,
-    text: NonEmptyTextSchema,
+    selector: RequiredTextSchema,
+    text: RequiredTextSchema,
   }),
   v.strictObject({
     kind: v.literal("fill"),
-    selector: NonEmptyTextSchema,
-    value: NonEmptyTextSchema,
+    selector: RequiredTextSchema,
+    value: RequiredTextSchema,
   }),
   v.strictObject({
     kind: v.literal("select"),
-    selector: NonEmptyTextSchema,
-    value: NonEmptyTextSchema,
+    selector: RequiredTextSchema,
+    value: RequiredTextSchema,
   }),
-  v.strictObject({ kind: v.literal("check"), selector: NonEmptyTextSchema }),
+  v.strictObject({ kind: v.literal("check"), selector: RequiredTextSchema }),
   v.strictObject({
     deltaY: v.pipe(
       v.number(),
@@ -105,7 +106,7 @@ const ActionSchema: v.GenericSchema<GuideAction> = v.variant("kind", [
   v.strictObject({
     kind: v.literal("focus"),
     scale: v.optional(v.pipe(v.number(), v.minValue(0.1), v.maxValue(5))),
-    selector: NonEmptyTextSchema,
+    selector: RequiredTextSchema,
     transitionMs: v.optional(WholeNumberSchema),
   }),
   v.strictObject({
@@ -113,10 +114,10 @@ const ActionSchema: v.GenericSchema<GuideAction> = v.variant("kind", [
     transitionMs: v.optional(WholeNumberSchema),
   }),
   v.strictObject({
-    altText: v.optional(NonEmptyTextSchema),
+    altText: v.optional(RequiredTextSchema),
     kind: v.literal("upload"),
-    name: NonEmptyTextSchema,
-    selector: NonEmptyTextSchema,
+    name: RequiredTextSchema,
+    selector: RequiredTextSchema,
   }),
   v.strictObject({ kind: v.literal("wait"), ms: WholeNumberSchema }),
   v.strictObject({
@@ -133,7 +134,7 @@ const StoryboardSchema = v.strictObject({
   fps: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(60)),
   setup: v.array(ActionSchema),
   slug: StableIdSchema,
-  title: NonEmptyTextSchema,
+  title: RequiredTextSchema,
 });
 /* jscpd:ignore-end */
 

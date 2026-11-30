@@ -8,40 +8,12 @@
 import { t } from "#i18n";
 import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import type {
-  FieldKind,
-  FieldSpec,
-  FieldSpecs,
-} from "#shared/rest/field-specs.ts";
-
-/** The cap each kind gives a field. Null means the kind has no cap. */
-/* jscpd:ignore-start -- static data, not code */
-const KIND_CAPS: Record<FieldKind, number | null> = {
-  contactFields: null,
-  count: null,
-  date: null,
-  datetime: null,
-  dayPrices: null,
-  durationDays: null,
-  listingType: null,
-  name: MAX_INPUT_LENGTH,
-  optionalDatetime: null,
-  optionalUrl: MAX_INPUT_LENGTH,
-  price: null,
-  privateText: null,
-  questionDisplayType: null,
-  rating: null,
-  recurringInterval: null,
-  sealedText: MAX_INPUT_LENGTH,
-  switch: null,
-  text: null,
-  weekdays: null,
-};
-/* jscpd:ignore-end */
+import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
+import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /** The length cap of one field. Null means the field has no cap. */
 export const fieldCapOrNull = (field: FieldSpec): number | null =>
-  field.max ?? KIND_CAPS[field.kind];
+  field.max ?? (FIELD_KINDS[field.kind].capped ? MAX_INPUT_LENGTH : null);
 
 /** The name of a named record that declares no field list. */
 export const NAME_FIELD = {
