@@ -65,8 +65,7 @@ const refundFacingSource = (
       path.startsWith("features/admin/attendee") ||
       path.startsWith("features/admin/refunds/") ||
       path === "features/admin/privacy.ts" ||
-      (path.startsWith("features/api/payment-processing/") &&
-        path !== "features/api/payment-processing/classify.ts") ||
+      path.startsWith("features/api/payment-processing/") ||
       path === "features/api/payment-success.ts" ||
       path.startsWith("ui/templates/admin/"),
   );
