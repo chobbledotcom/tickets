@@ -9,14 +9,11 @@
  * and retry windows.
  */
 
-import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
+import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import {
-  generateDataKey,
-  unwrapKeyWithToken,
-  wrapKeyWithToken,
-} from "#crypto/keys.ts";
+import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
+import { sealUnderToken } from "#crypto/token-seal.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
@@ -38,17 +35,16 @@ export const sealCheckoutBundle = async (
   record: Record<string, string>,
 ): Promise<string> => {
   const token = generateSecureToken();
-  const dataKey = await generateDataKey();
-  const [tokenIndex, wrappedKey, sealed] = await Promise.all([
-    hmacHash(token),
-    wrapKeyWithToken(dataKey, token),
-    encryptWithKey(stringRecordJson.write(record, "checkout bundle"), dataKey),
-  ]);
+  const { index, sealed, wrappedKey } = await sealUnderToken(
+    token,
+    record,
+    "checkout bundle",
+  );
   await execute(
     insertInto(tables.checkout_bundles, {
       createdAt: nowIso(),
       sealed,
-      tokenIndex,
+      tokenIndex: index,
       wrappedKey,
     }),
   );

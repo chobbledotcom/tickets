@@ -56,6 +56,15 @@ const canonicalPricePayload = (
 export const signPrice = (metadata: SignedMetadata, total: number): string =>
   hmacHashSync(`price-sig:${canonicalPricePayload(metadata, total)}`);
 
+/** Attach the agreed total and its proof to the metadata that it covers. */
+export const withPriceProof = (
+  metadata: Record<string, string>,
+  total: number,
+): Record<string, string> => ({
+  ...metadata,
+  price_proof: `${total}.${signPrice(metadata, total)}`,
+});
+
 /** Split the `total.sig` price proof into a non-negative integer total and a
  * non-empty signature, or null when the field is absent or malformed. */
 export const parsePriceProof = (

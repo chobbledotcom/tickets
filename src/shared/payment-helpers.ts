@@ -26,7 +26,7 @@ import {
   PAYMENT_PROVIDERS,
   type PaymentProviderMeta,
 } from "#shared/payment-providers.ts";
-import { signPrice } from "#shared/payment-signature.ts";
+import { withPriceProof } from "#shared/payment-signature.ts";
 import type {
   CheckoutIntent,
   CheckoutSessionResult,
@@ -227,18 +227,6 @@ const orderRecord = async (
     ...(siteTokenIndex !== undefined ? { siteTokenIndex } : {}),
   });
 };
-
-/** Sign the agreed total, bound to every field the metadata carries, so the
- * webhook can trust it as an oracle rather than re-deriving and hoping they
- * agree. `total` is the price the caller already agreed, so the proof and the
- * charged amount cannot disagree if pricing changes mid-checkout. */
-const withPriceProof = (
-  metadata: Record<string, string>,
-  total: number,
-): Record<string, string> => ({
-  ...metadata,
-  price_proof: `${total}.${signPrice(metadata, total)}`,
-});
 
 /**
  * What a card provider stores for a checkout: a token that opens the sealed
