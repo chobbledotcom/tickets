@@ -28,7 +28,7 @@ import { settings } from "#db/settings.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testAttendee } from "#test-utils/factories.ts";
-import type { Attendee, PiiBlob } from "#types";
+import type { Attendee } from "#types";
 
 describe("servicing §0 — buildPiiBlob with name only produces an all-empty-but-name blob", () => {
   const input = {
@@ -45,7 +45,7 @@ describe("servicing §0 — buildPiiBlob with name only produces an all-empty-bu
 
   test("the blob JSON has the name in `n` and empty strings for `e/p/a/s`", () => {
     const json = buildPiiBlob(input);
-    const parsed = parsePiiBlob(json) as PiiBlob;
+    const parsed = parsePiiBlob(json);
     expect(parsed.n).toBe("Boiler Service");
     expect(parsed.e).toBe("");
     expect(parsed.p).toBe("");
