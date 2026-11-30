@@ -7,8 +7,7 @@ import {
   type BunnyApiError,
   type BunnyApiResult,
   bunnyGetJson,
-  bunnyRequest,
-  okOrError,
+  bunnySend,
   reported,
 } from "#shared/bunny-api.ts";
 import { getBunnyScriptId } from "#shared/config.ts";
@@ -88,31 +87,28 @@ export const getCdnHostnameImpl =
     }));
 
 /** POST to a Bunny CDN pull zone endpoint with JSON body. */
-const pullZonePost = async (
+const pullZonePost = (
   pullZoneId: number,
   action: string | undefined,
   body: Record<string, unknown>,
   label: string,
 ): Promise<BunnyApiResult> => {
   const suffix = action ? `/${action}` : "";
-  const path = `/pullzone/${pullZoneId}${suffix}`;
-
-  const response = await bunnyRequest(path, "POST", JSON.stringify(body));
-  return okOrError(response, label);
+  return bunnySend(
+    `/pullzone/${pullZoneId}${suffix}`,
+    "POST",
+    label,
+    JSON.stringify(body),
+  );
 };
 
 /** Request a free ACME certificate for a hostname on a pull zone. */
-const loadFreeCertificate = async (
-  hostname: string,
-): Promise<BunnyApiResult> => {
-  const path = `/pullzone/loadFreeCertificate?hostname=${encodeURIComponent(
-    hostname,
-  )}`;
-
-  const response = await bunnyRequest(path, "GET");
-
-  return okOrError(response, "Load free certificate");
-};
+const loadFreeCertificate = (hostname: string): Promise<BunnyApiResult> =>
+  bunnySend(
+    `/pullzone/loadFreeCertificate?hostname=${encodeURIComponent(hostname)}`,
+    "GET",
+    "Load free certificate",
+  );
 
 /** The reads validateCustomDomain needs from the API seam. */
 export type PullZoneLookup = {

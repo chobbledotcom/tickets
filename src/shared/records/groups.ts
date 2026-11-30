@@ -139,7 +139,7 @@ export const groupRecord = defineNamedRowRecord<
     ),
   api: ADMIN_API_RESOURCES.groups,
   deleteRefusal: soldHiddenPackageError,
-  fieldDefaults: GROUP_FIELDS,
+  fields: GROUP_FIELDS,
   getAll: () => groups.getAll(),
   load: getGroupById,
   nameLabel: "groups.name_label",

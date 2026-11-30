@@ -274,15 +274,25 @@ export const storedTicketsId = (
   return id;
 };
 
-/** What the importer may do with one product file. A skip-conflict,
- *  skip-ambiguous, or update plan carries the matched listing's ids, because
- *  only those actions need them. */
-export type ImportPlan =
-  | { action: "create" }
-  | { action: "skip-ambiguous"; listingIds: number[] }
-  | { action: "skip-conflict"; listingId: number }
-  | { action: "skip-imported" }
-  | { action: "update"; listingId: number };
+/** The fields each import action carries. A skip-conflict, skip-ambiguous, or
+ *  update plan carries the matched listing's ids, because only those actions
+ *  need them. */
+type ImportPlanFields = {
+  create: object;
+  "skip-ambiguous": { listingIds: number[] };
+  "skip-conflict": { listingId: number };
+  "skip-imported": object;
+  update: { listingId: number };
+};
+
+/** One thing the importer may do with a product file. */
+export type ImportAction = keyof ImportPlanFields;
+
+/** What the importer may do with one product file: the plan of action `A`,
+ *  or of any action when `A` is left out. */
+export type ImportPlan<A extends ImportAction = ImportAction> = {
+  [Key in A]: { action: Key } & ImportPlanFields[Key];
+}[A];
 
 /** Decide one product's action. A file that stores a tickets id is imported
  *  only when the stamp names a live listing of the product's own name: the
@@ -319,37 +329,4 @@ export const resolveImportPlan = (
   return update
     ? { action: "update", listingId: firstMatch }
     : { action: "skip-conflict", listingId: firstMatch };
-};
-
-/** The line a skipped name conflict prints; both modes tell the operator how
- * to go ahead. */
-export const conflictLine = (
-  product: CatalogProduct,
-  listingId: number,
-  plan: boolean,
-): string =>
-  `${plan ? "would skip" : "skipped"} listing ${product.title}: the name matches listing ${listingId}; rerun with --update to overwrite it\n`;
-
-/** The line plan mode prints for one product. The attribute count is the
- * product's own selection: a real run attaches every filter attribute, whether
- * or not the plan has created their options yet. */
-export const planLine = (plan: ImportPlan, product: CatalogProduct): string => {
-  const summary =
-    `listing ${product.title} ` +
-    `(${product.options.length} rental options, ${product.filterAttributes.length} attributes)`;
-  switch (plan.action) {
-    case "create":
-      return `would create ${summary}\n`;
-    case "skip-ambiguous":
-      return (
-        `would skip listing ${product.title}: the name matches listings ` +
-        `${plan.listingIds.join(" and ")}; rename one on the site and rerun\n`
-      );
-    case "skip-conflict":
-      return conflictLine(product, plan.listingId, true);
-    case "skip-imported":
-      return `already imported: ${product.title}\n`;
-    case "update":
-      return `would update ${summary}\n`;
-  }
 };
