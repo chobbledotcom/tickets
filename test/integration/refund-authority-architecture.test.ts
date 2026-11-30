@@ -65,8 +65,7 @@ const refundFacingSource = (
       path.startsWith("features/admin/attendee") ||
       path.startsWith("features/admin/refunds/") ||
       path === "features/admin/privacy.ts" ||
-      (path.startsWith("features/api/payment-processing/") &&
-        path !== "features/api/payment-processing/classify.ts") ||
+      path.startsWith("features/api/payment-processing/") ||
       path === "features/api/payment-success.ts" ||
       path.startsWith("ui/templates/admin/"),
   );
@@ -128,7 +127,7 @@ describe("provider-refund architecture", () => {
         /\bgetPaymentProviderForExistingPayments\b/,
       ),
     ).toEqual([
-      "features/api/payment-processing/classify.ts",
+      "features/api/payment-callback.ts",
       "features/api/webhooks.ts",
       "shared/payments.ts",
     ]);

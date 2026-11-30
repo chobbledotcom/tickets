@@ -145,17 +145,10 @@ const pages = recordPages(apiKeyRecord, {
     listGet: asRequestRoute(handleApiKeysGet),
   },
   renderDelete: adminApiKeyDeletePage,
-  routes: { delete: "apiKeyDelete" },
-  skip: ["new", "edit"],
 });
 
 export const adminHandlers = defineAdminRoutes({
   ...entityTabRoutes(adminPattern("apiKey"), apiKeyPage),
-  "GET /admin/api-keys": pages.listGet,
-  "GET /admin/api-keys/:apiKeyId/delete": (request, { apiKeyId }) =>
-    pages.deleteGet(request, { id: apiKeyId }),
+  ...pages,
   "GET /admin/api-keys/docs": handleApiDocsGet,
-  "POST /admin/api-keys": pages.createPost,
-  "POST /admin/api-keys/:apiKeyId/delete": (request, { apiKeyId }) =>
-    pages.deletePost(request, { id: apiKeyId }),
 });

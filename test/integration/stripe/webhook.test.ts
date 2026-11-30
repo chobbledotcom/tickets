@@ -2,12 +2,15 @@ import { expect } from "@std/expect";
 import { beforeEach, describe, it as test } from "@std/testing/bdd";
 import {
   type StripeWebhookEvent,
-  verifyWebhookSignature,
+  verifyWebhookSignature as verifyDelivery,
 } from "#shared/stripe/webhook.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import { activateStripe } from "#test-utils/settings.ts";
 import { signedHeader, signedWebhook } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+
+const verifyWebhookSignature = (payload: string, signature: string) =>
+  verifyDelivery(payload, signature, "", new Uint8Array());
 
 describeStripe("stripe", () => {
   describe("verifyWebhookSignature", () => {
@@ -129,26 +132,11 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("accepts custom tolerance window", async () => {
-      // Sign with a timestamp 100 seconds ago
+    test("accepts a delivery signed inside the tolerance window", async () => {
       const oldTimestamp = Math.floor(Date.now() / 1000) - 100;
       const payload = '{"id": "evt_123", "type": "test"}';
       const header = await signedHeader(TEST_SECRET, payload, oldTimestamp);
-
-      // Should fail with a tight tolerance but pass with a generous one
-      const resultWithSmallTolerance = await verifyWebhookSignature(
-        payload,
-        header,
-        50, // 50 second tolerance - should fail
-      );
-      expect(resultWithSmallTolerance.valid).toBe(false);
-
-      const resultWithLargeTolerance = await verifyWebhookSignature(
-        payload,
-        header,
-        200, // 200 second tolerance - should pass
-      );
-      expect(resultWithLargeTolerance.valid).toBe(true);
+      expect((await verifyWebhookSignature(payload, header)).valid).toBe(true);
     });
   });
 });

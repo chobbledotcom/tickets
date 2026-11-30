@@ -1,6 +1,5 @@
 import { records } from "#db/record-table.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { imageOrderRoutes } from "./item-images.ts";
 
 /**
  * Admin CRUD for user-created content Pages, under Site → Pages. Owner +
@@ -53,7 +52,6 @@ import {
 } from "#types";
 import { seoContentInput } from "./content-form-fields.ts";
 import {
-  contentImageHandlers,
   contentPagePaths,
   contentRecordRoutes,
   saveContent,
@@ -99,13 +97,6 @@ const pages = recordPages(sitePageRecord, {
   renderNew: adminSitePageNewPage,
   toEditInput: pageSlugInput,
   toInput: pageSlugInput,
-});
-
-const images = contentImageHandlers({
-  itemType: "page",
-  load: records.site_pages.find,
-  nameOf: (page) => page.name,
-  record: sitePageRecord,
 });
 
 /** The Items and Images tabs live under the entity page. Their POST
@@ -233,8 +224,11 @@ const pageItemOrder = orderedListRoutes(ORDERED_LISTS.sitePageItem, {
 // ─── Routes ─────────────────────────────────────────────────────
 
 export const adminHandlers = defineAdminRoutes({
-  ...contentRecordRoutes(sitePageRecord, pages, images, sitePageEntityPage),
-  ...imageOrderRoutes("page"),
+  ...contentRecordRoutes(sitePageRecord, pages, sitePageEntityPage, {
+    itemType: "page",
+    load: records.site_pages.find,
+    nameOf: (page) => page.name,
+  }),
   "POST /admin/site/pages/:id/items": handleAddItem,
   ...pageItemOrder,
   "POST /admin/site/pages/:id/items/:itemType/:itemId/remove": handleRemoveItem,

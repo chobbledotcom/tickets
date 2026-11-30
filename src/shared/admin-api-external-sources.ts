@@ -1,6 +1,7 @@
 /**
  * The wire shapes of the external sources admin API: the rows every answer
- * carries and the bodies every write accepts.
+ * carries and the body a link write accepts. The source write bodies derive
+ * from the source field list in the resource table.
  *
  * They sit beside the shared admin API resource table rather than inside it.
  * Two tables and their links need more shapes than one file can hold. The
@@ -13,11 +14,6 @@ import {
   ExternalLinkKindSchema,
   ExternalUrlPatternSchema,
 } from "#db/external-sources/types.ts";
-import {
-  type ApiBody,
-  apiBodyPair,
-  textField,
-} from "#shared/rest/api-body-fields.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 
 /** The writable fields of one source as an answer carries them. They are the
@@ -55,18 +51,6 @@ export const ExternalSourceLinkRowSchema = v.looseObject({
 
 export type AdminApiExternalSourceLink = v.InferOutput<
   typeof ExternalSourceLinkRowSchema
->;
-
-/** The body a source create carries. */
-export const {
-  create: CreateExternalSourceBodySchema,
-  update: UpdateExternalSourceBodySchema,
-} = apiBodyPair({
-  name: textField("name"),
-  url_pattern: textField("url_pattern"),
-});
-export type AdminApiCreateExternalSourceBody = ApiBody<
-  typeof CreateExternalSourceBodySchema
 >;
 
 /** The body a link write carries: the kind of record, which one, and its id at

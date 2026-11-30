@@ -7,17 +7,19 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import type { BlindIndex } from "#crypto/sealed.ts";
-import { executeBatchWithResults, resultRows } from "#db/client.ts";
+import {
+  indexedWrites,
+  unclaimedIndexCondition,
+} from "#db/blind-index-writes.ts";
 import { existenceProbe } from "#db/existence.ts";
 import type { FillableRead } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { desc, valued } from "#db/select/expression.ts";
+import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { sql } from "#db/sql.ts";
+import type { Result } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 
@@ -48,62 +50,29 @@ export const reviewsExistenceRead: FillableRead = reviewExistence.read;
 /** Does at least one review exist? Drives the public nav and sitemap link. */
 export const hasReviews = reviewExistence.exists;
 
-/** The URL index the unique constraint and this module both use. */
-const urlIndexFor = (url: string | null): Promise<BlindIndex | null> =>
-  url === null ? Promise.resolve(null) : hmacHash(url);
+/** The indexed writes of a review. A review without a URL has no URL index. */
+const indexedReviewWrites = indexedWrites({
+  columns: (input: ReviewInput) => input,
+  index: {
+    field: "urlIndex",
+    of: (input: ReviewInput) =>
+      input.url === null ? Promise.resolve(null) : hmacHash(input.url),
+    taken: "urlTaken",
+    unclaimed: (urlIndex, id) =>
+      unclaimedIndexCondition("url_index", urlIndex, [
+        { ...(id === undefined ? {} : { excludeId: id }), table: "reviews" },
+      ]),
+  },
+  table: tables.reviews,
+});
 
-/** The table holds no review with this URL, except the row being updated. */
-const urlIsFree = (urlIndex: string | null, excludeId?: number) =>
-  valued<boolean>(
-    urlIndex === null
-      ? sql`1`
-      : sql`NOT EXISTS (
-      SELECT 1 FROM reviews AS existing
-      WHERE existing.url_index = ${urlIndex}
-      ${excludeId === undefined ? sql`` : sql`AND existing.id <> ${excludeId}`}
-    )`,
-  );
-
-/** The one row a write returns, or null when its condition kept it out. */
-const writtenRow = async (statement: SqlStatement): Promise<Review | null> => {
-  const [result] = await executeBatchWithResults([statement]);
-  return resultRows<Review>(result!)[0] ?? null;
+/** Add or change one review. A URL another review holds answers `urlTaken`,
+ *  and an update of a review that is gone answers `notFound`. */
+export const reviewWrites = {
+  create: (input: ReviewInput): Promise<Result<Review, ReviewWriteError>> =>
+    indexedReviewWrites.create(input),
+  update: indexedReviewWrites.update,
 };
-
-const writeIndexed = async (
-  url: string | null,
-  write: (urlIndex: BlindIndex | null) => Promise<SqlStatement>,
-): Promise<Result<Review, ReviewWriteError>> => {
-  const urlIndex = await urlIndexFor(url);
-  const row = await writtenRow(await write(urlIndex));
-  return row === null ? errorResult("urlTaken") : okResult(row);
-};
-
-type ReviewWrite = (
-  input: ReviewInput,
-) => Promise<Result<Review, ReviewWriteError>>;
-
-type ReviewUpdate = (
-  id: number,
-  input: ReviewInput,
-) => Promise<Result<Review, ReviewWriteError>>;
-
-/** Add one review. An existing URL answers `urlTaken`. */
-export const createReview: ReviewWrite = (input) =>
-  writeIndexed(input.url, (urlIndex) =>
-    records.reviews.insertStatement(
-      { ...input, urlIndex },
-      { when: urlIsFree(urlIndex) },
-    ),
-  );
-
-/** Change one review. A URL another review holds answers `urlTaken`. */
-export const updateReview: ReviewUpdate = (id, input) =>
-  writeIndexed(input.url, (urlIndex) =>
-    records.reviews.updateStatement(id, { ...input, urlIndex }, () =>
-      urlIsFree(urlIndex, id),
-    ),
-  );
 
 /** Remove one review. */
 export const deleteReview = (id: number): Promise<void> =>

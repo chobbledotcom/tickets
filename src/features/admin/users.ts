@@ -406,19 +406,13 @@ const pages = recordPages(userRecord, {
     listGet: asRequestRoute(handleUsersGet),
     newGet: asRequestRoute(handleUserNewGet),
   },
-  routes: { new: "userNew" },
-  skip: ["edit"],
 });
 
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/users": pages.listGet,
+  ...pages,
   "GET /admin/users/:id": handleUserManageGet,
   "GET /admin/users/:id/:tab": (request, { id, tab }) =>
     userPage.renderTab(request, id, tab),
   "GET /admin/users/:id/agents": handleUserAgentsGet,
-  "GET /admin/users/:id/delete": pages.deleteGet,
-  "GET /admin/users/new": pages.newGet,
-  "POST /admin/users": pages.createPost,
   "POST /admin/users/:id/agents": handleUserAgentsPost,
-  "POST /admin/users/:id/delete": pages.deletePost,
 });
