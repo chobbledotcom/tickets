@@ -2,11 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import {
-  siteContactForm,
-  siteHomeForm,
-  siteOrderForm,
-} from "#templates/fields/site.ts";
+import { SITE_PAGE_FORMS, siteHomeForm } from "#templates/fields/site.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** The box names each site form offers, in order. */
@@ -28,10 +24,16 @@ describe("site editor forms", () => {
     ]);
   });
 
-  test("the contact and order forms each offer their one markdown text box", () => {
-    expect(fieldNames(siteContactForm)).toEqual(["contactPageText"]);
-    expect(fieldNames(siteOrderForm)).toEqual(["orderIntroText"]);
-    for (const form of [siteContactForm, siteOrderForm]) {
+  test("the contact, order, and reviews forms each offer their one markdown text box", () => {
+    const { contact, order, reviews } = SITE_PAGE_FORMS;
+    expect(fieldNames(contact.text.form)).toEqual(["contactPageText"]);
+    expect(fieldNames(order.text.form)).toEqual(["orderIntroText"]);
+    expect(fieldNames(reviews.text.form)).toEqual(["reviewsIntroText"]);
+    for (const form of [
+      contact.text.form,
+      order.text.form,
+      reviews.text.form,
+    ]) {
       expect(form.fields[0]!.maxlength).toBe(MAX_TEXTAREA_LENGTH);
       // Markdown boxes carry the live preview control plain text areas lack.
       assertStringIncludes(form.render(), "data-markdown-preview");
