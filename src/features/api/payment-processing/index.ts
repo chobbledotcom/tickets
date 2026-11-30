@@ -44,6 +44,7 @@ import {
   deletedListingSpec,
   refuseMismatch,
 } from "#routes/api/payment-processing/refunds.ts";
+import { dropSettledCheckoutText } from "#routes/api/payment-processing/settled-order.ts";
 import { loadPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/io.ts";
 import {
   datelessGhostBookings,
@@ -352,12 +353,32 @@ export const processPaymentSession: SessionProcessor = async (
   sessionId,
   data,
 ) => {
-  // Phase 1: Reserve the session (claim the lock)
   const reservation = await reserveSession(sessionId);
-  if (!reservation.reserved) {
-    return handleReservationConflict(data, reservation.existing);
-  }
+  const result = reservation.reserved
+    ? await processFreshSession(sessionId, data)
+    : await handleReservationConflict(data, reservation.existing);
+  // One rule decides on both paths whether the session is settled. A replay
+  // of a settled session takes back the staged text too. Thus the next
+  // delivery repairs a take-back that the first delivery lost.
+  if (settlesSession(result)) await dropSettledCheckoutText(data);
+  return result;
+};
 
+/** A transient lock, not a money answer: another delivery holds the session
+ * and nobody decided anything yet. */
+export const isHeldResult = (result: PaymentResult): boolean =>
+  !result.success && result.status === 409 && result.refunded === undefined;
+
+/** Whether a result is the session's final answer: a booking or a handled
+ * outcome. A refund that did not go through stays retryable, and a held
+ * answer belongs to another delivery. */
+const settlesSession = (result: PaymentResult): boolean =>
+  result.success ||
+  (result.status !== 503 && result.refunded !== false && !isHeldResult(result));
+
+/** Process a session this delivery has just reserved, and record or release
+ * its reservation by the outcome. */
+const processFreshSession: SessionProcessor = async (sessionId, data) => {
   // A Square link dies with its first payment, so its end row goes now. The
   // write is conditional on `pending`, so a row the expiry task already claimed
   // stays with the task. Its own delete refusal names the paid order.
@@ -387,7 +408,6 @@ export const processPaymentSession: SessionProcessor = async (
       status: result.status,
     });
   }
-
   return result;
 };
 

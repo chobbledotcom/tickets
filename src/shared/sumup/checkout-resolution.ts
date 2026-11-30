@@ -24,10 +24,10 @@ import { type LogCategory, logDebug } from "#shared/logger.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
 import type {
   PaymentStatus,
+  SessionMetadata,
   ValidatedPaymentSession,
   WebhookSessionResult,
 } from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import type { SumupCheckoutReading } from "#shared/sumup/recovery.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import type {
@@ -74,7 +74,7 @@ const sumupSessionId = async (
   reference: string,
   referenceIndex: string,
 ): Promise<string> =>
-  (await sessionStanding(reference, false)).kind === "open"
+  (await sessionStanding(reference)).kind === "open"
     ? referenceIndex
     : reference;
 
@@ -83,19 +83,18 @@ export const buildSumupSession = async (
   checkout: SumupCheckout,
   sealed: SealedSumupCheckout,
 ): Promise<ValidatedPaymentSession | SessionRejection | null> => {
-  const order = await openSumupCheckout(sealed, checkout.reference);
-  if (order === null) return null;
-  const session = validatedPaymentSession({
+  const metadata = await openSumupCheckout(sealed, checkout.reference);
+  if (metadata === null) return null;
+  return validatedPaymentSession({
     amountTotal: checkout.amountMinor,
     createdAt: toCanonicalIso(checkout.createdAt),
     currency: checkout.currency,
     id: await sumupSessionId(checkout.reference, sealed.referenceIndex),
-    metadata: extractSessionMetadata(order.metadata),
+    metadata: metadata as SessionMetadata,
     paymentReference: checkout.transactionId,
     paymentStatus: toSumupPaymentStatus(checkout.status),
     provider: "sumup",
   });
-  return { ...session, replaceOrder: order.replaceOrder };
 };
 
 /** What SumUp said about a checkout, and the session that came of it. The

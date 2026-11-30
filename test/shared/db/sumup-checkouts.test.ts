@@ -50,9 +50,7 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
     test("returns the exact metadata that was stored", async () => {
       const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
       const result = await getSealedSumupCheckout({ referenceIndex });
-      expect((await openSumupCheckout(result!, REFERENCE))!.metadata).toEqual(
-        METADATA,
-      );
+      expect(await openSumupCheckout(result!, REFERENCE)).toEqual(METADATA);
       expect(result!.sumupId).toBe("");
     });
 
@@ -102,12 +100,10 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
         referenceIndex: second,
       });
 
-      expect((await openSumupCheckout(firstRow!, REFERENCE))!.metadata).toEqual(
-        METADATA,
+      expect(await openSumupCheckout(firstRow!, REFERENCE)).toEqual(METADATA);
+      expect(await openSumupCheckout(secondRow!, otherReference)).toEqual(
+        otherMetadata,
       );
-      expect(
-        (await openSumupCheckout(secondRow!, otherReference))!.metadata,
-      ).toEqual(otherMetadata);
     });
   });
 
@@ -148,9 +144,7 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
 
       const target = await getSealedSumupCheckout({ referenceIndex });
       expect(target!.sumupId).toBe("co_target");
-      expect((await openSumupCheckout(target!, REFERENCE))!.metadata).toEqual(
-        METADATA,
-      );
+      expect(await openSumupCheckout(target!, REFERENCE)).toEqual(METADATA);
       const other = await getSealedSumupCheckout({
         referenceIndex: otherIndex,
       });
@@ -169,9 +163,7 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
       await setSumupCheckoutId(referenceIndex, "co_abc123");
 
       const sealed = await getSealedSumupCheckout({ sumupId: "co_abc123" });
-      expect((await openSumupCheckout(sealed!, REFERENCE))!.metadata).toEqual(
-        METADATA,
-      );
+      expect(await openSumupCheckout(sealed!, REFERENCE)).toEqual(METADATA);
     });
 
     test("openSumupCheckout refuses a reference that names another row", async () => {

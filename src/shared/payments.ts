@@ -174,7 +174,6 @@ export type CheckoutSessionResult =
  * provider-specific packing is removed at extraction. */
 export type SessionMetadata = ContactInfo & {
   _origin: string;
-  _receipt?: string;
   /** Token that opens the sealed order of a Stripe or Square checkout ("" when
    * the checkout carries its order itself). */
   bundle: string;
@@ -243,8 +242,6 @@ export type ValidatedPaymentSession = {
    *  signed total — by treating it as a price mismatch. */
   currency: Currency;
   metadata: SessionMetadata;
-  /** A SumUp checkout keeps its order in its own sealed row. */
-  replaceOrder?: (record: Record<string, string>) => Promise<void>;
   /**
    * When the provider created this checkout, in the ledger's canonical ISO 8601
    * form (`YYYY-MM-DDTHH:mm:ss.sssZ`), or undefined if the provider didn't supply

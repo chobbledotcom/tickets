@@ -114,9 +114,7 @@ describe("sumup createCheckout", () => {
       const stored = await getSealedSumupCheckout({
         referenceIndex: result!.sessionId,
       });
-      expect((await openSumupCheckout(stored!, reference))!.metadata.name).toBe(
-        "Alice",
-      );
+      expect((await openSumupCheckout(stored!, reference))!.name).toBe("Alice");
       expect(stored!.sumupId).toBe("co_created");
     });
   });

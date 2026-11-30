@@ -9,7 +9,6 @@ import { t } from "#i18n";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
 import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -87,9 +86,7 @@ describeWithEnv("checkout session creation", { db: true }, () => {
         sql`SELECT 1 FROM checkout_bundles WHERE session_index = ${await hmacHash(orderId)}`,
       ),
     ).not.toBeNull();
-    expect(
-      await openCheckoutBundle(extractSessionMetadata(wire).bundle),
-    ).toMatchObject({
+    expect(await openCheckoutBundle(String(wire.bundle))).toMatchObject({
       record: { checkout_text_answers: JSON.stringify(textAnswers) },
       status: "opened",
     });

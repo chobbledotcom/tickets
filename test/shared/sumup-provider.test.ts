@@ -129,7 +129,6 @@ describe("sumup-provider", () => {
               paymentStatus: "paid",
               provider: "sumup",
               ...expected,
-              replaceOrder: expect.any(Function),
             },
           );
         });

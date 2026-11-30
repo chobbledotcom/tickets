@@ -7,10 +7,7 @@ import { legReference } from "#accounting/refs.ts";
 import { encrypt } from "#crypto/encryption.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { builtSites } from "#db/built-sites.ts";
-import {
-  openCheckoutBundle,
-  sealCheckoutBundle,
-} from "#db/checkout-bundles.ts";
+import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { getRecentBookingTokens } from "#db/contact-tokens.ts";
@@ -283,14 +280,6 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             "Anything else?",
             "Vegetarian, please",
           ]);
-          expect(await openCheckoutBundle(bundle)).toEqual({
-            record: {
-              _origin: "localhost",
-              _receipt: "1",
-              items: singleItem(listing.id, 1, 1000),
-            },
-            status: "opened",
-          });
           // The recovered sends extended the renewal site's deadline once.
           const sitesAfterRecovery = await builtSites.getAll();
           expect(
@@ -325,9 +314,11 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             sql`DELETE FROM processed_payments WHERE payment_session_id = ${sessionId}`,
           );
           await assertJson(webhookRequest(), 200, (json) => {
-            expect(json.processed).toBe(false);
+            expect(json.processed).toBe(true);
           });
-          expect(await getProcessedPayment(sessionId)).toBeNull();
+          const replayed = await getProcessedPayment(sessionId);
+          expect(replayed?.attendeeId).toBe(attendee!.id);
+          expect(await decryptSessionTokens(replayed!.ticketTokens)).toBe("");
           expect(await getAttendeesRaw(listing.id)).toEqual([attendee]);
           await expectContactActivity(email, phone, privateKey, ticketToken);
           // The finalized-session replay answers send-free: the recovery
@@ -363,13 +354,16 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
           expect(
             await getBookedAnswers(attendee!.id, getTestPrivateKey),
           ).toEqual(booked);
+          await expectProcessedPaymentReference(
+            attendee!.id,
+            sessionId,
+            taggedPaymentReference(`pi_${sessionId}`),
+            privateKey,
+          );
           const finalMessages = (await getAllActivityLog()).map(
             ({ message }) => message,
           );
-          expect(finalMessages).toEqual([
-            "Error: Payment session error (Session already settled, as its ledger legs or its receipt show)",
-            ...messages,
-          ]);
+          expect(finalMessages).toEqual(messages);
           expect(refund.calls.length).toBe(0);
         },
       );

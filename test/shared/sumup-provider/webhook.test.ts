@@ -50,7 +50,6 @@ describe("sumup-provider resolveWebhookSession", () => {
     provider: "sumup",
     reason: "malformed_charge",
     refundable: true,
-    replaceOrder: expect.any(Function),
     sessionId,
   });
 

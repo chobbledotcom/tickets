@@ -38,7 +38,7 @@ export const paymentsSections = (): GuideSection[] => [
           </p>
           <p>
             Answers typed at checkout stay locked with the order until the site
-            records the payment or clears the old checkout.
+            clears the old checkout.
           </p>
         </>,
       ),

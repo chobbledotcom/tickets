@@ -111,5 +111,8 @@ export const extractSessionMetadata = (
   for (const key of METADATA_FIELDS) {
     fields[key] = packed[key] || metadata[key] || "";
   }
-  return fields;
+  const text = metadata.checkout_text_answers;
+  return text === undefined
+    ? fields
+    : { ...fields, checkout_text_answers: text };
 };

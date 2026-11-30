@@ -87,7 +87,7 @@ export const readSumupOrder = async (sumupId: string, reference: string) => {
     await getSealedSumupCheckout({ sumupId }),
     `No staged checkout for ${sumupId}`,
   );
-  return (await openSumupCheckout(sealed, reference))?.metadata ?? null;
+  return openSumupCheckout(sealed, reference);
 };
 
 /**
@@ -99,18 +99,14 @@ export const readSumupOrder = async (sumupId: string, reference: string) => {
 export const stageSignedSumupCheckout = async (
   checkoutId: string,
   unitPrice = 1000,
-  textAnswers?: CheckoutIntent["textAnswers"],
 ): Promise<{
   listing: { id: number };
   reference: string;
   sessionId: string;
 }> => {
-  const staged = await stageSignedMultiItemSumupCheckout(
-    checkoutId,
-    1,
-    [unitPrice],
-    textAnswers,
-  );
+  const staged = await stageSignedMultiItemSumupCheckout(checkoutId, 1, [
+    unitPrice,
+  ]);
   const { listings, ...checkout } = staged;
   return { listing: listings[0]!, ...checkout };
 };
@@ -121,7 +117,6 @@ export const stageSignedMultiItemSumupCheckout = async (
   checkoutId: string,
   itemCount: number,
   unitPrices: number[] = [],
-  textAnswers?: CheckoutIntent["textAnswers"],
 ): Promise<{
   listings: { id: number }[];
   reference: string;
@@ -150,7 +145,6 @@ export const stageSignedMultiItemSumupCheckout = async (
     name: "Alice",
     phone: "",
     special_instructions: "",
-    textAnswers,
   };
   const sessionId = await storeSumupCheckout(
     reference,
