@@ -82,8 +82,8 @@ export type AnswerLevel = "booking" | "listing" | "quantity";
 /** Two discos and a "Pupil name" question that asks once for each listing. */
 export type PupilShop = Discos & { readonly question: number };
 
-/** The owner adds a "Pupil name" question that asks once for each listing, or
- * once for each ticket. The question is asked on `askedOn`, or on every
+/** The owner adds a "Pupil name" question that asks at `level`, by default
+ * once for each listing. The question is asked on `askedOn`, or on every
  * listing. */
 export const withPupilName = async (
   discos: Discos,
@@ -110,41 +110,6 @@ export const fieldFor = (
   { packageId = 0, parent, ticket = 1 }: LinePath = {},
 ): string =>
   `question${question}_line${listing.id}_${parent?.id ?? 0}_${packageId}_ticket${ticket - 1}`;
-
-/** Book one place with a typed answer at each level. */
-export const bookWithTypedNotes = async (
-  owner: App,
-  listing: SeededListing,
-) => {
-  const booking = await addQuestion(owner, "Booking note", "booking");
-  const line = await addQuestion(owner, "Listing note", "listing");
-  const ticket = await addQuestion(owner, "Ticket note", "quantity");
-  const lineField = fieldFor(line, listing);
-  const ticketField = fieldFor(ticket, listing);
-  const bookingText = "Call my parent";
-  const slot = {
-    listingId: listing.id,
-    packageGroupId: 0,
-    parentListingId: 0,
-    unit: 0,
-  };
-  const texts = {
-    booking: [{ questionId: booking, text: bookingText }],
-    lines: [
-      { ...slot, questionId: line, text: "Ask for Ava" },
-      { ...slot, questionId: ticket, text: "Leave a blue badge" },
-    ],
-  };
-  const sent = await createApp(inProcess).submit(`/ticket/${listing.slug}`, {
-    email: "buyer@example.com",
-    name: "Sealed Buyer",
-    [`quantity${listing.id}`]: "1",
-    [`question${booking}`]: bookingText,
-    [lineField]: texts.lines[0]!.text,
-    [ticketField]: texts.lines[1]!.text,
-  });
-  return { sent, texts };
-};
 
 /** The pupil names for disco A and disco B. A `null` name leaves that field
  * out of the post. */

@@ -5,9 +5,9 @@
  *
  * The row rests under the HMAC of the token, and a fresh data key is wrapped
  * with the token itself. A database dump, even with `DB_ENCRYPTION_KEY`, holds
- * no token, so it opens no row. A settled session keeps only a receipt
- * with no personal details. Cleanup allows for the provider checkout and
- * retry windows.
+ * no token, so it opens no row. Cleanup allows for the provider checkout
+ * and retry windows. A settled session keeps only a receipt with no personal
+ * details.
  */
 
 import { decryptWithKey } from "#crypto/encryption.ts";
@@ -64,9 +64,9 @@ export const rewriteCheckoutBundle = async (
   record: Record<string, string>,
   previousCiphertext?: KeyEncrypted,
 ): Promise<void> => {
-  const { sealed, tokenIndex, wrappedKey } = await sealUnder(token, record);
+  const { tokenIndex, ...changes } = await sealUnder(token, record);
   await execute(
-    update(tables.checkout_bundles, { sealed, wrappedKey }).where({
+    update(tables.checkout_bundles, changes).where({
       tokenIndex,
       ...(previousCiphertext === undefined
         ? {}
@@ -75,9 +75,8 @@ export const rewriteCheckoutBundle = async (
   );
 };
 
-/** Name the checkout that a sealed order belongs to, after the provider
- * makes it. A Square checkout can take payment for the link's whole lifetime,
- * so the prune keeps the order that long (see `prune.ts`). */
+/** After Square creates the link, start its retention clock. The seal
+ * predates the link and must not shorten the link's retry window. */
 export const linkCheckoutBundleToSession = async (
   token: string,
   sessionId: string,

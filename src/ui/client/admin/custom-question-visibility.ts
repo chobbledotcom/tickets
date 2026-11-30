@@ -24,7 +24,7 @@ import {
 const FIELD_CONTROLS =
   'input[type="radio"], input[type="text"], textarea, select';
 
-const TICKET_FIELDS = ".custom-question[data-unit]";
+const LINE_FIELDS = ".custom-question[data-source]";
 
 /** How many tickets a line takes from its source: a listing's own quantity, a
  * package count times the member's fixed quantity, or a child's quantity under
@@ -49,11 +49,11 @@ const controlsOf = (field: HTMLElement) => [
 ];
 
 /** Show a question while one of its listings is active. A ticket field inside
- * it keeps its own state, so its controls are left to {@link showTicket}. */
+ * it keeps its own state, so its controls are left to {@link showLine}. */
 const showQuestion = (
   field: HTMLElement,
   active: Set<string>,
-  ticketControls: ReadonlySet<Element>,
+  lineControls: ReadonlySet<Element>,
 ) => {
   const listingIds = field.dataset.listingIds!.split(" ");
   const hasSelected = listingIds.some((id) => active.has(id));
@@ -61,12 +61,12 @@ const showQuestion = (
   // Drop `required` while the question is hidden so a collapsed control
   // can't silently block form submission.
   for (const control of controlsOf(field)) {
-    if (!ticketControls.has(control)) control.required = hasSelected;
+    if (!lineControls.has(control)) control.required = hasSelected;
   }
 };
 
 /** Show a ticket field while its line takes the ticket. */
-const showTicket = (field: HTMLElement) => {
+const showLine = (field: HTMLElement) => {
   const taken = sourceQty(field.dataset.source!) > Number(field.dataset.unit);
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
@@ -99,7 +99,7 @@ const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
  * group adds or removes only at its end. */
 const matchTickets = (group: HTMLElement) => {
   const wanted = sourceQty(group.dataset.source!);
-  const fields = [...group.querySelectorAll<HTMLElement>(TICKET_FIELDS)];
+  const fields = [...group.querySelectorAll<HTMLElement>(LINE_FIELDS)];
   for (const field of fields.slice(wanted)) field.remove();
   const template = group.querySelector("template")!;
   for (let unit = fields.length; unit < wanted; unit++) {
@@ -115,21 +115,19 @@ export const initQuestionVisibility = (): void => {
   // A group of ticket fields always sits inside a question.
   if (
     questionFields.length === 0 &&
-    document.querySelector(TICKET_FIELDS) === null
+    document.querySelector(LINE_FIELDS) === null
   )
     return;
 
   const updateVisibility = () => {
     for (const group of ticketGroups) matchTickets(group);
-    const ticketFields = document.querySelectorAll<HTMLElement>(TICKET_FIELDS);
-    const ticketControls = new Set<Element>(
-      [...ticketFields].flatMap(controlsOf),
-    );
+    const lineFields = document.querySelectorAll<HTMLElement>(LINE_FIELDS);
+    const lineControls = new Set<Element>([...lineFields].flatMap(controlsOf));
     const active = selectedListingIds();
     for (const field of questionFields) {
-      showQuestion(field, active, ticketControls);
+      showQuestion(field, active, lineControls);
     }
-    for (const field of ticketFields) showTicket(field);
+    for (const field of lineFields) showLine(field);
   };
   // Re-run whenever a quantity or per-parent child selection changes.
   onSelectionChange(updateVisibility);

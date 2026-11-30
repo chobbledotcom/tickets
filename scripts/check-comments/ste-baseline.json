@@ -1776,10 +1776,9 @@
     "wordy": 2
   },
   "src/ui/templates/components/settings-section.tsx": {
-    "long-sentence": 2,
-    "contraction": 2,
-    "wordy": 2,
-    "semicolon": 2
+    "long-sentence": 1,
+    "contraction": 1,
+    "wordy": 1
   },
   "src/ui/templates/components/table.tsx": {
     "wordy": 5,

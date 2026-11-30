@@ -111,6 +111,7 @@ export const paidBookingTail = async ({
   modifierApplications,
 }: PaidBookingTailInput): Promise<PaidBookingTail> => {
   const { listingAnswerIds, textAnswers } = intent;
+  const bookingText = textAnswers?.booking;
   const freeTexts =
     textAnswers && heldFreeTexts(textAnswers.booking, textAnswers.lines ?? []);
   const answers = await prepareAttendeeAnswerSave(
@@ -122,7 +123,7 @@ export const paidBookingTail = async ({
             ({ id }) => listingAnswerIds?.[String(id)] ?? [],
           ),
           lineAnswers: textAnswers?.lines ?? [],
-          textAnswers: textAnswers?.booking ?? [],
+          textAnswers: bookingText ?? [],
         },
       ],
     ]),

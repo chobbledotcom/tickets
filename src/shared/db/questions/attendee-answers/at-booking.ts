@@ -21,7 +21,8 @@ import type {
 } from "#db/question-types.ts";
 import {
   type OwnerKeyReader,
-  ownerAnswerText,
+  type ownerAnswerText,
+  readOwnerAnswers,
 } from "#db/questions/attendee-answers/owner-text.ts";
 import {
   type AttendeeAnswerSet,
@@ -41,7 +42,6 @@ import {
   sqlList,
   sqlRows,
 } from "#db/sql.ts";
-import { mapParallel } from "#fp";
 
 /** Save the booking's questions and the answers on its lines. `attendee` is
  * a known attendee id or the token subquery of the booking batch. */
@@ -347,8 +347,7 @@ export async function getBookedAnswers(
   attendeeId: number,
   privateKey: OwnerKeyReader,
 ): Promise<BookedAnswer[]> {
-  const readFreeText = ownerAnswerText(privateKey);
-  const rows = await queryAll<ComparedRow>(
+  return readOwnerAnswers(
     COMPARED_TEXTS.decoded(
       comparedAnswers(
         [attendeeId],
@@ -357,16 +356,17 @@ export async function getBookedAnswers(
         sql`ORDER BY question.id IS NULL, question.sort_order, pair.question_id`,
       ),
     ),
+    privateKey,
+    async (row: ComparedRow, readFreeText): Promise<BookedAnswer> => {
+      const texts = await comparedTexts(row, readFreeText);
+      return {
+        ...texts,
+        answer: row.answer_text ?? texts.answer,
+        answerAtBooking: row.booked_answer_text ?? texts.answerAtBooking,
+        changesPrice: row.changes_price === 1,
+      };
+    },
   );
-  return mapParallel(async (row: ComparedRow): Promise<BookedAnswer> => {
-    const texts = await comparedTexts(row, readFreeText);
-    return {
-      ...texts,
-      answer: row.answer_text ?? texts.answer,
-      answerAtBooking: row.booked_answer_text ?? texts.answerAtBooking,
-      changesPrice: row.changes_price === 1,
-    };
-  })(rows);
 }
 
 /** The current and original free-text answer for a line and unit. The
@@ -441,13 +441,11 @@ export const getBookedLineAnswers = async (
   attendeeId: number,
   privateKey: OwnerKeyReader,
   scope: LineAnswerScope,
-) => {
-  const rows = await queryAll<ComparedLineRow>(
+) =>
+  readOwnerAnswers(
     comparedLineAnswers(attendeeId, scope),
-  );
-  const readFreeText = ownerAnswerText(privateKey);
-  return mapParallel(
-    async (row: ComparedLineRow): Promise<BookedLineAnswer> => ({
+    privateKey,
+    async (row: ComparedLineRow, readFreeText): Promise<BookedLineAnswer> => ({
       ...lineSlotOfRow(row),
       ...(await comparedTexts(row, readFreeText)),
       answerLevel: row.answer_level,
@@ -458,5 +456,4 @@ export const getBookedLineAnswers = async (
       stringId: row.string_id,
       unit: row.unit_index,
     }),
-  )(rows);
-};
+  );

@@ -84,6 +84,19 @@ const addTwoChildren = async (
 const ticketShop = async (): Promise<PupilShop> =>
   withPupilName(await openDiscos(), undefined, "quantity");
 
+/** A disco of `places` alone on its page, with a question for each ticket. */
+const soloTicketDisco = async (name: string, places: number) => {
+  const shop = await openDiscos();
+  const listing = await addFreeListing(shop, name, places);
+  const question = await addQuestion(
+    shop.owner,
+    "Pupil name",
+    "quantity",
+    listing,
+  );
+  return { listing, question };
+};
+
 describeWithEnv(
   "the fields of a question that asks for each ticket",
   { db: true },
@@ -92,13 +105,9 @@ describeWithEnv(
     afterEach(() => dom.cleanup());
 
     test("a page that opens with one ticket of a line capped at 100 sends one field for that line", async () => {
-      const shop = await openDiscos();
-      const big = await addFreeListing(shop, "Big Disco", 100);
-      const question = await addQuestion(
-        shop.owner,
-        "Pupil name",
-        "quantity",
-        big,
+      const { listing: big, question } = await soloTicketDisco(
+        "Big Disco",
+        100,
       );
 
       const page = await createApp(inProcess).get(
@@ -118,13 +127,9 @@ describeWithEnv(
     });
 
     test("a page that hides the count sends the field of its one ticket", async () => {
-      const shop = await openDiscos();
-      const single = await addFreeListing(shop, "Solo Disco", 1);
-      const question = await addQuestion(
-        shop.owner,
-        "Pupil name",
-        "quantity",
-        single,
+      const { listing: single, question } = await soloTicketDisco(
+        "Solo Disco",
+        1,
       );
 
       const page = await createApp(inProcess).get(`/ticket/${single.slug}`);

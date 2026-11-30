@@ -35,13 +35,25 @@ const HEADING = t("attendee_detail.line_answers");
 const BOTH_NAMES = `${HEADING} Pupil name (Disco A) Ava Pupil name (Disco B) Ben`;
 
 /** Paid orders of two places on each disco: the level the question asks at,
- * the answers the parent types, and what the attendee page then shows. */
-const PAID_ORDERS: [AnswerLevel, (shop: PupilShop) => Fields, string][] = [
-  ["listing", (shop) => pupilNames(shop, "Ava", "Ben"), BOTH_NAMES],
+ * the answers the parent types, what the attendee page then shows, and each
+ * answer the page keeps once the question is deleted. */
+const PAID_ORDERS: [
+  AnswerLevel,
+  (shop: PupilShop) => Fields,
+  string,
+  string[],
+][] = [
+  [
+    "listing",
+    (shop) => pupilNames(shop, "Ava", "Ben"),
+    BOTH_NAMES,
+    ["Ava", "Ben"],
+  ],
   [
     "quantity",
     (shop) => ticketNames(shop, ["Ava", "Amy"], ["Ben", "Bo"]),
     `${HEADING} Pupil name (Disco A, ticket 1) Ava Pupil name (Disco A, ticket 2) Amy Pupil name (Disco B, ticket 1) Ben Pupil name (Disco B, ticket 2) Bo`,
+    ["Ava", "Amy", "Ben", "Bo"],
   ],
 ];
 
@@ -248,7 +260,7 @@ describeWithEnv(
       );
     });
 
-    for (const [level, answers, shown] of PAID_ORDERS) {
+    for (const [level, answers, shown, typed] of PAID_ORDERS) {
       test(`a paid order asked ${level} keeps the answers out of Stripe, and the webhook files each against its line`, async () => {
         const cardShop = await openCardShop();
         fake = cardShop.fake;
@@ -273,9 +285,7 @@ describeWithEnv(
           "price_proof",
         ]);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
-
         expect((await deliverPayment(cardShop, checkout)).status).toBe(200);
-
         expect(await attendeePage(shop)).toContain(shown);
 
         const deleted = await shop.owner.submit(
@@ -287,9 +297,7 @@ describeWithEnv(
         expect(history.replaceAll(" This question was deleted.", "")).toContain(
           shown,
         );
-        for (const answer of level === "listing"
-          ? ["Ava", "Ben"]
-          : ["Ava", "Amy", "Ben", "Bo"]) {
+        for (const answer of typed) {
           expect(history).toContain(`${answer} This question was deleted.`);
         }
       });

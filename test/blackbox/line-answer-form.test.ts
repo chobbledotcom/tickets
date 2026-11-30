@@ -5,6 +5,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import {
+  type AnswerLevel,
   addGlowPack,
   addQuestion,
   attendeeIds,
@@ -72,6 +73,51 @@ const REFUSED: [string, string | null, string][] = [
     "x".repeat(LIMIT + 1),
     "Answer is too long: Pupil name (Disco B)",
   ],
+];
+
+/** The refusal of an answer whose words the page cannot build. */
+const NOT_OFFERED =
+  "One answer is for something that you did not book. Reload the page and try again.";
+
+/** A refusal that names the question and the line. */
+const notBooked = (line: string) =>
+  `You did not book this, so clear its answer: Pupil name (${line})`;
+
+const FORGED_FIELDS: [string, (shop: PupilShop) => string, string][] = [
+  [
+    "a question that the page does not ask",
+    ({ discoA }) => fieldFor(999_999, discoA),
+    NOT_OFFERED,
+  ],
+  [
+    "a listing that the page does not offer",
+    ({ discoA, question }) => fieldFor(question, { ...discoA, id: 999_999 }),
+    NOT_OFFERED,
+  ],
+  [
+    "a package that the page does not offer",
+    ({ discoA, question }) =>
+      fieldFor(question, discoA, { packageId: 999_999 }),
+    NOT_OFFERED,
+  ],
+  [
+    "a line under an unbooked parent",
+    ({ discoA, discoB, question }) =>
+      fieldFor(question, discoA, { parent: discoB }),
+    notBooked("Disco A with Disco B"),
+  ],
+  [
+    "a second ticket of a booked listing",
+    ({ discoA, question }) => fieldFor(question, discoA, { ticket: 2 }),
+    notBooked("Disco A"),
+  ],
+];
+
+/** Running totals of an order with no answer: the level the question asks
+ * at, the places booked on disco A, and the words the total names. */
+const RUNNING_TOTALS: [AnswerLevel, string, string][] = [
+  ["listing", "2", "Pupil name (Disco A)"],
+  ["quantity", "1", "Pupil name (Disco A, ticket 1)"],
 ];
 
 describeWithEnv(
@@ -199,6 +245,37 @@ describeWithEnv(
         expect(textOf(page)).toContain(message);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
         expect(await attendeeIds(shop.api, shop.discoB)).toEqual([]);
+      });
+    }
+
+    for (const [name, field, message] of FORGED_FIELDS) {
+      test(`refuses an answer for ${name} and books nothing`, async () => {
+        const shop = await withPupilName(await openDiscos());
+        const page = await bookAndRead(shop, [2, 0], {
+          ...pupilNames(shop, "Ava", null),
+          [field(shop)]: "Zed",
+        });
+
+        expect(textOf(page)).toContain(message);
+        expect(textOf(page)).not.toContain(`: ${field(shop)}`);
+        expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
+      });
+    }
+
+    for (const [level, places, named] of RUNNING_TOTALS) {
+      test(`the running total of a question asked ${level} names the line with an unanswered question`, async () => {
+        const shop = await withPupilName(await openDiscos(), undefined, level);
+        const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
+        const quote = await createApp(inProcess).submit(
+          `/ticket/${slugs}`,
+          { [`quantity${shop.discoA.id}`]: places },
+          `/calculate/${slugs}`,
+        );
+
+        expect([quote.status, textOf(quote.html).trim()]).toEqual([
+          200,
+          `Please answer: ${named}`,
+        ]);
       });
     }
 

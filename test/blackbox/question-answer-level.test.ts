@@ -56,6 +56,26 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     expect(page.html).toContain("This question asks: One per booking.");
   });
 
+  test("the add form refuses an unknown answer level", async () => {
+    const { owner } = await openDiscos();
+    const refused = await owner.submit("/admin/questions", {
+      answerLevel: "seat",
+      displayType: "free_text",
+      text: "Seat note",
+    });
+
+    expect(refused.status).toBe(302);
+    const location = refused.location;
+    if (location === null) throw new Error("The form did not redirect.");
+    expect(new URL(location, "https://localhost").pathname).toBe(
+      "/admin/questions",
+    );
+    const page = await owner.get(location);
+    expect(page.html).toContain(
+      "Ask must be one per booking, one per listing, or one per ticket.",
+    );
+  });
+
   for (const [displayType, answerLevel, each] of CHOICE_AT_EACH) {
     test(`the add form refuses a ${displayType} question that asks once for each ${each}`, async () => {
       const { owner } = await openDiscos();

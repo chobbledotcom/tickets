@@ -38,9 +38,8 @@ const clearsStoredKey = (apiKey: SecretFieldResult): boolean =>
   (apiKey.action === "unchanged" && !settings.addressLookup.hasKey);
 
 export const handleAddressLookupPost = settingsHandler<AddressLookupFormData>({
-  advanced: true,
+  endpoint: "addressLookup",
   extract: extractAddressLookupForm,
-  formId: "settings-address-lookup",
   label: "Address lookup settings",
   save: async ({ provider, apiKey }) => {
     // validate() already rejected anything outside the picklist.

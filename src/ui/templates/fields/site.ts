@@ -1,6 +1,7 @@
 /** Site page editor form fields (home, contact, order intro, reviews). */
 
 import { t } from "#i18n";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { defineForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
@@ -40,17 +41,58 @@ export const siteHomeForm = defineForm({
   ] as const,
 });
 
-export const siteContactForm = singleTextForm(
-  "contactPageText",
-  "site.contact.text",
-);
+/** One Site editor page's Markdown text box: where it posts, and the setting
+ * it saves (the field name). */
+const sitePageText = <const Action extends string, const Name extends string>(
+  action: Action,
+  field: Name,
+  prefix: string,
+) => ({ action, field, form: singleTextForm(field, prefix) });
 
-export const siteOrderForm = singleTextForm(
-  "orderIntroText",
-  "site.order.text",
-);
+/** The Site editor pages that save one Markdown text box and switch their
+ * public page on and off. The routes and the editor templates read this one
+ * table. Each field name is also the name of the setting that it saves. The
+ * routes keep the activity-log words. */
+export const SITE_PAGE_FORMS = {
+  contact: {
+    page: adminPattern("siteContact"),
+    text: sitePageText(
+      adminPattern("siteContact"),
+      "contactPageText",
+      "site.contact.text",
+    ),
+    toggle: {
+      action: adminPattern("siteContactFormToggle"),
+      field: "contactFormEnabled",
+      labelKey: "site.contact_form_enabled_label",
+    },
+  },
+  order: {
+    page: adminPattern("siteOrder"),
+    text: sitePageText(
+      adminPattern("siteOrder"),
+      "orderIntroText",
+      "site.order.text",
+    ),
+    toggle: {
+      action: adminPattern("siteOrderToggle"),
+      field: "orderEnabled",
+      labelKey: "site.order_enabled_label",
+    },
+  },
+  reviews: {
+    page: adminPattern("siteReviews"),
+    text: sitePageText(
+      adminPattern("siteReviewsIntro"),
+      "reviewsIntroText",
+      "site.reviews.text",
+    ),
+    toggle: {
+      action: adminPattern("siteReviewsToggle"),
+      field: "reviewsEnabled",
+      labelKey: "site.reviews_enabled_label",
+    },
+  },
+} as const;
 
-export const siteReviewsForm = singleTextForm(
-  "reviewsIntroText",
-  "site.reviews.text",
-);
+export type SitePageName = keyof typeof SITE_PAGE_FORMS;

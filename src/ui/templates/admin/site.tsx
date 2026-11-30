@@ -5,6 +5,7 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { flashOptsPage } from "#templates/admin/admin-page.tsx";
+import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { GuideFooter } from "#templates/components/actions.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import {
@@ -12,9 +13,9 @@ import {
   SaveForm,
 } from "#templates/components/save-form.tsx";
 import {
-  siteContactForm,
+  SITE_PAGE_FORMS,
+  type SitePageName,
   siteHomeForm,
-  siteOrderForm,
 } from "#templates/fields/site.ts";
 import type { AdminLevel, AdminSession } from "#types";
 
@@ -74,6 +75,30 @@ const siteDataPage =
 
 const siteTextForm = renderedFieldsSaveForm(t("common.save"));
 
+/** One Site editor page's Markdown text box form, filled with the saved text. */
+export const sitePageTextForm = (
+  name: SitePageName,
+  value: string,
+): JSX.Element => {
+  const { action, field, form } = SITE_PAGE_FORMS[name].text;
+  return siteTextForm(action, form.render({ [field]: value }));
+};
+
+/** One Site editor page's public-page switch. `intro` sits above the box. */
+export const sitePageToggle = (
+  name: SitePageName,
+  enabled: boolean,
+  intro?: Child,
+): JSX.Element => {
+  const { action, field, labelKey } = SITE_PAGE_FORMS[name].toggle;
+  return (
+    <SaveForm action={action} submitLabel={t("common.save")}>
+      {intro}
+      <SettingsCheckbox checked={enabled} label={t(labelKey)} name={field} />
+    </SaveForm>
+  );
+};
+
 /**
  * Homepage editor - website title + homepage text
  */
@@ -125,13 +150,13 @@ const SpamProtectionNote = ({
     </p>
   );
 
-/** Toggle for the public contact form (always available; Botpoison optional) */
-const ContactFormToggle = ({
-  enabled,
+/** What sits above the public contact form switch: the delivery and spam
+ * protection notes (always available; Botpoison optional). */
+const ContactFormIntro = ({
   hasBusinessEmail,
   botpoisonEnabled,
 }: ContactFormState): JSX.Element => (
-  <SaveForm action="/admin/site/contact/form" submitLabel={t("common.save")}>
+  <>
     <div class="prose">
       <h2>{t("site.contact_form_heading")}</h2>
       <p>
@@ -146,16 +171,7 @@ const ContactFormToggle = ({
       )}
     </div>
     <SpamProtectionNote botpoisonEnabled={botpoisonEnabled} />
-    <label>
-      <input
-        checked={enabled}
-        name="contactFormEnabled"
-        type="checkbox"
-        value="true"
-      />{" "}
-      Enable contact form
-    </label>
-  </SaveForm>
+  </>
 );
 
 /**
@@ -163,23 +179,18 @@ const ContactFormToggle = ({
  */
 export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
   t("site.contact_title"),
-  "/admin/site/contact",
+  SITE_PAGE_FORMS.contact.page,
   (contactPageText, contactForm) => (
     <>
       <h2>{t("site.contact.heading")}</h2>
 
-      {siteTextForm(
-        "/admin/site/contact",
-        siteContactForm.render({
-          contactPageText,
-        }),
-      )}
+      {sitePageTextForm("contact", contactPageText)}
 
-      <ContactFormToggle
-        botpoisonEnabled={contactForm.botpoisonEnabled}
-        enabled={contactForm.enabled}
-        hasBusinessEmail={contactForm.hasBusinessEmail}
-      />
+      {sitePageToggle(
+        "contact",
+        contactForm.enabled,
+        <ContactFormIntro {...contactForm} />,
+      )}
     </>
   ),
 );
@@ -219,7 +230,7 @@ const OrderListingsNote = ({
  */
 export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
   t("site.order_title"),
-  "/admin/site/order",
+  SITE_PAGE_FORMS.order.page,
   (introText, state) => (
     <>
       <div class="prose">
@@ -232,25 +243,9 @@ export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
         <OrderListingsNote listingCount={state.listingCount} />
       </div>
 
-      <SaveForm
-        action="/admin/site/order/toggle"
-        submitLabel={t("common.save")}
-      >
-        <label>
-          <input
-            checked={state.enabled}
-            name="orderEnabled"
-            type="checkbox"
-            value="true"
-          />{" "}
-          Enable order page
-        </label>
-      </SaveForm>
+      {sitePageToggle("order", state.enabled)}
 
-      {siteTextForm(
-        "/admin/site/order",
-        siteOrderForm.render({ orderIntroText: introText }),
-      )}
+      {sitePageTextForm("order", introText)}
     </>
   ),
 );
