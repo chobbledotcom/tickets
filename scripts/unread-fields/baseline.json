@@ -723,10 +723,6 @@
       "fields": ["balanceAttendeeId", "date", "dayCount"]
     },
     {
-      "path": [{ "name": "PaymentProvider" }],
-      "fields": ["setupWebhookEndpoint"]
-    },
-    {
       "path": [{ "name": "SessionMetadata" }],
       "fields": ["_origin"]
     }
