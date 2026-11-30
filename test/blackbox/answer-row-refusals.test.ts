@@ -16,6 +16,18 @@ const CREATED = v.object({ attendee: v.object({ id: v.number() }) });
 /** The longest answer that a listing answer takes. */
 const LIMIT = 10240;
 
+/** A shop with a daily listing, Daily Fair, of up to five places. */
+const openDailyFair = async () => {
+  const shop = await openDiscos();
+  const fair = await addListing(shop.api, {
+    listing_type: "daily",
+    max_attendees: 10,
+    max_quantity: 5,
+    name: "Daily Fair",
+  });
+  return { ...shop, fair };
+};
+
 const openBooking = async () => {
   const shop = await openDiscos();
   const { api, discoA, owner } = shop;
@@ -120,12 +132,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
   });
 
   test("refuses two changed answers for dated rows that a new date puts on one row", async () => {
-    const { api, owner } = await openDiscos();
-    const listing = await addListing(api, {
-      listing_type: "daily",
-      max_attendees: 10,
-      name: "Daily Fair",
-    });
+    const { api, fair: listing, owner } = await openDailyFair();
     const line = await addQuestion(owner, "Listing note", "listing", listing);
     const startAt = (date: string) => `${date}T00:00:00Z`;
     const dates = ["2027-01-02", "2027-01-04"];
@@ -215,13 +222,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
   });
 
   test("an edit to a removed ticket on a dated line names the ticket and its date", async () => {
-    const { api, owner } = await openDiscos();
-    const fair = await addListing(api, {
-      listing_type: "daily",
-      max_attendees: 10,
-      max_quantity: 5,
-      name: "Daily Fair",
-    });
+    const { api, fair, owner } = await openDailyFair();
     const question = await addQuestion(owner, "Ticket note", "quantity", fair);
     const startAt = "2027-01-02T00:00:00Z";
     const answer = (freeText: string, ticket: number) => ({

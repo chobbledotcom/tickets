@@ -9,6 +9,7 @@ import {
   fieldFor,
   openDiscos,
   textOf,
+  withPupilName,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
@@ -449,8 +450,12 @@ describeWithEnv(
     });
 
     test("checks tickets against the desired quantity and preserves a dropped ticket's answer", async () => {
-      const { api, discoA, owner } = await openDiscos();
-      const asked = await addQuestion(owner, "Ticket note", "quantity", discoA);
+      const shop = await withPupilName(
+        await openDiscos(),
+        undefined,
+        "quantity",
+      );
+      const { api, discoA, owner, question: asked } = shop;
       const ticket = freeTextAnswer(asked, discoA.id, "Second ticket", 1);
       const firstField = `${fieldFor(asked, discoA)}_at`;
       const secondField = `${fieldFor(asked, discoA, { ticket: 2 })}_at`;
@@ -462,13 +467,9 @@ describeWithEnv(
       );
       const booking = `${CREATE}/${id}`;
       expect((await api.put(booking, { answers: [ticket] })).status).toBe(400);
+      const raised = [{ listingId: discoA.id, quantity: 2 }];
       expect(
-        (
-          await api.put(booking, {
-            answers: [ticket],
-            lines: [{ listingId: discoA.id, quantity: 2 }],
-          })
-        ).status,
+        (await api.put(booking, { answers: [ticket], lines: raised })).status,
       ).toBe(200);
       const save = (fields: Record<string, string>) =>
         owner.submit(edit(id), fields, `/admin/attendees/${id}`);
@@ -478,7 +479,7 @@ describeWithEnv(
         qty0: "1",
       });
       expect(rejected.html).toContain(
-        "Keep the saved answer for Ticket note (Disco A, ticket 2), or raise the quantity before you edit it.",
+        "Keep the saved answer for Pupil name (Disco A, ticket 2), or raise the quantity before you edit it.",
       );
       expect(rejected.html).toContain("Keep my draft");
       expect(rejected.html).toContain("Changed hidden ticket");

@@ -64,7 +64,8 @@ describeWithEnv(
       assert(!(resent ?? "").includes("Coming by bus"));
     });
 
-    test("renders each ticket's answer under its line and ticket", async () => {
+    /** A buyer of two tickets of Disco A, who names them Ava and Amy. */
+    const bookTwoTickets = async (name: string, email: string) => {
       await configureTestEmail();
       const listing = await createTestListing({
         maxAttendees: 100,
@@ -76,17 +77,18 @@ describeWithEnv(
         "Pupil name",
         "quantity",
       );
-      const attendee = await createTestAttendee(
-        listing.id,
-        listing.slug,
+      const field = (unit: number) =>
+        `question${question.id}_line${listing.id}_0_0_ticket${unit}`;
+      return createTestAttendee(listing.id, listing.slug, name, email, 2, "", {
+        [field(0)]: "Ava",
+        [field(1)]: "Amy",
+      });
+    };
+
+    test("renders each ticket's answer under its line and ticket", async () => {
+      const attendee = await bookTwoTickets(
         "Ticket Buyer",
         "tickets@example.com",
-        2,
-        "",
-        {
-          [`question${question.id}_line${listing.id}_0_0_ticket0`]: "Ava",
-          [`question${question.id}_line${listing.id}_0_0_ticket1`]: "Amy",
-        },
       );
 
       await expectOwedResend(attendee.id, "Ticket Buyer");
@@ -97,28 +99,9 @@ describeWithEnv(
     });
 
     test("leaves out the answer of a ticket the buyer no longer holds", async () => {
-      await configureTestEmail();
-      const listing = await createTestListing({
-        maxAttendees: 100,
-        maxQuantity: 2,
-        name: "Disco A",
-      });
-      const { question } = await seedListingLevelQuestion(
-        [listing.id],
-        "Pupil name",
-        "quantity",
-      );
-      const attendee = await createTestAttendee(
-        listing.id,
-        listing.slug,
+      const attendee = await bookTwoTickets(
         "Fewer Tickets",
         "fewer@example.com",
-        2,
-        "",
-        {
-          [`question${question.id}_line${listing.id}_0_0_ticket0`]: "Ava",
-          [`question${question.id}_line${listing.id}_0_0_ticket1`]: "Amy",
-        },
       );
       await runWrite(
         sql`UPDATE listing_attendees SET quantity = 1 WHERE attendee_id = ${attendee.id}`,
