@@ -24,7 +24,12 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { type Column, declaredTables, type Index } from "./types.ts";
+import {
+  type Column,
+  declaredTables,
+  type Index,
+  plainIndex,
+} from "./types.ts";
 
 const answerLevelColumn = [
   "answer_level",
@@ -110,8 +115,8 @@ export const questionTables = declaredTables([
         ["active", wholeNumberStartingAtOne],
       ],
       indexes: [
-        { columns: ["question_id"], name: "idx_answers_question_id" },
-        { columns: ["modifier_id"], name: "idx_answers_modifier_id" },
+        plainIndex("idx_answers_question_id", "question_id"),
+        plainIndex("idx_answers_modifier_id", "modifier_id"),
       ],
     },
   ],
@@ -126,7 +131,7 @@ export const questionTables = declaredTables([
         sortOrderColumn,
       ],
       indexes: [
-        { columns: ["listing_id"], name: "idx_listing_questions_listing_id" },
+        plainIndex("idx_listing_questions_listing_id", "listing_id"),
         {
           columns: ["listing_id", "question_id"],
           name: "idx_listing_questions_unique",
@@ -143,7 +148,7 @@ export const questionTables = declaredTables([
     "attributes",
     {
       columns: [["id", rowId], ["name", text], sortOrderColumn],
-      indexes: [{ columns: ["sort_order"], name: "idx_attributes_sort_order" }],
+      indexes: [plainIndex("idx_attributes_sort_order", "sort_order")],
     },
   ],
 
@@ -156,9 +161,7 @@ export const questionTables = declaredTables([
         ["text", text],
         sortOrderColumn,
       ],
-      indexes: [
-        { columns: ["attribute_id"], name: "idx_attribute_options_attribute" },
-      ],
+      indexes: [plainIndex("idx_attribute_options_attribute", "attribute_id")],
     },
   ],
 
@@ -178,10 +181,7 @@ export const questionTables = declaredTables([
           name: "idx_listing_attribute_options_pair",
           unique: true,
         },
-        {
-          columns: ["option_id"],
-          name: "idx_listing_attribute_options_option",
-        },
+        plainIndex("idx_listing_attribute_options_option", "option_id"),
       ],
     },
   ],
@@ -217,10 +217,11 @@ export const questionTables = declaredTables([
           unique: true,
         },
         // An attendee list reads the sites of all its plan buyers at once.
-        {
-          columns: ["assigned_attendee_id", "assigned_listing_id"],
-          name: "idx_built_sites_buyer",
-        },
+        plainIndex(
+          "idx_built_sites_buyer",
+          "assigned_attendee_id",
+          "assigned_listing_id",
+        ),
       ],
     },
   ],
@@ -281,18 +282,15 @@ export const questionTables = declaredTables([
         ["unit_index", wholeNumberStartingAtZero],
       ],
       indexes: [
-        {
-          columns: ["attendee_id"],
-          name: "idx_attendee_answers_attendee_id",
-        },
+        plainIndex("idx_attendee_answers_attendee_id", "attendee_id"),
         {
           columns: ["booking_row_id"],
           name: "idx_attendee_answers_booking_row_id",
           where: sql`booking_row_id IS NOT NULL`,
         },
-        { columns: ["answer_id"], name: "idx_attendee_answers_answer_id" },
-        { columns: ["question_id"], name: "idx_attendee_answers_question_id" },
-        { columns: ["string_id"], name: "idx_attendee_answers_string_id" },
+        plainIndex("idx_attendee_answers_answer_id", "answer_id"),
+        plainIndex("idx_attendee_answers_question_id", "question_id"),
+        plainIndex("idx_attendee_answers_string_id", "string_id"),
         {
           columns: ["attendee_id", "answer_id"],
           name: "idx_attendee_answers_unique",
@@ -332,10 +330,7 @@ export const questionTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        {
-          columns: ["entity_type", "entity_id"],
-          name: "idx_system_notes_entity",
-        },
+        plainIndex("idx_system_notes_entity", "entity_type", "entity_id"),
         {
           columns: ["entity_type", "entity_id", "system_name"],
           name: "idx_system_notes_named_unique",

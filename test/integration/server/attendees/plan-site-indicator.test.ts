@@ -31,6 +31,47 @@ const PLAN_WARNING =
 
 const nothingMore = (): Promise<void> => Promise.resolve();
 
+/** The text of one load of an admin page. */
+const pageText = async (path: string): Promise<string> =>
+  (await adminGet(path)).text();
+
+/** A listing that is not a plan, at 300. */
+const plainListing = () =>
+  createTestListing({ maxAttendees: 100, name: "Plain", unitPrice: 300 });
+
+/** Paid buyers `from` to `to` of a plan listing, each with its own payment. */
+const addPlanBuyers = async (
+  planId: number,
+  stem: string,
+  from: number,
+  to: number,
+): Promise<void> => {
+  for (let at = from; at < to; at++) {
+    await createPaidTestAttendee(
+      planId,
+      `Buyer ${at}`,
+      `buyer${at}@test.com`,
+      `pi_${stem}_${at}`,
+      300,
+    );
+  }
+};
+
+/** One attendee who books two plan listings in one order. */
+const twoPlanBuyer = async (
+  plans: readonly [{ id: number }, { id: number }],
+  buyer: { email: string; name: string; paymentId: string },
+) => {
+  const attendee = bookedAttendee(
+    await attendeesApi.createAttendeeAtomic({
+      bookings: plans.map(({ id }) => ({ listingId: id })),
+      ...buyer,
+    }),
+  );
+  await resaveAttendee(attendee);
+  return attendee;
+};
+
 /** The statements of one load of an admin page that match, and the text of
  * the page. */
 const readsOfPage = async (
@@ -137,11 +178,7 @@ describeWithEnv(
       test("decrypts the attendee once to find a plan buyer's warning", async () => {
         using _env = withEnv({ CAN_BUILD_SITES: "true" });
         await createTierListing();
-        const plain = await createTestListing({
-          maxAttendees: 100,
-          name: "Plain",
-          unitPrice: 300,
-        });
+        const plain = await plainListing();
         const plan = await planListing("Site Plan");
 
         const withoutPlan = await detailReadsOfBuyerPage(plain.id, "pi_a");
@@ -165,8 +202,7 @@ describeWithEnv(
           );
           await afterSale(attendee.id, plan.id);
 
-          const page = await adminGet(`/admin/attendees/${attendee.id}`);
-          const html = await page.text();
+          const html = await pageText(`/admin/attendees/${attendee.id}`);
           assertStringIncludes(html, "Site Plan");
           expect(html.includes(PLAN_WARNING)).toBe(shown);
         });
@@ -179,18 +215,11 @@ describeWithEnv(
         const activePlan = await planListing("Active Plan");
         // A payment reference completes the sale, so the buyer is owed a site
         // and the cue shows until a claim serves them.
-        const attendee = bookedAttendee(
-          await attendeesApi.createAttendeeAtomic({
-            bookings: [
-              { listingId: refundedPlan.id },
-              { listingId: activePlan.id },
-            ],
-            email: "alice@test.com",
-            name: "Alice",
-            paymentId: "pi_two_plans",
-          }),
-        );
-        await resaveAttendee(attendee);
+        const attendee = await twoPlanBuyer([refundedPlan, activePlan], {
+          email: "alice@test.com",
+          name: "Alice",
+          paymentId: "pi_two_plans",
+        });
         // The refunded plan was paid and served before its refund.
         await postListingSale({
           attendeeId: attendee.id,
@@ -210,8 +239,7 @@ describeWithEnv(
         );
         await refundBookedOrder(attendee.id, refundedPlan.id);
 
-        const page = await adminGet(`/admin/attendees/${attendee.id}`);
-        const html = await page.text();
+        const html = await pageText(`/admin/attendees/${attendee.id}`);
         // The claim on the refunded plan holds the buyer's one site, so no
         // row asks for a second one.
         assert(!html.includes("no site is assigned yet"));
@@ -223,18 +251,11 @@ describeWithEnv(
         const refundedPlan = await planListing("Refunded Plan");
         const unpaidPlan = await planListing("Unpaid Plan");
         // No payment reference: the sale of the second plan never completed.
-        const attendee = bookedAttendee(
-          await attendeesApi.createAttendeeAtomic({
-            bookings: [
-              { listingId: refundedPlan.id },
-              { listingId: unpaidPlan.id },
-            ],
-            email: "una@test.com",
-            name: "Una",
-            paymentId: "",
-          }),
-        );
-        await resaveAttendee(attendee);
+        const attendee = await twoPlanBuyer([refundedPlan, unpaidPlan], {
+          email: "una@test.com",
+          name: "Una",
+          paymentId: "",
+        });
         for (const plan of [refundedPlan, unpaidPlan]) {
           await postListingSale({
             attendeeId: attendee.id,
@@ -244,8 +265,7 @@ describeWithEnv(
         }
         await refundBookedOrder(attendee.id, refundedPlan.id);
 
-        const page = await adminGet(`/admin/attendees/${attendee.id}`);
-        const html = await page.text();
+        const html = await pageText(`/admin/attendees/${attendee.id}`);
         expectIncludesAll(html, ["Refunded Plan", "Unpaid Plan"]);
         assert(!html.includes("no site is assigned yet"));
       });
@@ -279,15 +299,7 @@ describeWithEnv(
         await createTierListing();
         const plan = await planListing("Site Plan");
         const buyers = 45;
-        for (let at = 0; at < buyers; at++) {
-          await createPaidTestAttendee(
-            plan.id,
-            `Buyer ${at}`,
-            `buyer${at}@test.com`,
-            `pi_many_${at}`,
-            300,
-          );
-        }
+        await addPlanBuyers(plan.id, "many", 0, buyers);
 
         const page = await adminGet("/admin/attendees");
 
@@ -301,11 +313,7 @@ describeWithEnv(
       test("reads no encrypted attendee details to find a plan buyer's warning", async () => {
         using _env = withEnv({ CAN_BUILD_SITES: "true" });
         await createTierListing();
-        const plain = await createTestListing({
-          maxAttendees: 100,
-          name: "Plain",
-          unitPrice: 300,
-        });
+        const plain = await plainListing();
         await createPaidTestAttendee(plain.id, "A", "a@test.com", "pi_a", 300);
         const withoutPlan = await detailReadsOfAttendeesPage();
 
@@ -313,10 +321,7 @@ describeWithEnv(
         await createPaidTestAttendee(plan.id, "B", "b@test.com", "pi_b", 300);
 
         expect(await detailReadsOfAttendeesPage()).toBe(withoutPlan);
-        assertStringIncludes(
-          await (await adminGet("/admin/attendees")).text(),
-          PLAN_WARNING,
-        );
+        assertStringIncludes(await pageText("/admin/attendees"), PLAN_WARNING);
       });
     });
 
@@ -325,21 +330,9 @@ describeWithEnv(
         using _env = withEnv({ CAN_BUILD_SITES: "true" });
         await createTierListing();
         const plan = await planListing("Site Plan");
-        const addBuyers = async (from: number, to: number) => {
-          for (let at = from; at < to; at++) {
-            await createPaidTestAttendee(
-              plan.id,
-              `Buyer ${at}`,
-              `buyer${at}@test.com`,
-              `pi_roster_${at}`,
-              300,
-            );
-          }
-        };
-
-        await addBuyers(0, 1);
+        await addPlanBuyers(plan.id, "roster", 0, 1);
         const one = await referenceReadsOfRoster(plan.id);
-        await addBuyers(1, 4);
+        await addPlanBuyers(plan.id, "roster", 1, 4);
         const many = await referenceReadsOfRoster(plan.id);
 
         expect([one.reads, many.reads]).toEqual([1, 1]);

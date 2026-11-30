@@ -20,7 +20,7 @@ import {
   wholeNumberStartingAtNull,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import { declaredTables, plainIndex } from "./types.ts";
 
 /* jscpd:ignore-start -- static table data, not code */
 const reviewsTable = [
@@ -74,14 +74,8 @@ export const contentTables = declaredTables([
         ["last_activity", wholeNumberStartingAtZero],
       ],
       indexes: [
-        {
-          columns: ["unsubscribed"],
-          name: "idx_contact_prefs_unsubscribed",
-        },
-        {
-          columns: ["last_activity"],
-          name: "idx_contact_prefs_last_activity",
-        },
+        plainIndex("idx_contact_prefs_unsubscribed", "unsubscribed"),
+        plainIndex("idx_contact_prefs_last_activity", "last_activity"),
       ],
     },
   ],
@@ -117,8 +111,8 @@ export const contentTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        { columns: ["provider_id"], name: "idx_sms_messages_provider_id" },
-        { columns: ["created"], name: "idx_sms_messages_created" },
+        plainIndex("idx_sms_messages_provider_id", "provider_id"),
+        plainIndex("idx_sms_messages_created", "created"),
       ],
     },
   ],
@@ -132,9 +126,7 @@ export const contentTables = declaredTables([
         ["webhook_id", textKey],
         ["created", text],
       ],
-      indexes: [
-        { columns: ["created"], name: "idx_processed_sms_inbound_created" },
-      ],
+      indexes: [plainIndex("idx_processed_sms_inbound_created", "created")],
     },
   ],
 
@@ -181,12 +173,12 @@ export const contentTables = declaredTables([
           unique: true,
         },
         // Balance projections scan by account.
-        { columns: ["source_type", "source_id"], name: "idx_transfers_source" },
-        { columns: ["dest_type", "dest_id"], name: "idx_transfers_dest" },
+        plainIndex("idx_transfers_source", "source_type", "source_id"),
+        plainIndex("idx_transfers_dest", "dest_type", "dest_id"),
         // Period reports and statement ordering.
-        { columns: ["occurred_at"], name: "idx_transfers_occurred_at" },
+        plainIndex("idx_transfers_occurred_at", "occurred_at"),
         // Order-scoped guards/refunds group by event.
-        { columns: ["event_group"], name: "idx_transfers_event_group" },
+        plainIndex("idx_transfers_event_group", "event_group"),
         // At most one void per original: a non-NULL reverses_id is unique
         // (SQLite treats NULLs as distinct, so ordinary transfers are free).
         {
@@ -195,7 +187,7 @@ export const contentTables = declaredTables([
           unique: true,
         },
         // The per-order refunded projection scans by the reversed order.
-        { columns: ["reverses_group"], name: "idx_transfers_reverses_group" },
+        plainIndex("idx_transfers_reverses_group", "reverses_group"),
       ],
     },
   ],
@@ -220,10 +212,7 @@ export const contentTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        {
-          columns: ["servicing_attendee_id"],
-          name: "idx_service_costs_servicing",
-        },
+        plainIndex("idx_service_costs_servicing", "servicing_attendee_id"),
         {
           columns: ["transfer_id"],
           name: "idx_service_costs_transfer",
@@ -276,10 +265,7 @@ export const contentTables = declaredTables([
         ["content", textStartingBlank],
       ],
       indexes: [
-        {
-          columns: ["created"],
-          name: "idx_news_posts_created",
-        },
+        plainIndex("idx_news_posts_created", "created"),
         {
           columns: ["slug_index"],
           name: "idx_news_posts_slug_index",
@@ -299,19 +285,13 @@ export const contentTables = declaredTables([
     {
       columns: [["page_id", wholeNumber], ...itemLinkColumns],
       indexes: [
-        {
-          columns: ["page_id", "sort_order"],
-          name: "idx_site_page_items_page",
-        },
+        plainIndex("idx_site_page_items_page", "page_id", "sort_order"),
         {
           columns: ["page_id", "item_type", "item_id"],
           name: "idx_site_page_items_key",
           unique: true,
         },
-        {
-          columns: ["item_type", "item_id"],
-          name: "idx_site_page_items_child_page",
-        },
+        plainIndex("idx_site_page_items_child_page", "item_type", "item_id"),
       ],
     },
   ],
@@ -336,7 +316,7 @@ export const contentTables = declaredTables([
           name: "idx_address_cache_search_index",
           unique: true,
         },
-        { columns: ["created"], name: "idx_address_cache_created" },
+        plainIndex("idx_address_cache_created", "created"),
       ],
     },
   ],

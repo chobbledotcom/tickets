@@ -25,7 +25,7 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { type Column, declaredTables } from "./types.ts";
+import { type Column, declaredTables, plainIndex } from "./types.ts";
 
 /** The plan Stripe reported at subscription time, with the VAT inside each
  * payment. A later listing edit never changes it. */
@@ -49,12 +49,7 @@ export const attendeeTables = declaredTables([
         ["is_reservation", wholeNumberStartingAtZero],
         ["reservation_amount", defaulted(text, "0")],
       ],
-      indexes: [
-        {
-          columns: ["sort_order"],
-          name: "idx_attendee_statuses_sort_order",
-        },
-      ],
+      indexes: [plainIndex("idx_attendee_statuses_sort_order", "sort_order")],
     },
   ],
 
@@ -91,10 +86,7 @@ export const attendeeTables = declaredTables([
         ["phone_index", textStartingBlank],
       ],
       indexes: [
-        {
-          columns: ["kind"],
-          name: "idx_attendees_kind",
-        },
+        plainIndex("idx_attendees_kind", "kind"),
         {
           columns: ["kind"],
           name: "idx_attendees_pending_flags",
@@ -105,14 +97,8 @@ export const attendeeTables = declaredTables([
           name: "idx_attendees_ticket_token_index",
           unique: true,
         },
-        {
-          columns: ["status_id"],
-          name: "idx_attendees_status_id",
-        },
-        {
-          columns: ["phone_index"],
-          name: "idx_attendees_phone_index",
-        },
+        plainIndex("idx_attendees_status_id", "status_id"),
+        plainIndex("idx_attendees_phone_index", "phone_index"),
       ],
     },
   ],
@@ -181,43 +167,44 @@ export const attendeeTables = declaredTables([
           name: "idx_listing_attendees_listing_attendee_start",
           unique: true,
         },
-        {
-          columns: ["attendee_id", "listing_id"],
-          name: "idx_listing_attendees_attendee_listing",
-        },
+        plainIndex(
+          "idx_listing_attendees_attendee_listing",
+          "attendee_id",
+          "listing_id",
+        ),
         // Overlap queries filter `start_at < dayEnd AND end_at > dayStart`
         // where both bounds are in the future. With end_at first, the index
         // range scan skips historical rows (end_at in the past) instead of
         // visiting every row ever booked and rejecting on the residual
         // predicate — per-day capacity SUMs stay O(active rows).
-        {
-          columns: ["listing_id", "end_at", "start_at"],
-          name: "idx_listing_attendees_listing_end_start",
-        },
+        plainIndex(
+          "idx_listing_attendees_listing_end_start",
+          "listing_id",
+          "end_at",
+          "start_at",
+        ),
         // The Logistics tab's Other Attendees list overlaps a date window
         // across ALL listings, so the listing_id-first index above can't serve
         // it. Same end_at-first shape for the same reason: the range scan
         // skips historical rows instead of walking every booking ever made.
-        {
-          columns: ["end_at", "start_at"],
-          name: "idx_listing_attendees_end_start",
-        },
+        plainIndex("idx_listing_attendees_end_start", "end_at", "start_at"),
         // The ledger-replay owner lookup (attendeeIdByLedgerEventGroup) seeks a
         // booking by its event group: WHERE ledger_event_group = ?. Without this
         // it full-scans every row ever booked; the '' default rows (no ledger
         // legs) collapse to one key, so a real group still seeks straight to it.
-        {
-          columns: ["ledger_event_group"],
-          name: "idx_listing_attendees_ledger_event_group",
-        },
+        plainIndex(
+          "idx_listing_attendees_ledger_event_group",
+          "ledger_event_group",
+        ),
         // A subscription delivery seeks its row by status and Stripe id, and
         // the scheduled check walks the live statuses. Rows with no
         // subscription share the blank status key, so neither read visits
         // them.
-        {
-          columns: ["subscription_status", "subscription_id"],
-          name: "idx_listing_attendees_subscription",
-        },
+        plainIndex(
+          "idx_listing_attendees_subscription",
+          "subscription_status",
+          "subscription_id",
+        ),
       ],
     },
   ],
@@ -238,10 +225,11 @@ export const attendeeTables = declaredTables([
           name: "idx_checkout_stages_attendee_id",
           unique: true,
         },
-        {
-          columns: ["state", "created_at"],
-          name: "idx_checkout_stages_state_created_at",
-        },
+        plainIndex(
+          "idx_checkout_stages_state_created_at",
+          "state",
+          "created_at",
+        ),
       ],
     },
   ],
@@ -273,18 +261,19 @@ export const attendeeTables = declaredTables([
       // attendee_id and covering payment_reference turns that into an index
       // range scan instead of a full scan of every retained payment row.
       indexes: [
-        {
-          columns: ["attendee_id", "payment_reference"],
-          name: "idx_processed_payments_attendee_id",
-        },
+        plainIndex(
+          "idx_processed_payments_attendee_id",
+          "attendee_id",
+          "payment_reference",
+        ),
         // Deliberately NOT unique: two real rows can carry one legacy
         // reference (the F21 duplicates this column exposes), and anchor-row
         // mints get their uniqueness from a primary key derived from this
         // value instead.
-        {
-          columns: ["payment_reference_index"],
-          name: "idx_processed_payments_reference_index",
-        },
+        plainIndex(
+          "idx_processed_payments_reference_index",
+          "payment_reference_index",
+        ),
         {
           columns: ["attendee_id"],
           name: "idx_processed_payments_protected_attendee",
@@ -337,19 +326,13 @@ export const attendeeTables = declaredTables([
         ["attendee_id", wholeNumberOrNull],
       ],
       indexes: [
-        {
-          columns: ["attendee_id"],
-          name: "idx_activity_log_attendee_id",
-        },
+        plainIndex("idx_activity_log_attendee_id", "attendee_id"),
         // Per-listing log reads filter on listing_id and order by id DESC.
         // Because id is AUTOINCREMENT (== rowid), this index already orders its
         // entries by (listing_id, id), so the filter + newest-first scan is an
         // index range scan with no sort — instead of scanning the whole
         // (unbounded) log table on every admin listing page view.
-        {
-          columns: ["listing_id"],
-          name: "idx_activity_log_listing_id",
-        },
+        plainIndex("idx_activity_log_listing_id", "listing_id"),
       ],
     },
   ],
@@ -378,14 +361,12 @@ export const attendeeTables = declaredTables([
         ["next_check_at", textOrNull],
       ],
       indexes: [
-        {
-          columns: ["sumup_id"],
-          name: "idx_sumup_checkouts_sumup_id",
-        },
-        {
-          columns: ["recovery_state", "next_check_at"],
-          name: "idx_sumup_checkouts_next_check",
-        },
+        plainIndex("idx_sumup_checkouts_sumup_id", "sumup_id"),
+        plainIndex(
+          "idx_sumup_checkouts_next_check",
+          "recovery_state",
+          "next_check_at",
+        ),
       ],
     },
   ],
@@ -450,10 +431,11 @@ export const attendeeTables = declaredTables([
         ...statefulColumns,
       ],
       indexes: [
-        {
-          columns: ["state", "next_attempt_at"],
-          name: "idx_square_link_ends_next_attempt",
-        },
+        plainIndex(
+          "idx_square_link_ends_next_attempt",
+          "state",
+          "next_attempt_at",
+        ),
       ],
     },
   ],

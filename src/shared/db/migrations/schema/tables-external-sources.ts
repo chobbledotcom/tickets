@@ -12,7 +12,7 @@ import {
   textOrNull,
   wholeNumber,
 } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import { declaredTables, plainIndex } from "./types.ts";
 
 /* jscpd:ignore-end */
 
@@ -52,10 +52,7 @@ export const externalSourceTables = declaredTables([
         ],
       ],
       indexes: [
-        {
-          columns: ["external_id_index"],
-          name: "idx_external_source_links_lookup",
-        },
+        plainIndex("idx_external_source_links_lookup", "external_id_index"),
         {
           // The same source cannot hold the same record under the same id
           // twice. The link write also refuses a second record under one id.
@@ -63,10 +60,7 @@ export const externalSourceTables = declaredTables([
           name: "idx_external_source_links_external",
           unique: true,
         },
-        {
-          columns: ["link_type", "link_id"],
-          name: "idx_external_source_links_target",
-        },
+        plainIndex("idx_external_source_links_target", "link_type", "link_id"),
       ],
     },
   ],
