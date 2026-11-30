@@ -38,6 +38,15 @@ describe("newRowDefaults", () => {
     ).toEqual({ closesAt: "", notes: "" });
   });
 
+  test("gives no value to a rating and to a web address", () => {
+    expect(
+      newRowDefaults([
+        { key: "rating", kind: "rating" },
+        { key: "url", kind: "optionalUrl" },
+      ]),
+    ).toEqual({ rating: null, url: null });
+  });
+
   test("gives a switch true only when its default is true", () => {
     expect(
       newRowDefaults([

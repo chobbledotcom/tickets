@@ -40,8 +40,10 @@ const FIELD_KINDS: Record<FieldKind, true> = {
   listingType: true,
   name: true,
   optionalDatetime: true,
+  optionalUrl: true,
   price: true,
   privateText: true,
+  rating: true,
   recurringInterval: true,
   sealedText: true,
   switch: true,
@@ -150,6 +152,17 @@ describe("field values", () => {
         ["2026-06-01T10:00", "2026-06-01T10:00+01:00", "2026-02-30T10:00Z"],
       ],
       [{ kind: "optionalDatetime" }, [null, "2026-06-01T10:00Z"], [""]],
+    ]);
+  });
+
+  test("a rating takes a whole star count or none, and an address takes a web address or none", () => {
+    expectRules([
+      [{ kind: "rating" }, [null, 1, 5], [0, 6, 2.5, "3"]],
+      [
+        { kind: "optionalUrl" },
+        [null, "https://example.com/r", "http://example.com"],
+        ["ftp://example.com", "not an address", 4],
+      ],
     ]);
   });
 

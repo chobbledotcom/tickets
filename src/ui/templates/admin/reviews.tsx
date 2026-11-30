@@ -23,7 +23,7 @@ import {
   SaveForm,
 } from "#templates/components/save-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import { getReviewForm, reviewFormValues } from "#templates/fields/reviews.ts";
+import { getReviewForm } from "#templates/fields/reviews.ts";
 import { siteReviewsForm } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
@@ -52,12 +52,11 @@ const reviewColumns = (): TableColumn<Review>[] => [
 
 const renderFields = (review: Review | undefined) => {
   const form = getReviewForm();
-  const values = review ? reviewFormValues(review) : undefined;
   return (
     <FormSections
       sections={[
         {
-          children: <Raw html={form.section("details", values)} />,
+          children: <Raw html={form.render(review)} />,
           legend: t("reviews.section.details"),
         },
       ]}

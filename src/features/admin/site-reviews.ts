@@ -7,17 +7,16 @@ import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminReviewEditPage,
   getReviewPages,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
-import {
-  getReviewForm,
-  reviewInputFromForm,
-} from "#templates/fields/reviews.ts";
+import { getReviewForm } from "#templates/fields/reviews.ts";
 
 const views = getReviewPages();
 
@@ -35,7 +34,7 @@ const pages = recordPages(reviewRecord, {
   renderNew: (session, error) => views.newPage(session, error),
   routes: { delete: "reviewDelete", edit: "reviewEdit" },
   savePath: () => "/admin/site/reviews",
-  toInput: reviewInputFromForm,
+  toInput: formInput(REVIEW_FIELDS),
   updateSavePath: () => "/admin/site/reviews",
 });
 

@@ -15,6 +15,7 @@ import type {
 } from "#shared/rest/field-specs.ts";
 import { type SchemaShape, schemaShape } from "#shared/rest/schema-shape.ts";
 import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
+import { MAX_RATING } from "#shared/validation/rating.ts";
 import { ListingTypeSchema, MAX_DURATION_DAYS } from "#types";
 import { TEXT } from "./value-forms.ts";
 
@@ -70,8 +71,13 @@ const KIND_FORMS: Record<FieldKind, (field: FieldSpec) => ValueForm> = {
   listingType: () => ({ form: "one_of", names: ListingTypeSchema.options }),
   name: () => TEXT,
   optionalDatetime: () => ({ form: "or_null", of: TIME }),
+  optionalUrl: () => ({ form: "or_null", of: TEXT }),
   price: () => ({ form: "price" }),
   privateText: () => TEXT,
+  rating: () => ({
+    form: "or_null",
+    of: { form: "whole_number_range", max: MAX_RATING, min: 1 },
+  }),
   recurringInterval: () => ({
     form: "or_empty",
     of: { form: "one_of", names: RecurringIntervalSchema.options },

@@ -11,6 +11,7 @@ import {
   blankAsItself,
   type Codec,
   json,
+  nullable,
   type Typed,
   tidied,
   typed,
@@ -78,8 +79,10 @@ type KindCodecs = {
   listingType: Typed<ListingType>;
   name: Codec<EnvKeyEncrypted, string>;
   optionalDatetime: Codec<EnvKeyEncrypted, string | null>;
+  optionalUrl: Codec<EnvKeyEncrypted | null, string | null>;
   price: Typed<number>;
   privateText: Codec<EnvKeyEncrypted | "", string>;
+  rating: Typed<number | null>;
   recurringInterval: Typed<RecurringIntervalChoice>;
   sealedText: Codec<EnvKeyEncrypted, string>;
   switch: Codec<number, boolean>;
@@ -109,8 +112,10 @@ const KIND_CODECS: {
       encode: (app) => datetime.encode(app ?? ""),
     };
   },
+  optionalUrl: () => nullable(sealed),
   price: () => typed(),
   privateText: () => blankAsItself(sealed),
+  rating: () => typed(),
   recurringInterval: () => typed(),
   sealedText: () => sealed,
   switch: () => yesNo,

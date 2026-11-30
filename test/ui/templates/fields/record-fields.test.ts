@@ -143,3 +143,71 @@ describe("fieldsForm", () => {
     });
   });
 });
+
+describe("fieldsForm for optional and long fields", () => {
+  const form = () =>
+    fieldsForm([
+      {
+        autocomplete: "off",
+        key: "who",
+        kind: "name",
+        label: "reviews.field.name",
+      },
+      { key: "stars", kind: "rating", label: "reviews.field.rating" },
+      {
+        hint: "reviews.field.text_hint",
+        hintFirst: true,
+        key: "words",
+        kind: "sealedText",
+        label: "reviews.field.text",
+        markdown: true,
+      },
+      { key: "link", kind: "optionalUrl", label: "reviews.field.url" },
+    ] as const satisfies readonly FormField[])();
+
+  test("a rating and a web address take a blank box, and Markdown takes a text area", () => {
+    expect(form().fields).toEqual([
+      {
+        autocomplete: "off",
+        label: t("reviews.field.name"),
+        name: "who",
+        required: true,
+        type: "text",
+      },
+      {
+        label: t("reviews.field.rating"),
+        max: 5,
+        min: 1,
+        name: "stars",
+        required: false,
+        type: "number",
+      },
+      {
+        hint: t("reviews.field.text_hint"),
+        hintFirst: true,
+        label: t("reviews.field.text"),
+        markdown: true,
+        name: "words",
+        required: true,
+        type: "textarea",
+      },
+      {
+        label: t("reviews.field.url"),
+        name: "link",
+        required: false,
+        type: "url",
+      },
+    ]);
+  });
+
+  test("a blank rating and a blank web address hold no value", () => {
+    expect(
+      form().validate(
+        new FormParams({ link: "", stars: "", who: "Ann", words: "Good." }),
+      ),
+    ).toEqual({
+      valid: true,
+      values: { link: "", stars: null, who: "Ann", words: "Good." },
+    });
+  });
+});

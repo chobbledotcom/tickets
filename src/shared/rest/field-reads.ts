@@ -58,15 +58,18 @@ const CREATE_VALUES: Partial<Record<FieldKind, (field: FieldSpec) => unknown>> =
     text: () => "",
   };
 
-/** The value a JSON `null` writes: an empty value of each text kind. A kind
- *  without one reads `null` as no value. */
+/** The value a JSON `null` writes: an empty value of each text kind, or null
+ *  for a kind that can hold no value. A kind without one reads `null` as no
+ *  value. */
 const NULL_VALUES: Partial<Record<FieldKind, unknown>> = {
   contactFields: "",
   datetime: "",
   dayPrices: {},
   listingType: "",
   optionalDatetime: "",
+  optionalUrl: null,
   privateText: "",
+  rating: null,
   recurringInterval: "",
   text: "",
 };
@@ -86,7 +89,11 @@ const checkedRead: BodyRead = (field, body, stored) => {
   const value = body[columnName(field.key)];
   if (value === undefined) return okResult(keptValue(field, stored));
   if (value === null) {
-    return okResult(NULL_VALUES[field.kind] ?? keptValue(field, stored));
+    return okResult(
+      Object.hasOwn(NULL_VALUES, field.kind)
+        ? NULL_VALUES[field.kind]
+        : keptValue(field, stored),
+    );
   }
   if (field.markdown === true) {
     const markdown = v.safeParse(markdownValueSchema, value);
@@ -111,8 +118,10 @@ const BODY_READS: Record<FieldKind, BodyRead> = {
   listingType: checkedRead,
   name: nameRead,
   optionalDatetime: checkedRead,
+  optionalUrl: checkedRead,
   price: checkedRead,
   privateText: checkedRead,
+  rating: checkedRead,
   recurringInterval: checkedRead,
   sealedText: checkedRead,
   switch: checkedRead,
@@ -154,6 +163,7 @@ const FORM_READS: Record<
   listingType: orDefault,
   name: (value) => value,
   optionalDatetime: (value, field) => formTime(value, field) || null,
+  optionalUrl: (value) => value || null,
   price: (value, field) => {
     // The page draws the declared default in an optional price box, and a
     // required box that is blank is refused before this read runs. A box with
@@ -166,6 +176,7 @@ const FORM_READS: Record<
     return amount;
   },
   privateText: orDefault,
+  rating: (value) => value,
   recurringInterval: orDefault,
   sealedText: (value) => value,
   switch: (value) => value === "1",

@@ -3,8 +3,13 @@
 
 import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
-import type { ChoiceField, InputField } from "#shared/forms/field.ts";
+import type {
+  ChoiceField,
+  InputField,
+  TextareaField,
+} from "#shared/forms/field.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
+import { MAX_RATING } from "#shared/validation/rating.ts";
 import { validateDate } from "#templates/fields/validators.ts";
 
 /** The text kinds and the box type each one shows. */
@@ -13,30 +18,43 @@ type TextKind = Exclude<FormFieldKind, "switch">;
 const BOX_TYPES = {
   date: "date",
   name: "text",
+  optionalUrl: "url",
+  rating: "number",
   sealedText: "text",
   text: "text",
 } as const satisfies Record<TextKind, InputField["type"]>;
 
-/** The rule each text kind checks before the record reads the value. */
-const BOX_RULES: Record<TextKind, Pick<InputField, "validate">> = {
+/** The rule each text kind checks before the record reads the value. A kind
+ *  that can hold no value takes a blank box. */
+const BOX_RULES: Record<
+  TextKind,
+  Pick<InputField, "max" | "min" | "required" | "validate">
+> = {
   date: { validate: validateDate },
   name: {},
+  optionalUrl: { required: false },
+  rating: { max: MAX_RATING, min: 1, required: false },
   sealedText: {},
   text: {},
 };
 
-/** One box: a text input, or a one-option checkbox group worth "1". */
+/** One box: a text input, a text area, or a one-option checkbox group worth
+ *  "1". */
 type FieldBox<Key extends string> =
   | TextBox<Key>
+  | TextareaField<Key>
   | ChoiceField<"checkbox-group", "1", Key>;
 
-/** The translated hint, after its literal prefix, or nothing when the field
- *  declares neither. */
-const boxHint = (field: FormField): Pick<InputField, "hint"> => {
+/** The translated hint, after its literal prefix, and where it shows. Nothing
+ *  when the field declares neither text. */
+const boxHint = (field: FormField): Pick<InputField, "hint" | "hintFirst"> => {
   const text = `${field.hintPrefix ?? ""}${
     field.hint === undefined ? "" : t(field.hint)
   }`;
-  return text === "" ? {} : { hint: text };
+  if (text === "") return {};
+  return field.hintFirst === true
+    ? { hint: text, hintFirst: true }
+    : { hint: text };
 };
 
 /** The either/or pair, with its translated explanation, or nothing. */
@@ -65,9 +83,12 @@ type TextBox<Key extends string> = InputField<Key> & {
   readonly type: (typeof BOX_TYPES)[TextKind];
 };
 
-/** A text box, required unless its field declares a default, with the texts
- *  and rule its field declares. */
-const textBox = (field: FormField & { kind: TextKind }): TextBox<string> => ({
+/** The facts every text box takes from its field: required unless the field
+ *  declares a default, with the texts and rule the field declares. */
+const textFacts = (field: FormField & { kind: TextKind }) => ({
+  ...(field.autocomplete === undefined
+    ? {}
+    : { autocomplete: field.autocomplete }),
   ...boxHint(field),
   ...(field.default === undefined
     ? {}
@@ -81,9 +102,17 @@ const textBox = (field: FormField & { kind: TextKind }): TextBox<string> => ({
   ...(field.requiredMessageKey === undefined
     ? {}
     : { requiredMessage: t(field.requiredMessageKey) }),
-  type: BOX_TYPES[field.kind],
   ...BOX_RULES[field.kind],
 });
+
+/** A text box of the type its kind shows. A Markdown field takes a text
+ *  area. */
+const textBox = (
+  field: FormField & { kind: TextKind },
+): TextBox<string> | TextareaField =>
+  field.markdown === true
+    ? { ...textFacts(field), markdown: true, type: "textarea" }
+    : { ...textFacts(field), type: BOX_TYPES[field.kind] };
 
 /** The box of one field. */
 const fieldBox = (field: FormField): FieldBox<string> => {
