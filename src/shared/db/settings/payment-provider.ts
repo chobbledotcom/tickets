@@ -286,8 +286,8 @@ const updaters = {
   // --- Square writes ---
   square: {
     accessToken: encryptedUpdate(CONFIG_KEYS.SQUARE_ACCESS_TOKEN),
-    locationId: rawUpdate(CONFIG_KEYS.SQUARE_LOCATION_ID, "square_location_id"),
-    sandbox: boolUpdate(CONFIG_KEYS.SQUARE_SANDBOX, "square_sandbox"),
+    locationId: rawUpdate(CONFIG_KEYS.SQUARE_LOCATION_ID),
+    sandbox: boolUpdate(CONFIG_KEYS.SQUARE_SANDBOX),
     webhookSignatureKey: encryptedUpdate(
       CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY,
     ),
