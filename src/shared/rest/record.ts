@@ -32,6 +32,7 @@ import {
   type RecordWrites,
   type Refused,
   type RowOf,
+  recordFieldsOrNull,
   recordSurfaceOf,
   type StateOf,
   type UpdateCommand,
@@ -189,6 +190,7 @@ const buildRecord = <
   type State = StateOf<Shape>;
   type RecordTable = TableHandle<RecordTableOf<Shape>>;
   const surface = recordSurfaceOf(spec.surface);
+  const fields = recordFieldsOrNull(spec) ?? [];
   const rule = spec.rule ?? acceptInput;
   const getAll =
     spec.getAll ??
@@ -289,10 +291,7 @@ const buildRecord = <
     input: Input,
     run: () => Promise<Answer>,
   ): Promise<Answer | Refused> => {
-    const message = fieldsTooLongErrorOrNull(
-      spec.fields ?? [],
-      input as object,
-    );
+    const message = fieldsTooLongErrorOrNull(fields, input as object);
     return message === null
       ? run()
       : Promise.resolve<Refused>({ kind: "refused", message });
@@ -380,7 +379,7 @@ const buildRecord = <
       plan,
       statementFor: (value) =>
         recordsOf(table).insertStatement(
-          newRecordOf(table, spec.fields)(value as object),
+          newRecordOf(table, fields)(value as object),
         ),
       verb: "created",
     });

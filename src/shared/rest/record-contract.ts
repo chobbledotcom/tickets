@@ -278,6 +278,13 @@ export const recordSurfaceOf = (
   return { deleteDestination: ids.remove, detail: ids.detail, list: ids.list };
 };
 
+/** The fields of a record: its own list, or the list its API entry writes.
+ *  Null means the record declares no field list, which a record with its own
+ *  write shape can do. */
+export const recordFieldsOrNull = (
+  spec: Pick<RecordSpec<RecordShape>, "api" | "fields">,
+): FieldSpecs | null => spec.fields ?? spec.api?.fields ?? null;
+
 /**
  * The declaration of one admin record.
  *
@@ -311,9 +318,10 @@ export interface RecordSpec<
   /** A refusal the JSON delete answers beyond the confirmation check. The
    * page can declare its own pre-render guard. */
   readonly deleteRefusal?: DeleteRefusal;
-  /** The declared fields. A generated create starts from their defaults for
-   * the fields that its input leaves out. Both doors refuse a text past the
-   * cap of its field, before the rule and before a declared write command. */
+  /** The declared fields, when the API entry declares none. A generated
+   * create starts from their defaults for the fields that its input leaves
+   * out. Both doors refuse a text past the cap of its field, before the rule
+   * and before a declared write command. */
   readonly fields?: FieldSpecs;
   readonly getAll?: GetAllCommand<ListRowOf<Shape>>;
   /** Link create/update log entries to the row (the listing log does). */

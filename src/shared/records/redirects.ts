@@ -16,7 +16,6 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import {
   checkRedirectFrom,
   checkRedirectTo,
@@ -56,7 +55,6 @@ export const redirectRecord = defineRecord<
 >()({
   activityName: "Redirect",
   api: ADMIN_API_RESOURCES.redirects,
-  fields: REDIRECT_FIELDS,
   getAll: redirects.getAll,
   logName: fromPathOf,
   nameField: "fromPath",

@@ -44,6 +44,7 @@ describe("the review rule", () => {
     });
   });
 
+  /* jscpd:ignore-start -- static data, not code */
   const cases: readonly [string, Record<string, unknown>, string][] = [
     ["a blank name", { name: " " }, "nameRequired"],
     ["a low rating", { rating: 0 }, "ratingInvalid"],
@@ -54,6 +55,7 @@ describe("the review rule", () => {
     ["a non-web URL", { url: "ftp://x.co" }, "urlInvalid"],
     ["a malformed URL", { url: "not a url" }, "urlInvalid"],
   ];
+  /* jscpd:ignore-end */
 
   for (const [name, overrides, error] of cases) {
     test(`refuses ${name}`, () => {

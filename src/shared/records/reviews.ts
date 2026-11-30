@@ -38,6 +38,7 @@ const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
 
 /** The review texts and the caps of their form boxes. The form trims each
  *  text before the write. */
+/* jscpd:ignore-start -- a list of field records, not code */
 const REVIEW_FIELDS = [
   { key: "name", kind: "name", label: "reviews.field.name" },
   {
@@ -53,6 +54,7 @@ const REVIEW_FIELDS = [
     max: MAX_INPUT_LENGTH,
   },
 ] as const satisfies FieldSpecs;
+/* jscpd:ignore-end */
 
 const rule = (input: ReviewInput) => {
   const result = reviewRule(input);

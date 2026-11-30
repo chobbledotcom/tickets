@@ -15,7 +15,6 @@ import {
 import type { NamedSortOrderInput } from "#db/common-schema.ts";
 import { tables } from "#db/select/tables.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 
@@ -24,7 +23,6 @@ export const attributeRecord = defineNamedRowRecord<
 >()({
   activityName: "Attribute",
   api: ADMIN_API_RESOURCES.attributes,
-  fields: ATTRIBUTE_FIELDS,
   nameLabel: "attributes.name_label",
   onDelete: (id) => deleteAttribute(id),
   order: attributesOrder,
