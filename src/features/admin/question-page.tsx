@@ -27,12 +27,12 @@ import {
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
+import { flatText } from "#shared/flat-text.ts";
 import {
   QuestionAnswersSection,
   QuestionEditPanel,
   QuestionListingsSection,
 } from "#templates/admin/question-detail.tsx";
-import { questionTextFlat } from "#templates/admin/questions.tsx";
 
 const loadEditPanel: EditPanelLoader<QuestionWithAnswers> = (
   question,
@@ -77,7 +77,7 @@ export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
     overview,
     deleteActionTab("questions.delete.submit", "questionDelete"),
   ],
-  titleOf: (question) => questionTextFlat(question.text),
+  titleOf: (question) => flatText(question.text),
 });
 
 /** A refused edit answers with the whole Overview. The form keeps what the

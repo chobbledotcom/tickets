@@ -20,7 +20,7 @@ export const GROUP_FIELDS = [
   // overrides and fixed quantities for each package.
   { key: "isPackage", kind: "switch" },
   { default: 0, key: "maxAttendees", kind: "count", min: 0 },
-  { key: "name", kind: "name", required: true },
+  { key: "name", kind: "name", label: "common.name", required: true },
   // On, one group scan checks in every member listing the ticket holds.
   { key: "scanChecksInAllListings", kind: "switch" },
   // On, the group's booking page also offers hidden member listings. Off, a

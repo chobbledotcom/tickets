@@ -2,7 +2,11 @@
 
 import * as v from "valibot";
 import { type ListedDatabase, requireListedDatabase } from "#db/host.ts";
-import { type ApiRequestInit, defineApiClient } from "#shared/api-client.ts";
+import {
+  type ApiRequestInit,
+  defineApiClient,
+  faultNamingError,
+} from "#shared/api-client.ts";
 import {
   getTursoApiToken,
   getTursoGroup,
@@ -10,7 +14,7 @@ import {
   tursoDatabaseSlug,
 } from "#shared/config.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { type FetchResult, jsonHeaders, parseApiError } from "#shared/fetch.ts";
+import { type FetchResult, jsonHeaders } from "#shared/fetch.ts";
 import type {
   CreateDatabaseFn,
   DatabaseCredentials,
@@ -85,22 +89,6 @@ interface TursoDatabaseKeyApi {
   listDatabases(organization: string): Promise<Result<ListedDatabase[]>>;
 }
 
-const parseResponse = <Output>(
-  schema: v.GenericSchema<unknown, Output>,
-  text: string,
-  label: string,
-): Output => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error(`${label} returned invalid JSON`);
-  }
-  const result = v.safeParse(schema, parsed);
-  if (!result.success) throw new Error(`${label} returned an invalid response`);
-  return result.output;
-};
-
 const databasePath = (organization: string, name = ""): string =>
   `/v1/organizations/${encodeURIComponent(organization)}/databases${
     name ? `/${encodeURIComponent(name)}` : ""
@@ -121,31 +109,34 @@ export const createTursoApi = (
   const client = defineApiClient({
     baseUrl: TURSO_API_BASE,
     headers: () => jsonHeaders({ Authorization: `Bearer ${apiToken}` }),
+    unreadableError: faultNamingError,
   });
-  /** Fetch a Turso API path. Cleanup deletes pass `interruptible: false`
-   * so an aborted signal never prevents removal of an incomplete destination. */
-  const fetchApi = (
-    path: string,
-    init: ApiRequestInit = {},
-    interruptible = true,
-  ): Promise<FetchResult> =>
-    client.raw(path, {
-      ...init,
-      ...(interruptible && signal !== undefined ? { signal } : {}),
-    });
+  /** The init an interruptible call carries: the caller's own, plus the
+   * abort signal when there is one. */
+  const withSignal = (init: ApiRequestInit): ApiRequestInit =>
+    signal === undefined ? init : { ...init, signal };
 
-  const deleteDatabase = async (
+  /** Delete one database. The call carries no abort signal, so an interrupt
+   * never prevents removal of an incomplete destination. */
+  const deleteDatabase = (
     organization: string,
     name: string,
-  ): Promise<Result<void>> => {
-    const response = await fetchApi(
+  ): Promise<Result<void>> =>
+    client.send(
       databasePath(organization, tursoDatabaseSlug(name)),
       { method: "DELETE" },
-      false,
+      "Delete database",
     );
-    return response.ok
-      ? okResult(undefined)
-      : parseApiError(response, "Delete database");
+
+  /** Read the body of a call that already changed the platform. An unreadable
+   * body fails the whole step, so its message names the step. */
+  const readChanged = <Output>(
+    response: FetchResult,
+    schema: v.GenericSchema<unknown, Output>,
+    label: string,
+  ): Result<Output> => {
+    const body = client.read(response, schema, label);
+    return body.ok ? body : errorResult(`${label} failed: ${body.error}`);
   };
 
   const cleanUpFailedCreate = async (
@@ -168,49 +159,45 @@ export const createTursoApi = (
   const postCreateRequest = (
     request: CreateTursoDatabaseRequest,
     name: string,
-  ): Promise<FetchResult> =>
-    fetchApi(databasePath(request.organization), {
-      body: JSON.stringify({
-        group: request.group,
-        name,
-        ...(request.seed ? { seed: { type: request.seed } } : {}),
+  ): Promise<Result<FetchResult>> =>
+    client.fetch(
+      databasePath(request.organization),
+      withSignal({
+        body: JSON.stringify({
+          group: request.group,
+          name,
+          ...(request.seed ? { seed: { type: request.seed } } : {}),
+        }),
+        method: "POST",
       }),
-      method: "POST",
-    });
+      "Create database",
+    );
 
-  /** Fetch one Turso list and answer its entries, or report the refusal. */
+  /** Fetch one Turso list and answer its entries, or report the failure. */
   const readList = async <Output, Entry>(
     path: string,
     schema: v.GenericSchema<unknown, Output>,
     label: string,
     entriesOf: (output: Output) => Entry[],
   ): Promise<Result<Entry[]>> => {
-    const response = await fetchApi(path);
-    return response.ok
-      ? okResult(entriesOf(parseResponse(schema, response.text, label)))
-      : parseApiError(response, label);
+    const list = await client.request(path, withSignal({}), schema, label);
+    return list.ok ? okResult(entriesOf(list.value)) : list;
   };
 
   /** Ask the platform for one new full-access token for a database. */
   const generateToken: DatabaseKeyFn<string> = async (organization, name) => {
+    const label = "Generate database token";
     try {
-      const tokenResponse = await fetchApi(
+      const issued = await client.fetch(
         `${databasePath(organization, name)}/auth/tokens?authorization=full-access`,
-        { method: "POST" },
+        withSignal({ method: "POST" }),
+        label,
       );
-      if (!tokenResponse.ok) {
-        return parseApiError(tokenResponse, "Generate database token");
-      }
-      const { jwt } = parseResponse(
-        TursoTokenSchema,
-        tokenResponse.text,
-        "Generate database token",
-      );
-      return okResult(jwt);
+      if (!issued.ok) return issued;
+      const token = readChanged(issued.value, TursoTokenSchema, label);
+      return token.ok ? okResult(token.value.jwt) : token;
     } catch (error) {
-      return errorResult(
-        `Generate database token failed: ${errorMessage(error)}`,
-      );
+      return errorResult(`${label} failed: ${errorMessage(error)}`);
     }
   };
 
@@ -218,28 +205,22 @@ export const createTursoApi = (
     request: CreateTursoDatabaseRequest,
   ): Promise<Result<TursoDatabaseCredentials>> => {
     const name = tursoDatabaseSlug(request.name);
-    let createResponse: FetchResult;
+    let created: Result<FetchResult>;
     try {
-      createResponse = await postCreateRequest(request, name);
+      created = await postCreateRequest(request, name);
     } catch (error) {
       return errorResult(`Create database failed: ${errorMessage(error)}`);
     }
-    if (!createResponse.ok)
-      return parseApiError(createResponse, "Create database");
-    let database: v.InferOutput<typeof TursoDatabaseSchema>;
-    try {
-      database = parseResponse(
-        CreateTursoDatabaseSchema,
-        createResponse.text,
-        "Create database",
-      ).database;
-    } catch (error) {
-      return await cleanUpFailedCreate(
-        request.organization,
-        name,
-        `Create database failed: ${errorMessage(error)}`,
-      );
+    if (!created.ok) return created;
+    const body = readChanged(
+      created.value,
+      CreateTursoDatabaseSchema,
+      "Create database",
+    );
+    if (!body.ok) {
+      return await cleanUpFailedCreate(request.organization, name, body.error);
     }
+    const { database } = body.value;
     if (database.Name !== name) {
       return errorResult(
         `Create database returned an unexpected name: ${database.Name}`,
@@ -261,23 +242,21 @@ export const createTursoApi = (
   return {
     createDatabase,
     databaseExists: async (organization, name) => {
-      const response = await fetchApi(
+      const found = await client.send(
         databasePath(organization, tursoDatabaseSlug(name)),
+        withSignal({}),
+        "Check database",
+        { notFound: false },
       );
-      if (response.ok) return okResult(true);
-      if (response.status === 404) return okResult(false);
-      return parseApiError(response, "Check database");
+      return found.ok ? okResult(found.value !== false) : found;
     },
     deleteDatabase,
-    invalidateDatabaseTokens: async (organization, name) => {
-      const rotated = await fetchApi(
+    invalidateDatabaseTokens: (organization, name) =>
+      client.send(
         `${databasePath(organization, name)}/auth/rotate`,
-        { method: "POST" },
-      );
-      return rotated.ok
-        ? okResult(undefined)
-        : parseApiError(rotated, "Rotate database key");
-    },
+        withSignal({ method: "POST" }),
+        "Rotate database key",
+      ),
     issueDatabaseToken: generateToken,
     listDatabases: (organization) =>
       readList(

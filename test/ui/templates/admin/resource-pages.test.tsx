@@ -1,14 +1,15 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
-import { escapeHtml } from "#jsx/escape-html.ts";
+import {
+  recordDeletePage,
+  resourceDeletePage,
+} from "#templates/admin/delete-page.tsx";
 import {
   type AdminResourcePagesConfig,
-  confirmDeleteSpec,
   defineAdminResourcePages,
   deleteLinkColumn,
   editNameColumn,
-  pageLabels,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
@@ -38,17 +39,6 @@ const secondEntity: SyntheticResource = {
 const config = {
   active: "/admin/settings",
   basePath: "/admin/widgets",
-  delete: {
-    children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
-    confirm: ({ name }) => ({
-      args: { name: escapeHtml(name) },
-      key: "statuses.delete_confirm",
-    }),
-    danger: true,
-    label: "Widget name",
-    name: ({ name }) => name,
-    prompt: ({ name }) => ({ args: { name }, key: "news.delete_prompt" }),
-  },
   list: {
     add: "statuses.add_status_button",
     columns: [
@@ -96,31 +86,6 @@ const listPage = (
 
 describe("admin resource page factory", () => {
   beforeAll(setupAdminPageTest);
-
-  test("builds one resource's six page labels from its key", () => {
-    // Every role reads its own scheme key, so a swap between the create and
-    // delete pages, or a Title Case copy slip, fails here.
-    expect(pageLabels("statuses")).toEqual({
-      addHeading: "Add attendee status",
-      addSubmit: "Create status",
-      addTitle: "Add attendee status",
-      deleteButton: "Delete status",
-      deleteTitle: "Delete attendee status",
-      listTitle: "Attendee statuses",
-    });
-  });
-
-  test("the usual delete spec names the entity and warns as dangerous", () => {
-    const spec = confirmDeleteSpec<SyntheticResource>({
-      name: ({ name }) => name,
-    })("redirects");
-    expect(spec.danger).toBe(true);
-    expect(spec.label).toBe("From page");
-    expect(spec.confirm?.(entity)).toEqual({
-      args: { name: "Widget & One" },
-      key: "redirects.delete.confirm",
-    });
-  });
 
   test("the delete link column opens the row's delete page", () => {
     const column = deleteLinkColumn<SyntheticResource>(
@@ -220,24 +185,62 @@ describe("admin resource page factory", () => {
       '<a class="active" href="/admin/settings">',
     ]);
   });
+});
 
-  test("renders every configured delete detail and the dangerous submit", () => {
-    const html = pages.deletePage(
-      entity,
-      OWNER_SESSION,
-      "Widget did not match.",
-    );
+describe("delete page table", () => {
+  beforeAll(setupAdminPageTest);
+
+  test("renders every delete detail from the table and the record", () => {
+    const html = recordDeletePage("groupDelete", {
+      args: ({ code }: SyntheticResource) => ({ slug: code }),
+      children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
+      name: ({ name }) => name,
+    })(entity, OWNER_SESSION, "Widget did not match.");
 
     expectIncludesAll(html, [
-      'action="/admin/widgets/17/delete"',
+      'action="/admin/groups/17/delete"',
       "Widget did not match.",
-      "<h1>Delete attendee status</h1>",
-      'Type the status name "Widget &amp; One" to confirm deletion:',
-      "Type the post name &quot;Widget &amp; One&quot; to confirm deletion.",
+      "<h1>Delete Group</h1>",
+      "the group <strong>Widget &amp; One</strong> (W-17)?",
+      "<p>Listings in this group will not be deleted.",
+      "Type the group name &quot;Widget &amp; One&quot; to confirm.",
       '<p data-delete-extra="true">Code: W-17</p>',
       'name="confirmIdentifier" placeholder="Widget &amp; One" required',
-      '<button class="danger" type="submit">',
-      "Delete status",
+      '<button type="submit">',
+      "Delete Group",
     ]);
+  });
+
+  test("names a page from its resource keys and escapes only the HTML", () => {
+    const html = recordDeletePage("userDelete", {
+      args: (user: { id: number; level: string; name: string }) => ({
+        level: user.level,
+      }),
+      name: (user) => user.name,
+    })({ id: 4, level: "<owner>", name: "Al & Bo" }, OWNER_SESSION);
+
+    expectIncludesAll(html, [
+      "<title>Delete User: Al &amp; Bo</title>",
+      "<h1>Delete User</h1>",
+      "<p>Warning: This will permanently delete the user Al &amp; Bo (&lt;owner&gt;)",
+      "their username &quot;Al &amp; Bo&quot; into the box below:</p>",
+      'action="/admin/users/4/delete"',
+      '<button class="danger" type="submit">',
+    ]);
+  });
+
+  test("leaves out the heading and opens with the warning", () => {
+    const html = resourceDeletePage("apiKeyDelete", {
+      name: (apiKey: { id: number; name: string }) => apiKey.name,
+      params: (apiKey) => ({ apiKeyId: apiKey.id }),
+    })({ id: 9, name: "Zapier" }, OWNER_SESSION, "Name does not match.");
+
+    expectIncludesAll(html, [
+      "<title>Delete: Zapier</title>",
+      "Name does not match.",
+      '<div class="prose"><p>Warning: This will permanently delete this API key.',
+      'action="/admin/api-keys/9/delete"',
+    ]);
+    assert(!html.includes("<h1>"));
   });
 });
