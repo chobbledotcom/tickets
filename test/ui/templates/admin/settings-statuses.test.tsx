@@ -8,6 +8,7 @@ import {
   AttendeeStatusEditPanel,
   retireStatusDeletePage,
   type StatusRetire,
+  statusDeletePage,
   statusPages,
 } from "#templates/admin/settings-statuses.tsx";
 import {
@@ -179,7 +180,7 @@ describe("attendee status templates", () => {
   });
 
   test("renders a non-dangerous typed-name delete form", () => {
-    const html = statusPages.deletePage(
+    const html = statusDeletePage(
       RESERVED_STATUS,
       OWNER_SESSION,
       "Status is still in use",
@@ -190,7 +191,7 @@ describe("attendee status templates", () => {
       'action="/admin/settings/statuses/7/delete"',
       "<h1>Delete attendee status</h1>",
       "<title>Delete attendee status</title>",
-      "Type the status name &quot;Reserved&quot; to confirm deletion:",
+      '<p>Type the status name "Reserved" to confirm deletion:</p>',
       'name="confirmIdentifier"',
       "Delete status",
     ]);
@@ -223,7 +224,7 @@ describe("the delete page of a status attendees hold", () => {
 
     expectIncludesAll(html, [
       "1 attendee holds this status.",
-      t("statuses.delete_reassign_warning"),
+      t("statuses.delete.warning"),
     ]);
     expect(html).toMatch(/<select[^>]*name="reassignStatusId"[^>]*required/);
     // The empty prompt stays preselected, so a save without a real pick
@@ -240,7 +241,7 @@ describe("the delete page of a status attendees hold", () => {
     const html = render(null);
 
     assert(!html.includes('name="reassignStatusId"'));
-    assert(!html.includes(t("statuses.delete_reassign_warning")));
+    assert(!html.includes(t("statuses.delete.warning")));
   });
 
   test("renders a non-dangerous delete button for every kind of retire", () => {

@@ -4,5 +4,5 @@
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 
 export const ATTRIBUTE_FIELDS = [
-  { key: "name", kind: "name" },
+  { key: "name", kind: "name", label: "common.name" },
 ] as const satisfies FieldSpecs;

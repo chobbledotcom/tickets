@@ -29,6 +29,7 @@ import {
   type ContactInfoKey,
   contactInfoFrom,
 } from "#shared/contact-info.ts";
+import { tooLongErrorOrNull, withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { parseArray, requireStrings } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -269,14 +270,13 @@ const parseStatusAndToken: BodyRead<{
   // The token names the buyer's ticket page and sits inside the encrypted
   // PII blob. It shares the length cap every other create-body text field
   // carries, so it stays bounded.
-  if (
-    typeof ticketToken === "string" &&
-    ticketToken.length > MAX_INPUT_LENGTH
-  ) {
-    return errorResult(
-      `ticketToken must be ${MAX_INPUT_LENGTH} characters or fewer`,
-    );
-  }
+  const tooLong =
+    typeof ticketToken === "string"
+      ? tooLongErrorOrNull([
+          { label: "ticketToken", max: MAX_INPUT_LENGTH, text: ticketToken },
+        ])
+      : null;
+  if (tooLong !== null) return errorResult(tooLong);
   const statuses = await attendeeStatuses.getAll();
   const statusId = resolveStatusId(status as string | undefined, statuses);
   if (!statusId.ok) return statusId;
@@ -306,12 +306,10 @@ const parseAnsweredValue = (
       return errorResult(`${at}.freeText must be non-empty text`);
     }
     const trimmed = freeText.trim();
-    if (trimmed.length > MAX_TEXTAREA_LENGTH) {
-      return errorResult(
-        `${at}.freeText must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
-      );
-    }
-    return okResult({ freeText: trimmed, questionId: question.id });
+    return withinCaps(
+      [{ label: `${at}.freeText`, max: MAX_TEXTAREA_LENGTH, text: trimmed }],
+      { freeText: trimmed, questionId: question.id },
+    );
   }
   const answerId = positiveIntegerId(entry.answerId);
   const answer =

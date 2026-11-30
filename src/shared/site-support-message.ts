@@ -9,11 +9,7 @@
 
 import * as v from "valibot";
 import type { BuiltSite, HostingProvider } from "#db/built-sites/types.ts";
-import {
-  bunnyGetJson,
-  bunnyRequest,
-  parseBunnyError,
-} from "#shared/bunny-api.ts";
+import { bunnyGetJson, bunnySend } from "#shared/bunny-api.ts";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import type { DenoEnvVar } from "#shared/deno-deploy-schema.ts";
 import { okResult, type Result } from "#shared/result.ts";
@@ -80,15 +76,13 @@ const writeBunnySupportMessage = async (
   hostingId: string,
   value: string,
 ): Promise<SupportMessageResult> => {
-  const response = await bunnyRequest(
+  const sent = await bunnySend(
     `/compute/script/${encodeURIComponent(hostingId)}/variables`,
     "PUT",
+    "Set support message",
     JSON.stringify({ DefaultValue: value, Name: SUPPORT_MESSAGE_KEY }),
   );
-  if (!response.ok) {
-    return parseBunnyError(response, "Set support message");
-  }
-  return okResult(value);
+  return sent.ok ? okResult(value) : sent;
 };
 
 /** Run `act` with the app's entry for the Support tab's key that the

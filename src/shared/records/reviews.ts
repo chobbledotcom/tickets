@@ -10,6 +10,7 @@ import {
 } from "#db/reviews.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import { logNameActivity, type RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -29,20 +30,34 @@ import type { Review } from "#shared/reviews/types.ts";
 const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
   dateInvalid: "reviews.error.date_invalid",
   nameRequired: "reviews.error.name_required",
-  nameTooLong: "reviews.error.name_too_long",
   ratingInvalid: "reviews.error.rating_invalid",
   textRequired: "reviews.error.text_required",
-  textTooLong: "reviews.error.text_too_long",
   urlInvalid: "reviews.error.url_invalid",
-  urlTooLong: "reviews.error.url_too_long",
 };
 /* jscpd:ignore-end */
 
+/** The review texts and the caps of their form boxes. The form trims each
+ *  text before the write. */
+/* jscpd:ignore-start -- a list of field records, not code */
+const REVIEW_FIELDS = [
+  { key: "name", kind: "name", label: "reviews.field.name" },
+  {
+    key: "text",
+    kind: "text",
+    label: "reviews.field.text",
+    max: MAX_TEXTAREA_LENGTH,
+  },
+  {
+    key: "url",
+    kind: "text",
+    label: "reviews.field.url",
+    max: MAX_INPUT_LENGTH,
+  },
+] as const satisfies FieldSpecs;
+/* jscpd:ignore-end */
+
 const rule = (input: ReviewInput) => {
-  const result = reviewRule(input, {
-    name: MAX_INPUT_LENGTH,
-    text: MAX_TEXTAREA_LENGTH,
-  });
+  const result = reviewRule(input);
   return result.ok ? result : errorResult(t(REVIEW_ERROR_KEYS[result.error]));
 };
 
@@ -72,6 +87,7 @@ export const reviewRecord = defineNamedRowRecord<
   RecordShapeOf<Review, ReviewInput>
 >()({
   activityName: "Review",
+  fields: REVIEW_FIELDS,
   getAll: getAllReviews,
   load: getReviewById,
   nameLabel: "reviews.field.name",
