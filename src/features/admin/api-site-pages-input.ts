@@ -13,21 +13,28 @@ import {
   removePageItem,
 } from "#db/site-page-items.ts";
 import type { SitePageWriteInput } from "#db/site-pages.ts";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   CreateSitePageBodySchema,
   FixedPageBodySchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
+import type { Field } from "#shared/forms/field.ts";
+import { tooLongErrorOrNull } from "#shared/forms/validation.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
-import { parseApiBody, writeEntityName } from "#shared/rest/crud-parsers.ts";
+import {
+  parseApiBody,
+  parseEach,
+  writeEntityName,
+} from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isReservedSlug, wouldCreateCycle } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
 import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import type { SitePage, SitePageItem } from "#types";
-import { CONTENT_FIELD_LIMITS } from "./content-form-fields.ts";
+import { sitePageEditForm } from "./site-pages-form.ts";
 
 /** JSON body accepted by POST /api/admin/site-pages. A new page is always a
  *  root page, so the create body carries no parent. */
@@ -40,80 +47,70 @@ export type UpdateSitePageBody = v.InferOutput<typeof UpdateSitePageBodySchema>;
 // DELETE /api/admin/site-pages/:pageId takes the shared DeleteBody the
 // crud-parsers module exports.
 
-/** The maxlength refusal names the field by the label the form's own refusal
- *  uses, so both surfaces answer with the same words. */
-const FIELD_LABELS = {
-  content: () => t("fields.content"),
-  meta_description: () => t("fields.meta_description"),
-  meta_title: () => t("fields.meta_title"),
-} as const;
+/** The boxes of the page's edit form, by name. Each box's label and cap are
+ *  the ones the form's own length refusal uses, so both doors answer with
+ *  the same words. */
+const PAGE_BOXES: ReadonlyMap<string, Field> = new Map(
+  sitePageEditForm.fields.map((box) => [box.name, box]),
+);
 
-/** The cap of each writable text field, keyed by the JSON field name. */
-const TEXT_LIMITS: Record<keyof typeof FIELD_LABELS, number> = {
-  content: CONTENT_FIELD_LIMITS.content,
-  meta_description: CONTENT_FIELD_LIMITS.metaDescription,
-  meta_title: CONTENT_FIELD_LIMITS.metaTitle,
-};
-
-/** The stored text values the writable text fields keep when the body is
- *  silent, keyed by the JSON field name. */
-const storedText = (
-  existing: SitePage | null,
-): Record<keyof typeof FIELD_LABELS, string> => ({
-  content: existing?.content ?? "",
-  meta_description: existing?.metaDescription ?? "",
-  meta_title: existing?.metaTitle ?? "",
-});
-
-/** One writable text field, cleaned the way the form cleans it. A value past
- *  the cap of the field gets the length refusal of the form. */
-const cleanedText = (
-  value: string,
-  key: keyof typeof FIELD_LABELS,
+/** The text, or the length refusal of the edit form's box of that name. */
+const withinCap = (
+  boxName: (typeof sitePageEditForm.fields)[number]["name"],
+  text: string,
 ): Result<string> => {
-  const text = key === "content" ? markdownSource(value) : value.trim();
-  const max = TEXT_LIMITS[key];
-  return text.length > max ? tooLong(FIELD_LABELS[key](), max) : okResult(text);
+  const refusal = tooLongErrorOrNull(
+    requiredMapValue(PAGE_BOXES, boxName),
+    text,
+  );
+  return refusal === null ? okResult(text) : errorResult(refusal);
 };
 
-/** The "longer than the field's cap" refusal, in the form's own words. The
- *  slug, the page name, and the text fields all refuse with the same message,
- *  so the message construction lives once. */
-const tooLong = (label: string, max: number): Result<never> =>
-  errorResult(
-    t("fields.validation.max_length", {
-      label,
-      max,
-    }),
-  );
+/** The page's text fields, in the order a write checks them. */
+const TEXT_FIELDS = ["content", "metaDescription", "metaTitle"] as const;
 
-/** One site-page write body after the resource table's schema validates it. */
-type PageWriteBody = {
-  content?: string | undefined;
-  hidden?: boolean | undefined;
-  meta_description?: string | undefined;
-  meta_title?: string | undefined;
-  name?: string | undefined;
-  parent?: number | null | undefined;
-  slug?: string | undefined;
+type TextField = (typeof TEXT_FIELDS)[number];
+
+/** One text field, cleaned the way its box cleans it. A Markdown box keeps
+ *  the indentation of the text. A value past the cap of the box gets the
+ *  length refusal of the form. */
+const cleanedText = (value: string, key: TextField): Result<string> => {
+  const box = requiredMapValue(PAGE_BOXES, key);
+  const text = box.markdown === true ? markdownSource(value) : value.trim();
+  return withinCap(key, text);
 };
 
 /** The slug: absent keeps the stored one. A supplied value normalises and
- *  validates through the same rule the form's slug field runs, then the
- *  reserved-word check the form's handler runs. The write itself refuses a
- *  slug a listing, group, or page already owns. */
-const optionalSlug = (body: PageWriteBody, stored: string) => {
+ *  validates through the same rule the form's slug field runs. The length
+ *  rule comes next, then the reserved-word check that the form's handler
+ *  runs. The write itself refuses a slug a listing, group, or page already
+ *  owns. */
+const optionalSlug = (body: UpdateSitePageBody, stored: string) => {
   const slug = normalizeSlug(body.slug ?? stored);
   const invalid = validateSlug(slug);
   if (invalid) return errorResult(invalid);
-  // The form's slug field refuses a value past the input cap, after the
-  // format check and before the reserved words. The same refusal here.
-  if (slug.length > MAX_INPUT_LENGTH)
-    return tooLong(t("common.slug"), MAX_INPUT_LENGTH);
+  const capped = withinCap("slug", slug);
+  if (!capped.ok) return capped;
   if (isReservedSlug(slug)) {
     return errorResult(t("site.pages.error.reserved"));
   }
   return okResult(slug);
+};
+
+/** Each text field of one write, cleaned. A field that the body leaves out
+ *  keeps the stored text, or is empty on a create. */
+const pageText = (
+  write: CamelCased<UpdateSitePageBody>,
+  existing: SitePage | null,
+): Result<Record<TextField, string>> => {
+  const read = parseEach((key: TextField) => {
+    const cleaned = cleanedText(write[key] ?? existing?.[key] ?? "", key);
+    return cleaned.ok ? okResult([key, cleaned.value] as const) : cleaned;
+  })(TEXT_FIELDS);
+  // Each text field holds the text read for it.
+  return read.ok
+    ? okResult(Object.fromEntries(read.value) as Record<TextField, string>)
+    : read;
 };
 
 /** The shared input mapping for a page create or update: the same fields,
@@ -128,47 +125,31 @@ export const toPageWrite = (
       ? parseApiBody(CreateSitePageBodySchema, body)
       : parseApiBody(UpdateSitePageBodySchema, body);
   if (!parsed.ok) return parsed;
-  const write: PageWriteBody = parsed.value;
-  const stored = storedText(existing);
-  const name = writeEntityName(write.name, existing?.name ?? null);
-  if (!name.ok) return name;
+  const write: UpdateSitePageBody = parsed.value;
+  const named = writeEntityName(write.name, existing?.name ?? null);
+  if (!named.ok) return named;
   // These routes write through the page module rather than the record, so
   // they run the page's own name length rule here.
-  if (name.value.length > MAX_INPUT_LENGTH) {
-    return tooLong(t("site.pages.field.name"), MAX_INPUT_LENGTH);
-  }
+  const name = withinCap("name", named.value);
+  if (!name.ok) return name;
   const slug = optionalSlug(write, existing?.slug ?? "");
   if (!slug.ok) return slug;
-  const textFields = ["content", "meta_description", "meta_title"] as const;
-  const text: Record<(typeof textFields)[number], string> = {
-    content: "",
-    meta_description: "",
-    meta_title: "",
-  };
-  for (const key of textFields) {
-    const field = cleanedText(write[key] ?? stored[key], key);
-    if (!field.ok) return field;
-    text[key] = field.value;
-  }
+  const text = pageText(camelCaseKeys(write), existing);
+  if (!text.ok) return text;
   return okResult({
-    content: text.content,
+    ...text.value,
     hidden: write.hidden ?? existing?.hidden ?? false,
-    metaDescription: text.meta_description,
-    metaTitle: text.meta_title,
     name: name.value,
     slug: slug.value,
   });
 };
 
-/** The content-page write fields a fixed page does not carry. A body that
- *  names one gets the field-named refusal. A fixed page holds only its
- *  content, so a client cannot send it the other fields. The type refuses a
- *  name outside the declared update body. The fixed-page test reads its cases
- *  from that schema. A new schema field must join this list. */
-const FIXED_PAGE_BARRED_FIELDS: readonly Exclude<
-  keyof UpdateSitePageBody,
-  "content"
->[] = ["hidden", "meta_description", "meta_title", "name", "parent", "slug"];
+/** The content-page write fields a fixed page does not carry: every update
+ *  body key outside the fixed-page body, in name order. A body that names
+ *  one gets the field-named refusal. */
+const FIXED_PAGE_BARRED_FIELDS = Object.keys(UpdateSitePageBodySchema.entries)
+  .filter((key) => !(key in FixedPageBodySchema.entries))
+  .sort();
 
 /** The fixed page's content: the one writable field of a home, contact or
  *  terms page. A body naming any content-page field a fixed page does not

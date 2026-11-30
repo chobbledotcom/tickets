@@ -19,8 +19,8 @@ const makeToggle = (
 ) => {
   const saveFn = fn(() => Promise.resolve());
   const handler = toggleHandler({
+    endpoint: "superuser",
     field: "my_toggle",
-    formId: "settings-toggle",
     label: "My feature",
     save: saveFn as (v: boolean) => Promise<void>,
     ...overrides,
@@ -66,8 +66,8 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     expect(saveFn).toHaveBeenCalledWith(false);
   });
 
-  test("redirects to /admin/settings-advanced when advanced is true", async () => {
-    const { handler } = makeToggle({ advanced: true });
+  test("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
+    const { handler } = makeToggle({ endpoint: "resetDatabase" });
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
     expectRedirect(res, "/admin/settings-advanced");
   });

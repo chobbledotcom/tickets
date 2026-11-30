@@ -808,23 +808,19 @@
   "src/shared/settings/form-schema.ts": [
     {
       "path": [{ "name": "BooleanSettingsFormConfig" }],
-      "fields": ["key", "name"]
-    },
-    {
-      "path": [{ "name": "FieldsSettingsFormConfig" }],
-      "fields": ["name"]
+      "fields": ["key"]
     },
     {
       "path": [{ "name": "SettingsFormConfig" }],
-      "fields": ["key", "name"]
+      "fields": ["key"]
     },
     {
       "path": [{ "name": "TextSettingsFormConfig" }],
-      "fields": ["key", "name"]
+      "fields": ["key"]
     },
     {
       "path": [{ "name": "TextareaSettingsFormConfig" }],
-      "fields": ["key", "name"]
+      "fields": ["key"]
     }
   ],
   "src/shared/site-pages/types.ts": [
