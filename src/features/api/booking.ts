@@ -5,13 +5,10 @@ import { anyNonStandaloneChild } from "#db/listing-parents.ts";
 import { apiError } from "#routes/api/cors.ts";
 import { processParentApiBooking } from "#routes/api/folded-booking.ts";
 import {
-  bookingSuccessResponse,
+  bookingResultResponse,
   checkBookingRateLimit,
-  checkoutFailedResponse,
-  checkoutResponse,
   readBookingBody,
   resolveCustomPrice,
-  soldOutResponse,
   toFormParams,
   withActiveListing,
   withApiBody,
@@ -31,22 +28,6 @@ import {
   tryValidateTicketFields,
 } from "#templates/fields/ticket.ts";
 import { isPaidListing, type ListingWithCount } from "#types";
-
-/** Map a BookingResult to an API JSON response */
-const bookingResultToResponse = (
-  result: import("#shared/booking.ts").BookingResult,
-): Response => {
-  switch (result.type) {
-    case "success":
-      return bookingSuccessResponse(result.attendee);
-    case "checkout":
-      return checkoutResponse(result.checkoutUrl);
-    case "sold_out":
-      return soldOutResponse();
-    case "checkout_failed":
-      return checkoutFailedResponse(result.error);
-  }
-};
 
 /** Check a booking's quantity against the listing and resolve its date.
  * Listings booked per date must submit an available date. Date-less listings
@@ -132,7 +113,7 @@ export const handleBook = withActiveListing(async (request, listing) => {
     if (customUnitPrice instanceof Response) return customUnitPrice;
 
     const contact = extractContact(values);
-    return bookingResultToResponse(
+    return bookingResultResponse(
       await processBooking(
         listing,
         contact,

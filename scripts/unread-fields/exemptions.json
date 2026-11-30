@@ -1,4 +1,11 @@
 {
+  "src/features/admin/api-attendee-body.ts": [
+    {
+      "path": [{ "name": "AttendeeBody" }],
+      "kind": "dynamic-read",
+      "evidence": "parseContact in api-attendees-parse.ts reads each contact field by its CONTACT_INFO_KEYS key off the raw JSON body record"
+    }
+  ],
   "src/features/admin/api-site-pages-input.ts": [
     {
       "path": [{ "name": "CreateSitePageBody" }],
@@ -132,13 +139,6 @@
       "path": [{ "name": "ListingInput" }],
       "kind": "schema-driven",
       "evidence": "the listings table builds its columns from LISTING_FIELDS, so table.insert and table.update read each input field by its camelCase key at run time"
-    }
-  ],
-  "src/shared/db/settings/snapshot.ts": [
-    {
-      "path": [{ "name": "SettingsData" }],
-      "kind": "dynamic-read",
-      "evidence": "the settings namespace getter reads the field through snap()"
     }
   ],
   "src/shared/email-renderer.ts": [
@@ -382,6 +382,13 @@
       "path": [{ "name": "ListingCopy" }],
       "kind": "dynamic-read",
       "evidence": "listingFormView passes the copy to t as ICU values, and t reads each field by its template placeholder name"
+    }
+  ],
+  "src/ui/templates/fields/ticket.ts": [
+    {
+      "path": [{ "name": "TicketFormValues" }],
+      "kind": "dynamic-read",
+      "evidence": "extractContact reads each contact value by the form name that CONTACT_INFO_FIELDS gives it"
     }
   ]
 }

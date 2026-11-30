@@ -6,6 +6,7 @@ import {
   listingHasSpots,
   processBooking,
 } from "#shared/booking.ts";
+import type { WebhookAttendee } from "#shared/webhook.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
 import { withCheckoutStub } from "#test-utils/api/helpers.ts";
 import { STUB_CHECKOUT_URL, stubCheckout } from "#test-utils/checkout.ts";
@@ -14,7 +15,7 @@ import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { setupStripe } from "#test-utils/settings.ts";
-import type { Attendee, ContactInfo } from "#types";
+import type { ContactInfo } from "#types";
 
 /** Direct, function-level tests of {@link processBooking} and
  * {@link listingHasSpots} — the single-listing booking core. The route layer
@@ -31,12 +32,12 @@ const contact: ContactInfo = {
   special_instructions: "",
 };
 
-/** Narrow a {@link BookingResult} to its success attendee, or null. The caller
- * first asserts `result.type === "success"` (which throws on a wrong branch),
+/** Narrow a {@link BookingResult} to its reserved attendee, or null. The caller
+ * first asserts `result.kind === "reserved"` (which throws on a wrong branch),
  * so a null here means the branch drifted — the value assertion then fails
  * loudly rather than papering over the mismatch. */
 const attendeeOf = (result: BookingResult) =>
-  result.type === "success" ? result.attendee : null;
+  result.kind === "reserved" ? result.attendee : null;
 
 /** Create a listing at `unitPrice` (capacity 10) and book `quantity` units
  *  directly, asserting success and returning the attendee. Shared by the free,
@@ -45,7 +46,7 @@ const bookDirect = async (
   unitPrice: number,
   quantity = 1,
   customUnitPrice?: number,
-): Promise<Attendee> => {
+): Promise<WebhookAttendee> => {
   const listing = await createTestListing({ maxAttendees: 10, unitPrice });
   const result = await processBooking(
     listing,
@@ -55,7 +56,7 @@ const bookDirect = async (
     BASE_URL,
     customUnitPrice,
   );
-  expect(result.type).toBe("success");
+  expect(result.kind).toBe("reserved");
   return attendeeOf(result)!;
 };
 
@@ -111,7 +112,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       });
       await createTestAttendeeDirect(listing.id, "First", "f@test.com");
       const result = await processBooking(listing, contact, 1, null, BASE_URL);
-      expect(result).toEqual({ type: "sold_out" });
+      expect(result).toEqual({ kind: "sold_out" });
     });
   });
 
@@ -133,7 +134,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         );
         expect(result).toEqual({
           checkoutUrl: STUB_CHECKOUT_URL,
-          type: "checkout",
+          kind: "checkout",
         });
       } finally {
         checkout.restore();
@@ -167,7 +168,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           null,
           BASE_URL,
         );
-        expect(result).toEqual({ type: "sold_out" });
+        expect(result).toEqual({ kind: "sold_out" });
       } finally {
         checkout.restore();
       }
@@ -188,11 +189,11 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           null,
           BASE_URL,
         );
-        expect(result).toEqual({ type: "checkout_failed" });
+        expect(result).toEqual({ kind: "checkout_failed" });
       });
     });
 
-    test("returns checkout_failed carrying the provider error message", async () => {
+    test("returns checkout_refused carrying the provider error message", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -208,7 +209,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         );
         expect(result).toEqual({
           error: "Provider rejected",
-          type: "checkout_failed",
+          kind: "checkout_refused",
         });
       });
     });
@@ -231,7 +232,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
           BASE_URL,
           2000,
         );
-        expect(result.type).toBe("checkout");
+        expect(result.kind).toBe("checkout");
       } finally {
         checkout.restore();
       }
@@ -247,7 +248,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
       });
       expect(await listingHasSpots(listing, 1, null)).toBe(true);
       const booked = await processBooking(listing, contact, 1, null, BASE_URL);
-      expect(booked.type).toBe("success");
+      expect(booked.kind).toBe("reserved");
       expect(await listingHasSpots(listing, 1, null)).toBe(false);
     });
   });

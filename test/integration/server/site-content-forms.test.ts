@@ -20,11 +20,15 @@ const expectInvalidCreate = async (
   const { handleRequest } = await import("#routes");
   const page = await followRedirectWithFlash(response, handleRequest, cookie);
   const html = await expectHtmlResponse(page, 200);
-  expect(html.indexOf(error)).toBeGreaterThan(html.indexOf("<form"));
+  // Every create page shows a refused create's error above its form.
+  const formAt = html.indexOf(`action="${path}"`);
+  expect(formAt).toBeGreaterThan(0);
+  expect(html.indexOf(error)).toBeGreaterThan(0);
+  expect(html.indexOf(error)).toBeLessThan(formAt);
 };
 
 describeWithEnv("server (Site content forms)", { db: true }, () => {
-  test("News create shows its validation error in the new form", async () => {
+  test("News create shows its validation error above the new form", async () => {
     await expectInvalidCreate(
       "/admin/site/news",
       { name: "" },
@@ -33,7 +37,7 @@ describeWithEnv("server (Site content forms)", { db: true }, () => {
     expect(await hasNewsPosts()).toBe(false);
   });
 
-  test("Site Page create shows its validation error in the new form", async () => {
+  test("Site Page create shows its validation error above the new form", async () => {
     await expectInvalidCreate(
       "/admin/site/pages",
       { slug: "no-name" },

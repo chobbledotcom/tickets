@@ -1,11 +1,13 @@
 import * as v from "valibot";
 import { bookingError, parseCustomPrice } from "#booking/form.ts";
+import type { OutcomeTable } from "#booking/place-order.ts";
 import { bookingLimiter } from "#db/booking-attempts.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { apiError, apiResponse } from "#routes/api/cors.ts";
 import type { JsonBodyReader } from "#routes/api/json-body.ts";
 import { readJsonBody } from "#routes/read-json-body.ts";
 import { orResponse, withHeaders } from "#routes/response.ts";
+import type { BookingResult } from "#shared/booking.ts";
 import { fieldName } from "#shared/column-names.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
@@ -14,38 +16,37 @@ import { isRecord, type ListingWithCount } from "#types";
 
 const LISTING_NOT_FOUND = "Listing not found";
 
-/** The public booking JSON body for a booking that was created: the ticket
- * link plus any balance left to collect. Shared by the standalone and folded
- * booking paths so the two spell the contract one way. */
-export const bookingSuccessResponse = (attendee: {
-  remaining_balance: number;
-  ticket_token: string;
-}): Response =>
-  apiResponse({
-    booking: {
-      // Outstanding balance in minor units. 0 when fully paid. Positive when
-      // the booking was taken without collecting payment (no provider), so
-      // the integration knows the amount left to collect from the buyer.
-      amountOwed: attendee.remaining_balance,
-      ticketToken: attendee.ticket_token,
-      ticketUrl: `/t/${attendee.ticket_token}`,
-    },
-  });
-
-/** The public booking JSON body sending the buyer to the payment provider's
- * hosted checkout page to finish paying. */
-export const checkoutResponse = (checkoutUrl: string): Response =>
-  apiResponse({ booking: { checkoutUrl } });
-
-/** 409 for a booking that no longer fits the remaining spots. */
-export const soldOutResponse = (): Response =>
-  apiError(bookingError.generic, 409);
-
-/** Map a failed checkout-session creation to a response. The provider's own
- * message wins when it gave one (a 400 the buyer can act on). Otherwise the
- * generic 500 answers. */
-export const checkoutFailedResponse = (error?: string): Response =>
+/** A refusal message as a 400 the buyer can act on. A refusal with no words
+ * answers the generic 500. */
+const refusalResponse = (error: string): Response =>
   error ? apiError(error) : apiError(bookingError.paymentSessionFailed, 500);
+
+/** The public booking JSON body for each way a booking can end. The
+ * standalone and folded booking paths share it, so the two spell the contract
+ * one way. */
+const BOOKING_RESPONSES: OutcomeTable<BookingResult, Response> = {
+  // The hosted checkout page where the buyer finishes paying.
+  checkout: ({ checkoutUrl }) => apiResponse({ booking: { checkoutUrl } }),
+  checkout_failed: () => apiError(bookingError.paymentSessionFailed, 500),
+  checkout_refused: ({ error }) => refusalResponse(error),
+  refused: ({ error }) => refusalResponse(error),
+  reserved: ({ attendee }) =>
+    apiResponse({
+      booking: {
+        // Outstanding balance in minor units. 0 when fully paid. Positive when
+        // the booking was taken without collecting payment (no provider), so
+        // the integration knows the amount left to collect from the buyer.
+        amountOwed: attendee.remaining_balance,
+        ticketToken: attendee.ticket_token,
+        ticketUrl: `/t/${attendee.ticket_token}`,
+      },
+    }),
+  sold_out: () => apiError(bookingError.generic, 409),
+};
+
+/** The public booking JSON response for a placed booking. */
+export const bookingResultResponse = (result: BookingResult): Response =>
+  BOOKING_RESPONSES[result.kind](result as never);
 
 /** Read a JSON booking body through its kind's schema. A refused key answers
  * a 400 with the refusal's message. An explicit 0 quantity is refused: the

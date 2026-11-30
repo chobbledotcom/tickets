@@ -21,6 +21,7 @@ import {
 import type { SqlStatement } from "#db/sql.ts";
 import { attendeeTaxSaveWork } from "#routes/admin/attendee-tax.ts";
 import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
+import { pickContactInfo } from "#shared/contact-info.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import { isTaxAssessmentConflict } from "#shared/tax/store.ts";
@@ -59,14 +60,10 @@ type AttendeeEditOutcome =
 const piiAfterEdit = (attendee: Attendee, contact: ContactInfo) => {
   const addressUnchanged = contact.address === attendee.address;
   return {
-    address: contact.address,
-    email: contact.email,
+    ...pickContactInfo(contact),
     lat: addressUnchanged ? attendee.lat : "",
     lng: addressUnchanged ? attendee.lng : "",
-    name: contact.name,
     payment_id: attendee.payment_id,
-    phone: contact.phone,
-    special_instructions: contact.special_instructions,
     ticket_token: attendee.ticket_token,
   };
 };

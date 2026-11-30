@@ -1,18 +1,17 @@
 import { buildBookingTree } from "#booking/build-tree.ts";
 import type { FoldBase, FoldChildrenResult } from "#booking/fold-tree.ts";
 import { buildOrderLines, nodeQuantitiesFor } from "#booking/order-lines.ts";
+import { placeOrder } from "#booking/place-order.ts";
 import {
   type BookingTree,
   childPriceFieldName,
   childQuantityFieldName,
 } from "#booking/tree.ts";
+import { startActiveCheckout } from "#payment/checkout-outcome.ts";
 import { apiError } from "#routes/api/cors.ts";
 import {
-  bookingSuccessResponse,
-  checkoutFailedResponse,
-  checkoutResponse,
+  bookingResultResponse,
   resolveCustomPrice,
-  soldOutResponse,
   toFormParams,
 } from "#routes/api/helpers.ts";
 import type {
@@ -29,17 +28,13 @@ import {
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { getBaseUrl } from "#routes/url.ts";
+import type { ApiReservation } from "#shared/booking.ts";
 import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
-import { priceCheckout } from "#shared/checkout-pricing.ts";
-import { isPaymentsEnabled, saleProviderOrNull } from "#shared/config.ts";
+import { type PricedOrder, priceCheckout } from "#shared/checkout-pricing.ts";
+import { isPaymentsEnabled } from "#shared/config.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
-import {
-  type CheckoutIntent,
-  type CheckoutItem,
-  createActiveCheckout,
-} from "#shared/payments.ts";
-import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
+import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import {
   extractContact,
@@ -221,45 +216,14 @@ export const finishFoldedBooking = async (
   });
 };
 
-/** `parentThankYouUrl` exists because a folded child makes the order
- * multi-listing, so the success handler's single-listing-id derivation drops
- * the parent's configured redirect. The paid intent carries it instead.
- *
- * The caller conceals a HIDDEN package's per-path `items`, so the hosted
- * checkout never reveals a concealed member's name. */
-const completeFoldedBooking = async (
-  request: Request,
-  input: FoldedBookingInput,
-): Promise<Response> => {
-  const { contact, date, fold, items } = input;
-  const intent = foldedIntent(input);
-  const order = priceCheckout(intent);
-  const total = order.total;
-  const refusal = subscriptionOrderError(saleProviderOrNull(), intent, total);
-  if (refusal) return checkoutFailedResponse(refusal);
-  if (isPaymentsEnabled() && total > 0) {
-    // Reject a folded order whose parent or any child already exhausted
-    // capacity before creating a checkout session. The web paid path runs the same
-    // `checkAvailability` preflight. Without it, the API hands back a checkout
-    // URL for a sold-out order the webhook cannot create.
-    const available = await checkAvailability(
-      fold.listings,
-      fold.quantities,
-      date,
-      fold.dayCount,
-    );
-    if (!available) return soldOutResponse();
-    const result = await createActiveCheckout(intent, getBaseUrl(request));
-    if (!result) return checkoutFailedResponse();
-    return "error" in result
-      ? checkoutFailedResponse(result.error)
-      : checkoutResponse(result.checkoutUrl);
-  }
-  // Free, or provider-less paid (owes the full value). An owed order must record
-  // its gross sale legs in the ledger at creation, because the outstanding
-  // balance projects from them. So build the zeroed-total owed order the web
-  // free path uses. A genuinely free order (payments enabled, total 0) owes
-  // nothing and posts no legs.
+/** Store a free or provider-less folded order, then send its notices. An owed
+ * order must record its gross sale legs in the ledger at creation, because the
+ * outstanding balance projects from them. So it posts the zeroed-total owed
+ * order. A free order with payments on owes nothing and posts no legs. */
+const reserveFoldedOrder = async (
+  { contact, date, fold, items }: FoldedBookingInput,
+  order: PricedOrder,
+): Promise<ApiReservation> => {
   const remainingBalance = isPaymentsEnabled() ? 0 : order.tax.total;
   const reservation = await createFreeReservation({
     allocations: fold.allocations,
@@ -272,16 +236,38 @@ const completeFoldedBooking = async (
     modifierUsages: [],
     remainingBalance,
   });
-  if (!reservation.success) return soldOutResponse();
-  // Notify only after stock is committed, exactly like the standalone API booking
-  // (`processBooking`) and the web free path (`handleFreePath`) do after
-  // `createFreeReservation`. Without this, the folded free/provider-less
-  // parent booking silently skips the confirmation email, registration webhook,
-  // and activity log every other booking path fires.
-  // The registration activity lines rode the batch itself, so this is a
-  // send-only queue: no second registration log write happens here.
+  if (!reservation.success) return { kind: "sold_out" };
+  // Notify only after stock is committed. The registration activity lines
+  // rode the batch itself, so this is a send-only queue: no second
+  // registration log write happens here.
   await queueRegistrationSends(reservation.entries, { source: "public" });
-  return bookingSuccessResponse(reservation.entries[0]!.attendee);
+  return { attendee: reservation.entries[0]!.attendee, kind: "reserved" };
+};
+
+/** `parentThankYouUrl` exists because a folded child makes the order
+ * multi-listing, so the success handler's single-listing-id derivation drops
+ * the parent's configured redirect. The paid intent carries it instead.
+ *
+ * The caller conceals a HIDDEN package's per-path `items`, so the hosted
+ * checkout never reveals a concealed member's name. */
+const completeFoldedBooking = async (
+  request: Request,
+  input: FoldedBookingInput,
+): Promise<Response> => {
+  const { date, fold } = input;
+  const intent = foldedIntent(input);
+  const order = priceCheckout(intent);
+  const placed = await placeOrder({
+    // A parent or child that already used up its capacity is sold out before
+    // a checkout starts. The webhook cannot create such an order.
+    hasSpots: () =>
+      checkAvailability(fold.listings, fold.quantities, date, fold.dayCount),
+    intent,
+    reserve: () => reserveFoldedOrder(input, order),
+    startCheckout: () => startActiveCheckout(intent, getBaseUrl(request)),
+    total: order.total,
+  });
+  return bookingResultResponse(placed);
 };
 
 /**
