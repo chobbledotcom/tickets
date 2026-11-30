@@ -78,32 +78,33 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
         ["/TAKEN", "/c", "from_taken"],
         ["/y", "/taken?z=1", "to_is_redirect"],
         ["/b", "/c", "from_is_target"],
-        [`/${"a".repeat(250)}`, "/c", "too_long"],
       ];
       /* jscpd:ignore-end */
       const answers = await Promise.all(
         bodies.map(([from_path, to_url]) => added(api, { from_path, to_url })),
       );
       expect(answers).toEqual(
-        bodies.map(([, , key]) => [
-          400,
-          t(`redirects.error.${key}`, { max: 250 }),
-        ]),
+        bodies.map(([, , key]) => [400, t(`redirects.error.${key}`)]),
       );
       expect(await listed(api)).toEqual([["/taken", "/b"]]);
     });
 
-    test("answers 400 for a body that is missing a field, is blank, or is not text", async () => {
+    test("answers 400 for a body that is missing a field, is blank, is not text, or is past the form's cap", async () => {
       const { api } = await openShop();
+      const long = `/${"a".repeat(250)}`;
       const answers = await Promise.all([
         added(api, { from_path: "/a" }),
         added(api, { from_path: 5, to_url: "/b" }),
         added(api, { from_path: "  ", to_url: "/b" }),
+        added(api, { from_path: long, to_url: "/c" }),
+        added(api, { from_path: "/x", to_url: long }),
       ]);
       expect(answers).toEqual([
         [400, "to_url is required"],
         [400, "from_path must be a string"],
         [400, "from_path is required"],
+        [400, "From page must be 250 characters or fewer"],
+        [400, "To page must be 250 characters or fewer"],
       ]);
       expect(await listed(api)).toEqual([]);
     });

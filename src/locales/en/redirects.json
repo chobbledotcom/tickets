@@ -20,7 +20,6 @@
   "fields.redirect.to_url": "To page",
   "fields.redirect.to_url_hint": "A path on this site, such as /new-page, or a whole web address, such as https://example.com/page.",
   "fields.redirect.to_url_placeholder": "/new-page",
-  "redirects.error.too_long": "A page address can have at most {max} characters.",
   "redirects.error.from_not_a_path": "The from page must be a path on this site, such as /old-page.",
   "redirects.error.from_has_query": "The from page cannot have a ? or a # in it.",
   "redirects.error.from_reserved": "A redirect cannot start from the admin pages or the API.",
