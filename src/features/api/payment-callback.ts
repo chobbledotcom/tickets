@@ -112,33 +112,6 @@ export type CallbackOutcome =
 /** What one success redirect amounted to. */
 export type RedirectOutcome = Settled<ReadById>;
 
-/** One answer for each kind of outcome, each typed for the outcome of its own
- * kind. A new kind stops every table compiling until it says what it does. */
-export type OutcomeAnswers<
-  Outcome extends { readonly kind: string },
-  Answer,
-  Context,
-> = {
-  readonly [Kind in Outcome["kind"]]: (
-    outcome: Extract<Outcome, { kind: Kind }>,
-    context: Context,
-  ) => Answer;
-};
-
-/** Give an outcome the answer its kind names in the table. */
-export const answerOutcome = <
-  Outcome extends { readonly kind: string },
-  Answer,
-  Context,
->(
-  answers: OutcomeAnswers<Outcome, Answer, Context>,
-  outcome: Outcome,
-  context: Context,
-): Answer => {
-  const answer = answers[outcome.kind as Outcome["kind"]];
-  return answer(outcome as never, context);
-};
-
 /** A paid charge the boundary cannot read is returned rather than
  * acknowledged into limbo, because the money was captured. */
 const rejectedRead = async (

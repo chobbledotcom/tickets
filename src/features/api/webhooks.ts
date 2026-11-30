@@ -9,9 +9,7 @@
  */
 
 import {
-  answerOutcome,
   type CallbackOutcome,
-  type OutcomeAnswers,
   type ReadById,
   readSessionById,
   settlePaymentCallback,
@@ -32,7 +30,7 @@ import { paymentErrorResponse } from "#routes/payment-response.ts";
 import { jsonResponse, plainResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import { bindFirst, type KindAnswers } from "#shared/fp-bind.ts";
 import {
   ErrorCode,
   type ErrorCodeType,
@@ -91,7 +89,7 @@ const cancelRejected = (outcome: RejectedCharge): Promise<Response> =>
 
 /** What the cancel page shows for each read. Any session the provider found,
  * paid or not, gets the cancel page: only a success callback books. */
-const CANCEL_ANSWERS: OutcomeAnswers<ReadById, Promise<Response>, string> = {
+const CANCEL_ANSWERS: KindAnswers<ReadById, Promise<Response>, string> = {
   found: ({ session }) => cancelPageResponse(session, logCancelError),
   no_provider: (_outcome, sessionId) => {
     logCancelError(`No provider configured (session=${sessionId})`);
@@ -108,9 +106,10 @@ const CANCEL_ANSWERS: OutcomeAnswers<ReadById, Promise<Response>, string> = {
  *
  * No attendee cleanup needed - attendee is only created after successful payment.
  */
-const handlePaymentCancel = withSessionId(async (sessionId) =>
-  answerOutcome(CANCEL_ANSWERS, await readSessionById(sessionId), sessionId),
-);
+const handlePaymentCancel = withSessionId(async (sessionId) => {
+  const read = await readSessionById(sessionId);
+  return CANCEL_ANSWERS[read.kind](read as never, sessionId);
+});
 
 /**
  * =============================================================================
@@ -190,37 +189,34 @@ const engineRetry = bindFirst(engineRetryAnswer);
  * given where nothing is left owing. Anything still owed, or still unknown,
  * answers 503 or 409 so the provider tells us again.
  */
-const WEBHOOK_ANSWERS: OutcomeAnswers<
-  CallbackOutcome,
-  WebhookAnswer,
-  undefined
-> = {
-  booked: () => ({ response: webhookAckResponse({ processed: true }) }),
-  failed: pendingAnswer,
-  held: engineRetry(409),
-  not_yet: () => ({ response: webhookAckResponse({ status: "pending" }) }),
-  refused: retryAnswer,
-  rejected: (outcome) => ({
-    record: rejectedRecord(outcome),
-    response: webhookAckResponse({ error: "rejected", processed: false }),
-  }),
-  rejected_unsettled: (outcome) => ({
-    record: rejectedRecord(outcome),
-    response: plainResponse("Refund failed", 503),
-  }),
-  settled: (outcome) => ({
-    record: engineRecord(outcome),
-    response: webhookAckResponse({
-      error: outcome.result.error,
-      processed: false,
+const WEBHOOK_ANSWERS: KindAnswers<CallbackOutcome, WebhookAnswer, undefined> =
+  {
+    booked: () => ({ response: webhookAckResponse({ processed: true }) }),
+    failed: pendingAnswer,
+    held: engineRetry(409),
+    not_yet: () => ({ response: webhookAckResponse({ status: "pending" }) }),
+    refused: retryAnswer,
+    rejected: (outcome) => ({
+      record: rejectedRecord(outcome),
+      response: webhookAckResponse({ error: "rejected", processed: false }),
     }),
-  }),
-  unpaid: pendingAnswer,
-  unreadable: retryAnswer,
-  unrecognised: () => ({ response: webhookAckResponse() }),
-  unsettled: engineRetry(503),
-  unverifiable: () => ({ response: webhookAckResponse() }),
-};
+    rejected_unsettled: (outcome) => ({
+      record: rejectedRecord(outcome),
+      response: plainResponse("Refund failed", 503),
+    }),
+    settled: (outcome) => ({
+      record: engineRecord(outcome),
+      response: webhookAckResponse({
+        error: outcome.result.error,
+        processed: false,
+      }),
+    }),
+    unpaid: pendingAnswer,
+    unreadable: retryAnswer,
+    unrecognised: () => ({ response: webhookAckResponse() }),
+    unsettled: engineRetry(503),
+    unverifiable: () => ({ response: webhookAckResponse() }),
+  };
 
 /** The answer a subscription delivery gets. Only a read that Stripe did not
  * answer is retried: a second delivery cannot change any other outcome. */
@@ -248,7 +244,7 @@ const SUBSCRIPTION_NOTES: Record<
 /** Give a callback outcome its answer, writing its log line and the console
  * note that goes with it. */
 const answerCallback = (outcome: CallbackOutcome): Response => {
-  const answer = answerOutcome(WEBHOOK_ANSWERS, outcome, undefined);
+  const answer = WEBHOOK_ANSWERS[outcome.kind](outcome as never, undefined);
   if (answer.record) {
     logError({ code: ErrorCode.PAYMENT_SESSION, ...answer.record });
   }

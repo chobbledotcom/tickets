@@ -7,8 +7,6 @@ import { settings } from "#db/settings.ts";
 import { unique } from "#fp";
 import { t } from "#i18n";
 import {
-  answerOutcome,
-  type OutcomeAnswers,
   type RedirectOutcome,
   settleSessionById,
 } from "#routes/api/payment-callback.ts";
@@ -40,6 +38,7 @@ import {
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
+import type { KindAnswers } from "#shared/fp-bind.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
@@ -245,7 +244,7 @@ const rejectedResponse = (
   answerRejectedSession(outcome, logRedirectError, request);
 
 /** What the success redirect shows for each outcome. */
-const REDIRECT_ANSWERS: OutcomeAnswers<
+const REDIRECT_ANSWERS: KindAnswers<
   RedirectOutcome,
   Promise<Response>,
   RedirectVisit
@@ -293,11 +292,13 @@ const REDIRECT_ANSWERS: OutcomeAnswers<
 const processSessionAndRedirect = async (
   sessionId: string,
   request: Request,
-): Promise<Response> =>
-  answerOutcome(REDIRECT_ANSWERS, await settleSessionById(sessionId), {
+): Promise<Response> => {
+  const outcome = await settleSessionById(sessionId);
+  return REDIRECT_ANSWERS[outcome.kind](outcome as never, {
     request,
     sessionId,
   });
+};
 
 /** Render the success page from a verified tokens query parameter. */
 const renderSuccessFromTokens = async (
