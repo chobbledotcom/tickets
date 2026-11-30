@@ -206,6 +206,41 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
     );
   });
 
+  /* jscpd:ignore-start -- static data, not code */
+  const refusedEmailCases = [
+    // Nothing is owed, so no flag represents the refusal: the failure
+    // activity is its one record.
+    { failureLines: 1, owed: 0 },
+    // The claimed side's restore raises the badge back, and the badge
+    // carries the failure without an activity line.
+    { failureLines: 0, owed: 1 },
+  ] as const;
+  /* jscpd:ignore-end */
+
+  for (const { failureLines, owed } of refusedEmailCases) {
+    test(`a refused email choice with email flag ${owed} leaves that flag and ${failureLines} failure lines`, async () => {
+      await configureTestEmail();
+      const name = `Refused Mail ${owed}`;
+      const { attendee } = await bookTestAttendeeWithFlags(name, owed, 0);
+      fetch.reply(() => new Response("no", { status: 500 }));
+
+      const { response } = await resend(attendee.id, name, "email");
+
+      await expectResendPress(
+        response,
+        attendee.id,
+        { buyerEmails: 1, webhooks: 0 },
+        { email: owed, webhooks: 0 },
+        fetch.calls,
+      );
+      expect(
+        (await activityMessages()).filter(
+          (message) => message === "Registration notification delivery failed.",
+        ),
+      ).toHaveLength(failureLines);
+    });
+  }
+
   test("a failed send gives the claimed flags back", async () => {
     await configureTestEmail();
     const { attendee } = await bookWebhookBuyer("Failed Send", 2, 1);

@@ -242,7 +242,8 @@ describe("sealed order checker data", () => {
   test("a callback answer that the model does not hold stops the producer", async () => {
     const faulty = sealedOrderDataWithFault({
       answerFor: () => ({
-        outcome: { kind: "unverifiable" },
+        // The table type holds no such answer, so the test forces one in.
+        outcome: { kind: "unverifiable" } as never,
         reportsLostOrder: false,
       }),
     });
