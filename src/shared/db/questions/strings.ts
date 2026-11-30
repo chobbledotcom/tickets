@@ -15,14 +15,14 @@ import type { SqlStatement } from "#db/sql.ts";
 import { insertingAll } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 
-/** One free-text answer's encrypted payload plus its blind index and plaintext. */
+/** One free-text answer's encrypted text and blind index. */
 export type PreparedStringRow = {
   encrypted: OwnerKeyEncrypted;
   text: string;
   textIndex: BlindIndex;
 };
 
-/** Encrypt and blind-index each unique text before opening a write transaction. */
+/** Encrypt and blind-index each unique text before the write opens. */
 export const prepareStringRows = async (
   texts: string[],
 ): Promise<PreparedStringRow[]> => {
@@ -36,7 +36,7 @@ export const prepareStringRows = async (
   );
 };
 
-/** Inserts the encrypted strings that the answer save resolves by blind index. */
+/** Insert the strings that the answer save finds by blind index. */
 export const internWriteStatements = (
   rows: PreparedStringRow[],
 ): SqlStatement[] => {
