@@ -8,12 +8,7 @@
 
 import { t } from "#i18n";
 import { checkboxField } from "#templates/fields/checkbox-field.ts";
-import type { SitePage } from "#types";
-import {
-  contentFieldValues,
-  contentSlugField,
-  defineContentForms,
-} from "./content-form-fields.ts";
+import { contentSlugField, defineContentForms } from "./content-form-fields.ts";
 
 export const { createForm: sitePageForm, editForm: sitePageEditForm } =
   defineContentForms({
@@ -28,10 +23,3 @@ export const { createForm: sitePageForm, editForm: sitePageEditForm } =
     nameLabel: t("site.pages.field.name"),
     publicLinkPath: (slug) => `/page/${slug}`,
   });
-
-/** Field values for pre-filling the edit form (slug and the Hidden box
- * included). */
-export const sitePageToValues = (page: SitePage): Record<string, string> => ({
-  ...contentFieldValues(page),
-  hidden: page.hidden ? "1" : "",
-});

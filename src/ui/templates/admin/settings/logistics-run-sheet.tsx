@@ -14,7 +14,7 @@ import {
   DEFAULT_RUN_SHEET_BODY,
   DEFAULT_RUN_SHEET_HEADING,
 } from "#templates/admin/deliveries/run-sheet-defaults.ts";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { LiquidTemplateField } from "#templates/components/liquid-template-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TemplateVariableTable } from "#templates/components/template-variable-table.tsx";
@@ -52,12 +52,10 @@ const RUN_SHEET_VARIABLES = [
   ],
 ] as const;
 
-export const LogisticsRunSheetTemplateForm = (
-  s: AdvancedSettingsPageState,
-): JSX.Element => (
+export const LogisticsRunSheetTemplateForm: AdvancedSettingsSection = (s) => (
   <SettingsSection
-    action="/admin/settings/logistics-run-sheet"
     description={<p>{t("settings.run_sheet.hint")}</p>}
+    endpoint="logisticsRunSheet"
     submitLabel={t("settings.run_sheet.save")}
     title={t("settings.run_sheet.title")}
   >
