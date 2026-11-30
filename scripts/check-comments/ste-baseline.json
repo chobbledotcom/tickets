@@ -213,7 +213,7 @@
   "src/shared/address-lookup/easypostcodes.ts": {
     "long-sentence": 2,
     "semicolon": 1,
-    "contraction": 2,
+    "contraction": 1,
     "wordy": 1
   },
   "src/shared/admin-surface.ts": {
