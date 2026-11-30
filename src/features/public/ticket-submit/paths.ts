@@ -6,7 +6,7 @@
  */
 
 import type { OrderSpan } from "#booking/order-span.ts";
-import type { OutcomeTable, PlacedOrder } from "#booking/place-order.ts";
+import type { PlacedOrder } from "#booking/place-order.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { requirePublicDefaultStatus } from "#db/attendee-statuses.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
@@ -32,6 +32,7 @@ import {
   ticketPaymentBreakdown,
 } from "#shared/checkout-pricing.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
+import type { KindAnswers } from "#shared/fp-bind.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import { computeListingTextAnswerIdMap } from "./parse.ts";
@@ -216,7 +217,7 @@ const ticketPlacementResponses = ({
   folded,
   page,
   thankYouUrl,
-}: PlacementPages): OutcomeTable<
+}: PlacementPages): KindAnswers<
   TicketPlacement,
   Response | Promise<Response>
 > => ({

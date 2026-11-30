@@ -21,3 +21,16 @@ export const flagOfKind =
   <Kind extends string>(flags: Record<Kind, boolean>) =>
   (item: { readonly kind: Kind }): boolean =>
     flags[item.kind];
+
+/** One answer for each kind of a union, typed for the member of that kind. A
+ *  new kind fails to compile until every table answers it. */
+export type KindAnswers<
+  Item extends { readonly kind: string },
+  Answer,
+  Context = void,
+> = {
+  readonly [Kind in Item["kind"]]: (
+    item: Extract<Item, { kind: Kind }>,
+    context: Context,
+  ) => Answer;
+};
