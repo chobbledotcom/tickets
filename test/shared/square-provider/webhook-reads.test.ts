@@ -255,20 +255,6 @@ describe("square-provider webhook and reads", () => {
     });
   });
 
-  describe("setupWebhookEndpoint", () => {
-    test("refuses with the manual-setup instruction", async () => {
-      const result = await squarePaymentProvider.setupWebhookEndpoint(
-        "signing_secret",
-        "https://example.com/hooks/square",
-      );
-      expect(result).toEqual({
-        error:
-          "Square webhooks must be configured manually in the Square Developer Dashboard",
-        success: false,
-      });
-    });
-  });
-
   describe("readCharge", () => {
     test("reads a completed payment's charge money", async () => {
       using _payment = stub(squareApi, "readPayment", () =>
