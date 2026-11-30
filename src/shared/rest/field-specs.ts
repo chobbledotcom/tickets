@@ -7,6 +7,7 @@
  * layer forgets is a compile error.
  */
 
+import type { QuestionDisplayType } from "#db/question-types.ts";
 import { requiredMapValue } from "#fp";
 import { columnName, type SnakeWord } from "#shared/column-names.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
@@ -27,6 +28,7 @@ export type FieldKind =
   | "optionalDatetime"
   | "price"
   | "privateText"
+  | "questionDisplayType"
   | "recurringInterval"
   | "sealedText"
   | "switch"
@@ -127,6 +129,7 @@ export type StoredValue = {
   optionalDatetime: string | null;
   price: number;
   privateText: string;
+  questionDisplayType: QuestionDisplayType;
   recurringInterval: RecurringIntervalChoice;
   sealedText: string;
   switch: boolean;

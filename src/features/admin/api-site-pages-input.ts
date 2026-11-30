@@ -27,7 +27,7 @@ import { markdownSource } from "#shared/markdown-source.ts";
 import {
   parseApiBody,
   parseEach,
-  writeEntityName,
+  writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isReservedSlug, wouldCreateCycle } from "#shared/site-pages/core.ts";
@@ -126,7 +126,7 @@ export const toPageWrite = (
       : parseApiBody(UpdateSitePageBodySchema, body);
   if (!parsed.ok) return parsed;
   const write: UpdateSitePageBody = parsed.value;
-  const named = writeEntityName(write.name, existing?.name ?? null);
+  const named = writeRequiredText("name", write.name, existing?.name ?? null);
   if (!named.ok) return named;
   // These routes write through the page module rather than the record, so
   // they run the page's own name length rule here.

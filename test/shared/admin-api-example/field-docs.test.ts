@@ -18,6 +18,7 @@ import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
 
@@ -238,6 +239,17 @@ describe("documented request fields", () => {
         value: { form: "text" },
       },
     ]);
+  });
+
+  test("the question field list documents the rows of its body schema", () => {
+    const schemaRows = rowsOf("POST", "/api/admin/questions");
+    const { create } = specFieldDocs(QUESTION_FIELDS, {}, new Set());
+
+    expect(create).toEqual(
+      schemaRows.map((row) =>
+        row.key === "assign_all" ? { ...row, defaultJson: "false" } : row,
+      ),
+    );
   });
 
   test("an image create takes the file, and an update takes the linked records", () => {

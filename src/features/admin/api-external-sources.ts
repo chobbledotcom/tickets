@@ -49,11 +49,13 @@ import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
 import {
   apiEntityGate,
   requireEntityField,
 } from "#shared/rest/crud-parsers.ts";
+import { bodyMappers } from "#shared/rest/field-reads.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -350,11 +352,5 @@ export const externalSourceApiRoutes = recordApi<
     linkSearch: handleLinkSearch,
     links: handleLinkList,
   },
-  toCreateInput: (body) =>
-    okResult({ name: body.name, urlPattern: body.url_pattern }),
-  toUpdateInput: (body, existing) =>
-    okResult({
-      name: body.name ?? existing.name,
-      urlPattern: body.url_pattern ?? existing.urlPattern,
-    }),
+  ...bodyMappers(EXTERNAL_SOURCE_FIELDS),
 });

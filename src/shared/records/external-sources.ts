@@ -20,33 +20,24 @@ import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { validatorFor } from "#shared/validation/parse.ts";
-import { requiredTrimmedText } from "#shared/validation/string.ts";
 
-/** One source text field, trimmed and not empty. The record caps the name's
- *  length. */
-const sourceField = (
-  value: string,
-  field: "name" | "url_pattern",
-): Result<string> => requiredTrimmedText(value, `${field} cannot be empty`);
-
-/** The one source rule: the name, then the URL pattern the source fills. */
+/** The one source rule: the URL pattern fits its box and holds only the
+ *  placeholders the source fills. The body read already trimmed both texts
+ *  and refused an empty one. */
 const sourceRule = (
   input: ExternalSourceInput,
 ): Result<ExternalSourceInput> => {
-  const name = sourceField(input.name, "name");
-  if (!name.ok) return name;
-  const urlPattern = sourceField(input.urlPattern, "url_pattern");
-  if (!urlPattern.ok) return urlPattern;
-  if (urlPattern.value.length > MAX_INPUT_LENGTH) {
+  if (input.urlPattern.length > MAX_INPUT_LENGTH) {
     return errorResult(
       `url_pattern must be ${MAX_INPUT_LENGTH} characters or fewer`,
     );
   }
   const invalidPattern = validatorFor(ExternalUrlPatternSchema)(
-    urlPattern.value,
+    input.urlPattern,
   );
-  if (invalidPattern !== null) return errorResult(invalidPattern);
-  return okResult({ name: name.value, urlPattern: urlPattern.value });
+  return invalidPattern === null
+    ? okResult(input)
+    : errorResult(invalidPattern);
 };
 
 export const externalSourceRecord = defineNamedRowRecord<

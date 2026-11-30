@@ -13,6 +13,7 @@ import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {
   JsonDayPricesSchema,
+  RequiredTextSchema,
   transferSchema,
 } from "#shared/rest/field-values.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -23,8 +24,6 @@ export const CATALOG_TRANSFER_VERSION = 1;
 
 /** A minor-unit price — a non-negative integer. */
 const PriceSchema = integerAtLeast(0);
-/** A required, trimmed, non-empty name reference. */
-const NameRefSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
 
 /**
  * The transferable columns of a listing, keyed to match `ListingInput`. Each
@@ -67,14 +66,14 @@ const membershipOverrideEntries = {
 
 /** A group a listing belongs to (listing-side view), referenced by group name. */
 export const ListingMembershipSchema = v.strictObject({
-  group: NameRefSchema,
+  group: RequiredTextSchema,
   ...membershipOverrideEntries,
 });
 export type ListingMembership = v.InferOutput<typeof ListingMembershipSchema>;
 
 /** A member of a group (group-side view), referenced by listing name. */
 export const GroupMemberSchema = v.strictObject({
-  listing: NameRefSchema,
+  listing: RequiredTextSchema,
   ...membershipOverrideEntries,
 });
 export type GroupMember = v.InferOutput<typeof GroupMemberSchema>;
@@ -90,7 +89,7 @@ const VersionSchema = v.literal(
 export const ListingBodySchema = v.strictObject({
   groups: v.optional(v.array(ListingMembershipSchema), []),
   listing: ListingDataSchema,
-  parents: v.optional(v.array(NameRefSchema), []),
+  parents: v.optional(v.array(RequiredTextSchema), []),
 });
 export type ListingBody = v.InferOutput<typeof ListingBodySchema>;
 

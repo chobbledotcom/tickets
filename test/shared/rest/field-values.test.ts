@@ -42,6 +42,7 @@ const FIELD_KINDS: Record<FieldKind, true> = {
   optionalDatetime: true,
   price: true,
   privateText: true,
+  questionDisplayType: true,
   recurringInterval: true,
   sealedText: true,
   switch: true,
@@ -119,6 +120,16 @@ describe("field values", () => {
       [{ kind: "count", min: 0 }, [0], [-1, Number.MAX_SAFE_INTEGER + 1]],
       [{ kind: "count", min: 1 }, [], [0, 1.5]],
       [{ kind: "count" }, [0], []],
+    ]);
+  });
+
+  test("a question display type takes only the display types", () => {
+    expectRules([
+      [
+        { kind: "questionDisplayType" },
+        ["radio", "select", "free_text"],
+        ["checkbox", ""],
+      ],
     ]);
   });
 

@@ -39,6 +39,9 @@ const dateMessage = (field: string) =>
 const picklistMessage = (field: string, refusedMessage: string) =>
   issueMessage(`${field} is required`, refusedMessage);
 
+/** Text without the white space around it. */
+export const trimText = (text: string): string => text.trim();
+
 /** One required text field's two views. A create stores the text that its
  *  clean gives, then requires text. An empty result answers `emptyMessage`,
  *  which defaults to the required message. An update leaves the value to the
@@ -46,7 +49,7 @@ const picklistMessage = (field: string, refusedMessage: string) =>
 export const textField = (
   field: string,
   requiredMessage = `${field} is required`,
-  clean: (text: string) => string = (text) => text.trim(),
+  clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
 ) => ({
   create: v.pipe(

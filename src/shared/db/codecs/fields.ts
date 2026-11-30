@@ -16,6 +16,7 @@ import {
   typed,
   yesNo,
 } from "#db/codecs/kinds.ts";
+import type { QuestionDisplayType } from "#db/question-types.ts";
 import { columnName } from "#shared/column-names.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -80,6 +81,7 @@ type KindCodecs = {
   optionalDatetime: Codec<EnvKeyEncrypted, string | null>;
   price: Typed<number>;
   privateText: Codec<EnvKeyEncrypted | "", string>;
+  questionDisplayType: Typed<QuestionDisplayType>;
   recurringInterval: Typed<RecurringIntervalChoice>;
   sealedText: Codec<EnvKeyEncrypted, string>;
   switch: Codec<number, boolean>;
@@ -111,6 +113,7 @@ const KIND_CODECS: {
   },
   price: () => typed(),
   privateText: () => blankAsItself(sealed),
+  questionDisplayType: () => typed(),
   recurringInterval: () => typed(),
   sealedText: () => sealed,
   switch: () => yesNo,

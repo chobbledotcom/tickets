@@ -10,7 +10,7 @@ import {
   optionalDateString,
   parseEach,
   requireDateString,
-  writeEntityName,
+  writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
 import {
   apiClosedFields,
@@ -24,7 +24,11 @@ import {
   type FieldsInput,
   type FieldsStored,
 } from "#shared/rest/field-specs.ts";
-import { apiRefusal, fieldValueSchema } from "#shared/rest/field-values.ts";
+import {
+  apiRefusal,
+  fieldValueSchema,
+  textClean,
+} from "#shared/rest/field-values.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
@@ -38,12 +42,12 @@ type BodyRead = (
   stored: unknown,
 ) => Result<unknown>;
 
-/** Read one name. An update without a name keeps the stored one. */
-const nameRead: BodyRead = (field, body, stored) => {
+/** Read one required text. An update without a text keeps the stored one. */
+const requiredTextRead: BodyRead = (field, body, stored) => {
   const key = columnName(field.key);
-  const name = body[key];
-  return name === undefined || typeof name === "string"
-    ? writeEntityName(name, stored as string | null)
+  const text = body[key];
+  return text === undefined || typeof text === "string"
+    ? writeRequiredText(key, text, stored as string | null, textClean(field))
     : errorResult(`${key} must be a string`);
 };
 
@@ -109,12 +113,13 @@ const BODY_READS: Record<FieldKind, BodyRead> = {
   dayPrices: checkedRead,
   durationDays: checkedRead,
   listingType: checkedRead,
-  name: nameRead,
+  name: requiredTextRead,
   optionalDatetime: checkedRead,
   price: checkedRead,
   privateText: checkedRead,
+  questionDisplayType: checkedRead,
   recurringInterval: checkedRead,
-  sealedText: checkedRead,
+  sealedText: requiredTextRead,
   switch: checkedRead,
   text: checkedRead,
   weekdays: checkedRead,
@@ -166,6 +171,7 @@ const FORM_READS: Record<
     return amount;
   },
   privateText: orDefault,
+  questionDisplayType: orDefault,
   recurringInterval: orDefault,
   sealedText: (value) => value,
   switch: (value) => value === "1",

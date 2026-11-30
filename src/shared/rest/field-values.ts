@@ -5,14 +5,22 @@
  */
 
 import * as v from "valibot";
+import {
+  QUESTION_DISPLAY_TYPES,
+  QuestionDisplayTypeSchema,
+  questionDisplayTypeError,
+} from "#db/question-types.ts";
 import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { bindFirst, flagOfKind } from "#shared/fp-bind.ts";
+import { markdownSource } from "#shared/markdown-source.ts";
 import {
   dateField,
   optionalTextField,
+  picklistField,
   switchField,
   textField,
+  trimText,
 } from "#shared/rest/api-body-fields.ts";
 import type {
   ByColumn,
@@ -86,6 +94,11 @@ const jsonDayPricesSchema = (message?: string) =>
 /** Per-day-count prices in minor units, as they appear in JSON. */
 export const JsonDayPricesSchema = jsonDayPricesSchema();
 
+/** A text that holds more than white space, trimmed. */
+export const RequiredTextSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
+
+const requiredText = () => RequiredTextSchema;
+
 /** The value rule of each kind. A count reads its smallest value from the
  *  field. `message` is the API body's field-named refusal. Without it each
  *  rule answers valibot's own message. */
@@ -115,7 +128,7 @@ const KIND_VALUES: {
     ),
   listingType: (_field, message) =>
     v.picklist(ListingTypeSchema.options, message),
-  name: () => v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  name: requiredText,
   optionalDatetime: (_field, message) =>
     v.nullable(
       message === undefined
@@ -124,8 +137,9 @@ const KIND_VALUES: {
     ),
   price: (_field, message) => integerAtLeast(0, message),
   privateText: (_field, message) => v.string(message),
+  questionDisplayType: () => QuestionDisplayTypeSchema,
   recurringInterval: () => RecurringIntervalChoiceSchema,
-  sealedText: () => v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  sealedText: requiredText,
   switch: (_field, message) => v.boolean(message),
   text: (_field, message) => v.string(message),
   weekdays: (_field, message) =>
@@ -153,6 +167,7 @@ const WHOLE_NUMBER_KINDS: Record<FieldKind, boolean> = {
   optionalDatetime: false,
   price: false,
   privateText: false,
+  questionDisplayType: false,
   recurringInterval: false,
   sealedText: false,
   switch: false,
@@ -193,8 +208,22 @@ const viewsAtApiKey = <View>(
 ): View => build(columnName(field.key));
 const atApiKey = bindFirst(viewsAtApiKey);
 
-/** The create and update wire views of each kind. A name is required text. A
- *  date is a calendar date text. Every other kind is optional. */
+/** The clean one text field takes. Markdown keeps the indentation of its
+ *  first line, because four spaces start a code block. */
+export const textClean = (field: FieldSpec): ((text: string) => string) =>
+  field.markdown === true ? markdownSource : trimText;
+
+/** The views of one required text, cleaned the way its field reads. */
+const requiredTextViews = (field: FieldSpec) =>
+  textField(columnName(field.key), undefined, textClean(field));
+
+/** The views of a question's display type, with the question form's refusal. */
+const questionDisplayTypeViews = (key: string) =>
+  picklistField(key, QUESTION_DISPLAY_TYPES, questionDisplayTypeError);
+
+/** The create and update wire views of each kind. A name and a sealed text
+ *  are required text. A date is a calendar date text. A question display type
+ *  is a required choice. Every other kind is optional. */
 const API_FIELDS = {
   contactFields: optionalViews,
   count: optionalViews,
@@ -203,12 +232,13 @@ const API_FIELDS = {
   dayPrices: optionalViews,
   durationDays: optionalViews,
   listingType: optionalViews,
-  name: atApiKey(textField),
+  name: requiredTextViews,
   optionalDatetime: optionalViews,
   price: optionalViews,
   privateText: optionalViews,
+  questionDisplayType: atApiKey(questionDisplayTypeViews),
   recurringInterval: optionalViews,
-  sealedText: atApiKey(textField),
+  sealedText: requiredTextViews,
   switch: atApiKey(switchField),
   text: atApiKey(optionalTextField),
   weekdays: optionalViews,

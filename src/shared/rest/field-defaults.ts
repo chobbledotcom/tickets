@@ -12,24 +12,27 @@ import {
   type FieldSpecs,
 } from "#shared/rest/field-specs.ts";
 
+const noFirstValue = (): undefined => undefined;
+
 /** The first value of a field of each kind. A kind that a new row must give,
  *  or that the table does not store, gives undefined. */
 const NEW_ROW_VALUES: Record<FieldKind, (field: FieldSpec) => unknown> = {
   contactFields: (field) => field.default,
   count: (field) => field.default,
-  date: () => undefined,
+  date: noFirstValue,
   datetime: () => "",
-  dayPrices: () => undefined,
+  dayPrices: noFirstValue,
   durationDays: (field) => field.default,
   listingType: (field) => field.default,
-  name: () => undefined,
-  optionalDatetime: () => undefined,
+  name: noFirstValue,
+  optionalDatetime: noFirstValue,
   price: (field) => field.default,
   privateText: () => "",
+  questionDisplayType: noFirstValue,
   recurringInterval: (field) => field.default,
-  sealedText: () => undefined,
+  sealedText: noFirstValue,
   switch: (field) => field.default === true,
-  text: () => undefined,
+  text: noFirstValue,
   // A new list must not share the array of the declaration.
   weekdays: (field) =>
     Array.isArray(field.default) ? [...field.default] : undefined,

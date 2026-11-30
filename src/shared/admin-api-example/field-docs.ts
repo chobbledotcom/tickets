@@ -5,6 +5,7 @@
  */
 
 import type * as v from "valibot";
+import { QUESTION_DISPLAY_TYPES } from "#db/question-types.ts";
 import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
@@ -72,6 +73,10 @@ const KIND_FORMS: Record<FieldKind, (field: FieldSpec) => ValueForm> = {
   optionalDatetime: () => ({ form: "or_null", of: TIME }),
   price: () => ({ form: "price" }),
   privateText: () => TEXT,
+  questionDisplayType: () => ({
+    form: "one_of",
+    names: QUESTION_DISPLAY_TYPES,
+  }),
   recurringInterval: () => ({
     form: "or_empty",
     of: { form: "one_of", names: RecurringIntervalSchema.options },
