@@ -241,6 +241,38 @@ describeWithEnv("the reviews page", { db: true }, () => {
       );
     }));
 
+  test("saves a review text longer than a one-line box holds", () =>
+    withReviews(async (app) => {
+      const saved = await follow(
+        app,
+        await app.submit(
+          "/admin/site/reviews/new",
+          fields("A long reviewer", "", "Good. ".repeat(60)),
+          "/admin/site/reviews",
+        ),
+      );
+      expect(saved.html).toContain("Review created");
+    }));
+
+  test("caps the review text at the textarea limit", () =>
+    withReviews(async (app) => {
+      const page = await app.get("/admin/site/reviews/new");
+      const box = page.html.match(/<textarea[^>]*name="text"[^>]*>/)?.[0];
+      const max = Number(box?.match(/maxlength="(\d+)"/)?.[1]);
+      expect(max).toBeGreaterThan(250);
+
+      const refused = await follow(
+        app,
+        await app.submit(
+          "/admin/site/reviews/new",
+          fields("A long reviewer", "", "x".repeat(max + 1)),
+          "/admin/site/reviews",
+        ),
+      );
+
+      expect(refused.html).toContain(`${max} characters or fewer`);
+    }));
+
   test("refuses an edit that takes another review's URL", () =>
     withReviews(async (app) => {
       await addReview(

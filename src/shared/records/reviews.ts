@@ -9,8 +9,7 @@ import {
   updateReview,
 } from "#db/reviews.ts";
 import { t } from "#i18n";
-import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import type { FieldSpecs } from "#shared/rest/field-specs.ts";
+import { CAPPED_REVIEW_FIELDS } from "#shared/records/review-form-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import { logNameActivity, type RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -34,26 +33,6 @@ const REVIEW_ERROR_KEYS: Record<ReviewRuleError, string> = {
   textRequired: "reviews.error.text_required",
   urlInvalid: "reviews.error.url_invalid",
 };
-/* jscpd:ignore-end */
-
-/** The review texts and the caps of their form boxes. The form trims each
- *  text before the write. */
-/* jscpd:ignore-start -- a list of field records, not code */
-const REVIEW_FIELDS = [
-  { key: "name", kind: "name", label: "reviews.field.name" },
-  {
-    key: "text",
-    kind: "text",
-    label: "reviews.field.text",
-    max: MAX_TEXTAREA_LENGTH,
-  },
-  {
-    key: "url",
-    kind: "text",
-    label: "reviews.field.url",
-    max: MAX_INPUT_LENGTH,
-  },
-] as const satisfies FieldSpecs;
 /* jscpd:ignore-end */
 
 const rule = (input: ReviewInput) => {
@@ -87,7 +66,7 @@ export const reviewRecord = defineNamedRowRecord<
   RecordShapeOf<Review, ReviewInput>
 >()({
   activityName: "Review",
-  fields: REVIEW_FIELDS,
+  fields: CAPPED_REVIEW_FIELDS,
   getAll: getAllReviews,
   load: getReviewById,
   nameLabel: "reviews.field.name",

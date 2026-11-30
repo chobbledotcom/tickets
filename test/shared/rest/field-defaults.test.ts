@@ -29,13 +29,15 @@ describe("newRowDefaults", () => {
     });
   });
 
-  test("gives an empty text to a datetime and to a private text", () => {
+  test("gives an empty text to a datetime and to a private text, and no value to a rating and to a web address", () => {
     expect(
       newRowDefaults([
         { key: "closesAt", kind: "datetime" },
         { key: "notes", kind: "privateText" },
+        { key: "rating", kind: "rating" },
+        { key: "url", kind: "optionalUrl" },
       ]),
-    ).toEqual({ closesAt: "", notes: "" });
+    ).toEqual({ closesAt: "", notes: "", rating: null, url: null });
   });
 
   test("gives a switch true only when its default is true", () => {
