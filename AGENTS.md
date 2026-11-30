@@ -418,6 +418,9 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   - `deno task typecheck`
   - `deno task check:ste` whenever the change touches Markdown
 
+  These registry checks compare against `origin/main`. Run
+  `git fetch origin main` first if the clone does not hold it.
+
   When `job-submit` is on PATH, run the tests and any full precommit through
   it: `job-submit --max <seconds|Nm> -- deno task test:files <file>`. A single
   test file starts at once. The result arrives as a message.
@@ -747,6 +750,10 @@ automatic.
   base on `origin/main`. Pass `--update` after a split. The update refuses a
   rise. The 400-line aim is policy, not a gate: a file
   slightly over it owes a splitting issue
+- `deno task check:double-casts` — fail every `as unknown as` cast above the
+  count its baseline entry holds, and hold the baseline to the merge base on
+  `origin/main`. Pass `--update` after removing casts. The update refuses a
+  rise
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
   place of the chain. Nothing is accepted
@@ -760,6 +767,10 @@ automatic.
   of imports from `src/` modules that are not pure, and hold the registry to the
   merge base on `origin/main`. Pass `--update` after a fall. The update refuses
   a rise
+- `deno task check:comment-ste` — the mechanical comment-language rules over
+  `src/` comments, against per-file counts that only fall, and hold the
+  baseline to the merge base on `origin/main`. Pass `--update` after a fix.
+  The update refuses a rise
 - `deno task check:ste` — mechanical STE rules over the Markdown, against
   baselines that only fall, and hold the baseline to the merge base on
   `origin/main`. Pass `--update` after a fix

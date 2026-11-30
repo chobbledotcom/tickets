@@ -43,6 +43,7 @@ const fileCountRatchetOver = (
   roots: readonly string[],
 ): Ratchet<"flat"> =>
   countsRatchet(
+    check.name,
     roots,
     (trees) => fileCounts(trees, check.collect, check.countOf),
     registryCheck(check.collect, check.rule, check.name),

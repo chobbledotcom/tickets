@@ -17,7 +17,7 @@ import {
   collectFromFiles,
   collectGateScriptFiles,
 } from "#scripts/walk-files.ts";
-import { isShippedMigration } from "./run.ts";
+import { isShippedMigration, SOURCE_DIR } from "./run.ts";
 import { findCommentSteIssues } from "./ste.ts";
 
 /** One count per rule in each file, placed at the finding's line. */
@@ -40,12 +40,13 @@ export const readCommentFiles = (
   );
 
 /**
- * The comment-language check over `root`. A rule above its recorded count
- * reports its findings. A file that now counts fewer asks for the baseline to
- * record the step. Files whose comments are clean hold no entry.
+ * The comment-language check over `root`, which defaults to the source tree
+ * the comment checks read. A rule above its recorded count reports its
+ * findings. A file that now counts fewer asks for the baseline to record the
+ * step. Files whose comments are clean hold no entry.
  */
 export const commentSteRatchet = async (
-  root: string,
+  root: string = SOURCE_DIR,
 ): Promise<Ratchet<"keyed">> => {
   const files = await readCommentFiles(root);
   return keyedRatchet({

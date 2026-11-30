@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
 import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import type { Counts, Registry } from "#scripts/check-runner.ts";
-import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
+import {
+  REGISTRIES,
+  type RegistryName,
+} from "#scripts/registry-ratchet/registries.ts";
 import {
   countsRatchet,
   type Ratchet,
@@ -39,8 +42,14 @@ describe("ratchetExit", () => {
 
   /** A flat ratchet whose tree counts `fresh` and whose run records what it
    * was handed and answers `code`. */
-  const flat = (fresh: Counts, ran: Counts[] = [], code = 0) =>
+  const flat = (
+    fresh: Counts,
+    ran: Counts[] = [],
+    code = 0,
+    name: RegistryName = "file-lengths",
+  ) =>
     countsRatchet(
+      name,
       ["root"],
       () => Promise.resolve(fresh),
       (roots, accepted) => {
@@ -50,8 +59,13 @@ describe("ratchetExit", () => {
       },
     );
 
-  const keyed = (fresh: Registry, ran: Registry[] = []): Ratchet<"keyed"> => ({
+  const keyed = (
+    fresh: Registry,
+    ran: Registry[] = [],
+    name: RegistryName = "ste",
+  ): Ratchet<"keyed"> => ({
     fresh: () => Promise.resolve(fresh),
+    name,
     run: (accepted) => {
       ran.push(accepted);
       return Promise.resolve(0);
@@ -64,6 +78,10 @@ describe("ratchetExit", () => {
     output,
     root: dir.path,
     run: mergeBaseHolding(path, baseText),
+  });
+
+  const MISSING_BASE = stubRun({
+    "git merge-base HEAD origin/main": { code: 1, stdout: "" },
   });
 
   test("without --update hands the recorded counts to the run unchanged", async () => {
@@ -112,6 +130,14 @@ describe("ratchetExit", () => {
     ).rejects.toThrow(
       "The --seed flag is gone. A registry only falls. Use --update after a fix, " +
         "or change the registry in a reviewed commit.",
+    );
+  });
+
+  test("refuses a ratchet that serves another registry", async () => {
+    await expect(
+      ratchetExit("file-lengths", flat({}, [], 0, "double-casts"), io([])),
+    ).rejects.toThrow(
+      "The file-lengths ratchet received the double-casts ratchet.",
     );
   });
 
@@ -178,10 +204,19 @@ describe("ratchetExit", () => {
     await expect(
       ratchetExit("file-lengths", flat({}), {
         ...io([]),
-        run: stubRun({
-          "git merge-base HEAD origin/main": { code: 1, stdout: "" },
-        }),
+        run: MISSING_BASE,
       }),
     ).rejects.toThrow("The file-lengths ratchet needs origin/main.");
+  });
+
+  test("stops before an update writes the registry when the merge base is missing", async () => {
+    write(FLAT, { "a.ts": 2 });
+    await expect(
+      ratchetExit("file-lengths", flat({ "a.ts": 1 }), {
+        ...io(["--update"]),
+        run: MISSING_BASE,
+      }),
+    ).rejects.toThrow("The file-lengths ratchet needs origin/main.");
+    expect(onDisk(FLAT)).toEqual({ "a.ts": 2 });
   });
 });

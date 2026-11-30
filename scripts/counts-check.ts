@@ -1,6 +1,7 @@
-#!/usr/bin/env -S deno run --allow-read=. --allow-write=scripts --allow-env --allow-sys --allow-ffi --allow-run=git
-
 /**
+ * Run through one of the `check:` deno tasks. Each task grants only the
+ * permissions of the check it names.
+ *
  * One entry behind every registry check. The `check:` deno task names the
  * check and carries its read and write permissions. The first argument names
  * the check, and the rest go to the record step: `--update` after a fix
@@ -23,7 +24,7 @@ import { SOURCE_DIRS } from "./source-dirs.ts";
  * the permissions of the check it names. */
 const RATCHETS: Record<RegistryName, () => Promise<AnyRatchet>> = {
   "comment-ste": async () =>
-    (await import("./check-comments/ste-run.ts")).commentSteRatchet("src"),
+    (await import("./check-comments/ste-run.ts")).commentSteRatchet(),
   "double-casts": async () =>
     (await import("./check-double-casts/run.ts")).doubleCastsRatchet(
       SOURCE_DIRS,

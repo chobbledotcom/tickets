@@ -145,6 +145,7 @@ export const keyedRatchet = <F extends PerFileFinding>(
   check: KeyedCheck<F>,
 ): Ratchet<"keyed"> => ({
   fresh: () => Promise.resolve(keyedRegistry(check)),
+  name: check.name,
   run: (registry, output) =>
     Promise.resolve(keyedRegistryCheck(check, registry, output)),
   shape: "keyed",

@@ -16,7 +16,7 @@ import {
 } from "#scripts/check-runner.ts";
 import { fileAtRevision } from "#scripts/file-at-revision.ts";
 import { mergeBaseCheckExit } from "#scripts/merge-base-check.ts";
-import type { RunCommand } from "#scripts/precommit/git.ts";
+import { mergeBaseOrThrow, type RunCommand } from "#scripts/precommit/git.ts";
 import { readJsonOrThrow, writeJsonFile } from "#scripts/read-json.ts";
 import { guardFindings } from "./merge-base.ts";
 import { REGISTRIES, type RegistryName } from "./registries.ts";
@@ -65,6 +65,8 @@ const SHAPES: { [S in RegistryShape]: ShapeRules<ShapeState[S]> } = {
  * now, and its run against the accepted state. */
 export interface Ratchet<S extends RegistryShape> {
   fresh(): Promise<ShapeState[S]>;
+  /** The registry this ratchet serves. */
+  name: RegistryName;
   run(accepted: ShapeState[S], output: CheckOutput): Promise<number>;
   shape: S;
 }
@@ -133,24 +135,32 @@ export const ratchetExit = async <S extends RegistryShape>(
   ratchet: Ratchet<S>,
   io: RatchetIo,
 ): Promise<number> => {
+  if (ratchet.name !== name) {
+    throw new Error(
+      `The ${name} ratchet received the ${ratchet.name} ratchet.`,
+    );
+  }
   const rules: ShapeRules<ShapeState[S]> = SHAPES[ratchet.shape];
   const entry = REGISTRIES[name];
   const relative = entry.file;
   const path = join(io.root, relative);
+  const update = updateRequested(io.args);
+  const recorded = await readJsonOrThrow(path, rules.schema);
+  const mergeBase = await mergeBaseOrThrow(io.run, `${name} ratchet`);
   const accepted = await recordedState(
     path,
-    updateRequested(io.args),
-    await readJsonOrThrow(path, rules.schema),
+    update,
+    recorded,
     () => ratchet.fresh(),
     rules.flatten,
   );
   const checkCode = await ratchet.run(accepted, io.output);
   const now = rules.flatten(accepted);
   const guardCode = await mergeBaseCheckExit<Counts | undefined>(
+    mergeBase,
     {
       findings: (base) => guardFindings(base, now, entry),
-      label: `${name} ratchet`,
-      readBase: (run, mergeBase) => baseCounts(rules, relative, run, mergeBase),
+      readBase: (run, base) => baseCounts(rules, relative, run, base),
       words: {
         guide: entry.guide,
         noun: `${name}-ratchet`,
@@ -166,11 +176,13 @@ export const ratchetExit = async <S extends RegistryShape>(
 /** A flat registry check over `roots`: its fresh counts and its run both read
  * the same trees. */
 export const countsRatchet = (
+  name: RegistryName,
   roots: readonly string[],
   fresh: (roots: readonly string[]) => Promise<Counts>,
   run: CountsCheck,
 ): Ratchet<"flat"> => ({
   fresh: () => fresh(roots),
+  name,
   run: (accepted, output) => run(roots, accepted, output),
   shape: "flat",
 });

@@ -23,6 +23,10 @@ describe("comment language baseline", () => {
       [join(run.path, "src/b.ts")]: { contraction: 2 },
       [join(run.path, "src/c.ts")]: { semicolon: 1 },
     });
+    expect(Object.keys(baseline)).toEqual([
+      join(run.path, "src/b.ts"),
+      join(run.path, "src/c.ts"),
+    ]);
   });
 });
 describe("comment language scan", () => {

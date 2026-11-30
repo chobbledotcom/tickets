@@ -21,6 +21,19 @@ const A_MD = {
   findings: [finding("r", 1), finding("r", 2), finding("s", 3)],
 };
 
+/** One file whose `r` and `s` rise while `x` falls from its record and `y`
+ * holds. */
+const RISEN_AND_FALLEN = {
+  file: "a.md",
+  findings: [
+    finding("r", 1),
+    finding("r", 2),
+    finding("s", 3),
+    finding("x", 5),
+    finding("y", 7),
+  ],
+};
+
 const CHECK: KeyedCheck<PerFileFinding> = {
   extra: [],
   files: [A_MD],
@@ -46,11 +59,17 @@ describe("keyedRatchet", () => {
 
   test("reports only the findings past their recorded count", async () => {
     // `r` was allowed one and seen twice: one excess finding reports. `s` was
-    // never recorded, so it starts at zero. A key that held or fell never
-    // reports, even when another key rose.
-    expect((await report({ "a.md": { r: 1, x: 2 } })).slice(0, 2)).toEqual([
+    // never recorded, so it starts at zero. `x` fell from its record and `y`
+    // held, so neither reports, even while another key rose.
+    expect(
+      await report(
+        { "a.md": { r: 1, x: 2, y: 1 } },
+        { ...CHECK, files: [RISEN_AND_FALLEN] },
+      ),
+    ).toEqual([
       "a.md:1 [r]: at 1 — f",
       "a.md:3 [s]: at 3 — f",
+      `\n2 comment-language issue(s) found. See ${REGISTRIES["comment-ste"].guide}.`,
     ]);
     expect(await report({ "a.md": { r: 1, s: 1 } })).toEqual([
       "a.md:1 [r]: at 1 — f",

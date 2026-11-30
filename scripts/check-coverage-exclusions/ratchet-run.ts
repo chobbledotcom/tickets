@@ -8,9 +8,10 @@
 import type { CheckOutput } from "#scripts/check-report.ts";
 import { fileAtRevision } from "#scripts/file-at-revision.ts";
 import { mergeBaseCheckExit } from "#scripts/merge-base-check.ts";
-import type {
-  MergeBaseListReader,
-  RunCommand,
+import {
+  type MergeBaseListReader,
+  mergeBaseOrThrow,
+  type RunCommand,
 } from "#scripts/precommit/git.ts";
 import {
   EXCLUSIONS_PATH,
@@ -60,11 +61,12 @@ export const ratchetExit = async (
   runtimeEntries: readonly string[],
   output: CheckOutput,
 ): Promise<number> => {
+  const mergeBase = await mergeBaseOrThrow(run, "ratchet");
   assertParseCoversRuntime(parseExclusionEntries(headSource), runtimeEntries);
   return await mergeBaseCheckExit(
+    mergeBase,
     {
       findings: (base) => exclusionFindings(headSource, base),
-      label: "ratchet",
       readBase: baseEntries,
       words: {
         guide: RATCHET_GUIDE,
