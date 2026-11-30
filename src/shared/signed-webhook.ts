@@ -2,7 +2,8 @@
  * One check for every webhook that its sender signs with a shared secret. A
  * scheme row says where the secret is and how the signatures and the signed
  * time arrive. It also says which bytes the sender signs and how it writes the
- * digest. The check compares every signature in constant time.
+ * digest. Each signature is compared in constant time, and the first match
+ * ends the check.
  */
 
 import { nowSeconds } from "#shared/now.ts";
