@@ -410,7 +410,7 @@
   "src/shared/db/settings/snapshot.ts": [
     {
       "path": [{ "name": "SettingsData" }],
-      "fields": ["auto_purge_orphans", "booking_fee", "calendar_feeds_enabled", "calendar_feeds_group_by", "contact_form_enabled", "country", "currency", "external_order_enabled", "order_enabled", "orphan_purge_retention", "payment_provider", "payment_provider_setting", "phone_prefix", "show_public_api", "square_sandbox", "superuser_choice", "theme", "timezone", "underline_links"]
+      "fields": ["booking_fee", "country", "currency", "orphan_purge_retention", "payment_provider", "payment_provider_setting", "phone_prefix", "superuser_choice", "timezone"]
     }
   ],
   "src/shared/db/sms-messages.ts": [
@@ -530,10 +530,6 @@
     }
   ],
   "src/shared/merge/attendee-merge-types.ts": [
-    {
-      "path": [{ "name": "ApplyAttendeeMergeInput" }, { "name": "targetPii" }],
-      "fields": ["payment_id", "ticket_token"]
-    },
     {
       "path": [{ "name": "AttendeeMergeApplyResult" }],
       "fields": ["success"]
@@ -891,10 +887,6 @@
     {
       "path": [{ "name": "NagItem" }],
       "fields": ["id"]
-    },
-    {
-      "path": [{ "name": "PiiBlob" }],
-      "fields": ["v"]
     }
   ],
   "src/shared/update.ts": [
