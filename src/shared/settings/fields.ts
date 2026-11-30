@@ -2,6 +2,7 @@ import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { t } from "#i18n";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
   getSquareWebhookFields,
   getStripeKeyFields,
@@ -37,25 +38,6 @@ export const runSheetTemplateSettingsFields = (): readonly Field[] => [
   },
 ];
 
-/** Custom settings layouts use the same fields as their POST routes. */
-export const CUSTOM_SETTINGS_FIELDS: Record<string, () => readonly Field[]> = {
-  "settings-custom-domain": () => [
-    text("customDomain", "settings.advanced.domain_label"),
-  ],
-  "settings-email": () => [
-    secret("emailApiKey", "settings.advanced.api_key"),
-    text("emailFromAddress", "settings.advanced.from_address", "email"),
-  ],
-  "settings-host-subdomain": () => [
-    text("subdomain", "settings.subdomain.subdomain_label"),
-  ],
-  "settings-logistics-run-sheet": runSheetTemplateSettingsFields,
-  "settings-square": squareAccessTokenFields,
-  "settings-square-webhook": getSquareWebhookFields,
-  "settings-stripe": getStripeKeyFields,
-  "settings-sumup": sumupFields,
-};
-
 export const emailTemplateSettingsFields = (): readonly Field[] => [
   text("subject", "settings.advanced.subject"),
   ...(["html", "text"] as const).map(
@@ -71,6 +53,28 @@ export const emailTemplateSettingsFields = (): readonly Field[] => [
     }),
   ),
 ];
+
+/** Custom settings layouts use the same fields as their POST routes. The
+ *  table forms in `forms.ts` declare their own fields. */
+export const CUSTOM_SETTINGS_FIELDS: {
+  readonly [Name in SettingsEndpointName]?: () => readonly Field[];
+} = {
+  customDomain: () => [text("customDomain", "settings.advanced.domain_label")],
+  email: () => [
+    secret("emailApiKey", "settings.advanced.api_key"),
+    text("emailFromAddress", "settings.advanced.from_address", "email"),
+  ],
+  emailTemplatesAdmin: emailTemplateSettingsFields,
+  emailTemplatesConfirmation: emailTemplateSettingsFields,
+  hostSubdomain: () => [
+    text("subdomain", "settings.subdomain.subdomain_label"),
+  ],
+  logisticsRunSheet: runSheetTemplateSettingsFields,
+  square: squareAccessTokenFields,
+  squareWebhook: getSquareWebhookFields,
+  stripe: getStripeKeyFields,
+  sumup: sumupFields,
+};
 
 export const settingsFieldAttributes = (
   fields: readonly Field[],

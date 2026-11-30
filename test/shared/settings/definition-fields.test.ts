@@ -43,13 +43,10 @@ describe("settingsDefinitionFields", () => {
       },
     ]);
     expect(
-      settingsFormFieldAttributes("settings-apple-wallet", "appleWalletTeamId"),
+      settingsFormFieldAttributes("appleWallet", "appleWalletTeamId"),
     ).toEqual({ maxlength: 250, name: "appleWalletTeamId" });
     expect(
-      settingsFormFieldAttributes(
-        "settings-apple-wallet",
-        "appleWalletWwdrCert",
-      ),
+      settingsFormFieldAttributes("appleWallet", "appleWalletWwdrCert"),
     ).toEqual({ maxlength: 10240, name: "appleWalletWwdrCert" });
   });
 

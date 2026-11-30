@@ -10,7 +10,6 @@ import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 /* jscpd:ignore-start -- static data, not code */
 export const CREDENTIAL_FORM_DEFINITIONS = [
   {
-    action: "/admin/settings/google-wallet",
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.advanced.google_wallet_hint",
@@ -42,18 +41,15 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
         placeholder: "-----BEGIN PRIVATE KEY-----",
       },
     ],
-    formId: "settings-google-wallet",
     hostOverride: {
       configuredStateField: "googleWalletConfigured",
       labelStateField: "hostGoogleWalletLabel",
     },
     kind: "fields",
     name: "googleWallet",
-    page: "advanced",
     routeLabel: "Google Wallet",
   },
   {
-    action: "/admin/settings/apple-wallet",
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.advanced.apple_wallet_hint",
@@ -99,18 +95,15 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
         placeholder: "-----BEGIN CERTIFICATE-----",
       },
     ],
-    formId: "settings-apple-wallet",
     hostOverride: {
       configuredStateField: "appleWalletConfigured",
       labelStateField: "hostAppleWalletLabel",
     },
     kind: "fields",
     name: "appleWallet",
-    page: "advanced",
     routeLabel: "Apple Wallet",
   },
   {
-    action: "/admin/settings/sms-gateway",
     copy: {
       descriptionHtml: "block",
       descriptionKey: "sms.settings.description",
@@ -162,10 +155,8 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
         placeholderKey: "sms.settings.webhook_secret_placeholder",
       },
     ],
-    formId: "settings-sms-gateway",
     kind: "fields",
     name: "smsGateway",
-    page: "advanced",
     routeLabel: "SMS gateway",
   },
 ] as const satisfies readonly SettingsFormConfig[];

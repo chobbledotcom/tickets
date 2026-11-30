@@ -7,6 +7,7 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { ResetDatabaseForm } from "#templates/admin/database-reset.tsx";
 import { CustomDomainForm } from "#templates/admin/settings/custom-domain.tsx";
@@ -71,6 +72,11 @@ export type AdvancedSettingsPageState = {
   smsGatewayWebhookConfigured: boolean;
   scheduledTaskKey: string | undefined;
 };
+
+/** One form on the advanced settings page, built from the page state. */
+export type AdvancedSettingsSection = (
+  s: AdvancedSettingsPageState,
+) => JSX.Element;
 
 /** One titled note of plain paragraphs. */
 const Note = ({
@@ -138,9 +144,6 @@ export const adminAdvancedSettingsPage = (
         )}
       </Note>
 
-      <ResetDatabaseForm
-        action="/admin/settings/reset-database"
-        id="settings-reset-database"
-      />
+      <ResetDatabaseForm {...settingsFormTarget("resetDatabase")} />
     </>,
   );

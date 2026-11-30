@@ -6,9 +6,8 @@
 
 import type { ChoiceOption } from "#shared/choice.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import type { ConfigKey } from "#shared/settings/keys.ts";
-
-export type SettingsFormPage = "main" | "advanced";
 
 export type FormCopyBase = {
   titleKey: string;
@@ -34,13 +33,10 @@ export type FieldFormCopy = FormCopyBase & {
 
 type BooleanFormCopy = FormCopyBase;
 
-/** What every settings form declares, whatever its shape: where it lives,
- *  where it posts, and its heading copy. */
+/** What every settings form declares, whatever its shape: the endpoint that
+ *  it posts to, and its heading copy. The endpoint gives its page and id. */
 type SettingsFormIdentity<Copy extends FormCopyBase> = {
-  name: string;
-  page: SettingsFormPage;
-  action: string;
-  formId: string;
+  name: SettingsEndpointName;
   routeLabel: string;
   copy: Copy;
 };

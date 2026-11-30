@@ -13,7 +13,6 @@ import {
   saveSecret,
   settingsHandler,
 } from "#routes/admin/settings-helpers.ts";
-import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 
@@ -26,7 +25,7 @@ type SmsGatewayFormData = {
 };
 
 export const handleSmsGatewayPost = settingsHandler<SmsGatewayFormData>({
-  advanced: true,
+  endpoint: "smsGateway",
   extract: (form) => ({
     baseUrl: form.getString("smsGatewayBaseUrl").trim(),
     passphrase: processSecretField(form, "smsGatewayPassphrase"),
@@ -34,7 +33,6 @@ export const handleSmsGatewayPost = settingsHandler<SmsGatewayFormData>({
     username: form.getString("smsGatewayUsername").trim(),
     webhookSecret: processSecretField(form, "smsGatewayWebhookSecret"),
   }),
-  formId: SETTINGS_FORMS.smsGateway.formId,
   label: "SMS gateway settings",
   save: async ({ username, baseUrl, password, passphrase, webhookSecret }) => {
     await settings.update.smsGatewayUsername(username);

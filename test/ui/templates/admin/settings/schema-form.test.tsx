@@ -72,17 +72,20 @@ describe("settingsForm", () => {
     expectIncludesAll(html, ['name="bookingFee"', 'type="number" value="0"']);
   });
 
-  test("uses the definition's declared formId as the form id", () => {
-    // A probe definition whose formId differs from the id derived from its
-    // action, so a fallback to derivation would fail this test. The registry
-    // locks formId to its literal value, so the probe needs a cast.
+  test("takes its action and form id from the endpoint it names", () => {
+    // A probe definition that names an endpoint whose id its path cannot
+    // give, so an id built from the action would fail this test. The registry
+    // locks each name to its literal value, so the probe needs a cast.
     const probe = {
       ...SETTINGS_FORMS.businessEmail,
-      formId: "settings-probe",
+      name: "emailTemplatesAdmin",
     } as unknown as typeof SETTINGS_FORMS.businessEmail;
     const html = String(settingsForm(probe, state));
 
-    assertStringIncludes(html, 'id="settings-probe"');
+    expectIncludesAll(html, [
+      'action="/admin/settings/email-templates/admin"',
+      'id="settings-email-tpl-admin"',
+    ]);
   });
 
   test("renders schema footer copy for text settings", () => {

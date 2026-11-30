@@ -67,6 +67,12 @@ import {
 } from "#routes/admin/settings-wallets.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import {
+  SETTINGS_ENDPOINT_NAMES,
+  type SettingsEndpointName,
+  type SettingsEndpointPath,
+  settingsEndpointPath,
+} from "#shared/settings/endpoints.ts";
+import {
   SETTINGS_FORM_DEFINITIONS,
   type SettingsFormName,
 } from "#shared/settings/forms.ts";
@@ -116,20 +122,55 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
   }
 };
 
-type SettingsFormAction = (typeof SETTINGS_FORM_DEFINITIONS)[number]["action"];
-type SettingsFormRoute = `POST ${SettingsFormAction}`;
+/** The request handler of every settings endpoint. The map is exhaustive: a
+ *  new endpoint fails to compile until its handler is here. */
+const ENDPOINT_HANDLERS: {
+  readonly [Name in SettingsEndpointName]: RequestRoute;
+} = {
+  ...(Object.fromEntries(
+    SETTINGS_FORM_DEFINITIONS.map((definition) => [
+      definition.name,
+      formHandler(definition.name),
+    ]),
+  ) as Record<SettingsFormName, RequestRoute>),
+  customDomain: handleCustomDomainPost,
+  customDomainValidate: handleCustomDomainValidatePost,
+  email: handleEmailPost,
+  emailTemplatesAdmin: handleEmailTemplatePost("admin"),
+  emailTemplatesConfirmation: handleEmailTemplatePost("confirmation"),
+  emailTest: handleEmailTestPost,
+  headerImage: handleHeaderImagePost,
+  headerImageDelete: handleHeaderImageDeletePost,
+  hostSubdomain: handleHostSubdomainPost,
+  logisticsRunSheet: handleLogisticsRunSheetPost,
+  paymentProvider: handlePaymentProviderPost,
+  paymentProviderRecovery: handlePaymentProviderRecoveryPost,
+  resetDatabase: handleResetDatabasePost,
+  square: squareRoutes.save,
+  squareTest: squareRoutes.test,
+  squareWebhook: handleAdminSquareWebhookPost,
+  stripe: stripeRoutes.save,
+  stripeTest: stripeRoutes.test,
+  sumup: sumupRoutes.save,
+  sumupTest: sumupRoutes.test,
+  superuser: handleSuperuserPost,
+};
 
-/** The simple form POST routes, generated from the form definition table. */
-const settingsFormRoutes = Object.fromEntries(
-  SETTINGS_FORM_DEFINITIONS.map((definition) => [
-    `POST ${definition.action}`,
-    formHandler(definition.name),
+type SettingsEndpointRoutes = {
+  [Name in SettingsEndpointName as `POST ${SettingsEndpointPath<Name>}`]: RequestRoute;
+};
+
+/** The POST route of every settings endpoint, from the endpoint table. */
+const settingsEndpointRoutes = Object.fromEntries(
+  SETTINGS_ENDPOINT_NAMES.map((name) => [
+    `POST ${settingsEndpointPath(name)}`,
+    ENDPOINT_HANDLERS[name],
   ]),
-) as { [Key in SettingsFormRoute]: RequestRoute };
+) as SettingsEndpointRoutes;
 
 /** Settings routes */
 export const adminHandlers = defineAdminRoutes({
-  ...settingsFormRoutes,
+  ...settingsEndpointRoutes,
   "GET /admin/features/:slug": handleFeatureGet,
   "GET /admin/listing-defaults": handleListingDefaultsGet,
   "GET /admin/settings": handleAdminSettingsGet,
@@ -137,28 +178,4 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/features/:slug": handleFeaturePost,
   "POST /admin/listing-defaults": handleListingDefaultsPost,
   "POST /admin/settings": handleAdminSettingsPost,
-  "POST /admin/settings/custom-domain": handleCustomDomainPost,
-  "POST /admin/settings/custom-domain/validate": handleCustomDomainValidatePost,
-  "POST /admin/settings/email": handleEmailPost,
-  "POST /admin/settings/email-templates/admin":
-    handleEmailTemplatePost("admin"),
-  "POST /admin/settings/email-templates/confirmation":
-    handleEmailTemplatePost("confirmation"),
-  "POST /admin/settings/email/test": handleEmailTestPost,
-  "POST /admin/settings/header-image": handleHeaderImagePost,
-  "POST /admin/settings/header-image/delete": handleHeaderImageDeletePost,
-  "POST /admin/settings/host-subdomain": handleHostSubdomainPost,
-  "POST /admin/settings/logistics-run-sheet": handleLogisticsRunSheetPost,
-  "POST /admin/settings/payment-provider": handlePaymentProviderPost,
-  "POST /admin/settings/payment-provider-recovery":
-    handlePaymentProviderRecoveryPost,
-  "POST /admin/settings/reset-database": handleResetDatabasePost,
-  "POST /admin/settings/square": squareRoutes.save,
-  "POST /admin/settings/square-webhook": handleAdminSquareWebhookPost,
-  "POST /admin/settings/square/test": squareRoutes.test,
-  "POST /admin/settings/stripe": stripeRoutes.save,
-  "POST /admin/settings/stripe/test": stripeRoutes.test,
-  "POST /admin/settings/sumup": sumupRoutes.save,
-  "POST /admin/settings/sumup/test": sumupRoutes.test,
-  "POST /admin/settings/superuser": handleSuperuserPost,
 });
