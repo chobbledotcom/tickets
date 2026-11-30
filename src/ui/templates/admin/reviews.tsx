@@ -58,6 +58,7 @@ export type ReviewLinkContent = {
 const renderFields = (links: ReviewLinkContent, review?: Review) => {
   const form = getReviewForm();
   const values = review ? reviewFormValues(review) : undefined;
+  const { options, selected } = links;
   return (
     <>
       <FormSections
@@ -68,9 +69,9 @@ const renderFields = (links: ReviewLinkContent, review?: Review) => {
           },
         ]}
       />
-      {links.options.length === 0 ? <p>{t("linked_items.empty")}</p> : null}
-      {links.options.length > 0 && (
-        <ItemLinkCheckboxes links={links} name="reviewItems" />
+      {options.length === 0 ? <p>{t("linked_items.empty")}</p> : null}
+      {options.length > 0 && (
+        <ItemLinkCheckboxes links={{ options, selected }} name="reviewItems" />
       )}
     </>
   );

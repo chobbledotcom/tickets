@@ -47,7 +47,7 @@ Feature: The owner shows customer reviews
     @case:reviews.adding-a-review
     Scenario: The owner adds a review
       Given the owner enables "Site"
-      And the owner turns on the reviews page
+      And the owner turns reviews on
       When the owner opens the reviews editor
       And the owner adds a review from "A new reviewer" with the URL "https://example.com/reviews/new"
       And a visitor opens the reviews page
