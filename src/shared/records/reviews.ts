@@ -53,13 +53,16 @@ const refused = (): string => t("reviews.error.url_taken");
 const commitReview =
   (
     action: "created" | "updated",
-    write: (input: ReviewInput) => Promise<Result<Review, "urlTaken">>,
+    write: (
+      input: ReviewInput,
+    ) => Promise<Result<Review, "notFound" | "urlTaken">>,
   ) =>
   (input: ReviewInput) =>
-    commitCommand<Review, ReviewInput, "urlTaken">({
+    commitCommand<Review, ReviewInput, "notFound" | "urlTaken">({
       input,
       log: (row) => logReview(row.name, action),
       message: refused,
+      notFound: "notFound",
       rule,
       stored: null,
       write,

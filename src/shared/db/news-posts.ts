@@ -11,6 +11,7 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
+import { unclaimedIndexCondition } from "#db/blind-index-writes.ts";
 import {
   executeBatch,
   resultRows,
@@ -31,11 +32,7 @@ import { readRows } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  freshSlugIndexWrites,
-  rowBySlugIndex,
-  unclaimedSlugCondition,
-} from "#db/slug-registry.ts";
+import { freshSlugIndexWrites, rowBySlugIndex } from "#db/slug-registry.ts";
 import type { SluggedContentInput } from "#db/slugged-content-input.ts";
 import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
@@ -70,7 +67,7 @@ const unclaimedNewsSlugCondition = (
   slugIndex: BlindIndex,
   excludeId?: number,
 ) =>
-  unclaimedSlugCondition(slugIndex, [
+  unclaimedIndexCondition("slug_index", slugIndex, [
     {
       ...(excludeId === undefined ? {} : { excludeId }),
       table: "news_posts",

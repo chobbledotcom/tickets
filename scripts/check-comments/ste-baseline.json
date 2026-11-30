@@ -895,7 +895,7 @@
     "participle": 1
   },
   "src/shared/db/slug-registry.ts": {
-    "long-sentence": 2,
+    "long-sentence": 1,
     "banned-modal": 1
   },
   "src/shared/db/square-link-ends.ts": {
