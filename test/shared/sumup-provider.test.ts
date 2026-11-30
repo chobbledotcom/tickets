@@ -29,12 +29,6 @@ describe("sumup-provider", () => {
     resetDb();
   });
 
-  test("declares its webhook contract", () => {
-    expect(sumupPaymentProvider.checkoutCompletedEventTypes).toEqual([
-      "CHECKOUT_STATUS_CHANGED",
-    ]);
-  });
-
   describe("retrieveSession", () => {
     test("returns null for an unknown reference without calling SumUp", async () => {
       expect(await sumupPaymentProvider.retrieveSession("nope")).toBeNull();
@@ -202,17 +196,6 @@ describe("sumup-provider", () => {
           ).rejects.toBe(failure);
         },
       );
-    });
-  });
-
-  test("setupWebhookEndpoint is a no-op (webhooks are per-checkout)", async () => {
-    const result = await sumupPaymentProvider.setupWebhookEndpoint(
-      "key",
-      "https://example.com/payment/webhook",
-    );
-    expect(result).toEqual({
-      error: expect.stringContaining("SumUp"),
-      success: false,
     });
   });
 

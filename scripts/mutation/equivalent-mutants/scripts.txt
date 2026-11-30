@@ -176,16 +176,21 @@ scripts/verify-models/door-scan.ts::admitFacts.force~1kw3cci  true → false aud
 
 # The counts registry check (scripts/check-runner.ts). Every count is a number
 # or undefined, so `x ?? 0` and `x || 0` differ only for a count of 0, which
-# both turn into 0. The one object fallback is a Counts record, which is never
-# falsy.
-scripts/check-runner.ts::countsByPath.counts%5bfinding%2epath%5d~0ef8brf  ?? → || audited:1dm1y61 # counts[path]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/check-runner.ts::countsRose~06solga  ?? → || audited:1dm1y61 # recorded[key]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/check-runner.ts::risenFindings.shown~1hdhr0s  ?? → || audited:1dm1y61 # reported.get(key): number|undefined, and a count of 0 falls back to 0 either way
-scripts/check-runner.ts::compareCounts.past~1in8df8  ?? → || audited:1dm1y61 # recorded[key]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/check-runner.ts::compareCounts.fell~0th5azn  ?? → || audited:1dm1y61 # current[key]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/check-runner.ts::findingsPastRecord.recorded~0nmsfnk  ?? → || audited:1dm1y61 # accepted[file]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/check-runner.ts::ratchetedState~0g1v3ce  ?? → || audited:1dm1y61 # recorded[path]: a Counts object or undefined, and an object is always truthy
+# both turn into 0.
+scripts/check-runner.ts::countsByPath.counts%5bfinding%2epath%5d~0ef8brf  ?? → || audited:1u1wgat # counts[path]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/check-runner.ts::countsRose~06solga  ?? → || audited:1u1wgat # recorded[key]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/check-runner.ts::findingsPastRecord.recorded~0nmsfnk  ?? → || audited:1u1wgat # accepted[file]: number|undefined, and a count of 0 falls back to 0 either way
 
-# The test-internals branch ratchet. now[file] is a number or undefined, and a
+# The keyed registry check (scripts/registry-ratchet/keyed.ts). Every count is
+# a number or undefined, so `x ?? 0` and `x || 0` differ only for a count of 0,
+# which both turn into 0. The one object fallback is a Counts record, which is
+# never falsy.
+scripts/registry-ratchet/keyed.ts::firstPast.count~0k53tpc  ?? → || audited:0gs7wow # shown.get(key): number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::firstPast~0znwoy4  ?? → || audited:0gs7wow # excess.get(key): number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::excessOver~06solga  ?? → || audited:0gs7wow # recorded[key]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::compareCounts.fell~1gzqoc5  ?? → || audited:0gs7wow # current[key]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::keyedRegistryCheck~17w6800  ?? → || audited:0gs7wow # registry[file]: a Counts object or undefined, and an object is always truthy
+
+# The registry merge-base guard. now[key] is a number or undefined, and a
 # count of 0 falls back to 0 either way.
-scripts/check-test-internals/ratchet.ts::freedBy~0gywdbh  ?? → || audited:1g0esvx # now[file]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/merge-base.ts::freedBy~166efic  ?? → || audited:00z99rb # now[key]: number|undefined, and a count of 0 falls back to 0 either way

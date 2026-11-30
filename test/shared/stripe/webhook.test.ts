@@ -5,12 +5,16 @@ import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import {
   type StripeWebhookEvent,
-  verifyWebhookSignature,
+  verifyWebhookSignature as verifyDelivery,
 } from "#shared/stripe/webhook.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { activateStripe } from "#test-utils/settings.ts";
 import { signedHeader, signedWebhook } from "#test-utils/stripe/fixtures.ts";
 import { describeStripe } from "#test-utils/stripe/harness.ts";
+
+/** Stripe signs only the header time and the body text. */
+const verifyWebhookSignature = (payload: string, signature: string) =>
+  verifyDelivery(payload, signature, "", new Uint8Array());
 
 describeStripe("stripe", () => {
   test("logs when the webhook secret is missing", async () => {
@@ -69,15 +73,15 @@ describeStripe("stripe", () => {
       expect(result.valid).toBe(true);
     });
 
-    test("accepts a decimal timestamp in the header", async () => {
+    test("accepts a decimal timestamp, signed as its number", async () => {
       await activateStripe(TEST_SECRET, "we_test_parse");
 
       const payload = '{"id": "evt_parse", "type": "test"}';
-      const result = await verifyWebhookSignature(
-        payload,
-        await signedHeader(TEST_SECRET, payload),
-      );
-      expect(result.valid).toBe(true);
+      const header = await signedHeader(TEST_SECRET, payload);
+      // Stripe signs the seconds, so leading zeros in the header still match.
+      for (const sent of [header, header.replace("t=", "t=00")]) {
+        expect((await verifyWebhookSignature(payload, sent)).valid).toBe(true);
+      }
     });
 
     test("rejects a timestamp key without a value", async () => {

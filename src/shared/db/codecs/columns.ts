@@ -42,6 +42,7 @@ import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
+import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import type {
   RecurringIntervalChoice,
@@ -175,9 +176,7 @@ export const CODECS = {
     to_index: typed<BlindIndex | null>(),
   },
   reviews: {
-    name: sealed,
-    text: sealed,
-    url: nullable(sealed),
+    ...fieldCodecs("reviews", REVIEW_FIELDS),
     url_index: typed<BlindIndex | null>(),
   },
   site_page_items: { item_type: typed<SitePageItemType>() },

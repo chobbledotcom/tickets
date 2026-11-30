@@ -196,6 +196,35 @@ describe("documented request fields", () => {
     ]);
   });
 
+  test("a rating and a web address show that they can be null", () => {
+    const { create } = specFieldDocs(
+      [
+        { key: "rating", kind: "rating" },
+        { key: "url", kind: "optionalUrl" },
+      ],
+      {},
+      new Set(),
+    );
+
+    expect(create).toEqual([
+      {
+        defaultJson: null,
+        key: "rating",
+        required: false,
+        value: {
+          form: "or_null",
+          of: { form: "whole_number_range", max: 5, min: 1 },
+        },
+      },
+      {
+        defaultJson: null,
+        key: "url",
+        required: false,
+        value: { form: "or_null", of: TEXT },
+      },
+    ]);
+  });
+
   test("a group write names its package members by their keys", () => {
     const { create, update } = specFieldDocs(GROUP_FIELDS, {}, new Set());
     const groupCreate = rowsOf("POST", "/api/admin/groups");

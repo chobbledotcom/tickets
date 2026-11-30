@@ -37,6 +37,8 @@ import {
   isUtcInstantOfRealDay,
 } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
+import { isRating } from "#shared/validation/rating.ts";
+import { isWebAddress } from "#shared/validation/web-address.ts";
 import { isContactField, ListingTypeSchema, MAX_DURATION_DAYS } from "#types";
 
 /** The `fields` column: a comma-separated list of valid contact-field names,
@@ -62,11 +64,12 @@ export const optionalFieldsSchema = v.optional(fieldsSchema);
 
 const UTC_INSTANT_MESSAGE = "must be a UTC instant of a real calendar day";
 
-/** A time of a real calendar day, in UTC with the `Z` suffix. */
-const UtcInstantSchema = v.pipe(
-  v.string(),
-  v.check(isUtcInstantOfRealDay, UTC_INSTANT_MESSAGE),
-);
+/** No value, or a value of the base rule that passes the check. */
+const noneOr = <Value>(
+  base: v.GenericSchema<Value>,
+  check: (value: Value) => boolean,
+  message: string | undefined,
+) => v.nullable(v.pipe(base, v.check(check, message)));
 
 /** A day-count JSON key: a positive whole number within the bookable range. A
  *  typo key ("weekday") or an out-of-range count is then a field error rather
@@ -130,14 +133,13 @@ const KIND_VALUES: {
     v.picklist(ListingTypeSchema.options, message),
   name: requiredText,
   optionalDatetime: (_field, message) =>
-    v.nullable(
-      message === undefined
-        ? UtcInstantSchema
-        : v.pipe(v.string(), v.check(isUtcInstantOfRealDay, message)),
-    ),
+    noneOr(v.string(), isUtcInstantOfRealDay, message ?? UTC_INSTANT_MESSAGE),
+  optionalUrl: (_field, message) =>
+    noneOr(v.string(message), isWebAddress, message),
   price: (_field, message) => integerAtLeast(0, message),
   privateText: (_field, message) => v.string(message),
   questionDisplayType: () => QuestionDisplayTypeSchema,
+  rating: (_field, message) => noneOr(v.number(message), isRating, message),
   recurringInterval: () => RecurringIntervalChoiceSchema,
   sealedText: requiredText,
   switch: (_field, message) => v.boolean(message),
@@ -165,9 +167,11 @@ const WHOLE_NUMBER_KINDS: Record<FieldKind, boolean> = {
   listingType: false,
   name: false,
   optionalDatetime: false,
+  optionalUrl: false,
   price: false,
   privateText: false,
   questionDisplayType: false,
+  rating: false,
   recurringInterval: false,
   sealedText: false,
   switch: false,
@@ -234,9 +238,11 @@ const API_FIELDS = {
   listingType: optionalViews,
   name: requiredTextViews,
   optionalDatetime: optionalViews,
+  optionalUrl: optionalViews,
   price: optionalViews,
   privateText: optionalViews,
   questionDisplayType: atApiKey(questionDisplayTypeViews),
+  rating: optionalViews,
   recurringInterval: optionalViews,
   sealedText: requiredTextViews,
   switch: atApiKey(switchField),

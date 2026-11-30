@@ -1,8 +1,8 @@
 /**
  * The length cap of each declared field, and the one check that refuses a
- * write past it. A name and a sealed text take the input limit from their
- * kind. Another text field declares its own `max`. Both doors of a record
- * run the check, and the form box reads the same cap.
+ * write past it. A name, a sealed text, and a web address take the input
+ * limit from their kind. A field can declare its own `max` in place of the
+ * cap of its kind. Both doors of a record run the check, and the form box reads the same cap.
  */
 
 import { t } from "#i18n";
@@ -26,9 +26,11 @@ const KIND_CAPS: Record<FieldKind, number | null> = {
   listingType: null,
   name: MAX_INPUT_LENGTH,
   optionalDatetime: null,
+  optionalUrl: MAX_INPUT_LENGTH,
   price: null,
   privateText: null,
   questionDisplayType: null,
+  rating: null,
   recurringInterval: null,
   sealedText: MAX_INPUT_LENGTH,
   switch: null,

@@ -12,7 +12,10 @@ import {
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { type ApiBody, apiBodyPair } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import {
+  numberWhere,
+  positiveIntegerSchema,
+} from "#shared/validation/number.ts";
 
 const MEMBER_DAY_PRICES_MESSAGE =
   "package_members day_prices must be an object";
@@ -47,21 +50,15 @@ const MemberDayPricesSchema = v.pipe(
 
 /** `null` uses the listing price. `0` makes the member free. A positive whole
  *  minor-unit amount overrides it. */
-const MemberPriceSchema = v.pipe(
-  v.number("package_members price must be a non-negative integer or null"),
-  v.check(
-    (value: number) => isValidMemberPrice(value),
-    "package_members price must be a non-negative integer or null",
-  ),
+const MemberPriceSchema = numberWhere(
+  isValidMemberPrice,
+  "package_members price must be a non-negative integer or null",
 );
 
 /** The units one package grants of this member. A missing value is one. */
-const MemberQuantitySchema = v.pipe(
-  v.number("package_members quantity must be a positive integer"),
-  v.check(
-    (value: number) => isValidMemberQuantity(value),
-    "package_members quantity must be a positive integer",
-  ),
+const MemberQuantitySchema = numberWhere(
+  isValidMemberQuantity,
+  "package_members quantity must be a positive integer",
 );
 
 /** One package member's write body. The server lifts a missing price to null

@@ -26,9 +26,11 @@ export type FieldKind =
   | "listingType"
   | "name"
   | "optionalDatetime"
+  | "optionalUrl"
   | "price"
   | "privateText"
   | "questionDisplayType"
+  | "rating"
   | "recurringInterval"
   | "sealedText"
   | "switch"
@@ -65,6 +67,8 @@ export type WriteAccess = {
  *  the catalog entry for a required box. Each create must supply a
  *  `required` field. */
 export type FieldSpec = {
+  /** The browser fill hint of the form box. */
+  readonly autocomplete?: "off";
   readonly default?: boolean | number | string | readonly string[];
   /** The other field's key and the catalog key of the refusal that explains
    *  the boundary. Rendered as the `data-exclusive-*` pair. */
@@ -77,6 +81,8 @@ export type FieldSpec = {
   readonly hint?: string;
   /** Literal text shown before the translated `hint`. */
   readonly hintPrefix?: string;
+  /** Draw the hint above the form box, not below it. */
+  readonly hintFirst?: true;
   readonly key: string;
   readonly kind: FieldKind;
   /** A field with a length cap keeps it, because the length refusal names
@@ -84,9 +90,10 @@ export type FieldSpec = {
   readonly label?: string;
   readonly lockedFor?: readonly Lock[];
   /** Set on a text field that holds Markdown. A JSON write keeps the
-   *  indentation of the text, because four spaces start a code block. */
+   *  indentation of the text, because four spaces start a code block. Its
+   *  form box is a text area. */
   readonly markdown?: true;
-  /** The length cap of a text field whose kind has none of its own. */
+  /** The length cap of a text field, in place of the cap of its kind. */
   readonly max?: number;
   readonly min?: 0 | 1;
   readonly placeholder?: string;
@@ -103,7 +110,14 @@ export type FieldSpecs = readonly FieldSpec[];
 export type KeyAccess = Pick<FieldSpec, "feature" | "key" | "lockedFor">;
 
 /** The kinds the shared form can render as a box. */
-export type FormFieldKind = "date" | "name" | "sealedText" | "switch" | "text";
+export type FormFieldKind =
+  | "date"
+  | "name"
+  | "optionalUrl"
+  | "rating"
+  | "sealedText"
+  | "switch"
+  | "text";
 
 /** A declared field with the facts its form box reads. */
 export type FormField = FieldSpec & {
@@ -131,9 +145,11 @@ export type StoredValue = {
   listingType: ListingType;
   name: string;
   optionalDatetime: string | null;
+  optionalUrl: string | null;
   price: number;
   privateText: string;
   questionDisplayType: QuestionDisplayType;
+  rating: number | null;
   recurringInterval: RecurringIntervalChoice;
   sealedText: string;
   switch: boolean;
