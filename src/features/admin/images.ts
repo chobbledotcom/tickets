@@ -57,7 +57,7 @@ import {
   adminImageDeletePage,
   adminImageEditPage,
   adminImageNewPage,
-  adminImagesPage,
+  getImagePages,
   type ImageEditContent,
   type ImageItemOption,
   imageEditBody,
@@ -95,7 +95,7 @@ const imageHandlers = {
 
 const handleImagesListGet: TypedRouteHandler<"GET /admin/images"> = contentPage(
   async (session) =>
-    adminImagesPage(
+    getImagePages().listPage(
       isStorageEnabled()
         ? sortByName(await getAllImages(), byNameThenUpload)
         : [],

@@ -257,7 +257,7 @@ describeWithBrowser(
         await page.keyboard.press("Enter");
         await chooseImage(page, "Harbour");
         await page
-          .getByRole("button", { name: t("site.pages.create_submit") })
+          .getByRole("button", { name: t("site.pages.add.submit") })
           .click();
 
         // The save lands on the page's own edit form, so the box there shows

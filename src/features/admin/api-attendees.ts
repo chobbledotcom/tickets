@@ -46,6 +46,7 @@ import {
   taxableChargeAmounts,
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+import { pickContactInfo } from "#shared/contact-info.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { withoutHiddenKeys } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
@@ -249,18 +250,14 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   try {
     result = await attendeesApi.createAttendeeAtomic(
       {
-        address: parsed.address,
+        ...pickContactInfo(parsed),
         allowOverbook: true,
         bookings,
-        email: parsed.email,
         emailPending: notifications
           ? emailPendingFor(lines)
           : PENDING_NOTIFICATION.none,
-        name: parsed.name,
-        phone: parsed.phone,
         remainingBalance,
         source: "admin",
-        special_instructions: parsed.special_instructions,
         statusId,
         ...(ticketToken === undefined ? {} : { ticketToken }),
         ...(created === undefined ? {} : { created }),
