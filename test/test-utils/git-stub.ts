@@ -34,3 +34,16 @@ export const holds = (path: string): GitStubAnswer => ({
   code: 0,
   stdout: `100644 blob abc123\t${path}\n`,
 });
+
+/** A git runner whose merge base `base` holds `baseText` at `path`, or no
+ * file there when `baseText` is undefined. */
+export const mergeBaseHolding = (
+  path: string,
+  baseText: string | undefined,
+): ReturnType<typeof stubRun> =>
+  stubRun({
+    "git merge-base HEAD origin/main": { code: 0, stdout: "base" },
+    [lsTree("base", path)]:
+      baseText === undefined ? { code: 0, stdout: "" } : holds(path),
+    [gitShow("base", path)]: { code: 0, stdout: baseText ?? "" },
+  });

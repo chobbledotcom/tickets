@@ -25,6 +25,18 @@
       "evidence": "apiResponse serialises the complete public listing"
     }
   ],
+  "src/features/api/request-schemas.ts": [
+    {
+      "path": [{ "name": "ListingBookingBody" }],
+      "kind": "dynamic-read",
+      "evidence": "toFormParams makes each body key a form box, and the ticket validator and the pay-more price read the boxes by name"
+    },
+    {
+      "path": [{ "name": "PackageBookingBody" }],
+      "kind": "dynamic-read",
+      "evidence": "toFormParams makes each body key a form box, and the ticket validator and resolveDayCount read the boxes by name"
+    }
+  ],
   "src/shared/admin-api-external-sources.ts": [
     {
       "path": [{ "name": "AdminApiCreateExternalLinkBody" }],

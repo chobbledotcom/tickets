@@ -5,8 +5,9 @@
  * ./exclusion-ratchet.ts and the entry stays a one-liner.
  */
 
-import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
+import type { CheckOutput } from "#scripts/check-report.ts";
 import { fileAtRevision } from "#scripts/file-at-revision.ts";
+import { mergeBaseCheckExit } from "#scripts/merge-base-check.ts";
 import {
   type MergeBaseListReader,
   mergeBaseOrThrow,
@@ -62,12 +63,19 @@ export const ratchetExit = async (
 ): Promise<number> => {
   const mergeBase = await mergeBaseOrThrow(run, "ratchet");
   assertParseCoversRuntime(parseExclusionEntries(headSource), runtimeEntries);
-  const base = await baseEntries(run, mergeBase);
-  return reportCheck({
-    found: exclusionFindings(headSource, base),
-    guide: RATCHET_GUIDE,
-    ...output,
-    noun: "added-exclusion",
-    success: "The coverage exclusion list adds nothing against origin/main.",
-  });
+  return await mergeBaseCheckExit(
+    mergeBase,
+    {
+      findings: (base) => exclusionFindings(headSource, base),
+      readBase: baseEntries,
+      words: {
+        guide: RATCHET_GUIDE,
+        noun: "added-exclusion",
+        success:
+          "The coverage exclusion list adds nothing against origin/main.",
+      },
+    },
+    run,
+    output,
+  );
 };
