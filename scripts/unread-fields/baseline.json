@@ -531,10 +531,6 @@
   ],
   "src/shared/merge/attendee-merge-types.ts": [
     {
-      "path": [{ "name": "ApplyAttendeeMergeInput" }, { "name": "targetPii" }],
-      "fields": ["payment_id", "ticket_token"]
-    },
-    {
       "path": [{ "name": "AttendeeMergeApplyResult" }],
       "fields": ["success"]
     },
@@ -895,10 +891,6 @@
     {
       "path": [{ "name": "NagItem" }],
       "fields": ["id"]
-    },
-    {
-      "path": [{ "name": "PiiBlob" }],
-      "fields": ["v"]
     }
   ],
   "src/shared/update.ts": [
