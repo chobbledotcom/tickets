@@ -37,7 +37,7 @@ const recoverOne = async (checkout: DueSumupCheckout): Promise<void> => {
     );
     event = sumupRecoveryOutcome(
       reading,
-      await settlePaymentCallback(resolved, "Recovery check"),
+      (await settlePaymentCallback(resolved)).kind,
     );
   } catch (error) {
     logError({

@@ -36,14 +36,6 @@ export type PlacedOrder<Started extends Kinded, Reserved extends Kinded> =
   | Started
   | Reserved;
 
-/** One answer for each outcome kind. A new kind does not compile until each
- * table answers it. */
-export type OutcomeTable<Outcome extends Kinded, Answer> = {
-  [Kind in Outcome["kind"]]: (
-    outcome: Extract<Outcome, { kind: Kind }>,
-  ) => Answer;
-};
-
 /** Run the placement steps for one order. */
 export const placeOrder = async <
   Started extends Kinded,
