@@ -1,5 +1,4 @@
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { contactFields } from "#db/attendees/pii.ts";
 import {
   ATTENDEE_ROW,
   BOOKING_ROW,
@@ -15,6 +14,7 @@ import {
 import type { ValidatedItem } from "#routes/api/payment-processing/package-pricing.ts";
 import type { ValidatedSession } from "#routes/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
+import { pickContactInfo } from "#shared/contact-info.ts";
 
 type CommittedBookingRow = {
   created: string;
@@ -61,7 +61,7 @@ export const committedEntries = async (
             WHERE attendee.id = ${attendeeId}
             ORDER BY listingAttendee.id`);
   const attendees: CreatedEntry["attendee"][] = rows.map((row) => ({
-    ...contactFields(intent),
+    ...pickContactInfo(intent),
     attachment_downloads: 0,
     checked_in: 0,
     created: row.created,

@@ -4,9 +4,8 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { settings } from "#db/settings.ts";
 import {
   adminNewsDeletePage,
-  adminNewsListPage,
-  adminNewsNewPage,
   newsEditPanel,
+  newsPages,
 } from "#templates/admin/news.tsx";
 import {
   OWNER_SESSION,
@@ -41,7 +40,7 @@ describe("admin news templates", () => {
 
   test("renders the empty news state with its action and success notice", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
-    const html = adminNewsListPage([], OWNER_SESSION, "News post removed.");
+    const html = newsPages.listPage([], OWNER_SESSION, "News post removed.");
 
     expectIncludesAll(html, [
       'href="/admin/site/news/new"',
@@ -54,7 +53,7 @@ describe("admin news templates", () => {
 
   test("renders populated news rows with edit, date, and delete links", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
-    const html = adminNewsListPage([summary], OWNER_SESSION);
+    const html = newsPages.listPage([summary], OWNER_SESSION);
 
     expectIncludesAll(html, [
       "<th>Name</th><th>Published</th><th></th>",
@@ -66,7 +65,7 @@ describe("admin news templates", () => {
   });
 
   test("renders every create field without an editable slug", () => {
-    const html = adminNewsNewPage(OWNER_SESSION, "Name is required.");
+    const html = newsPages.newPage(OWNER_SESSION, "Name is required.");
 
     expectIncludesAll(html, [
       'action="/admin/site/news"',
