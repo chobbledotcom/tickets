@@ -29,6 +29,7 @@ import {
   logError,
 } from "#shared/logger.ts";
 import {
+  isCheckoutCompletedEvent,
   providerWebhook,
   WEBHOOK_SIGNATURE_HEADERS,
 } from "#shared/payment-providers.ts";
@@ -294,7 +295,7 @@ const handlePaymentWebhook = async (request: Request): Promise<Response> => {
   }
 
   // Only handle checkout completed listings
-  if (!provider.checkoutCompletedEventTypes.includes(listing.type)) {
+  if (!isCheckoutCompletedEvent(provider.type, listing.type)) {
     // Acknowledge other listings without processing
     return webhookAckResponse();
   }
