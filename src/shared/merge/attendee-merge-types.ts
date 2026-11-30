@@ -8,6 +8,7 @@
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { TxScope } from "#db/client.ts";
+import type { ContactInfoKey } from "#shared/contact-info.ts";
 import type { ContactInfo } from "#types";
 
 // ---------------------------------------------------------------------------
@@ -41,7 +42,7 @@ export type MergeMoneyChoice = "credit" | "writeoff";
 
 /** A single PII field comparison between target and source */
 export type AttendeeMergeDiffPiiField = {
-  field: string;
+  field: ContactInfoKey;
   label: string;
   targetValue: string;
   sourceValue: string;
@@ -139,7 +140,7 @@ export type AttendeeMergeValidationResult =
 
 /** Summary of what the merge did */
 export type AttendeeMergeApplySummary = {
-  piiFieldsFromSource: string[];
+  piiFieldsFromSource: ContactInfoKey[];
   answersKept: number;
   answersTakenFromSource: number;
   answersCleared: number;
@@ -174,10 +175,6 @@ export type BuildAttendeeMergeDiffInput = {
 export type ApplyAttendeeMergeInput = {
   targetId: number;
   sourceId: number;
-  /** The merge only reads the decision fields plus payment/ticket identity —
-   * it never rebuilds the PII blob (the feature layer does, pin included). */
-  targetPii: ContactInfo & { payment_id: string; ticket_token: string };
-  sourcePii: ContactInfo;
   diff: AttendeeMergeDiff;
   decision: AttendeeMergeDecisionInput;
   /** Owner private key, used to decrypt the target's free-text answers so they

@@ -1380,7 +1380,7 @@
     "long-sentence": 7,
     "wordy": 2,
     "contraction": 2,
-    "semicolon": 9,
+    "semicolon": 7,
     "banned-modal": 9
   },
   "src/shared/update.ts": {
