@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  type AnswerLevel,
   addQuestion,
   fieldFor,
   openDiscos,
@@ -16,8 +17,9 @@ const CREATED = v.object({ attendee: v.object({ id: v.number() }) });
 /** The longest answer that a listing answer takes. */
 const LIMIT = 10240;
 
-/** A shop with a daily listing, Daily Fair, of up to five places. */
-const openDailyFair = async () => {
+/** A shop with a daily listing, Daily Fair, of up to five places, and a
+ * question asked on it. */
+const openDailyFair = async (text: string, level: AnswerLevel) => {
   const shop = await openDiscos();
   const fair = await addListing(shop.api, {
     listing_type: "daily",
@@ -25,7 +27,8 @@ const openDailyFair = async () => {
     max_quantity: 5,
     name: "Daily Fair",
   });
-  return { ...shop, fair };
+  const question = await addQuestion(shop.owner, text, level, fair);
+  return { ...shop, fair, question };
 };
 
 const openBooking = async () => {
@@ -132,8 +135,12 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
   });
 
   test("refuses two changed answers for dated rows that a new date puts on one row", async () => {
-    const { api, fair: listing, owner } = await openDailyFair();
-    const line = await addQuestion(owner, "Listing note", "listing", listing);
+    const {
+      api,
+      fair: listing,
+      owner,
+      question: line,
+    } = await openDailyFair("Listing note", "listing");
     const startAt = (date: string) => `${date}T00:00:00Z`;
     const dates = ["2027-01-02", "2027-01-04"];
     const created = await api.post("/api/admin/attendees", {
@@ -222,8 +229,10 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
   });
 
   test("an edit to a removed ticket on a dated line names the ticket and its date", async () => {
-    const { api, fair, owner } = await openDailyFair();
-    const question = await addQuestion(owner, "Ticket note", "quantity", fair);
+    const { api, fair, owner, question } = await openDailyFair(
+      "Ticket note",
+      "quantity",
+    );
     const startAt = "2027-01-02T00:00:00Z";
     const answer = (freeText: string, ticket: number) => ({
       freeText,
