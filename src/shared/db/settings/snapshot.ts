@@ -11,7 +11,6 @@
 import type { KeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
 import { DEFAULT_COUNTRY } from "#shared/countries.ts";
-import type { DashboardType } from "#shared/group-cards.ts";
 import { DEFAULT_ORPHAN_RETENTION } from "#shared/orphan-retention.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
@@ -19,12 +18,15 @@ import {
   PLAINTEXT_KEYS,
   type StringSettingKey,
 } from "#shared/settings/registry.ts";
+import {
+  VALUE_SETTING_DEFAULTS,
+  type ValueSettings,
+} from "#shared/settings/values.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
 import type {
   PaymentProviderSetting,
   PaymentProviderType,
   SuperuserChoice,
-  Theme,
 } from "#types";
 
 export type { StringSettingKey };
@@ -51,62 +53,33 @@ const stringSettingDefaults = Object.fromEntries(
   [...PLAINTEXT_KEYS, ...ENCRYPTED_KEYS].map((k) => [k, ""]),
 ) as StringSettingFields;
 
-/** Non-string snapshot fields that need explicit types. */
+/** Snapshot fields with a load rule of their own. */
 type SpecificFields = {
   country: string;
-  theme: Theme;
-  underline_links: boolean;
-  show_public_api: boolean;
-  external_order_enabled: boolean;
-  calendar_feeds_enabled: boolean;
-  calendar_feeds_group_by: string;
-  dashboard_type: DashboardType;
-  listing_mode: "text" | "image";
-  contact_form_enabled: boolean;
-  custom_css_bunny_fonts: boolean;
-  order_enabled: boolean;
   payment_provider: PaymentProviderType | null;
   payment_provider_setting: PaymentProviderSetting | null;
-  reviews_enabled: boolean;
   booking_fee: string;
-  square_sandbox: boolean;
   superuser_choice: SuperuserChoice;
   currency: string;
   timezone: string;
   phone_prefix: string;
-  auto_purge_orphans: boolean;
   orphan_purge_retention: string;
-  welcome_enabled: boolean;
 };
 
 /** Full settings snapshot type. */
-export type SettingsData = SpecificFields & StringSettingFields;
+export type SettingsData = SpecificFields & ValueSettings & StringSettingFields;
 
 /** Mutable snapshot of all settings. Populated by loadKeys(). */
 export const data: SettingsData = {
-  auto_purge_orphans: true,
   booking_fee: "0",
-  calendar_feeds_enabled: false,
-  calendar_feeds_group_by: "attendees",
-  contact_form_enabled: false,
   country: DEFAULT_COUNTRY,
   currency: "GBP",
-  custom_css_bunny_fonts: false,
-  dashboard_type: "listings",
-  external_order_enabled: false,
-  listing_mode: "text",
-  order_enabled: false,
   orphan_purge_retention: DEFAULT_ORPHAN_RETENTION,
   payment_provider: null,
   payment_provider_setting: null,
   phone_prefix: "+44",
-  reviews_enabled: false,
-  show_public_api: false,
-  square_sandbox: false,
-  theme: "light",
   timezone: DEFAULT_TIMEZONE,
-  underline_links: false,
-  welcome_enabled: false,
+  ...VALUE_SETTING_DEFAULTS,
   ...stringSettingDefaults,
   superuser_choice: "",
 };

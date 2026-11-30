@@ -7,6 +7,7 @@ import type { EnabledFeatures } from "#shared/admin-features.ts";
 import type { DashboardType } from "#shared/group-cards.ts";
 import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 import type { SuperuserState } from "#shared/superuser.ts";
 import { FeaturesTable } from "#templates/admin/features.tsx";
 import { ChangePasswordForm } from "#templates/admin/settings/change-password.tsx";
@@ -56,7 +57,7 @@ export type SettingsPageState = {
   storageEnabled: boolean;
   superuser: SuperuserState;
   calendarFeedsEnabled: boolean;
-  calendarFeedsGroupBy: "attendees" | "listings";
+  calendarFeedsGroupBy: SettingChoice<"calendar_feeds_group_by">;
   siteFooter: string;
 };
 

@@ -47,6 +47,7 @@ import { buildAttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts"
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { computeWarnings } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
+import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
@@ -285,16 +286,12 @@ export const buildCreateForm = (
   preselectedQty: Map<number, number>,
   startDate: string,
 ): ParsedAttendeeForm => ({
-  address: "",
+  ...BLANK_CONTACT_INFO,
   adjustments: [null, null, null],
   dayCount: 1,
-  email: "",
   lines: buildFormLines(renderListings, [], packagePaths, preselectedQty),
-  name: "",
   payments: [null, null, null],
-  phone: "",
   returnUrl: "",
-  special_instructions: "",
   startDate,
   statusId: null,
 });
@@ -311,16 +308,12 @@ export const buildEditFormFromAttendee = (
   return {
     hasMixedTimings: shared.hasMixedTimings,
     parsed: {
-      address: attendee.address || "",
+      ...pickContactInfo(attendee),
       adjustments: [null, null, null],
       dayCount: shared.dayCount,
-      email: attendee.email || "",
       lines: buildFormLines(renderListings, existing, packagePaths, new Map()),
-      name: attendee.name,
       payments: [null, null, null],
-      phone: attendee.phone || "",
       returnUrl: "",
-      special_instructions: attendee.special_instructions || "",
       startDate: shared.startDate,
       statusId: attendee.status_id,
     },
