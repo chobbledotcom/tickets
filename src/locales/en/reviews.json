@@ -9,7 +9,7 @@
   "reviews.delete.submit": "Delete review",
   "reviews.delete.confirm": "The review by <strong>{name}</strong> will be removed from the public reviews page.",
   "reviews.delete.confirm_label": "Reviewer name",
-  "reviews.delete.confirm_prompt": "Type the reviewer's name \"{name}\" to confirm:",
+  "reviews.delete.prompt": "Type the reviewer's name \"{name}\" to confirm:",
   "reviews.error.url_taken": "That review URL is already used by another review.",
   "reviews.error.url_invalid": "Enter a full review URL that starts with http:// or https://.",
   "reviews.error.url_too_long": "The review URL is too long.",

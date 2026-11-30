@@ -1583,9 +1583,9 @@
     "wordy": 1
   },
   "src/ui/templates/admin/confirm-page.tsx": {
-    "wordy": 2,
+    "wordy": 1,
     "long-sentence": 1,
-    "semicolon": 2
+    "semicolon": 1
   },
   "src/ui/templates/admin/dashboard.tsx": {
     "long-sentence": 2,
@@ -1687,10 +1687,10 @@
     "semicolon": 2
   },
   "src/ui/templates/admin/questions.tsx": {
-    "long-sentence": 4
+    "long-sentence": 3
   },
   "src/ui/templates/admin/resource-pages.tsx": {
-    "wordy": 3
+    "wordy": 2
   },
   "src/ui/templates/admin/schema-atlas.tsx": {
     "long-sentence": 1,

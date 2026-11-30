@@ -9,7 +9,7 @@ import type {
   SelectedQuestionAnswers,
 } from "#db/question-types.ts";
 import { t } from "#i18n";
-import { questionTextFlat } from "#templates/admin/questions.tsx";
+import { flatText } from "#shared/flat-text.ts";
 
 /** How one answer differs from the booking. */
 export type AnswerNote =
@@ -58,7 +58,7 @@ const NOTE_LINES: {
       ? []
       : [
           t("attendee_detail.question_reworded", {
-            question: questionTextFlat(note.question),
+            question: flatText(note.question),
           }),
         ]),
     ...(note.answer === null
@@ -81,7 +81,7 @@ const bookedLabel = (row: BookedAnswer): string => {
       `Question ${row.questionId} has no wording now or at booking`,
     );
   }
-  return questionTextFlat(wording);
+  return flatText(wording);
 };
 
 /** A deleted question shows the booked answer. A question that was blank at
@@ -121,7 +121,7 @@ const currentRow =
     const answer = currentAnswer(question, selected);
     return answer === null
       ? []
-      : [{ answer, notes: [], question: questionTextFlat(question.text) }];
+      : [{ answer, notes: [], question: flatText(question.text) }];
   };
 
 /** Every answered question, and every answer that differs from the booking.

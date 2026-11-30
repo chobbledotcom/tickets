@@ -5,7 +5,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
-import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   type AccountLedgerData,
   EmbeddedAccountStatementSection,
@@ -163,21 +163,9 @@ export const ModifierEditPanel = ({
     </>,
   );
 
-export const adminModifierDeletePage = entityDeletePage(
-  (modifier: ModifierRow) => ({
-    action: `/admin/modifiers/${modifier.id}/delete`,
-    active: { section: "/admin/modifiers" },
-    buttonText: t("modifiers.delete.submit"),
-    children: (
-      <>
-        <h1>{t("modifiers.delete.heading")}</h1>
-        <p>{t("modifiers.delete.confirm", { name: modifier.name })}</p>
-        <p>{t("modifiers.delete.confirm_prompt")}</p>
-      </>
-    ),
-    danger: false,
-    label: t("modifiers.name_label"),
-    name: modifier.name,
-    title: t("modifiers.delete.heading"),
-  }),
+export const adminModifierDeletePage = recordDeletePage<ModifierRow>(
+  "modifierDelete",
+  {
+    name: recordName,
+  },
 );
