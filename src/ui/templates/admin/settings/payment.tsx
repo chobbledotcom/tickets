@@ -15,6 +15,7 @@ import {
   PAYMENT_PROVIDERS,
   providerCurrencyBlock,
 } from "#shared/payment-providers.ts";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import type { SettingsPageState } from "#templates/admin/settings.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
@@ -55,8 +56,7 @@ const ProviderOption = ({
 
 export const PaymentProviderForm = (s: SettingsPageState): JSX.Element => (
   <SaveForm
-    action="/admin/settings/payment-provider"
-    id="settings-payment-provider"
+    {...settingsFormTarget("paymentProvider")}
     submitLabel={t("settings.save_payment_provider")}
   >
     <div class="prose">
@@ -149,10 +149,7 @@ export const ProviderCredentialsForm = (
   const { extraControl, fields } = CREDENTIALS_VIEW[provider];
   const { label, secretField } = PAYMENT_PROVIDERS[provider];
   return (
-    <CsrfForm
-      action={`/admin/settings/${provider}`}
-      id={`settings-${provider}`}
-    >
+    <CsrfForm {...settingsFormTarget(provider)}>
       <div class="prose">
         <h2>{t("settings.provider.heading", { provider: label })}</h2>
         <p>
@@ -206,8 +203,7 @@ export const SquareWebhookForm = (s: SettingsPageState): JSX.Element | null => {
   const shown = s.shownPaymentProvider;
   return shown?.provider === "square" && shown.configured ? (
     <SaveForm
-      action="/admin/settings/square-webhook"
-      id="settings-square-webhook"
+      {...settingsFormTarget("squareWebhook")}
       submitLabel={t("settings.square.update_webhook_key")}
     >
       <div class="prose">

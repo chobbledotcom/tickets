@@ -5,6 +5,7 @@
 import { t } from "#i18n";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
@@ -70,10 +71,7 @@ const SubdomainFormContent = (s: AdvancedSettingsPageState): SafeHtml => {
         {t("settings.subdomain.subdomain_label")}
         <input
           autocomplete="off"
-          {...settingsFormFieldAttributes(
-            "settings-host-subdomain",
-            "subdomain",
-          )}
+          {...settingsFormFieldAttributes("hostSubdomain", "subdomain")}
           pattern={SUBDOMAIN_INPUT_PATTERN}
           placeholder={t("settings.subdomain.subdomain_placeholder")}
           type="text"
@@ -92,10 +90,7 @@ export const HostSubdomainForm = (
   s: AdvancedSettingsPageState,
 ): JSX.Element | null =>
   s.bunnyDnsEnabled ? (
-    <CsrfForm
-      action="/admin/settings/host-subdomain"
-      id="settings-host-subdomain"
-    >
+    <CsrfForm {...settingsFormTarget("hostSubdomain")}>
       <h2>{t("settings.subdomain.heading")}</h2>
       {SubdomainFormContent(s)}
     </CsrfForm>

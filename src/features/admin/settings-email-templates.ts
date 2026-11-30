@@ -6,6 +6,7 @@
 import { settings } from "#db/settings.ts";
 import { settingsHandler } from "#routes/admin/settings-helpers.ts";
 import { validateEditableTemplate } from "#shared/editable-template.ts";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import type { EmailTemplateType } from "#types";
 
@@ -28,16 +29,21 @@ const validateTemplateFields = ({
   return null;
 };
 
+/** The endpoint that saves each template. */
+const TEMPLATE_ENDPOINTS: Record<EmailTemplateType, SettingsEndpointName> = {
+  admin: "emailTemplatesAdmin",
+  confirmation: "emailTemplatesConfirmation",
+};
+
 export const handleEmailTemplatePost = (type: EmailTemplateType) => {
   const label = type === "confirmation" ? "Confirmation" : "Admin notification";
   return settingsHandler<EmailContent>({
-    advanced: true,
+    endpoint: TEMPLATE_ENDPOINTS[type],
     extract: (form) => ({
       html: form.getString("html"),
       subject: form.getString("subject"),
       text: form.getString("text"),
     }),
-    formId: `settings-email-tpl-${type}`,
     label: `${label} email template`,
     save: async ({ subject, html, text }) => {
       await Promise.all([

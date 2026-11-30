@@ -6,11 +6,7 @@
  */
 
 import { t } from "#i18n";
-import type { NewsPost } from "#types";
-import {
-  contentFieldValues,
-  defineContentForms,
-} from "./content-form-fields.ts";
+import { defineContentForms } from "./content-form-fields.ts";
 
 const MAX_SNIPPET = 500;
 
@@ -29,14 +25,3 @@ export const { createForm: newsPostForm, editForm: newsPostEditForm } =
     nameLabel: t("news.field.name"),
     publicLinkPath: (slug) => `/news/${slug}`,
   });
-
-/** Field values for pre-filling the edit form (slug included). */
-export const newsPostToValues = (
-  post: Pick<
-    NewsPost,
-    "content" | "metaDescription" | "metaTitle" | "name" | "slug" | "snippet"
-  >,
-): Record<string, string> => ({
-  ...contentFieldValues(post),
-  snippet: post.snippet,
-});
