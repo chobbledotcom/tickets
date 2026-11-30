@@ -161,21 +161,23 @@ describe("Turso management API", () => {
     }
   });
 
-  test("rejects invalid JSON and invalid response shapes", async () => {
+  test("reports invalid JSON and invalid response shapes", async () => {
     await withMocks(
       () => stubFetch(new Response("not json")),
       async () => {
-        await expect(api.listOrganizations()).rejects.toThrow(
-          "List Turso organizations returned invalid JSON",
-        );
+        expect(await api.listOrganizations()).toEqual({
+          error: "List Turso organizations returned invalid JSON",
+          ok: false,
+        });
       },
     );
     await withMocks(
       () => stubFetch(new Response(JSON.stringify({ groups: [{}] }))),
       async () => {
-        await expect(api.listGroups("personal")).rejects.toThrow(
-          "List Turso groups returned an invalid response",
-        );
+        expect(await api.listGroups("personal")).toEqual({
+          error: "List Turso groups returned an invalid response",
+          ok: false,
+        });
       },
     );
   });
@@ -363,29 +365,30 @@ describe("Turso management API", () => {
     );
   });
 
-  const signalSentToFetch = async (
+  /** The init the one fetch call of `action` received. */
+  const initSentToFetch = async (
     action: () => Promise<unknown>,
-  ): Promise<AbortSignal | null | undefined> => {
-    let receivedSignal: AbortSignal | null | undefined;
+  ): Promise<RequestInit | undefined> => {
+    let receivedInit: RequestInit | undefined;
     await withMocks(
       () =>
         stubFetch((_url, init) => {
-          receivedSignal = init?.signal;
+          receivedInit = init;
           return new Response(JSON.stringify([]));
         }),
       async () => {
         await action();
       },
     );
-    return receivedSignal;
+    return receivedInit;
   };
 
   test("forwards an abort signal to platform API requests", async () => {
     const controller = new AbortController();
     const signalApi = createTursoApi("platform-token", controller.signal);
-    expect(await signalSentToFetch(() => signalApi.listOrganizations())).toBe(
-      controller.signal,
-    );
+    expect(
+      (await initSentToFetch(() => signalApi.listOrganizations()))?.signal,
+    ).toBe(controller.signal);
   });
 
   test("does not interrupt cleanup deletes with the abort signal", async () => {
@@ -393,10 +396,16 @@ describe("Turso management API", () => {
     controller.abort(new Error("interrupted"));
     const signalApi = createTursoApi("platform-token", controller.signal);
     expect(
-      await signalSentToFetch(() =>
+      await initSentToFetch(() =>
         signalApi.deleteDatabase("personal", "database"),
       ),
-    ).toBeUndefined();
+    ).toEqual({
+      headers: {
+        Authorization: "Bearer platform-token",
+        "Content-Type": "application/json",
+      },
+      method: "DELETE",
+    });
   });
 
   test("does not delete when the create POST throws before a response", async () => {

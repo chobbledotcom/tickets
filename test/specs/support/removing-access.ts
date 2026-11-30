@@ -23,7 +23,7 @@ const USERS_LIST = "/admin/users";
 
 /** The words on the delete link and the button that confirms it, read when
  * the story needs them (the catalog is not loaded at import time). */
-const deleteUserLabel = (): string => t("users.delete_user.submit");
+const deleteUserLabel = (): string => t("users.delete.submit");
 
 /** The address of the row naming one person, matched the way the site itself
  * matches usernames — in lower case — or nothing when no row names them. */

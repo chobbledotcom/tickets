@@ -26,6 +26,7 @@ import type {
   AdminApiUpdateQuestionBody,
 } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
+import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { questionRecord } from "#shared/records/questions.ts";
@@ -101,20 +102,13 @@ const answerSurface = recordChildSurface<QuestionWithAnswers, Answer>(
  *  form's input cap with the form's own words. */
 const withAnswerText: RequiredTextReader = (body, run) =>
   withRequiredText(body, (text) => {
-    const cap = answerTextCap(text);
-    return cap === null ? run(text) : Promise.resolve(cap);
+    const tooLong = tooLongErrorOrNull([
+      { label: t("questions.answer_label"), max: MAX_INPUT_LENGTH, text },
+    ]);
+    return tooLong === null
+      ? run(text)
+      : Promise.resolve(apiErrorResponse(tooLong));
   });
-
-/** The answer text's cap refusal: the form's own words for its own cap. */
-const answerTextCap = (text: string): Response | null =>
-  text.length > MAX_INPUT_LENGTH
-    ? apiErrorResponse(
-        t("fields.validation.max_length", {
-          label: t("questions.answer_label"),
-          max: MAX_INPUT_LENGTH,
-        }),
-      )
-    : null;
 
 /** Every answer row the API answers with carries its selection total, the
  *  "Times selected" count the question page shows. The JSON API sends each

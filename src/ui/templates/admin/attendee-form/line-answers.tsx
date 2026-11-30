@@ -5,9 +5,9 @@ import {
 } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { flatText } from "#shared/flat-text.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { AttendeeFormProps } from "#templates/admin/attendee-form/types.ts";
-import { questionTextFlat } from "#templates/admin/questions.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 
 export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
@@ -39,7 +39,7 @@ export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
                 listing,
               });
         const label = lineAnswerName(
-          { ...question, text: questionTextFlat(question.text) },
+          { ...question, text: flatText(question.text) },
           line,
           unit,
         );

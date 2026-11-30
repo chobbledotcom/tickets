@@ -19,7 +19,7 @@ import { defineSiteContentPage } from "./site-content-page.ts";
 export const newsPage: EditEntityPage<NewsPost> =
   defineSiteContentPage<NewsPost>({
     ...recordPageIds(newsRecord),
-    deleteLabelKey: "news.delete_submit",
+    deleteLabelKey: "news.delete.submit",
     editPanel: newsEditPanel,
     itemType: "news",
     load: (id) => records.news_posts.find(id),
