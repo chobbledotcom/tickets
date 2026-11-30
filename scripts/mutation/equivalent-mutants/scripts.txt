@@ -185,11 +185,11 @@ scripts/check-runner.ts::findingsPastRecord.recorded~0nmsfnk  ?? → || audited:
 # a number or undefined, so `x ?? 0` and `x || 0` differ only for a count of 0,
 # which both turn into 0. The one object fallback is a Counts record, which is
 # never falsy.
-scripts/registry-ratchet/keyed.ts::firstPast.count~0k53tpc  ?? → || audited:0gs7wow # shown.get(key): number|undefined, and a count of 0 falls back to 0 either way
-scripts/registry-ratchet/keyed.ts::firstPast~0znwoy4  ?? → || audited:0gs7wow # excess.get(key): number|undefined, and a count of 0 falls back to 0 either way
-scripts/registry-ratchet/keyed.ts::excessOver~06solga  ?? → || audited:0gs7wow # recorded[key]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/registry-ratchet/keyed.ts::compareCounts.fell~1gzqoc5  ?? → || audited:0gs7wow # current[key]: number|undefined, and a count of 0 falls back to 0 either way
-scripts/registry-ratchet/keyed.ts::keyedRegistryCheck~17w6800  ?? → || audited:0gs7wow # registry[file]: a Counts object or undefined, and an object is always truthy
+scripts/registry-ratchet/keyed.ts::firstPast.count~0k53tpc  ?? → || audited:104z5wm # shown.get(key): number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::firstPast~0znwoy4  ?? → || audited:104z5wm # excess.get(key): number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::excessOver~06solga  ?? → || audited:104z5wm # recorded[key]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::compareCounts.fell~1gzqoc5  ?? → || audited:104z5wm # current[key]: number|undefined, and a count of 0 falls back to 0 either way
+scripts/registry-ratchet/keyed.ts::keyedRegistryCheck~17w6800  ?? → || audited:104z5wm # registry[file]: a Counts object or undefined, and an object is always truthy
 
 # The registry merge-base guard. now[key] is a number or undefined, and a
 # count of 0 falls back to 0 either way.
