@@ -7,11 +7,10 @@
 
 import { carriesPureMarker } from "#scripts/check-effects/effects.ts";
 import { readAliases } from "#scripts/check-imports/run.ts";
-import { type Counts, registryCheck } from "#scripts/check-runner.ts";
+import { fileCountRatchet } from "#scripts/registry-ratchet/file-counts.ts";
+import type { Ratchet } from "#scripts/registry-ratchet/run.ts";
 import { collectFromFiles, collectSourceFiles } from "#scripts/walk-files.ts";
-import { findIssues, type InternalsContext, internalCounts } from "./rules.ts";
-
-export const REGISTRY_PATH = "scripts/check-test-internals/registry.json";
+import { findIssues, type InternalsContext, internalImports } from "./rules.ts";
 
 /** Every source file of the test tree that checks the app. */
 const collectTestFiles =
@@ -59,31 +58,19 @@ export const loadContext = async ({
   };
 };
 
-/** Every test file's count, files without a counted import left out, so a
- * cleared file drops its registry entry on the next `--update`. */
-export const freshCounts = async (
+/** The test-internals check over `roots`, with the context `source` names.
+ * A test file with no counted import holds no entry, so a cleared file drops
+ * its entry on the next `--update`. */
+export const testInternalsRatchet = async (
   roots: readonly string[],
-  context: InternalsContext,
-): Promise<Counts> =>
-  internalCounts(
-    await collectFromFiles(
-      roots,
-      collectTestFiles(context),
-      (file, content) => [{ content, file }],
-    ),
-    context,
-  );
-
-/** Check every test file for imports past its recorded count. */
-export const runInternalsCheck = (context: InternalsContext) =>
-  registryCheck(
-    collectTestFiles(context),
-    (file, content, accepted) => findIssues(file, content, accepted, context),
-    REGISTRY_PATH,
-    {
-      guide: '"Keep tests on the public surface" in AGENTS.md',
-      noun: "test-internals",
-      success:
-        "No test file imports more src internals than its recorded count.",
-    },
-  );
+  source: ContextSource,
+): Promise<Ratchet<"flat">> => {
+  const context = await loadContext(source);
+  return fileCountRatchet({
+    collect: collectTestFiles(context),
+    countOf: (file, content) => internalImports(file, content, context).length,
+    name: "test-internals",
+    rule: (file, content, accepted) =>
+      findIssues(file, content, accepted, context),
+  })(roots);
+};
