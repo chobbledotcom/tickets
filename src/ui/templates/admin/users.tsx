@@ -5,7 +5,7 @@
 import { t } from "#i18n";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorAdminPage, flashOptsPage } from "#templates/admin/admin-page.tsx";
-import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import {
   CheckboxFieldset,
   ItemCheckboxList,
@@ -132,28 +132,10 @@ export const adminUsersPage = (
 /**
  * Admin delete user confirmation page
  */
-export const adminUserDeletePage = entityDeletePage((user: DisplayUser) => ({
-  action: `/admin/users/${user.id}/delete`,
-  active: "/admin/users",
-  buttonText: t("users.delete_user.submit"),
-  children: (
-    <>
-      <h1>{t("users.delete_user.heading")}</h1>
-      <p>
-        {t("users.delete_user.warning", {
-          level: user.adminLevel,
-          username: user.username,
-        })}
-      </p>
-      <p>
-        {t("users.delete_user.confirm_prompt", { username: user.username })}
-      </p>
-    </>
-  ),
-  label: t("common.username"),
-  name: user.username,
-  title: `${t("users.delete_user.heading")}: ${user.username}`,
-}));
+export const adminUserDeletePage = recordDeletePage("userDelete", {
+  args: (user: DisplayUser) => ({ level: user.adminLevel }),
+  name: (user) => user.username,
+});
 
 /**
  * Admin invite user page

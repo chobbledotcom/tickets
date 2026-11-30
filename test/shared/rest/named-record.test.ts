@@ -23,12 +23,25 @@ describe("the named record", () => {
     expect(record.activityName).toBe("Widget");
   });
 
-  test("answers the form's message for a name past the input limit", () => {
+  test("caps the name by the name field when it declares no field list", async () => {
+    expect(record.fields).toEqual([
+      { key: "name", kind: "name", label: "common.name" },
+    ]);
     expect(
-      record.inputCheck?.({ name: "x".repeat(MAX_INPUT_LENGTH + 1) }),
-    ).toBe(`Name must be ${MAX_INPUT_LENGTH} characters or fewer`);
-    expect(record.inputCheck?.({ name: "x".repeat(MAX_INPUT_LENGTH) })).toBe(
-      null,
-    );
+      await record.create({ name: "x".repeat(MAX_INPUT_LENGTH + 1) }),
+    ).toEqual({
+      kind: "refused",
+      message: `Name must be ${MAX_INPUT_LENGTH} characters or fewer`,
+    });
+  });
+
+  test("keeps the field list it declares", () => {
+    const fields = [
+      { key: "name", kind: "name", label: "fields.holiday.name" },
+    ] as const;
+    const declared = defineNamedRowRecord<
+      RecordShapeOf<IdNameRow, IdNameInput>
+    >()({ activityName: "Widget", fields, surface: "holidays" });
+    expect(declared.fields).toBe(fields);
   });
 });

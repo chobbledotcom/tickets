@@ -107,7 +107,7 @@ export const adaBooks = async (
 export const organiserDeletesListing: ActOnOneThing = async (world, name) => {
   const told = await takeDownFromActions(await listingPage(world, name), name, {
     deleteLink: t("common.delete"),
-    submit: t("listings_table.delete_listing"),
+    submit: t("listings_table.delete.submit"),
   });
   // A delete the site refused would leave every later reading unchanged, and
   // "nothing was left behind" would look like a pass.

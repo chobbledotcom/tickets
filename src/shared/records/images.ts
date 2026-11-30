@@ -21,6 +21,7 @@ import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { withinCaps } from "#shared/forms/text-cap.ts";
 import { logImageAction } from "#shared/images/activity.ts";
 import { byNameThenUpload } from "#shared/images/library.ts";
 import {
@@ -73,19 +74,17 @@ export const imageMetadata = (
   const altText = submittedAltText.trim();
   // The rendered inputs cap length in the browser, but a crafted POST skips
   // the browser, so the parser carries the same limit for both fields.
-  const overLong = [
-    { label: t("images.field.name"), value: name },
-    { label: t("images.field.alt_text"), value: altText },
-  ].find((field) => field.value.length > MAX_INPUT_LENGTH);
-  if (overLong) {
-    return errorResult(
-      t("fields.validation.max_length", {
-        label: overLong.label,
+  return withinCaps(
+    [
+      { label: t("images.field.name"), max: MAX_INPUT_LENGTH, text: name },
+      {
+        label: t("images.field.alt_text"),
         max: MAX_INPUT_LENGTH,
-      }),
-    );
-  }
-  return okResult({ altText, name });
+        text: altText,
+      },
+    ],
+    { altText, name },
+  );
 };
 
 /** Store one file pair and answer the names it wrote. */

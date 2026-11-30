@@ -15,10 +15,14 @@ import {
   questionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { flatText } from "#shared/flat-text.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
-import { warningDeletePage } from "#templates/admin/confirm-page.tsx";
+import {
+  recordDeletePage,
+  rowDeletePage,
+} from "#templates/admin/delete-page.tsx";
 import {
   driftedRowItems,
   type ExpectedActualItem,
@@ -42,13 +46,9 @@ import {
   listingChoicePanel,
 } from "./listing-panel-frame.tsx";
 
-/** Render question text flat for admin display: line breaks are replaced with
- * " / " so the text fits on one line in tables, headings, and confirmation
- * prompts. The raw markdown is shown (not rendered) so operators can see
- * exactly what they typed. HTML escaping is left to the JSX/attribute context
- * that consumes the result. */
-export const questionTextFlat = (text: string): string =>
-  text.replace(/\r?\n/g, " / ");
+/** A question's text on one line: the name its pages show. */
+const questionName = (question: QuestionWithAnswers): string =>
+  flatText(question.text);
 
 /** Listings cell for a question row: a count whose title attribute spells out
  * the assigned listing names (comma + space separated), or "All" when the
@@ -96,7 +96,7 @@ export const adminQuestionsPage = (
         cell: linkCell(
           (question: QuestionWithAnswers) =>
             adminPath("question", { id: question.id }),
-          (question) => questionTextFlat(question.text),
+          questionName,
         ),
         header: t("questions.question_column"),
         key: "question",
@@ -199,7 +199,7 @@ export const adminAnswerEditPage = (
     backHref: adminPath("question", { id: question.id }),
     backLabel: t("questions.edit_answer.back_to_question"),
     context: t("questions.edit_answer.question_context", {
-      text: questionTextFlat(question.text),
+      text: flatText(question.text),
     }),
     formAction: answerPath("answerEdit", question.id, answer.id),
     heading: t("questions.edit_answer.heading"),
@@ -247,7 +247,7 @@ export const adminAnswerEditPage = (
         class="danger"
         href={answerPath("answerDelete", question.id, answer.id)}
       >
-        {t("questions.delete_answer.submit")}
+        {t("questions.answer.delete.submit")}
       </a>
     </p>,
   );
@@ -276,87 +276,16 @@ export const adminAnswerRecalculatePage = (
     title: t("questions.recalculate.heading", { text: answer.text }),
   });
 
-/** The warning-led delete page on the questions nav. */
-const questionsDeletePage = warningDeletePage(adminPattern("questions"));
-
-/** The question and answer delete pages differ only in action URL, confirmed
- *  name, page title, and warning copy — the rest of their wording comes from
- *  the standard `<prefix>.submit/heading/confirm_label/confirm_prompt` locale
- *  keys, derived here in one place. */
-const questionDeleteConfirmPage = (
-  opts: {
-    action: string;
-    name: string;
-    prefix: string;
-    title: string;
-    warning: JSX.Element;
-    session: AdminSession;
-  },
-  error?: string,
-): string =>
-  questionsDeletePage(
-    {
-      action: opts.action,
-      buttonText: t(`${opts.prefix}.submit`),
-      heading: t(`${opts.prefix}.heading`),
-      label: t(`${opts.prefix}.confirm_label`),
-      name: opts.name,
-      prompt: {
-        args: { text: opts.name },
-        key: `${opts.prefix}.confirm_prompt`,
-      },
-      title: opts.title,
-      warning: opts.warning,
-    },
-    opts.session,
-    error,
-  );
-
 /** Question delete confirmation page */
-export const adminQuestionDeletePage = (
-  question: QuestionWithAnswers,
-  session: AdminSession,
-  error?: string,
-): string =>
-  questionDeleteConfirmPage(
-    {
-      action: adminPath("questionDelete", { id: question.id }),
-      name: questionTextFlat(question.text),
-      prefix: "questions.delete",
-      session,
-      title: t("questions.delete.heading"),
-      warning: <p>{t("questions.delete.warning")}</p>,
-    },
-    error,
-  );
+export const adminQuestionDeletePage = recordDeletePage("questionDelete", {
+  name: questionName,
+});
 
 /** Answer delete confirmation page */
-export const adminAnswerDeletePage = (
-  question: QuestionWithAnswers,
-  answer: Answer,
-  session: AdminSession,
-  error?: string,
-): string => {
-  const warning = (
-    <p>
-      {t("questions.delete_answer.warning", {
-        answerText: answer.text,
-        questionText: questionTextFlat(question.text),
-      })}
-    </p>
-  );
-  return questionDeleteConfirmPage(
-    {
-      action: answerPath("answerDelete", question.id, answer.id),
-      name: answer.text,
-      prefix: "questions.delete_answer",
-      session,
-      title: t("questions.delete_answer.title"),
-      warning,
-    },
-    error,
-  );
-};
+export const adminAnswerDeletePage = rowDeletePage(
+  "answerDelete",
+  questionName,
+);
 
 /**
  * The listing "Questions" panel: assign the site's questions to this listing.
@@ -393,7 +322,7 @@ export const ListingQuestionsPanel = (
           <IdCheckboxLabel
             checkedIds={assignedIds}
             id={q.id}
-            label={` ${questionTextFlat(q.text)}`}
+            label={` ${flatText(q.text)}`}
             name="questionIds"
           >
             <small>

@@ -1,13 +1,12 @@
 /**
- * Resource-level admin page factory: one config object becomes a list page, a
- * create page, and a type-the-name delete confirmation page. A resource
- * declares only the pages it has.
+ * Resource-level admin page factory: one config object becomes a list page and
+ * a create page. A resource declares only the pages it has. The delete pages
+ * come from `DELETE_PAGES` in `delete-page.tsx`.
  *
  * Fields come from a `renderFields` callback and not a `Field[]`, so a form
  * that is not a field list — the attendee-status checkboxes — still fits.
  */
 
-import { mapValues } from "@std/collections";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isSubNavLink } from "#shared/admin-pages.ts";
@@ -29,10 +28,6 @@ import {
   type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import {
-  entityDeletePage,
-  type TCall,
-} from "#templates/admin/confirm-page.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -44,80 +39,22 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
-/** The type-the-name fields of a delete spec: the label above the input and
- * the prompt paragraph, both naming the entity. */
-export const confirmByName = (labelKey: string, promptKey: string) => ({
-  label: t(labelKey),
-  name: (entity: { name: string }) => entity.name,
-  prompt: (entity: { name: string }) => ({
-    args: { name: entity.name },
-    key: promptKey,
-  }),
-});
-
-/** A delete confirmation spec, parameterised by the entity. */
-export type DeleteSpec<TEntity> = {
-  /** The name the operator must type to confirm (also the ConfirmForm target). */
-  name: (entity: TEntity) => string;
-  /** ConfirmForm label ("type X to confirm"). */
-  label: string;
-  /** A `<Raw html={t(...)}/>` "this will delete X" warning paragraph. */
-  confirm?: (entity: TEntity) => TCall;
-  /** A plain-text confirm prompt paragraph. */
-  prompt?: (entity: TEntity) => TCall;
-  /** Extra body inside the ConfirmForm (e.g. a `<p>{t(…, {name})}</p>`). */
-  children?: (entity: TEntity) => Child;
-  /** Whether to style the form as dangerous. */
-  danger: boolean;
-};
-
-/** The usual delete spec: type the entity's name. The page's resource key
- *  names the three catalog keys. `confirmName` can differ when the warning
- *  shows escaped HTML. */
-export const confirmDeleteSpec =
-  <TEntity,>(config: {
-    confirmName?: (entity: TEntity) => string;
-    name: (entity: TEntity) => string;
-  }) =>
-  (resource: string): DeleteSpec<TEntity> => {
-    const confirmName = config.confirmName ?? config.name;
-    return {
-      confirm: (entity) => ({
-        args: { name: confirmName(entity) },
-        key: `${resource}.delete.confirm`,
-      }),
-      danger: true,
-      label: t(`${resource}.delete.confirm_label`),
-      name: config.name,
-      prompt: (entity) => ({
-        args: { name: config.name(entity) },
-        key: `${resource}.delete.confirm_prompt`,
-      }),
-    };
-  };
-
-/** The catalog key of each page label. The resource key supplies every key:
- *  `<resource>.add.heading`, `<resource>.add.submit`, `<resource>.add.title`,
- *  `<resource>.delete.heading`, `<resource>.delete.submit`, and the shared
- *  noun `terms.<resource>`. */
+/** The catalog key of each list and create page label. The resource key
+ *  supplies every key: `<resource>.add.heading`, `<resource>.add.submit`,
+ *  `<resource>.add.title`, and the shared noun `terms.<resource>`. The delete
+ *  pages read their labels from `DELETE_PAGES`. */
 const LABEL_KEYS = {
   addHeading: (resource) => `${resource}.add.heading`,
   addSubmit: (resource) => `${resource}.add.submit`,
   addTitle: (resource) => `${resource}.add.title`,
-  deleteButton: (resource) => `${resource}.delete.submit`,
-  deleteTitle: (resource) => `${resource}.delete.heading`,
   listTitle: (resource) => `terms.${resource}`,
 } satisfies Record<string, (resource: string) => string>;
 
 /** The name of one page label. */
 type PageLabel = keyof typeof LABEL_KEYS;
 
-/** One resource's six page labels. */
-export const pageLabels = (resource: string): Record<PageLabel, string> =>
-  mapValues(LABEL_KEYS, (key) => t(key(resource)));
-
 /** One page label. Each page reads only its own labels, so a resource
- *  without a delete page needs no delete keys. */
+ *  without a create page needs no create keys. */
 const pageLabel = (resource: string, label: PageLabel): string =>
   t(LABEL_KEYS[label](resource));
 
@@ -157,15 +94,13 @@ export type AdminResourcePagesConfig<
   active: NavActive;
   /** Base collection path (e.g. "/admin/holidays"). */
   basePath: string;
-  /** The catalog key that names every page label (see `pageLabels`). */
+  /** The catalog key that names every page label (see `LABEL_KEYS`). */
   resource: string;
   /** The list page. */
   list?: ResourceList<TRow>;
   /** The create page's fields. The page draws the heading and the submit
    *  button around them. */
   renderFields?: () => Child;
-  /** The delete confirmation page, or the spec that the resource key names. */
-  delete?: DeleteSpec<TEntity> | ((resource: string) => DeleteSpec<TEntity>);
 };
 
 /** A "Name" column whose text links to the row's edit page (shown as plain
@@ -220,18 +155,12 @@ export interface AdminResourcePages<
   TEntity extends { id: number },
   TRow = TEntity,
 > {
-  deletePage: (
-    entity: TEntity,
-    session: AdminSession,
-    error?: string,
-  ) => string;
   listPage: AdminListPage<TRow>;
   newPage: (session: AdminSession, error?: string) => string;
 }
 
 /** The page that each facet builds. */
 type FacetPage = {
-  delete: "deletePage";
   list: "listPage";
   renderFields: "newPage";
 };
@@ -323,32 +252,8 @@ export const defineAdminResourcePages = <
         {(config.renderFields as () => Child)()}
       </SaveForm>,
     );
-  const facet = config.delete as NonNullable<
-    AdminResourcePagesConfig<TEntity>["delete"]
-  >;
-  const del = typeof facet === "function" ? facet(config.resource) : facet;
-  const deletePage = entityDeletePage((entity: TEntity) => {
-    const confirm = del.confirm?.(entity);
-    const prompt = del.prompt?.(entity);
-    const children = del.children?.(entity);
-    return {
-      action: `${config.basePath}/${entity.id}/delete`,
-      active: config.active,
-      buttonText: label("deleteButton"),
-      danger: del.danger,
-      heading: label("deleteTitle"),
-      label: del.label,
-      name: del.name(entity),
-      title: label("deleteTitle"),
-      ...(confirm !== undefined ? { confirm } : {}),
-      ...(prompt !== undefined ? { prompt } : {}),
-      ...(children !== undefined ? { children } : {}),
-    };
-  });
-
   return {
     ...(config.list === undefined ? {} : { listPage }),
     ...(config.renderFields === undefined ? {} : { newPage }),
-    ...(config.delete === undefined ? {} : { deletePage }),
   } as ResourcePagesOf<Config, TEntity, TRow>;
 };

@@ -29,9 +29,12 @@ import { statusInput } from "#test-utils/db-helpers/attendee-statuses.ts";
 
 const SOURCE_PATTERN = "https://dashboard.stripe.com/invoices/{external_id}";
 
-/** One named record, and a create of it that carries a name. */
+/** One named record, and a create of it that carries a name. `label` is the
+ *  name box label that the refusal names, when the record's field list
+ *  declares one other than "Name". */
 type NamedRecordCase = {
   create: (name: string) => Promise<unknown>;
+  label?: string;
   name: string;
 };
 
@@ -60,6 +63,7 @@ const CASES: readonly NamedRecordCase[] = [
           "the holiday start date",
         ),
       }),
+    label: "Holiday name",
     name: "Holiday",
   },
   {
@@ -78,6 +82,7 @@ const CASES: readonly NamedRecordCase[] = [
   },
   {
     create: (name) => logisticsAgentRecord.create({ name }),
+    label: "Agent name",
     name: "Logistics agent",
   },
   {
@@ -124,11 +129,14 @@ const CASES: readonly NamedRecordCase[] = [
 ];
 
 describe("the name limit every named record applies", () => {
-  for (const { create, name } of CASES) {
+  for (const { create, label = "Name", name } of CASES) {
     test(`${name} refuses a name past the input limit`, async () => {
       expect(await create("x".repeat(MAX_INPUT_LENGTH + 1))).toEqual({
         kind: "refused",
-        message: t("fields.validation.name_max", { max: MAX_INPUT_LENGTH }),
+        message: t("fields.validation.max_length", {
+          label,
+          max: MAX_INPUT_LENGTH,
+        }),
       });
     });
   }
@@ -137,7 +145,10 @@ describe("the name limit every named record applies", () => {
 describe("the name limit on an update", () => {
   const refusal = {
     kind: "refused",
-    message: t("fields.validation.name_max", { max: MAX_INPUT_LENGTH }),
+    message: t("fields.validation.max_length", {
+      label: "Name",
+      max: MAX_INPUT_LENGTH,
+    }),
   };
   const longName = "x".repeat(MAX_INPUT_LENGTH + 1);
 

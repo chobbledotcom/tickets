@@ -14,7 +14,10 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPage } from "#templates/admin/admin-page.tsx";
 import { FieldTable } from "#templates/admin/api-field-table.tsx";
-import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import {
+  recordName,
+  resourceDeletePage,
+} from "#templates/admin/delete-page.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { ExampleCode } from "#templates/admin/guide/components.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -123,22 +126,10 @@ export const adminApiKeysPage = (
 /**
  * Admin API key delete confirmation page
  */
-export const adminApiKeyDeletePage = entityDeletePage(
-  (apiKey: { id: number; name: string }) => ({
-    action: `/admin/api-keys/${apiKey.id}/delete`,
-    active: "/admin/api-keys",
-    buttonText: t("api_keys.delete_submit"),
-    children: (
-      <>
-        <p>{t("api_keys.delete_warning")}</p>
-        <p>{t("api_keys.delete_confirm", { name: apiKey.name })}</p>
-      </>
-    ),
-    label: t("api_keys.delete_label"),
-    name: apiKey.name,
-    title: `Delete: ${apiKey.name}`,
-  }),
-);
+export const adminApiKeyDeletePage = resourceDeletePage("apiKeyDelete", {
+  name: recordName,
+  params: (apiKey: { id: number; name: string }) => ({ apiKeyId: apiKey.id }),
+});
 
 /** A `<pre><code>…</code></pre>` block — the request/response payload
  * container shared by every endpoint entry. */
