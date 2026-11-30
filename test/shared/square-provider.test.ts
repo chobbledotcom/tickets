@@ -95,12 +95,6 @@ const expectCheckoutUserError = async (
 describe("square-provider", () => {
   const debug = setupSquareProviderSuite();
 
-  test("declares its webhook contract", () => {
-    expect(squarePaymentProvider.checkoutCompletedEventTypes).toEqual([
-      "payment.updated",
-    ]);
-  });
-
   describe("retrieveSession", () => {
     test("logs and returns null when the order does not exist", async () => {
       await withMocks(

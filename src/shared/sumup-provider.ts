@@ -29,7 +29,6 @@ import type {
   RetrieveSessionResult,
   WebhookEvent,
   WebhookSessionResult,
-  WebhookSetupResult,
   WebhookVerifyResult,
 } from "#shared/payments.ts";
 import {
@@ -83,7 +82,6 @@ const sealedCheckoutForReturn = async (
 
 /** SumUp payment provider implementation. */
 export const sumupPaymentProvider: PaymentProvider = {
-  checkoutCompletedEventTypes: ["CHECKOUT_STATUS_CHANGED"],
   createCheckoutSession: createSumupCheckoutSession,
 
   readCharge: readSumupCharge,
@@ -140,13 +138,6 @@ export const sumupPaymentProvider: PaymentProvider = {
     return buildSumupSession(read.resource, sealed);
   },
 
-  // SumUp sets return_url per checkout — there is no global endpoint to register.
-  setupWebhookEndpoint: (): Promise<WebhookSetupResult> =>
-    Promise.resolve({
-      error:
-        "SumUp webhooks are configured automatically per checkout — no setup needed",
-      success: false,
-    }),
   type: "sumup",
 
   verifyWebhookSignature(payload: string): Promise<WebhookVerifyResult> {
