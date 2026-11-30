@@ -138,20 +138,25 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(await response.text(), "not valid");
   });
 
-  test("POST shows an error when the checkout cannot be created", async () => {
-    await setupStripe();
-    const attendeeId = await createReserved(1500);
-    const token = await signBalanceToken(attendeeId);
-    const checkoutStub = stub(
-      stripePaymentProvider,
-      "createCheckoutSession",
-      () => Promise.resolve({ error: "boom" }),
-    );
-    try {
-      const response = await postPay(token);
-      assertStringIncludes(await response.text(), "not valid");
-    } finally {
-      checkoutStub.restore();
-    }
-  });
+  for (const [answer, result] of [
+    ["refuses the checkout", { error: "boom" }],
+    ["gives no checkout session", null],
+  ] as const) {
+    test(`POST shows an error when the provider ${answer}`, async () => {
+      await setupStripe();
+      const attendeeId = await createReserved(1500);
+      const token = await signBalanceToken(attendeeId);
+      const checkoutStub = stub(
+        stripePaymentProvider,
+        "createCheckoutSession",
+        () => Promise.resolve(result),
+      );
+      try {
+        const response = await postPay(token);
+        assertStringIncludes(await response.text(), "not valid");
+      } finally {
+        checkoutStub.restore();
+      }
+    });
+  }
 });

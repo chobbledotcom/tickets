@@ -33,6 +33,7 @@ import {
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { bindFirst } from "#shared/fp-bind.ts";
 import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { validatePrice } from "#shared/validation/money.ts";
@@ -42,7 +43,10 @@ import {
   type AdminListingQrValues,
   adminListingQrPage,
 } from "#templates/admin/listing-qr.tsx";
-import { validateName } from "#templates/fields/validators.ts";
+import {
+  checkUnlessBlank,
+  validateName,
+} from "#templates/fields/validators.ts";
 import type { AdminSession, ListingWithCount } from "#types";
 import { loadListingOr } from "./load-listing.ts";
 
@@ -167,13 +171,12 @@ const qrDateError = (
   return bookableDates.includes(date) ? null : "Please select a valid date";
 };
 
-/** The error for the submitted price, or null: only checked when a value is
- * supplied, against the listing's min/max bounds. */
+/** The error for a supplied price against the listing's min/max bounds, or
+ * null. */
 const qrPriceError = (
   listing: ListingWithCount,
   value: string,
 ): string | null => {
-  if (!value) return null;
   const { minPrice, maxPrice } = getPriceBounds(listing);
   const priceResult = validatePrice(value, minPrice, maxPrice);
   return priceResult.ok ? null : priceResult.error;
@@ -212,7 +215,7 @@ const createQrFormValidator = (
     if (nameError) return { error: nameError, valid: false };
 
     const error =
-      qrPriceError(listing, values.value) ??
+      checkUnlessBlank(bindFirst(qrPriceError)(listing), values.value) ??
       qrDateError(listing, values.date, bookableDates);
     return error ? { error, valid: false } : { valid: true, values };
   },
