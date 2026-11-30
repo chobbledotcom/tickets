@@ -7,11 +7,10 @@ import {
   hostOverrideHint,
   WalletSettingsForm,
 } from "#templates/admin/settings/wallet-settings.tsx";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 
-export const AppleWalletForm = (s: AdvancedSettingsPageState): JSX.Element =>
-  WalletSettingsForm({
-    action: "/admin/settings/apple-wallet",
+export const AppleWalletForm: AdvancedSettingsSection = (s) =>
+  WalletSettingsForm("appleWallet", {
     configured: s.appleWalletConfigured,
     description: (
       <p>
@@ -21,7 +20,6 @@ export const AppleWalletForm = (s: AdvancedSettingsPageState): JSX.Element =>
         {hostOverrideHint(s.hostAppleWalletLabel, s.appleWalletConfigured)}
       </p>
     ),
-    formId: "settings-apple-wallet",
     secretFields: [
       {
         labelKey: "settings.advanced.apple_signing_cert",

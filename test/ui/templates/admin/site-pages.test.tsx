@@ -135,6 +135,17 @@ describe("site page templates", () => {
     expectIncludesAll(html, ["Welcome **inside**.", "Save Changes"]);
   });
 
+  test("ticks the Hidden box on the edit panel of a hidden page only", () => {
+    const hiddenBox = '<input type="checkbox" name="hidden" value="1"';
+    assertStringIncludes(
+      String(sitePageEditPanel({ ...PAGE, hidden: true })),
+      `${hiddenBox} checked`,
+    );
+    const visible = String(sitePageEditPanel(PAGE));
+    assertStringIncludes(visible, hiddenBox);
+    expect(visible).not.toContain(`${hiddenBox} checked`);
+  });
+
   test("shows only the no-items note when nothing exists or can be added", () => {
     const html = String(
       sitePageItemsPanel({

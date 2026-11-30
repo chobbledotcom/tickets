@@ -59,7 +59,7 @@ src/ui/templates/admin/attributes.tsx::adminAttributesPage.columns.key~0flrsnk  
 src/ui/templates/admin/groups/list.tsx::groupColumns~0ixy9zk  name → "" audited:1iejhtb # adminGroupsPage renders these columns with a context and nothing else, so it supplies no columnKeys, no hiddenKeys, and no filters, and groupColumns never reaches renderColumnReference
 src/ui/templates/admin/groups/list.tsx::groupColumns~1bp6sm8  slug → "" audited:1iejhtb # same as the name key above — the groups list supplies only a context, so no reader of a column key is in play
 src/ui/templates/admin/logistics.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:1h8woep # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
-src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1d3i5m5 ??→|| audited:1a8uqhr # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
+src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1bqq4sr ??→|| audited:0u819g4 # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/listings/form-values.tsx::renderDayPricesFieldset.prices~1ayuh9s ??→||  audited:0wcomif   # dayPrices is a DayPrices object or undefined, and a present object is always truthy, so || reads it exactly as ?? does
 
 # schema-atlas.tsx: formatTimeAgo returns a formatted string or null, never
