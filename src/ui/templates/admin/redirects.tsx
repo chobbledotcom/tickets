@@ -1,19 +1,19 @@
 /**
- * Admin redirect page templates. The list, add, and delete pages come from
- * {@link defineRecordPages}. A redirect has no page of its own to edit.
+ * Admin redirect page templates. The list and add pages come from
+ * {@link defineRecordPages}, and the delete page from {@link recordDeletePage}.
+ * A redirect has no page of its own to edit.
  */
 
 import type { Redirect } from "#db/redirects.ts";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { redirectRecord } from "#shared/records/redirects.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
+import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
   type AdminResourcePages,
   catalogParagraph,
-  confirmDeleteSpec,
   defineRecordPages,
   deleteLinkColumn,
   formFields,
@@ -29,10 +29,6 @@ const redirectColumns = (): TableColumn<Redirect>[] => [
 
 export const getRedirectPages = (): AdminResourcePages<Redirect> =>
   defineRecordPages(redirectRecord, {
-    delete: confirmDeleteSpec<Redirect>({
-      confirmName: (redirect) => escapeHtml(redirect.fromPath),
-      name: (redirect) => redirect.fromPath,
-    }),
     list: {
       add: "redirects.add_redirect",
       columns: redirectColumns(),
@@ -43,3 +39,7 @@ export const getRedirectPages = (): AdminResourcePages<Redirect> =>
     renderFields: formFields(getRedirectForm),
     resource: "redirects",
   });
+
+export const redirectDeletePage = recordDeletePage<Redirect>("redirectDelete", {
+  name: (redirect) => redirect.fromPath,
+});

@@ -13,7 +13,10 @@ import {
   getApiKeysForUser,
 } from "#db/api-keys.ts";
 import { t } from "#i18n";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import {
+  fieldsTooLongErrorOrNull,
+  NAME_FIELD,
+} from "#shared/rest/field-caps.ts";
 import {
   defineRecord,
   type RecordActor,
@@ -23,7 +26,7 @@ import {
 } from "#shared/rest/record.ts";
 import { ruledCommand } from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { checkedName } from "#shared/validation/name.ts";
+import { requiredTrimmedText } from "#shared/validation/string.ts";
 
 /** One API key as the page lists it. The secret is present only on a create
  * answer, where the page shows it once. */
@@ -50,14 +53,12 @@ const apiKeyForActor = (id: number, actor?: RecordActor) =>
 
 /** The one API-key rule: a name the page can accept. */
 const apiKeyRule = (input: ApiKeyInput): Result<ApiKeyInput> => {
-  const name = checkedName(input.name, t("error.name_required"), {
-    error: t("fields.validation.max_length", {
-      label: t("common.name"),
-      max: MAX_INPUT_LENGTH,
-    }),
-    length: MAX_INPUT_LENGTH,
-  });
-  return name.ok ? okResult({ name: name.value }) : errorResult(name.error);
+  const name = requiredTrimmedText(input.name, t("error.name_required"));
+  if (!name.ok) return name;
+  const tooLong = fieldsTooLongErrorOrNull([NAME_FIELD], { name: name.value });
+  return tooLong === null
+    ? okResult({ name: name.value })
+    : errorResult(tooLong);
 };
 
 const createApiKeyCommand = async (

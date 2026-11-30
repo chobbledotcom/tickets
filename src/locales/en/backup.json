@@ -1,6 +1,5 @@
 {
   "backup.page_title": "Database backup",
-  "backup.heading": "Database backup and restore",
   "backup.guide_link": "Backup guide",
   "backup.local_database_warning": "Backup and restore is designed for remote databases (libsql://). You are currently using a local database.",
   "backup.storage_not_configured": "Storage is not configured. Backups require Bunny CDN or local storage to be enabled.",

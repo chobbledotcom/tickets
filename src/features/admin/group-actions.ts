@@ -54,10 +54,13 @@ import { xCount } from "#shared/count-text.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { matchKey } from "#shared/keys.ts";
 import { buildDuplicateListingInput } from "#shared/listings-actions.ts";
-import { nameLengthError } from "#shared/name-limit.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { requireValue } from "#shared/required-value.ts";
+import {
+  fieldsTooLongErrorOrNull,
+  NAME_FIELD,
+} from "#shared/rest/field-caps.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import {
   adminDeactivateGroupPage,
@@ -192,7 +195,7 @@ const firstDuplicateNameError = async (
     // The length rule is re-checked for the same reason as the uniqueness
     // rule: the batch insert bypasses the validators the form and API run.
     // One over-long clone name breaks Square checkouts like any other.
-    const lengthError = nameLengthError(name);
+    const lengthError = fieldsTooLongErrorOrNull([NAME_FIELD], { name });
     if (lengthError) return lengthError;
     const key = matchKey(name);
     if (seen.has(key)) {
