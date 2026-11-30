@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import * as v from "valibot";
 import { buildTicketListing } from "#booking/model.ts";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { setListingGroups } from "#db/groups.ts";
@@ -8,6 +9,7 @@ import {
   processParentApiBooking,
 } from "#routes/api/folded-booking.ts";
 import { handleBookPackage } from "#routes/api/packages.ts";
+import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { type CheckoutIntent, checkoutItem } from "#shared/payments.ts";
 import { flushAsync, stubWebhookFetch } from "#test/shared/webhook/helpers.ts";
@@ -39,7 +41,7 @@ import type { ListingWithCount } from "#types";
  * The pure child-selection tests live in `folded-booking.test.ts`. */
 
 /** A POST request carrying only a host header — {@link processParentApiBooking}
- * uses it solely for `getBaseUrl`, and receives the parsed body as a separate
+ * uses it solely for `getBaseUrl`, and receives the read body as a separate
  * record, so no body is attached here. */
 const bookRequest = (): Request =>
   new Request("http://localhost/api/listings/x/book", {
@@ -68,7 +70,13 @@ const bookParent = (
   body: Record<string, unknown>,
   date: string | null = null,
 ): Promise<Response> =>
-  processParentApiBooking(bookRequest(), parent, body, 1, date);
+  processParentApiBooking(
+    bookRequest(),
+    parent,
+    v.parse(ListingBookingBodySchema, body),
+    1,
+    date,
+  );
 
 /** A free parent (£0, capacity 10) with a child priced at `childUnitPrice` —
  *  the shared provider-less scenario behind the free, full-value-owed, and

@@ -10,11 +10,15 @@
  * `specialInstructions`.
  */
 
+import { omit } from "@std/collections";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import * as v from "valibot";
 import {
   LISTING_BOOKING_FIELDS,
+  ListingBookingBodySchema,
   PACKAGE_BOOKING_FIELDS,
+  PackageBookingBodySchema,
 } from "#routes/api/request-schemas.ts";
 import { getTicketFields } from "#templates/fields/ticket.ts";
 import { CONTACT_FIELDS } from "#types";
@@ -66,5 +70,46 @@ describe("the public booking docs", () => {
     expect(documentedContactKeys(PACKAGE_BOOKING_FIELDS)).toEqual(
       validatorContactKeys(true),
     );
+  });
+});
+
+/** The documented keys of one booking kind that the route itself requires:
+ *  the required keys that the ticket validator does not always ask for. */
+const routeRequiredKeys = (
+  fields: Record<string, { required?: boolean; value: unknown }>,
+): string[] => {
+  const validatorRequired = new Set(
+    getTicketFields("", false)
+      .filter((field) => field.required)
+      .map((field) => field.name),
+  );
+  return Object.keys(fields)
+    .filter((key) => fields[key]!.required === true)
+    .filter((key) => !validatorRequired.has(key))
+    .sort();
+};
+
+/** The smallest body that both reads accept. */
+const SMALLEST_BODY: Readonly<Record<string, unknown>> = { quantity: 1 };
+
+/** The keys whose absence the body read refuses, from the smallest body
+ *  that it accepts. */
+const readRequiredKeys = (
+  fields: Record<string, unknown>,
+  schema: v.GenericSchema,
+): string[] =>
+  Object.keys(fields)
+    .filter((key) => !v.is(schema, omit(SMALLEST_BODY, [key])))
+    .sort();
+
+describe("the public booking reads", () => {
+  test("require exactly the documented keys the validator does not", () => {
+    expect(routeRequiredKeys(LISTING_BOOKING_FIELDS)).toEqual(["quantity"]);
+    expect(
+      readRequiredKeys(LISTING_BOOKING_FIELDS, ListingBookingBodySchema),
+    ).toEqual(routeRequiredKeys(LISTING_BOOKING_FIELDS));
+    expect(
+      readRequiredKeys(PACKAGE_BOOKING_FIELDS, PackageBookingBodySchema),
+    ).toEqual(routeRequiredKeys(PACKAGE_BOOKING_FIELDS));
   });
 });
