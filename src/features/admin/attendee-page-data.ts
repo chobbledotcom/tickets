@@ -10,6 +10,7 @@ import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import { getAttendeeActivityLog } from "#db/activity-log.ts";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
+  answeredListingIds,
   type ExistingLine,
   existingListingIds,
   loadExistingLines,
@@ -29,7 +30,13 @@ import {
 } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settings } from "#db/settings.ts";
-import { filter, identity, mapById, requiredMapValue } from "#fp";
+import {
+  filter,
+  identity,
+  mapById,
+  mapNotNullish,
+  requiredMapValue,
+} from "#fp";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
   AttendeeFormLine,
@@ -441,6 +448,7 @@ const assembleTemplateData = (
       (l) => l.listing?.listingType === "daily",
     ),
     hasMixedTimings: opts.hasMixedTimings ?? false,
+    holdsLineAnswers: false,
     lineWarnings: warnings.byListing,
     logistics,
     mode,
@@ -473,8 +481,17 @@ export const buildTemplateData = async (
     { attendee, mode, opts, parsed },
     await loadTemplateParts(parsed, attendee),
   );
-  if (attendee !== null)
-    data.taxPreview = (await buildTaxSavePlan(attendee.id)).preview;
+  if (attendee !== null) {
+    const rows = mapNotNullish(
+      (line: AttendeeFormLine) => line.existingBooking,
+    )(parsed.lines);
+    const [taxPlan, answeredListings] = await Promise.all([
+      buildTaxSavePlan(attendee.id),
+      answeredListingIds(attendee.id, rows),
+    ]);
+    data.taxPreview = taxPlan.preview;
+    data.holdsLineAnswers = answeredListings.length > 0;
+  }
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };

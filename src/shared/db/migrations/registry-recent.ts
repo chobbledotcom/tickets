@@ -163,5 +163,11 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   // Customer reviews: a sealed row per review, with a unique blind index over
   // the review URL.
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
+  // A free-text question can ask once for each booked listing. The answer of
+  // one listing names its booking row.
+  entry(
+    "2026-11-27_question_answer_level",
+    () => import("./2026-11-27_question_answer_level.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

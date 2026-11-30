@@ -10,12 +10,12 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import type {
-  CreateAttendeeResult,
-  ListingBooking,
-} from "#db/attendee-types.ts";
+import type { CreateAttendeeResult } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
-import type { AttendeeCreationWork } from "#db/attendees/create-batch.ts";
+import {
+  type AttendeeCreationWork,
+  creationWorkInOrder,
+} from "#db/attendees/create-batch.ts";
 import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
@@ -23,14 +23,7 @@ import {
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
-import type { TextAnswer } from "#db/question-types.ts";
-import { recordAttendeeAnswersSql } from "#db/questions/attendee-answers/at-booking.ts";
-import {
-  type AttendeeAnswerSet,
-  bindPreparedSaveToAttendee,
-  prepareAttendeeAnswerSave,
-  saveAttendeeAnswersTx,
-} from "#db/questions/attendee-answers/save.ts";
+import { answersCreationWork } from "#db/questions/attendee-answers/at-booking.ts";
 import { settings } from "#db/settings.ts";
 import { byId } from "#fp";
 import { emailPendingForAdminLines } from "#routes/admin/attendees-route-helpers.ts";
@@ -58,7 +51,6 @@ import {
   holderOfExternalLink,
 } from "./api-attendees-external.ts";
 import {
-  type ApiAnswer,
   type ApiLine,
   lineListingIds,
   type ParsedApiCreate,
@@ -111,46 +103,6 @@ const toLedgerOrder = (
     settings.tax,
     taxableChargeAmounts(adjustments),
   );
-
-/** The parsed answers reduced to the shape the answer save prepares: the
- *  chosen option ids and the free-text answers. A choice entry's question is
- *  implied by its answer. The question ids ride on the free-text entries. */
-export const toAnswerSet = (answers: ApiAnswer[]): AttendeeAnswerSet => {
-  const answerIds: number[] = [];
-  const textAnswers: TextAnswer[] = [];
-  for (const answer of answers) {
-    if ("answerId" in answer) answerIds.push(answer.answerId);
-    else
-      textAnswers.push({
-        questionId: answer.questionId,
-        text: answer.freeText,
-      });
-  }
-  return { answerIds, textAnswers };
-};
-
-/** The answer write for one created attendee rides the create transaction.
- *  It runs the answer save, then the answers-at-booking record. A failing
- *  answers write rolls the booking back. The save is prepared before the
- *  transaction opens and bound onto the attendee id the insert just made.
- *  An answerless body skips the save. The record still runs: the public
- *  checkout records the questions a booking was asked even when the buyer
- *  answered none. */
-const answersCreationWork = async (
-  answers: ApiAnswer[],
-  listingIds: number[],
-): Promise<AttendeeCreationWork> => {
-  const prepared = await prepareAttendeeAnswerSave(
-    new Map(answers.length === 0 ? [] : [[0, toAnswerSet(answers)]]),
-  );
-  return async (tx, attendeeId) => {
-    await saveAttendeeAnswersTx(
-      tx,
-      bindPreparedSaveToAttendee(prepared, attendeeId),
-      [recordAttendeeAnswersSql(attendeeId, listingIds)],
-    );
-  };
-};
 
 /** The answer for an attendee that already exists, as the API reads it now. */
 const existingAttendeeResponse = async (
@@ -208,6 +160,7 @@ const linkCreationWork =
 const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   const {
     adjustments,
+    bookings,
     created,
     lines,
     notifications,
@@ -216,12 +169,6 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     ticketToken,
   } = parsed;
   const { externalLink } = parsed;
-  const bookings: ListingBooking[] = lines.map((line) => ({
-    date: line.date,
-    ...(line.date === null ? {} : { durationDays: line.durationDays }),
-    listingId: line.listing.id,
-    quantity: line.quantity,
-  }));
   const order = toLedgerOrder(lines, adjustments);
   const receipts = { adjustments, payments };
   // Admin manual add can deliberately overbook (a warning shows, the system
@@ -239,12 +186,11 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     parsed.answers,
     lineListingIds(lines),
   );
-  const linkWork = linkCreationWork(externalLink);
-  const creationWork: AttendeeCreationWork = async (tx, attendeeId) => {
-    await apiCreateLedgerPoster(order, receipts)(tx, attendeeId);
-    await answerWork(tx, attendeeId);
-    await linkWork(tx, attendeeId);
-  };
+  const creationWork = creationWorkInOrder(
+    apiCreateLedgerPoster(order, receipts),
+    answerWork,
+    linkCreationWork(externalLink),
+  );
   let result: CreateAttendeeResult;
   try {
     result = await attendeesApi.createAttendeeAtomic(
@@ -257,6 +203,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
           ? emailPendingFor(lines)
           : PENDING_NOTIFICATION.none,
         name: parsed.name,
+        orderParentsAnnotated: true,
         phone: parsed.phone,
         remainingBalance,
         source: "admin",

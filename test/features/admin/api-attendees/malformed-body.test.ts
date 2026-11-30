@@ -372,12 +372,8 @@ describeWithEnv(
           "answers[0].freeText only applies to free-text questions",
         ],
         [
-          { answers: [{ freeText: "", questionId: freeText.id }] },
-          "answers[0].freeText must be non-empty text",
-        ],
-        [
           { answers: [{ freeText: 5, questionId: freeText.id }] },
-          "answers[0].freeText must be non-empty text",
+          "answers[0].freeText must be text",
         ],
         [
           {

@@ -152,6 +152,7 @@ describe("ticketPage — fields & form", () => {
     ];
     const questions = [
       {
+        answerLevel: "booking" as const,
         answers: [
           {
             active: true,

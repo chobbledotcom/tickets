@@ -56,6 +56,7 @@ export const data = (
   });
 
 export const question = (): QuestionWithAnswers => ({
+  answerLevel: "booking",
   answers: [
     { active: true, id: 61, questionId: 6, sortOrder: 1, text: "Vegan" },
     { active: true, id: 62, questionId: 6, sortOrder: 2, text: "Standard" },
@@ -78,6 +79,7 @@ export const formData = (
   formError: null,
   hasDailyListings: false,
   hasMixedTimings: false,
+  holdsLineAnswers: false,
   lineWarnings: new Map(),
   mode: "create",
   packageNamesById: new Map([[10, "Weekend pass"]]),

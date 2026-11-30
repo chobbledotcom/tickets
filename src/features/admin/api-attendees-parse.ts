@@ -2,8 +2,7 @@
  * request: contact PII, at least one booking line, the payments already
  * received, the named one-off adjustments, and the buyer's answers. Each line
  * can carry an optional agreed per-unit price. The `notifications` flag says
- * whether the booking owes its email and webhooks. Pure data-in/data-out. The
- * route owns the writes. */
+ * whether the booking owes its email and webhooks. The route owns the writes. */
 
 import * as v from "valibot";
 import {
@@ -11,19 +10,19 @@ import {
   attendeeStatuses,
   publicDefaultStatusOf,
 } from "#db/attendee-statuses.ts";
+import type { ListingBooking } from "#db/attendee-types.ts";
 import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
+import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { getListingsById } from "#db/listings/records.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
+import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import {
-  parseEach,
   parseLinePrice,
   parseReceipts,
   quantityOverCap,
 } from "#shared/booking-inputs.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import type { CreateAdjustment } from "#shared/checkout-complete.ts";
-import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { parseArray, requireStrings } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
@@ -46,12 +45,13 @@ import {
   type ListingWithCount,
   MAX_DURATION_DAYS,
 } from "#types";
+import { withApiAnswers } from "./api-attendee-answers.ts";
 import type { AttendeeBody } from "./api-attendee-body.ts";
-
 import {
   type ApiExternalLink,
   parseExternalLink,
 } from "./api-attendees-external.ts";
+import { answerSlotOf } from "./attendee-answer-slots.ts";
 
 /** One validated booking line: its listing, the quantities the caller chose,
  * and the optional per-unit price override (minor units) they agreed. */
@@ -67,17 +67,13 @@ export type ApiLine = {
 export const lineListingIds = (lines: ApiLine[]): number[] =>
   lines.map((line) => line.listing.id);
 
-/** One answer a create body carries: a chosen option, or free text. */
-export type ApiAnswer =
-  | { answerId: number; questionId: number }
-  | { freeText: string; questionId: number };
-
 /** The validated create body. It holds the contact PII, the resolved status,
  * the optional retry token, and at least one booking line. It also holds the
  * payments received now, the named one-off adjustments, and the answers. */
 export type ParsedApiCreate = ContactInfo & {
   adjustments: CreateAdjustment[];
-  answers: ApiAnswer[];
+  answers: AttendeeAnswerSet | null;
+  bookings: ListingBooking[];
   /** The business time the booking happened, when the caller stamps a
    * historical one. Absent means now at insert. */
   created: string | undefined;
@@ -238,13 +234,18 @@ const parseCreated = (raw: unknown): Result<string | undefined> => {
     : errorResult("created must be a valid instant as 2026-09-01T09:00:00Z");
 };
 
-/** Whether the booking owes its notifications. An absent value keeps the
- *  default (true). Only a real boolean is accepted, so a typo never silences
- *  a booking by accident. */
-const parseNotifications = (raw: unknown): Result<boolean> =>
-  raw === undefined || typeof raw === "boolean"
-    ? okResult(raw ?? true)
-    : errorResult("notifications must be true or false");
+/** A true-or-false field. An absent value keeps `fallback`. Only a real
+ *  boolean is accepted, so a typo never flips a choice by accident. */
+export const parseFlag =
+  (name: string, fallback: boolean) =>
+  (raw: unknown): Result<boolean> =>
+    raw === undefined || typeof raw === "boolean"
+      ? okResult(raw ?? fallback)
+      : errorResult(`${name} must be true or false`);
+
+/** Whether the booking owes its notifications. The default is true, so a
+ *  typo never silences a booking. */
+const parseNotifications = parseFlag("notifications", true);
 
 /** The status a create body asks for. A named status resolves by name. When
  * the body names none, the attendee takes the public default, the same
@@ -307,111 +308,6 @@ const parseStatusAndToken: BodyRead<{
   });
 };
 
-/** A strict positive whole id, or null. JSON ids are numbers. A string or a
- * fraction is refused, never coerced. */
-const positiveIntegerId = (raw: unknown): number | null =>
-  typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 1 ? raw : null;
-
-/** One answer's value: the free text, or the chosen option id. The caller has
- * already refused a kind the question does not ask for, so only the matching
- * branch runs. */
-const parseAnsweredValue = (
-  entry: Record<string, unknown>,
-  question: QuestionWithAnswers,
-  at: string,
-): Result<ApiAnswer> => {
-  if (question.displayType === "free_text") {
-    const freeText = entry.freeText;
-    if (typeof freeText !== "string" || freeText.trim() === "") {
-      return errorResult(`${at}.freeText must be non-empty text`);
-    }
-    const trimmed = freeText.trim();
-    if (trimmed.length > MAX_TEXTAREA_LENGTH) {
-      return errorResult(
-        `${at}.freeText must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
-      );
-    }
-    return okResult({ freeText: trimmed, questionId: question.id });
-  }
-  const answerId = positiveIntegerId(entry.answerId);
-  const answer =
-    answerId === null
-      ? undefined
-      : question.answers.find((candidate) => candidate.id === answerId);
-  if (!answer) {
-    return errorResult(`${at}.answerId is not one of the question's answers`);
-  }
-  if (!answer.active) {
-    return errorResult(`${at}.answerId is a deactivated answer`);
-  }
-  return okResult({ answerId: answer.id, questionId: question.id });
-};
-
-/** One answer entry's refusal, or the validated answer. The question must be
- * one the booking asks: `assign_all` questions apply to every listing, others
- * only when a booked line links them. `at` names the entry in the body, like
- * `answers[0]`. */
-const parseAnswer = (
-  raw: unknown,
-  questionsById: Map<number, QuestionWithAnswers>,
-  at: string,
-): Result<ApiAnswer> => {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return errorResult(`${at} must name a question and an answer`);
-  }
-  const entry = raw as Record<string, unknown>;
-  const questionId = positiveIntegerId(entry.questionId);
-  if (questionId === null) {
-    return errorResult(`${at}.questionId must be a positive whole number`);
-  }
-  const question = questionsById.get(questionId);
-  if (!question) {
-    return errorResult(`${at} names a question this booking does not ask`);
-  }
-  const hasAnswerId = entry.answerId !== undefined;
-  const hasFreeText = entry.freeText !== undefined;
-  if (hasAnswerId === hasFreeText) {
-    return errorResult(`${at} must name an answerId or a freeText, not both`);
-  }
-  if (hasAnswerId && question.displayType === "free_text") {
-    return errorResult(`${at}.answerId only applies to choice questions`);
-  }
-  if (!hasAnswerId && question.displayType !== "free_text") {
-    return errorResult(`${at}.freeText only applies to free-text questions`);
-  }
-  return parseAnsweredValue(entry, question, at);
-};
-
-/** The answers a create body carries, or the refusal. An absent `answers`
- * means none. The questions are validated against the ones the booked lines
- * ask, so every answer lands on a question the answers-at-booking snapshot
- * records. */
-export const parseAnswers = async (
-  raw: unknown,
-  listingIds: number[],
-): Promise<Result<ApiAnswer[]>> => {
-  if (raw === undefined) return okResult([]);
-  const { questions } = await getQuestionsWithListingIds(listingIds);
-  const questionsById = new Map(questions.map((q) => [q.id, q]));
-  const answers = parseEach(raw, "answers", (item, at) =>
-    parseAnswer(item, questionsById, at),
-  );
-  if (!answers.ok) return answers;
-  // One entry per question. The save keeps only the last of two answers to
-  // the same question. A body that names a question twice hides an answer
-  // instead of recording both.
-  const seen = new Set<number>();
-  for (const [index, answer] of answers.value.entries()) {
-    if (seen.has(answer.questionId)) {
-      return errorResult(
-        `answers[${index}] answers question ${answer.questionId} twice`,
-      );
-    }
-    seen.add(answer.questionId);
-  }
-  return answers;
-};
-
 /** Every line's refusal, or the validated lines. The listings are resolved
  * from the database once and shared across the lines. */
 const parseLines = async (linesRaw: unknown[]): Promise<Result<ApiLine[]>> => {
@@ -469,19 +365,29 @@ export const parseCreateBody: BodyRead<ParsedApiCreate> = async (body) => {
   const linesResult = await parseCheckedLines(linesArray.value);
   if (!linesResult.ok) return linesResult;
   const lines = linesResult.value;
-  const answers = await parseAnswers(body.answers, lineListingIds(lines));
-  if (!answers.ok) return answers;
-
-  return okResult({
-    ...contact.value,
-    adjustments: receipts.value.adjustments,
-    answers: answers.value,
-    created: created.value,
-    externalLink: externalLink.value,
-    lines,
-    notifications: statusAndToken.value.notifications,
-    payments: receipts.value.payments,
-    statusId: statusAndToken.value.statusId,
-    ticketToken: statusAndToken.value.ticketToken,
-  });
+  const bookings = await annotateOrderParents(
+    lines.map(({ date, durationDays, listing, quantity }) => ({
+      date,
+      ...(date === null ? {} : { durationDays }),
+      listingId: listing.id,
+      quantity,
+    })),
+  );
+  return withApiAnswers(
+    body.answers,
+    bookings.map(answerSlotOf),
+    (answers) => ({
+      ...contact.value,
+      adjustments: receipts.value.adjustments,
+      answers,
+      bookings,
+      created: created.value,
+      externalLink: externalLink.value,
+      lines,
+      notifications: statusAndToken.value.notifications,
+      payments: receipts.value.payments,
+      statusId: statusAndToken.value.statusId,
+      ticketToken: statusAndToken.value.ticketToken,
+    }),
+  );
 };

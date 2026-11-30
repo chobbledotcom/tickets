@@ -12,6 +12,7 @@
 import * as v from "valibot";
 
 import {
+  QuestionAnswerLevelSchema,
   QuestionDisplayTypeSchema,
   questionDisplayTypeError,
 } from "#db/question-types.ts";
@@ -98,11 +99,12 @@ export const AttributeRowSchema = v.looseObject({
 
 export type AdminApiAttribute = v.InferOutput<typeof AttributeRowSchema>;
 
-/** One question as the admin API answers with it: the decrypted text, the
- *  display type, the assign-all switch, and its answers in display order. Each
- *  answer carries its selection total. A question's display name is its text,
- *  so the row carries no separate name. */
+/** One question as the admin API answers with it. The row holds the decrypted
+ *  text, the display type, the answer level, the assign-all switch, and the
+ *  answers in display order. Each answer carries its selection total. A
+ *  question's display name is its text, so the row has no separate name. */
 export const QuestionRowSchema = v.looseObject({
+  answer_level: QuestionAnswerLevelSchema,
   answers: v.array(AnswerRowSchema),
   assign_all: v.boolean(),
   display_type: QuestionDisplayTypeSchema,
@@ -175,10 +177,15 @@ export const AttendeeRowSchema = v.looseObject({
  *  surfaces alike. The server parses the same shape for the option's create
  *  and its update. */
 export const OptionBodySchema = v.object({ text: v.string() });
-/** The body a question create carries: the text and the display type are
- *  required, the same two fields the question form requires. The assign-all
- *  switch is optional and defaults to off. */
+/** Optional on create (defaults to booking) and locked after creation. */
+const optionalAnswerLevel = v.optional(
+  v.picklist(
+    QuestionAnswerLevelSchema.options,
+    "answer_level must be booking or listing",
+  ),
+);
 const questionBodies = apiBodyPair({
+  answer_level: { create: optionalAnswerLevel, update: optionalAnswerLevel },
   assign_all: switchField("assign_all"),
   display_type: picklistField(
     "display_type",

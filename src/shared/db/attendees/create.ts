@@ -132,10 +132,9 @@ const prepareAttendeeWrite = async (
     };
   }
 
-  const bookings = await annotateOrderParents(
-    rawBookings,
-    input.parentIdsByChild,
-  );
+  const bookings = input.orderParentsAnnotated
+    ? rawBookings
+    : await annotateOrderParents(rawBookings, input.parentIdsByChild);
   const contactInfo = contactInfoFromInput(input);
   const enc = await encryptAttendeeFields(
     {

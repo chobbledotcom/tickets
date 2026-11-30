@@ -44,6 +44,7 @@ const selectAttendeeAnswerRows = <R>(
        FROM attendee_answers AS attendee_answer
        ${join}
       WHERE ${sqlName(`attendee_answer.${column}`)} IS NOT NULL
+        AND attendee_answer.booking_row_id IS NULL
         AND attendee_answer.attendee_id IN (${idSlots})`,
     readAll,
   );

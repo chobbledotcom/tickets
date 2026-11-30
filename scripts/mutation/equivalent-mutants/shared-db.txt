@@ -264,3 +264,6 @@ src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave
 src/shared/db/codecs/fields.ts::KIND_CODECS.optionalDatetime.encode~1f02l1u  ??→|| audited:02l8io9 # the value is a string or null, and the only falsy string is "", so null ?? "" and "" ?? "" give the same text as null || "" and "" || ""
 
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
+
+# questions/line-answers.ts: the parent of a line is a number or undefined.
+src/shared/db/questions/line-answers.ts::lineSlotOf.parentListingId~0mh8ima  ?? → || audited:125jrgo # the parent is a number or undefined; its only falsy number is 0, which meets the same 0 fallback

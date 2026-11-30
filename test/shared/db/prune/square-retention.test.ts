@@ -33,6 +33,7 @@ const boundaries = [
 const order = {
   checkout_text_answers: JSON.stringify({
     booking: [{ questionId: 7, text: "Keep my answers" }],
+    lines: [],
   }),
 };
 
