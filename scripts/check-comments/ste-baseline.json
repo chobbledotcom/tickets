@@ -32,9 +32,8 @@
     "banned-modal": 1
   },
   "src/features/api/webhooks.ts": {
-    "banned-modal": 2,
-    "long-sentence": 4,
     "contraction": 2,
+    "long-sentence": 2,
     "wordy": 1,
     "participle": 1
   },
