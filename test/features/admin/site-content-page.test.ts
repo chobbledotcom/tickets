@@ -22,7 +22,7 @@ const LEAFLET: Leaflet = { id: 3, name: "Opening times" };
 
 const page = defineSiteContentPage<Leaflet>({
   deleteDestination: "sitePageDelete",
-  deleteLabelKey: "site.pages.delete_submit",
+  deleteLabelKey: "site.pages.delete.submit",
   destination: "sitePage",
   editPanel: (leaflet) => Raw({ html: `<p>Edit ${leaflet.name}</p>` }),
   extraTabs: [

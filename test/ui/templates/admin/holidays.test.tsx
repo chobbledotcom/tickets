@@ -4,6 +4,7 @@ import type { Holiday } from "#db/holidays.ts";
 import {
   getHolidayPages,
   HolidayEditPanel,
+  holidayDeletePage,
 } from "#templates/admin/holidays.tsx";
 import {
   OWNER_SESSION,
@@ -123,26 +124,21 @@ describe("holiday templates", () => {
     });
   });
 
-  describe("holidayPages.deletePage (resource factory delete confirmation)", () => {
-    test("renders the type-the-name confirmation form posting to the delete path", () => {
-      const html = getHolidayPages().deletePage(holiday, OWNER_SESSION);
-      expectIncludesAll(html, [
-        'action="/admin/holidays/42/delete"',
-        'name="confirmIdentifier"',
-        // The name to type is shown as the confirm target.
-        "Christmas",
-        "Delete holiday",
-      ]);
-      assert(!html.includes('<button class="danger"'));
-    });
-
-    test("renders the error flash when an error is passed", () => {
-      const html = getHolidayPages().deletePage(
+  describe("holidayDeletePage (delete table confirmation)", () => {
+    test("renders the type-the-name form, its dates, and the error flash", () => {
+      const html = holidayDeletePage(
         holiday,
         OWNER_SESSION,
         "Holiday name does not match",
       );
-      assertStringIncludes(html, "Holiday name does not match");
+      expectIncludesAll(html, [
+        'action="/admin/holidays/42/delete"',
+        'name="confirmIdentifier"',
+        "the holiday <strong>Christmas</strong> (2026-12-25 to 2026-12-26)?",
+        "Delete holiday",
+        "Holiday name does not match",
+      ]);
+      assert(!html.includes('<button class="danger"'));
     });
   });
 });
