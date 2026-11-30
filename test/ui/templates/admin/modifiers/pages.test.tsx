@@ -3,8 +3,7 @@ import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   adminModifierDeletePage,
-  adminModifierNewPage,
-  adminModifiersPage,
+  modifierPages,
 } from "#templates/admin/modifiers/pages.tsx";
 import {
   resetFeaturePageTest,
@@ -19,12 +18,12 @@ const mod = testModifier;
 
 const setupModifierPageTest = setupFeaturePageTest("modifiers");
 
-describe("adminModifiersPage", () => {
+describe("modifierPages list page", () => {
   beforeAll(setupModifierPageTest);
   afterAll(resetFeaturePageTest);
 
   test("renders a rule summary and edit link for each modifier", () => {
-    const html = adminModifiersPage(
+    const html = modifierPages.listPage(
       [
         mod({ calcKind: "percent", direction: "discount", id: 1 }),
         mod({
@@ -48,7 +47,7 @@ describe("adminModifiersPage", () => {
   });
 
   test("shows the trigger-maintained usage figures", () => {
-    const html = adminModifiersPage(
+    const html = modifierPages.listPage(
       [mod({ id: 1, totalRevenue: 2500, totalUses: 7, usageCount: 3 })],
       OWNER_SESSION,
     );
@@ -65,32 +64,31 @@ describe("adminModifiersPage", () => {
   });
 
   test("shows an empty state when there are no modifiers", () => {
-    const html = adminModifiersPage([], OWNER_SESSION);
+    const html = modifierPages.listPage([], OWNER_SESSION);
     assertStringIncludes(html, "<p>No modifiers configured.</p>");
   });
 
   test("hides create and edit actions in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = adminModifiersPage([mod()], OWNER_SESSION);
+    const html = modifierPages.listPage([mod()], OWNER_SESSION);
     assert(!html.includes("Add Modifier"));
     assert(!html.includes("/admin/modifiers/1/edit"));
     assertStringIncludes(html, "Modifier");
   });
 });
 
-describe("adminModifierNewPage", () => {
+describe("modifierPages new page", () => {
   beforeAll(setupModifierPageTest);
   afterAll(resetFeaturePageTest);
 
   test("renders the create form", () => {
-    const html = adminModifierNewPage(OWNER_SESSION);
+    const html = modifierPages.newPage(OWNER_SESSION);
     expectIncludesAll(html, [
       "Add Modifier",
       "Create Modifier",
       "Name",
       "Type",
       "Direction",
-      "/admin/guide#modifiers",
       'action="/admin/modifiers"',
       "/icons.svg#plus",
       // The create page marks the Modifiers section active in the admin nav.

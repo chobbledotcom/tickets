@@ -53,16 +53,22 @@ export const runGit = (
   args: string[],
 ): Promise<CapturedOutput> => run(["git", ...args]);
 
+/** The stdout of a git command, or what `onFailure` makes of a failed run. */
+export const gitStdout = async <Failure>(
+  run: RunCommand,
+  args: string[],
+  onFailure: (result: CapturedOutput) => Failure,
+): Promise<string | Failure> => {
+  const result = await runGit(run, args);
+  return result.success ? result.stdout : onFailure(result);
+};
+
 /** Trimmed stdout of a git command, or undefined when it fails or is empty. */
 export const commandValue = async (
   run: RunCommand,
   args: string[],
-): Promise<string | undefined> => {
-  const result = await runGit(run, args);
-  if (!result.success) return;
-  const value = result.stdout.trim();
-  return value || undefined;
-};
+): Promise<string | undefined> =>
+  (await gitStdout(run, args, () => "")).trim() || undefined;
 
 /** The commit a ref resolves to, verified to exist — or undefined when it
  *  doesn't (an unfetched `origin/main`, a missing `HEAD`). */

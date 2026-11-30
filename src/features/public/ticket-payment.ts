@@ -15,6 +15,7 @@ import {
   explicitStandaloneIds,
   type PagePackage,
 } from "#booking/page-packages.ts";
+import type { OutcomeTable } from "#booking/place-order.ts";
 import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -30,8 +31,11 @@ import {
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settings } from "#db/settings.ts";
 import { requiredMapValue } from "#fp";
+import {
+  type CheckoutOutcome,
+  startCheckoutWith,
+} from "#payment/checkout-outcome.ts";
 import { checkoutResponse } from "#routes/payment-response.ts";
-import { errorRedirect } from "#routes/response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -39,6 +43,7 @@ import { logDebug } from "#shared/logger.ts";
 import {
   type CheckoutIntent,
   getActivePaymentProvider,
+  type PaymentProvider,
 } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { Group } from "#types";
@@ -52,7 +57,6 @@ import {
 import { childListingIdsOf, loadChildrenByParentId } from "./child-listings.ts";
 import { judgeSubmittedCart } from "./judge-cart.ts";
 import { listingsWithQuantity } from "./ticket-form.ts";
-import { ticketPageUrl } from "./ticket-page-url.ts";
 import type {
   ChildrenByParentId,
   ListingQty,
@@ -60,77 +64,87 @@ import type {
   TicketSharedContext,
 } from "./types.ts";
 
-/** Redirect to checkout, or return the handler's error.
- * In iframe mode returns a popup page instead of a redirect: Stripe cannot run in iframes. */
-export const tryCheckoutRedirect = <T>(
-  sessionUrl: string | undefined | null,
-  errorHandler: () => T,
-): Response | T => {
-  if (!sessionUrl) return errorHandler();
-  return checkoutResponse(sessionUrl);
-};
+/** What starting a checkout with the site's provider answered. */
+export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
 
-/** Get active payment provider or return an error response */
-export const withPaymentProvider = async (
-  onMissing: () => Response | Promise<Response>,
-  fn: (
-    provider: Awaited<ReturnType<typeof getActivePaymentProvider>> & object,
-  ) => Promise<Response>,
-): Promise<Response> => {
-  const provider = await getActivePaymentProvider();
-  return provider ? fn(provider) : onMissing();
-};
+/** The debug lines that close each checkout start. */
+const checkoutNotes = (
+  label: string,
+): OutcomeTable<CheckoutStart, string[]> => ({
+  checkout: ({ checkoutUrl }) => [
+    `Checkout result for ${label}: url=${checkoutUrl}`,
+  ],
+  checkout_failed: () => [
+    `Checkout result for ${label}: null`,
+    `Checkout redirect failed for ${label}: no session URL`,
+  ],
+  checkout_refused: ({ error }) => [
+    `Checkout validation error for ${label}: ${error}`,
+  ],
+  no_provider: () => [`No payment provider configured for ${label} checkout`],
+});
 
-/** Generic checkout flow: resolve provider, create session, redirect or show error.
- * In iframe mode opens checkout in a popup window instead of a redirect. */
-export const runCheckoutFlow = (
+/** Ask a configured provider for a checkout session. */
+const askProvider = (
+  provider: PaymentProvider,
   label: string,
   request: Request,
   intent: CheckoutIntent,
-  onError: (msg: string, status: number) => Response | Promise<Response>,
-): Promise<Response> => {
+): Promise<CheckoutOutcome> => {
+  logDebug("Payment", `Using provider=${provider.type} for ${label}`);
+  const baseUrl = getBaseUrl(request);
+  logDebug("Payment", `Creating checkout session baseUrl=${baseUrl}`);
+  return startCheckoutWith(provider, intent, baseUrl);
+};
+
+/** Start a checkout with the site's provider, and log each step. */
+export const startProviderCheckout = async (
+  label: string,
+  request: Request,
+  intent: CheckoutIntent,
+): Promise<CheckoutStart> => {
   logDebug("Payment", `Starting ${label} checkout`);
-  return withPaymentProvider(
-    () => {
-      logDebug(
-        "Payment",
-        `No payment provider configured for ${label} checkout`,
-      );
-      return onError(
-        "Payments are not configured. Please contact the administrator.",
-        500,
-      );
-    },
-    async (provider) => {
-      logDebug("Payment", `Using provider=${provider.type} for ${label}`);
-      const baseUrl = getBaseUrl(request);
-      logDebug("Payment", `Creating checkout session baseUrl=${baseUrl}`);
-      const result = await provider.createCheckoutSession(intent, baseUrl);
-      if (result && "error" in result) {
-        logDebug(
-          "Payment",
-          `Checkout validation error for ${label}: ${result.error}`,
-        );
-        return onError(result.error, 400);
-      }
-      logDebug(
-        "Payment",
-        `Checkout result for ${label}: ${
-          result ? `url=${result.checkoutUrl}` : "null"
-        }`,
-      );
-      return tryCheckoutRedirect(result?.checkoutUrl, () => {
-        logDebug(
-          "Payment",
-          `Checkout redirect failed for ${label}: no session URL`,
-        );
-        return onError(
-          "Failed to create payment session. Please try again.",
-          500,
-        );
-      });
-    },
-  );
+  const provider = await getActivePaymentProvider();
+  const start: CheckoutStart = provider
+    ? await askProvider(provider, label, request, intent)
+    : { kind: "no_provider" };
+  for (const note of checkoutNotes(label)[start.kind](start as never)) {
+    logDebug("Payment", note);
+  }
+  return start;
+};
+
+/** Shows a checkout failure on the page that started it. */
+type CheckoutError = (
+  message: string,
+  status: number,
+) => Response | Promise<Response>;
+
+/** The page response for each checkout start. A checkout opens in a popup in
+ * iframe mode, because Stripe cannot run in iframes. */
+export const checkoutStartResponses = (
+  onError: CheckoutError,
+): OutcomeTable<CheckoutStart, Response | Promise<Response>> => ({
+  checkout: ({ checkoutUrl }) => checkoutResponse(checkoutUrl),
+  checkout_failed: () =>
+    onError("Failed to create payment session. Please try again.", 500),
+  checkout_refused: ({ error }) => onError(error, 400),
+  no_provider: () =>
+    onError(
+      "Payments are not configured. Please contact the administrator.",
+      500,
+    ),
+});
+
+/** Start a checkout, then redirect to it or show the error. */
+export const runCheckoutFlow = async (
+  label: string,
+  request: Request,
+  intent: CheckoutIntent,
+  onError: CheckoutError,
+): Promise<Response> => {
+  const start = await startProviderCheckout(label, request, intent);
+  return checkoutStartResponses(onError)[start.kind](start as never);
 };
 
 /** Whether all selected listings have available spots (one batched query). */
@@ -183,18 +197,6 @@ export const loadPagePackage = async (
   requireValue(
     (await loadPagePackages([{ group, memberListingIds }]))[0],
     `Missing page package for group ${group.id}`,
-  );
-
-export const handlePaymentFlow = (
-  request: Request,
-  intent: CheckoutIntent,
-  ctx: TicketCtx,
-): Promise<Response> =>
-  runCheckoutFlow(
-    `ticket items=${intent.items.length}`,
-    request,
-    intent,
-    (msg) => errorRedirect(ticketPageUrl(ctx), msg),
   );
 
 const buildBookings = (

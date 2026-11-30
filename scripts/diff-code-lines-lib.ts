@@ -57,7 +57,8 @@ export const freshState = (): SideState => ({
   inImport: false,
 });
 
-const areaOf = (path: string): Area =>
+/** The area a repository path belongs to. */
+export const areaOf = (path: string): Area =>
   path.startsWith("src/") ? "src" : path.startsWith("test/") ? "test" : "other";
 
 /** The area a `git diff` file header names, or `null` for its `/dev/null`
