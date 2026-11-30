@@ -223,8 +223,7 @@ describeWithEnv(
     });
 
     test("a gone order with an abandoned reservation warns once and asks for a retry", async () => {
-      const opened = await open();
-      const checkout = await checkOut(opened);
+      const { checkout, opened } = await checkedOut();
       await loseOrders();
       await reservedPayment(checkout.id);
       await runWrite(
@@ -253,6 +252,18 @@ describeWithEnv(
         await shown(opened, reportOf(checkout, "order_unreadable")),
       ).toEqual({ activity: 1, error: 1, note: 1 });
       await expectNothingBookedOrRefunded(opened);
+    });
+
+    test("the return page alone reports a paid session that is not settled", async () => {
+      const { checkout, opened } = await checkedOut();
+      await loseOrders();
+      opened.fake.pay(checkout);
+
+      await expectReturnAnswer(opened, checkout, {
+        message: t("payment.error.verification_failed"),
+        seen: { activity: 1, error: 1, note: 1 },
+        status: 503,
+      });
     });
 
     test("a receipt whose payment row was pruned answers as settled, books nobody, and raises no lost order", async () => {
@@ -340,18 +351,6 @@ describeWithEnv(
         received: true,
       });
       await expectNothingBookedOrRefunded(opened);
-    });
-
-    test("the return page alone reports a paid session that is not settled", async () => {
-      const { checkout, opened } = await checkedOut();
-      await loseOrders();
-      opened.fake.pay(checkout);
-
-      await expectReturnAnswer(opened, checkout, {
-        message: t("payment.error.verification_failed"),
-        seen: { activity: 1, error: 1, note: 1 },
-        status: 503,
-      });
     });
 
     for (const [name, work, mirror] of BOOKED_ROWS) {

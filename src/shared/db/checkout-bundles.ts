@@ -5,19 +5,16 @@
  *
  * The row rests under the HMAC of the token, and a fresh data key is wrapped
  * with the token itself. A database dump, even with `DB_ENCRYPTION_KEY`, holds
- * no token, so it opens no row. A settled session keeps only a receipt
- * with no personal details. Cleanup allows for the provider checkout and
- * retry windows.
+ * no token, so it opens no row. Cleanup allows for the provider checkout
+ * and retry windows. A settled session keeps only a receipt with no personal
+ * details.
  */
 
-import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
+import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import {
-  generateDataKey,
-  unwrapKeyWithToken,
-  wrapKeyWithToken,
-} from "#crypto/keys.ts";
+import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
+import { sealUnderToken, type TokenSealWrite } from "#crypto/token-seal.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
@@ -36,13 +33,12 @@ export type BundleRead =
 /** A record sealed under a fresh data key that the token wraps, with the
  * index the row rests under. */
 const sealUnder = async (token: string, record: Record<string, string>) => {
-  const dataKey = await generateDataKey();
-  const [tokenIndex, wrappedKey, sealed] = await Promise.all([
-    hmacHash(token),
-    wrapKeyWithToken(dataKey, token),
-    encryptWithKey(stringRecordJson.write(record, "checkout bundle"), dataKey),
-  ]);
-  return { sealed, tokenIndex, wrappedKey };
+  const { index, sealed, wrappedKey } = await sealUnderToken(
+    token,
+    record,
+    "checkout bundle",
+  );
+  return { sealed, tokenIndex: index, wrappedKey };
 };
 
 /** Seal an order and give back the token that opens it. The token is the only
@@ -62,21 +58,13 @@ export const sealCheckoutBundle = async (
 
 /** Seal a new record under a token that already names a row: the record that
  * a settled session keeps in place of its order. */
-export const rewriteCheckoutBundle = async (
-  token: string,
-  record: Record<string, string>,
-): Promise<void> => {
-  const { sealed, tokenIndex, wrappedKey } = await sealUnder(token, record);
-  await execute(
-    update(tables.checkout_bundles, { sealed, wrappedKey }).where({
-      tokenIndex,
-    }),
-  );
+export const rewriteCheckoutBundle: TokenSealWrite = async (token, record) => {
+  const { tokenIndex, ...changes } = await sealUnder(token, record);
+  await execute(update(tables.checkout_bundles, changes).where({ tokenIndex }));
 };
 
-/** Name the checkout that a sealed order belongs to, after the provider
- * makes it. A Square checkout can take payment for the link's whole lifetime,
- * so the prune keeps the order that long (see `prune.ts`). */
+/** After Square creates the link, start its retention clock. The seal
+ * predates the link and must not shorten the link's retry window. */
 export const linkCheckoutBundleToSession = async (
   token: string,
   sessionId: string,

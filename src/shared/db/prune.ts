@@ -142,10 +142,8 @@ const pruneStatements = (): PruneStatement[] => [
          )
        )`,
   ),
-  // Use the provider limits, not the current checkout window. A Square order
-  // also waits for the link's own lifetime and the webhook retries after it.
-  // Square can report payment and drop its handle before the callback arrives,
-  // so the handle row does not show that payment is over.
+  // Use the provider limits, not the current checkout window. Square can
+  // report payment and drop its handle before the callback arrives.
   boundedDelete(
     "checkout_bundles",
     sql`created_at < ${isoBefore(CHECKOUT_BUNDLE_RETENTION_MS)}

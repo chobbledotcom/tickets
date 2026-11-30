@@ -325,9 +325,10 @@ const CHECKOUT_BUNDLE_RETENTION_DAYS = 1 + WEBHOOK_RETRY_WINDOW_DAYS + 1;
 export const CHECKOUT_BUNDLE_RETENTION_MS =
   CHECKOUT_BUNDLE_RETENTION_DAYS * DAY_MS;
 
-/** The payments retention for the prune. Below the webhook retry window it
- * throws at startup. Below the sealed order retention it runs as that
- * retention, so a site that set three or four days still starts. */
+/** The payments retention that the prune uses. A value below the webhook
+ * retry window throws at startup. A payment row must outlive every sealed
+ * order, so a smaller value runs as the sealed order retention. Earlier
+ * releases accepted three or four days, and such a site still starts. */
 export const paymentsRetentionDays = (days: number): number => {
   if (days < WEBHOOK_RETRY_WINDOW_DAYS) {
     throw new Error(
