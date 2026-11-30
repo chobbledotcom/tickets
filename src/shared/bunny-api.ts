@@ -4,13 +4,18 @@
  *  reads none of them. */
 
 import type { GenericSchema } from "valibot";
-import { type ApiClientFetch, defineApiClient } from "#shared/api-client.ts";
+import {
+  type ApiClientFetch,
+  type ApiRequestInit,
+  defineApiClient,
+} from "#shared/api-client.ts";
 import { dryRunOrFetchText } from "#shared/builder-dry-run.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
+import type { Result } from "#shared/result.ts";
 
-export const BUNNY_API_BASE = "https://api.bunny.net";
+const BUNNY_API_BASE = "https://api.bunny.net";
 
 /** The error branch shared by every Bunny API result — a failed call with its
  *  message and optional Bunny ErrorKey. */
@@ -44,7 +49,7 @@ const extractBunnyErrorKey = (text: string): string | undefined => {
 };
 
 /** Parse a Bunny API error response into a BunnyApiError. */
-export const parseBunnyError = (
+const parseBunnyError = (
   response: FetchResult,
   label: string,
 ): BunnyApiError => ({
@@ -65,12 +70,26 @@ export const bunnyClient = defineApiClient<BunnyApiError>({
   }),
 });
 
-/** Map a client result to the bunny result shape (which reads the error
- * fields directly, not through a `value` wrapper). */
-const bunnyResult = <T>(
-  result: { ok: true; value: T } | { ok: false; error: BunnyApiError },
-): { ok: true; data: T } | BunnyApiError =>
-  result.ok ? { data: result.value, ok: true } : result.error;
+/** The init of one Bunny call. The POST/PUT calls send a JSON body. The
+ * plain GET/DELETE calls carry none. */
+export const bunnyInit = (method: string, body?: string): ApiRequestInit =>
+  body === undefined
+    ? { method }
+    : { body, headers: { "Content-Type": "application/json" }, method };
+
+/** Map a client result to the bunny result shape, which reads the error
+ * fields directly, not through an `error` wrapper. `success` builds the ok
+ * branch from the value. */
+const bunnyResult = <T, S>(
+  result: Result<T, BunnyApiError>,
+  success: (value: T) => S,
+): S | BunnyApiError => (result.ok ? success(result.value) : result.error);
+
+/** The ok branch of a read: the parsed body as `data`. */
+const withData = <T>(data: T): { ok: true; data: T } => ({ data, ok: true });
+
+/** The ok branch of a call that reads no body. */
+const done = (): { ok: true } => ({ ok: true });
 
 /**
  * GET a Bunny API endpoint with AccessKey auth and parse the JSON body, or
@@ -81,27 +100,18 @@ export const bunnyGetJson = async <T>(
   schema: GenericSchema<unknown, T>,
   label: string,
 ): Promise<{ ok: true; data: T } | BunnyApiError> =>
-  bunnyResult(await bunnyClient.request(path, {}, schema, label));
+  bunnyResult(await bunnyClient.request(path, {}, schema, label), withData);
 
-/** Return ok for a successful response or parse an error. */
-export const okOrError = (
-  response: FetchResult,
-  label: string,
-): BunnyApiResult =>
-  response.ok ? { ok: true } : parseBunnyError(response, label);
-
-/** One Bunny API request with AccessKey auth. A JSON body is sent for the
- * POST/PUT calls. The plain GET/DELETE calls carry none. */
-export const bunnyRequest = (
+/** One Bunny API call that reads no body: ok, or the Bunny API error. */
+export const bunnySend = async (
   path: string,
   method: string,
+  label: string,
   body?: string,
-): Promise<FetchResult> =>
-  bunnyClient.raw(
-    path,
-    body === undefined
-      ? { method }
-      : { body, headers: { "Content-Type": "application/json" }, method },
+): Promise<BunnyApiResult> =>
+  bunnyResult(
+    await bunnyClient.send(path, bunnyInit(method, body), label),
+    done,
   );
 
 /** Report a failed Bunny call and hand the failure straight back — what every

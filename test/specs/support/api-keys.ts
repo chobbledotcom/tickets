@@ -158,8 +158,8 @@ export const askedToSendOwnerForm: AsksForOwnerPage = asksForOwnerPage({
 export const ownerTakesBackKey: TakesOneThingDown = takesDownFromList(
   findsTheWayInFrom(opensListAtRow(KEYS_PAGE, KEY_LINK)),
   {
-    deleteLinkKey: "api_keys.delete_submit",
-    submitKey: "api_keys.delete_submit",
+    deleteLinkKey: "api_keys.delete.submit",
+    submitKey: "api_keys.delete.submit",
   },
 );
 
