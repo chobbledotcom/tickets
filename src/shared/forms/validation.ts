@@ -1,4 +1,3 @@
-import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   invalidFieldMessage,
@@ -6,13 +5,14 @@ import {
 } from "#shared/forms/constraints.ts";
 import {
   type ChoiceField,
-  effectiveMaxLength,
+  cappedBoxText,
   type Field,
 } from "#shared/forms/field.ts";
 import {
   DATETIME_PARTIAL_ERROR,
   readSubmittedFieldValue,
 } from "#shared/forms/submitted-value.ts";
+import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 
 export type ValidationResult<T = FieldValues> =
@@ -83,22 +83,7 @@ const validateFieldText = (field: Field, value: string): string | null => {
   if (value && field.type === "select" && hasInvalidChoice(field, value)) {
     return invalidFieldMessage(field);
   }
-  return tooLongErrorOrNull(field, value);
-};
-
-/** The box's refusal of a value past its cap. Null means the value fits. A
- *  JSON route that writes the same field answers with it too, so both doors
- *  use the same words. */
-export const tooLongErrorOrNull = (
-  field: Field,
-  value: string,
-): string | null => {
-  const maxlength = effectiveMaxLength(field);
-  if (maxlength === undefined || value.length <= maxlength) return null;
-  return t("fields.validation.max_length", {
-    label: field.label,
-    max: maxlength,
-  });
+  return tooLongErrorOrNull(cappedBoxText(field, value));
 };
 
 const validateSingleField = (

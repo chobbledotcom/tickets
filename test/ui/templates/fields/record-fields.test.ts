@@ -32,6 +32,7 @@ describe("fieldsForm", () => {
     expect(fieldsForm(FIELDS)().fields).toEqual([
       {
         label: "Holiday name",
+        maxlength: 250,
         name: "title",
         placeholder: "Bank holiday",
         required: true,
@@ -53,7 +54,7 @@ describe("fieldsForm", () => {
       Object.keys(box).sort(),
     );
     expect(boxKeys).toEqual([
-      ["label", "name", "placeholder", "required", "type"],
+      ["label", "maxlength", "name", "placeholder", "required", "type"],
       ["hint", "label", "name", "required", "type", "validate"],
     ]);
   });

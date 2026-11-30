@@ -7,7 +7,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
-import { defineApiClient } from "#shared/api-client.ts";
+import { defineApiClient, faultNamingError } from "#shared/api-client.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 
@@ -191,4 +191,48 @@ test("a custom fetch implementation performs the request", async () => {
   );
   expect(result).toEqual({ ok: true, value: {} });
   expect(seen).toEqual(["PATCH https://other.test/x"]);
+});
+
+test("a notFound answer turns a 404 into a success that carries it", async () => {
+  using _fetch = stubFetch(() => new Response("missing", { status: 404 }));
+  expect(
+    await client.request("/things", {}, schema, "List things", {
+      notFound: null,
+    }),
+  ).toEqual({ ok: true, value: null });
+  expect(
+    await client.send("/things/1", {}, "Check thing", { notFound: false }),
+  ).toEqual({ ok: true, value: false });
+});
+
+test("a notFound answer leaves every other refusal an error", async () => {
+  using _fetch = stubFetch(new Response("gone", { status: 410 }));
+  expect(
+    await client.send("/things/1", {}, "Check thing", { notFound: false }),
+  ).toEqual({ error: "Check thing failed (410): gone", ok: false });
+});
+
+/** A client that names which fault made a body unreadable. */
+const faultClient = defineApiClient({
+  baseUrl: "https://api.example.test",
+  headers: () => ({}),
+  unreadableError: faultNamingError,
+});
+
+test("read names torn JSON apart from a body that fails its schema", async () => {
+  using _fetch = stubFetch(
+    () => new Response("not json"),
+    () => new Response(JSON.stringify({ wrong: true })),
+  );
+  const torn = await faultClient.fetch("/things", {}, "List things");
+  const wrong = await faultClient.fetch("/things", {}, "List things");
+  if (!torn.ok || !wrong.ok) throw new Error("fetch must succeed");
+  expect(faultClient.read(torn.value, schema, "List things")).toEqual({
+    error: "List things returned invalid JSON",
+    ok: false,
+  });
+  expect(faultClient.read(wrong.value, schema, "List things")).toEqual({
+    error: "List things returned an invalid response",
+    ok: false,
+  });
 });
