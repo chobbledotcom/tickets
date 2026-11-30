@@ -8,20 +8,29 @@
  * the payment first.
  */
 
-import { t } from "#i18n";
-import { isSessionRejection } from "#payment/validated-session.ts";
 import {
   type CallbackOutcome,
+  type ReadById,
+  readSessionById,
   settlePaymentCallback,
 } from "#routes/api/payment-callback.ts";
 import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
-import { paymentSessionErrorLogger } from "#routes/api/payment-processing/classify.ts";
-import { answerRejectedSession } from "#routes/api/payment-processing/rejected-target.ts";
+import { failureDetail } from "#routes/api/payment-processing/refunds.ts";
+import {
+  answerRejectedSession,
+  type RejectedCharge,
+} from "#routes/api/payment-processing/rejected-target.ts";
+import {
+  paymentSessionErrorLogger,
+  sessionNotFoundPage,
+} from "#routes/api/payment-processing/session-errors.ts";
 import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
+import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
 import { paymentErrorResponse } from "#routes/payment-response.ts";
 import { jsonResponse, plainResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
+import { bindFirst, type KindAnswers } from "#shared/fp-bind.ts";
 import {
   ErrorCode,
   type ErrorCodeType,
@@ -37,6 +46,7 @@ import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import {
   type ExistingPaymentProvider,
   getPaymentProviderForExistingPayments,
+  type ValidatedPaymentSession,
   type WebhookEvent,
 } from "#shared/payments.ts";
 import {
@@ -70,35 +80,36 @@ const withSessionId =
       : Promise.resolve(paymentErrorResponse("Invalid payment callback"));
   };
 
+/** Log a payment session error with cancel context prefix */
+const logCancelError = paymentSessionErrorLogger("cancel");
+
+/** A rejected charge answers the cancel page the way it answers the success
+ * redirect: a buyer who cancelled can still land here on one. */
+const cancelRejected = (outcome: RejectedCharge): Promise<Response> =>
+  answerRejectedSession(outcome, logCancelError);
+
+/** What the cancel page shows for each read. Any session the provider found,
+ * paid or not, gets the cancel page: only a success callback books. */
+const CANCEL_ANSWERS: KindAnswers<ReadById, Promise<Response>, string> = {
+  found: ({ session }) => cancelPageResponse(session, logCancelError),
+  no_provider: (_outcome, sessionId) => {
+    logCancelError(`No provider configured (session=${sessionId})`);
+    return paymentErrorResponse("Payment provider not configured");
+  },
+  rejected: cancelRejected,
+  rejected_unsettled: cancelRejected,
+  unrecognised: (_outcome, sessionId) =>
+    sessionNotFoundPage(logCancelError, sessionId),
+};
+
 /**
  * Handle GET /payment/cancel (redirect after cancelled payment)
  *
  * No attendee cleanup needed - attendee is only created after successful payment.
  */
-/** Log a payment session error with cancel context prefix */
-const logCancelError = paymentSessionErrorLogger("cancel");
-
-const handlePaymentCancel = withSessionId(async (sid) => {
-  // A buyer who cancels may do so after the operator switched new sales off, so
-  // resolve the provider that captured the payment rather than the new-sales gate.
-  const provider = await getPaymentProviderForExistingPayments();
-  if (!provider) {
-    logCancelError(`No provider configured (session=${sid})`);
-    return paymentErrorResponse("Payment provider not configured");
-  }
-
-  const session = await provider.retrieveSession(sid);
-  // A buyer who cancelled can still land here on a charge the boundary could
-  // not read, so this answers the same way the success redirect does.
-  if (isSessionRejection(session)) {
-    return answerRejectedSession(session, logCancelError);
-  }
-  if (!session) {
-    logCancelError(`Session not found (session=${sid})`);
-    return paymentErrorResponse(t("payment.error.session_not_found"));
-  }
-
-  return cancelPageResponse(session, logCancelError);
+const handlePaymentCancel = withSessionId(async (sessionId) => {
+  const read = await readSessionById(sessionId);
+  return CANCEL_ANSWERS[read.kind](read as never, sessionId);
 });
 
 /**
@@ -114,21 +125,99 @@ const handlePaymentCancel = withSessionId(async (sid) => {
 const webhookAckResponse = (extra?: Record<string, unknown>): Response =>
   jsonResponse({ received: true, ...extra });
 
-/** The answers that carry nothing from the outcome but its kind. Exhaustive
- * over everything except the three that report an error, so a new outcome
- * stops this compiling until someone says what the provider is told. */
-const PLAIN_RESPONSES: Record<
-  Exclude<CallbackOutcome["kind"], "held" | "settled" | "unsettled">,
-  () => Response
-> = {
-  booked: () => webhookAckResponse({ processed: true }),
-  not_yet: () => webhookAckResponse({ status: "pending" }),
-  refused: () => plainResponse("Payment verification failed", 503),
-  unpaid: () => webhookAckResponse({ status: "pending" }),
-  unreadable: () => plainResponse("Payment verification failed", 503),
-  unrecognised: () => webhookAckResponse(),
-  unverifiable: () => webhookAckResponse(),
+/** The line an outcome worth recording writes to the owner's log. */
+type WebhookRecord = {
+  readonly detail: string;
+  readonly listingId?: number | undefined;
 };
+
+/** The answer the provider gets, and the line an outcome worth recording
+ * writes to the owner's log. Outcomes with no record are ordinary traffic. */
+type WebhookAnswer = {
+  readonly record?: WebhookRecord;
+  readonly response: Response;
+};
+
+/** A session the provider resolved that is not paid: worth a line in the
+ * log, where a plain "not yet" from the provider is not. */
+const pendingAnswer = ({
+  session,
+}: {
+  readonly session: ValidatedPaymentSession;
+}): WebhookAnswer => ({
+  record: {
+    detail: `Webhook session not yet paid (status=${session.paymentStatus})`,
+  },
+  response: webhookAckResponse({ status: "pending" }),
+});
+
+const retryAnswer = (): WebhookAnswer => ({
+  response: plainResponse("Payment verification failed", 503),
+});
+
+const rejectedRecord = ({
+  receipt,
+  rejection,
+}: RejectedCharge): WebhookRecord => ({
+  detail: `Webhook session rejected as ${rejection.reason} (refunded: ${receipt.refunded})`,
+});
+
+/** What the engine said about a booking it did not book. */
+type NotBooked = {
+  readonly listingId: number | undefined;
+  readonly result: PaymentFailureResult;
+};
+
+const engineRecord = ({ listingId, result }: NotBooked): WebhookRecord => ({
+  detail: failureDetail(result),
+  listingId,
+});
+
+/** The engine held the booking or left money owing, so the provider must
+ * tell us again. */
+const engineRetryAnswer = (
+  status: number,
+  outcome: NotBooked,
+): WebhookAnswer => ({
+  record: engineRecord(outcome),
+  response: plainResponse(outcome.result.error, status),
+});
+const engineRetry = bindFirst(engineRetryAnswer);
+
+/** Turn what a callback amounted to into the answer the provider gets.
+ *
+ * A 200 is terminal — the provider stops telling us — so it is only ever
+ * given where nothing is left owing. Anything still owed, or still unknown,
+ * answers 503 or 409 so the provider tells us again.
+ */
+const WEBHOOK_ANSWERS: KindAnswers<CallbackOutcome, WebhookAnswer, undefined> =
+  {
+    booked: () => ({ response: webhookAckResponse({ processed: true }) }),
+    failed: pendingAnswer,
+    held: engineRetry(409),
+    not_yet: () => ({ response: webhookAckResponse({ status: "pending" }) }),
+    refused: retryAnswer,
+    rejected: (outcome) => ({
+      record: rejectedRecord(outcome),
+      response: webhookAckResponse({ error: "rejected", processed: false }),
+    }),
+    rejected_unsettled: (outcome) => ({
+      record: rejectedRecord(outcome),
+      response: plainResponse("Refund failed", 503),
+    }),
+    settled: (outcome) => ({
+      record: engineRecord(outcome),
+      response: webhookAckResponse({
+        error: outcome.result.error,
+        processed: false,
+      }),
+    }),
+    unpaid: pendingAnswer,
+    unreadable: retryAnswer,
+    unrecognised: () => ({ response: webhookAckResponse() }),
+    unsettled: engineRetry(503),
+    unverifiable: () => ({ response: webhookAckResponse() }),
+  };
 
 /** The answer a subscription delivery gets. Only a read that Stripe did not
  * answer is retried: a second delivery cannot change any other outcome. */
@@ -153,45 +242,28 @@ const SUBSCRIPTION_NOTES: Record<
   retry: "Refusing a subscription delivery retryably",
 };
 
-/** Turn what a callback amounted to into the answer the provider gets.
- *
- * A 200 is terminal — the provider stops telling us — so it is only ever
- * given where nothing is left owing. Anything still owed, or still unknown,
- * answers 503 or 409 so the provider tells us again.
- */
-const callbackResponse = (outcome: CallbackOutcome): Response => {
-  switch (outcome.kind) {
-    case "held":
-      return plainResponse(outcome.error, 409);
-    case "unsettled":
-      return plainResponse(outcome.error, 503);
-    case "settled":
-      return webhookAckResponse({ error: outcome.error, processed: false });
-    default:
-      return PLAIN_RESPONSES[outcome.kind]();
-  }
-};
-
-/** The one line a callback worth recording writes, and the console note that
- * goes with it. Outcomes carrying no detail are ordinary traffic. */
-const logCallbackOutcome = (outcome: CallbackOutcome): void => {
-  if ("detail" in outcome) {
-    logError({
-      code: ErrorCode.PAYMENT_SESSION,
-      detail: outcome.detail,
-      ...("listingId" in outcome ? { listingId: outcome.listingId } : {}),
-    });
+/** Give a callback outcome its answer, writing its log line and the console
+ * note that goes with it. */
+const answerCallback = (outcome: CallbackOutcome): Response => {
+  const answer = WEBHOOK_ANSWERS[outcome.kind](outcome as never, undefined);
+  if (answer.record) {
+    logError({ code: ErrorCode.PAYMENT_SESSION, ...answer.record });
   }
   logDebug("Webhook", CALLBACK_NOTES[outcome.kind]);
+  return answer.response;
 };
 
 /** What each answer is called in the debug log. Fixed words: a forged or
  * unreadable callback must not learn why it was refused. */
+/* jscpd:ignore-start -- static data, not code */
 const CALLBACK_NOTES: Record<CallbackOutcome["kind"], string> = {
   booked: "Payment callback booked",
+  failed: "Waiting for a completed payment",
   held: "Payment callback is being processed elsewhere",
   not_yet: "Waiting for a completed payment",
   refused: "Refused a payment callback retryably",
+  rejected: "Payment callback settled without a booking",
+  rejected_unsettled: "Payment callback left money unaccounted for",
   settled: "Payment callback settled without a booking",
   unpaid: "Waiting for a completed payment",
   unreadable: "Refusing an unreadable signed booking retryably",
@@ -199,6 +271,7 @@ const CALLBACK_NOTES: Record<CallbackOutcome["kind"], string> = {
   unsettled: "Payment callback left money unaccounted for",
   unverifiable: "Ignoring webhook for unverifiable session",
 };
+/* jscpd:ignore-end */
 
 /** Detect which provider sent the webhook based on request headers. Reads the
  * signature header of each provider that signs its webhooks (per the shared
@@ -303,12 +376,9 @@ const handlePaymentWebhook = async (request: Request): Promise<Response> => {
   // Delegate session extraction to the provider — each provider knows how to
   // resolve a session from its own webhook listing structure — then settle it
   // through the engine the SumUp recovery task also runs.
-  const outcome = await settlePaymentCallback(
-    await provider.resolveWebhookSession(listing),
-    "Webhook",
+  return answerCallback(
+    await settlePaymentCallback(await provider.resolveWebhookSession(listing)),
   );
-  logCallbackOutcome(outcome);
-  return callbackResponse(outcome);
 };
 
 /** Payment routes definition */
