@@ -223,13 +223,6 @@
       "evidence": "imageRule and the API mapper read both fields through the Result value"
     }
   ],
-  "src/shared/records/email-templates.ts": [
-    {
-      "path": [{ "name": "EmailTemplateRow" }],
-      "kind": "schema-driven",
-      "evidence": "answerTemplateSave reads verdict.row.id, which the scan cannot follow through WriteVerdict"
-    }
-  ],
   "src/shared/rest/field-specs.ts": [
     {
       "path": [{ "name": "InputValue" }],
