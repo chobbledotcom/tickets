@@ -18,6 +18,7 @@ import { redirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
+import { settingsFormId } from "#shared/settings/endpoints.ts";
 import type { PaymentProviderType } from "#types";
 
 /**
@@ -91,10 +92,9 @@ export const defineProviderCredentialsRoute = <T>(
   save: (request: Request) => Promise<Response>;
   test: (request: Request) => Promise<Response>;
 } => {
-  // The same id the form carries on the page, so the flash lands on it.
-  const formId = `settings-${cfg.provider}`;
+  const formId = settingsFormId(cfg.provider);
   const save = settingsRoute(
-    withSettingsFields(formId, async (form, errorPage) => {
+    withSettingsFields(cfg.provider, async (form, errorPage) => {
       const activateFromMissing = !paymentProviderHasCredentials(cfg.provider);
       const secret = processSecretField(
         form,

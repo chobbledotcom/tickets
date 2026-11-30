@@ -157,13 +157,12 @@ export const definitionHandler = <Definition extends SettingsFormConfig>(
   saver: SettingsFormSaver<SettingsFormValues<Definition>>,
 ): RequestRoute =>
   settingsHandler<SettingsFormValues<Definition>>({
-    advanced: definition.page === "advanced",
+    endpoint: definition.name,
     extract: (form) => {
       if (saver.demoFields) applyDemoOverrides(form, saver.demoFields);
       // readValues follows the same kinds that SettingsFormValues names.
       return readValues(definition, form) as SettingsFormValues<Definition>;
     },
-    formId: definition.formId,
     log: (values) =>
       saver.log ? saver.log(values) : kindLog(definition, values),
     save: saver.save,

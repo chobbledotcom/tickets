@@ -15,6 +15,7 @@ import {
   recordArea,
 } from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
 import {
   CONTENT_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
@@ -131,52 +132,7 @@ export const AREAS_M_Z = {
       settings: "/admin/settings",
       settingsAdvanced: "/admin/settings-advanced",
     },
-    write: {
-      /* jscpd:ignore-start -- a list of strings, not code */
-      settingsAddressLookup: "/admin/settings/address-lookup",
-      settingsAppleWallet: "/admin/settings/apple-wallet",
-      settingsAttendeeColumnOrder: "/admin/settings/attendee-column-order",
-      settingsBookingFee: "/admin/settings/booking-fee",
-      settingsBusinessEmail: "/admin/settings/business-email",
-      settingsCalendarFeeds: "/admin/settings/calendar-feeds",
-      settingsCustomCss: "/admin/settings/custom-css",
-      settingsCustomDomain: "/admin/settings/custom-domain",
-      settingsCustomDomainValidate: "/admin/settings/custom-domain/validate",
-      settingsDashboardType: "/admin/settings/dashboard-type",
-      settingsEmail: "/admin/settings/email",
-      settingsEmailTemplatesAdmin: "/admin/settings/email-templates/admin",
-      settingsEmailTemplatesConfirmation:
-        "/admin/settings/email-templates/confirmation",
-      settingsEmailTest: "/admin/settings/email/test",
-      settingsEmbedHosts: "/admin/settings/embed-hosts",
-      settingsExternalOrder: "/admin/settings/external-order",
-      settingsGoogleWallet: "/admin/settings/google-wallet",
-      settingsHeaderImage: "/admin/settings/header-image",
-      settingsHeaderImageDelete: "/admin/settings/header-image/delete",
-      settingsHostSubdomain: "/admin/settings/host-subdomain",
-      settingsListingColumnOrder: "/admin/settings/listing-column-order",
-      settingsListingMode: "/admin/settings/listing-mode",
-      settingsLogisticsRunSheet: "/admin/settings/logistics-run-sheet",
-      settingsPaymentProvider: "/admin/settings/payment-provider",
-      settingsPaymentProviderRecovery:
-        "/admin/settings/payment-provider-recovery",
-      settingsResetDatabase: "/admin/settings/reset-database",
-      settingsShowPublicApi: "/admin/settings/show-public-api",
-      settingsSiteFooter: "/admin/settings/site-footer",
-      settingsSmsGateway: "/admin/settings/sms-gateway",
-      settingsSquare: "/admin/settings/square",
-      settingsSquareTest: "/admin/settings/square/test",
-      settingsSquareWebhook: "/admin/settings/square-webhook",
-      settingsStripe: "/admin/settings/stripe",
-      settingsStripeTest: "/admin/settings/stripe/test",
-      settingsSumup: "/admin/settings/sumup",
-      settingsSumupTest: "/admin/settings/sumup/test",
-      settingsSuperuser: "/admin/settings/superuser",
-      settingsTax: "/admin/settings/tax",
-      settingsTerms: "/admin/settings/terms",
-      settingsTheme: "/admin/settings/theme",
-      /* jscpd:ignore-end */
-    },
+    write: SETTINGS_ENDPOINT_DESTINATIONS,
   },
   settingsLogistics: recordArea({
     audience: OWNER_AUDIENCE,

@@ -7,9 +7,9 @@ import {
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { definition } from "#shared/settings/definition.ts";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
-  emailTemplateSettingsFields,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
@@ -32,7 +32,6 @@ const addressProviderLabel = (provider: AddressLookupSetting): string =>
 
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
-    action: "/admin/settings/tax",
     copy: {
       descriptionKey: "settings.tax_hint",
       submitLabelKey: "settings.save_tax",
@@ -63,14 +62,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
         stateField: "expectedTax",
       },
     ],
-    formId: "settings-tax",
     kind: "fields",
     name: "tax",
-    page: "main",
     routeLabel: "Tax",
   }),
   definition({
-    action: "/admin/settings/business-email",
     copy: {
       descriptionKey: "settings.business_email_hint",
       labelKey: "settings.business_email",
@@ -79,17 +75,14 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.business_email",
     },
     fieldName: "businessEmail",
-    formId: "settings-business-email",
     inputType: "email",
     key: CONFIG_KEYS.BUSINESS_EMAIL,
     kind: "text",
     name: "businessEmail",
-    page: "main",
     routeLabel: "Business email",
     stateField: "businessEmail",
   }),
   definition({
-    action: "/admin/settings/theme",
     copy: {
       descriptionKey: "settings.theme_hint",
       submitLabelKey: "settings.save_theme",
@@ -115,14 +108,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
         stateField: "underlineLinks",
       },
     ],
-    formId: "settings-theme",
     kind: "fields",
     name: "theme",
-    page: "main",
     routeLabel: "Site theme",
   }),
   definition({
-    action: "/admin/settings/dashboard-type",
     copy: {
       descriptionKey: "settings.dashboard_type_hint",
       submitLabelKey: "settings.save_dashboard_type",
@@ -140,14 +130,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
         stateField: "dashboardType",
       },
     ],
-    formId: "settings-dashboard-type",
     kind: "fields",
     name: "dashboardType",
-    page: "main",
     routeLabel: "Dashboard type",
   }),
   definition({
-    action: "/admin/settings/calendar-feeds",
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.calendar_feeds_hint",
@@ -179,14 +166,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
         stateField: "calendarFeedsGroupBy",
       },
     ],
-    formId: "settings-calendar-feeds",
     kind: "fields",
     name: "calendarFeeds",
-    page: "main",
     routeLabel: "Calendar feeds",
   }),
   definition({
-    action: "/admin/settings/terms",
     copy: {
       descriptionKey: "settings.terms_hint",
       labelHint: "formatting",
@@ -196,17 +180,14 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.terms",
     },
     fieldName: "termsAndConditions",
-    formId: "settings-terms",
     key: CONFIG_KEYS.TERMS_AND_CONDITIONS,
     kind: "textarea",
     markdownPreview: true,
     name: "terms",
-    page: "main",
     routeLabel: "Terms and conditions",
     stateField: "termsAndConditions",
   }),
   definition({
-    action: "/admin/settings/site-footer",
     copy: {
       descriptionKey: "settings.site_footer_hint",
       labelHint: "formatting",
@@ -215,17 +196,14 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.site_footer",
     },
     fieldName: "siteFooter",
-    formId: "settings-site-footer",
     key: CONFIG_KEYS.SITE_FOOTER,
     kind: "textarea",
     markdownPreview: true,
     name: "siteFooter",
-    page: "main",
     routeLabel: "Site footer",
     stateField: "siteFooter",
   }),
   definition({
-    action: "/admin/settings/embed-hosts",
     copy: {
       descriptionKey: "settings.embed_hosts_hint",
       footerKey: "settings.embed_hosts_wildcard_hint",
@@ -235,17 +213,14 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.embed_hosts",
     },
     fieldName: "embedHosts",
-    formId: "settings-embed-hosts",
     inputType: "text",
     key: CONFIG_KEYS.EMBED_HOSTS,
     kind: "text",
     name: "embedHosts",
-    page: "main",
     routeLabel: "Embed host restrictions",
     stateField: "embedHosts",
   }),
   definition({
-    action: "/admin/settings/booking-fee",
     copy: {
       descriptionKey: "settings.booking_fee_hint",
       labelKey: "settings.booking_fee_label",
@@ -253,21 +228,18 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.booking_fee",
     },
     fieldName: "bookingFee",
-    formId: "settings-booking-fee",
     inputType: "number",
     key: CONFIG_KEYS.BOOKING_FEE,
     kind: "text",
     max: 10,
     min: 0,
     name: "bookingFee",
-    page: "main",
     required: true,
     routeLabel: "Booking fee",
     stateField: "bookingFee",
     step: "0.1",
   }),
   definition({
-    action: "/admin/settings/listing-column-order",
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.column_order.listing_desc",
@@ -278,18 +250,15 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.column_order.listing_title",
     },
     fieldName: "columnOrder",
-    formId: "settings-listing-column-order",
     inputType: "text",
     key: CONFIG_KEYS.LISTING_COLUMN_ORDER,
     kind: "text",
     name: "listingColumnOrder",
-    page: "advanced",
     routeLabel: "Listing column order",
     stateField: "listingColumnOrder",
     valueFallback: "placeholder",
   }),
   definition({
-    action: "/admin/settings/attendee-column-order",
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.column_order.attendee_desc",
@@ -300,18 +269,15 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.column_order.attendee_title",
     },
     fieldName: "columnOrder",
-    formId: "settings-attendee-column-order",
     inputType: "text",
     key: CONFIG_KEYS.ATTENDEE_COLUMN_ORDER,
     kind: "text",
     name: "attendeeColumnOrder",
-    page: "advanced",
     routeLabel: "Attendee column order",
     stateField: "attendeeColumnOrder",
     valueFallback: "placeholder",
   }),
   definition({
-    action: "/admin/settings/custom-css",
     copy: {
       descriptionKey: "settings.advanced.custom_css_hint",
       labelKey: "settings.advanced.custom_css_label",
@@ -320,32 +286,26 @@ export const SETTINGS_FORM_DEFINITIONS = [
       titleKey: "settings.advanced.custom_css",
     },
     fieldName: "customCss",
-    formId: "settings-custom-css",
     key: CONFIG_KEYS.CUSTOM_CSS,
     kind: "textarea",
     name: "customCss",
-    page: "advanced",
     routeLabel: "Custom CSS",
     stateField: "customCss",
   }),
   definition({
-    action: "/admin/settings/show-public-api",
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.advanced.public_api_hint",
       titleKey: "settings.advanced.public_api",
     },
     fieldName: "showPublicApi",
-    formId: "settings-show-public-api",
     key: CONFIG_KEYS.SHOW_PUBLIC_API,
     kind: "boolean",
     name: "showPublicApi",
-    page: "advanced",
     routeLabel: "Public API",
     stateField: "showPublicApi",
   }),
   definition({
-    action: "/admin/settings/address-lookup",
     copy: {
       descriptionHtml: "block",
       descriptionKey: "address_lookup.settings.description",
@@ -374,14 +334,11 @@ export const SETTINGS_FORM_DEFINITIONS = [
         placeholderKey: "address_lookup.settings.api_key_placeholder",
       },
     ],
-    formId: "settings-address-lookup",
     kind: "fields",
     name: "addressLookup",
-    page: "advanced",
     routeLabel: "Address lookup settings",
   }),
   definition({
-    action: "/admin/settings/listing-mode",
     copy: {
       descriptionKey: "settings.advanced.listing_mode_hint",
       submitLabelKey: "settings.advanced.save_listing_mode",
@@ -399,24 +356,19 @@ export const SETTINGS_FORM_DEFINITIONS = [
         stateField: "listingMode",
       },
     ],
-    formId: "settings-listing-mode",
     kind: "fields",
     name: "listingMode",
-    page: "advanced",
     routeLabel: "Listing mode",
   }),
   definition({
-    action: "/admin/settings/external-order",
     copy: {
       descriptionKey: "settings.advanced.external_order_hint",
       titleKey: "settings.advanced.external_order",
     },
     fieldName: "externalOrderEnabled",
-    formId: "settings-external-order",
     key: CONFIG_KEYS.EXTERNAL_ORDER_ENABLED,
     kind: "boolean",
     name: "externalOrder",
-    page: "advanced",
     routeLabel: "External order buttons",
     stateField: "externalOrderEnabled",
   }),
@@ -438,15 +390,22 @@ export const SETTINGS_FORMS = Object.fromEntries(
   SETTINGS_FORM_DEFINITIONS.map((definition) => [definition.name, definition]),
 ) as SettingsFormsByName;
 
-/** The field contract also covers forms with custom page layouts. */
-export const settingsFormFields = (formId: string): readonly Field[] => {
-  if (formId.startsWith("settings-email-tpl-"))
-    return emailTemplateSettingsFields();
-  const custom = CUSTOM_SETTINGS_FIELDS[formId];
+/** Is this endpoint one of the forms that the table above declares? */
+const isSettingsFormName = (
+  name: SettingsEndpointName,
+): name is SettingsFormName => Object.hasOwn(SETTINGS_FORMS, name);
+
+/** The fields that an endpoint's POST checks and its form renders. The
+ *  contract also covers forms with custom page layouts. An endpoint that
+ *  carries no form fields, such as a test button, has none. */
+export const settingsFormFields = (
+  name: SettingsEndpointName,
+): readonly Field[] => {
+  const custom = CUSTOM_SETTINGS_FIELDS[name];
   if (custom) return custom();
-  const definition: SettingsFormConfig | undefined =
-    SETTINGS_FORM_DEFINITIONS.find((form) => form.formId === formId);
-  return definition ? settingsDefinitionFields(definition) : [];
+  return isSettingsFormName(name)
+    ? settingsDefinitionFields(SETTINGS_FORMS[name])
+    : [];
 };
 
 export const settingsDefinitionFields = (
@@ -487,7 +446,7 @@ export const settingsDefinitionFields = (
 };
 
 export const settingsFormFieldAttributes = (
-  formId: string,
+  endpoint: SettingsEndpointName,
   name: string,
 ): ReturnType<typeof settingsFieldAttributes> =>
-  settingsFieldAttributes(settingsFormFields(formId), name);
+  settingsFieldAttributes(settingsFormFields(endpoint), name);

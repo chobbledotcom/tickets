@@ -26,6 +26,12 @@ import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import {
+  SETTINGS_ENDPOINTS,
+  type SettingsEndpointName,
+  type SettingsPage,
+  settingsFormId,
+} from "#shared/settings/endpoints.ts";
 import { settingsFormFields } from "#shared/settings/forms.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
@@ -44,11 +50,12 @@ type SaveFn<T> =
   | ((value: T) => Promise<void> | void)
   | ((value: T) => Promise<string | null>);
 
-/** Redirect target: advanced page, custom path, or default settings page.
- * `auth` overrides the form policy (default owner-only), so non-settings
- * pages such as the shared public-site editor can widen who can save. */
+/** Redirect target: the page and form of a settings endpoint, a custom path
+ * for a page outside settings, or else the main settings page. `auth`
+ * overrides the form policy (default owner-only), so non-settings pages such
+ * as the shared public-site editor can widen who can save. */
 type RedirectOpts = {
-  advanced?: boolean;
+  endpoint?: SettingsEndpointName | undefined;
   redirectTo?: string;
   auth?: AuthPolicy<"form">;
 };
@@ -56,12 +63,24 @@ type RedirectOpts = {
 // ── Route wrappers ──────────────────────────────────────────────────
 
 const SETTINGS_PATH = adminPattern("settings");
-const ADVANCED_PATH = adminPattern("settingsAdvanced");
+
+const PAGE_PATHS: Record<SettingsPage, string> = {
+  advanced: adminPattern("settingsAdvanced"),
+  main: SETTINGS_PATH,
+};
+
+const endpointPagePath = (endpoint: SettingsEndpointName): string =>
+  PAGE_PATHS[SETTINGS_ENDPOINTS[endpoint].page];
 
 const pathFor = (opts: RedirectOpts): string => {
   if (typeof opts.redirectTo === "string") return opts.redirectTo;
-  return opts.advanced ? ADVANCED_PATH : SETTINGS_PATH;
+  return opts.endpoint ? endpointPagePath(opts.endpoint) : SETTINGS_PATH;
 };
+
+/** The flash form id of a handler's endpoint, when it has one. */
+const formIdOf = (
+  endpoint: SettingsEndpointName | undefined,
+): string | undefined => (endpoint ? settingsFormId(endpoint) : undefined);
 
 /** Build a route wrapper that provides auth + errorPage for the given path.
  * It defaults to owner-only. Pass a wider policy for pages other roles can
@@ -83,17 +102,19 @@ const settingsRoute = wrapRoute(SETTINGS_PATH);
 
 export const withSettingsFields =
   (
-    formId: string | undefined,
+    endpoint: SettingsEndpointName | undefined,
     handler: SettingsFormHandler,
   ): SettingsFormHandler =>
   (form, errorPage, session) => {
-    const fields = settingsFormFields(formId ?? "");
+    const fields = endpoint ? settingsFormFields(endpoint) : [];
     const error = formFieldError(form, fields);
-    return error ? errorPage(error, formId) : handler(form, errorPage, session);
+    return error
+      ? errorPage(error, formIdOf(endpoint))
+      : handler(form, errorPage, session);
   };
 
 /** Owner auth form route — errors redirect to /admin/settings-advanced */
-const advancedSettingsRoute = wrapRoute(ADVANCED_PATH);
+const advancedSettingsRoute = wrapRoute(PAGE_PATHS.advanced);
 
 /** Owner auth POST that runs a "test connection" function and returns its
  * result as JSON. Shared by the Stripe/Square/SumUp settings test buttons. */
@@ -139,8 +160,6 @@ type SettingsHandlerConfig<T> = RedirectOpts &
   SettingsMessage<T> & {
     /** Extract the value from form data */
     extract: (form: FormParams) => T;
-    /** Form ID for flash message targeting (omit for non-settings pages) */
-    formId?: string | undefined;
     /** Validate the value. Return error string or null if valid. */
     validate?: ValidateFn<T> | undefined;
     save: SaveFn<T>;
@@ -148,11 +167,9 @@ type SettingsHandlerConfig<T> = RedirectOpts &
   };
 
 const validatedSettings =
-  <C extends { formId?: string | undefined }>(
-    build: (cfg: C) => SettingsFormHandler,
-  ) =>
+  <C extends RedirectOpts>(build: (cfg: C) => SettingsFormHandler) =>
   (cfg: C): SettingsFormHandler =>
-    withSettingsFields(cfg.formId, build(cfg));
+    withSettingsFields(cfg.endpoint, build(cfg));
 
 /** Run the work as the named settings task. The task refuses a form that read
  *  an older settings version than the stored one. */
@@ -185,21 +202,22 @@ const settingsValueHandler =
   <T = string>(cfg: SettingsHandlerConfig<T>): SettingsFormHandler =>
   async (form, errorPage) => {
     const value = cfg.extract(form);
+    const flashFormId = formIdOf(cfg.endpoint);
     return afterValidation(
       cfg.validate,
       value,
       errorPage,
-      cfg.formId,
+      flashFormId,
       async () => {
         const refusal = await runSave(cfg, value, form);
-        if (typeof refusal === "string") return errorPage(refusal, cfg.formId);
+        if (typeof refusal === "string") return errorPage(refusal, flashFormId);
         const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
         await logActivity(msg);
         return redirect(
           pathFor(cfg),
           msg,
           true,
-          cfg.formId ? { formId: cfg.formId } : undefined,
+          flashFormId ? { formId: flashFormId } : undefined,
         );
       },
     );
@@ -216,10 +234,9 @@ const settingsHandler: <T = string>(
 
 // ── Specialization: toggleHandler ───────────────────────────────────
 
-/** The base every field-save config shares: where to redirect, the flash
- * form id, the form field name, its label, and how to persist the value. */
+/** The base that every field-save config shares: the endpoint, the form
+ * field name, its label, and how to persist the value. */
 type SavableFieldConfig<T> = RedirectOpts & {
-  formId?: string | undefined;
   field: string;
   label: string;
   save: (value: T) => Promise<void> | void;
@@ -303,14 +320,15 @@ const saveSecret = async (
 };
 
 type SecretFieldConfig = FieldConfig & {
-  formId: string;
+  endpoint: SettingsEndpointName;
 };
 
 const secretFieldHandler = validatedSettings<SecretFieldConfig>(
   (cfg) => async (form, errorPage) => {
     const field = processSecretField(form, cfg.field);
     const to = pathFor(cfg);
-    const formOpts = { formId: cfg.formId };
+    const formId = settingsFormId(cfg.endpoint);
+    const formOpts = { formId };
 
     if (field.action === "unchanged") {
       return redirect(
@@ -322,14 +340,14 @@ const secretFieldHandler = validatedSettings<SecretFieldConfig>(
     }
 
     if (field.action === "cleared") {
-      return errorPage(`${cfg.label} is required`, cfg.formId);
+      return errorPage(`${cfg.label} is required`, formId);
     }
 
     return afterValidation(
       cfg.validate,
       field.value,
       errorPage,
-      cfg.formId,
+      formId,
       async () => {
         await cfg.save(field.value);
         await logActivity(`${cfg.label} configured`);

@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
+  SETTINGS_ENDPOINTS,
+  settingsFormTarget,
+} from "#shared/settings/endpoints.ts";
+import {
   SETTINGS_FORM_DEFINITIONS,
   SETTINGS_FORMS,
   settingsFormFieldAttributes,
@@ -217,32 +221,36 @@ const EXPECTED_FORM_ROWS = [
   ),
 ];
 
+/** Where a definition posts, and the page and form id its endpoint gives. */
+const endpointRow = (definition: SettingsFormDefinition) => {
+  const { action, id } = settingsFormTarget(definition.name);
+  return { action, formId: id, page: SETTINGS_ENDPOINTS[definition.name].page };
+};
+
 /** The definition reduced to the same identity shape the tables above use. */
 const definitionRow = (definition: SettingsFormDefinition) =>
   definition.kind === "fields"
     ? {
-        action: definition.action,
+        ...endpointRow(definition),
         fieldNames: definition.fields.map((field) => field.fieldName),
-        formId: definition.formId,
         kind: definition.kind,
         name: definition.name,
-        page: definition.page,
         routeLabel: definition.routeLabel,
       }
     : {
-        action: definition.action,
+        ...endpointRow(definition),
         fieldName: definition.fieldName,
-        formId: definition.formId,
         key: definition.key,
         kind: definition.kind,
         name: definition.name,
-        page: definition.page,
         routeLabel: definition.routeLabel,
         stateField: definition.stateField,
       };
 
 const values = (field: "name" | "action" | "formId"): string[] =>
-  SETTINGS_FORM_DEFINITIONS.map((definition) => String(definition[field]));
+  SETTINGS_FORM_DEFINITIONS.map((definition) =>
+    String(definitionRow(definition)[field]),
+  );
 
 /** The catalog keys named by one field spec's own copy properties. */
 const specOwnCopyKeys = (spec: object): string[] =>
@@ -345,10 +353,10 @@ describe("settings form schema", () => {
 
   test("answers a field's browser limits from its declaration", () => {
     expect(
-      settingsFormFieldAttributes("settings-business-email", "businessEmail"),
+      settingsFormFieldAttributes("businessEmail", "businessEmail"),
     ).toEqual({ maxlength: 250, name: "businessEmail" });
     expect(() =>
-      settingsFormFieldAttributes("settings-business-email", "not_a_field"),
+      settingsFormFieldAttributes("businessEmail", "not_a_field"),
     ).toThrow("Settings field does not exist: not_a_field");
   });
 

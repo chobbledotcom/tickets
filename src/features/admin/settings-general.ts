@@ -32,8 +32,8 @@ import { isPaymentProvider, type PaymentProviderType } from "#types";
  * Handle POST /admin/settings/payment-provider - owner only
  */
 export const handlePaymentProviderPost = settingsHandler({
+  endpoint: "paymentProvider",
   extract: (form) => form.getString("paymentProvider"),
-  formId: "settings-payment-provider",
   log: (v) =>
     v === "none"
       ? t("success.payment_provider_disabled")
