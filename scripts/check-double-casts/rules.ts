@@ -18,13 +18,14 @@ import { byLine } from "#scripts/check-report.ts";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { lineColumnAt } from "#scripts/line-column.ts";
 import { parseProgram } from "#scripts/parse-program.ts";
+import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
 import { walkNodes } from "#scripts/walk-nodes.ts";
 
 /** The count of double casts each accepted file carried when recorded. */
 export type DoubleCasts = Record<string, number>;
 
 /** The baseline file, named where a finding tells a reader what to edit. */
-export const BASELINE = "scripts/check-double-casts/baseline.json";
+const BASELINE = REGISTRIES["double-casts"].file;
 
 /** Whether one `as` expression casts through `unknown` onto another cast:
  * `x as unknown as Shape` is an outer cast whose inner cast names unknown. */

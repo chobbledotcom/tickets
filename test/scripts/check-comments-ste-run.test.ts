@@ -3,48 +3,28 @@ import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it as test } from "@std/testing/bdd";
 import {
-  countsByRule,
-  freshBaseline,
+  commentSteRatchet,
   readCommentFiles,
-  runCommentSteCheck,
 } from "#scripts/check-comments/ste-run.ts";
-import type { PerFileFinding, Registry } from "#scripts/check-runner.ts";
+import type { Registry } from "#scripts/check-runner.ts";
 import { checkScriptRun } from "#test-utils/check-script.ts";
 
-/** One finding a rule holds, at the line the rule reports. */
-const finding = (rule: string, line = 1): PerFileFinding => ({
-  fix: `fix the ${rule}`,
-  line,
-  problem: rule,
-  rule,
-});
-
 describe("comment language baseline", () => {
-  test("counts findings by rule", () => {
-    expect(
-      countsByRule([
-        finding("contraction"),
-        finding("contraction"),
-        finding("long-sentence"),
-      ]),
-    ).toEqual({ contraction: 2, "long-sentence": 1 });
-  });
+  const run = checkScriptRun();
 
-  test("freshBaseline keeps only files with findings, in scan order", async () => {
-    const baseline = await freshBaseline([
-      {
-        file: "src/b.ts",
-        findings: [finding("contraction", 1), finding("contraction", 2)],
-      },
-      { file: "src/c.ts", findings: [finding("semicolon")] },
-      { file: "src/a.ts", findings: [finding("wordy")] },
-    ]);
+  test("records only files with findings, one count per rule, in scan order", async () => {
+    await run.write("src/b.ts", "// don't ship. It can't wait.\n");
+    await run.write("src/c.ts", "// Ship it; now.\n");
+    await run.write("src/d.ts", "// Ship it.\n");
 
-    expect(Object.keys(baseline)).toEqual(["src/b.ts", "src/c.ts", "src/a.ts"]);
-    expect(baseline["src/b.ts"]).toEqual({ contraction: 2 });
+    const baseline = await (await commentSteRatchet(run.path)).fresh();
+
+    expect(baseline).toEqual({
+      [join(run.path, "src/b.ts")]: { contraction: 2 },
+      [join(run.path, "src/c.ts")]: { semicolon: 1 },
+    });
   });
 });
-
 describe("comment language scan", () => {
   const run = checkScriptRun();
 
@@ -81,17 +61,17 @@ describe("comment language check shell", () => {
     await Deno.writeTextFile(baselinePath(), JSON.stringify(baseline));
 
   const scan = async (): Promise<Registry> =>
-    await freshBaseline(await readCommentFiles(run.path));
+    await (await commentSteRatchet(run.path)).fresh();
+
+  /** Run the check over the temp tree against `baseline`. */
+  const runCommentSteCheck = async (baseline: Registry): Promise<number> =>
+    await (await commentSteRatchet(run.path)).run(baseline, run.output);
 
   test("a risen finding names its file, line, and rule", async () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     await writeBaselineFile({});
 
-    const code = runCommentSteCheck(
-      await readCommentFiles(run.path),
-      {},
-      run.output,
-    );
+    const code = await runCommentSteCheck({});
 
     expect(code).toBe(1);
     expect(
@@ -108,11 +88,7 @@ describe("comment language check shell", () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     await writeBaselineFile(await scan());
 
-    const code = runCommentSteCheck(
-      await readCommentFiles(run.path),
-      await scan(),
-      run.output,
-    );
+    const code = await runCommentSteCheck(await scan());
 
     expect(code).toBe(0);
     assertStringIncludes(
@@ -127,11 +103,7 @@ describe("comment language check shell", () => {
     recorded[join(run.path, "src/a.ts")] = { contraction: 2, wordy: 1 };
     await writeBaselineFile(recorded);
 
-    const code = runCommentSteCheck(
-      await readCommentFiles(run.path),
-      recorded,
-      run.output,
-    );
+    const code = await runCommentSteCheck(recorded);
 
     expect(code).toBe(1);
     expect(
@@ -144,11 +116,9 @@ describe("comment language check shell", () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     const file = join(run.path, "src/a.ts");
 
-    const code = runCommentSteCheck(
-      await readCommentFiles(run.path),
-      { [file]: { contraction: 1, wordy: 1 } },
-      run.output,
-    );
+    const code = await runCommentSteCheck({
+      [file]: { contraction: 1, wordy: 1 },
+    });
 
     expect(code).toBe(1);
     expect(
@@ -161,11 +131,7 @@ describe("comment language check shell", () => {
     const gone = join(run.path, "src/gone.ts");
     await writeBaselineFile({ [gone]: { contraction: 1 } });
 
-    const code = runCommentSteCheck(
-      await readCommentFiles(run.path),
-      { [gone]: { contraction: 1 } },
-      run.output,
-    );
+    const code = await runCommentSteCheck({ [gone]: { contraction: 1 } });
 
     expect(code).toBe(1);
     expect(
@@ -180,11 +146,7 @@ describe("comment language check shell", () => {
     );
     await writeBaselineFile({});
 
-    const code = runCommentSteCheck(
-      await readCommentFiles(run.path),
-      {},
-      run.output,
-    );
+    const code = await runCommentSteCheck({});
 
     expect(code).toBe(0);
     expect(run.errors).toHaveLength(0);

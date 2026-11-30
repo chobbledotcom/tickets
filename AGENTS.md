@@ -728,8 +728,9 @@ automatic.
 - `deno task lint:ci` — the strict read-only lint that precommit runs
 - `deno task build:edge` — build for Bunny Edge deployment
 - `deno task check:file-lengths` — the 500-line limit over every source tree,
-  against the accepted list that only shrinks. Pass `--update` after a split.
-  The update refuses a rise. The 400-line aim is policy, not a gate: a file
+  against the accepted list that only shrinks, and hold the list to the merge
+  base on `origin/main`. Pass `--update` after a split. The update refuses a
+  rise. The 400-line aim is policy, not a gate: a file
   slightly over it owes a splitting issue
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
@@ -745,7 +746,8 @@ automatic.
   merge base on `origin/main`. Pass `--update` after a fall. The update refuses
   a rise
 - `deno task check:ste` — mechanical STE rules over the Markdown, against
-  baselines that only fall. Pass `--update` after a fix
+  baselines that only fall, and hold the baseline to the merge base on
+  `origin/main`. Pass `--update` after a fix
 - `deno task check:merged-tree <pr-number | branch> [base]` — trial-merge the
   head into the base in a throwaway worktree. It runs typecheck and the test
   suite on the merged tree, then removes the worktree. The boss runs it

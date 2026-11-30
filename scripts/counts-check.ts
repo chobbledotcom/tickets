@@ -1,71 +1,67 @@
-#!/usr/bin/env -S deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-write=scripts/check-file-lengths/over-limit.json
+#!/usr/bin/env -S deno run --allow-read=. --allow-write=scripts --allow-env --allow-sys --allow-ffi --allow-run=git
 
 /**
- * One entry behind every flat-counts ratchet check. The deno task names the
- * check and carries its read and write permissions; this script wires the
- * check's registry, its roots, and its run. The first argument names the
- * check, and the rest go to the record step: `--update` after a fix records
- * the fallen counts, and the update refuses a rise. Run as part of
+ * One entry behind every registry check. The `check:` deno task names the
+ * check and carries its read and write permissions. The first argument names
+ * the check, and the rest go to the record step: `--update` after a fix
+ * records the fallen counts, and the update refuses a rise. Every check also
+ * holds its registry to the merge base on `origin/main`. Run as part of
  * `deno task precommit`, or on its own through the `check:` task per check.
  */
 
-import { SOURCE_DIRS } from "#scripts/source-dirs.ts";
+import { consoleOutput } from "./check-report.ts";
+import { runCommand } from "./precommit/git.ts";
+import { projectRoot } from "./project-root.ts";
 import {
-  filesOverLimit,
-  runFileLengthCheck,
-} from "./check-file-lengths/run.ts";
-import {
-  type Counts,
-  type CountsCheck,
-  countsCheckExit,
-} from "./check-runner.ts";
+  REGISTRIES,
+  type RegistryName,
+} from "./registry-ratchet/registries.ts";
+import { type AnyRatchet, ratchetExit } from "./registry-ratchet/run.ts";
+import { SOURCE_DIRS } from "./source-dirs.ts";
 
-/** The checks this entry serves, named the way the deno tasks pass them. */
-type CheckName = "file-lengths";
-
-/** One check's wiring: the registry beside this script, the roots the check
- * reads, and the fresh-count and run legs. */
-type CountsCheckWiring = {
-  fresh: (roots: readonly string[]) => Promise<Counts>;
-  relative: string;
-  roots: readonly string[];
-  run: CountsCheck;
-};
-
-/** One wiring per check name. */
-const WIRING: Record<CheckName, CountsCheckWiring> = {
-  "file-lengths": {
-    fresh: filesOverLimit,
-    relative: "./check-file-lengths/over-limit.json",
-    roots: SOURCE_DIRS,
-    run: runFileLengthCheck,
-  },
+/** One loader per check. Each loads its own modules, so a task needs only
+ * the permissions of the check it names. */
+const RATCHETS: Record<RegistryName, () => Promise<AnyRatchet>> = {
+  "comment-ste": async () =>
+    (await import("./check-comments/ste-run.ts")).commentSteRatchet("src"),
+  "double-casts": async () =>
+    (await import("./check-double-casts/run.ts")).doubleCastsRatchet(
+      SOURCE_DIRS,
+    ),
+  "file-lengths": async () =>
+    (await import("./check-file-lengths/run.ts")).fileLengthRatchet(
+      SOURCE_DIRS,
+    ),
+  ste: async () => (await import("./check-ste/run.ts")).steRatchetAt("."),
+  "test-internals": async () =>
+    (await import("./check-test-internals/run.ts")).testInternalsRatchet(
+      ["test"],
+      (await import("./check-test-internals/seam.ts")).REPOSITORY_SOURCE,
+    ),
 };
 
 const [name, ...args] = Deno.args;
 
 /** Whether `name` names a check this entry serves. */
-const isCheckName = (candidate: string | undefined): candidate is CheckName =>
-  candidate !== undefined && candidate in WIRING;
+const isRegistryName = (
+  candidate: string | undefined,
+): candidate is RegistryName =>
+  candidate !== undefined && candidate in REGISTRIES;
 
-if (!isCheckName(name)) {
+if (!isRegistryName(name)) {
   console.error(
-    `Unknown counts check: ${name ?? "(none)"}. Name one of: ${Object.keys(
-      WIRING,
+    `Unknown registry check: ${name ?? "(none)"}. Name one of: ${Object.keys(
+      REGISTRIES,
     ).join(", ")}.`,
   );
   Deno.exit(2);
 }
 
-const wiring = WIRING[name];
-
 Deno.exit(
-  await countsCheckExit(
-    import.meta.url,
-    wiring.relative,
+  await ratchetExit(name, await RATCHETS[name](), {
     args,
-    wiring.roots,
-    wiring.fresh,
-    wiring.run,
-  ),
+    output: consoleOutput,
+    root: projectRoot,
+    run: runCommand,
+  }),
 );
