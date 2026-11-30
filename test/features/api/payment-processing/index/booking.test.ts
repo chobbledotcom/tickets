@@ -219,9 +219,9 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       expect(await queryOne(sql`SELECT id FROM strings LIMIT 1`)).toBeNull();
       await configureTestEmail();
       await withRequestContext(async () => {
-        expect(
-          await settlePaymentCallback(data.session, "Webhook"),
-        ).toMatchObject({ kind: "booked" });
+        expect(await settlePaymentCallback(data.session)).toMatchObject({
+          kind: "booked",
+        });
       });
       expect(await openCheckoutBundle(bundle)).toEqual({
         record: {
