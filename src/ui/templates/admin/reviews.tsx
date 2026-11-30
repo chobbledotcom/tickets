@@ -8,10 +8,10 @@ import { reviewRecord } from "#shared/records/reviews.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   type AdminResourcePages,
   catalogParagraph,
-  confirmDeleteSpec,
   defineRecordPages,
   deleteLinkColumn,
   writableNameColumn,
@@ -83,7 +83,6 @@ export const reviewListIntro = ({
 
 export const getReviewPages = (listIntro?: Child): AdminResourcePages<Review> =>
   defineRecordPages(reviewRecord, {
-    delete: confirmDeleteSpec<Review>({ name: (review) => review.name }),
     list: {
       add: "reviews.add.submit",
       columns: reviewColumns(),
@@ -94,6 +93,10 @@ export const getReviewPages = (listIntro?: Child): AdminResourcePages<Review> =>
     renderFields,
     resource: "reviews",
   });
+
+export const reviewDeletePage = recordDeletePage<Review>("reviewDelete", {
+  name: recordName,
+});
 
 /** One review's edit page. */
 export const adminReviewEditPage = (

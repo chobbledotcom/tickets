@@ -8,6 +8,7 @@ import type {
   InputField,
   TextareaField,
 } from "#shared/forms/field.ts";
+import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
 import { validateDate } from "#templates/fields/validators.ts";
@@ -78,6 +79,12 @@ const switchBox = (field: FormField): ChoiceField<"checkbox-group", "1"> => ({
   type: "checkbox-group",
 });
 
+/** The box's maxlength: the cap that the record's write checks. */
+const boxCap = (field: FormField): Pick<InputField, "maxlength"> => {
+  const max = fieldCapOrNull(field);
+  return max === null ? {} : { maxlength: max };
+};
+
 /** One text box: with the required fact and type its field kind shows. */
 type TextBox<Key extends string> = InputField<Key> & {
   readonly type: (typeof BOX_TYPES)[TextKind];
@@ -94,6 +101,7 @@ const textFacts = (field: FormField & { kind: TextKind }) => ({
     ? {}
     : { defaultValue: String(field.default) }),
   label: t(field.label),
+  ...boxCap(field),
   name: field.key,
   ...(field.placeholder === undefined
     ? {}

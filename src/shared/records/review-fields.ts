@@ -1,7 +1,7 @@
-// effects: pure
-/** The review fields: the stored row, the write input, and the form derive
- *  from this one list. */
+/** The review fields: the stored row, the write input, the form, and the
+ *  length caps derive from this one list. */
 
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
@@ -21,6 +21,7 @@ export const REVIEW_FIELDS = [
     kind: "sealedText",
     label: "reviews.field.text",
     markdown: true,
+    max: MAX_TEXTAREA_LENGTH,
   },
   {
     hint: "reviews.field.url_hint",

@@ -1,5 +1,5 @@
 /**
- * EasyPostcodes provider: UK postcode normalisation, response parsing, and
+ * EasyPostcodes provider: UK postcode normalisation, answer parsing, and
  * the API fetch (stubbed at globalThis.fetch).
  */
 
@@ -10,7 +10,6 @@ import {
   EASYPOSTCODES_PROVIDER,
   fetchEasypostcodesAddresses,
   normaliseUkPostcode,
-  parseEasypostcodesBody,
 } from "#shared/address-lookup/easypostcodes.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 
@@ -50,8 +49,20 @@ describe("normaliseUkPostcode", () => {
   }
 });
 
-describe("parseEasypostcodesBody", () => {
-  test("extracts each address's summary line and coordinates", () => {
+/** The lookup's result for one 200 answer that carries `body`. */
+const lookupAnswering = async (body: string) => {
+  using _fetch = stubFetch(new Response(body));
+  return await fetchEasypostcodesAddresses("SW1A 1AA", "k");
+};
+
+/** The failure an answer outside the documented shape reports. */
+const UNEXPECTED = {
+  error: "EasyPostcodes lookup returned an unexpected response",
+  ok: false,
+};
+
+describe("the EasyPostcodes answer", () => {
+  test("extracts each address's summary line and coordinates", async () => {
     const body = JSON.stringify([
       {
         envelopeAddress: { summaryLine: "Flat 9, 16 Netherkirkgate" },
@@ -60,48 +71,59 @@ describe("parseEasypostcodesBody", () => {
       },
       { envelopeAddress: { summaryLine: "10 Downing Street" } },
     ]);
-    expect(parseEasypostcodesBody(body)).toEqual([
-      { lat: "57.147740", line: "Flat 9, 16 Netherkirkgate", lng: "-2.096323" },
-      { lat: "", line: "10 Downing Street", lng: "" },
-    ]);
+    expect(await lookupAnswering(body)).toEqual({
+      ok: true,
+      value: [
+        {
+          lat: "57.147740",
+          line: "Flat 9, 16 Netherkirkgate",
+          lng: "-2.096323",
+        },
+        { lat: "", line: "10 Downing Street", lng: "" },
+      ],
+    });
   });
 
-  test("skips entries with no envelope address", () => {
+  test("skips entries with no envelope address", async () => {
     const body = JSON.stringify([
       { udprn: "16" },
       { envelopeAddress: { summaryLine: "10 Downing Street" } },
     ]);
-    expect(parseEasypostcodesBody(body)).toEqual([
-      { lat: "", line: "10 Downing Street", lng: "" },
-    ]);
+    expect(await lookupAnswering(body)).toEqual({
+      ok: true,
+      value: [{ lat: "", line: "10 Downing Street", lng: "" }],
+    });
   });
 
-  test("half a location (latitude without longitude) reads as unlocated", () => {
+  test("half a location (latitude without longitude) reads as unlocated", async () => {
     const body = JSON.stringify([
       {
         envelopeAddress: { summaryLine: "10 Downing Street" },
         latitude: "51.503396",
       },
     ]);
-    expect(parseEasypostcodesBody(body)).toEqual([
-      { lat: "", line: "10 Downing Street", lng: "" },
-    ]);
+    expect(await lookupAnswering(body)).toEqual({
+      ok: true,
+      value: [{ lat: "", line: "10 Downing Street", lng: "" }],
+    });
   });
 
-  test("returns an empty list for an empty array", () => {
-    expect(parseEasypostcodesBody("[]")).toEqual([]);
+  test("returns an empty list for an empty array", async () => {
+    expect(await lookupAnswering("[]")).toEqual({ ok: true, value: [] });
   });
 
-  test("returns null for invalid JSON", () => {
-    expect(parseEasypostcodesBody("not json")).toBeNull();
+  test("reports invalid JSON as an unexpected response", async () => {
+    expect(await lookupAnswering("not json")).toEqual(UNEXPECTED);
   });
 
-  test("returns null for a non-array body", () => {
-    expect(parseEasypostcodesBody('{"error":"nope"}')).toBeNull();
+  test("reports a non-array body as an unexpected response", async () => {
+    expect(await lookupAnswering('{"error":"nope"}')).toEqual(UNEXPECTED);
   });
 
-  test("returns null when an entry is not the documented shape", () => {
-    expect(parseEasypostcodesBody('[{"envelopeAddress":5}]')).toBeNull();
+  test("reports an entry outside the documented shape", async () => {
+    expect(await lookupAnswering('[{"envelopeAddress":5}]')).toEqual(
+      UNEXPECTED,
+    );
   });
 });
 

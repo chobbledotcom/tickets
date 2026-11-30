@@ -83,12 +83,16 @@ export type FieldSpec = {
   readonly hintFirst?: true;
   readonly key: string;
   readonly kind: FieldKind;
+  /** A field with a length cap keeps it, because the length refusal names
+   *  the field by it. */
   readonly label?: string;
   readonly lockedFor?: readonly Lock[];
   /** Set on a text field that holds Markdown. A JSON write keeps the
    *  indentation of the text, because four spaces start a code block. Its
    *  form box is a text area. */
   readonly markdown?: true;
+  /** The length cap of a text field, in place of the cap of its kind. */
+  readonly max?: number;
   readonly min?: 0 | 1;
   readonly placeholder?: string;
   readonly required?: true;

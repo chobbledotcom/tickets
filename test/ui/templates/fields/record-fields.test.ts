@@ -32,6 +32,7 @@ describe("fieldsForm", () => {
     expect(fieldsForm(FIELDS)().fields).toEqual([
       {
         label: "Holiday name",
+        maxlength: 250,
         name: "title",
         placeholder: "Bank holiday",
         required: true,
@@ -53,7 +54,7 @@ describe("fieldsForm", () => {
       Object.keys(box).sort(),
     );
     expect(boxKeys).toEqual([
-      ["label", "name", "placeholder", "required", "type"],
+      ["label", "maxlength", "name", "placeholder", "required", "type"],
       ["hint", "label", "name", "required", "type", "validate"],
     ]);
   });
@@ -161,15 +162,17 @@ describe("fieldsForm for optional and long fields", () => {
         kind: "sealedText",
         label: "reviews.field.text",
         markdown: true,
+        max: 2000,
       },
       { key: "link", kind: "optionalUrl", label: "reviews.field.url" },
     ] as const satisfies readonly FormField[])();
 
-  test("a rating and a web address take a blank box, and Markdown takes a text area", () => {
+  test("a rating and a web address take a blank box, Markdown takes a text area, and each box takes its cap", () => {
     expect(form().fields).toEqual([
       {
         autocomplete: "off",
         label: t("reviews.field.name"),
+        maxlength: 250,
         name: "who",
         required: true,
         type: "text",
@@ -187,12 +190,14 @@ describe("fieldsForm for optional and long fields", () => {
         hintFirst: true,
         label: t("reviews.field.text"),
         markdown: true,
+        maxlength: 2000,
         name: "words",
         required: true,
         type: "textarea",
       },
       {
         label: t("reviews.field.url"),
+        maxlength: 250,
         name: "link",
         required: false,
         type: "url",

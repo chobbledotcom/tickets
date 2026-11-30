@@ -14,6 +14,7 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminReviewEditPage,
   getReviewPages,
+  reviewDeletePage,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
 import { getReviewForm } from "#templates/fields/reviews.ts";
@@ -22,8 +23,7 @@ const views = getReviewPages();
 
 const pages = recordPages(reviewRecord, {
   form: getReviewForm(),
-  renderDelete: (review, session, error) =>
-    views.deletePage(review, session, error),
+  renderDelete: reviewDeletePage,
   renderList: (rows, session, success) =>
     getReviewPages(
       reviewListIntro({
