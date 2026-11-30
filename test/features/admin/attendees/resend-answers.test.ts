@@ -79,7 +79,7 @@ describeWithEnv(
         "tickets@example.com",
         2,
         "",
-        { [`question${question.id}_line${listing.id}_0_0_ticket0`]: "Ava" },
+        { [`question${question.id}_line${listing.id}_0_0`]: "Ava" },
       );
 
       await expectOwedResend(attendee.id, "Ticket Buyer");

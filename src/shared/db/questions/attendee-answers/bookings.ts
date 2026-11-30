@@ -11,6 +11,7 @@ import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
+import type { AnswerBookingColumns } from "#db/question-types.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -27,12 +28,7 @@ type BookingAnswerFields = {
 };
 
 /** The booking row that holds a listing answer. */
-type AnswerLine = {
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
-  start_at: string | null;
-};
+type AnswerLine = AnswerBookingColumns;
 
 /** One stored answer row, joined onto its booking and its answer text. The
  *  line columns are null for an answer that belongs to the booking. */
@@ -105,7 +101,6 @@ export const getQuestionBookings = async (
        LEFT JOIN listing_attendees AS line
          ON line.id = attendee_answer.booking_row_id
       WHERE attendee_answer.question_id = ${questionId}
-        AND attendee_answer.unit_index = 0
       ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC, line.id`,
     ),
   );

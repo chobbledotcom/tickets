@@ -38,7 +38,10 @@ export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
                 date: formatDateLabel(date),
                 listing,
               });
-        const label = lineAnswerName(questionTextFlat(question.text), line);
+        const label = lineAnswerName(
+          { ...question, text: questionTextFlat(question.text) },
+          line,
+        );
         return (
           <label for={name}>
             {label}

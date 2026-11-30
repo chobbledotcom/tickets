@@ -21,16 +21,18 @@ import {
 const FIELD_CONTROLS =
   'input[type="radio"], input[type="text"], textarea, select';
 
-/** Whether a line is booked: in its own quantity control, with a package,
- * or under one parent. A sole child is always taken with its parent. */
-const lineIsBooked = (source: string): boolean => {
+/** How many a line books from its source: a listing's own quantity, a
+ * package count, or a child's quantity under one parent. A parent's sole
+ * child takes all of the parent's places. A child takes none while its
+ * parent is not in the cart, as the order books none. */
+const sourceQty = (source: string): number => {
   const [kind = "", first = "", second = ""] = source.split(":");
-  if (kind === "q") return namedControlQty(`quantity${first}`) > 0;
-  if (kind === "p") return namedControlQty(`packageQuantity${first}`) > 0;
-  if (soleChildId(first) === second) return parentUnits(first) > 0;
-  return (
-    parentInCart(first) && namedControlQty(`childQty${first}_${second}`) > 0
-  );
+  if (kind === "q") return namedControlQty(`quantity${first}`);
+  if (kind === "p") return namedControlQty(`packageQuantity${first}`);
+  if (soleChildId(first) === second) return parentUnits(first);
+  return parentInCart(first)
+    ? namedControlQty(`childQty${first}_${second}`)
+    : 0;
 };
 
 /** The text, choice and select controls of one field. */
@@ -59,7 +61,7 @@ const showQuestion = (
 
 /** Show a line field while its line is booked. */
 const showLine = (field: HTMLElement) => {
-  const taken = lineIsBooked(field.dataset.source!);
+  const taken = sourceQty(field.dataset.source!) > 0;
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
     control.disabled = !taken;

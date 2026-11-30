@@ -27,7 +27,6 @@ const removeAnswerLevel = (): Promise<unknown> =>
     sql`CREATE UNIQUE INDEX idx_attendee_string_answers_unique
           ON attendee_answers (attendee_id, question_id)`,
     sql`ALTER TABLE attendee_answers DROP COLUMN booking_row_id`,
-    sql`ALTER TABLE attendee_answers DROP COLUMN unit_index`,
     sql`ALTER TABLE questions DROP COLUMN answer_level`,
   ]);
 
@@ -72,10 +71,10 @@ describeWithEnv("db > migrations > question answer level", { db: true }, () => {
               VALUES (1, 9201, 9401, ${bookingRow})`,
       );
     const stored = await getDb().execute(
-      sql`SELECT booking_row_id, unit_index FROM attendee_answers WHERE question_id = 9201`,
+      sql`SELECT booking_row_id FROM attendee_answers WHERE question_id = 9201`,
     );
     expect(stored.rows.map((row) => ({ ...row }))).toEqual([
-      { booking_row_id: null, unit_index: 0 },
+      { booking_row_id: null },
     ]);
     await expect(answer(null)).rejects.toThrow("UNIQUE constraint failed");
     await answer(9501);

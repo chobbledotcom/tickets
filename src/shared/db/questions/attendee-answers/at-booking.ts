@@ -13,7 +13,11 @@ import {
 } from "#db/attendees/create-batch.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import type { BookedAnswer, LineSlot } from "#db/question-types.ts";
+import type {
+  AnswerBookingColumns,
+  BookedAnswer,
+  LineSlot,
+} from "#db/question-types.ts";
 import {
   type OwnerKeyReader,
   ownerAnswerText,
@@ -65,7 +69,7 @@ const recordAnswersStatement = (
             AND given.booking_row_id IS NULL))
     ), original AS (
       SELECT asked.attendee_id, asked.question_id, given.answer_id, given.string_id,
-        NULL AS booking_row_id, 0 AS unit_index, 0 AS listing_id,
+        NULL AS booking_row_id, 0 AS listing_id,
         0 AS parent_listing_id, 0 AS package_group_id, NULL AS start_at
       FROM asked
       LEFT JOIN attendee_answers AS given
@@ -73,16 +77,15 @@ const recordAnswersStatement = (
         AND given.booking_row_id IS NULL
       UNION ALL
       SELECT given.attendee_id, given.question_id, given.answer_id, given.string_id,
-        line.id, given.unit_index, line.listing_id,
+        line.id, line.listing_id,
         line.parent_listing_id, line.package_group_id, line.start_at
       FROM attendee_answers AS given
       INNER JOIN listing_attendees AS line ON line.id = given.booking_row_id
       INNER JOIN booked ON booked.attendee_id = given.attendee_id
         AND booked.listing_id = line.listing_id
-      WHERE given.unit_index = 0
       UNION ALL
       SELECT line.attendee_id, assigned.question_id, NULL, NULL,
-        line.id, 0, line.listing_id, line.parent_listing_id, line.package_group_id, line.start_at
+        line.id, line.listing_id, line.parent_listing_id, line.package_group_id, line.start_at
       FROM listing_attendees AS line
       INNER JOIN assigned ON assigned.attendee_id = line.attendee_id
         AND assigned.listing_id = line.listing_id
@@ -92,14 +95,14 @@ const recordAnswersStatement = (
         AND NOT EXISTS (
           SELECT 1 FROM attendee_answers AS given
           WHERE given.attendee_id = line.attendee_id AND given.booking_row_id = line.id
-            AND given.question_id = assigned.question_id AND given.unit_index = 0)
+            AND given.question_id = assigned.question_id)
     )
     INSERT INTO answers_at_booking
       (attendee_id, question_id, question_text, answer_id, answer_text,
-       free_text, free_text_index, booking_row_id, unit_index, listing_id,
+       free_text, free_text_index, booking_row_id, listing_id,
        parent_listing_id, package_group_id, start_at, answer_level)
     SELECT original.attendee_id, question.id, question.text, answer.id, answer.text,
-      string.encrypted_text, string.text_index, original.booking_row_id, original.unit_index,
+      string.encrypted_text, string.text_index, original.booking_row_id,
       original.listing_id, original.parent_listing_id, original.package_group_id,
       original.start_at, question.answer_level
     FROM original
@@ -258,7 +261,6 @@ export const attendeesWithChangedAnswers = async (
             ON given.attendee_id = booked.attendee_id
             AND given.booking_row_id = booked.booking_row_id
             AND given.question_id = booked.question_id
-            AND given.unit_index = booked.unit_index
           LEFT JOIN strings AS givenString ON givenString.id = given.string_id
           WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
             AND booked.free_text_index IS NOT givenString.text_index`,
@@ -362,24 +364,21 @@ export type BookedLineAnswer = BookedAnswer &
     startAt: string | null;
   };
 
-type ComparedLineRow = ComparedTextRow & {
-  line_removed: number;
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
-  quantity: number;
-  start_at: string | null;
-};
+type ComparedLineRow = ComparedTextRow &
+  AnswerBookingColumns & {
+    line_removed: number;
+    quantity: number;
+  };
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
 const comparedLineAnswers = (attendeeId: number): SqlStatement =>
   COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
       SELECT booking_row_id, question_id FROM attendee_answers
-      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL AND unit_index = 0
+      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
       UNION
       SELECT booking_row_id, question_id FROM answers_at_booking
-      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL AND unit_index = 0
+      WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
     )
     SELECT pair.question_id, ${COMPARED_LINE_TEXTS.list},
       COALESCE(line.listing_id, booked.listing_id) AS listing_id,
@@ -393,10 +392,10 @@ const comparedLineAnswers = (attendeeId: number): SqlStatement =>
     FROM pair
     LEFT JOIN answers_at_booking AS booked
       ON booked.attendee_id = ${attendeeId} AND booked.booking_row_id = pair.booking_row_id
-      AND booked.question_id = pair.question_id AND booked.unit_index = 0
+      AND booked.question_id = pair.question_id
     LEFT JOIN attendee_answers AS given
       ON given.attendee_id = ${attendeeId} AND given.booking_row_id = pair.booking_row_id
-      AND given.question_id = pair.question_id AND given.unit_index = 0
+      AND given.question_id = pair.question_id
     LEFT JOIN listing_attendees AS line
       ON line.id = pair.booking_row_id AND line.attendee_id = ${attendeeId}
     LEFT JOIN strings AS givenString ON givenString.id = given.string_id

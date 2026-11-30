@@ -111,7 +111,6 @@ const parseScopedText = (
         ...text.value,
         ...row,
         bookedOnly: true,
-        unit: 0,
       })
     : text;
 };

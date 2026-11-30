@@ -108,8 +108,8 @@ export const registerStagedAnswerTests = ({
         ctx(
           [pupilName],
           new Map([
-            ["question13_line101_0_0_ticket0", "Sam"],
-            ["question13_line102_0_0_ticket0", "Ben"],
+            ["question13_line101_0_0", "Sam"],
+            ["question13_line102_0_0", "Ben"],
           ]),
         ),
       );
@@ -134,8 +134,8 @@ export const registerStagedAnswerTests = ({
     });
 
     const LINE_SLOT = { listingId: 101, packageGroupId: 0, parentListingId: 0 };
-    const held = (startAt: string | null, text: string, unit = 0) =>
-      ({ ...LINE_SLOT, questionId: 13, startAt, text, unit }) as const;
+    const held = (startAt: string | null, text: string) =>
+      ({ ...LINE_SLOT, questionId: 13, startAt, text }) as const;
     const pupilLines = (
       entries: EmailEntry[],
       freeTexts: Answers.FreeTextAnswers,
@@ -164,8 +164,8 @@ export const registerStagedAnswerTests = ({
       const answers = pupilLines(
         entries,
         new Map([
-          ["question13_line101_102_0_ticket0", "Sam"],
-          ["question13_line101_103_0_ticket0", "Ben"],
+          ["question13_line101_102_0", "Sam"],
+          ["question13_line101_103_0", "Ben"],
         ]),
       );
       expect(answers.map((rows) => rows?.map(({ text }) => text))).toEqual([
@@ -181,8 +181,8 @@ export const registerStagedAnswerTests = ({
           makeEntry({ id: 101 }, { id: 7, package_group_id: 5 }),
         ],
         new Map([
-          ["question13_line101_0_0_ticket0", "Sam"],
-          ["question13_line101_0_5_ticket0", "Ben"],
+          ["question13_line101_0_0", "Sam"],
+          ["question13_line101_0_5", "Ben"],
         ]),
         new Map([[5, "Party Pack"]]),
       );
@@ -208,7 +208,7 @@ export const registerStagedAnswerTests = ({
         [makeEntry({ id: 101 }, { id: 7 })],
         new Map([
           ["12", "Coming by bus"],
-          ["question13_line101_0_0_ticket0", "Sam"],
+          ["question13_line101_0_0", "Sam"],
         ]),
       );
 

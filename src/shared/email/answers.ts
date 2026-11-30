@@ -13,8 +13,8 @@ import { getGroupNamesByIds } from "#db/groups/names.ts";
 import type {
   AnswerRowDate,
   AnswerRowIdentity,
+  LineSlot,
   LineTextAnswer,
-  LineTicket,
   QuestionWithAnswers,
   TextAnswer,
 } from "#db/question-types.ts";
@@ -25,9 +25,9 @@ import {
   type LineNames,
   lineAnswerName,
   lineLabel,
+  lineOfFieldOrNull,
   listingNamesOf,
   namesWithMissing,
-  ticketOfFieldOrNull,
 } from "#db/questions/line-answers.ts";
 import {
   getQuestionsWithListingIds,
@@ -138,16 +138,15 @@ const linesForEntry = (
 /** Checkout names a folded child's parent only. A stored answer names the
  * exact package and date of the row. */
 const heldOnEntry = (
-  { ticket }: { ticket: LineTicket & AnswerRowDate },
+  { line }: { line: LineSlot & AnswerRowDate },
   { attendee, listing }: EmailEntry,
 ): boolean =>
-  ticket.listingId === listing.id &&
-  ticket.unit === 0 &&
-  ticket.parentListingId === (attendee.parent_listing_id ?? 0) &&
-  ((ticket.startAt === undefined && ticket.parentListingId !== 0) ||
-    ticket.packageGroupId === attendee.package_group_id) &&
-  (ticket.startAt === undefined ||
-    (ticket.startAt?.slice(0, 10) ?? null) === attendee.date);
+  line.listingId === listing.id &&
+  line.parentListingId === (attendee.parent_listing_id ?? 0) &&
+  ((line.startAt === undefined && line.parentListingId !== 0) ||
+    line.packageGroupId === attendee.package_group_id) &&
+  (line.startAt === undefined ||
+    (line.startAt?.slice(0, 10) ?? null) === attendee.date);
 
 const lineWithDate = (line: string, date: string | null): string =>
   date === null ? line : `${line}, ${formatDateLabel(date)}`;
@@ -159,7 +158,7 @@ const lineAnswersFor = (
   { freeTexts, names }: QuestionContext,
 ): AnswerLine[] =>
   [...freeTexts].flatMap(([key, text]) => {
-    const held = ticketOfFieldOrNull(key);
+    const held = lineOfFieldOrNull(key);
     if (held === null || held.questionId !== question.id) return [];
     if (!heldOnEntry(held, entry)) return [];
     const { date, package_group_id: packageId } = entry.attendee;
@@ -169,14 +168,14 @@ const lineAnswersFor = (
           ? {}
           : {
               concealedQuestion: lineAnswerName(
-                question.text,
+                question,
                 lineWithDate(requiredMapValue(names.packages, packageId), date),
               ),
             }),
         line_scoped: true,
         question: lineAnswerName(
-          question.text,
-          lineWithDate(lineLabel(held.ticket, names), date),
+          question,
+          lineWithDate(lineLabel(held.line, names), date),
         ),
         text,
       },
@@ -226,16 +225,16 @@ export const loadOrderAnswerLines = async (
 ): Promise<OrderAnswerLines> => {
   const listingIds = unique(entries.map((entry) => entry.listing.id));
   const attendeeIds = unique(entries.map((entry) => entry.attendee.id));
-  const heldTickets = compact(
-    [...freeTexts.keys()].map((key) => ticketOfFieldOrNull(key)),
+  const heldLines = compact(
+    [...freeTexts.keys()].map((key) => lineOfFieldOrNull(key)),
   );
   const packageIds = [
-    ...heldTickets.map(({ ticket }) => ticket.packageGroupId),
+    ...heldLines.map(({ line }) => line.packageGroupId),
     ...entries.map((entry) => entry.attendee.package_group_id),
   ];
   // Only a line answer names its package.
   const namedPackageIds =
-    heldTickets.length === 0 ? [] : packageIds.filter((id) => id !== 0);
+    heldLines.length === 0 ? [] : packageIds.filter((id) => id !== 0);
   const [{ questions, questionListingMap }, chosen, packages] =
     await Promise.all([
       getQuestionsWithListingIds(listingIds),
@@ -248,14 +247,14 @@ export const loadOrderAnswerLines = async (
     names: {
       listings: namesWithMissing(
         listingNamesOf(entries),
-        compact(heldTickets.map(({ ticket }) => ticket.parentListingId)),
+        compact(heldLines.map(({ line }) => line.parentListingId)),
       ),
       packages: namesWithMissing(packages, packageIds),
     },
     questionListingMap,
     questions,
   };
-  if (heldTickets.length === 0) return orderAnswerLines(entries, context);
+  if (heldLines.length === 0) return orderAnswerLines(entries, context);
   return withMessageGroups(["questions"], () =>
     orderAnswerLines(entries, context),
   );

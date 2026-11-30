@@ -239,7 +239,7 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
       FROM answers_at_booking AS booked
       INNER JOIN attendee_answers AS given
         ON given.attendee_id = booked.attendee_id AND given.question_id = booked.question_id
-        AND given.booking_row_id = booked.booking_row_id AND given.unit_index = booked.unit_index
+        AND given.booking_row_id = booked.booking_row_id
       INNER JOIN strings AS string ON string.id = given.string_id
       WHERE booked.attendee_id = ${attendee.id} AND booked.question_id = ${pupil.id}`);
     expect(original?.free_text).toMatch(/^hyb:1:/);

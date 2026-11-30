@@ -52,7 +52,7 @@ const CONTACT = { email: "pta@example.com", name: "PTA Parent" };
  * about no line has none. */
 const fieldsOn = (html: string, question: number): string[] =>
   html.match(
-    new RegExp(`(?<=name=")question${question}_line[\\d_]+_ticket\\d+`, "g"),
+    new RegExp(`(?<=name=")question${question}_line[\\d_]+(?=")`, "g"),
   ) ?? [];
 
 const fieldOfLine = (shop: PupilShop, { listing, ...path }: Line) =>

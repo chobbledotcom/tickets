@@ -11,10 +11,10 @@ import {
 import type { LineSlot, QuestionWithAnswers } from "#db/question-types.ts";
 import {
   inHiddenPackage,
+  lineFieldName,
   lineKey,
   lineLabel,
   pageLineNames,
-  ticketFieldName,
 } from "#db/questions/line-answers.ts";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -98,7 +98,7 @@ const lineField = (
   question: QuestionWithAnswers,
   line: PageLine,
 ): JSX.Element => {
-  const name = ticketFieldName(question.id, { ...line, unit: 0 });
+  const name = lineFieldName(question.id, line);
   return (
     <label
       class="custom-question"

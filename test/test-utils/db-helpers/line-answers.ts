@@ -7,17 +7,16 @@ import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 
-/** One stored answer, including its booking row reference and unit column. */
+/** One stored answer, with its booking row reference. */
 export type StoredLineAnswer = {
   listingId: number;
   packageGroupId: number;
   parentListingId: number;
   questionId: number;
   text: string;
-  unit: number;
 };
 
-/** The attendee's line answers in question, line, then unit order. */
+/** The attendee's line answers in question, then line order. */
 export const readStoredLineAnswers = async (
   attendeeId: number,
 ): Promise<StoredLineAnswer[]> => {
@@ -27,15 +26,14 @@ export const readStoredLineAnswers = async (
     package_group_id: number;
     parent_listing_id: number;
     question_id: number;
-    unit_index: number;
   }>(
     sql`SELECT row.listing_id, row.parent_listing_id, row.package_group_id,
-           given.question_id, given.unit_index, text.encrypted_text
+           given.question_id, text.encrypted_text
           FROM attendee_answers AS given
           JOIN listing_attendees AS row ON row.id = given.booking_row_id
           JOIN strings AS text ON text.id = given.string_id
          WHERE given.attendee_id = ${attendeeId}
-         ORDER BY given.question_id, row.listing_id, row.id, given.unit_index`,
+         ORDER BY given.question_id, row.listing_id, row.id`,
   );
   const key = await getTestPrivateKey();
   const stored: StoredLineAnswer[] = [];
@@ -46,7 +44,6 @@ export const readStoredLineAnswers = async (
       parentListingId: row.parent_listing_id,
       questionId: row.question_id,
       text: await decryptWithOwnerKey(row.encrypted_text, key),
-      unit: row.unit_index,
     });
   }
   return stored;

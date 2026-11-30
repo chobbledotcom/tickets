@@ -166,12 +166,12 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
         (attendee_id, question_id, question_text, booking_row_id)
         VALUES (1, 2, 'same question, another line', 3)`);
       const { rows } = await getDb().execute(
-        sql`SELECT question_text, booking_row_id, unit_index FROM answers_at_booking
+        sql`SELECT question_text, booking_row_id FROM answers_at_booking
           ORDER BY booking_row_id`,
       );
       expect(rows).toMatchObject([
-        { booking_row_id: null, question_text: "original", unit_index: 0 },
-        { booking_row_id: 3, unit_index: 0 },
+        { booking_row_id: null, question_text: "original" },
+        { booking_row_id: 3 },
       ]);
       await expectSchemaHashStored();
     });

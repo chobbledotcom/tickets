@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  type AnswerLevel,
   addGlowPack,
   addPartyPack,
   addQuestion,
@@ -64,6 +65,10 @@ const freeTextAnswer = (
   freeText: string,
 ) => ({ freeText, line: { listing_id: listingId }, questionId });
 
+/** The orders that book a folded child's answer: the level the question asks
+ * at, and how many places each line books. */
+const FOLDED_CHILD_ORDERS: [AnswerLevel, number][] = [["listing", 1]];
+
 describeWithEnv(
   "admin writes of scoped free text",
   { db: true, triggers: true },
@@ -103,41 +108,45 @@ describeWithEnv(
       expect(await textareaValue(owner, id, aField)).toBe("Updated A text");
     });
 
-    test("creates a folded child's answer with an inferred or explicit parent", async () => {
-      const shop = await openDiscos();
-      const { api, discoA, discoB, owner } = shop;
-      const child = await addGlowPack(shop, [discoA]);
-      const question = await addQuestion(owner, "Child note", "listing", child);
-      const answer = freeTextAnswer(question, child.id, "Kept child text");
-      const lines = [discoA, discoB, child].map(({ id: listingId }) => ({
-        listingId,
-        quantity: 1,
-      }));
-      const createWithParent = (parent_listing_id: number) =>
-        api.post(CREATE, {
-          answers: [{ ...answer, line: { ...answer.line, parent_listing_id } }],
-          lines,
-          name: "Child Buyer",
-        });
+    for (const [level, quantity] of FOLDED_CHILD_ORDERS) {
+      test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
+        const shop = await openDiscos();
+        const { api, discoA, discoB, owner } = shop;
+        const child = await addGlowPack(shop, [discoA]);
+        const question = await addQuestion(owner, "Child note", level, child);
+        const answer = freeTextAnswer(question, child.id, "Kept child text");
+        const lines = [discoA, discoB, child].map(({ id: listingId }) => ({
+          listingId,
+          quantity,
+        }));
+        const createWithParent = (parent_listing_id: number) =>
+          api.post(CREATE, {
+            answers: [
+              { ...answer, line: { ...answer.line, parent_listing_id } },
+            ],
+            lines,
+            name: "Child Buyer",
+          });
 
-      expect((await createWithParent(0)).status).toBe(400);
-      expect((await createWithParent(discoB.id)).status).toBe(400);
-      const inferred = createdId(
-        await api.post(CREATE, {
-          answers: [answer],
-          lines,
-          name: "Child Buyer",
-        }),
-      );
-      const explicit = createdId(await createWithParent(discoA.id));
-      const field = `${fieldFor(question, child, { parent: discoA })}_at`;
-      expect(await textareaValue(owner, inferred, field)).toBe(
-        "Kept child text",
-      );
-      expect(await textareaValue(owner, explicit, field)).toBe(
-        "Kept child text",
-      );
-    });
+        expect((await createWithParent(0)).status).toBe(400);
+        expect((await createWithParent(discoB.id)).status).toBe(400);
+        const inferred = createdId(
+          await api.post(CREATE, {
+            answers: [answer],
+            lines,
+            name: "Child Buyer",
+          }),
+        );
+        const explicit = createdId(await createWithParent(discoA.id));
+        const field = `${fieldFor(question, child, { parent: discoA })}_at`;
+        expect(await textareaValue(owner, inferred, field)).toBe(
+          "Kept child text",
+        );
+        expect(await textareaValue(owner, explicit, field)).toBe(
+          "Kept child text",
+        );
+      });
+    }
 
     test("keeps folded child answers separate through merge, Edit, export, and resend", async () => {
       const shop = await openDiscos();
@@ -352,7 +361,7 @@ describeWithEnv(
       );
     });
 
-    test("refuses a wrong assignment, unsupported field, or duplicate before touching the booking", async () => {
+    test("refuses a wrong assignment or duplicate before touching the booking", async () => {
       const { api, discoA, discoB, owner } = await openDiscos();
       const line = await addQuestion(owner, "Listing note", "listing", discoA);
       const valid = freeTextAnswer(line, discoA.id, "Kept text");
@@ -369,7 +378,6 @@ describeWithEnv(
       );
       for (const answers of [
         [freeTextAnswer(line, discoB.id, "Wrong assignment")],
-        [{ ...valid, line: { ...valid.line, ticket: 1 } }],
         [valid, { ...valid, freeText: "Duplicate" }],
       ]) {
         expect(

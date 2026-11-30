@@ -8,14 +8,13 @@ export default schemaMigration(
     columns: {
       answers_at_booking: [
         "booking_row_id",
-        "unit_index",
         "listing_id",
         "parent_listing_id",
         "package_group_id",
         "start_at",
         "answer_level",
       ],
-      attendee_answers: ["booking_row_id", "unit_index"],
+      attendee_answers: ["booking_row_id"],
       questions: ["answer_level"],
     },
     indexes: [

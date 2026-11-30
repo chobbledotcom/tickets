@@ -7,7 +7,6 @@ import type {
   AnswerRowIdentity,
   LineSlot,
   LineTextAnswer,
-  LineTicket,
   Question,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
@@ -77,48 +76,44 @@ export const answerKey = (
   line: LineSlot & AnswerRowDate,
 ): string => `${questionId}:${lineKey(line)}:${line.startAt ?? ""}`;
 
-/** The form field that holds the answer to a question on one booking line. */
-export const ticketFieldName = (questionId: number, ticket: LineTicket) =>
-  `question${questionId}_line${lineKey(ticket)}_ticket${ticket.unit}`;
+/** The form field that holds the answer to a question for one booking line. */
+export const lineFieldName = (questionId: number, line: LineSlot) =>
+  `question${questionId}_line${lineKey(line)}`;
 
 /** Checkout uses a short field. Stored answers also name the actual package
  * and date of the booking row, even on a folded child. */
 export const heldFieldName = (
   questionId: number,
-  ticket: LineTicket & AnswerRowIdentity,
+  line: LineSlot & AnswerRowIdentity,
 ): string => {
-  if (ticket.startAt === undefined) return ticketFieldName(questionId, ticket);
+  if (line.startAt === undefined) return lineFieldName(questionId, line);
   const row = {
-    ...ticket,
-    packageGroupId: ticket.bookingPackageGroupId ?? ticket.packageGroupId,
+    ...line,
+    packageGroupId: line.bookingPackageGroupId ?? line.packageGroupId,
   };
-  return `${ticketFieldName(questionId, row)}_at${ticket.startAt ?? ""}`;
+  return `${lineFieldName(questionId, row)}_at${line.startAt ?? ""}`;
 };
 
-const TICKET_FIELD =
-  /^question(\d+)_line(\d+)_(\d+)_(\d+)_ticket(\d+)(?:_at(.*))?$/u;
+const LINE_FIELD = /^question(\d+)_line(\d+)_(\d+)_(\d+)(?:_at(.*))?$/u;
 
-/** Recognize the scoped field namespace so a posted value for an unasked
- * line or an unsupported unit can be refused. */
-export const ticketOfFieldOrNull = (
+/** The question and line that a held answer name names. Any other name is
+ * not a line answer, so it reads as null. */
+export const lineOfFieldOrNull = (
   name: string,
-): { questionId: number; ticket: LineTicket & AnswerRowDate } | null => {
-  const match = TICKET_FIELD.exec(name);
+): { questionId: number; line: LineSlot & AnswerRowDate } | null => {
+  const match = LINE_FIELD.exec(name);
   if (match === null) return null;
-  const [, questionId, listingId, parentListingId, packageGroupId, unit] =
+  const [, questionId, listingId, parentListingId, packageGroupId] =
     match.map(Number);
-  const ticket = {
+  const line = {
     listingId: listingId!,
     packageGroupId: packageGroupId!,
     parentListingId: parentListingId!,
-    unit: unit!,
   };
   return {
+    line:
+      match[5] === undefined ? line : { ...line, startAt: match[5] || null },
     questionId: questionId!,
-    ticket:
-      match[6] === undefined
-        ? ticket
-        : { ...ticket, startAt: match[6] || null },
   };
 };
 
@@ -210,8 +205,11 @@ export const lineLabel = (slot: LineSlot, names: LineNames): string => {
 };
 
 /** The words a buyer reads for one answer: the question, then the line. */
-export const lineAnswerName = (question: string, line: string): string =>
-  t("questions.line_answer.name", { line, question });
+export const lineAnswerName = (
+  question: Pick<Question, "text">,
+  lineWords: string,
+): string =>
+  t("questions.line_answer.name", { line: lineWords, question: question.text });
 
 /** A booking row whose package and quantity are known. */
 type LineRow = { packageGroupId: number; quantity: number };
@@ -288,19 +286,20 @@ const readOwedAnswer = (
   form: URLSearchParams,
   { line, question }: OwedAnswer,
 ): Result<LineTextAnswer> => {
-  const ticket: LineTicket = { ...lineSlotOf(line), unit: 0 };
-  const text = (form.get(ticketFieldName(question.id, ticket)) ?? "").trim();
-  const name = lineAnswerName(question.text, line.label);
+  const target = lineSlotOf(line);
+  const text = (form.get(lineFieldName(question.id, target)) ?? "").trim();
+  const name = lineAnswerName(question, line.label);
   const error =
     lineAnswerLengthError(text, name) ??
     (text === "" ? t("questions.line_answer.missing", { name }) : null);
   return error === null
-    ? okResult({ ...ticket, questionId: question.id, text })
+    ? okResult({ ...target, questionId: question.id, text })
     : errorResult(error);
 };
 
-/** The first posted answer that the order does not owe, whether for an
- * unbooked line, unasked question or unsupported unit. A blank is no answer. */
+/** The first posted answer that the order does not owe. It can be for a line
+ * the order does not book, or a question the order does not ask. A blank
+ * field is no answer. */
 const unowedAnswerOrNull = (
   form: URLSearchParams,
   asked: OrderQuestions,
@@ -308,22 +307,19 @@ const unowedAnswerOrNull = (
 ): string | null => {
   const owedFields = new Set(
     owed.map(({ line, question }) =>
-      ticketFieldName(question.id, { ...lineSlotOf(line), unit: 0 }),
+      lineFieldName(question.id, lineSlotOf(line)),
     ),
   );
   const questionById = new Map(asked.questions.map((q) => [q.id, q]));
   for (const [name, value] of form) {
     if (value.trim() === "" || owedFields.has(name)) continue;
-    const posted = ticketOfFieldOrNull(name);
+    const posted = lineOfFieldOrNull(name);
     if (posted === null) continue;
     const question = questionById.get(posted.questionId);
-    return question === undefined || !namesKnown(posted.ticket, asked.names)
+    return question === undefined || !namesKnown(posted.line, asked.names)
       ? t("questions.line_answer.not_offered")
       : t("questions.line_answer.not_booked", {
-          name: lineAnswerName(
-            question.text,
-            lineLabel(posted.ticket, asked.names),
-          ),
+          name: lineAnswerName(question, lineLabel(posted.line, asked.names)),
         });
   }
   return null;

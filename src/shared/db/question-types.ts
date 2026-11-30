@@ -8,6 +8,7 @@
  */
 
 import * as v from "valibot";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
@@ -106,8 +107,11 @@ export type LineSlot = {
   parentListingId: number;
 };
 
-/** A booking line answer's stored unit. Listed-line answers always use 0. */
-export type LineTicket = LineSlot & { unit: number };
+/** Columns that identify the stored booking row of an answer. */
+export type AnswerBookingColumns = Pick<
+  ListingAttendeeRow,
+  "listing_id" | "package_group_id" | "parent_listing_id" | "start_at"
+>;
 
 /** The date of the booking row that holds an answer. Two rows of one slot
  *  differ by date, so a stored answer names its row's date (null for a row
@@ -121,7 +125,7 @@ export type AnswerRowIdentity = AnswerRowDate & {
 };
 
 /** A free-text answer for one booking line. */
-export type LineTextAnswer = TextAnswer & LineTicket & AnswerRowDate;
+export type LineTextAnswer = TextAnswer & LineSlot & AnswerRowDate;
 
 /** One booking's chosen answers and free text, not attached to a line. */
 export type BookingAnswers = {

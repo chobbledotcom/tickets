@@ -10,7 +10,11 @@ import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { queryAll, queryAllPrimary } from "#db/client.ts";
 import type { ListsByIds } from "#db/query.ts";
-import type { LineTicket, QuestionWithAnswers } from "#db/question-types.ts";
+import type {
+  AnswerBookingColumns,
+  LineSlot,
+  QuestionWithAnswers,
+} from "#db/question-types.ts";
 import { attendeesWithChangedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type OwnerKeyReader,
@@ -265,7 +269,7 @@ export const getAttendeeTextAnswers = async (
   ) ?? new Map();
 
 /** One listing answer and its booking row's date and quantity. */
-export type LineAnswer = LineTicket & {
+export type LineAnswer = LineSlot & {
   bookingPackageGroupId: number;
   /** The date of the booking row that holds the answer. */
   startAt: string | null;
@@ -274,14 +278,10 @@ export type LineAnswer = LineTicket & {
   text: string;
 };
 
-type LineAnswerRow = {
+type LineAnswerRow = AnswerBookingColumns & {
   encrypted_text: OwnerKeyEncrypted;
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
   quantity: number;
   question_id: number;
-  start_at: string | null;
 };
 
 /** The line answers that `where` picks, decrypted for the owner, in the
@@ -300,7 +300,7 @@ const readLineAnswers = async (
          ON line.id = attendee_answer.booking_row_id
        INNER JOIN strings AS string ON string.id = attendee_answer.string_id
        LEFT JOIN questions AS question ON question.id = attendee_answer.question_id
-      WHERE ${where} AND attendee_answer.unit_index = 0
+      WHERE ${where}
       ORDER BY question.id IS NULL, question.sort_order,
         attendee_answer.question_id, line.id`,
   );
@@ -310,7 +310,6 @@ const readLineAnswers = async (
     ...storedLineSlotOf(row),
     questionId: row.question_id,
     text: await readFreeText(row.encrypted_text),
-    unit: 0,
   }))(rows);
 };
 

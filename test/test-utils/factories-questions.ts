@@ -66,5 +66,5 @@ export const testLineAnswer = (
   listingId: number,
   questionId: number,
   text: string,
-  { packageGroupId = 0, parentListingId = 0, unit = 0 } = {},
-) => ({ listingId, packageGroupId, parentListingId, questionId, text, unit });
+  { packageGroupId = 0, parentListingId = 0 } = {},
+) => ({ listingId, packageGroupId, parentListingId, questionId, text });

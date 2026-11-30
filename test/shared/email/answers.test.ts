@@ -139,7 +139,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       [listing.id],
       "Pupil name",
     );
-    const field = `question${question.id}_line${listing.id}_0_${pack.id}_ticket0`;
+    const field = `question${question.id}_line${listing.id}_0_${pack.id}`;
 
     const [lines] = await shownLines(
       attendee.id,
@@ -167,7 +167,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       makeEntry(listing, { date, id: attendee.id }),
     );
     const field = (date: string) =>
-      `question${question.id}_line${listing.id}_0_0_ticket0_at${date}T00:00:00Z`;
+      `question${question.id}_line${listing.id}_0_0_at${date}T00:00:00Z`;
     const lines = await loadOrderAnswerLines(
       entries,
       new Map([
@@ -201,7 +201,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       [listing.id],
       "Pupil name",
     );
-    const field = `question${question.id}_line${listing.id}_900_0_ticket0`;
+    const field = `question${question.id}_line${listing.id}_900_0`;
 
     const [lines] = await shownLines(
       attendee.id,
@@ -227,18 +227,12 @@ describeWithEnv("order answer lines", { db: true }, () => {
   ][] = [
     [
       "a deleted parent listing",
-      (id) => `_line${id}_900_0_ticket0`,
+      (id) => `_line${id}_900_0`,
       "Hall with #900",
       0,
       900,
     ],
-    [
-      "a deleted package",
-      (id) => `_line${id}_0_901_ticket0`,
-      "Hall in #901",
-      901,
-      0,
-    ],
+    ["a deleted package", (id) => `_line${id}_0_901`, "Hall in #901", 901, 0],
   ];
 
   for (const [name, fieldEnd, words, packageId, parentId] of MISSING_NAMES) {
@@ -275,7 +269,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       (listingId) =>
         new Map([
           ["12", "Coming by bus"],
-          [`question13_line${listingId}_0_0_ticket0`, "Ava"],
+          [`question13_line${listingId}_0_0`, "Ava"],
         ]),
     ],
   ];

@@ -13,6 +13,13 @@ import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 const ASKS_EACH_LISTING = "This question asks: One per listing.";
 
+/** A choice question at a level that only free text can take: its display,
+ * its level, and the words for what it asks once for. */
+const CHOICE_AT_EACH: [string, string, string][] = [
+  ["radio", "listing", "listing"],
+  ["select", "listing", "listing"],
+];
+
 describeWithQuestions("the answer level of a question", { db: true }, () => {
   test("the add form creates a question that asks once for each listing", async () => {
     const { owner, question } = await withPupilName(await openDiscos());
@@ -45,16 +52,15 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
 
     expect(form.html).toMatch(/<option value="booking"[^>]*>One per booking</);
     expect(form.html).toMatch(/<option value="listing"[^>]*>One per listing</);
-    expect(form.html).not.toContain('value="quantity"');
     expect(page.html).toContain("This question asks: One per booking.");
   });
 
-  test("the add form refuses a forged ticket answer level", async () => {
+  test("the add form refuses an unknown answer level", async () => {
     const { owner } = await openDiscos();
     const refused = await owner.submit("/admin/questions", {
-      answerLevel: "quantity",
+      answerLevel: "seat",
       displayType: "free_text",
-      text: "Ticket note",
+      text: "Seat note",
     });
 
     expect(refused.status).toBe(302);
@@ -69,11 +75,11 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     );
   });
 
-  for (const displayType of ["radio", "select"]) {
-    test(`the add form refuses a ${displayType} question that asks once for each listing`, async () => {
+  for (const [displayType, answerLevel, each] of CHOICE_AT_EACH) {
+    test(`the add form refuses a ${displayType} question that asks once for each ${each}`, async () => {
       const { owner } = await openDiscos();
       const refused = await owner.submit("/admin/questions", {
-        answerLevel: "listing",
+        answerLevel,
         displayType,
         text: "Shirt size",
       });
@@ -89,10 +95,10 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
       );
     });
 
-    test(`the API refuses a ${displayType} question that asks once for each listing`, async () => {
+    test(`the API refuses a ${displayType} question that asks once for each ${each}`, async () => {
       const { api } = await openDiscos();
       const refused = await api.post("/api/admin/questions", {
-        answer_level: "listing",
+        answer_level: answerLevel,
         display_type: displayType,
         text: "Shirt size",
       });

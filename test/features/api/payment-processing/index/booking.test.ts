@@ -199,7 +199,6 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
               parentListingId: 0,
               questionId: question.id,
               text: "Ava",
-              unit: 0,
             },
           ],
         }),

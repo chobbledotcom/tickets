@@ -77,19 +77,21 @@ export const addQuestion = async (
 };
 
 /** How often a question asks, as the add form names it. */
-type AnswerLevel = "booking" | "listing";
+export type AnswerLevel = "booking" | "listing";
 
 /** Two discos and a "Pupil name" question that asks once for each listing. */
 export type PupilShop = Discos & { readonly question: number };
 
-/** The owner adds a "Pupil name" question that asks once for each listing.
- * The question is asked on `askedOn`, or on every listing. */
+/** The owner adds a "Pupil name" question that asks at `level`, by default
+ * once for each listing. The question is asked on `askedOn`, or on every
+ * listing. */
 export const withPupilName = async (
   discos: Discos,
   askedOn?: SeededListing,
+  level: AnswerLevel = "listing",
 ): Promise<PupilShop> => ({
   ...discos,
-  question: await addQuestion(discos.owner, "Pupil name", "listing", askedOn),
+  question: await addQuestion(discos.owner, "Pupil name", level, askedOn),
 });
 
 /** Where a booking line comes from: the parent it is booked under, or the
@@ -105,37 +107,7 @@ export const fieldFor = (
   listing: SeededListing,
   { packageId = 0, parent }: LinePath = {},
 ): string =>
-  `question${question}_line${listing.id}_${parent?.id ?? 0}_${packageId}_ticket0`;
-
-/** Book one place with typed booking and listing answers. */
-export const bookWithTypedNotes = async (
-  owner: App,
-  listing: SeededListing,
-) => {
-  const booking = await addQuestion(owner, "Booking note", "booking");
-  const line = await addQuestion(owner, "Listing note", "listing");
-  const lineField = fieldFor(line, listing);
-  const bookingText = "Call my parent";
-  const lineText = "Ask for Ava";
-  const slot = {
-    listingId: listing.id,
-    packageGroupId: 0,
-    parentListingId: 0,
-    unit: 0,
-  };
-  const texts = {
-    booking: [{ questionId: booking, text: bookingText }],
-    lines: [{ ...slot, questionId: line, text: lineText }],
-  };
-  const sent = await createApp(inProcess).submit(`/ticket/${listing.slug}`, {
-    email: "buyer@example.com",
-    name: "Sealed Buyer",
-    [`quantity${listing.id}`]: "1",
-    [`question${booking}`]: bookingText,
-    [lineField]: lineText,
-  });
-  return { sent, texts };
-};
+  `question${question}_line${listing.id}_${parent?.id ?? 0}_${packageId}`;
 
 /** The pupil names for disco A and disco B. A `null` name leaves that field
  * out of the post. */

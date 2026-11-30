@@ -65,16 +65,14 @@ const dedupeByQuestion = <T extends { questionId: number }>(
   return [...answerByQuestion.values()];
 };
 
-/** One answer for each question and booking row: a repeat keeps the last. */
-const dedupeByQuestionAndLine = (
+/** One answer for each write key: a repeat keeps the last. */
+const dedupeByWriteKey = (
   answers: AttendeeLineAnswerWrite[],
-): AttendeeLineAnswerWrite[] => {
-  const byLine = new Map<string, AttendeeLineAnswerWrite>();
-  for (const answer of answers) {
-    byLine.set(lineAnswerWriteKey(answer), answer);
-  }
-  return [...byLine.values()];
-};
+): AttendeeLineAnswerWrite[] => [
+  ...new Map(
+    answers.map((answer) => [lineAnswerWriteKey(answer), answer]),
+  ).values(),
+];
 
 type NormalizedAnswerSet = AttendeeAnswerSet & {
   lineAnswers: AttendeeLineAnswerWrite[];
@@ -223,8 +221,8 @@ const lineAnswerStatements = (
   const statements: SqlStatement[] = [];
   pushAnswerRows(statements, ref, {
     afterValues: sql`DELETE FROM attendee_answers
-      WHERE (attendee_id, question_id, booking_row_id, unit_index) IN (
-        SELECT selected.attendee_id, selected.question_id, line.id, 0
+      WHERE (attendee_id, question_id, booking_row_id) IN (
+        SELECT selected.attendee_id, selected.question_id, line.id
         ${fromLine}
       )`,
     columns,
@@ -233,12 +231,12 @@ const lineAnswerStatements = (
   });
   pushAnswerRows(statements, ref, {
     afterValues: sql`INSERT INTO attendee_answers
-          (attendee_id, question_id, string_id, booking_row_id, unit_index)
+          (attendee_id, question_id, string_id, booking_row_id)
         SELECT selected.attendee_id, selected.question_id, selected.string_id,
-          line.id, 0
+          line.id
         ${fromLine}
         WHERE true
-        ON CONFLICT (attendee_id, question_id, booking_row_id, unit_index)
+        ON CONFLICT (attendee_id, question_id, booking_row_id)
           WHERE booking_row_id IS NOT NULL
         DO UPDATE SET string_id = excluded.string_id`,
     columns,
@@ -257,7 +255,7 @@ const lineAnswerStatements = (
 const answerSaveStatements = (
   { normalized, preparedStringRows }: PreparedAnswerSave,
   ref: AttendeeRef,
-  alongside: SqlStatement[] = [],
+  alongside: readonly SqlStatement[] = [],
 ): SqlStatement[] => {
   const statements: SqlStatement[] = [];
   const replaceAll: number[] = [];
@@ -337,9 +335,7 @@ export const prepareAttendeeAnswerSave = async (
         id,
         {
           ...answerSet,
-          lineAnswers: dedupeByQuestionAndLine(
-            arrayOrEmpty(answerSet.lineAnswers),
-          ),
+          lineAnswers: dedupeByWriteKey(arrayOrEmpty(answerSet.lineAnswers)),
           textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
         },
       ];
@@ -375,7 +371,7 @@ export const bindPreparedSaveToAttendee = (
 export const saveAttendeeAnswersTx = async (
   tx: TxScope,
   prepared: PreparedAnswerSave,
-  alongside: SqlStatement[] = [],
+  alongside: readonly SqlStatement[] = [],
 ): Promise<void> => {
   await tx.batch(answerSaveStatements(prepared, idsRef, alongside));
 };
@@ -385,15 +381,15 @@ export const attendeeAnswerSaveStatements = (
   prepared: PreparedAnswerSave,
 ): SqlStatement[] => answerSaveStatements(prepared, idsRef);
 
-/** Save each attendee's answers in one atomic batch. */
+/** Save answers in one atomic batch. Prepared text resolves to string ids
+ * in the same batch that interns it. */
 export const saveAttendeeAnswers = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
-  alongside: SqlStatement[] = [],
+  alongside: readonly SqlStatement[] = [],
 ): Promise<void> => {
   if (answersByAttendee.size === 0 && alongside.length === 0) return;
   const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
-  const statements = answerSaveStatements(prepared, idsRef, alongside);
-  await executeBatch(statements);
+  await executeBatch(answerSaveStatements(prepared, idsRef, alongside));
 };
 
 /** The save's statements for a reservation boundary: the one attendee is

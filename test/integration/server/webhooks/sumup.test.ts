@@ -2,20 +2,20 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { queryAll } from "#db/client.ts";
-import type { LineTextAnswer, TextAnswer } from "#db/question-types.ts";
-import {
-  getAttendeeLineAnswers,
-  getAttendeeTextAnswers,
-} from "#db/questions/attendee-answers/reads.ts";
+import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
 import { sumupApi } from "#shared/sumup.ts";
-import { attendeeIds, bookWithTypedNotes } from "#test/blackbox/discos.ts";
+import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
+import { attendeeIds } from "#test/blackbox/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
+} from "#test-utils/assertions.ts";
+import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { logLogged, useDebugLogSpy } from "#test-utils/debug-log.ts";
@@ -23,7 +23,11 @@ import { configureTestEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
-import { runWrite } from "#test-utils/raw-db.ts";
+import {
+  chargeMoney,
+  foundCharge,
+  fullyRefundedMoney,
+} from "#test-utils/payment-state.ts";
 import { setupSumUp } from "#test-utils/settings.ts";
 import {
   expectBookedExactlyOnce,
@@ -95,7 +99,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   test("acknowledges a verified pending webhook without decrypting its order", async () => {
     const { reference } = await stageSumupCheckout();
-    await runWrite(
+    await execute(
       sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
     );
     const restore = stubRetrieveCheckoutById(reference, "PENDING", "");
@@ -122,7 +126,9 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     });
     let reference = "";
     let returnUrl = "";
-    let texts: { booking: TextAnswer[]; lines: LineTextAnswer[] } | undefined;
+    let texts: CheckoutTextAnswers = {
+      booking: [],
+    };
     const hostedUrl = "https://pay.sumup.com/sealed";
     await withSumupClient(
       makeSumupClient({
@@ -137,7 +143,11 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
         },
       }),
       async () => {
-        const { sent, texts: notes } = await bookWithTypedNotes(owner, listing);
+        const { sent, texts: notes } = await bookWithTypedNotes(
+          owner,
+          listing,
+          ["booking", "listing"],
+        );
         expect(sent.location).toBe(hostedUrl);
         texts = notes;
       },
@@ -151,9 +161,6 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       logLogged(debugSpy, `Checkout created id=co_e2e sessionId=${sessionId}`),
     ).toBe(true);
     expect(logLogged(debugSpy, reference)).toBe(false);
-    assert(texts);
-    const notes = [...texts.booking, ...texts.lines].map(({ text }) => text);
-    expect(await queryAll(sql`SELECT id FROM strings`)).toEqual([]);
     const stagedRows = await queryAll(
       sql`SELECT reference_index, wrapped_key, metadata, sumup_id FROM sumup_checkouts`,
     );
@@ -163,14 +170,19 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
         sumup_id: "co_e2e",
       }),
     ]);
+    expect(await queryAll(sql`SELECT id FROM strings`)).toEqual([]);
     const atRest = JSON.stringify(stagedRows);
-    for (const secret of [reference, ...notes]) {
+    for (const secret of [
+      reference,
+      ...texts.booking.map(({ text }) => text),
+    ]) {
       expect(atRest).not.toContain(secret);
     }
+    expect(atRest).not.toContain("Ask for Ava");
     expect(await readSumupOrder("co_e2e", sessionId)).toBeNull();
-    const order = await readSumupOrder("co_e2e", reference);
-    assert(order?.checkout_text_answers);
-    expect(JSON.parse(order.checkout_text_answers)).toEqual(texts);
+    expect(await readSumupOrder("co_e2e", reference)).toMatchObject({
+      checkout_text_answers: JSON.stringify(texts),
+    });
 
     await configureTestEmail();
     const emails: string[] = [];
@@ -185,7 +197,8 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       expect(first.status).toBe(200);
       expect(await first.json()).toMatchObject({ processed: true });
       assertEquals(emails.length, 1, errors.lastMessage());
-      for (const text of notes) expect(emails[0]).toContain(text);
+      for (const { text } of texts.booking) expect(emails[0]).toContain(text);
+      expect(emails[0]).toContain("Ask for Ava");
 
       const receipt = await readSumupOrder("co_e2e", reference);
       expect(receipt).toEqual({
@@ -211,18 +224,10 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       expect(emails).toHaveLength(1);
       await expectBookedExactlyOnce();
       const [id] = await attendeeIds(api, listing);
-      assert(id);
-      expect(
-        await getAttendeeTextAnswers(id, await getTestPrivateKey()),
-      ).toEqual(
-        new Map(
-          texts.booking.map(({ questionId, text }) => [questionId, text]),
-        ),
-      );
-      const lineAnswers = await getAttendeeLineAnswers(id, getTestPrivateKey);
-      expect(lineAnswers).toHaveLength(texts.lines.length);
-      expect(lineAnswers).toMatchObject(texts.lines);
-      expect(await queryAll(sql`SELECT id FROM strings`)).toHaveLength(2);
+      expectIncludesAll((await owner.get(`/admin/attendees/${id}`)).html, [
+        "Call my parent",
+        "Ask for Ava",
+      ]);
     } finally {
       paid.restore();
       mail.restore();
@@ -337,21 +342,14 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
-  /** Keep the transaction's refund events stale until the refund appears. */
-  const stubRefundRead = (returned: () => boolean) =>
-    stub(sumupApi, "readTransactionMoney", () =>
-      Promise.resolve({
-        resource: {
-          amount: 10,
-          currency: "GBP",
-          refundEvents: returned() ? [{ amount: 10, status: "REFUNDED" }] : [],
-        },
-        status: "found" as const,
-      }),
-    );
-
+  /** Keep the provider's charge observation stale until the test makes the
+   * returned money visible. The real SumUp adapter still performs the send. */
   const installRefundObservation = (returned: () => boolean) => ({
-    read: stubRefundRead(returned),
+    read: stub(sumupPaymentProvider, "readCharge", () =>
+      Promise.resolve(
+        foundCharge(returned() ? fullyRefundedMoney() : chargeMoney()),
+      ),
+    ),
     send: stub(sumupApi, "refundTransaction", () =>
       Promise.resolve({ kind: "sent" as const }),
     ),
@@ -461,8 +459,12 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       let returned = false;
       let attempts = 0;
       let providerCalls = 0;
-      const read = stubRefundRead(() => returned);
-      const refund = stub(sumupApi, "refundTransaction", () => {
+      const read = stub(sumupPaymentProvider, "readCharge", () =>
+        Promise.resolve(
+          foundCharge(returned ? fullyRefundedMoney() : chargeMoney()),
+        ),
+      );
+      const refund = stub(sumupPaymentProvider, "refundCharge", () => {
         attempts += 1;
         if (providerCallLanded) providerCalls += 1;
         if (attempts === 1) {

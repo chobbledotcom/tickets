@@ -105,11 +105,6 @@ const FORGED_FIELDS: [string, (shop: PupilShop) => string, string][] = [
       fieldFor(question, discoA, { parent: discoB }),
     notBooked("Disco A with Disco B"),
   ],
-  [
-    "a second ticket of a booked listing",
-    ({ discoA, question }) => fieldFor(question, discoA).replace(/0$/, "1"),
-    notBooked("Disco A"),
-  ],
 ];
 
 describeWithEnv(

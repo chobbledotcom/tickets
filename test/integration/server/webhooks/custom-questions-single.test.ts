@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { queryAll } from "#db/client.ts";
+import { getDb } from "#db/client.ts";
 import {
   getAttendeeAnswersBatch,
   getAttendeeTextAnswers,
@@ -33,34 +33,6 @@ describeWithEnv(
       return attendees[0]!.id;
     };
 
-    /** Send a paid order of one £10 ticket on the listing through the webhook.
-     * The metadata carries the buyer and these answer fields. `key` names the
-     * event, the payment and the session. */
-    const processPaidOrder = (
-      listingId: number,
-      key: string,
-      {
-        email,
-        name,
-        ...answers
-      }: Record<string, string> & {
-        email: string;
-        name: string;
-      },
-    ) =>
-      expectWebhookProcessed(
-        checkoutSessionEvent({
-          amountTotal: 1000,
-          eventId: `evt_${key}`,
-          metadata: signedMeta(
-            { email, items: singleItem(listingId, 1, 1000), name, ...answers },
-            1000,
-          ),
-          paymentIntent: `pi_${key}`,
-          sessionId: `cs_${key}`,
-        }),
-      );
-
     test("saves custom question answers for paid single-ticket checkout", async () => {
       await setupStripe();
 
@@ -78,13 +50,25 @@ describeWithEnv(
         text: "Dietary needs?",
       });
 
-      await processPaidOrder(listing.id, "single_q", {
-        answer_ids: JSON.stringify({
-          [String(listing.id)]: [a1.id],
+      await expectWebhookProcessed(
+        checkoutSessionEvent({
+          amountTotal: 1000,
+          eventId: "evt_single_q",
+          metadata: signedMeta(
+            {
+              answer_ids: JSON.stringify({
+                [String(listing.id)]: [a1.id],
+              }),
+              email: "qsingle@example.com",
+              items: singleItem(listing.id, 1, 1000),
+              name: "Q Single Buyer",
+            },
+            1000,
+          ),
+          paymentIntent: "pi_single_q",
+          sessionId: "cs_single_q",
         }),
-        email: "qsingle@example.com",
-        name: "Q Single Buyer",
-      });
+      );
 
       const attendeeId = await soleAttendeeId(listing.id);
 
@@ -95,7 +79,7 @@ describeWithEnv(
       expect(batch.get(attendeeId)).toEqual([a1.id]);
     });
 
-    test("settles booking-only text metadata without a lines property", async () => {
+    test("keeps submitted text sealed until the paid webhook books it", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -109,6 +93,7 @@ describeWithEnv(
         text: "Access needs?",
       });
 
+      // Capture the real form submission, then use the production sealer.
       const { stubCheckout } = await import("#test-utils/checkout.ts");
       const { checkout, getCaptured } = stubCheckout("cs_round_trip");
       const { expectCheckoutRedirect } = await import(
@@ -127,17 +112,23 @@ describeWithEnv(
         checkout.restore();
       }
 
-      const intent = getCaptured()!;
-      expect(intent.textAnswers).toEqual({
+      expect(getCaptured()!.textAnswers).toEqual({
         booking: [{ questionId: question.id, text: "Step-free entrance" }],
       });
-      expect(await queryAll(sql`SELECT id FROM strings`)).toEqual([]);
-
+      expect((await getDb().execute(sql`SELECT id FROM strings`)).rows).toEqual(
+        [],
+      );
+      const metadata = await assembleCheckoutMetadata(
+        "stripe",
+        getCaptured()!,
+        1000,
+      );
+      expect(JSON.stringify(metadata)).not.toContain("Step-free entrance");
       await expectWebhookProcessed(
         checkoutSessionEvent({
           amountTotal: 1000,
           eventId: "evt_round_trip",
-          metadata: await assembleCheckoutMetadata("stripe", intent, 1000),
+          metadata,
           paymentIntent: "pi_round_trip",
           sessionId: "cs_round_trip",
         }),

@@ -72,7 +72,7 @@ export const loadLineAnswerRows = async (
     return {
       answer: text ?? t("attendee_form.no_answer"),
       name: lineAnswerName(
-        questionTextFlat(wording),
+        { text: questionTextFlat(wording) },
         date ? `${listing}, ${date}` : listing,
       ),
       notes: lineAnswerNotes(answer),

@@ -102,7 +102,6 @@ const lineAnswer = (
   questionId,
   startAt,
   text,
-  unit: 0,
 });
 
 /** CSV lines for Alice and Bob with these line answers. */
@@ -259,23 +258,51 @@ describe("CSV with custom questions", () => {
     expect(row!.split(",").length).toBe(header!.split(",").length);
   });
 
-  test("a question for each line takes one column regardless of quantity", () => {
-    const [header, alice, bob] = lineAnswerCsv([GLOW_Q], 4, [
-      [1, [lineAnswer(5, "Kit", { quantity: 4 })]],
-    ]);
+  /** Line answers in a CSV: the question, Alice's booked quantity, each
+   * attendee's answers, and how the header and two rows end. */
+  const LINE_CSVS: [
+    string,
+    QuestionWithAnswers,
+    number,
+    [number, CsvLineAnswer[]][],
+    string,
+    [string, string],
+  ][] = [
+    [
+      "a question for each line takes one column regardless of quantity",
+      GLOW_Q,
+      4,
+      [[1, [lineAnswer(5, "Kit", { quantity: 4 })]]],
+      ",Glow name",
+      [",Kit", ","],
+    ],
+    [
+      "keeps a listing answer out of the export if that row is no longer booked",
+      GLOW_Q,
+      4,
+      [[1, [lineAnswer(5, "Kit", { quantity: 0 })]]],
+      ",Glow name",
+      [",", ","],
+    ],
+  ];
 
-    expect(header?.endsWith(",Glow name")).toBe(true);
-    expect(alice?.endsWith(",Kit")).toBe(true);
-    expect(bob?.endsWith(",")).toBe(true);
-  });
+  for (const [
+    name,
+    asked,
+    quantity,
+    answers,
+    headerEnd,
+    rowEnds,
+  ] of LINE_CSVS) {
+    test(name, () => {
+      const lines = lineAnswerCsv([asked], quantity, answers).slice(0, 3);
+      const ends = [headerEnd, ...rowEnds];
 
-  test("keeps a listing answer out of the export if that row is no longer booked", () => {
-    const [, alice] = lineAnswerCsv([GLOW_Q], 4, [
-      [1, [lineAnswer(5, "Kit", { quantity: 0 })]],
-    ]);
-
-    expect(alice?.endsWith(",")).toBe(true);
-  });
+      expect(lines.map((line, at) => line.slice(-ends[at]!.length))).toEqual(
+        ends,
+      );
+    });
+  }
 
   /** One attendee with two booking rows of one listing: the rows that the
    * export holds, the attendee's answers, and how each row ends. A row holds

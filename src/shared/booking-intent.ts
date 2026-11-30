@@ -8,7 +8,7 @@
  */
 
 import * as v from "valibot";
-import type { LineTicket, TextAnswer } from "#db/question-types.ts";
+import type { LineSlot, TextAnswer } from "#db/question-types.ts";
 import { parseReservationAmount } from "#shared/reservation-amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
@@ -63,16 +63,12 @@ const LineTextAnswerSchema = v.strictObject({
   listingId: positiveInt,
   packageGroupId: integerAtLeast(0),
   parentListingId: integerAtLeast(0),
-  unit: v.pipe(
-    v.number(),
-    v.check((unit) => unit === 0),
-  ),
 });
 
 /** The text that stays in the sealed order until the booking commits. */
 export type CheckoutTextAnswers = {
   booking: TextAnswer[];
-  lines?: (TextAnswer & LineTicket)[] | undefined;
+  lines?: (TextAnswer & LineSlot)[] | undefined;
 };
 
 const CheckoutTextAnswersSchema: v.GenericSchema<unknown, CheckoutTextAnswers> =
