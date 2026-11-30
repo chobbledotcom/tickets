@@ -25,7 +25,7 @@ type SmsGatewayFormData = {
 };
 
 export const handleSmsGatewayPost = settingsHandler<SmsGatewayFormData>({
-  advanced: true,
+  endpoint: "smsGateway",
   extract: (form) => ({
     baseUrl: form.getString("smsGatewayBaseUrl").trim(),
     passphrase: processSecretField(form, "smsGatewayPassphrase"),
@@ -33,7 +33,6 @@ export const handleSmsGatewayPost = settingsHandler<SmsGatewayFormData>({
     username: form.getString("smsGatewayUsername").trim(),
     webhookSecret: processSecretField(form, "smsGatewayWebhookSecret"),
   }),
-  formId: "settings-sms-gateway",
   label: "SMS gateway settings",
   save: async ({ username, baseUrl, password, passphrase, webhookSecret }) => {
     await settings.update.smsGatewayUsername(username);

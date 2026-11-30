@@ -9,6 +9,7 @@ import { formatBytes } from "#shared/format-units.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { IMAGE_UPLOAD_ACCEPT } from "#shared/images/formats.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import type { SettingsPageState } from "#templates/admin/settings.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -25,15 +26,13 @@ export const HeaderImageForm = (s: SettingsPageState): JSX.Element | null =>
             src={getImageProxyUrl(s.headerImageUrl)}
           />
           <SaveForm
-            action="/admin/settings/header-image/delete"
-            id="settings-header-image-delete"
+            {...settingsFormTarget("headerImageDelete")}
             submitIcon="trash-2"
             submitLabel={t("admin.listings.remove_image")}
           />
         </div>
       )}
       <SettingsSection
-        action="/admin/settings/header-image"
         description={
           <p>
             <Raw
@@ -44,6 +43,7 @@ export const HeaderImageForm = (s: SettingsPageState): JSX.Element | null =>
           </p>
         }
         enctype="multipart/form-data"
+        endpoint="headerImage"
         submitLabel={t("common.upload")}
         title={t("settings.header_image")}
       >
