@@ -3,16 +3,13 @@
  */
 
 import { t } from "#i18n";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { emailTemplateFields } from "#templates/components/email-template-fields.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { DEFAULT_TEMPLATES } from "#templates/email/defaults.ts";
 
-export const AdminEmailTemplateForm = (
-  s: AdvancedSettingsPageState,
-): JSX.Element => (
+export const AdminEmailTemplateForm: AdvancedSettingsSection = (s) => (
   <SettingsSection
-    action="/admin/settings/email-templates/admin"
     description={
       <p>
         Customise the notification email sent to the business email when a
@@ -21,7 +18,7 @@ export const AdminEmailTemplateForm = (
         to use the default template.
       </p>
     }
-    id="settings-email-tpl-admin"
+    endpoint="emailTemplatesAdmin"
     submitLabel={t("settings.advanced.save_admin_notification_template")}
     title={t("settings.advanced.admin_notification_email")}
   >

@@ -2,7 +2,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
-  CONTENT_FIELD_LIMITS,
   contentSlugField,
   defineContentForms,
 } from "#routes/admin/content-form-fields.ts";
@@ -19,8 +18,8 @@ const content = defineContentForms({
 });
 
 const contentCaps = {
-  metaDescription: CONTENT_FIELD_LIMITS.metaDescription,
-  metaTitle: CONTENT_FIELD_LIMITS.metaTitle,
+  metaDescription: 160,
+  metaTitle: 64,
   name: MAX_INPUT_LENGTH,
 };
 

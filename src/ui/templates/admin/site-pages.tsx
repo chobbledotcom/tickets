@@ -7,7 +7,6 @@ import { t } from "#i18n";
 import {
   sitePageEditForm,
   sitePageForm,
-  sitePageToValues,
 } from "#routes/admin/site-pages-form.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -207,10 +206,9 @@ const ItemPicker = ({
 
 /** The Edit tab's panel: the page-fields form (name, editable slug + public
  * link, SEO meta, the Hidden box, markdown body) posting to the update route. */
-export const sitePageEditPanel = contentEntityEditPanel(
+export const sitePageEditPanel = contentEntityEditPanel<SitePage>(
   LIST,
   sitePageEditForm,
-  sitePageToValues,
 );
 
 /** The Items tab's panel: the page's current contents (reorderable, each

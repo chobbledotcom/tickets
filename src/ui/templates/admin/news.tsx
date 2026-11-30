@@ -7,11 +7,7 @@
  */
 
 import { t } from "#i18n";
-import {
-  newsPostEditForm,
-  newsPostForm,
-  newsPostToValues,
-} from "#routes/admin/news-form.ts";
+import { newsPostEditForm, newsPostForm } from "#routes/admin/news-form.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -66,10 +62,9 @@ export const newsPages = defineRecordPages(newsRecord, {
 /** The Edit tab's panel: the pre-filled fields form (name, the editable slug
  * with its public link, SEO meta, snippet, markdown body) posting to the update
  * route. */
-export const newsEditPanel = contentEntityEditPanel(
+export const newsEditPanel = contentEntityEditPanel<NewsPost>(
   LIST,
   newsPostEditForm,
-  (post: NewsPost) => newsPostToValues(post),
 );
 
 export const adminNewsDeletePage = prefixedDeletePage("news", LIST);

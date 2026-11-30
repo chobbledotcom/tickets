@@ -35,13 +35,16 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
-  ADMIN_API_RESOURCES,
   type AdminApiSitePage,
-} from "#shared/admin-api-resources.ts";
+  FIXED_PAGE_REFUSALS,
+  type FixedPage,
+  type FixedPageMethod,
+  fixedPageRouteTable,
+} from "#shared/admin-api-site-pages.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
-import type { CrudApiHandlers } from "#shared/rest/crud-api-types.ts";
 import {
   apiEntityGate,
   parseAndValidate,
@@ -260,33 +263,13 @@ const handleDelete: RouteHandlerFn = withPage(async (page, body) => {
 
 // ─── Fixed pages (home, contact, terms) ────────────────────────
 
-/** The three fixed pages: not site_pages rows, but the settings-backed public
- *  pages. Each names the setting that holds its content and the writer that
- *  changes it. Only the content can change. */
-const FIXED_PAGES = {
-  contact: {
-    content: () => settings.contactPageText,
-    save: (content: string) => settings.update.contactPageText(content),
-  },
-  home: {
-    content: () => settings.homepageText,
-    save: (content: string) => settings.update.homepageText(content),
-  },
-  terms: {
-    content: () => settings.terms,
-    save: (content: string) => settings.update.terms(content),
-  },
-} as const satisfies Record<
-  string,
-  { content: () => string; save: (content: string) => Promise<void> }
->;
-
-type FixedPageName = keyof typeof FIXED_PAGES;
+/** The text that the fixed page's setting holds. */
+const fixedPageText = (page: FixedPage): string => settings[page.setting];
 
 /** The fixed page as the API answers with it: only its name and its
  *  content. A fixed page has no id, slug, parent, or hidden flag. */
-const fixedPageResponse = (name: FixedPageName, content: string): Response =>
-  jsonResponse({ [RESPONSE_KEY]: { content, name } });
+const fixedPageResponse = (page: FixedPage, content: string): Response =>
+  jsonResponse({ [RESPONSE_KEY]: { content, name: page.name } });
 
 /** A fixed-page route's body handler: the parsed JSON body in, the response
  *  out. */
@@ -303,43 +286,42 @@ const fixedPageRoute =
     withAuth(request, SITE_API, (_session, body) => handle(body));
 
 /** GET /api/admin/site-pages/:name — read one fixed page. */
-const handleFixedGet = (name: FixedPageName): RouteHandlerFn =>
-  fixedPageRoute(async () =>
-    fixedPageResponse(name, FIXED_PAGES[name].content()),
-  );
+const handleFixedGet = (page: FixedPage): RouteHandlerFn =>
+  fixedPageRoute(async () => fixedPageResponse(page, fixedPageText(page)));
 
 /** PUT /api/admin/site-pages/:name — update one fixed page's content. The
  *  shared content rule refuses a field the page cannot carry, and an
  *  unusable content value. The settings writer stores the text and bumps
  *  the settings version, so the public page and the sitemap reload. */
-const handleFixedUpdate = (name: FixedPageName): RouteHandlerFn =>
+const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
   fixedPageRoute(async (body) => {
-    const content = toFixedPageContent(body, FIXED_PAGES[name].content());
+    const content = toFixedPageContent(body, fixedPageText(page));
     if (!content.ok) return apiErrorResponse(content.error);
-    await FIXED_PAGES[name].save(content.value);
-    await logActivity(`${ENTRY.label} '${name}' updated`);
-    return fixedPageResponse(name, content.value);
+    await settings.update[page.setting](content.value);
+    await logActivity(`${ENTRY.label} '${page.name}' updated`);
+    return fixedPageResponse(page, content.value);
   });
 
-/** POST and DELETE on a fixed page answer a refusal. The admin form has
- *  no create or delete for home, contact, or terms, so the JSON API
- *  refuses them the same way. */
-const handleFixedRefusal = (verb: "created" | "deleted"): RouteHandlerFn =>
-  fixedPageRoute(async () => apiErrorResponse(`fixed pages cannot be ${verb}`));
+/** POST and DELETE on a fixed page answer a refusal. */
+const handleFixedRefusal = (
+  method: keyof typeof FIXED_PAGE_REFUSALS,
+): RouteHandlerFn =>
+  fixedPageRoute(async () => apiErrorResponse(FIXED_PAGE_REFUSALS[method]));
 
-/** The four routes one fixed page answers to, keyed the way the resource
- *  table declares them. The literal name segment beats the content pages'
- *  `:pageId` route (which only matches digits). */
-const FIXED_PAGE_NAMES = ["contact", "home", "terms"] as const;
+/** The handler that each verb gives one fixed page. */
+const FIXED_PAGE_HANDLERS: Record<
+  FixedPageMethod,
+  (page: FixedPage) => RouteHandlerFn
+> = {
+  DELETE: () => handleFixedRefusal("DELETE"),
+  GET: handleFixedGet,
+  POST: () => handleFixedRefusal("POST"),
+  PUT: handleFixedUpdate,
+};
 
-const fixedPageHandlers = Object.fromEntries(
-  FIXED_PAGE_NAMES.flatMap((name) => [
-    [`${name}-delete`, handleFixedRefusal("deleted")],
-    [`${name}-get`, handleFixedGet(name)],
-    [`${name}-post`, handleFixedRefusal("created")],
-    [`${name}-put`, handleFixedUpdate(name)],
-  ]),
-) as NonNullable<CrudApiHandlers<typeof ENTRY>["customHandlers"]>;
+const fixedPageHandlers = fixedPageRouteTable((page, method) =>
+  FIXED_PAGE_HANDLERS[method](page),
+);
 
 // ─── Routes ─────────────────────────────────────────────────────
 
