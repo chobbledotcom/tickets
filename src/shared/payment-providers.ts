@@ -9,6 +9,7 @@
 
 import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
+import { STRIPE_CHECKOUT_EVENTS } from "#shared/stripe/webhook-events.ts";
 import type { PaymentProviderType } from "#types";
 
 /** Whether one exact refund request may safely be repeated. A keyed provider
@@ -17,6 +18,8 @@ import type { PaymentProviderType } from "#types";
 export type RefundProviderCapability = "keyed" | "keyless";
 
 export type PaymentProviderMeta = {
+  /** The webhook event names that report a checkout as completed. */
+  readonly checkoutCompletedEventTypes: readonly string[];
   /** Origins the provider's hosted checkout posts to, so the page's
    * `form-action` policy lets the buyer leave for it. `sandbox` is named only
    * where the provider hosts its test checkout somewhere else; without it the
@@ -74,6 +77,7 @@ const squareCheckoutOrigins = (apiDomain: string): readonly string[] => [
  * radio list, so keep it in the order operators should see. */
 export const PAYMENT_PROVIDERS = {
   square: {
+    checkoutCompletedEventTypes: ["payment.updated"],
     checkoutFormOrigins: {
       live: squareCheckoutOrigins("squareup.com"),
       sandbox: squareCheckoutOrigins("squareupsandbox.com"),
@@ -89,6 +93,7 @@ export const PAYMENT_PROVIDERS = {
     },
   },
   stripe: {
+    checkoutCompletedEventTypes: STRIPE_CHECKOUT_EVENTS,
     checkoutFormOrigins: { live: ["https://checkout.stripe.com"] },
     currencies: null,
     label: "Stripe",
@@ -101,6 +106,7 @@ export const PAYMENT_PROVIDERS = {
     },
   },
   sumup: {
+    checkoutCompletedEventTypes: ["CHECKOUT_STATUS_CHANGED"],
     // The docs return checkout.sumup.com; pay.sumup.com is also used, so the
     // policy allows both.
     checkoutFormOrigins: {
@@ -175,4 +181,15 @@ export const providerCheckoutFormOrigins = (
   const meta: PaymentProviderMeta = PAYMENT_PROVIDERS[id];
   const { live, sandbox: sandboxOrigins } = meta.checkoutFormOrigins;
   return sandbox && sandboxOrigins !== undefined ? sandboxOrigins : live;
+};
+
+/** Whether one provider's webhook event reports a checkout as completed. */
+export const isCheckoutCompletedEvent = (
+  id: PaymentProviderType,
+  eventType: string,
+): boolean => {
+  // Read through the declared shape: `as const` narrows each list to its own
+  // literals.
+  const meta: PaymentProviderMeta = PAYMENT_PROVIDERS[id];
+  return meta.checkoutCompletedEventTypes.includes(eventType);
 };
