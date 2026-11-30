@@ -15,6 +15,7 @@ import { hasDuplicateBookingSlot } from "#db/attendees/booking-slot.ts";
 import { getListingsById } from "#db/listings/records.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
+import { requiredMapValue } from "#fp";
 import {
   parseEach,
   parseLinePrice,
@@ -23,6 +24,11 @@ import {
 } from "#shared/booking-inputs.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import type { CreateAdjustment } from "#shared/checkout-complete.ts";
+import {
+  CONTACT_INFO_KEYS,
+  type ContactInfoKey,
+  contactInfoFrom,
+} from "#shared/contact-info.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { parseArray, requireStrings } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -33,13 +39,7 @@ import {
   instantToEpochMs,
   isInstant,
 } from "#shared/validation/timestamp.ts";
-import {
-  validateAddress,
-  validateEmail,
-  validateName,
-  validatePhone,
-  validateSpecialInstructions,
-} from "#templates/fields/validators.ts";
+import { contactValueError } from "#templates/fields/validators.ts";
 import {
   type ContactInfo,
   clampDurationDays,
@@ -110,52 +110,32 @@ const optionalText = (raw: unknown, label: string): Result<string> =>
       ? okResult(raw)
       : errorResult(`${label} must be text`);
 
-/** One optional contact field: parse the text, then validate when non-empty.
- *  An empty value passes (the manual-add form accepts blank contact fields). */
-const optionalContactField = (
-  raw: unknown,
-  label: string,
-  validate: (value: string) => string | null,
+/** One contact field: parse the text, then check it by its rule. An empty
+ *  value passes (the manual-add form accepts blank contact fields). */
+const contactValue = (
+  body: AttendeeBody,
+  key: ContactInfoKey,
 ): Result<string> => {
-  const parsed = optionalText(raw, label);
+  const parsed = optionalText(body[key], key);
   if (!parsed.ok) return parsed;
-  if (parsed.value) {
-    const error = validate(parsed.value);
-    if (error) return errorResult(error);
-  }
+  const error = contactValueError(key, parsed.value);
+  if (error) return errorResult(error);
   return parsed;
 };
 
-/** The contact block's refusal, or the validated contact fields. */
+/** The contact block's refusal, or the validated contact fields. The name is
+ *  required and trimmed before the rules run. */
 export const parseContact = (body: AttendeeBody): Result<ContactInfo> => {
   const required = requireStrings({ name: body.name }, ["name"]);
   if (!required.ok) return required;
-  const { name } = required.value;
-  const nameError = validateName(name);
-  if (nameError) return errorResult(nameError);
-  const email = optionalContactField(body.email, "email", validateEmail);
-  if (!email.ok) return email;
-  const phone = optionalContactField(body.phone, "phone", validatePhone);
-  if (!phone.ok) return phone;
-  const address = optionalContactField(
-    body.address,
-    "address",
-    validateAddress,
-  );
-  if (!address.ok) return address;
-  const instructions = optionalContactField(
-    body.special_instructions,
-    "special_instructions",
-    validateSpecialInstructions,
-  );
-  if (!instructions.ok) return instructions;
-  return okResult({
-    address: address.value,
-    email: email.value,
-    name,
-    phone: phone.value,
-    special_instructions: instructions.value,
-  });
+  const checked = { ...body, ...required.value };
+  const values = new Map<ContactInfoKey, string>();
+  for (const key of CONTACT_INFO_KEYS) {
+    const value = contactValue(checked, key);
+    if (!value.ok) return value;
+    values.set(key, value.value);
+  }
+  return okResult(contactInfoFrom((key) => requiredMapValue(values, key)));
 };
 
 /** The standard-line refusal, or null when the line carries none of the

@@ -8,9 +8,9 @@ import {
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import {
   adminBuiltSiteDeletePage,
-  adminBuiltSiteNewPage,
   adminBuiltSitesPage,
   BuiltSiteEditPanel,
+  builtSitePages,
   builtSiteToFieldValues,
 } from "#templates/admin/built-sites.tsx";
 import {
@@ -194,7 +194,7 @@ describe("built-site templates", () => {
 
     test("renders new, edit, and delete destinations and labels", () => {
       const site = testBuiltSite({ id: 42, name: "Delete <site>" });
-      const newPage = adminBuiltSiteNewPage(OWNER_SESSION);
+      const newPage = builtSitePages.newPage(OWNER_SESSION);
       expectIncludesAll(newPage, [
         'action="/admin/built-sites"',
         "Add Built Site",
