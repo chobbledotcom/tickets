@@ -233,15 +233,16 @@ describe("the shapes the documentation is measured against", () => {
     });
   });
 
-  test("a booking may leave the number of bundles to the endpoint", () => {
+  test("a booking must say how many bundles it takes", () => {
     const booking = JSON.parse(
       documented(PUBLIC_API_ENDPOINTS, "POST", "/api/packages/:slug/book")
         .request!,
     );
     const { quantity: _ordered, ...unstated } = booking;
 
-    // Saying nothing means one bundle, and a digit string spells a number.
-    expectAccepted(PackageBookRequestSchema, unstated);
+    // The endpoint answers "Quantity is required" to a booking without one.
+    // A digit string spells a number.
+    expectRefused(PackageBookRequestSchema, unstated);
     expectAccepted(PackageBookRequestSchema, { ...booking, quantity: "2" });
   });
 
