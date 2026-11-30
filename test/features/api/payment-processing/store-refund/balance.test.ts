@@ -33,7 +33,7 @@ describeWithEnv(
         null,
         "http://localhost",
       );
-      if (result.type !== "success") throw new Error("booking failed");
+      if (result.kind !== "reserved") throw new Error("booking failed");
       return { attendee: result.attendee, listing };
     };
 
