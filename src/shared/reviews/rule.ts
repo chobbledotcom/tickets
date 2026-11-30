@@ -4,7 +4,6 @@
 
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
-import { checkedName } from "#shared/validation/name.ts";
 
 /** One review as a form and a write carry it. The URL index is computed by
  *  the table module. */
@@ -19,20 +18,11 @@ export type ReviewInput = {
 export type ReviewRuleError =
   | "dateInvalid"
   | "nameRequired"
-  | "nameTooLong"
   | "ratingInvalid"
   | "textRequired"
-  | "textTooLong"
-  | "urlInvalid"
-  | "urlTooLong";
+  | "urlInvalid";
 
-export type ReviewRuleLimits = {
-  name: number;
-  text: number;
-};
-
-const urlError = (url: string, max: number): ReviewRuleError | null => {
-  if (url.length > max) return "urlTooLong";
+const urlError = (url: string): ReviewRuleError | null => {
   try {
     const parsed = new URL(url);
     return parsed.protocol === "http:" || parsed.protocol === "https:"
@@ -46,30 +36,25 @@ const urlError = (url: string, max: number): ReviewRuleError | null => {
 const validRating = (rating: number): boolean =>
   Number.isInteger(rating) && rating >= 1 && rating <= 5;
 
-/** The one review rule. The form checks the same facts first. This keeps both
- *  admin doors and a later import to the same limits. */
+/** The one review rule. The form checks the same facts first. The record's
+ *  fields cap the length of each text before the rule runs. */
 export const reviewRule = (
   input: ReviewInput,
-  limits: ReviewRuleLimits,
 ): Result<ReviewInput, ReviewRuleError> => {
-  const name = checkedName<ReviewRuleError>(input.name, "nameRequired", {
-    error: "nameTooLong",
-    length: limits.name,
-  });
-  if (!name.ok) return errorResult(name.error);
+  const name = input.name.trim();
+  if (name === "") return errorResult("nameRequired");
   if (input.rating !== null && !validRating(input.rating)) {
     return errorResult("ratingInvalid");
   }
   if (!isIsoDate(input.date)) return errorResult("dateInvalid");
   const text = input.text.trim();
   if (text === "") return errorResult("textRequired");
-  if (text.length > limits.text) return errorResult("textTooLong");
   const url = input.url === null ? "" : input.url.trim();
-  const problem = url === "" ? null : urlError(url, limits.text);
+  const problem = url === "" ? null : urlError(url);
   if (problem !== null) return errorResult(problem);
   return okResult({
     date: input.date,
-    name: name.value,
+    name,
     rating: input.rating,
     text,
     url: url === "" ? null : url,

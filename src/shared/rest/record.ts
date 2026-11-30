@@ -14,6 +14,7 @@ import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
+import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import {
   type AdminRecord,
   type AnswersOf,
@@ -31,6 +32,7 @@ import {
   type RecordWrites,
   type Refused,
   type RowOf,
+  recordFieldsOrNull,
   recordSurfaceOf,
   type StateOf,
   type UpdateCommand,
@@ -203,6 +205,7 @@ const buildRecord = <
   type State = StateOf<Shape>;
   type RecordTable = TableHandle<RecordTableOf<Shape>>;
   const surface = recordSurfaceOf(spec.surface);
+  const fields = recordFieldsOrNull(spec) ?? [];
   const rule = spec.rule ?? acceptInput;
   const getAll =
     spec.getAll ??
@@ -295,14 +298,15 @@ const buildRecord = <
     verb: string;
   };
 
-  /** Run the record's own input check, then the write command it guards. Both
-   * write paths and both doors run this one check. Not async: a write that is
-   * missing its table still throws where the caller can catch it. */
+  /** Run the length caps of the record's fields, then the write command they
+   * guard. Both write paths and both doors run this one check. Not async: a
+   * write that is missing its table still throws where the caller can catch
+   * it. */
   const checked = <Answer>(
     input: Input,
     run: () => Promise<Answer>,
   ): Promise<Answer | Refused> => {
-    const message = spec.inputCheck?.(input) ?? null;
+    const message = fieldsTooLongErrorOrNull(fields, input as object);
     return message === null
       ? run()
       : Promise.resolve<Refused>({ kind: "refused", message });
@@ -390,7 +394,7 @@ const buildRecord = <
       plan,
       statementFor: (value) =>
         recordsOf(table).insertStatement(
-          newRecordOf(table, spec.fieldDefaults)(value as object),
+          newRecordOf(table, fields)(value as object),
         ),
       verb: "created",
     });

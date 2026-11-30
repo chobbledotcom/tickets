@@ -32,7 +32,7 @@ const itemsTab = writeFormTab<SitePage>(
 export const sitePageEntityPage: EditEntityPage<SitePage> =
   defineSiteContentPage<SitePage>({
     ...recordPageIds(sitePageRecord),
-    deleteLabelKey: "site.pages.delete_submit",
+    deleteLabelKey: "site.pages.delete.submit",
     editPanel: sitePageEditPanel,
     extraTabs: [itemsTab],
     itemType: "page",
