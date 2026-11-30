@@ -7,17 +7,22 @@ import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
 import {
-  attendeeIds,
   book,
-  type Discos,
   fieldFor,
   openDiscos,
   pupilNames,
   textOf,
-  ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  bookedThree,
+  HIDDEN,
+  hidden,
+  type Shop,
+  setQuantity,
+  withBooking,
+} from "#test/blackbox/hidden-answers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
@@ -26,28 +31,6 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-
-/** The words of the warning about hidden answers. */
-const hidden = (count: number) =>
-  `${count === 1 ? "1 answer is for a ticket that is" : `${count} answers are for tickets that are`} no longer booked. Raise the quantity to show them again, or delete them.`;
-
-/** Words that any warning about hidden answers holds. */
-const HIDDEN = "no longer booked. Raise the quantity";
-
-type Shop = Discos & { readonly question: number };
-
-/** The booking of a shop's only parent on disco A. */
-const withBooking = async (shop: Shop): Promise<Shop & { id: number }> => {
-  const [id] = await attendeeIds(shop.api, shop.discoA);
-  return { ...shop, id: requireValue(id, "Disco A has no booking") };
-};
-
-/** A parent books three places on disco A, and types a name for each. */
-const bookedThree = async (): Promise<Shop & { id: number }> => {
-  const shop = await withPupilName(await openDiscos(), undefined, "quantity");
-  await book(shop, [3, 0], ticketNames(shop, ["Ava", "Amy", "Abe"]));
-  return withBooking(shop);
-};
 
 const QUESTION_BOOKINGS = v.object({
   bookings: v.array(
@@ -65,14 +48,6 @@ const apiAnswers = async (shop: Shop) =>
         .body,
     )
     .bookings.map(({ free_text, line }) => [line.ticket, free_text]);
-
-/** The owner sets the quantity of the booking's only line. */
-const setQuantity = (shop: Shop & { id: number }, quantity: number) =>
-  shop.owner.submit(
-    `/admin/attendees/${shop.id}/edit`,
-    { qty0: String(quantity) },
-    `/admin/attendees/${shop.id}`,
-  );
 
 /** The style and the text of each flash message on a page. */
 const flashesOf = (html: string): [string, string][] =>
