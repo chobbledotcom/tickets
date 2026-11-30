@@ -11,16 +11,11 @@
 
 import * as v from "valibot";
 
-import {
-  QuestionDisplayTypeSchema,
-  questionDisplayTypeError,
-} from "#db/question-types.ts";
+import { QuestionDisplayTypeSchema } from "#db/question-types.ts";
 import {
   CreateExternalLinkBodySchema,
-  CreateExternalSourceBodySchema,
   ExternalSourceLinkRowSchema,
   ExternalSourceRowSchema,
-  UpdateExternalSourceBodySchema,
 } from "#shared/admin-api-external-sources.ts";
 import {
   CreateImageBodySchema,
@@ -34,8 +29,8 @@ import {
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
+import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import {
   CreateGroupBodySchema,
   UpdateGroupBodySchema,
@@ -45,6 +40,7 @@ import {
   CreateListingBodySchema,
   UpdateListingBodySchema,
 } from "#shared/records/listing-body.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
@@ -53,9 +49,6 @@ import {
   type BodyField,
   fieldViews,
   idRow,
-  picklistField,
-  switchField,
-  textField,
 } from "#shared/rest/api-body-fields.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -131,6 +124,19 @@ const fieldResource = <
   row: idRow(fieldViews(views, rowView)),
 });
 
+/** The two write bodies one field list declares. */
+const fieldBodySchemas = <const Fields extends FieldSpecs>(fields: Fields) => {
+  const bodies = apiBodyPair(apiFieldsOf(fields));
+  return { createBodySchema: bodies.create, updateBodySchema: bodies.update };
+};
+
+/** One field list and the two write bodies it declares. The docs and the
+ *  closed keys read the list, so the docs need the access of the viewer. */
+const fieldBodies = <const Fields extends FieldSpecs>(fields: Fields) => ({
+  ...fieldBodySchemas(fields),
+  fields,
+});
+
 export const HolidayRowSchema = idRow(
   fieldViews(apiFieldsOf(HOLIDAY_FIELDS), "create"),
 );
@@ -175,20 +181,23 @@ export const AttendeeRowSchema = v.looseObject({
  *  surfaces alike. The server parses the same shape for the option's create
  *  and its update. */
 export const OptionBodySchema = v.object({ text: v.string() });
-/** The body a question create carries: the text and the display type are
- *  required, the same two fields the question form requires. The assign-all
- *  switch is optional and defaults to off. */
-const questionBodies = apiBodyPair({
-  assign_all: switchField("assign_all"),
-  display_type: picklistField(
-    "display_type",
-    QuestionDisplayTypeSchema.options,
-    questionDisplayTypeError,
-  ),
-  text: textField("text", "text is required", markdownSource),
-});
-export type AdminApiCreateQuestionBody = ApiBody<typeof questionBodies.create>;
-export type AdminApiUpdateQuestionBody = ApiBody<typeof questionBodies.update>;
+/** A question create requires the text and the display type, the same two
+ *  fields the question form requires. The assign-all switch is optional and
+ *  defaults to off. The docs of a question and of a source read these body
+ *  schemas, because the docs of both do not know the viewer. */
+const questionApi = fieldBodySchemas(QUESTION_FIELDS);
+export type AdminApiCreateQuestionBody = ApiBody<
+  typeof questionApi.createBodySchema
+>;
+export type AdminApiUpdateQuestionBody = ApiBody<
+  typeof questionApi.updateBodySchema
+>;
+
+/** A source create requires its name and its URL pattern. */
+const externalSourceApi = fieldBodySchemas(EXTERNAL_SOURCE_FIELDS);
+export type AdminApiCreateExternalSourceBody = ApiBody<
+  typeof externalSourceApi.createBodySchema
+>;
 
 /* ===========================================================================
  * The delete contract — one shape for every confirmed delete, root or child.
@@ -285,16 +294,6 @@ export type AdminApiResource = {
   updateBodySchema?: v.GenericSchema;
 };
 
-/** One field list and the two write bodies it declares. */
-const fieldBodies = <const Fields extends FieldSpecs>(fields: Fields) => {
-  const bodies = apiBodyPair(apiFieldsOf(fields));
-  return {
-    createBodySchema: bodies.create,
-    fields,
-    updateBodySchema: bodies.update,
-  };
-};
-
 /** One entry's shared table fields: its label, its path, and the two envelopes
  *  the server answers with. The list envelope is keyed by the path and the
  *  single envelope by the lowercased label, which is also how the id param is
@@ -363,7 +362,6 @@ export const ADMIN_API_RESOURCES = {
         }),
       },
     },
-    createBodySchema: CreateExternalSourceBodySchema,
     // The read of one source's links, which a filter narrows by external id
     // or by the record they point at.
     custom: {
@@ -374,8 +372,8 @@ export const ADMIN_API_RESOURCES = {
       links: { method: "GET", subpath: ":sourceId/links" },
     },
     feature: "externalSources",
+    ...externalSourceApi,
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
-    updateBodySchema: UpdateExternalSourceBodySchema,
   },
   groups: {
     createBodySchema: CreateGroupBodySchema,
@@ -423,15 +421,14 @@ export const ADMIN_API_RESOURCES = {
         responseSchema: v.looseObject({ question: QuestionRowSchema }),
       },
     },
-    createBodySchema: questionBodies.create,
     custom: {
       // The bookings that answered the question: the read side of the
       // attendee-answers link, newest booking first.
       bookings: { method: "GET", subpath: ":questionId/bookings" },
     },
     feature: "questions",
+    ...questionApi,
     ...resourceTableRow("Question", "questions", QuestionRowSchema),
-    updateBodySchema: questionBodies.update,
   },
   redirects: {
     ...fieldBodies(REDIRECT_FIELDS),

@@ -11,8 +11,7 @@ import {
   mapProviderReader,
   type ProviderRead,
 } from "#payment/provider-read.ts";
-import { refundWithOneReread } from "#payment/refund-attempt.ts";
-import { requireProviderRefundAuthorization } from "#payment/refund-provider-authorization.ts";
+import { keyedRefund } from "#payment/refund-provider-authorization.ts";
 import { type ChargeMoney, chargeMoneyRead } from "#payment/resources.ts";
 import { validatedPaymentSession } from "#payment/validated-session.ts";
 import { hasRequiredSessionMetadata } from "#shared/payment-helpers.ts";
@@ -21,7 +20,6 @@ import type {
   RetrieveSessionResult,
   WebhookEvent,
   WebhookSessionResult,
-  WebhookVerifyResult,
 } from "#shared/payments.ts";
 import {
   type StripeCheckoutSession,
@@ -29,12 +27,7 @@ import {
 } from "#shared/stripe/schemas.ts";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
 import { verifyWebhookSignature } from "#shared/stripe/webhook.ts";
-import { STRIPE_CHECKOUT_EVENTS } from "#shared/stripe/webhook-events.ts";
-import {
-  isoFromUnixSeconds,
-  type StripeApi,
-  stripeApi,
-} from "#shared/stripe.ts";
+import { isoFromUnixSeconds, stripeApi } from "#shared/stripe.ts";
 
 /** The resource of a read the completion cannot go without. A refused read
  * stops the callback, so the provider asks again. */
@@ -132,16 +125,13 @@ const readStripeCharge = mapProviderReader(
 
 /** Stripe payment provider implementation */
 export const stripePaymentProvider: PaymentProvider = {
-  checkoutCompletedEventTypes: STRIPE_CHECKOUT_EVENTS,
   createCheckoutSession: createStripeCheckoutSession,
 
   readCharge: readStripeCharge,
 
-  refundCharge: refundWithOneReread(
-    (request) => {
-      requireProviderRefundAuthorization(request, "stripe");
-      return stripeApi.refundCharge(request);
-    },
+  refundCharge: keyedRefund(
+    "stripe",
+    (request) => stripeApi.refundCharge(request),
     (reference) => stripePaymentProvider.readCharge(reference),
   ),
 
@@ -162,24 +152,7 @@ export const stripePaymentProvider: PaymentProvider = {
     return toValidatedSession(session);
   },
 
-  setupWebhookEndpoint(...args: Parameters<StripeApi["setupWebhookEndpoint"]>) {
-    return stripeApi.setupWebhookEndpoint(...args);
-  },
   type: "stripe",
 
-  async verifyWebhookSignature(
-    payload: string,
-    signature: string,
-    _webhookUrl: string,
-    _payloadBytes: Uint8Array,
-  ): Promise<WebhookVerifyResult> {
-    const result = await verifyWebhookSignature(payload, signature);
-    if (!result.valid) {
-      return { error: result.error, valid: false };
-    }
-    return {
-      listing: result.listing,
-      valid: true,
-    };
-  },
+  verifyWebhookSignature,
 };

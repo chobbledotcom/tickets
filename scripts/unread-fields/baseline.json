@@ -71,12 +71,6 @@
       "fields": ["lines", "ok"]
     }
   ],
-  "src/features/api/payment-callback.ts": [
-    {
-      "path": [{ "name": "CallbackOutcome" }],
-      "fields": ["result"]
-    }
-  ],
   "src/features/api/payment-processing/create.ts": [
     {
       "path": [{ "name": "AttendeeBaseFields" }],
@@ -735,10 +729,6 @@
     {
       "path": [{ "name": "CheckoutIntent" }],
       "fields": ["balanceAttendeeId", "date", "dayCount"]
-    },
-    {
-      "path": [{ "name": "PaymentProvider" }],
-      "fields": ["setupWebhookEndpoint"]
     },
     {
       "path": [{ "name": "SessionMetadata" }],

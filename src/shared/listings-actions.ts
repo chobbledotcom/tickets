@@ -45,8 +45,8 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
+import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
-import { optionalFieldsSchema } from "#shared/rest/field-values.ts";
 import { generateUniqueSlug, normalizeSlug } from "#shared/slug.ts";
 import { deleteListingAttachmentFile } from "#shared/storage-cleanup.ts";
 import { recurringPlanError } from "#shared/subscriptions/listing-rules.ts";

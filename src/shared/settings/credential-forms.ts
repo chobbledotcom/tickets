@@ -157,7 +157,7 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
     ],
     kind: "fields",
     name: "smsGateway",
-    routeLabel: "SMS gateway",
+    routeLabel: "SMS gateway settings",
   },
 ] as const satisfies readonly SettingsFormConfig[];
 /* jscpd:ignore-end */

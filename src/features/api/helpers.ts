@@ -1,5 +1,5 @@
+import * as v from "valibot";
 import { bookingError, parseCustomPrice } from "#booking/form.ts";
-import type { OutcomeTable } from "#booking/place-order.ts";
 import { bookingLimiter } from "#db/booking-attempts.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { apiError, apiResponse } from "#routes/api/cors.ts";
@@ -9,9 +9,9 @@ import { orResponse, withHeaders } from "#routes/response.ts";
 import type { BookingResult } from "#shared/booking.ts";
 import { fieldName } from "#shared/column-names.ts";
 import { FormParams } from "#shared/form-data.ts";
+import type { KindAnswers } from "#shared/fp-bind.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
-import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { isRecord, type ListingWithCount } from "#types";
 
 const LISTING_NOT_FOUND = "Listing not found";
@@ -24,7 +24,7 @@ const refusalResponse = (error: string): Response =>
 /** The public booking JSON body for each way a booking can end. The
  * standalone and folded booking paths share it, so the two spell the contract
  * one way. */
-const BOOKING_RESPONSES: OutcomeTable<BookingResult, Response> = {
+const BOOKING_RESPONSES: KindAnswers<BookingResult, Response> = {
   // The hosted checkout page where the buyer finishes paying.
   checkout: ({ checkoutUrl }) => apiResponse({ booking: { checkoutUrl } }),
   checkout_failed: () => apiError(bookingError.paymentSessionFailed, 500),
@@ -48,27 +48,17 @@ const BOOKING_RESPONSES: OutcomeTable<BookingResult, Response> = {
 export const bookingResultResponse = (result: BookingResult): Response =>
   BOOKING_RESPONSES[result.kind](result as never);
 
-/** Resolve a booking's `quantity` field from a JSON body. The field is
- * required: an absent or malformed value is a 400, never a default. An
- * explicit 0 is refused: the admin-only no-quantity sentinel must never be
- * created through the public API. Shared by both booking paths. */
-export const resolvePositiveQuantity = (
+/** Read a JSON booking body through its kind's schema. A refused key answers
+ * a 400 with the refusal's message. An explicit 0 quantity is refused: the
+ * admin-only no-quantity sentinel must never come through the public API. */
+export const readBookingBody = <
+  Schema extends v.GenericSchema<unknown, Record<string, unknown>>,
+>(
+  schema: Schema,
   body: Record<string, unknown>,
-): number | Response => {
-  if (body.quantity === undefined) {
-    return apiError("Quantity is required");
-  }
-  if (typeof body.quantity !== "number" && typeof body.quantity !== "string") {
-    return apiError("Quantity must be a whole number of 1 or more");
-  }
-  const parsedQuantity = parseNonNegativeInt(String(body.quantity));
-  if (parsedQuantity === null) {
-    return apiError("Quantity must be a whole number of 1 or more");
-  }
-  if (parsedQuantity === 0) {
-    return apiError("Quantity must be at least 1");
-  }
-  return parsedQuantity;
+): v.InferOutput<Schema> | Response => {
+  const parsed = v.safeParse(schema, body);
+  return parsed.success ? parsed.output : apiError(parsed.issues[0].message);
 };
 
 /** Resolve a pay-more listing's submitted `customPrice` (from the JSON body's
