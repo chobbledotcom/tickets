@@ -97,7 +97,7 @@ const parentsWithoutChild = (
 const planWarningOrNull = (
   rows: readonly PlanSaleRow[],
   hasPaymentReference: boolean,
-  assignedListings: ReadonlySet<number>,
+  hasSite: boolean,
   names: ReadonlyMap<number, string>,
 ): AttendeeWarning | null => {
   const owed = rows.filter(
@@ -106,12 +106,7 @@ const planWarningOrNull = (
       !row.refunded &&
       !isIncompletePayment(row, true, hasPaymentReference),
   );
-  if (
-    owed.length === 0 ||
-    rows.some((row) => assignedListings.has(row.listing_id))
-  ) {
-    return null;
-  }
+  if (owed.length === 0 || hasSite) return null;
   return {
     kind: "plan_without_site",
     listings: unique(
@@ -181,7 +176,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
           const warning = planWarningOrNull(
             buyerRows,
             withReference.has(id),
-            assigned.get(id) ?? new Set(),
+            buyerRows.some((row) => assigned.get(id)?.has(row.listing_id)),
             names,
           );
           return warning === null ? [] : [[id, [warning]]];
