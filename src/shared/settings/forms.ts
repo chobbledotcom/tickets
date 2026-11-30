@@ -16,6 +16,7 @@ import {
 } from "#shared/settings/fields.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { choiceSettingOptions } from "#shared/settings/values.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 
 /** The "Available tags: …" note under a column-order field, listing every
@@ -95,10 +96,10 @@ export const SETTINGS_FORM_DEFINITIONS = [
         fieldName: "theme",
         invalidKey: "error.invalid_theme",
         kind: "radios",
-        options: [
-          { labelKey: "settings.theme_light", value: "light" },
-          { labelKey: "settings.theme_dark", value: "dark" },
-        ],
+        options: choiceSettingOptions(CONFIG_KEYS.THEME, {
+          dark: "settings.theme_dark",
+          light: "settings.theme_light",
+        }),
         stateField: "theme",
       },
       {
@@ -125,10 +126,10 @@ export const SETTINGS_FORM_DEFINITIONS = [
         fieldName: "dashboardType",
         invalidKey: "error.invalid_dashboard_type",
         kind: "radios",
-        options: [
-          { labelKey: "settings.dashboard_type_listings", value: "listings" },
-          { labelKey: "settings.dashboard_type_groups", value: "groups" },
-        ],
+        options: choiceSettingOptions(CONFIG_KEYS.DASHBOARD_TYPE, {
+          groups: "settings.dashboard_type_groups",
+          listings: "settings.dashboard_type_listings",
+        }),
         stateField: "dashboardType",
       },
     ],
@@ -155,16 +156,10 @@ export const SETTINGS_FORM_DEFINITIONS = [
         kind: "select",
         labelFor: true,
         labelKey: "settings.calendar_feeds_group_by",
-        options: [
-          {
-            labelKey: "settings.calendar_feeds_group_by_attendees",
-            value: "attendees",
-          },
-          {
-            labelKey: "settings.calendar_feeds_group_by_listings",
-            value: "listings",
-          },
-        ],
+        options: choiceSettingOptions(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY, {
+          attendees: "settings.calendar_feeds_group_by_attendees",
+          listings: "settings.calendar_feeds_group_by_listings",
+        }),
         stateField: "calendarFeedsGroupBy",
       },
     ],
@@ -351,10 +346,10 @@ export const SETTINGS_FORM_DEFINITIONS = [
         fieldName: "listingMode",
         invalidKey: "error.invalid_listing_mode",
         kind: "radios",
-        options: [
-          { labelKey: "settings.advanced.listing_mode_text", value: "text" },
-          { labelKey: "settings.advanced.listing_mode_image", value: "image" },
-        ],
+        options: choiceSettingOptions(CONFIG_KEYS.LISTING_MODE, {
+          image: "settings.advanced.listing_mode_image",
+          text: "settings.advanced.listing_mode_text",
+        }),
         stateField: "listingMode",
       },
     ],

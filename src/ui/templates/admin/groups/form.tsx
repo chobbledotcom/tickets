@@ -3,8 +3,6 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { flashFormPage } from "#templates/admin/admin-page.tsx";
-import { NewResourceForm } from "#templates/components/new-resource-form.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -32,18 +30,9 @@ const groupToFieldValues = (
     group === undefined ? { showHiddenListings: "1" } : undefined,
   );
 
-/** Admin group create page. */
-export const adminGroupNewPage = flashFormPage(
-  "groups.add.heading",
-  "/admin/groups/new",
-  () => (
-    <NewResourceForm
-      action="/admin/groups"
-      fieldsHtml={getGroupCreateForm().render(groupToFieldValues())}
-      submitLabel={t("groups.add.submit")}
-      title={t("groups.add.heading")}
-    />
-  ),
+/** The fields of the group create page. */
+export const groupCreateFields = (): JSX.Element => (
+  <Raw html={getGroupCreateForm().render(groupToFieldValues())} />
 );
 
 /** A package member's saved price and quantity values, keyed by listing id. */

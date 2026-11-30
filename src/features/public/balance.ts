@@ -13,17 +13,13 @@ import {
 } from "#db/attendees/balance.ts";
 import { t } from "#i18n";
 import { withCsrfForm } from "#routes/csrf.ts";
-import { checkoutResponse } from "#routes/payment-response.ts";
+import { runCheckoutFlow } from "#routes/public/ticket-payment.ts";
 import { publicPageResponse } from "#routes/response.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
-import { getBaseUrl } from "#routes/url.ts";
 import { verifyBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { orderLineItems } from "#shared/order-line-items.ts";
-import {
-  type CheckoutIntent,
-  getActivePaymentProvider,
-} from "#shared/payments.ts";
+import type { CheckoutIntent } from "#shared/payments.ts";
 import { NO_TAX } from "#shared/tax/types.ts";
 import {
   balanceInvalidPage,
@@ -87,7 +83,8 @@ const handleBalanceGet = (token: string): Promise<Response> =>
     );
   });
 
-/** POST /pay/:token — create a fee-free checkout for the balance and redirect. */
+/** POST /pay/:token — create a fee-free checkout for the balance and redirect.
+ * Any failure, a missing provider included, shows the not-payable page. */
 const handleBalancePost = (
   request: Request,
   token: string,
@@ -96,12 +93,7 @@ const handleBalancePost = (
     request,
     () => publicPageResponse(balanceInvalidPage),
     () =>
-      withOutstanding(token, async ({ amount, attendeeId, summary }) => {
-        const provider = await getActivePaymentProvider();
-        if (!provider) {
-          return publicPageResponse(balanceInvalidPage);
-        }
-
+      withOutstanding(token, ({ amount, attendeeId, summary }) => {
         const intent: CheckoutIntent = {
           address: "",
           balanceAttendeeId: attendeeId,
@@ -127,14 +119,9 @@ const handleBalancePost = (
           special_instructions: "",
           taxPolicy: NO_TAX,
         };
-        const result = await provider.createCheckoutSession(
-          intent,
-          getBaseUrl(request),
+        return runCheckoutFlow("balance", request, intent, () =>
+          publicPageResponse(balanceInvalidPage),
         );
-        if (!result || "error" in result) {
-          return publicPageResponse(balanceInvalidPage);
-        }
-        return checkoutResponse(result.checkoutUrl);
       }),
   );
 

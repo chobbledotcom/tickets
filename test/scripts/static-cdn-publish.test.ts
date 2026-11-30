@@ -106,6 +106,14 @@ const expectDuplicateRejected = async (
   expect(requested).toBe(false);
 };
 
+/** The URLs of one method's requests, sorted: uploads and verifies run in
+ *  parallel, so they can arrive in any order. */
+const urlsOf = (requests: readonly Request[], method: string): string[] =>
+  requests
+    .filter((request) => request.method === method)
+    .map(({ url }) => url)
+    .toSorted();
+
 describe("publishCdnObjects", () => {
   test("uploads each object under its own path and verifies it", async () => {
     const requests: Request[] = [];
@@ -121,20 +129,16 @@ describe("publishCdnObjects", () => {
       "guides/release/player.js":
         "https://assets.example.com/static/guides/release/player.js",
     });
-    expect(
-      requests.filter(({ method }) => method === "PUT").map(({ url }) => url),
-    ).toEqual([
-      "https://storage.bunnycdn.com/tickets-assets/static/guides/release/player.js",
+    expect(urlsOf(requests, "PUT")).toEqual([
       "https://storage.bunnycdn.com/tickets-assets/static/guides/release/create-a-listing/index.html",
+      "https://storage.bunnycdn.com/tickets-assets/static/guides/release/player.js",
     ]);
     expect(requests.find(({ method }) => method === "POST")?.url).toBe(
       "https://api.bunny.net/pullzone/12345/purgeCache",
     );
-    expect(
-      requests.filter(({ method }) => method === "GET").map(({ url }) => url),
-    ).toEqual([
-      "https://assets.example.com/static/guides/release/player.js",
+    expect(urlsOf(requests, "GET")).toEqual([
       "https://assets.example.com/static/guides/release/create-a-listing/index.html",
+      "https://assets.example.com/static/guides/release/player.js",
     ]);
   });
 
