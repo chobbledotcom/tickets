@@ -21,6 +21,7 @@ import {
   quantityOverCap,
 } from "#shared/booking-inputs.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import {
@@ -28,13 +29,7 @@ import {
   parseNonNegativeInt,
   parseSignedInt,
 } from "#shared/validation/number.ts";
-import {
-  validateAddress,
-  validateEmail,
-  validateName,
-  validatePhone,
-  validateSpecialInstructions,
-} from "#templates/fields/validators.ts";
+import { contactValueError } from "#templates/fields/validators.ts";
 import type { ContactInfo } from "#types";
 
 /** Why a paid line cannot be marked no-quantity. The message shows at the top
@@ -69,23 +64,9 @@ export const validateAttendeeBlock = (
   if (!parsed.name.trim()) {
     return { field: "name", message: t("error.name_required") };
   }
-  const nameError = validateName(parsed.name);
-  if (nameError) return { field: "name", message: nameError };
-  if (parsed.email) {
-    const emailError = validateEmail(parsed.email);
-    if (emailError) return { field: "email", message: emailError };
-  }
-  if (parsed.phone) {
-    const phoneError = validatePhone(parsed.phone);
-    if (phoneError) return { field: "phone", message: phoneError };
-  }
-  const addressError = validateAddress(parsed.address);
-  if (addressError) return { field: "address", message: addressError };
-  const instructionsError = validateSpecialInstructions(
-    parsed.special_instructions,
-  );
-  if (instructionsError) {
-    return { field: "special_instructions", message: instructionsError };
+  for (const field of CONTACT_INFO_KEYS) {
+    const message = contactValueError(field, parsed[field]);
+    if (message) return { field, message };
   }
   return null;
 };

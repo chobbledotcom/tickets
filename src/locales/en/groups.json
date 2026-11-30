@@ -1,6 +1,7 @@
 {
   "groups.guide_link": "Packages guide",
   "groups.no_groups": "No groups configured.",
+  "groups.add.title": "Add Group",
   "groups.add.heading": "Add Group",
   "groups.add.submit": "Create Group",
   "groups.edit.heading": "Edit Group",

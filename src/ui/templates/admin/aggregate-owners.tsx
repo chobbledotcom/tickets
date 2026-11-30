@@ -11,7 +11,11 @@ import type { ModifierAggregateField } from "#db/modifiers.ts";
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import type { AnswerAggregateField } from "#db/questions/aggregates.ts";
 import { t } from "#i18n";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import {
+  adminPath,
+  adminPattern,
+  adminRecordPath,
+} from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {
@@ -83,7 +87,7 @@ const AGGREGATE_OWNERS: {
     fields: getListingAggregateFields,
     name: (listing) => listing.name,
     recalculatePath: (listing) =>
-      adminPath("listingRecalculate", { listingId: listing.id }),
+      adminRecordPath("listingRecalculate", listing.id),
   },
   modifier: {
     active: { section: adminPattern("modifiers") },
@@ -91,7 +95,7 @@ const AGGREGATE_OWNERS: {
     fields: getModifierAggregateFields,
     name: (modifier) => modifier.name,
     recalculatePath: (modifier) =>
-      adminPath("modifierRecalculate", { modifierId: modifier.id }),
+      adminRecordPath("modifierRecalculate", modifier.id),
   },
 };
 
