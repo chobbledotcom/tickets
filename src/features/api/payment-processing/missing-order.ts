@@ -45,10 +45,19 @@ type ReturnPageTools = {
   readonly refuse: (message: string, status: number) => Promise<Response>;
 };
 
+/** What the provider callback answers for one standing. The session fills in
+ * the rest of the outcome. */
+type CallbackShape =
+  | { readonly kind: "unreadable" }
+  | {
+      readonly kind: "held" | "settled";
+      readonly result: PaymentFailureResult;
+    };
+
 /** The provider callback's answer for one standing: the outcome, and whether
  * the admin must be told of a lost order first. */
 export type CallbackAnswer = {
-  readonly outcome: CallbackOutcome;
+  readonly outcome: CallbackShape;
   readonly reportsLostOrder: boolean;
 };
 
@@ -65,10 +74,12 @@ type AnswerTable = {
 /** A settled session's callback: acknowledged, with the standing in the log. */
 const settledCallback = (detail: string): CallbackAnswer => ({
   outcome: {
-    detail,
-    error: "This payment has already been processed.",
     kind: "settled",
-    listingId: undefined,
+    result: {
+      detail,
+      error: "This payment has already been processed.",
+      success: false,
+    },
   },
   reportsLostOrder: false,
 });
@@ -115,10 +126,13 @@ const MISSING_ORDER_ANSWERS: AnswerTable = {
   reserved: {
     callback: {
       outcome: {
-        detail: "Another delivery holds the session",
-        error: "Payment is being processed. Please wait a moment and refresh.",
         kind: "held",
-        listingId: undefined,
+        result: {
+          detail: "Another delivery holds the session",
+          error:
+            "Payment is being processed. Please wait a moment and refresh.",
+          success: false,
+        },
       },
       reportsLostOrder: false,
     },
@@ -141,9 +155,14 @@ export const callbackAnswerFor = (kind: StandingKind): CallbackAnswer =>
 export const missingOrderCallback = async (
   missing: MissingOrder,
 ): Promise<CallbackOutcome> => {
-  const answer = callbackAnswerFor(missing.standing.kind);
-  if (answer.reportsLostOrder) await raiseLostOrder(missing);
-  return answer.outcome;
+  const { outcome, reportsLostOrder } = callbackAnswerFor(
+    missing.standing.kind,
+  );
+  if (reportsLostOrder) await raiseLostOrder(missing);
+  const { session } = missing;
+  if (outcome.kind === "unreadable") return { kind: "unreadable", session };
+  const { kind, result } = outcome;
+  return { kind, listingId: undefined, result, session };
 };
 
 /** The buyer's return page answer to a session with no readable order. */

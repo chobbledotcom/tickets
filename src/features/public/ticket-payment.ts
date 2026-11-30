@@ -15,7 +15,6 @@ import {
   explicitStandaloneIds,
   type PagePackage,
 } from "#booking/page-packages.ts";
-import type { OutcomeTable } from "#booking/place-order.ts";
 import type { BookingTree } from "#booking/tree.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -40,6 +39,7 @@ import { checkoutResponse } from "#routes/payment-response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { KindAnswers } from "#shared/fp-bind.ts";
 import { logDebug } from "#shared/logger.ts";
 import {
   type CheckoutIntent,
@@ -71,7 +71,7 @@ export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
 /** The debug lines that close each checkout start. */
 const checkoutNotes = (
   label: string,
-): OutcomeTable<CheckoutStart, string[]> => ({
+): KindAnswers<CheckoutStart, string[]> => ({
   checkout: ({ sessionId }) => [
     `Checkout result for ${label}: session=${sessionId}`,
   ],
@@ -125,7 +125,7 @@ type CheckoutError = (
  * iframe mode, because Stripe cannot run in iframes. */
 export const checkoutStartResponses = (
   onError: CheckoutError,
-): OutcomeTable<CheckoutStart, Response | Promise<Response>> => ({
+): KindAnswers<CheckoutStart, Response | Promise<Response>> => ({
   checkout: ({ checkoutUrl }) => checkoutResponse(checkoutUrl),
   checkout_failed: () =>
     onError("Failed to create payment session. Please try again.", 500),

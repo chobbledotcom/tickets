@@ -6,11 +6,10 @@ import {
 } from "#db/attendees/notification-flags.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
 import { settings } from "#db/settings.ts";
-import { flatMap, mapNotNullish, unique } from "#fp";
+import { flatMap, mapNotNullish, mapParallel, unique } from "#fp";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import {
   buyerConfirmationAttempted,
-  type RegistrationEmailResult,
   registrationEmailDelivery,
   sendRegistrationEmails,
 } from "#shared/email/registration.ts";
@@ -20,8 +19,6 @@ import { bestEffort, ErrorCode, logError } from "#shared/logger.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import {
   loadRegistrationPackageFacts,
-  RegistrationDeliveryError,
-  type RegistrationDeliveryResult,
   type RegistrationNotification,
   type RegistrationPackageFacts,
   waitForRegistrationDeliveries,
@@ -30,13 +27,21 @@ import { assignAndNotifyBuiltSites } from "#shared/site-assignment.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
 import {
   type ChosenSides,
-  selectedSides,
   settleFlagOwningSend,
+  sideClaimed,
+  sideSelected,
 } from "#shared/webhook/flag-settlement.ts";
 import {
   recordRegistrationDeliveryFailure,
   reportRegistrationDeliveryError,
 } from "#shared/webhook/report.ts";
+import {
+  emailOutcome,
+  type NotificationSide,
+  notificationSide,
+  type SideRun,
+  webhookOutcome,
+} from "#shared/webhook/sides.ts";
 import {
   applyRenewalsForEntries,
   buildWebhookPayload,
@@ -123,21 +128,6 @@ export const sendRegistrationWebhooks: RegistrationNotification<
   );
 };
 
-type CompletedRegistrationDelivery = RegistrationDeliveryResult & {
-  errors: readonly unknown[];
-};
-
-const completedRegistrationDelivery = (
-  result: PromiseSettledResult<RegistrationDeliveryResult>,
-): CompletedRegistrationDelivery => {
-  if (result.status === "fulfilled") {
-    return { ...result.value, errors: [] };
-  }
-  return result.reason instanceof RegistrationDeliveryError
-    ? { errors: result.reason.reasons, failed: result.reason.failed }
-    : { errors: [result.reason], failed: false };
-};
-
 /** Deliver the manual add's webhooks and report a failed send the same way the
  * booking path does. Never throws: a failed webhook must not fail the save. */
 const deliverManualAddWebhooks = async (
@@ -183,21 +173,56 @@ type RegistrationSend = {
   sides?: ChosenSides | undefined;
 };
 
-/** Which sides this send will attempt. Reading the email setup can reject
- * (an unknown stored provider). The claim is a lease for sends that never
- * run. A refusal here releases it and reports. The flags keep saying what
- * is still owed. */
+/** The far side each pending flag stands for, and how the send reaches it. */
+const NOTIFICATION_SIDES: Record<
+  PendingNotificationSide,
+  NotificationSide<RegistrationSend>
+> = {
+  // The email flag is the buyer's confirmation. The owner's admin copy
+  // alone is a different message and never clears it.
+  email: notificationSide({
+    attempted: buyerConfirmationAttempted,
+    outcome: emailOutcome,
+    send: (send) =>
+      sendRegistrationEmails(
+        send.entries,
+        send.currency,
+        send.packageFacts,
+        send.freeTexts,
+      ),
+  }),
+  webhooks: notificationSide({
+    attempted: (entries) => registrationWebhookUrls(entries).length > 0,
+    outcome: webhookOutcome,
+    send: (send) =>
+      sendRegistrationWebhooks(
+        send.entries,
+        send.currency,
+        send.source,
+        send.packageFacts,
+      ),
+  }),
+};
+
+/** The order the queued sides start in: the webhook requests, then the
+ * emails. */
+const SEND_ORDER = [
+  "webhooks",
+  "email",
+] as const satisfies readonly PendingNotificationSide[];
+
+/** Which queued sides this send will attempt. Reading the email setup can
+ * reject (an unknown stored provider). The claim is a lease for sends that
+ * never run. A refusal here releases it and reports. The flags keep saying
+ * what is still owed. */
 const attemptedSides = async (
   send: RegistrationSend,
-  sides: Record<PendingNotificationSide, boolean>,
-): Promise<{ email: boolean; webhooks: boolean }> => {
-  const webhooks =
-    Boolean(sides.webhooks) && registrationWebhookUrls(send.entries).length > 0;
+  queued: readonly PendingNotificationSide[],
+): Promise<readonly PendingNotificationSide[]> => {
   try {
-    return {
-      email: Boolean(sides.email) && buyerConfirmationAttempted(send.entries),
-      webhooks,
-    };
+    return queued.filter((side) =>
+      NOTIFICATION_SIDES[side].attempted(send.entries),
+    );
   } catch (error) {
     if (
       send.recoverSides !== undefined &&
@@ -245,78 +270,45 @@ const reportBesideClaimedFlags = async (
 const sendRegistrationNotifications = async (
   send: RegistrationSend,
 ): Promise<void> => {
-  const { entries, currency } = send;
-  const sides = selectedSides(send.recoverSides, send.sides);
-  // A send that had nothing to attempt — no email config or buyer address,
-  // no webhook URL — reports `failed: false`. That is not an acceptance: the
-  // far side saw nothing, so it must not clear the flag that says a send is
-  // owed. The email flag is the buyer's confirmation. The owner's admin copy
-  // alone is a different message and never clears it.
-  const { email: emailAttempted, webhooks: webhooksAttempted } =
-    await attemptedSides(send, sides);
-  const skippedDelivery = (): RegistrationDeliveryResult => ({ failed: false });
-  // A skipped email side is a hard non-attempt: a recovery that did not
-  // claim the buyer's confirmation must never queue it.
-  const skippedEmailDelivery = (): RegistrationEmailResult => ({
-    buyerFailed: false,
-    failed: false,
-    ownerFailed: false,
-  });
-  const [webhookResult, emailResult] = await Promise.allSettled([
-    sides.webhooks
-      ? sendRegistrationWebhooks(
-          entries,
-          currency,
-          send.source,
-          send.packageFacts,
-        )
-      : Promise.resolve(skippedDelivery()),
-    sides.email
-      ? sendRegistrationEmails(
-          entries,
-          currency,
-          send.packageFacts,
-          send.freeTexts,
-        )
-      : Promise.resolve(skippedEmailDelivery()),
-  ]);
-  const webhookDelivery = completedRegistrationDelivery(webhookResult);
-  const emailDelivery = completedRegistrationDelivery(emailResult);
-  const deliveries = [webhookDelivery, emailDelivery];
-  const errors = flatMap((delivery: CompletedRegistrationDelivery) => [
-    ...delivery.errors,
-  ])(deliveries);
+  // A side the send does not queue is a hard non-attempt: a recovery that
+  // did not claim the buyer's confirmation must never queue it.
+  const queued = SEND_ORDER.filter(sideSelected(send.recoverSides, send.sides));
+  const attempted = await attemptedSides(send, queued);
+  const runs = await mapParallel(
+    async (side: PendingNotificationSide): Promise<SideRun> => ({
+      ...(await NOTIFICATION_SIDES[side].run(send)),
+      side,
+    }),
+  )(queued);
+  const errors = flatMap((run: SideRun) => [...run.delivery.errors])(runs);
   // A forced side the send's claim never held has no flag to represent its
   // refusal. A claimed side's refusal raises its badge back. An unclaimed
   // side's refusal is otherwise silent. The booking paths never choose
   // sides, so they keep their own reporting.
-  const refusedWithoutClaim = (
-    delivery: CompletedRegistrationDelivery,
-    side: PendingNotificationSide,
-  ): boolean =>
-    delivery.failed &&
-    send.sides !== undefined &&
-    (send.recoverSides === undefined ||
-      !send.recoverSides.some((one) => one.side === side));
-  const forcedRefusalUnrepresented =
-    refusedWithoutClaim(webhookDelivery, "webhooks") ||
-    refusedWithoutClaim(emailDelivery, "email");
+  const forcedRefusalUnrepresented = runs.some(
+    ({ delivery, side }) =>
+      delivery.failed &&
+      send.sides !== undefined &&
+      !sideClaimed(send.recoverSides, side),
+  );
   if (send.clearPendingFlagsFor !== undefined) {
-    const ownerFailureUnrepresented = await settleFlagOwningSend(
+    await settleFlagOwningSend(
       send.clearPendingFlagsFor,
-      { email: emailAttempted, webhooks: webhooksAttempted },
-      webhookResult,
-      emailResult,
+      runs
+        .filter(
+          ({ outcome, side }) => attempted.includes(side) && outcome.accepted,
+        )
+        .map(({ side }) => side),
       send.recoverSides,
     );
     await reportBesideClaimedFlags(
       errors.length > 0,
-      ownerFailureUnrepresented,
+      runs.some(({ outcome }) => outcome.ownerFailed),
       forcedRefusalUnrepresented,
     );
   } else if (errors.length > 0) {
     await reportRegistrationDeliveryError(true);
-  } else if (deliveries.some(({ failed }) => failed)) {
+  } else if (runs.some(({ delivery }) => delivery.failed)) {
     await recordRegistrationDeliveryFailure();
   }
   if (errors.length > 0) throw errors[0];

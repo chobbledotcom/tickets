@@ -20,7 +20,7 @@ import type {
 
 /**
  * Square. Payment confirmation is asserted via the browser return URL
- * (validatePaidSession → processPaymentSession). Square webhooks require a
+ * (settleSessionById → processPaymentSession). Square webhooks require a
  * signed subscription created manually in the dashboard against a fixed
  * notification URL, which can't be provisioned for an ephemeral tunnel — so
  * this leg does NOT exercise Square's webhook path; confirmation is the return
