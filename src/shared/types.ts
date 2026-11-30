@@ -13,6 +13,7 @@ import type {
 } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { clampInteger, integerAtLeast } from "#shared/validation/number.ts";
 
@@ -81,8 +82,7 @@ export type ContactInfo = {
 export type ContactFields = Pick<ContactInfo, "name" | "email"> &
   Partial<Pick<ContactInfo, "phone" | "address" | "special_instructions">>;
 
-/** UI theme */
-export type Theme = "light" | "dark";
+export type Theme = SettingChoice<"theme">;
 
 /** Schema for supported payment provider identifiers */
 export const PaymentProviderSchema = v.picklist(["stripe", "square", "sumup"]);

@@ -122,13 +122,6 @@
       "evidence": "the listings table builds its columns from LISTING_FIELDS, so table.insert and table.update read each input field by its camelCase key at run time"
     }
   ],
-  "src/shared/db/settings/snapshot.ts": [
-    {
-      "path": [{ "name": "SettingsData" }],
-      "kind": "dynamic-read",
-      "evidence": "the settings namespace getter reads the field through snap()"
-    }
-  ],
   "src/shared/email-renderer.ts": [
     {
       "path": [{ "name": "TemplateData" }, { "name": "entries" }, { "way": "[]" }],
