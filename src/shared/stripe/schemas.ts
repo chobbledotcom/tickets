@@ -27,8 +27,6 @@ type StripeCheckoutSessionFields = {
    *  parses here — `validatedPaymentSession` then refuses the session, because
    *  a missing currency is never defaulted to the site's. */
   currency?: string | null;
-  /** When the session stops taking payment, on Stripe's own clock. */
-  expires_at: number | null;
   id: string;
   metadata: Stripe.Checkout.Session["metadata"];
   mode: (typeof StripeSessionModes)[number];
@@ -61,7 +59,6 @@ export const StripeCheckoutSessionSchema = v.object({
   amount_total: v.nullable(v.number()),
   created: v.number(),
   currency: OptionalNullableStringSchema,
-  expires_at: v.nullable(v.number()),
   id: NonEmptyTextSchema,
   invoice: NonEmptyNullableStringSchema,
   metadata: MetadataSchema,

@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { webhookMeta } from "#test-utils/factories.ts";
 import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {
@@ -151,12 +154,7 @@ describeWithEnv(
     });
 
     test("corrupt booking item in metadata throws (non-integer p)", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       await expectWebhookIgnored(
         checkoutSessionEvent({
@@ -178,12 +176,7 @@ describeWithEnv(
     });
 
     test("corrupt booking item in metadata throws (non-object item)", async () => {
-      await setupStripe();
-
-      const listing = await createTestListing({
-        maxAttendees: 50,
-        unitPrice: 1000,
-      });
+      const listing = await createStripeTestListing();
 
       await expectWebhookIgnored(
         checkoutSessionEvent({

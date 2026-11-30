@@ -4,7 +4,10 @@ import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import {
   signedMeta,
   singleItem,
@@ -154,11 +157,7 @@ describeWithEnv("server webhooks > modifiers", { db: true }, () => {
   });
 
   test("records quantity-based add-on revenue through the aggregate trigger", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     const modifier = await insertModifier({
       name: "VIP Lanyard",
       trigger: "optional",

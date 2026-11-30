@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { execute, getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import type { CreatedEntry } from "#routes/api/payment-processing/create.ts";
@@ -37,7 +36,6 @@ const rideTail = async (
     intent: bookingIntent([{ e: entry.listing.id, p: 0, q: 1 }], answers),
     listings: [entry.listing],
     modifierApplications: [],
-    sessionId: `cs_${entry.attendee.id}`,
   });
   for (const statement of tail.ride(entry.attendee.ticket_token_index)) {
     await execute(statement);
@@ -67,17 +65,17 @@ describeWithEnv("paid booking answer saves", { db: true }, () => {
       displayType: "free_text",
       text: "Add detail",
     });
-    const stringId = (await getOrCreateStringIds(["The saved detail"])).get(
-      "The saved detail",
-    );
-    if (stringId === undefined) throw new Error("Text answer was not interned");
     const saved = await rideTail(entry, {
-      listingTextAnswerIds: {
-        [entry.listing.id]: [{ q: question.id, s: stringId }],
+      textAnswers: {
+        booking: [{ questionId: question.id, text: "The saved detail" }],
       },
     });
     expect(saved).toEqual([
-      { answer_id: null, question_id: question.id, string_id: stringId },
+      {
+        answer_id: null,
+        question_id: question.id,
+        string_id: expect.any(Number),
+      },
     ]);
   });
 });

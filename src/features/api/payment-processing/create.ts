@@ -244,10 +244,7 @@ export const createAttendeeForSession = async (
         sessionId: session.id,
       },
     );
-    // A transient failure reading or decrypting the staged answers must not
-    // refund a valid payment. Nothing is written yet, so the provider can
-    // redeliver and the whole booking runs again. The retryable shape routes
-    // through the same recovery as a failed create.
+    // A failure before the batch leaves the order available for another delivery.
     let completion: PaidBookingTail;
     try {
       completion = await paidBookingTail({
@@ -258,7 +255,6 @@ export const createAttendeeForSession = async (
           requiredMapValue(listingById, booking.listingId),
         ),
         modifierApplications: pricedOrder.modifierApplications,
-        sessionId: session.id,
       });
     } catch (error) {
       return { error, ok: null };
@@ -291,8 +287,7 @@ export const createAttendeeForSession = async (
       prepared.completion.ride,
     );
   } catch (error) {
-    // The batch's outcome is unknown, but the staged free texts were read
-    // before it opened. A recovery that queues the sends needs them.
+    // A recovery that queues the sends still needs the text from the order.
     return { error, freeTexts: prepared.completion.freeTexts, ok: null };
   }
   if (result === "sold-out") {

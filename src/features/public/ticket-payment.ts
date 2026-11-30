@@ -116,7 +116,7 @@ export const runCheckoutFlow = (
       logDebug(
         "Payment",
         `Checkout result for ${label}: ${
-          result ? `url=${result.checkoutUrl}` : "null"
+          result ? `session=${result.sessionId}` : "null"
         }`,
       );
       return tryCheckoutRedirect(result?.checkoutUrl, () => {

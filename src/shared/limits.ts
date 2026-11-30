@@ -498,12 +498,7 @@ export const CHECKOUT_WINDOW_MINUTES = computedLimit(
 /** Computed: the checkout window in milliseconds. */
 export const CHECKOUT_WINDOW_MS = CHECKOUT_WINDOW_MINUTES * 60 * 1000;
 
-/**
- * Retention (days) for encrypted string rows that have not been attached to an
- * attendee answer (default: 7). These are usually abandoned paid checkouts:
- * short-lived enough to avoid retaining free-text PII indefinitely, but long
- * enough to survive checkout lifetime plus delayed provider webhook retries.
- */
+/** How long the prune keeps owner-encrypted strings with no answer. */
 export const PRUNE_UNUSED_STRINGS_RETENTION_DAYS = limit(
   "PRUNE_UNUSED_STRINGS_RETENTION_DAYS",
   7,

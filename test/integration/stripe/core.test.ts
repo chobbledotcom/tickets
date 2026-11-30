@@ -457,7 +457,9 @@ describeStripe("stripe", () => {
             throw new Error("Stripe checkout metadata was incomplete");
           }
           const order = await readSessionOrder({
+            id: "cs_deposit",
             metadata: extractSessionMetadata(params.metadata),
+            provider: "stripe",
           });
           expect(order).toMatchObject({
             intent: {

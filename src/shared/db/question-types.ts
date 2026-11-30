@@ -75,9 +75,6 @@ export type SelectedQuestionAnswers = {
 /** A free-text answer submitted for a question (plaintext, pre-string-interning). */
 export type TextAnswer = { questionId: number; text: string };
 
-/** A free-text answer resolved to its interned string id. */
-export type TextAnswerId = { questionId: number; stringId: number };
-
 /** Outcome of parsing a form's submitted answers. */
 export type ParsedQuestionAnswers =
   | { ok: true; answerIds: number[]; textAnswers: TextAnswer[] }

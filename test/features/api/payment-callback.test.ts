@@ -2,43 +2,41 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
+import { handleRequest } from "#routes";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
 } from "#routes/api/payment-callback.ts";
-import {
-  buildSumupSession,
-  resolveSumupCheckoutById,
-} from "#shared/sumup/checkout-resolution.ts";
+import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { asSession } from "#test-utils/payment-session.ts";
+import { mockRequest } from "#test-utils/mocks.ts";
+import {
+  BLANK_SESSION_METADATA,
+  paidSession,
+} from "#test-utils/payment-session.ts";
 import {
   ourRejection,
   withRefundAnswering,
   withSucceedingRefundFor,
 } from "#test-utils/rejected-charge.ts";
 import {
+  expectBookedExactlyOnce,
   stageSignedMultiItemSumupCheckout,
   stageSignedSumupCheckout,
-  sumupCheckout,
   withSumupCheckoutStatus,
 } from "#test-utils/sumup.ts";
 
-/** A real session, built the way the SumUp adapter builds one. `signed: false`
- * leaves out the price proof, which is the only thing that proves a paid
- * session is ours. */
-const sessionFor = (status: "PAID" | "PENDING", signed: boolean) =>
-  asSession(
-    buildSumupSession(
-      sumupCheckout({ reference: `cs_${status}_${signed}`, status }),
-      {
-        email: "alice@example.com",
-        items: '[{"e":1,"q":1,"p":1000}]',
-        name: "Alice",
-        ...(signed ? { price_proof: "1000.not-a-real-signature" } : {}),
-      },
-    ),
-  );
+const sessionFor = (paymentStatus: "paid" | "unpaid") =>
+  paidSession("session_callback", {
+    metadata: {
+      ...BLANK_SESSION_METADATA,
+      email: "alice@example.com",
+      items: '[{"e":1,"q":1,"p":1000}]',
+      name: "Alice",
+    },
+    paymentStatus,
+    provider: "sumup",
+  });
 
 /** Settle a staged checkout the way the webhook does: resolve it from the
  * staged row (real signed metadata), then settle what came back. */
@@ -55,7 +53,53 @@ const settleStaged = async (
   }
 };
 
+/** Settle a staged checkout the way the released build did: it named a SumUp
+ * session by the raw checkout reference. */
+const settleAsReleasedBuild = async (
+  checkoutId: string,
+  reference: string,
+): Promise<CallbackOutcome> => {
+  const restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
+  try {
+    const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
+    if (
+      resolved === null ||
+      typeof resolved === "string" ||
+      !("paymentStatus" in resolved)
+    ) {
+      throw new Error("The staged checkout did not resolve to a session");
+    }
+    return await settlePaymentCallback(
+      { ...resolved, id: reference },
+      "Webhook",
+    );
+  } finally {
+    restore.restore();
+  }
+};
+
 describeWithEnv("settlePaymentCallback", { db: true }, () => {
+  test("replays a SumUp session that the released build booked under its raw reference, with no second booking", async () => {
+    const { reference } = await stageSignedSumupCheckout("co_released");
+    expect((await settleAsReleasedBuild("co_released", reference)).kind).toBe(
+      "booked",
+    );
+
+    const replay = await settleStaged("co_released", reference);
+    using _read = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
+    const returned = await handleRequest(
+      mockRequest(
+        `/payment/success?session_id=${encodeURIComponent(reference)}`,
+      ),
+    );
+
+    expect(replay.kind).toBe("booked");
+    expect(returned.headers.get("location")).toContain(
+      "/payment/success?tokens=",
+    );
+    await expectBookedExactlyOnce();
+  });
+
   test("asks to be tried again when the provider's answer was unusable", async () => {
     expect(await settlePaymentCallback("retry", "Webhook")).toEqual({
       kind: "refused",
@@ -78,7 +122,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     // Kept apart from "not yet": the provider gave us a session and it is not
     // paid, which is worth a line in the log where a plain "not yet" is not.
     const outcome = await settlePaymentCallback(
-      sessionFor("PENDING", true),
+      sessionFor("unpaid"),
       "Webhook",
     );
 
@@ -94,7 +138,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     // The webhook and the recovery check write the same facts. Which one was
     // running is the part that says whether a customer was waiting on it.
     const outcome = await settlePaymentCallback(
-      sessionFor("PENDING", true),
+      sessionFor("unpaid"),
       "Recovery check",
     );
 
@@ -105,10 +149,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
 
   test("will not touch money for a paid session nothing proves is ours", async () => {
     // No valid price proof: refunding could refund another site's payment.
-    const outcome = await settlePaymentCallback(
-      sessionFor("PAID", false),
-      "Webhook",
-    );
+    const outcome = await settlePaymentCallback(sessionFor("paid"), "Webhook");
 
     expect(outcome.kind).toBe("unverifiable");
   });
@@ -117,8 +158,8 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     // Reserved but not finalized — the two-phase lock's mid-flight window.
     // Nobody has decided anything, so the answer asks the provider again
     // rather than reporting money moved.
-    const { reference } = await stageSignedSumupCheckout("co_held");
-    await reserveSession(reference);
+    const { reference, sessionId } = await stageSignedSumupCheckout("co_held");
+    await reserveSession(sessionId);
 
     const outcome = await settleStaged("co_held", reference);
 
@@ -132,11 +173,9 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     // A multi-item booking's failure is attributed for the log, and the
     // booking belongs to its first listing — not whichever item a reader
     // last happened to look at.
-    const { listings, reference } = await stageSignedMultiItemSumupCheckout(
-      "co_first_item",
-      2,
-    );
-    await reserveSession(reference);
+    const { listings, reference, sessionId } =
+      await stageSignedMultiItemSumupCheckout("co_first_item", 2);
+    await reserveSession(sessionId);
 
     const outcome = await settleStaged("co_first_item", reference);
 
@@ -155,17 +194,32 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     ],
   ] as const) {
     test(`answers ${name} as settled, not as held`, async () => {
-      const { reference } = await stageSignedSumupCheckout(
+      const { reference, sessionId } = await stageSignedSumupCheckout(
         `co_${stored.status}`,
       );
-      await reserveSession(reference);
-      await markSessionFailed(reference, stored);
+      await reserveSession(sessionId);
+      await markSessionFailed(sessionId, stored);
 
       const outcome = await settleStaged(`co_${stored.status}`, reference);
 
       expect(outcome).toMatchObject({ error: stored.error, kind: "settled" });
     });
   }
+
+  test("asks the provider to try again when the stored outcome says the order was unreadable", async () => {
+    // A receipt whose payment row went after classification stores a 503.
+    // Nothing is decided, so the answer is the unreadable one, not a refusal.
+    const { reference, sessionId } = await stageSignedSumupCheckout("co_503");
+    await reserveSession(sessionId);
+    await markSessionFailed(sessionId, {
+      error: "Payment verification failed.",
+      status: 503,
+    });
+
+    expect(await settleStaged("co_503", reference)).toEqual({
+      kind: "unreadable",
+    });
+  });
 
   test("answers a rejected charge whose refund went through as settled", async () => {
     const { result } = await withSucceedingRefundFor(500)(() =>

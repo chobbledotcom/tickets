@@ -192,7 +192,6 @@ const answerIdsField =
       : {};
 
 const listingAnswerIdsField = answerIdsField("answer_ids");
-const listingTextAnswerIdsField = answerIdsField("text_answer_ids");
 
 /** Convert single-listing answerIds to the per-listing format used in metadata */
 export const singleListingAnswerIds = (
@@ -216,9 +215,10 @@ const orderRecord = async (
     modifiers: _modifiers,
     siteToken: _siteToken,
     thankYouUrl,
+    textAnswers,
     ...intentRest
   } = intent;
-  return buildMetadata({
+  const record = buildMetadata({
     ...intentRest,
     items: toBookingItems(intent),
     taxPolicy: intent.taxPolicy ?? settings.tax,
@@ -226,6 +226,10 @@ const orderRecord = async (
     ...(modifiers !== undefined ? { modifiers } : {}),
     ...(siteTokenIndex !== undefined ? { siteTokenIndex } : {}),
   });
+  if (textAnswers !== undefined) {
+    record.checkout_text_answers = JSON.stringify(textAnswers);
+  }
+  return record;
 };
 
 /**
@@ -292,7 +296,6 @@ type MetadataInput = Pick<BookingIntent, "name" | "email" | "items" | "date"> &
       | "special_instructions"
       | "dayCount"
       | "listingAnswerIds"
-      | "listingTextAnswerIds"
       | "siteTokenIndex"
       | "balanceAttendeeId"
       | "reservationAmount"
@@ -315,7 +318,6 @@ export const buildMetadata = (
   name: intent.name,
   ...optionalFields(intent),
   ...listingAnswerIdsField(intent.listingAnswerIds),
-  ...listingTextAnswerIdsField(intent.listingTextAnswerIds),
   ...(intent.siteTokenIndex ? { site_token_index: intent.siteTokenIndex } : {}),
   ...(intent.balanceAttendeeId
     ? { balance_attendee_id: String(intent.balanceAttendeeId) }

@@ -45,23 +45,24 @@ const MemberDayPricesSchema = v.pipe(
   ),
 );
 
+/** A number that the member parser's own rule accepts, with one message for
+ *  both a wrong type and a refused value. */
+const memberNumberSchema = (
+  valid: (value: number) => boolean,
+  message: string,
+) => v.pipe(v.number(message), v.check(valid, message));
+
 /** `null` uses the listing price. `0` makes the member free. A positive whole
  *  minor-unit amount overrides it. */
-const MemberPriceSchema = v.pipe(
-  v.number("package_members price must be a non-negative integer or null"),
-  v.check(
-    (value: number) => isValidMemberPrice(value),
-    "package_members price must be a non-negative integer or null",
-  ),
+const MemberPriceSchema = memberNumberSchema(
+  isValidMemberPrice,
+  "package_members price must be a non-negative integer or null",
 );
 
 /** The units one package grants of this member. A missing value is one. */
-const MemberQuantitySchema = v.pipe(
-  v.number("package_members quantity must be a positive integer"),
-  v.check(
-    (value: number) => isValidMemberQuantity(value),
-    "package_members quantity must be a positive integer",
-  ),
+const MemberQuantitySchema = memberNumberSchema(
+  isValidMemberQuantity,
+  "package_members quantity must be a positive integer",
 );
 
 /** One package member's write body. The server lifts a missing price to null

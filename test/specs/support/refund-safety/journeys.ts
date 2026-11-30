@@ -113,6 +113,7 @@ const completeStripePayment: CompletePublicPayment = async (filled, name) => {
 const sumupCheckoutRequest = v.object({
   amount: v.number(),
   checkout_reference: v.string(),
+  redirect_url: v.string(),
 });
 
 /** The buyer presses the public page's real Continue button; the site hands
@@ -126,9 +127,11 @@ export const openSumupHostedCheckout = async (
   amountMinor: number;
   browser: TestBrowser;
   reference: string;
+  sessionId: string;
 }> => {
   let amount: number | null = null;
   let reference: string | null = null;
+  let sessionId: string | null = null;
   let browser: TestBrowser | null = null;
   await withSumupClient(
     makeSumupClient({
@@ -136,6 +139,9 @@ export const openSumupHostedCheckout = async (
         const request = v.parse(sumupCheckoutRequest, body);
         amount = Math.round(request.amount * 100);
         reference = request.checkout_reference;
+        sessionId = new URL(request.redirect_url).searchParams.get(
+          "session_id",
+        );
         return Promise.resolve({
           hosted_checkout_url: HOSTED_CHECKOUT_URL,
           id: checkoutId,
@@ -151,6 +157,7 @@ export const openSumupHostedCheckout = async (
     amountMinor: requireValue<number>(amount, missingCheckout),
     browser: requireValue<TestBrowser>(browser, missingCheckout),
     reference: requireValue<string>(reference, missingCheckout),
+    sessionId: requireValue<string>(sessionId, missingCheckout),
   };
 };
 
@@ -170,6 +177,7 @@ const completeSumupPayment: CompletePublicPayment = async (filled, name) => {
     amountMinor: paidAmount,
     browser: completedBrowser,
     reference: checkoutReference,
+    sessionId,
   } = await openSumupHostedCheckout(filled, checkoutId);
   const transactionId = `txn_safety_${name}`;
   const readCheckout = stub(sumupApi, "readCheckoutById", (id) => {
@@ -202,7 +210,7 @@ const completeSumupPayment: CompletePublicPayment = async (filled, name) => {
     amount: paidAmount,
     browser: completedBrowser,
     paymentReference: transactionId,
-    sessionId: checkoutReference,
+    sessionId,
   };
 };
 
