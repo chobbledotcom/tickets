@@ -78,6 +78,23 @@ describe("baseEntries", () => {
 describe("ratchetExit", () => {
   const output = capturedCheckOutput();
 
+  const HIDDEN_HEAD = [
+    "export const COVERAGE_EXCLUSIONS = [",
+    '  "src/a.ts",',
+    '  "src/b.ts", /* hidden from the line parser */',
+    "];",
+    "",
+  ].join("\n");
+  const HIDDEN_RUNTIME = ["src/a.ts", "src/b.ts"];
+
+  const MISSING_MAIN = stubRun({
+    "git merge-base HEAD origin/main": {
+      code: 128,
+      stderr: "fatal: not a valid revision",
+      stdout: "",
+    },
+  });
+
   /** Run the ratchet over `head` against a base that holds `base`, with
    * `runtime` as the array the gate imports and the report lines collected
    * for the assertions. */
@@ -112,13 +129,6 @@ describe("ratchetExit", () => {
   });
 
   test("fails loudly when an entry hides from the parser", async () => {
-    const head = [
-      "export const COVERAGE_EXCLUSIONS = [",
-      '  "src/a.ts",',
-      '  "src/b.ts", /* hidden from the line parser */',
-      "];",
-      "",
-    ].join("\n");
     output.lines.length = 0;
     const run = stubRun({
       "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
@@ -128,21 +138,21 @@ describe("ratchetExit", () => {
       },
     });
     await expect(
-      ratchetExit(run, head, ["src/a.ts", "src/b.ts"], output),
+      ratchetExit(run, HIDDEN_HEAD, HIDDEN_RUNTIME, output),
     ).rejects.toThrow(/could not read 1 exclusion entries.*src\/b\.ts/s);
   });
 
   test("fails loudly when origin/main is missing", async () => {
     output.lines.length = 0;
-    const run = stubRun({
-      "git merge-base HEAD origin/main": {
-        code: 128,
-        stderr: "fatal: not a valid revision",
-        stdout: "",
-      },
-    });
-    await expect(ratchetExit(run, module([]), [], output)).rejects.toThrow(
-      /git fetch origin main/,
-    );
+    await expect(
+      ratchetExit(MISSING_MAIN, module([]), [], output),
+    ).rejects.toThrow(/git fetch origin main/);
+  });
+
+  test("names the missing origin/main before a hidden entry", async () => {
+    output.lines.length = 0;
+    await expect(
+      ratchetExit(MISSING_MAIN, HIDDEN_HEAD, HIDDEN_RUNTIME, output),
+    ).rejects.toThrow(/git fetch origin main/);
   });
 });

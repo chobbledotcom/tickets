@@ -13,6 +13,7 @@ import { readAliases } from "#scripts/check-imports/run.ts";
 import { fetchText } from "#scripts/fetch-text.ts";
 import { readTextFileOrNull, statOrNull } from "#scripts/not-found.ts";
 import { readJsonOrNull } from "#scripts/read-json.ts";
+import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
 import type { ScriptIo } from "#scripts/script-runner.ts";
 import { assertNoSymlink, collectTlaSources } from "#scripts/tla/files.ts";
 import { verificationModuleFor } from "#scripts/verify-models/registry.ts";
@@ -59,7 +60,7 @@ The Jev key is read from OPENCODE_API_KEY or /run/secrets/opencode_api_key.
 Batch mode always exits 0. Single-file mode exits 1 on a critical failure.`;
 
 const SECRET_FILE = "/run/secrets/opencode_api_key";
-const OVER_LIMIT_PATH = "scripts/check-file-lengths/over-limit.json";
+const OVER_LIMIT_PATH = REGISTRIES["file-lengths"].file;
 const ALIAS_PATH = "deno.json";
 const KNOWN_FLAGS: Record<string, true> = {
   csv: true,
