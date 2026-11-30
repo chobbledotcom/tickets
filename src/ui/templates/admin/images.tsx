@@ -20,7 +20,7 @@ import type {
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorAdminPage, flashFormPage } from "#templates/admin/admin-page.tsx";
-import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   imageFields,
   imageUploadFields,
@@ -292,15 +292,9 @@ export const adminImageEditPage = ({
     error,
   )(imageEditBody(content));
 
-export const adminImageDeletePage = entityDeletePage((image: Image) => ({
-  action: `/admin/images/${image.id}/delete`,
-  active: { section: "/admin/images" },
-  buttonText: t("images.delete.submit"),
-  danger: true,
-  label: t("images.delete.confirm_label"),
-  name: image.name,
-  title: t("images.delete.heading", { name: image.name }),
-}));
+export const adminImageDeletePage = recordDeletePage<Image>("imageDelete", {
+  name: recordName,
+});
 
 const itemImageCheckboxes = (
   images: readonly Image[],

@@ -1,6 +1,5 @@
 import { type BuiltSite, DEFAULT_UPDATE_TIER } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { BuiltSitesSort } from "#shared/built-sites-list.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
@@ -13,7 +12,7 @@ import {
   BuiltSitesListActions,
   BuiltSitesListBody,
 } from "#templates/admin/built-sites/list-parts.tsx";
-import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   defineRecordPages,
   formFields,
@@ -110,21 +109,9 @@ export const BuiltSiteEditPanel = ({
     </BuiltSiteSaveForm>,
   );
 
-export const adminBuiltSiteDeletePage = entityDeletePage((site: BuiltSite) => ({
-  action: `/admin/built-sites/${site.id}/delete`,
-  active: "/admin/built-sites",
-  buttonText: t("built_sites.delete_built_site_button"),
-  confirm: {
-    args: { name: escapeHtml(site.name) },
-    key: "built_sites.delete_confirmation",
+export const adminBuiltSiteDeletePage = recordDeletePage<BuiltSite>(
+  "builtSiteDelete",
+  {
+    name: recordName,
   },
-  danger: false,
-  heading: t("built_sites.delete_page_title"),
-  label: t("built_sites.delete_label"),
-  name: site.name,
-  prompt: {
-    args: { name: site.name },
-    key: "built_sites.delete_confirmation_prompt",
-  },
-  title: t("built_sites.delete_page_title"),
-}));
+);
