@@ -1,8 +1,8 @@
 // effects: pure
 /**
- * The site pages' wire shapes: one page row and the write bodies of a content
- * page and a fixed page. The resource table and every route read them from
- * here.
+ * The site pages' wire shapes: one page row, the write bodies, and the fixed
+ * pages with their routes. The resource table, every route, and the docs
+ * read them from here.
  */
 
 import * as v from "valibot";
@@ -13,6 +13,60 @@ import {
   switchField,
   textField,
 } from "#shared/rest/api-body-fields.ts";
+import type { StringAccessorName } from "#shared/settings/registry.ts";
+
+/** The fixed pages: not site_pages rows, but the public pages whose text a
+ *  setting holds. A client reads and updates each one by its name. The docs
+ *  list them in this order. */
+export const FIXED_PAGES = [
+  { name: "home", setting: "homepageText" },
+  { name: "contact", setting: "contactPageText" },
+  { name: "terms", setting: "terms" },
+] as const satisfies readonly {
+  name: string;
+  setting: StringAccessorName;
+}[];
+
+export type FixedPage = (typeof FIXED_PAGES)[number];
+
+/** The verbs each fixed page answers to, in the order the docs list them. A
+ *  read and an update answer normally. A create and a delete refuse. */
+const FIXED_PAGE_METHODS = ["GET", "PUT", "POST", "DELETE"] as const;
+
+export type FixedPageMethod = (typeof FIXED_PAGE_METHODS)[number];
+
+/** The refusal of each verb that a fixed page does not serve. The admin form
+ *  has no create or delete for a fixed page either. */
+export const FIXED_PAGE_REFUSALS = {
+  DELETE: "fixed pages cannot be deleted",
+  POST: "fixed pages cannot be created",
+} as const;
+
+/** The key of one fixed-page route: "home-get". */
+type FixedPageRouteKey = `${FixedPage["name"]}-${Lowercase<FixedPageMethod>}`;
+
+/** One value per fixed-page route, keyed the way the resource table declares
+ *  the route. The resource table, the handlers, and the docs each build their
+ *  own value. */
+export const fixedPageRouteTable = <Value>(
+  build: (page: FixedPage, method: FixedPageMethod) => Value,
+): Record<FixedPageRouteKey, Value> =>
+  // Each key is the page name and the verb its value was built from.
+  Object.fromEntries(
+    FIXED_PAGES.flatMap((page) =>
+      FIXED_PAGE_METHODS.map((method) => [
+        `${page.name}-${method.toLowerCase()}`,
+        build(page, method),
+      ]),
+    ),
+  ) as Record<FixedPageRouteKey, Value>;
+
+/** The custom routes of the fixed pages. The literal name segment beats the
+ *  content pages' `:pageId` route, which only matches digits. */
+export const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
+  method,
+  subpath: page.name,
+}));
 
 /** The writable fields one site-page body carries. The field list repeats the
  *  shape uptime-kuma's own schemas spell. The two domains share nothing, so
