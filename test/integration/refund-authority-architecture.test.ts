@@ -128,7 +128,7 @@ describe("provider-refund architecture", () => {
         /\bgetPaymentProviderForExistingPayments\b/,
       ),
     ).toEqual([
-      "features/api/payment-processing/classify.ts",
+      "features/api/payment-callback.ts",
       "features/api/webhooks.ts",
       "shared/payments.ts",
     ]);
