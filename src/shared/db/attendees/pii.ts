@@ -24,25 +24,39 @@ import { readForIds } from "#db/rows-for-ids.ts";
 import { settings } from "#db/settings.ts";
 import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
 import { map } from "#fp";
+import {
+  CONTACT_INFO_FIELDS,
+  CONTACT_INFO_KEYS,
+  type ContactInfoKey,
+  contactInfoFrom,
+  pickContactInfo,
+} from "#shared/contact-info.ts";
 import { nowIso } from "#shared/now.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
-import type { ContactInfo, PiiBlob } from "#types";
 
 /** Current PII blob schema version */
 export const PII_BLOB_VERSION = 1;
 
-const PiiBlobSchema: v.GenericSchema<unknown, PiiBlob> = v.strictObject({
-  a: v.string(),
-  e: v.string(),
+type ContactBlobKey = (typeof CONTACT_INFO_FIELDS)[ContactInfoKey]["blob"];
+
+/** One value for each contact field, under its short blob key. Short keys
+ *  keep the encrypted payload small. */
+const byBlobKey = <T>(
+  read: (key: ContactInfoKey) => T,
+): Record<ContactBlobKey, T> =>
+  Object.fromEntries(
+    CONTACT_INFO_KEYS.map((key) => [CONTACT_INFO_FIELDS[key].blob, read(key)]),
+  ) as Record<ContactBlobKey, T>;
+
+const PiiBlobSchema = v.strictObject({
+  ...byBlobKey(() => v.string()),
   la: v.optional(v.string()),
   lo: v.optional(v.string()),
-  n: v.string(),
-  p: v.string(),
   pi: v.string(),
-  s: v.string(),
   t: v.string(),
   v: v.optional(v.literal(PII_BLOB_VERSION), PII_BLOB_VERSION),
 });
+type PiiBlob = v.InferOutput<typeof PiiBlobSchema>;
 const piiBlobJson = defineStoredJson(PiiBlobSchema);
 
 /** Build a PII blob JSON from contact fields. An unpinned latitude/longitude
@@ -50,14 +64,10 @@ const piiBlobJson = defineStoredJson(PiiBlobSchema);
 export const buildPiiBlob = (info: AttendeePii): string =>
   piiBlobJson.write(
     {
-      a: info.address,
-      e: info.email,
+      ...byBlobKey((key) => info[key]),
       la: info.lat || undefined,
       lo: info.lng || undefined,
-      n: info.name,
-      p: info.phone,
       pi: info.payment_id,
-      s: info.special_instructions,
       t: info.ticket_token,
       v: PII_BLOB_VERSION,
     },
@@ -83,14 +93,10 @@ export const decryptPiiBlob = async (
   const json = await decryptWithOwnerKey(encrypted, privateKey);
   const blob = parsePiiBlob(json);
   return {
-    address: blob.a,
-    email: blob.e,
+    ...contactInfoFrom((key) => blob[CONTACT_INFO_FIELDS[key].blob]),
     lat: blob.la ?? "",
     lng: blob.lo ?? "",
-    name: blob.n,
     payment_id: paidListing ? blob.pi : "",
-    phone: blob.p,
-    special_instructions: blob.s,
     ticket_token: blob.t,
   };
 };
@@ -158,21 +164,6 @@ export const decryptAttendeeFields = async <R extends RawAttendeeRow>(
   } as DecryptedAttendeeRow<R>;
 };
 
-/** Extract ContactInfo fields from an object */
-export const contactFields = ({
-  name,
-  email,
-  phone,
-  address,
-  special_instructions,
-}: ContactInfo): ContactInfo => ({
-  address,
-  email,
-  name,
-  phone,
-  special_instructions,
-});
-
 /** Encrypt attendee fields into a PII blob. */
 export const encryptAttendeeFields = async (
   input: EncryptInput,
@@ -180,7 +171,7 @@ export const encryptAttendeeFields = async (
 ): Promise<EncryptedAttendeeData> => {
   // Bookings never carry a pinned location — lat/lng are admin-side only.
   const piiJson = buildPiiBlob({
-    ...contactFields(input),
+    ...pickContactInfo(input),
     lat: "",
     lng: "",
     payment_id: input.paymentId,
