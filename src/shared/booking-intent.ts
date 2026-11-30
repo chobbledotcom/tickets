@@ -60,10 +60,6 @@ export type CheckoutTextAnswers = v.InferOutput<
   typeof CheckoutTextAnswersSchema
 >;
 
-export type ListingAnswerRefs = {
-  /** Per-listing answer IDs for choice questions. */
-  listingAnswerIds?: Record<string, number[]> | undefined;
-};
 /**
  * Answers are filed under the listing they belong to, written the way a
  * listing id is written. A key in any other shape can never match a listing,

@@ -21,10 +21,7 @@ import {
   type PendingNotificationFlag,
 } from "#db/attendees/notification-flags.ts";
 import { bookedAnswersTail } from "#db/questions/attendee-answers/at-booking.ts";
-import {
-  groupListingAnswerSets,
-  prepareAttendeeAnswerSave,
-} from "#db/questions/attendee-answers/save.ts";
+import { prepareAttendeeAnswerSave } from "#db/questions/attendee-answers/save.ts";
 import { literal } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
@@ -113,24 +110,24 @@ export const paidBookingTail = async ({
   listings,
   modifierApplications,
 }: PaidBookingTailInput): Promise<PaidBookingTail> => {
-  const bookingText = intent.textAnswers?.booking;
+  const { listingAnswerIds, textAnswers } = intent;
+  const bookingText = textAnswers?.booking;
   const freeTexts = bookingText
     ? new Map(bookingText.map(({ questionId, text }) => [questionId, text]))
     : undefined;
-  const answerSets = groupListingAnswerSets(
-    listings.map((listing) => ({
-      attendee: { id: PLACEHOLDER_ATTENDEE_ID },
-      listing: { id: listing.id },
-    })),
-    intent.listingAnswerIds ?? {},
+  const answers = await prepareAttendeeAnswerSave(
+    new Map([
+      [
+        PLACEHOLDER_ATTENDEE_ID,
+        {
+          answerIds: listings.flatMap(
+            ({ id }) => listingAnswerIds?.[String(id)] ?? [],
+          ),
+          textAnswers: bookingText ?? [],
+        },
+      ],
+    ]),
   );
-  if (bookingText?.length) {
-    answerSets.set(PLACEHOLDER_ATTENDEE_ID, {
-      answerIds: answerSets.get(PLACEHOLDER_ATTENDEE_ID)?.answerIds ?? [],
-      textAnswers: bookingText,
-    });
-  }
-  const answers = await prepareAttendeeAnswerSave(answerSets);
 
   // The booking's activity lines, sealed with the owner public key before the
   // batch opens.
