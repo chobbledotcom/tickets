@@ -5,10 +5,10 @@ import * as v from "valibot";
 import { range } from "#fp";
 import {
   type BunnyApiResult,
+  bunnyClient,
   bunnyGetJson,
-  bunnyRequest,
-  okOrError,
-  parseBunnyError,
+  bunnyInit,
+  bunnySend,
   reported,
 } from "#shared/bunny-api.ts";
 import type { CdnHostnameResult } from "#shared/bunny-pull-zone.ts";
@@ -33,6 +33,12 @@ const BunnyDnsZoneSchema = v.object({
 });
 
 type BunnyDnsZone = v.InferOutput<typeof BunnyDnsZoneSchema>;
+
+/** The label every failure of the CNAME write carries. */
+const ADD_CNAME_LABEL = "Add DNS CNAME record";
+
+/** The part of the CNAME write answer that cleanup reads: the new record id. */
+const AddedRecordSchema = v.object({ Id: v.number() });
 
 /** Bunny DNS record type for CNAME (0=A, 1=AAAA, 2=CNAME, 3=TXT, 4=MX, 5=Redirect) */
 const DNS_RECORD_TYPE_CNAME = 2;
@@ -130,30 +136,29 @@ const addCnameRecord = async (
     Value: target,
   };
   const dnsPath = `/dnszone/${zoneId}/records`;
-  const addResponse = await bunnyRequest(
+  const added = await bunnyClient.fetch(
     dnsPath,
-    "PUT",
-    JSON.stringify(dnsRecordBody),
+    bunnyInit("PUT", JSON.stringify(dnsRecordBody)),
+    ADD_CNAME_LABEL,
   );
 
-  if (!addResponse.ok) {
-    const err = parseBunnyError(addResponse, "Add DNS CNAME record");
+  if (!added.ok) {
     logError({
       code: ErrorCode.CDN_REQUEST,
-      detail: `${err.error} | url=${dnsPath} body=${JSON.stringify(
+      detail: `${added.error.error} | url=${dnsPath} body=${JSON.stringify(
         dnsRecordBody,
       )}`,
     });
-    return err;
+    return added.error;
   }
 
   // The response is sometimes not JSON. Cleanup then relies on a zone lookup.
-  try {
-    const parsed = JSON.parse(addResponse.text);
-    return { ok: true, recordId: parsed.Id };
-  } catch {
-    return { ok: true, recordId: undefined };
-  }
+  const record = bunnyClient.read(
+    added.value,
+    AddedRecordSchema,
+    ADD_CNAME_LABEL,
+  );
+  return { ok: true, recordId: record.ok ? record.value.Id : undefined };
 };
 
 /** Validate the hostname on the pull zone, waiting between tries so the fresh
@@ -226,11 +231,12 @@ export const registerBunnySubdomainImpl =
  * Delete a DNS record by ID. Used to clean up CNAME records when
  * certificate provisioning fails after DNS record creation.
  */
-export const deleteDnsRecordImpl = async (
+export const deleteDnsRecordImpl = (
   zoneId: string,
   recordId: number,
-): Promise<BunnyApiResult> => {
-  const path = `/dnszone/${zoneId}/records/${recordId}`;
-  const response = await bunnyRequest(path, "DELETE");
-  return okOrError(response, "Delete DNS record");
-};
+): Promise<BunnyApiResult> =>
+  bunnySend(
+    `/dnszone/${zoneId}/records/${recordId}`,
+    "DELETE",
+    "Delete DNS record",
+  );

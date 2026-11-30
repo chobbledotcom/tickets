@@ -19,38 +19,35 @@ import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
-/** The form's length refusal for one question text. */
-const questionTextCap = (text: string): Result<string> =>
-  text.length > MAX_TEXTAREA_LENGTH
-    ? errorResult(
-        t("fields.validation.max_length", {
-          label: t("questions.name_label"),
-          max: MAX_TEXTAREA_LENGTH,
-        }),
-      )
-    : okResult(text);
+/** The question text, with the cap of its form box. */
+const QUESTION_FIELDS = [
+  {
+    key: "text",
+    kind: "text",
+    label: "questions.name_label",
+    max: MAX_TEXTAREA_LENGTH,
+  },
+] as const satisfies FieldSpecs;
 
-/** The one question rule: a text the form can hold, and no display-type
- *  conversion that can orphan the stored answers. The answer level is set
- *  once, on create, and only for a free-text question. A free-text question
- *  stays free-text. A choice question switches only between radio and
- *  select. */
+/** The one question rule: no display-type conversion that can orphan the
+ *  stored answers. The answer level is set once, on create, and only for a
+ *  free-text question. A free-text question stays free-text. A choice
+ *  question switches only between radio and select. */
 export const questionRule = (
   input: QuestionInput,
   stored: Question | null,
 ): Result<QuestionInput> => {
-  const capped = questionTextCap(input.text);
-  if (!capped.ok) return capped;
   if (stored === null) {
     // Only a free-text question can ask more than once for a booking.
     const answerLevel = input.answerLevel ?? "booking";
     if (answerLevel !== "booking" && input.displayType !== "free_text") {
       return errorResult(t("questions.answer_level.free_text_only"));
     }
-    return okResult({ ...input, answerLevel, text: capped.value });
+    return okResult({ ...input, answerLevel });
   }
   if (
     input.answerLevel !== undefined &&
@@ -62,12 +59,7 @@ export const questionRule = (
     stored.displayType === "free_text" || input.displayType === "free_text"
       ? stored.displayType
       : requireQuestionDisplayType(input.displayType);
-  return okResult({
-    ...input,
-    answerLevel: stored.answerLevel,
-    displayType,
-    text: capped.value,
-  });
+  return okResult({ ...input, answerLevel: stored.answerLevel, displayType });
 };
 
 export const questionRecord = defineRecord<
@@ -75,6 +67,7 @@ export const questionRecord = defineRecord<
 >()({
   activityName: "Question",
   api: ADMIN_API_RESOURCES.questions,
+  fields: QUESTION_FIELDS,
   logName: (input) => input.text,
   nameField: "text",
   nameLabel: "questions.name_label",
