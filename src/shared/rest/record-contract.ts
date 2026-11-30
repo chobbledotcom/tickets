@@ -311,13 +311,11 @@ export interface RecordSpec<
   /** A refusal the JSON delete answers beyond the confirmation check. The
    * page can declare its own pre-render guard. */
   readonly deleteRefusal?: DeleteRefusal;
-  /** The fields whose declared defaults a generated create starts from, for
-   * the fields that its input leaves out. */
-  readonly fieldDefaults?: FieldSpecs;
+  /** The declared fields. A generated create starts from their defaults for
+   * the fields that its input leaves out. Both doors refuse a text past the
+   * cap of its field, before the rule and before a declared write command. */
+  readonly fields?: FieldSpecs;
   readonly getAll?: GetAllCommand<ListRowOf<Shape>>;
-  /** A check both doors run on every write input, before the rule and before
-   * a declared write command. It answers the refusal message, or null. */
-  readonly inputCheck?: (input: InputOf<Shape>) => string | null;
   /** Link create/update log entries to the row (the listing log does). */
   readonly linkActivityToRow?: boolean;
   /** Read one row for a page, the API, and the delete confirmation. */

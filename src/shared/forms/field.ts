@@ -1,3 +1,4 @@
+import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 
 /** One value offered by a select or checkbox group. */
@@ -194,4 +195,15 @@ export const effectiveMaxLength = (field: Field): number | undefined => {
   return FREE_TEXT_INPUT_TYPES.includes(field.type)
     ? Math.min(field.maxlength ?? MAX_INPUT_LENGTH, MAX_INPUT_LENGTH)
     : field.maxlength;
+};
+
+/** The text of one box with the box's cap and label. A box with no cap
+ *  gives no entry. */
+export const cappedBoxText = (
+  field: Field,
+  text: string,
+): readonly CappedText[] => {
+  const max = effectiveMaxLength(field);
+  if (max === undefined) return [];
+  return [{ label: field.label, max, text }];
 };

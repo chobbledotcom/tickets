@@ -16,7 +16,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import {
   checkRedirectFrom,
   checkRedirectTo,
@@ -35,14 +35,6 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
  *  doors answer the same refusal. The message of each refusal is the catalog
  *  key that ends with its code. */
 export const redirectRule = (input: RedirectInput): Result<RedirectInput> => {
-  if (
-    input.fromPath.length > MAX_INPUT_LENGTH ||
-    input.toUrl.length > MAX_INPUT_LENGTH
-  ) {
-    return errorResult(
-      t("redirects.error.too_long", { max: MAX_INPUT_LENGTH }),
-    );
-  }
   const fromPath = checkRedirectFrom(input.fromPath);
   if (!fromPath.ok) {
     return errorResult(t(`redirects.error.from_${fromPath.error}`));
@@ -64,6 +56,7 @@ export const redirectRecord = defineRecord<
 >()({
   activityName: "Redirect",
   api: ADMIN_API_RESOURCES.redirects,
+  fields: REDIRECT_FIELDS,
   getAll: redirects.getAll,
   logName: fromPathOf,
   nameField: "fromPath",

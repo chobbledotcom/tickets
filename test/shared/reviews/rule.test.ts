@@ -11,12 +11,10 @@ const input = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const limits = { name: 10, text: 20 };
-
 describe("the review rule", () => {
   test("accepts and trims a complete review", () => {
     expect(
-      reviewRule(input({ name: " Jane ", text: " Good review. " }), limits),
+      reviewRule(input({ name: " Jane ", text: " Good review. " })),
     ).toEqual({
       ok: true,
       value: {
@@ -30,7 +28,7 @@ describe("the review rule", () => {
   });
 
   test("accepts a review with no rating and no URL", () => {
-    expect(reviewRule(input({ rating: null, url: " " }), limits)).toEqual({
+    expect(reviewRule(input({ rating: null, url: " " }))).toEqual({
       ok: true,
       value: {
         date: "2026-11-24",
@@ -40,7 +38,7 @@ describe("the review rule", () => {
         url: null,
       },
     });
-    expect(reviewRule(input({ url: null }), limits)).toMatchObject({
+    expect(reviewRule(input({ url: null }))).toMatchObject({
       ok: true,
       value: { url: null },
     });
@@ -48,21 +46,18 @@ describe("the review rule", () => {
 
   const cases: readonly [string, Record<string, unknown>, string][] = [
     ["a blank name", { name: " " }, "nameRequired"],
-    ["a long name", { name: "A long reviewer" }, "nameTooLong"],
     ["a low rating", { rating: 0 }, "ratingInvalid"],
     ["a high rating", { rating: 6 }, "ratingInvalid"],
     ["a fractional rating", { rating: 3.5 }, "ratingInvalid"],
     ["a bad date", { date: "2026-02-31" }, "dateInvalid"],
     ["blank text", { text: " " }, "textRequired"],
-    ["long text", { text: "A review that is too long" }, "textTooLong"],
     ["a non-web URL", { url: "ftp://x.co" }, "urlInvalid"],
     ["a malformed URL", { url: "not a url" }, "urlInvalid"],
-    ["a long URL", { url: "https://example.com/reviews/long" }, "urlTooLong"],
   ];
 
   for (const [name, overrides, error] of cases) {
     test(`refuses ${name}`, () => {
-      expect(reviewRule(input(overrides), limits)).toEqual({
+      expect(reviewRule(input(overrides))).toEqual({
         error,
         ok: false,
       });

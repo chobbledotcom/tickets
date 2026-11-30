@@ -1,11 +1,11 @@
 /**
  * The common declaration of a record whose row and input both carry a `name`.
  * The display name, the log name, and the confirmation column are the same
- * fact on every such record. They are filled here, with the name limit that
- * no named record can omit.
+ * fact on every such record. They are filled here. A record that declares no
+ * field list gets the name field, so no named record can omit the name cap.
  */
 
-import { nameLengthError } from "#shared/name-limit.ts";
+import { NAME_FIELD } from "#shared/rest/field-caps.ts";
 import {
   defineRecord,
   type RecordDefiner,
@@ -21,14 +21,14 @@ type NamedShape = RecordShape & {
 export const defineNamedRowRecord =
   <Shape extends NamedShape>(): RecordDefiner<
     Shape,
-    "inputCheck" | "logName" | "nameField" | "nameOf"
+    "logName" | "nameField" | "nameOf"
   > =>
   (spec) =>
     defineRecord<Shape>()({
       ...spec,
-      // A name past the limit of a text box gets the shared name message, so
-      // the form can save the record again.
-      inputCheck: (input) => nameLengthError(input.name),
+      // A name past the limit of a text box gets the length refusal, so the
+      // form can save the record again.
+      fields: spec.fields ?? [NAME_FIELD],
       logName: (input) => input.name,
       nameField: "name",
       nameOf: (row) => row.name,

@@ -59,7 +59,7 @@ export const LISTING_FIELDS = [
     kind: "count",
     min: 0,
   },
-  { key: "name", kind: "name", required: true },
+  { key: "name", kind: "name", label: "common.name", required: true },
   { key: "nonTransferable", kind: "switch" },
   { key: "purchaseOnly", kind: "switch" },
   // A subscription offer: the recurring price each period, and its interval.
