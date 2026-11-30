@@ -10,7 +10,6 @@
  */
 
 import * as v from "valibot";
-import { constantTimeEqual } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { findAttendeeIdByPhoneIndex } from "#db/attendee-phone-index.ts";
 import {
@@ -28,8 +27,13 @@ import { asString } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import { DAY_MS, isoBefore, nowSeconds } from "#shared/now.ts";
-import { hmacSha256Hex } from "#shared/payment-crypto.ts";
+import { DAY_MS, isoBefore } from "#shared/now.ts";
+import {
+  checkSignedWebhook,
+  type RefusalKind,
+  type SignatureParts,
+  type SignedWebhookScheme,
+} from "#shared/signed-webhook.ts";
 import { decryptField } from "#shared/sms/e2e.ts";
 import { computePhoneIndex } from "#shared/sms/phone-index.ts";
 
@@ -44,25 +48,36 @@ const EnvelopeSchema = v.object({
   payload: v.record(v.string(), v.unknown()),
 });
 
-/** Parse the signed Unix-seconds timestamp and enforce freshness. */
-const isFreshTimestamp = (timestamp: string): boolean => {
-  if (!/^\d+$/.test(timestamp)) return false;
-  const seconds = Number(timestamp);
-  if (!Number.isSafeInteger(seconds)) return false;
-  return Math.abs(nowSeconds() - seconds) <= SMS_WEBHOOK_TOLERANCE_SECONDS;
+type SmsDelivery = { readonly body: string; readonly headers: Headers };
+
+const smsSignatureParts = ({ headers }: SmsDelivery): SignatureParts => {
+  const signature = headers.get("x-signature");
+  return {
+    ok: true,
+    signatures: signature ? [signature] : [],
+    timestamp: headers.get("x-timestamp"),
+  };
 };
 
-/** Verify the X-Signature / X-Timestamp headers against the raw body. */
-const isValidSignature = async (
-  request: Request,
-  rawBody: string,
-  secret: string,
-): Promise<boolean> => {
-  const signature = request.headers.get("x-signature");
-  const timestamp = request.headers.get("x-timestamp");
-  if (!signature || !timestamp || !isFreshTimestamp(timestamp)) return false;
-  const expected = await hmacSha256Hex(rawBody + timestamp, secret);
-  return constantTimeEqual(expected, signature);
+/** The gateway signs `rawBody + timestamp` with the timestamp as it sent it,
+ * and sends a hex digest. */
+const smsWebhookScheme: SignedWebhookScheme<SmsDelivery> = {
+  encoding: "hex",
+  message: ({ body }, { text }) => new TextEncoder().encode(body + text),
+  parts: smsSignatureParts,
+  secret: () => settings.smsGatewayWebhookSecret,
+  toleranceSeconds: SMS_WEBHOOK_TOLERANCE_SECONDS,
+};
+
+const invalidSignature = (): Response =>
+  apiErrorResponse("Invalid signature", 401);
+
+/** The answer to each refused delivery. Only a site with no secret says why. */
+const SMS_REFUSALS: Record<RefusalKind, () => Response> = {
+  malformed: invalidSignature,
+  mismatch: invalidSignature,
+  stale: invalidSignature,
+  unconfigured: () => apiErrorResponse("Not configured", 404),
 };
 
 /** Decrypt an E2E field, falling back to the raw value if it is not encrypted. */
@@ -132,13 +147,12 @@ const smsEventHandlers: Record<
 
 /** Handle POST /sms/webhook */
 export const handleSmsWebhook = async (request: Request): Promise<Response> => {
-  const secret = settings.smsGatewayWebhookSecret;
-  if (!secret) return apiErrorResponse("Not configured", 404);
-
   const rawBody = await request.text();
-  if (!(await isValidSignature(request, rawBody, secret))) {
-    return apiErrorResponse("Invalid signature", 401);
-  }
+  const check = await checkSignedWebhook(smsWebhookScheme, {
+    body: rawBody,
+    headers: request.headers,
+  });
+  if (check.kind !== "matched") return SMS_REFUSALS[check.kind]();
 
   let body: unknown;
   try {
