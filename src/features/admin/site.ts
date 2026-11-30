@@ -25,6 +25,7 @@ import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import {
   applyDemoOverrides,
+  type DemoFieldMap,
   SITE_CONTACT_DEMO_FIELDS,
   SITE_HOME_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
@@ -38,7 +39,11 @@ import {
   adminSiteHomePage,
   adminSiteOrderPage,
 } from "#templates/admin/site.tsx";
-import { siteHomeForm } from "#templates/fields/site.ts";
+import {
+  SITE_PAGE_FORMS,
+  type SitePageName,
+  siteHomeForm,
+} from "#templates/fields/site.ts";
 
 /** Count active, visible listings — every one appears on the order page. */
 const countOrderListings = async (): Promise<number> => {
@@ -98,106 +103,70 @@ const handleSiteHomePost = createAuthedFormRoute({
   },
 });
 
-const siteTextPage = (
-  page: string,
-  field: string,
-  label: string,
-  log: string,
-  save: (v: string) => Promise<void>,
-) => ({ field, label, log, page, save });
-
-/** The Site editor pages' own writes. Each page saves one Markdown text box,
- *  and the contact, order, and reviews pages each switch their public page on
- *  and off. Both writes return to the page's editor. */
-const SITE_TEXT_PAGES = {
+/** The words of each Site editor page's writes. `text` names the text box in
+ *  its length error, and `toggle` names the switch in the activity log. The
+ *  contact text also masks the saved text with demo samples. */
+const SITE_PAGE_WORDS: Record<
+  SitePageName,
+  { demo?: DemoFieldMap; log: string; text: string; toggle: string }
+> = {
   contact: {
-    ...siteTextPage(
-      "/admin/site/contact",
-      "contactPageText",
-      "Contact page text",
-      "Contact page updated",
-      settings.update.contactPageText,
-    ),
     demo: SITE_CONTACT_DEMO_FIELDS,
+    log: "Contact page updated",
+    text: "Contact page text",
+    toggle: "Contact form",
   },
-  order: siteTextPage(
-    "/admin/site/order",
-    "orderIntroText",
-    "Order intro",
-    "Order page updated",
-    settings.update.orderIntroText,
-  ),
-  reviews: siteTextPage(
-    "/admin/site/reviews",
-    "reviewsIntroText",
-    "Reviews intro",
-    "Reviews page updated",
-    settings.update.reviewsIntroText,
-  ),
-} as const;
+  order: {
+    log: "Order page updated",
+    text: "Order intro",
+    toggle: "Order page",
+  },
+  reviews: {
+    log: "Reviews page updated",
+    text: "Reviews intro",
+    toggle: "Reviews page",
+  },
+};
 
-const siteTogglePage = (
-  page: string,
-  field: string,
-  label: string,
-  save: (v: boolean) => Promise<void>,
-) => ({ field, label, page, save });
-
-/** The Site editor pages' public-page switches. */
-const SITE_TOGGLES = {
-  contact: siteTogglePage(
-    "/admin/site/contact",
-    "contactFormEnabled",
-    "Contact form",
-    settings.update.contactFormEnabled,
-  ),
-  order: siteTogglePage(
-    "/admin/site/order",
-    "orderEnabled",
-    "Order page",
-    settings.update.orderEnabled,
-  ),
-  reviews: siteTogglePage(
-    "/admin/site/reviews",
-    "reviewsEnabled",
-    "Reviews page",
-    settings.update.reviewsEnabled,
-  ),
-} as const;
-
-/** One Site editor page's Markdown text write. */
-const siteTextHandler = (name: keyof typeof SITE_TEXT_PAGES): RequestRoute => {
-  const config = SITE_TEXT_PAGES[name];
+/** One Site editor page's Markdown text write. It returns to the editor. */
+const siteTextHandler = (name: SitePageName): RequestRoute => {
+  const { page, text } = SITE_PAGE_FORMS[name];
+  const words = SITE_PAGE_WORDS[name];
   return settingsHandler({
     auth: SITE_FORM,
     extract: (form) => {
-      if ("demo" in config) applyDemoOverrides(form, config.demo);
-      return readSubmittedMarkdown(form, config.field);
+      if (words.demo) applyDemoOverrides(form, words.demo);
+      return readSubmittedMarkdown(form, text.field);
     },
-    log: () => config.log,
-    redirectTo: config.page,
-    save: config.save,
-    validate: maxTextareaValidator(MAX_TEXTAREA_LENGTH, config.label),
+    log: () => words.log,
+    redirectTo: page,
+    save: settings.update[text.field],
+    validate: maxTextareaValidator(MAX_TEXTAREA_LENGTH, words.text),
   });
 };
 
-/** One Site editor page's public-form switch write. */
-const siteToggleHandler = (name: keyof typeof SITE_TOGGLES): RequestRoute => {
-  const config = SITE_TOGGLES[name];
+/** One Site editor page's public-page switch write. It returns to the editor. */
+const siteToggleHandler = (name: SitePageName): RequestRoute => {
+  const { page, toggle } = SITE_PAGE_FORMS[name];
   return settingsToggle({
     auth: SITE_FORM,
-    field: config.field,
-    label: config.label,
-    redirectTo: config.page,
-    save: config.save,
+    field: toggle.field,
+    label: SITE_PAGE_WORDS[name].toggle,
+    redirectTo: page,
+    save: settings.update[toggle.field],
   });
 };
 
-/** Handle POST /admin/site/contact - save contact page */
-const handleSiteContactPost = siteTextHandler("contact");
+type SitePageForm = (typeof SITE_PAGE_FORMS)[SitePageName];
+type SitePageRoute = `POST ${SitePageForm["text" | "toggle"]["action"]}`;
 
-/** Handle POST /admin/site/contact/form - toggle the public contact form */
-const handleSiteContactFormTogglePost = siteToggleHandler("contact");
+/** The text and switch POST routes, generated from the Site page table. */
+const sitePageRoutes = Object.fromEntries(
+  (Object.keys(SITE_PAGE_FORMS) as SitePageName[]).flatMap((name) => [
+    [`POST ${SITE_PAGE_FORMS[name].text.action}`, siteTextHandler(name)],
+    [`POST ${SITE_PAGE_FORMS[name].toggle.action}`, siteToggleHandler(name)],
+  ]),
+) as { [Route in SitePageRoute]: RequestRoute };
 
 /** Handle GET /admin/site/order - order page editor (owner only).
  * Loads the live listing count so the editor can warn when there is nothing to
@@ -213,28 +182,11 @@ const handleSiteOrderGet = sitePage(async (session, _request, flash) => {
   );
 });
 
-/** Handle POST /admin/site/order/toggle - enable/disable the public order page */
-const handleSiteOrderTogglePost = siteToggleHandler("order");
-
-/** Handle POST /admin/site/order - save the order page intro text */
-const handleSiteOrderPost = siteTextHandler("order");
-
-/** Handle POST /admin/site/reviews/toggle - enable/disable the public reviews page */
-const handleSiteReviewsTogglePost = siteToggleHandler("reviews");
-
-/** Handle POST /admin/site/reviews/intro - save the reviews page intro text */
-const handleSiteReviewsPost = siteTextHandler("reviews");
-
 /** Site editor routes */
 export const adminHandlers = defineAdminRoutes({
+  ...sitePageRoutes,
   "GET /admin/site": siteGetRoute(renderHomePage),
   "GET /admin/site/contact": siteGetRoute(renderContactPage),
   "GET /admin/site/order": handleSiteOrderGet,
   "POST /admin/site": handleSiteHomePost,
-  "POST /admin/site/contact": handleSiteContactPost,
-  "POST /admin/site/contact/form": handleSiteContactFormTogglePost,
-  "POST /admin/site/order": handleSiteOrderPost,
-  "POST /admin/site/order/toggle": handleSiteOrderTogglePost,
-  "POST /admin/site/reviews/intro": handleSiteReviewsPost,
-  "POST /admin/site/reviews/toggle": handleSiteReviewsTogglePost,
 });

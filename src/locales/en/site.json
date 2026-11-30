@@ -20,7 +20,9 @@
   "site.contact_title": "Site - Contact",
   "site.order_title": "Site - Order",
   "site.contact_form_heading": "Contact form",
+  "site.contact_form_enabled_label": "Enable contact form",
   "site.order_page_heading": "Order page",
+  "site.order_enabled_label": "Enable order page",
   "site.reviews_page_heading": "Reviews page",
   "site.reviews_enabled_label": "Enable reviews page",
   "site.homepage_updated": "Homepage updated"
