@@ -63,6 +63,14 @@ describeWithEnv("the record page routes", { db: true }, () => {
     ]);
   });
 
+  test("a page with no create form serves no create route", async () => {
+    const pages = recordPages<Shape, Values>(recordWith(), { toInput });
+
+    await expect(createAs(pages)).rejects.toThrow(
+      "The pages serve no POST /admin/holidays",
+    );
+  });
+
   test("an edit page that declares no mapper refuses the edit", async () => {
     const pages = recordPages<Shape, Values>(recordWith(), {
       editForm: form("Widget"),
