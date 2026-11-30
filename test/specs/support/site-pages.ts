@@ -83,7 +83,7 @@ export const ownerWritesPage = (
     await fillInAndSend(
       browser,
       { content, name, slug: address },
-      t("site.pages.create_submit"),
+      t("site.pages.add.submit"),
     );
     keepWhatTheyWereTold(world, OWNER, browser.pageText);
     // The address the owner chose, so a capture can open the page the way a

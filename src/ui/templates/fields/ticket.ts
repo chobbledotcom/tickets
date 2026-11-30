@@ -8,6 +8,7 @@
  */
 
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import { CONTACT_INFO_FIELDS, contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { validateForm } from "#shared/forms/validation.ts";
@@ -173,10 +174,5 @@ export const tryValidateTicketFields = (
 };
 
 /** Extract contact details from validated ticket form values */
-export const extractContact = (values: TicketFormValues): ContactInfo => ({
-  address: values.address || "",
-  email: values.email || "",
-  name: values.name,
-  phone: values.phone || "",
-  special_instructions: values.specialInstructions || "",
-});
+export const extractContact = (values: TicketFormValues): ContactInfo =>
+  contactInfoFrom((key) => values[CONTACT_INFO_FIELDS[key].form] ?? "");
