@@ -3,10 +3,7 @@
  */
 
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
-import type {
-  AnswerAggregateField,
-  AnswerAggregateRecalculation,
-} from "#db/questions/aggregates.ts";
+import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -15,18 +12,11 @@ import {
   questionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
-import { renderFields } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
 import { warningDeletePage } from "#templates/admin/confirm-page.tsx";
-import {
-  driftedRowItems,
-  type ExpectedActualItem,
-  ExpectedActualNotice,
-} from "#templates/admin/expected-actual.tsx";
 import { answerPath } from "#templates/admin/question-detail.tsx";
-import { adminRecalculatePage } from "#templates/admin/recalculate.tsx";
-import { recalculateRowsFor } from "#templates/admin/recalculate-rows.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   CheckboxForm,
@@ -35,7 +25,6 @@ import {
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { reorderableListPage } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, NamedRecord } from "#types";
 import {
   type ListingPanelProps,
@@ -130,58 +119,6 @@ export const adminQuestionsPage = (
     title: t("questions.title"),
   });
 
-/** Path to an answer's running-total recalculation page. */
-const answerRecalculatePath = (questionId: number, answerId: number): string =>
-  answerPath("answerRecalculate", questionId, answerId);
-
-/** Build the recalculate table rows comparing the stored selection total with
- * the value rebuilt from attendee answers. */
-const answerRecalculateRows = recalculateRowsFor<AnswerAggregateField>(
-  getAnswerAggregateFields,
-);
-
-/** Drifted answer aggregate columns as expected/actual items (expected = the
- * value rebuilt from attendee answers, actual = the stored running total). */
-const answerAggregateMismatchItems = (
-  recalc: AnswerAggregateRecalculation,
-): ExpectedActualItem[] => driftedRowItems(answerRecalculateRows(recalc));
-
-/** Owner-editable selection total, with the same drift warning and recalculate
- * link the listing edit page uses for its running totals. */
-const AnswerRunningTotalsSection = ({
-  question,
-  answer,
-  aggregateRecalculation,
-}: {
-  question: QuestionWithAnswers;
-  answer: Answer;
-  aggregateRecalculation: AnswerAggregateRecalculation;
-}): JSX.Element => (
-  <fieldset>
-    <legend>{t("questions.edit_answer.running_totals")}</legend>
-    <ExpectedActualNotice
-      actionHref={answerRecalculatePath(question.id, answer.id)}
-      actionLabel={t("questions.edit_answer.mismatch_action")}
-      explanation={t("questions.edit_answer.mismatch_explanation")}
-      items={answerAggregateMismatchItems(aggregateRecalculation)}
-      title={t("questions.edit_answer.mismatch_title")}
-    />
-    <p>
-      <small>{t("questions.edit_answer.running_totals_note")}</small>
-    </p>
-    <Raw
-      html={renderFields(getAnswerAggregateFields(), {
-        timesSelected: aggregateRecalculation.timesSelected.current,
-      })}
-    />
-    <p>
-      <a href={answerRecalculatePath(question.id, answer.id)}>
-        {t("questions.edit_answer.recalculate_totals")}
-      </a>
-    </p>
-  </fieldset>
-);
-
 /** Answer edit page: a back link to the question, the editable answer text, the
  * editable selection total (with drift warning + recalculate flow), the price
  * modifier this answer triggers, and the delete action. Ordering still lives on
@@ -236,10 +173,11 @@ export const adminAnswerEditPage = (
           already chose it keep it, and it still shows on their edit page.
         </small>
       </label>
-      <AnswerRunningTotalsSection
-        aggregateRecalculation={aggregateRecalculation}
-        answer={answer}
-        question={question}
+      <RunningTotalsSection
+        owner="answer"
+        record={{ answer, question }}
+        snapshot={aggregateRecalculation}
+        values={{ timesSelected: aggregateRecalculation.timesSelected.current }}
       />
       <SubmitButton icon="save">{t("questions.edit_answer.save")}</SubmitButton>
     </>,
@@ -252,30 +190,6 @@ export const adminAnswerEditPage = (
       </a>
     </p>,
   );
-
-/** Answer running-total recalculation page — the reset flow linked from the
- * edit page's drift warning, mirroring the listing/modifier recalculate pages. */
-export const adminAnswerRecalculatePage = (
-  question: QuestionWithAnswers,
-  answer: Answer,
-  snapshot: AnswerAggregateRecalculation,
-  session: AdminSession,
-  error?: string,
-  success?: string,
-): string =>
-  adminRecalculatePage({
-    action: answerRecalculatePath(question.id, answer.id),
-    active: adminPattern("questions"),
-    currentLabel: t("questions.recalculate.current"),
-    description: t("questions.recalculate.description"),
-    error,
-    recalculatedLabel: t("questions.recalculate.from_attendees"),
-    rows: answerRecalculateRows(snapshot),
-    session,
-    submitLabel: t("questions.recalculate.save"),
-    success,
-    title: t("questions.recalculate.heading", { text: answer.text }),
-  });
 
 /** The warning-led delete page on the questions nav. */
 const questionsDeletePage = warningDeletePage(adminPattern("questions"));

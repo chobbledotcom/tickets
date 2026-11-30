@@ -10,6 +10,7 @@ import {
   flashFormPage,
   successListPage,
 } from "#templates/admin/admin-page.tsx";
+import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
 import {
   type AccountLedgerData,
@@ -25,16 +26,16 @@ import { translatedTableColumn } from "#templates/components/translated-table-co
 import { getModifierForm } from "#templates/fields/modifier.ts";
 import type { AdminSession, Modifier } from "#types";
 import {
-  ModifierRunningTotalsSection,
-  type ModifierSectionProps,
-} from "./aggregates.tsx";
-import {
   type AnswerLinks,
   AnswerLinksForm,
   type ScopeLinks,
   ScopeLinksForm,
 } from "./links.tsx";
-import { modifierToFieldValues, ruleSummary } from "./values.ts";
+import {
+  modifierAggregateToFieldValues,
+  modifierToFieldValues,
+  ruleSummary,
+} from "./values.ts";
 
 const renderModifierFormFields = (
   modifier?: Modifier,
@@ -46,7 +47,9 @@ const renderModifierFormFields = (
 
 const ModifierRevenueAdjustSection = ({
   modifier,
-}: ModifierSectionProps): JSX.Element => (
+}: {
+  modifier: Modifier;
+}): JSX.Element => (
   <MoneyAdjustSection
     action={`/admin/modifiers/${modifier.id}/revenue`}
     currentLabel={t("modifiers.adjust_revenue_current")}
@@ -90,9 +93,10 @@ const ModifierFieldsForm = saveFormComponent<
   children: (
     <>
       <Raw html={renderModifierFormFields(modifier, values)} />
-      <ModifierRunningTotalsSection
-        modifier={modifier}
-        {...submittedValues(values)}
+      <RunningTotalsSection
+        owner="modifier"
+        record={modifier}
+        values={values ?? modifierAggregateToFieldValues(modifier)}
       />
     </>
   ),
