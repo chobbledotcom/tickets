@@ -50,6 +50,7 @@ import {
   type AttendeeUpdateFailureReason,
   attendeeFailureFormatter,
 } from "#shared/attendee-failures.ts";
+import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { DAY_MS, nowIso } from "#shared/now.ts";
 import { type Attendee, clampDurationDays } from "#types";
@@ -180,18 +181,15 @@ const normalizedCreateInput = (
   input: ServicingEventInput,
   name: string,
 ): AttendeeInput => ({
-  address: "",
+  ...BLANK_CONTACT_INFO,
   ...(input.allowOverbook !== undefined
     ? { allowOverbook: input.allowOverbook }
     : {}),
   bookings: input.bookings,
-  email: "",
   kind: SERVICING_KIND,
   name,
   paymentId: "",
-  phone: "",
   remainingBalance: 0,
-  special_instructions: "",
   statusId: null,
 });
 
@@ -420,14 +418,11 @@ const servicingPii = (
   name: string,
   ticketToken: string,
 ): UpdateAttendeePIIInput => ({
-  address: "",
-  email: "",
+  ...BLANK_CONTACT_INFO,
   lat: "",
   lng: "",
   name,
   payment_id: "",
-  phone: "",
-  special_instructions: "",
   ticket_token: ticketToken,
 });
 
