@@ -2,11 +2,13 @@
 
 import type {
   AdminApiCreateExternalLinkBody,
-  AdminApiCreateExternalSourceBody,
   AdminApiExternalSource,
   AdminApiExternalSourceLink,
 } from "#shared/admin-api-external-sources.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  type AdminApiCreateExternalSourceBody,
+} from "#shared/admin-api-resources.ts";
 import {
   childDocBase,
   childWriteDocs,

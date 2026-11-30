@@ -47,7 +47,7 @@ const single = (
   stateField,
 });
 
-/** Expected identity of a multi-field form saved by a hand-written route. */
+/** Expected identity of a form that saves several fields together. */
 const multi = (
   name: FormName,
   page: Page,
@@ -203,7 +203,7 @@ const EXPECTED_FORM_ROWS = [
     "/admin/settings/address-lookup",
     "settings-address-lookup",
     ["addressLookupProvider", "addressLookupApiKey"],
-    "Address lookup",
+    "Address lookup settings",
   ),
   multi(
     "listingMode",
@@ -262,7 +262,7 @@ const EXPECTED_FORM_ROWS = [
       "smsGatewayBaseUrl",
       "smsGatewayWebhookSecret",
     ],
-    "SMS gateway",
+    "SMS gateway settings",
   ),
 ];
 

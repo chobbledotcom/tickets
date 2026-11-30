@@ -20,15 +20,11 @@ import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import type {
-  ADMIN_API_RESOURCES,
-  AdminApiCreateQuestionBody,
-  AdminApiUpdateQuestionBody,
-} from "#shared/admin-api-resources.ts";
+import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";
 import {
   childTextConfig,
@@ -40,9 +36,9 @@ import {
   withApiEntity,
   withRequiredText,
 } from "#shared/rest/crud-parsers.ts";
+import { bodyMappers } from "#shared/rest/field-reads.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   addAnswerWithLog,
@@ -50,37 +46,11 @@ import {
   updateAnswerWithLog,
 } from "./questions/answers.ts";
 
-// The bodies a question and an answer write accept are the table's
-// CreateQuestionBodySchema / UpdateQuestionBodySchema / OptionBodySchema.
+// A question write reads the question field list. An answer write accepts
+// the table's OptionBodySchema.
 // DELETE /api/admin/questions/:questionId and
 // DELETE /api/admin/questions/:questionId/answers/:answerId take the shared
 // DeleteBody the crud-parsers module exports.
-
-/** The create mapping. The schema proves the text and the display type. The
- *  record's rule applies the form's cap and the type rules. */
-const createQuestionInput = (
-  body: AdminApiCreateQuestionBody,
-): Result<QuestionInput> =>
-  okResult({
-    assignAll: body.assign_all ?? false,
-    displayType: body.display_type,
-    text: body.text,
-  });
-
-/** The update mapping. An absent field keeps the stored one. The record's
- *  rule refuses a type conversion that can orphan existing answers. */
-const updateQuestionInput = (
-  body: AdminApiUpdateQuestionBody,
-  existing: QuestionWithAnswers,
-): Result<QuestionInput> => {
-  const text = markdownSource(body.text ?? existing.text);
-  if (text === "") return errorResult("text cannot be empty");
-  return okResult({
-    assignAll: body.assign_all ?? existing.assignAll,
-    displayType: body.display_type ?? existing.displayType,
-    text,
-  });
-};
 
 /** The answer write routes' parent-and-child gate. The importer creates a
  *  question and immediately posts its first answer, so the parent read pins
@@ -207,6 +177,7 @@ export const questionApiRoutes = recordApi<
   customHandlers: { bookings: handleQuestionBookings },
   hydrate: hydrateAnswerStats,
   hydrateAfterWrite: hydrateAnswerStatsAfterWrite,
-  toCreateInput: createQuestionInput,
-  toUpdateInput: updateQuestionInput,
+  // The record's rule applies the form's cap and refuses a type conversion
+  // that can orphan existing answers.
+  ...bodyMappers(QUESTION_FIELDS),
 });

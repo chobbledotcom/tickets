@@ -38,8 +38,13 @@ export const PENDING_NOTIFICATION = {
   online: 1,
 } as const satisfies Record<string, PendingNotificationFlag>;
 
+/** The sides a booking can owe, one flag each, in the order the claim reads
+ * and the settle writes them. */
+export const PENDING_NOTIFICATION_SIDES = ["email", "webhooks"] as const;
+
 /** Which flag a statement clears. */
-export type PendingNotificationSide = "email" | "webhooks";
+export type PendingNotificationSide =
+  (typeof PENDING_NOTIFICATION_SIDES)[number];
 
 /** The flag column each side owns. */
 const FLAG_COLUMN = {
@@ -99,19 +104,14 @@ export const claimOutstandingNotificationFlags = async (
     const read = await tx.execute(
       sql`SELECT email_pending AS email, webhooks_pending AS webhooks FROM attendees WHERE id = ${attendeeId}`,
     );
-    const row = resultRows<{
-      email: PendingNotificationFlag;
-      webhooks: PendingNotificationFlag;
-    }>(read)[0];
+    const row =
+      resultRows<Record<PendingNotificationSide, PendingNotificationFlag>>(
+        read,
+      )[0];
     if (row === undefined) return [];
-    const sides: readonly [PendingNotificationSide, PendingNotificationFlag][] =
-      [
-        ["email", row.email],
-        ["webhooks", row.webhooks],
-      ];
-    const claimed = sides
-      .filter(([, value]) => value > 0)
-      .map(([side, previous]) => ({ previous, side }));
+    const claimed = PENDING_NOTIFICATION_SIDES.filter(
+      (side) => row[side] > 0,
+    ).map((side) => ({ previous: row[side], side }));
     if (claimed.length > 0) {
       await tx.execute(
         update(tables.attendees, {
