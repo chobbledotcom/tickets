@@ -1,6 +1,7 @@
 /** Submitted-form processing: parse and price the form, then complete the
  * booking or price a quote. */
 
+import { placeOrder } from "#booking/place-order.ts";
 import { withCsrfForm } from "#routes/csrf.ts";
 import {
   extractContact,
@@ -10,12 +11,7 @@ import { ticketPageUrl } from "#routes/public/ticket-page-url.ts";
 import { checkAvailability } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { errorRedirect, htmlResponse } from "#routes/response.ts";
-import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
-import {
-  priceCheckout,
-  ticketPaymentBreakdown,
-} from "#shared/checkout-pricing.ts";
-import { isPaymentsEnabled, saleProviderOrNull } from "#shared/config.ts";
+import { isPaymentsEnabled } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   ATTENDEE_DEMO_FIELDS,
@@ -23,16 +19,16 @@ import {
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
-import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
 import {
   orderSummary,
   orderSummaryMessage,
 } from "#templates/public/order-summary.tsx";
 import { validateTicketFields } from "./parse.ts";
 import {
-  handleFreePath,
-  handlePaidPath,
+  reserveTicketOrder,
+  startTicketCheckout,
   TICKETS_UNAVAILABLE_MESSAGE,
+  ticketPlacementResponse,
 } from "./paths.ts";
 import {
   type PrepareResult,
@@ -105,7 +101,6 @@ const processSubmission = async (
   const foldedCtx = pricingParams.ctx;
   const thankYouUrl = singleListingThankYouUrl(ctx, pricingParams.items);
 
-  const paymentsEnabled = isPaymentsEnabled();
   const requiresPaidFields = pricedOrder.total > 0;
   const validated = validateTicketFields(form, foldedCtx, requiresPaidFields);
   if (validated instanceof Response) return validated;
@@ -137,78 +132,41 @@ const processSubmission = async (
   const soldOut = await checkSoldOutTiers(pricingParams, visits);
   if (soldOut) return errorResponse(soldOut);
 
-  const subscriptionRefusal = subscriptionOrderError(
-    saleProviderOrNull(),
+  const placement = await placeOrder({
+    hasSpots: () =>
+      checkAvailability(foldedCtx.listings, quantities, date, dayCount),
     intent,
-    finalPricedOrder.total,
-  );
-  if (subscriptionRefusal) return errorResponse(subscriptionRefusal);
-
-  const finalRequiresPaidFields = finalPricedOrder.total > 0;
-  const finalRequiresPayment = paymentsEnabled && finalRequiresPaidFields;
-
-  if (finalRequiresPayment) {
-    return handlePaidPath(request, {
-      ctx: foldedCtx,
-      date,
-      dayCount,
-      info,
-      intent: withPaidBookingMetadata(intent, {
+    reserve: () =>
+      reserveTicketOrder({
         allocations,
-        foldedListingCount: foldedCtx.listings.length,
-        pageListingCount: ctx.listings.length,
-        thankYouUrl,
+        contact,
+        ctx: foldedCtx,
+        date,
+        dayCount,
+        hasCustomisable,
+        info,
+        intent,
+        items: pricingParams.items,
+        pricedOrder: finalPricedOrder,
+        quantities,
       }),
-      quantities,
-    });
-  }
-  // With no payment provider configured we still accept bookings for paid items.
-  // The order is recorded exactly like a zero-deposit reservation. Nothing is
-  // collected up front. The full value of the booking becomes the amount owed.
-  // reservationAmount "0" charges every line zero. The remaining balance then
-  // captures the full order value. The public-default status configures a
-  // reservation amount, but no deposit can be taken without a provider, so the
-  // configured value does not apply here.
-  const breakdownIntent: CheckoutIntent = paymentsEnabled
-    ? intent
-    : { ...intent, reservationAmount: "0" };
-  // A provider-less booking is recast as an OWED order. Nothing was collected
-  // and no fee is booked, so `owedOrderForLedger` drops every extra and zeroes
-  // the total. The posts carry the gross `sale`/owed legs. A surcharge add-on
-  // posts its own `modifier` leg. No `fee` or `payment` leg appears. The
-  // breakdown intent stays fee-bearing and still drives the displayed remaining
-  // balance below.
-  const ledgerOrder = paymentsEnabled
-    ? finalPricedOrder
-    : owedOrderForLedger(priceCheckout(breakdownIntent));
-  return handleFreePath({
-    allocations,
-    contact,
-    ctx: foldedCtx,
-    date,
-    dayCount,
-    hasCustomisable,
-    info,
-    items: pricingParams.items,
-    // Always dual-write the ledger. The outstanding balance is projected from
-    // it, so an owed booking must record its legs at creation. A paid or
-    // enabled zero-total checkout posts `finalPricedOrder`. That case is a fully
-    // discounted or zero-deposit reservation. A provider-less booking posts the
-    // OWED order built above. Its gross sale legs leave the full value owed
-    // with no fee or payment leg.
-    ledgerOrder,
-    // Record modifier usage (and consume stock) on every completion. This
-    // includes bookings taken with no payment provider, so a stock-limited
-    // answer tier is capped across all bookings. The cap is not limited to the
-    // paid bookings that the webhook consumes. The applied amounts are the real
-    // per-modifier impact. A provider-less booking owes the full order value,
-    // modifiers included, so its modifiers count like a zero-deposit
-    // reservation's.
-    modifierUsages: finalPricedOrder.modifierApplications,
-    paymentBreakdown: ticketPaymentBreakdown(breakdownIntent),
-    quantities,
-    thankYouUrl,
+    startCheckout: () =>
+      startTicketCheckout(request, {
+        ctx: foldedCtx,
+        info,
+        intent: withPaidBookingMetadata(intent, {
+          allocations,
+          foldedListingCount: foldedCtx.listings.length,
+          pageListingCount: ctx.listings.length,
+          thankYouUrl,
+        }),
+      }),
+    total: finalPricedOrder.total,
   });
+  return ticketPlacementResponse(
+    { folded: foldedCtx, page: ctx, thankYouUrl },
+    placement,
+  );
 };
 
 /** A booking-page POST route: check the CSRF token, then hand the submitted

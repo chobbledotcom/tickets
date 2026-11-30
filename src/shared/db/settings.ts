@@ -6,9 +6,8 @@
  */
 
 import {
-  boolUpdate,
+  generatedAccessors,
   rawUpdate,
-  stringAccessors,
   timestampUpdate,
 } from "#db/settings/accessors.ts";
 import {
@@ -65,13 +64,11 @@ import {
   type EnabledFeatures,
   parseEnabledFeatures,
 } from "#shared/admin-features.ts";
-import type { DashboardType } from "#shared/group-cards.ts";
 import {
   type ListingDefaults,
   parseListingDefaults,
   serializeListingDefaults,
 } from "#shared/listing-defaults.ts";
-import type { ListingMode } from "#shared/listing-mode.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { EMAIL_BODY_KEYS } from "#shared/settings/registry.ts";
 import {
@@ -89,7 +86,6 @@ import {
   type EmailTemplateType,
   isSuperuserChoice,
   type SuperuserChoice,
-  type Theme,
 } from "#types";
 
 export type { SettingsData };
@@ -125,11 +121,6 @@ const settingsBase = {
   // -----------------------------------------------------------------------
   // Sync reads — all populated by loadKeys()
   // -----------------------------------------------------------------------
-
-  get calendarFeedsGroupBy(): "attendees" | "listings" {
-    const value = snap("calendar_feeds_group_by");
-    return value === "listings" ? "listings" : "attendees";
-  },
 
   /** Remove specific test override keys (falls back to data). */
   clearTestOverride(...keys: (keyof SettingsData)[]): void {
@@ -178,19 +169,10 @@ const settingsBase = {
   get listingDefaults(): ListingDefaults {
     return parseListingDefaults(snap(CONFIG_KEYS.LISTING_DEFAULTS));
   },
-
-  get listingMode(): ListingMode {
-    return snap("listing_mode") === "image" ? "image" : "text";
-  },
   // --- Core ---
   loadKeys,
   /** Begin the per-request settings-version probe as early as possible. */
   prefetchVersion,
-  /** The public reviews page switch. */
-  get reviewsEnabled(): boolean {
-    return snap("reviews_enabled");
-  },
-
   /** Set test overrides (survive invalidateCache, cleared by clearTestOverrides). */
   setForTest(overrides: Partial<SettingsData>): void {
     const current = getTestOverrides();
@@ -224,7 +206,7 @@ const settingsBase = {
   // Async writes — settings.update.*
   // -----------------------------------------------------------------------
   update: {
-    ...stringAccessors.updaters,
+    ...generatedAccessors.updaters,
     ...paymentProviderAccessors.updaters,
     // --- Address lookup writes ---
     addressLookup: {
@@ -235,26 +217,10 @@ const settingsBase = {
     },
     // --- Apple Wallet writes ---
     appleWallet: appleWallet.createUpdateSettings(encryptedUpdate),
-    autoPurgeOrphans: boolUpdate(
-      CONFIG_KEYS.AUTO_PURGE_ORPHANS,
-      "auto_purge_orphans",
-    ),
     bookingFee: async (v: string): Promise<void> => {
       await writeOrDelete(CONFIG_KEYS.BOOKING_FEE, v);
       data.booking_fee = v || "0";
     },
-    calendarFeedsEnabled: boolUpdate(
-      CONFIG_KEYS.CALENDAR_FEEDS_ENABLED,
-      "calendar_feeds_enabled",
-    ),
-    calendarFeedsGroupBy: rawUpdate(
-      CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY,
-      "calendar_feeds_group_by",
-    ) as (v: "attendees" | "listings") => Promise<void>,
-    contactFormEnabled: boolUpdate(
-      CONFIG_KEYS.CONTACT_FORM_ENABLED,
-      "contact_form_enabled",
-    ),
     /** Save the stylesheet and the fonts flag it derives in one batch. A save
      *  without a Bunny reference clears the flag. No reader sees the CSS
      *  without its flag. */
@@ -269,11 +235,7 @@ const settingsBase = {
     },
     customDomainLastValidated: timestampUpdate(
       CONFIG_KEYS.CUSTOM_DOMAIN_LAST_VALIDATED,
-      "custom_domain_last_validated",
     ),
-    dashboardType: rawUpdate(CONFIG_KEYS.DASHBOARD_TYPE, "dashboard_type") as (
-      v: DashboardType,
-    ) => Promise<void>,
 
     // --- Email writes ---
     email: {
@@ -290,10 +252,6 @@ const settingsBase = {
         setSnapshotField(key, content);
       },
     },
-    externalOrderEnabled: boolUpdate(
-      CONFIG_KEYS.EXTERNAL_ORDER_ENABLED,
-      "external_order_enabled",
-    ),
     // --- Google Wallet writes ---
     googleWallet: googleWallet.createUpdateSettings(encryptedUpdate),
     listingDefaults: async (v: ListingDefaults): Promise<void> => {
@@ -301,28 +259,14 @@ const settingsBase = {
       await writeEncrypted(CONFIG_KEYS.LISTING_DEFAULTS, json);
       setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
     },
-    listingMode: rawUpdate(CONFIG_KEYS.LISTING_MODE, "listing_mode") as (
-      v: ListingMode,
-    ) => Promise<void>,
-    orderEnabled: boolUpdate(CONFIG_KEYS.ORDER_ENABLED, "order_enabled"),
-    orphanPurgeRetention: rawUpdate(
-      CONFIG_KEYS.ORPHAN_PURGE_RETENTION,
-      "orphan_purge_retention",
-    ),
-    reviewsEnabled: boolUpdate(CONFIG_KEYS.REVIEWS_ENABLED, "reviews_enabled"),
-    showPublicApi: boolUpdate(CONFIG_KEYS.SHOW_PUBLIC_API, "show_public_api"),
-
+    orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
     superuserChoice: plaintextUpdate(CONFIG_KEYS.SUPERUSER_CHOICE) as (
       v: SuperuserChoice,
     ) => Promise<void>,
     supportFormLastSubmitted: timestampUpdate(
       CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED,
-      "support_form_last_submitted",
     ),
     tax: updateTaxPolicy,
-    theme: rawUpdate(CONFIG_KEYS.THEME, "theme") as (v: Theme) => Promise<void>,
-    underlineLinks: boolUpdate(CONFIG_KEYS.UNDERLINE_LINKS, "underline_links"),
-    welcomeEnabled: boolUpdate(CONFIG_KEYS.WELCOME_ENABLED, "welcome_enabled"),
   },
   updateUserPassword,
   /**
@@ -340,36 +284,20 @@ const settingsBase = {
   withCurrentTask,
 };
 
-/** The stored settings that read straight from the snapshot, one getter per
- *  name. Kept beside the namespace literal, so a new stored setting is one
- *  line here rather than a hand-written getter. */
+/** The stored settings with a load rule of their own, one getter per name. A
+ *  switch or a choice gets its getter from the registry instead. */
 const storedSettingGetters = snapGetters({
-  autoPurgeOrphans: "auto_purge_orphans",
   bookingFee: "booking_fee",
-  calendarFeedsEnabled: "calendar_feeds_enabled",
-  contactFormEnabled: "contact_form_enabled",
   country: "country",
   currency: "currency",
-  /** Derived when the stylesheet is saved, so the CSP builder reads a flag
-   *  instead of scanning it on every response. */
-  customCssBunnyFonts: "custom_css_bunny_fonts",
-  dashboardType: "dashboard_type",
-  externalOrderEnabled: "external_order_enabled",
-  orderEnabled: "order_enabled",
   orphanPurgeRetention: "orphan_purge_retention",
   phonePrefix: "phone_prefix",
-  showPublicApi: "show_public_api",
   superuserChoice: known({
     fallback: "",
     isKnown: isSuperuserChoice,
     key: "superuser_choice",
   }),
-  theme: "theme",
   timezone: "timezone",
-  underlineLinks: "underline_links",
-  /** An absent stored value reads as off, so a site that never stored the
-   *  flag never shows the welcome message. */
-  welcomeEnabled: "welcome_enabled",
 });
 
 /** The namespace: the literal above, plus the parts that build their own
@@ -380,5 +308,5 @@ export const settings = withProperties(
     withProperties(settingsBase, storedSettingGetters),
     paymentProviderAccessors.getters,
   ),
-  stringAccessors.getters,
+  generatedAccessors.getters,
 );

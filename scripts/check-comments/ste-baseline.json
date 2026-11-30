@@ -151,9 +151,9 @@
     "semicolon": 1
   },
   "src/features/public/ticket-submit/paths.ts": {
-    "semicolon": 3,
-    "long-sentence": 5,
-    "banned-modal": 3
+    "long-sentence": 3,
+    "semicolon": 1,
+    "banned-modal": 2
   },
   "src/features/public/ticket-submit/prepare.ts": {
     "long-sentence": 7,
@@ -238,9 +238,6 @@
     "long-sentence": 5,
     "banned-modal": 4,
     "present-perfect": 1
-  },
-  "src/shared/booking.ts": {
-    "long-sentence": 1
   },
   "src/shared/booking/build-tree.ts": {
     "long-sentence": 11,
@@ -1373,7 +1370,7 @@
     "long-sentence": 7,
     "wordy": 2,
     "contraction": 2,
-    "semicolon": 9,
+    "semicolon": 7,
     "banned-modal": 9
   },
   "src/shared/update.ts": {
@@ -1519,8 +1516,8 @@
     "semicolon": 2
   },
   "src/ui/templates/admin/admin-page.tsx": {
-    "long-sentence": 5,
-    "semicolon": 5
+    "long-sentence": 4,
+    "semicolon": 4
   },
   "src/ui/templates/admin/attendee-detail.tsx": {
     "long-sentence": 3,
@@ -1681,7 +1678,7 @@
     "long-sentence": 4
   },
   "src/ui/templates/admin/resource-pages.tsx": {
-    "wordy": 5
+    "wordy": 3
   },
   "src/ui/templates/admin/schema-atlas.tsx": {
     "long-sentence": 1,

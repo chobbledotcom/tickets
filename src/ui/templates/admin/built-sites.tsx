@@ -5,16 +5,20 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import type { BuiltSitesSort } from "#shared/built-sites-list.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { booleanToCheckbox } from "#shared/forms/values.ts";
+import { builtSiteRecord } from "#shared/records/built-sites.ts";
 import { visitSiteUrl } from "#shared/site-address.ts";
-import { editPanel, flashFormPage } from "#templates/admin/admin-page.tsx";
+import { editPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   BuiltSitesListActions,
   BuiltSitesListBody,
 } from "#templates/admin/built-sites/list-parts.tsx";
 import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import {
+  defineRecordPages,
+  formFields,
+} from "#templates/admin/resource-pages.tsx";
 import { guideFooterFor } from "#templates/components/actions.tsx";
-import { NewResourceForm } from "#templates/components/new-resource-form.tsx";
 import { saveFormComponent } from "#templates/components/save-form.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import type { AdminSession, ListingWithCount } from "#types";
@@ -65,18 +69,12 @@ export const builtSiteToFieldValues = (
   updates: site?.updates ?? DEFAULT_UPDATE_TIER,
 });
 
-export const adminBuiltSiteNewPage = flashFormPage(
-  "built_sites.add_site_title",
-  "/admin/built-sites",
-  () => (
-    <NewResourceForm
-      action="/admin/built-sites"
-      fieldsHtml={getBuiltSiteForm().render()}
-      submitLabel={t("built_sites.create_built_site_button")}
-      title={t("built_sites.add_site_title")}
-    />
-  ),
-);
+/** The built-site create page. The list page takes its sort and the renewal
+ *  tiers, so it stays outside the record pages. */
+export const builtSitePages = defineRecordPages(builtSiteRecord, {
+  renderFields: formFields(getBuiltSiteForm),
+  resource: "built_sites",
+});
 
 type BuiltSiteRenderValues = FormRenderValuesFor<
   ReturnType<typeof getBuiltSiteForm>["fields"]

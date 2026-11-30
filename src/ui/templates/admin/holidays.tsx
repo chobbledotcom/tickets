@@ -22,13 +22,13 @@ import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
   type AdminResourcePages,
+  catalogParagraph,
   confirmByName,
   defineRecordPages,
-  recordPageConfig,
+  formFields,
 } from "#templates/admin/resource-pages.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { getHolidayForm } from "#templates/fields/admin.ts";
-import type { AdminSession } from "#types";
 
 /** Columns for the holidays table, in the order the holiday fields
  *  declare. */
@@ -76,46 +76,29 @@ export const HolidayEditPanel = ({
     />,
   );
 
-/* jscpd:ignore-start -- static page config, not code */
-const holidayList = {
-  addLabelKey: "holidays.add_holiday",
-  emptyKey: "holidays.no_holidays",
-  guideAnchor: "holidays",
-  resource: "holidays",
-  route: "holidayNew",
-} as const;
-/* jscpd:ignore-end */
-
 export const getHolidayPages = (): AdminResourcePages<Holiday> =>
-  defineRecordPages(
-    holidayRecord,
-    recordPageConfig(
-      "holidays",
-      holidayColumns(),
-      holidayList,
-      {
-        confirm: (holiday) => ({
-          args: {
-            end: holiday.endDate,
-            name: escapeHtml(holiday.name),
-            start: holiday.startDate,
-          },
-          key: "holidays.delete.confirm",
-        }),
-        danger: false,
-        ...confirmByName(
-          "holidays.delete.confirm_label",
-          "holidays.delete.confirm_prompt",
-        ),
-      },
-      () => <Raw html={getHolidayForm().render()} />,
-    ),
-  );
-
-/** Admin holidays list page. */
-export const adminHolidaysPage = (
-  holidays: Holiday[],
-  session: AdminSession,
-  successMessage?: string,
-): string =>
-  getHolidayPages().listPage(holidays, session, undefined, successMessage);
+  defineRecordPages(holidayRecord, {
+    delete: {
+      confirm: (holiday) => ({
+        args: {
+          end: holiday.endDate,
+          name: escapeHtml(holiday.name),
+          start: holiday.startDate,
+        },
+        key: "holidays.delete.confirm",
+      }),
+      danger: false,
+      ...confirmByName(
+        "holidays.delete.confirm_label",
+        "holidays.delete.confirm_prompt",
+      ),
+    },
+    list: {
+      add: "holidays.add_holiday",
+      columns: holidayColumns(),
+      empty: catalogParagraph("holidays.no_holidays"),
+      guide: "holidays",
+    },
+    renderFields: formFields(getHolidayForm),
+    resource: "holidays",
+  });

@@ -2,14 +2,10 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import {
-  adminGroupNewPage,
   GroupEditPanel,
   type PackageMemberValues,
 } from "#templates/admin/groups/form.tsx";
-import {
-  OWNER_SESSION,
-  setupAdminPageTest,
-} from "#test-utils/admin-page-test.ts";
+import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
 import { useSetting } from "#test-utils/settings.ts";
@@ -17,38 +13,6 @@ import { useSetting } from "#test-utils/settings.ts";
 describe("admin group form templates", () => {
   beforeAll(setupAdminPageTest);
   useSetting({ currency: "GBP" });
-
-  test("renders the create form with empty group fields and no editable slug", () => {
-    const html = adminGroupNewPage(OWNER_SESSION, "Fix the group.");
-
-    expectIncludesAll(html, [
-      "Fix the group.",
-      'action="/admin/groups"',
-      'name="name"',
-      'name="description"',
-      'name="maxAttendees"',
-      'name="termsAndConditions"',
-    ]);
-    for (const name of ["hidden", "isPackage", "hidePackageListings"]) {
-      expect(html).toMatch(
-        new RegExp(
-          `<input(?=[^>]*name="${name}")(?=[^>]*type="checkbox")(?=[^>]*value="1")[^>]*>`,
-        ),
-      );
-    }
-    // A fresh group's page offers its hidden listings until the operator
-    // unticks the box, so that box alone starts checked.
-    expect(html).toMatch(
-      /<input(?=[^>]*name="showHiddenListings")(?=[^>]*value="1")[^>]*checked[^>]*>/,
-    );
-    expect(html).toMatch(
-      /<input(?=[^>]*name="hidden")(?=[^>]*value="1")(?![^>]*checked)[^>]*>/,
-    );
-    // The page's own address marks the Add entry as where you are.
-    assertStringIncludes(html, '<a class="active" href="/admin/groups/new">');
-    assert(!html.includes('name="slug"'));
-    assertStringIncludes(html, "Create Group");
-  });
 
   test("renders saved group values and boolean choices in the edit form", () => {
     const group = testGroup({
