@@ -84,11 +84,7 @@ export const reviewListIntro = ({
 
 export const getReviewPages = (listIntro?: Child): AdminResourcePages<Review> =>
   defineRecordPages(reviewRecord, {
-    delete: confirmDeleteSpec<Review>({
-      label: t("reviews.delete.confirm_label"),
-      name: (review) => review.name,
-      resource: "reviews",
-    }),
+    delete: confirmDeleteSpec<Review>({ name: (review) => review.name }),
     list: {
       add: "reviews.add.submit",
       columns: reviewColumns(),

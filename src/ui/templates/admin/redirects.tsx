@@ -4,7 +4,6 @@
  */
 
 import type { Redirect } from "#db/redirects.ts";
-import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
@@ -32,9 +31,7 @@ export const getRedirectPages = (): AdminResourcePages<Redirect> =>
   defineRecordPages(redirectRecord, {
     delete: confirmDeleteSpec<Redirect>({
       confirmName: (redirect) => escapeHtml(redirect.fromPath),
-      label: t("redirects.delete.confirm_label"),
       name: (redirect) => redirect.fromPath,
-      resource: "redirects",
     }),
     list: {
       add: "redirects.add_redirect",

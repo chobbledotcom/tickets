@@ -112,11 +112,10 @@ describe("admin resource page factory", () => {
 
   test("the usual delete spec names the entity and warns as dangerous", () => {
     const spec = confirmDeleteSpec<SyntheticResource>({
-      label: "Widget name",
       name: ({ name }) => name,
-      resource: "redirects",
-    });
+    })("redirects");
     expect(spec.danger).toBe(true);
+    expect(spec.label).toBe("From page");
     expect(spec.confirm?.(entity)).toEqual({
       args: { name: "Widget & One" },
       key: "redirects.delete.confirm",

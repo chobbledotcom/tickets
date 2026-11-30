@@ -73,29 +73,30 @@ export type DeleteSpec<TEntity> = {
   danger: boolean;
 };
 
-/** The usual delete spec: type the entity's name, with the resource's two
- *  catalog keys. `confirmName` can differ when the warning shows escaped HTML. */
-export const confirmDeleteSpec = <TEntity,>(config: {
-  confirmName?: (entity: TEntity) => string;
-  label: string;
-  name: (entity: TEntity) => string;
-  resource: string;
-}): DeleteSpec<TEntity> => {
-  const confirmName = config.confirmName ?? config.name;
-  return {
-    confirm: (entity) => ({
-      args: { name: confirmName(entity) },
-      key: `${config.resource}.delete.confirm`,
-    }),
-    danger: true,
-    label: config.label,
-    name: config.name,
-    prompt: (entity) => ({
-      args: { name: config.name(entity) },
-      key: `${config.resource}.delete.confirm_prompt`,
-    }),
+/** The usual delete spec: type the entity's name. The page's resource key
+ *  names the three catalog keys. `confirmName` can differ when the warning
+ *  shows escaped HTML. */
+export const confirmDeleteSpec =
+  <TEntity,>(config: {
+    confirmName?: (entity: TEntity) => string;
+    name: (entity: TEntity) => string;
+  }) =>
+  (resource: string): DeleteSpec<TEntity> => {
+    const confirmName = config.confirmName ?? config.name;
+    return {
+      confirm: (entity) => ({
+        args: { name: confirmName(entity) },
+        key: `${resource}.delete.confirm`,
+      }),
+      danger: true,
+      label: t(`${resource}.delete.confirm_label`),
+      name: config.name,
+      prompt: (entity) => ({
+        args: { name: config.name(entity) },
+        key: `${resource}.delete.confirm_prompt`,
+      }),
+    };
   };
-};
 
 /** The catalog key of each page label. The resource key supplies every key:
  *  `<resource>.add.heading`, `<resource>.add.submit`, `<resource>.add.title`,
@@ -167,8 +168,8 @@ export type AdminResourcePagesConfig<
   /** The create page's fields. The page draws the heading and the submit
    *  button around them. */
   renderFields?: () => Child;
-  /** The delete confirmation page. */
-  delete?: DeleteSpec<TEntity>;
+  /** The delete confirmation page, or the spec that the resource key names. */
+  delete?: DeleteSpec<TEntity> | ((resource: string) => DeleteSpec<TEntity>);
 };
 
 /** A "Name" column whose text links to the row's edit page (shown as plain
@@ -337,7 +338,10 @@ export const defineAdminResourcePages = <
         {(config.renderFields as () => Child)()}
       </SaveForm>,
     );
-  const del = config.delete as DeleteSpec<TEntity>;
+  const facet = config.delete as NonNullable<
+    AdminResourcePagesConfig<TEntity>["delete"]
+  >;
+  const del = typeof facet === "function" ? facet(config.resource) : facet;
   const deletePage = entityDeletePage((entity: TEntity) => {
     const confirm = del.confirm?.(entity);
     const prompt = del.prompt?.(entity);
