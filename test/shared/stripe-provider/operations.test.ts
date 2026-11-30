@@ -66,29 +66,6 @@ describeStripe("stripe-provider", () => {
     });
   });
 
-  describe("setupWebhookEndpoint delegation", () => {
-    test("delegates to stripe.ts setupWebhookEndpoint", async () => {
-      // Mock stripeApi since setupWebhookEndpointImpl creates its own client
-      using _mockSetup = stub(stripeApi, "setupWebhookEndpoint", () =>
-        Promise.resolve({
-          endpointId: "we_provider_created",
-          secret: "whsec_provider_secret",
-          success: true,
-        }),
-      );
-      const result = await stripePaymentProvider.setupWebhookEndpoint(
-        "sk_test_mock",
-        "https://example.com/payment/webhook",
-      );
-
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.endpointId).toBe("we_provider_created");
-        expect(result.secret).toBe("whsec_provider_secret");
-      }
-    });
-  });
-
   describe("sanitizeStripeError edge cases", () => {
     test("returns err.name when no statusCode/code/type and name is set", () => {
       const err = new TypeError("something went wrong");

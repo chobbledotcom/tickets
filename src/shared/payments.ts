@@ -291,10 +291,8 @@ export type WebhookSetupResult =
   | { success: true; endpointId: string; secret: string }
   | { success: false; error: string };
 
-/** Set up a webhook endpoint for a provider. Some providers (e.g. Stripe)
- * support programmatic creation; recreating any existing endpoint returns a
- * fresh signing secret. Shared by the provider interface and each provider's
- * own implementation so the signature can't drift. */
+/** Set up the Stripe webhook endpoint. Recreating an existing endpoint returns
+ * a fresh signing secret. */
 export type SetupWebhookEndpoint = (
   secretKey: string,
   webhookUrl: string,
@@ -303,9 +301,6 @@ export type SetupWebhookEndpoint = (
 
 /** Operations every configured payment provider supplies. */
 export interface PaymentProvider {
-  /** The webhook event type names that report a checkout as completed */
-  readonly checkoutCompletedEventTypes: readonly string[];
-
   /** Create a checkout for one or more listings. */
   createCheckoutSession(
     intent: CheckoutIntent,
@@ -354,8 +349,6 @@ export interface PaymentProvider {
     paidPaymentId?: string,
   ): Promise<RetrieveSessionResult>;
 
-  /** Set up the provider's webhook endpoint where supported. */
-  setupWebhookEndpoint: SetupWebhookEndpoint;
   /** Provider identifier */
   readonly type: PaymentProviderType;
 
