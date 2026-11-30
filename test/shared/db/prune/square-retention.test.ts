@@ -15,14 +15,14 @@ import {
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { DAY_MS, nowMs } from "#shared/now.ts";
-import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
 
-const requiredSquareRetentionMs =
-  SQUARE_NATIVE_LIFETIME_MS + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS;
+/** Square keeps an unpaid link payable for 180 days, and the webhook retries
+ * follow. */
+const requiredSquareRetentionMs = (180 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
 
 const boundaries = [
   ["before", -1, true],
@@ -39,6 +39,8 @@ const order = {
 
 const states = ["pending", "ending", "gone"] as const;
 
+/** Seal an order for a Square checkout as old as `createdAt`. A state other
+ * than `gone` also stages its handle row at that age. */
 const stageAtAge = async (
   session: string,
   state: (typeof states)[number],
@@ -57,6 +59,23 @@ const stageAtAge = async (
     sql`UPDATE square_link_ends SET created_at = ${createdAt}, state = ${state} WHERE session_index = ${index}`,
   );
   return token;
+};
+
+/** What the prune kept of one staged checkout: its handle row and its sealed
+ * order. */
+const expectRetained = async (
+  session: string,
+  state: (typeof states)[number],
+  token: string,
+  kept: boolean,
+) => {
+  await expectQueryRows(
+    sql`SELECT state FROM square_link_ends WHERE session_index = ${await hmacHash(session)}`,
+    kept && state !== "gone" ? [{ state }] : [],
+  );
+  expect(await openCheckoutBundle(token)).toEqual(
+    kept ? { record: order, status: "opened" } : { status: "missing" },
+  );
 };
 
 describeWithEnv(
@@ -89,13 +108,7 @@ describeWithEnv(
         await runDatabasePruning();
 
         for (const { session, state, token } of samples) {
-          await expectQueryRows(
-            sql`SELECT state FROM square_link_ends WHERE session_index = ${await hmacHash(session)}`,
-            kept && state !== "gone" ? [{ state }] : [],
-          );
-          expect(await openCheckoutBundle(token)).toEqual(
-            kept ? { record: order, status: "opened" } : { status: "missing" },
-          );
+          await expectRetained(session, state, token, kept);
         }
       });
     }
