@@ -15,6 +15,7 @@ import {
   deleteReview,
   fields,
   follow,
+  saveRedirect,
   withReviews,
 } from "./reviews-support.ts";
 import { loggedIn } from "./settings.ts";
@@ -31,10 +32,24 @@ describeWithEnv("the reviews page", { db: true }, () => {
     await enablePublicSite();
     try {
       const app = await loggedIn();
+      const site = await app.get("/admin/site");
+      expectIncludesAll(site.html, [
+        "Show reviews",
+        "Show the reviews page, review sections on item pages, and the Reviews admin page.",
+        'action="/admin/site/reviews/toggle"',
+      ]);
+      expect((await app.get("/admin/site/reviews")).status).toBe(404);
+
+      await saveRedirect(
+        app,
+        "/admin/site",
+        { reviewsEnabled: "true" },
+        "/admin/site/reviews/toggle",
+      );
+
       const list = await app.get("/admin/site/reviews");
       expectIncludesAll(list.html, [
         "Reviews page",
-        "Enable reviews page",
         "Reviews page intro",
         'action="/admin/site/reviews/intro"',
       ]);
@@ -45,21 +60,14 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "https://example.com/reviews/intro",
       );
       expect(created.html).toContain("Review created");
-      expect((await app.get("/reviews")).status).toBe(404);
+      expect((await app.get("/reviews")).status).toBe(200);
 
-      const intro = await app.submit(
+      await saveRedirect(
+        app,
         "/admin/site/reviews",
         { reviewsIntroText: "Read **our reviews**." },
         "/admin/site/reviews/intro",
       );
-      expect(intro.status).toBe(302);
-
-      const enabled = await app.submit(
-        "/admin/site/reviews",
-        { reviewsEnabled: "true" },
-        "/admin/site/reviews/toggle",
-      );
-      expect(enabled.status).toBe(302);
       expectIncludesAll((await app.get("/reviews")).html, [
         "Read <strong>our reviews</strong>.",
         "An intro reviewer",
@@ -223,6 +231,18 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect((await createApp(inProcess).get("/")).html).not.toContain(
         'href="/reviews"',
       );
+    } finally {
+      await disablePublicSite();
+    }
+  });
+
+  test("hides the review management section while reviews are off", async () => {
+    await enablePublicSite();
+    try {
+      const app = await loggedIn();
+      const site = await app.get("/admin/site");
+      expect(site.html).not.toContain('href="/admin/site/reviews"');
+      expect((await app.get("/admin/site/reviews")).status).toBe(404);
     } finally {
       await disablePublicSite();
     }

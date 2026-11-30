@@ -150,8 +150,10 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
         ["siteOrder", "site.sub_nav.order"],
         ["sitePages", "nav.site.pages"],
         ["news", "nav.site.news"],
-        ["siteReviews", "nav.site.reviews"],
       ]),
+      navLink("siteReviews", "nav.site.reviews", {
+        visible: (ctx) => ctx.reviewsEnabled,
+      }),
     ],
     {
       landingLabelKey: "site.sub_nav.homepage",

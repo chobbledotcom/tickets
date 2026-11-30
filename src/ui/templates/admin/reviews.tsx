@@ -17,7 +17,7 @@ import {
   deleteLinkColumn,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
+import { sitePageTextForm } from "#templates/admin/site.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import { ItemLinkCheckboxes } from "#templates/components/item-link-checkboxes.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
@@ -76,12 +76,10 @@ const renderFields = (links: ReviewLinkContent, review?: Review) => {
   );
 };
 
-/** The reviews list controls: the page switch and the optional intro text. */
+/** The reviews list controls: the optional intro text. */
 export const reviewListIntro = ({
-  enabled,
   introText,
 }: {
-  enabled: boolean;
   introText: string;
 }): Child => (
   <>
@@ -89,8 +87,6 @@ export const reviewListIntro = ({
       heading={t("site.reviews_page_heading")}
       intro={t("reviews.list.intro")}
     />
-
-    {sitePageToggle("reviews", enabled)}
 
     {sitePageTextForm("reviews", introText)}
   </>

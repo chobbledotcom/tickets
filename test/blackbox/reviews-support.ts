@@ -2,7 +2,7 @@
  *  follow-up, and the reviews switch around one scenario. */
 
 import { expect } from "@std/expect";
-import type { App, Page } from "#test/blackbox/driver.ts";
+import type { App, Fields, Page } from "#test/blackbox/driver.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   disablePublicSite,
@@ -23,6 +23,18 @@ export const follow = (app: App, page: Page): Promise<Page> => {
   expect(page.status).toBe(302);
   if (page.location === null) throw new Error("The save named no address.");
   return app.get(page.location);
+};
+
+/** Send one form and require its redirect. */
+export const saveRedirect = async (
+  app: App,
+  path: string,
+  values: Fields,
+  form: string,
+): Promise<Page> => {
+  const page = await app.submit(path, values, form);
+  expect(page.status).toBe(302);
+  return page;
 };
 
 export const addReview = async (

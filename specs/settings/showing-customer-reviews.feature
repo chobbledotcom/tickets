@@ -3,14 +3,15 @@
 @actor:organiser @actor:customer
 @edition:managed @edition:self-hosted
 Feature: The owner shows customer reviews
-  A site can publish a page of customer reviews. The page is off until the
-  owner turns it on. While it is off there is no page and no menu link.
+  A site can publish customer reviews. Reviews are off until the owner turns
+  them on. While they are off, there is no reviews page, no menu link, no review
+  section on item pages, and no Reviews admin page.
 
   @rule:settings.reviews-are-hidden-until-the-owner-turns-them-on
   @surface:public
   Rule: Reviews are hidden until the owner turns them on
-    While the reviews page is off, the page is not found. The public menu has no
-    link to it.
+    While reviews are off, the page is not found, the public menu has no link to
+    it, item pages show no review section, and the admin has no Reviews page.
 
     @case:reviews.off-by-default
     Scenario: A new site has no reviews page
@@ -22,7 +23,7 @@ Feature: The owner shows customer reviews
     @case:reviews.enabled
     Scenario: The owner turns reviews on
       Given the owner enables "Site"
-      When the owner turns on the reviews page
+      When the owner turns reviews on
       And the owner adds a review from "A new reviewer" with the URL "https://example.com/reviews/new"
       And a visitor opens the reviews page
       Then the visitor reads "A new reviewer"
@@ -31,8 +32,8 @@ Feature: The owner shows customer reviews
     @case:reviews.disabled
     Scenario: The owner turns reviews off again
       Given the owner enables "Site"
-      And the owner turns on the reviews page
-      When the owner turns off the reviews page
+      And the owner turns reviews on
+      When the owner turns reviews off
       And a visitor opens the reviews page
       Then the visitor is told the page is not found
       And the visitor is offered no reviews link

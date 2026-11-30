@@ -27,6 +27,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
   test("shows a linked review on each kind of page", () =>
     withReviews(async (app) => {
       const listing = await createTestListing({ name: "Linked product" });
+      const unlinked = await createTestListing({ name: "Unlinked product" });
       const group = await createTestGroup({ name: "Linked category" });
       await createTestListing({ groupIds: [group.id] });
       const post = await createTestNewsPost("Linked news");
@@ -76,6 +77,20 @@ describeWithEnv("linked reviews", { db: true }, () => {
         (await app.get("/reviews")).html,
         cases.map((entry) => entry.name),
       );
+
+      const productPage = (await app.get(cases[0]!.href)).html;
+      expect(productPage.indexOf("Customer reviews")).toBeGreaterThan(
+        productPage.lastIndexOf("</form>"),
+      );
+      expect((await app.get(`/ticket/${unlinked.slug}`)).html).not.toContain(
+        "Customer reviews",
+      );
+      for (const entry of cases) {
+        expect((await app.get(`${entry.href}?iframe=true`)).html).not.toContain(
+          "Customer reviews",
+        );
+      }
+      expect((await app.get("/reviews?iframe=true")).status).toBe(404);
 
       await setReviewsPageEnabled(false);
       expect((await app.get(cases[0]!.href)).html).not.toContain(

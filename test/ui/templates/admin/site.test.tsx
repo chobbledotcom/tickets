@@ -18,19 +18,20 @@ describeWithEnv("site editor pages", { db: true }, () => {
   beforeAll(setupAdminPageTest);
 
   test("the home page shows both boxes carrying the stored values", () => {
-    const html = adminSiteHomePage(OWNER_SESSION, "My site", "Welcome!");
+    const html = adminSiteHomePage(OWNER_SESSION, "My site", "Welcome!", false);
     expectIncludesAll(html, [
       'value="My site"',
       "Welcome!",
       'name="websiteTitle"',
       'name="homepageText"',
       'action="/admin/site"',
+      "Show reviews",
     ]);
   });
 
   test("every site editor page links its guide chapter", () => {
     const pages = [
-      adminSiteHomePage(OWNER_SESSION, "", ""),
+      adminSiteHomePage(OWNER_SESSION, "", "", false),
       adminSiteContactPage(OWNER_SESSION, "", {
         botpoisonEnabled: false,
         enabled: false,
@@ -140,7 +141,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
   test("each editor opens the Site nav section with its landing link lit", async () => {
     await enableFeature("site");
     for (const html of [
-      adminSiteHomePage(OWNER_SESSION, "", ""),
+      adminSiteHomePage(OWNER_SESSION, "", "", false),
       adminSiteContactPage(OWNER_SESSION, "", {
         botpoisonEnabled: false,
         enabled: false,

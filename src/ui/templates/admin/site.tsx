@@ -100,12 +100,20 @@ export const sitePageToggle = (
 };
 
 /**
- * Homepage editor - website title + homepage text
+ * Homepage editor - website title + homepage text, and the reviews flag.
  */
-export const adminSiteHomePage = siteDataPage<string, string>(
-  t("site.home_title"),
-  "/admin/site",
-  (websiteTitle, homepageText) => (
+export const adminSiteHomePage = (
+  session: AdminSession,
+  websiteTitle: string,
+  homepageText: string,
+  reviewsEnabled: boolean,
+  error?: string,
+  success?: string,
+): string =>
+  siteEditorPage(t("site.home_title"), "/admin/site")(
+    session,
+    error,
+    success,
     <>
       <h2>{t("site.home.heading")}</h2>
 
@@ -116,9 +124,14 @@ export const adminSiteHomePage = siteDataPage<string, string>(
           websiteTitle,
         }),
       )}
-    </>
-  ),
-);
+
+      <div class="prose">
+        <h2>{t("site.reviews_page_heading")}</h2>
+        <p>{t("site.reviews_toggle_hint")}</p>
+      </div>
+      {sitePageToggle("reviews", reviewsEnabled)}
+    </>,
+  );
 
 /** State of the optional public contact form feature */
 interface ContactFormState {

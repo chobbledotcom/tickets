@@ -4,13 +4,14 @@
 import { getItemTargetsForReview } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { entityPageById } from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { entityPageById, type IdRouteHandler } from "#routes/entity.ts";
+import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
+import type { RequestRoute } from "#shared/response-steps.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminReviewEditPage,
@@ -51,7 +52,6 @@ const pages = recordPages(reviewRecord, {
   renderList: (rows, session, success) =>
     getReviewPages(
       reviewListIntro({
-        enabled: settings.reviewsEnabled,
         introText: settings.reviewsIntroText,
       }),
     ).listPage(rows, session, success),
@@ -77,12 +77,24 @@ const handleReviewEditGet = entityPageById(
     ),
 );
 
+/** Refuse a review page while the reviews flag is off. */
+const whenReviews =
+  (handler: RequestRoute): RequestRoute =>
+  (request) =>
+    settings.reviewsEnabled ? handler(request) : notFoundResponse();
+
+/** Refuse a review page with an id while the reviews flag is off. */
+const whenReviewsById =
+  (handler: IdRouteHandler): IdRouteHandler =>
+  (request, params) =>
+    settings.reviewsEnabled ? handler(request, params) : notFoundResponse();
+
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/site/reviews": pages.listGet,
-  "GET /admin/site/reviews/:id/delete": pages.deleteGet,
-  "GET /admin/site/reviews/:id/edit": handleReviewEditGet,
-  "GET /admin/site/reviews/new": pages.newGet,
-  "POST /admin/site/reviews": pages.createPost,
-  "POST /admin/site/reviews/:id/delete": pages.deletePost,
-  "POST /admin/site/reviews/:id/edit": pages.editPost,
+  "GET /admin/site/reviews": whenReviews(pages.listGet),
+  "GET /admin/site/reviews/:id/delete": whenReviewsById(pages.deleteGet),
+  "GET /admin/site/reviews/:id/edit": whenReviewsById(handleReviewEditGet),
+  "GET /admin/site/reviews/new": whenReviews(pages.newGet),
+  "POST /admin/site/reviews": whenReviews(pages.createPost),
+  "POST /admin/site/reviews/:id/delete": whenReviewsById(pages.deletePost),
+  "POST /admin/site/reviews/:id/edit": whenReviewsById(pages.editPost),
 });

@@ -306,8 +306,6 @@ export const ticketPage = ({
           singleListing={singleListing}
         />
       )}
-      {!inIframe &&
-        reviewsSection(reviews, reviewLabels(), t("common.customer_reviews"))}
       <Flash error={error} />
 
       {allUnavailable || isReadOnly() ? (
@@ -346,6 +344,8 @@ export const ticketPage = ({
           terms={terms}
         />
       )}
+      {!inIframe &&
+        reviewsSection(reviews, reviewLabels(), t("common.customer_reviews"))}
     </Layout>,
   );
 };

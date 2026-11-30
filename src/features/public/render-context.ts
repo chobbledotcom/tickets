@@ -58,8 +58,8 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     // never on the submit/quote/API flows that do not show it.
     galleryRead(getImagesForItem),
     // The header entity's linked reviews, for the same render-only surface.
-    // A site with the reviews page off shows none.
-    settings.reviewsEnabled
+    // The reviews flag gates this section too.
+    settings.reviewsEnabled && !getIframeMode()
       ? galleryRead(getReviewsForItem)
       : Promise.resolve([]),
     getSelectedAttributesForListings([

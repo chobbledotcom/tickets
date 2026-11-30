@@ -18,6 +18,7 @@ import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
+import { getIframeMode } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
@@ -57,7 +58,7 @@ export const renderContentPage = async <
     getImagesForItem(imageKind, item.id),
     publicNavProps(navTargetFor(item)),
     addPageImageUrls([item.content, settings.siteFooter]),
-    settings.reviewsEnabled
+    settings.reviewsEnabled && !getIframeMode()
       ? getReviewsForItem(imageKind, item.id)
       : Promise.resolve([]),
   ]);

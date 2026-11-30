@@ -58,9 +58,9 @@ When(
 );
 
 When(
-  "the owner turns on the reviews page",
+  "the owner turns reviews on",
   async function (this: TicketsWorld): Promise<void> {
-    const editor = await openAdminPage(this, "/admin/site/reviews");
+    const editor = await openAdminPage(this, "/admin/site");
     await fillInAndSend(editor, {}, t("common.save"), {
       reviewsEnabled: ["true"],
     });
@@ -68,9 +68,9 @@ When(
 );
 
 When(
-  "the owner turns off the reviews page",
+  "the owner turns reviews off",
   async function (this: TicketsWorld): Promise<void> {
-    const editor = await openAdminPage(this, "/admin/site/reviews");
+    const editor = await openAdminPage(this, "/admin/site");
     await fillInAndSend(editor, {}, t("common.save"), {
       reviewsEnabled: [],
     });

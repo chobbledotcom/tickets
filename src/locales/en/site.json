@@ -24,6 +24,7 @@
   "site.order_page_heading": "Order page",
   "site.order_enabled_label": "Enable order page",
   "site.reviews_page_heading": "Reviews page",
-  "site.reviews_enabled_label": "Enable reviews page",
+  "site.reviews_enabled_label": "Show reviews",
+  "site.reviews_toggle_hint": "Show the reviews page, review sections on item pages, and the Reviews admin page.",
   "site.homepage_updated": "Homepage updated"
 }
