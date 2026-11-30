@@ -5,7 +5,6 @@ import {
   type InternalImport,
   type InternalsContext,
   inBlackboxTree,
-  internalCounts,
   internalImports,
 } from "#scripts/check-test-internals/rules.ts";
 
@@ -108,22 +107,6 @@ describe("internalImports", () => {
       expect(internalImports(FILE, content, context)).toEqual([]);
     });
   }
-});
-
-describe("internalCounts", () => {
-  test("holds one count for each file that imports an internal, and no entry for a clean file", () => {
-    const counted = source('import { a } from "#db/a.ts";', "export { a };");
-    const clean = source('import { day } from "#dates";', "export { day };");
-    expect(
-      internalCounts(
-        [
-          { content: counted, file: "test/a.test.ts" },
-          { content: clean, file: "test/b.test.ts" },
-        ],
-        context,
-      ),
-    ).toEqual({ "test/a.test.ts": 1 });
-  });
 });
 
 describe("inBlackboxTree", () => {
