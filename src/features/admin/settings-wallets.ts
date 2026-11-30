@@ -19,6 +19,7 @@ import {
 } from "#shared/apple-wallet/certificate.ts";
 import { isValidAppleSigningPair } from "#shared/apple-wallet/cms.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 
 /** One credential on a wallet form: the form field it comes from, its label
  *  (for length refusals naming the field), and where it is stored.
@@ -42,7 +43,7 @@ type WalletSecretField = WalletTextField & {
  * and whether it already holds saved config to fall back on. */
 type WalletForm = {
   clearedKey: string;
-  formId: string;
+  endpoint: SettingsEndpointName;
   hasSavedConfig: () => boolean;
   secrets: readonly WalletSecretField[];
   texts: readonly WalletTextField[];
@@ -145,7 +146,7 @@ const saveWallet = async (
  * one handler, told which fields they have. */
 const walletSettingsHandler = (wallet: WalletForm): RequestRoute =>
   settingsHandler<WalletValues>({
-    advanced: true,
+    endpoint: wallet.endpoint,
     extract: (form) => ({
       secrets: Object.fromEntries(
         wallet.secrets.map((field) => [
@@ -157,7 +158,6 @@ const walletSettingsHandler = (wallet: WalletForm): RequestRoute =>
         wallet.texts.map((field) => [field.name, form.getString(field.name)]),
       ),
     }),
-    formId: wallet.formId,
     log: (values) =>
       t(isAllCleared(wallet, values) ? wallet.clearedKey : wallet.updatedKey),
     save: (values) => saveWallet(wallet, values),
@@ -201,7 +201,7 @@ const APPLE_WWDR_CERT: WalletSecretField = {
  */
 export const handleAppleWalletPost = walletSettingsHandler({
   clearedKey: "success.apple_wallet_cleared",
-  formId: "settings-apple-wallet",
+  endpoint: "appleWallet",
   hasSavedConfig: () => settings.appleWallet.hasDbConfig,
   pairCheck: async (uploadedValue) =>
     (await isValidAppleSigningPair(
@@ -233,7 +233,7 @@ export const handleAppleWalletPost = walletSettingsHandler({
  */
 export const handleGoogleWalletPost = walletSettingsHandler({
   clearedKey: "success.google_wallet_cleared",
-  formId: "settings-google-wallet",
+  endpoint: "googleWallet",
   hasSavedConfig: () => settings.googleWallet.hasDbConfig,
   secrets: [
     {

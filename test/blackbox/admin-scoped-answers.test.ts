@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
-  type AnswerLevel,
   addGlowPack,
   addPartyPack,
   addQuestion,
@@ -67,12 +66,11 @@ const freeTextAnswer = (
   unit = 0,
 ) => ({ freeText, line: { listing_id: listingId, ticket: unit }, questionId });
 
-/** The orders that book a folded child's answer: the level the question asks
- * at, and how many places each line books. */
-const FOLDED_CHILD_ORDERS: [AnswerLevel, number][] = [
+/** A folded child's answer level, and the places that each line books. */
+const FOLDED_CHILD_ORDERS = [
   ["listing", 1],
   ["quantity", 2],
-];
+] as const;
 
 describeWithEnv(
   "admin writes of scoped free text",
@@ -148,10 +146,8 @@ describeWithEnv(
           }),
         );
         const explicit = createdId(await createWithParent(discoA.id));
-        const field = `${fieldFor(question, child, {
-          parent: discoA,
-          ticket: quantity,
-        })}_at`;
+        const path = { parent: discoA, ticket: quantity };
+        const field = `${fieldFor(question, child, path)}_at`;
         expect(await textareaValue(owner, inferred, field)).toBe(
           "Kept child text",
         );
@@ -454,15 +450,10 @@ describeWithEnv(
 
     test("checks tickets against the desired quantity and preserves a dropped ticket's answer", async () => {
       const { api, discoA, owner } = await openDiscos();
-      const question = await addQuestion(
-        owner,
-        "Ticket note",
-        "quantity",
-        discoA,
-      );
-      const ticket = freeTextAnswer(question, discoA.id, "Second ticket", 1);
-      const firstField = `${fieldFor(question, discoA)}_at`;
-      const secondField = `${fieldFor(question, discoA, { ticket: 2 })}_at`;
+      const asked = await addQuestion(owner, "Ticket note", "quantity", discoA);
+      const ticket = freeTextAnswer(asked, discoA.id, "Second ticket", 1);
+      const firstField = `${fieldFor(asked, discoA)}_at`;
+      const secondField = `${fieldFor(asked, discoA, { ticket: 2 })}_at`;
       const id = createdId(
         await api.post(CREATE, {
           lines: [{ listingId: discoA.id, quantity: 1 }],

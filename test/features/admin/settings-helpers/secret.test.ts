@@ -24,8 +24,8 @@ const makeSecret = (
 ) => {
   const saveFn = fn(() => Promise.resolve());
   const handler = secretFieldHandler({
+    endpoint: "superuser",
     field: "api_key",
-    formId: "settings-secret",
     label: "API key",
     save: saveFn as (v: string) => Promise<void>,
     ...overrides,
@@ -122,7 +122,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     expect(saveFn).not.toHaveBeenCalled();
     expect(mockErrorPage).toHaveBeenCalledWith(
       "API key is required",
-      "settings-secret",
+      "settings-superuser",
     );
   });
 
@@ -155,14 +155,14 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     expect(saveFn).not.toHaveBeenCalled();
     expect(mockErrorPage).toHaveBeenCalledWith(
       "Key must start with sk_",
-      "settings-secret",
+      "settings-superuser",
     );
   });
 
   describe("advanced redirect", () => {
     const ADVANCED_VALUES: { name: string; value: string }[] = [
       {
-        name: "redirects to advanced page when advanced is true",
+        name: "redirects to advanced page for an advanced endpoint",
         value: "new_value",
       },
       {
@@ -173,7 +173,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
 
     for (const { name, value } of ADVANCED_VALUES) {
       test(name, async () => {
-        const { handler } = makeSecret({ advanced: true });
+        const { handler } = makeSecret({ endpoint: "resetDatabase" });
         const res = await runHandler(
           handler,
           { api_key: value },

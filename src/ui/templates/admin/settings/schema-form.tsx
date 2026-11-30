@@ -76,14 +76,13 @@ const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
   "submitLabelKey" in copy ? t(copy.submitLabelKey) : t("common.save");
 
 const formSection = (
-  definition: Pick<SettingsFormConfig, "action" | "copy" | "formId">,
+  definition: Pick<SettingsFormConfig, "copy" | "name">,
   children: Child,
 ): JSX.Element =>
   settingsSectionWith(
     {
-      action: definition.action,
       description: description(definition.copy),
-      id: definition.formId,
+      endpoint: definition.name,
       submitLabel: submitLabel(definition.copy),
       title: t(definition.copy.titleKey),
     },

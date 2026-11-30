@@ -5,6 +5,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import {
+  type AnswerLevel,
   addGlowPack,
   addQuestion,
   attendeeIds,
@@ -110,6 +111,13 @@ const FORGED_FIELDS: [string, (shop: PupilShop) => string, string][] = [
     ({ discoA, question }) => fieldFor(question, discoA, { ticket: 2 }),
     notBooked("Disco A"),
   ],
+];
+
+/** Running totals of an order with no answer: the level the question asks
+ * at, the places booked on disco A, and the words the total names. */
+const RUNNING_TOTALS: [AnswerLevel, string, string][] = [
+  ["listing", "2", "Pupil name (Disco A)"],
+  ["quantity", "1", "Pupil name (Disco A, ticket 1)"],
 ];
 
 describeWithEnv(
@@ -254,20 +262,22 @@ describeWithEnv(
       });
     }
 
-    test("the running total names the listing with an unanswered question", async () => {
-      const shop = await withPupilName(await openDiscos());
-      const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
-      const quote = await createApp(inProcess).submit(
-        `/ticket/${slugs}`,
-        { [`quantity${shop.discoA.id}`]: "2" },
-        `/calculate/${slugs}`,
-      );
+    for (const [level, places, named] of RUNNING_TOTALS) {
+      test(`the running total of a question asked ${level} names the line with an unanswered question`, async () => {
+        const shop = await withPupilName(await openDiscos(), undefined, level);
+        const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
+        const quote = await createApp(inProcess).submit(
+          `/ticket/${slugs}`,
+          { [`quantity${shop.discoA.id}`]: places },
+          `/calculate/${slugs}`,
+        );
 
-      expect([quote.status, textOf(quote.html).trim()]).toEqual([
-        200,
-        "Please answer: Pupil name (Disco A)",
-      ]);
-    });
+        expect([quote.status, textOf(quote.html).trim()]).toEqual([
+          200,
+          `Please answer: ${named}`,
+        ]);
+      });
+    }
 
     test("an answer at the length limit is kept", async () => {
       const shop = await withPupilName(await openDiscos());

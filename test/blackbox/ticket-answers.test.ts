@@ -16,7 +16,6 @@ import {
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const HEADING = "Answers for each listing";
@@ -30,6 +29,21 @@ const QUESTION_BOOKINGS = v.object({
 
 const ticketShop = async () =>
   withPupilName(await openDiscos(), undefined, "quantity");
+
+/** A parent books two tickets of disco A, named Ava and Amy. Gives back the
+ * shop and the owner's edit that sets the line's quantity. */
+const bookedTwo = async () => {
+  const shop = await ticketShop();
+  await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
+  const [id] = await attendeeIds(shop.api, shop.discoA);
+  const setQuantity = (quantity: string) =>
+    shop.owner.submit(
+      `/admin/attendees/${id}/edit`,
+      { qty0: quantity },
+      `/admin/attendees/${id}`,
+    );
+  return { setQuantity, shop };
+};
 
 /** Orders that the form refuses: the places booked on each disco, the names
  * typed for disco A, and the message the refusal shows. */
@@ -88,22 +102,6 @@ describeWithEnv(
       });
     }
 
-    test("the running total of an order with an unanswered ticket names that ticket", async () => {
-      const shop = await ticketShop();
-      const slugs = `${shop.discoA.slug}+${shop.discoB.slug}`;
-
-      const quote = await createApp(inProcess).submit(
-        `/ticket/${slugs}`,
-        { [`quantity${shop.discoA.id}`]: "1" },
-        `/calculate/${slugs}`,
-      );
-
-      expect([quote.status, textOf(quote.html).trim()]).toEqual([
-        200,
-        "Please answer: Pupil name (Disco A, ticket 1)",
-      ]);
-    });
-
     test("a blank field for a ticket that the order does not take is no answer", async () => {
       const shop = await ticketShop();
 
@@ -120,15 +118,7 @@ describeWithEnv(
     });
 
     test("an admin who lowers a line's quantity keeps the answer of the dropped ticket, marked, and raising it shows the answer again", async () => {
-      const shop = await ticketShop();
-      await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
-      const [id] = await attendeeIds(shop.api, shop.discoA);
-      const setQuantity = (quantity: string) =>
-        shop.owner.submit(
-          `/admin/attendees/${id}/edit`,
-          { qty0: quantity },
-          `/admin/attendees/${id}`,
-        );
+      const { setQuantity, shop } = await bookedTwo();
       const dropped = "Pupil name (Disco A, ticket 2) Amy No longer booked";
 
       const lowered = await setQuantity("1");
@@ -144,14 +134,8 @@ describeWithEnv(
     });
 
     test("the admin API lists only the answers of tickets that the line still books", async () => {
-      const shop = await ticketShop();
-      await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
-      const [id] = await attendeeIds(shop.api, shop.discoA);
-      const lowered = await shop.owner.submit(
-        `/admin/attendees/${id}/edit`,
-        { qty0: "1" },
-        `/admin/attendees/${id}`,
-      );
+      const { setQuantity, shop } = await bookedTwo();
+      const lowered = await setQuantity("1");
       const listed = v.parse(
         QUESTION_BOOKINGS,
         (await shop.api.get(`/api/admin/questions/${shop.question}/bookings`))
@@ -165,14 +149,8 @@ describeWithEnv(
     });
 
     test("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
-      const shop = await ticketShop();
-      await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
-      const [id] = await attendeeIds(shop.api, shop.discoA);
-      const raised = await shop.owner.submit(
-        `/admin/attendees/${id}/edit`,
-        { qty0: "3" },
-        `/admin/attendees/${id}`,
-      );
+      const { setQuantity, shop } = await bookedTwo();
+      const raised = await setQuantity("3");
       expect(raised.status).toBe(302);
 
       const csv = await shop.owner.get(

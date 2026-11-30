@@ -36,12 +36,11 @@ const validateRunSheetTemplates = ({
 
 /** Handle POST /admin/settings/logistics-run-sheet. */
 export const handleLogisticsRunSheetPost = settingsHandler<RunSheetTemplates>({
-  advanced: true,
+  endpoint: "logisticsRunSheet",
   extract: (form) => ({
     body: form.getString("body"),
     heading: form.getString("heading"),
   }),
-  formId: "settings-logistics-run-sheet",
   label: "Logistics run sheet template",
   save: async ({ body, heading }) => {
     await Promise.all([
