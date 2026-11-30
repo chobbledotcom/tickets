@@ -94,7 +94,7 @@ export const reviewListIntro = ({
 
 export const getReviewPages = (
   listIntro?: Child,
-): Pick<AdminResourcePages<Review>, "deletePage" | "listPage"> =>
+): Pick<AdminResourcePages<Review>, "listPage"> =>
   defineRecordPages(reviewRecord, {
     list: {
       add: "reviews.add.submit",

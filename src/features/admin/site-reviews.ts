@@ -17,8 +17,8 @@ import {
   adminReviewEditPage,
   adminReviewNewPage,
   getReviewPages,
-  reviewDeletePage,
   type ReviewLinkContent,
+  reviewDeletePage,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
 import {
@@ -26,8 +26,6 @@ import {
   reviewInputFromForm,
 } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
-
-const views = getReviewPages();
 
 /** The linked records a review form offers, and the ones it already holds. */
 const linkContent = async (
