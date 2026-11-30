@@ -14,8 +14,7 @@ import { getRedirectForm } from "#templates/fields/redirect.ts";
 const pages = recordPages(redirectRecord, {
   form: getRedirectForm(),
   renderDelete: (...args) => getRedirectPages().deletePage(...args),
-  renderList: (rows, session, success) =>
-    getRedirectPages().listPage(rows, session, undefined, success),
+  renderList: (...args) => getRedirectPages().listPage(...args),
   renderNew: (...args) => getRedirectPages().newPage(...args),
   toInput: formInput(REDIRECT_FIELDS),
 });

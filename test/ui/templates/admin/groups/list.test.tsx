@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
-import { adminGroupsPage } from "#templates/admin/groups/list.tsx";
+import { groupPages } from "#templates/admin/groups/pages.tsx";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
@@ -17,12 +17,12 @@ const GROUP = testGroup({
   slug: 'family-"weekend"',
 });
 
-describe("admin groups list template", () => {
+describe("admin groups pages", () => {
   beforeAll(setupAdminPageTest);
 
   test("renders populated rows with safe staff detail links and the guide", () => {
     const second = testGroup({ id: 8, name: "Summer", slug: "summer" });
-    const html = adminGroupsPage([GROUP, second], OWNER_SESSION);
+    const html = groupPages.listPage([GROUP, second], OWNER_SESSION);
 
     expectIncludesAll(html, [
       "<th>Name</th><th>Slug</th>",
@@ -39,7 +39,7 @@ describe("admin groups list template", () => {
   test("links an editor to the group and hides the forbidden staff guide", () => {
     // The group page opens on the first tab its viewer can see, so an editor
     // following this link lands on Edit.
-    const html = adminGroupsPage([GROUP], EDITOR_SESSION);
+    const html = groupPages.listPage([GROUP], EDITOR_SESSION);
 
     assertStringIncludes(
       html,
@@ -50,16 +50,48 @@ describe("admin groups list template", () => {
   });
 
   test("marks the groups list as the section the page belongs to", () => {
-    const html = adminGroupsPage([GROUP], OWNER_SESSION);
+    const html = groupPages.listPage([GROUP], OWNER_SESSION);
 
     assertStringIncludes(html, '<a class="active" href="/admin/groups">');
   });
 
   test("renders the empty state without an empty table", () => {
-    const html = adminGroupsPage([], OWNER_SESSION, "Group deleted.");
+    const html = groupPages.listPage([], OWNER_SESSION, "Group deleted.");
 
     expectIncludesAll(html, ["Group deleted.", "No groups configured."]);
     assert(!html.includes("<table"));
     assertStringIncludes(html, 'href="/admin/guide#packages"');
+  });
+
+  test("renders the create form with empty group fields and no editable slug", () => {
+    const html = groupPages.newPage(OWNER_SESSION, "Fix the group.");
+
+    expectIncludesAll(html, [
+      "Fix the group.",
+      'action="/admin/groups"',
+      'name="name"',
+      'name="description"',
+      'name="maxAttendees"',
+      'name="termsAndConditions"',
+    ]);
+    for (const name of ["hidden", "isPackage", "hidePackageListings"]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<input(?=[^>]*name="${name}")(?=[^>]*type="checkbox")(?=[^>]*value="1")[^>]*>`,
+        ),
+      );
+    }
+    // A fresh group's page offers its hidden listings until the operator
+    // unticks the box, so that box alone starts checked.
+    expect(html).toMatch(
+      /<input(?=[^>]*name="showHiddenListings")(?=[^>]*value="1")[^>]*checked[^>]*>/,
+    );
+    expect(html).toMatch(
+      /<input(?=[^>]*name="hidden")(?=[^>]*value="1")(?![^>]*checked)[^>]*>/,
+    );
+    // The page's own address marks the Add entry as where you are.
+    assertStringIncludes(html, '<a class="active" href="/admin/groups/new">');
+    assert(!html.includes('name="slug"'));
+    assertStringIncludes(html, "Create Group");
   });
 });

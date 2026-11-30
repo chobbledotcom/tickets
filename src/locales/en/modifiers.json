@@ -27,6 +27,7 @@
   "modifiers.rule.percent": "{action} · {value}%",
   "modifiers.rule.fixed": "{action} · {value}",
   "modifiers.rule.multiply": "Multiply · ×{value}",
+  "modifiers.add.title": "Add Modifier",
   "modifiers.add.heading": "Add Modifier",
   "modifiers.add.submit": "Create Modifier",
   "modifiers.edit.heading": "Edit Modifier",

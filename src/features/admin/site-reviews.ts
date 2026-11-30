@@ -31,7 +31,7 @@ const pages = recordPages(reviewRecord, {
         enabled: settings.reviewsEnabled,
         introText: settings.reviewsIntroText,
       }),
-    ).listPage(rows, session, undefined, success),
+    ).listPage(rows, session, success),
   renderNew: (session, error) => views.newPage(session, error),
   savePath: () => "/admin/site/reviews",
   toInput: reviewInputFromForm,

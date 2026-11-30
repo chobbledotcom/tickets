@@ -24,8 +24,7 @@ import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
-import { adminGroupNewPage } from "#templates/admin/groups/form.tsx";
-import { adminGroupsPage } from "#templates/admin/groups/list.tsx";
+import { groupPages } from "#templates/admin/groups/pages.tsx";
 import {
   type GroupCreateFormValues,
   type GroupFormValues,
@@ -79,8 +78,8 @@ const pages = recordPages(groupRecord, {
   form: getGroupCreateForm(),
   preprocessForm: (form) => applyDemoOverrides(form, GROUP_DEMO_FIELDS),
   renderDelete: adminGroupDeletePage,
-  renderList: adminGroupsPage,
-  renderNew: adminGroupNewPage,
+  renderList: groupPages.listPage,
+  renderNew: groupPages.newPage,
   toEditInput: extractGroupEditInput,
   toInput: extractGroupCreateInput,
   validateForm: validatePackageMemberForm,

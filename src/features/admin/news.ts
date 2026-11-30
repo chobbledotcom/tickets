@@ -10,11 +10,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import {
-  adminNewsDeletePage,
-  adminNewsListPage,
-  adminNewsNewPage,
-} from "#templates/admin/news.tsx";
+import { adminNewsDeletePage, newsPages } from "#templates/admin/news.tsx";
 import { seoContentInput } from "./content-form-fields.ts";
 import { contentPagePaths, contentRecordRoutes } from "./content-save.ts";
 import { newsPostEditForm, newsPostForm } from "./news-form.ts";
@@ -35,8 +31,8 @@ const pages = recordPages(newsRecord, {
   form: newsPostForm,
   renderDelete: adminNewsDeletePage,
   renderEditError: newsPage.renderEditError,
-  renderList: adminNewsListPage,
-  renderNew: adminNewsNewPage,
+  renderList: newsPages.listPage,
+  renderNew: newsPages.newPage,
   toEditInput: (values: NewsContentValues & { slug: string }) => ({
     ...newsContentInput(values),
     slug: normalizeSlug(values.slug),

@@ -47,9 +47,8 @@ import type {
 } from "#templates/admin/modifiers/links.tsx";
 import {
   adminModifierDeletePage,
-  adminModifierNewPage,
-  adminModifiersPage,
   ModifierEditPanel,
+  modifierPages,
 } from "#templates/admin/modifiers/pages.tsx";
 import { guideFooterSlot } from "#templates/components/actions.tsx";
 import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
@@ -197,8 +196,8 @@ const pages = recordPages(modifierRecord, {
   form: getModifierForm(),
   renderDelete: adminModifierDeletePage,
   renderEditError: modifierPage.renderEditError,
-  renderList: adminModifiersPage,
-  renderNew: adminModifierNewPage,
+  renderList: modifierPages.listPage,
+  renderNew: modifierPages.newPage,
   toInput: extractModifierInput,
   validateValues: modifierValuesError,
 });

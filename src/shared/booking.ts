@@ -6,17 +6,21 @@
  * Callers handle input parsing/validation and response formatting.
  */
 
+import { type PlacedOrder, placeOrder } from "#booking/place-order.ts";
 import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { requiredMapValue } from "#fp";
+import {
+  type CheckoutOutcome,
+  startActiveCheckout,
+} from "#payment/checkout-outcome.ts";
 import { apiCreateLedgerPoster } from "#shared/checkout-complete.ts";
 import { listPriceOrder } from "#shared/checkout-pricing.ts";
-import { isPaymentsEnabled, saleProviderOrNull } from "#shared/config.ts";
 import type { EmailEntry } from "#shared/email.ts";
 import { singleListingAnswerIds } from "#shared/payment-helpers.ts";
-import { checkoutItem, createActiveCheckout } from "#shared/payments.ts";
-import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
+import { checkoutItem } from "#shared/payments.ts";
 import { logAndNotifyRegistration } from "#shared/webhook/delivery.ts";
+import type { WebhookAttendee } from "#shared/webhook.ts";
 import type { Attendee, ContactInfo, ListingWithCount } from "#types";
 
 /** The notification entries for the booking rows a create just wrote: one per
@@ -47,63 +51,34 @@ export const listingHasSpots = (
     listing.durationDays,
   );
 
-/** Booking result — callers map this to their response format */
-export type BookingResult =
-  | { type: "success"; attendee: Attendee }
-  | { type: "checkout"; checkoutUrl: string }
-  | { type: "sold_out" }
-  | { type: "checkout_failed"; error?: string };
+/** A stored API booking, or sold out when the write lost the race for the last
+ * spots. */
+export type ApiReservation =
+  | { kind: "reserved"; attendee: WebhookAttendee }
+  | { kind: "sold_out" };
+
+/** How an API booking ended. Callers map each kind to their response. */
+export type BookingResult = PlacedOrder<CheckoutOutcome, ApiReservation>;
+
+/** The single-listing facts that a reservation stores. */
+type ListingBooking = {
+  quantity: number;
+  date: string | null;
+  unitPrice: number;
+};
 
 /**
- * Process a single-listing booking.
- *
- * Resolves the payment plan, then either:
- * - Creates a checkout session (paid) or
- * - Atomically creates an attendee (free or payment provider disabled)
+ * Store a free or provider-less single-listing booking. When the listing costs
+ * money but no payment provider is configured, the booking is still accepted.
+ * The full value is the amount owed, like a zero-deposit reservation. The
+ * attendee starts in the public-default status, like the web free path, so a
+ * booking with a balance always has a status.
  */
-export const processBooking = async (
+const reserveListing = async (
   listing: ListingWithCount,
   contact: ContactInfo,
-  quantity: number,
-  date: string | null,
-  baseUrl: string,
-  customUnitPrice?: number,
-  answerIds?: number[],
-): Promise<BookingResult> => {
-  const paymentsEnabled = isPaymentsEnabled();
-  const unitPrice = customUnitPrice ?? listing.unitPrice;
-  const intent = {
-    ...contact,
-    date,
-    items: [checkoutItem(listing, quantity, unitPrice)],
-    listingAnswerIds: singleListingAnswerIds(listing.id, answerIds),
-  };
-  const refusal = subscriptionOrderError(
-    saleProviderOrNull(),
-    intent,
-    unitPrice * quantity,
-  );
-  if (refusal) return { error: refusal, type: "checkout_failed" };
-
-  if (paymentsEnabled && unitPrice > 0) {
-    const available = await listingHasSpots(listing, quantity, date);
-    if (!available) return { type: "sold_out" };
-
-    const result = await createActiveCheckout(intent, baseUrl);
-    if (!result) return { type: "checkout_failed" };
-    if ("error" in result) {
-      return { error: result.error, type: "checkout_failed" };
-    }
-
-    return { checkoutUrl: result.checkoutUrl, type: "checkout" };
-  }
-
-  // Reached when the listing is free, or when it costs money but no payment
-  // provider is configured. In the latter case we still accept the booking and
-  // record the full value as the amount owed — exactly like a zero-deposit
-  // reservation — so nothing is collected up front but the balance is tracked.
-  // The attendee starts in the public-default status, matching the web free
-  // path so a balance-carrying booking is never left status-less.
+  { quantity, date, unitPrice }: ListingBooking,
+): Promise<ApiReservation> => {
   const order = listPriceOrder([{ listing, quantity, unitPrice }]);
   const remainingBalance = order.tax.total;
   const result = await attendeesApi.createAttendeeAtomic(
@@ -124,7 +99,7 @@ export const processBooking = async (
   );
 
   if (!result.success) {
-    return { type: "sold_out" };
+    return { kind: "sold_out" };
   }
 
   await logAndNotifyRegistration(
@@ -133,5 +108,35 @@ export const processBooking = async (
       source: "public",
     },
   );
-  return { attendee: result.attendees[0]!, type: "success" };
+  return { attendee: result.attendees[0]!, kind: "reserved" };
+};
+
+/**
+ * Place a single-listing booking: a checkout session when it is paid, or an
+ * attendee created atomically when it is free or no provider is configured.
+ */
+export const processBooking = (
+  listing: ListingWithCount,
+  contact: ContactInfo,
+  quantity: number,
+  date: string | null,
+  baseUrl: string,
+  customUnitPrice?: number,
+  answerIds?: number[],
+): Promise<BookingResult> => {
+  const unitPrice = customUnitPrice ?? listing.unitPrice;
+  const intent = {
+    ...contact,
+    date,
+    items: [checkoutItem(listing, quantity, unitPrice)],
+    listingAnswerIds: singleListingAnswerIds(listing.id, answerIds),
+  };
+  return placeOrder({
+    hasSpots: () => listingHasSpots(listing, quantity, date),
+    intent,
+    reserve: () =>
+      reserveListing(listing, contact, { date, quantity, unitPrice }),
+    startCheckout: () => startActiveCheckout(intent, baseUrl),
+    total: unitPrice * quantity,
+  });
 };

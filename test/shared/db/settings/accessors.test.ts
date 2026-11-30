@@ -3,26 +3,32 @@ import { describe, it as test } from "@std/testing/bdd";
 import {
   boolUpdate,
   ENCRYPTED_KEY_SET,
+  generatedAccessors,
   PLAINTEXT_KEY_SET,
   rawUpdate,
-  stringAccessors,
   timestampUpdate,
 } from "#db/settings/accessors.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
+/** Whether the generated getters and updaters hold an accessor of this name. */
+const accessorParts = (name: string) => ({
+  getter: Object.hasOwn(generatedAccessors.getters, name),
+  updater: Object.hasOwn(generatedAccessors.updaters, name),
+});
+
 describe("db > settings accessors getters", () => {
   test("reads the generated getter from the snapshot at read time", () => {
     settings.setForTest({ sms_gateway_base_url: "https://gw.example" });
     try {
-      expect(stringAccessors.getters.smsGatewayBaseUrl).toBe(
+      expect(generatedAccessors.getters.smsGatewayBaseUrl).toBe(
         "https://gw.example",
       );
       settings.setForTest({ sms_gateway_base_url: "https://other.example" });
 
       // The getter reads at read time. A frozen copy would keep the first
       // value here.
-      expect(stringAccessors.getters.smsGatewayBaseUrl).toBe(
+      expect(generatedAccessors.getters.smsGatewayBaseUrl).toBe(
         "https://other.example",
       );
     } finally {
@@ -33,7 +39,9 @@ describe("db > settings accessors getters", () => {
   test("keeps every generated getter on its own snapshot field", () => {
     settings.setForTest({ business_email: "owner@example.com" });
     try {
-      expect(stringAccessors.getters.businessEmail).toBe("owner@example.com");
+      expect(generatedAccessors.getters.businessEmail).toBe(
+        "owner@example.com",
+      );
     } finally {
       settings.clearTestOverrides();
     }
@@ -45,13 +53,29 @@ describe("db > settings accessors getters", () => {
     expect(ENCRYPTED_KEY_SET.has(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(false);
   });
 
-  test("gives a readOnly accessor no updater", () => {
-    expect(
-      Object.hasOwn(stringAccessors.getters, "supportFormLastSubmitted"),
-    ).toBe(true);
-    expect(
-      Object.hasOwn(stringAccessors.updaters, "supportFormLastSubmitted"),
-    ).toBe(false);
+  test("gives each accessor only the parts its registry entry allows", () => {
+    expect({
+      customCssBunnyFonts: accessorParts("customCssBunnyFonts"),
+      squareSandbox: accessorParts("squareSandbox"),
+      supportFormLastSubmitted: accessorParts("supportFormLastSubmitted"),
+    }).toEqual({
+      customCssBunnyFonts: { getter: true, updater: false },
+      squareSandbox: { getter: false, updater: false },
+      supportFormLastSubmitted: { getter: true, updater: false },
+    });
+  });
+
+  test("names a switch or a choice accessor from its config key", () => {
+    settings.setForTest({
+      calendar_feeds_group_by: "listings",
+      welcome_enabled: true,
+    });
+    try {
+      expect(generatedAccessors.getters.calendarFeedsGroupBy).toBe("listings");
+      expect(generatedAccessors.getters.welcomeEnabled).toBe(true);
+    } finally {
+      settings.clearTestOverrides();
+    }
   });
 });
 
@@ -60,7 +84,7 @@ describeWithEnv(
   { db: true, encryptionKey: true },
   () => {
     test("an encrypted updater stores ciphertext and mirrors the plaintext", async () => {
-      await stringAccessors.updaters.businessEmail("owner@example.com");
+      await generatedAccessors.updaters.businessEmail("owner@example.com");
 
       const storedAtRest = settings.getCachedRaw(CONFIG_KEYS.BUSINESS_EMAIL);
       expect(storedAtRest).not.toBeNull();
@@ -69,7 +93,7 @@ describeWithEnv(
     });
 
     test("a plaintext updater stores the value verbatim", async () => {
-      await stringAccessors.updaters.smsGatewayBaseUrl("https://gw.example");
+      await generatedAccessors.updaters.smsGatewayBaseUrl("https://gw.example");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(
         "https://gw.example",
@@ -78,10 +102,7 @@ describeWithEnv(
     });
 
     test("a raw update writes the given string and mirrors it", async () => {
-      await rawUpdate(
-        CONFIG_KEYS.SMS_GATEWAY_BASE_URL,
-        "sms_gateway_base_url",
-      )("https://raw.example");
+      await rawUpdate(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)("https://raw.example");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(
         "https://raw.example",
@@ -90,10 +111,7 @@ describeWithEnv(
     });
 
     test("a boolean update stores the strings the row holds", async () => {
-      const setShowPublicApi = boolUpdate(
-        CONFIG_KEYS.SHOW_PUBLIC_API,
-        "show_public_api",
-      );
+      const setShowPublicApi = boolUpdate(CONFIG_KEYS.SHOW_PUBLIC_API);
 
       await setShowPublicApi(true);
       expect(settings.getCachedRaw(CONFIG_KEYS.SHOW_PUBLIC_API)).toBe("true");
@@ -105,16 +123,27 @@ describeWithEnv(
     });
 
     test("a timestamp update writes the current time and mirrors it", async () => {
-      await timestampUpdate(
-        CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED,
-        "support_form_last_submitted",
-      )();
+      await timestampUpdate(CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED)();
 
       const stored = settings.getCachedRaw(
         CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED,
       );
       expect(stored).toMatch(/^\d{4}-\d{2}-\d{2}T/);
       expect(settings.supportFormLastSubmitted).toBe(stored);
+    });
+
+    test("a generated choice updater stores the value and mirrors it", async () => {
+      await generatedAccessors.updaters.listingMode("image");
+
+      expect(settings.getCachedRaw(CONFIG_KEYS.LISTING_MODE)).toBe("image");
+      expect(settings.listingMode).toBe("image");
+    });
+
+    test("a generated switch updater stores the word the row holds", async () => {
+      await generatedAccessors.updaters.reviewsEnabled(true);
+
+      expect(settings.getCachedRaw(CONFIG_KEYS.REVIEWS_ENABLED)).toBe("true");
+      expect(settings.reviewsEnabled).toBe(true);
     });
   },
 );
