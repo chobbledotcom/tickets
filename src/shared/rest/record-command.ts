@@ -2,6 +2,7 @@
  *  message, or log the written row and answer it. */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
+import { t } from "#i18n";
 import type {
   DeleteCommand,
   Deleted,
@@ -283,3 +284,34 @@ export const resultWrites =
           }),
     };
   };
+
+/** The create and update of a record with one blind index. */
+type IndexedPair<Row, Input, Taken extends string> = {
+  readonly create: ResultWrite<Row, [input: Input], Taken>;
+  readonly update: ResultWrite<
+    Row,
+    [id: number, input: Input],
+    Taken | "notFound"
+  >;
+};
+
+/** The writes of a record whose one blind index refuses a value another row
+ *  holds. The refusal reads the catalog text `takenKey`. The update answers
+ *  `notFound` when a parallel delete removed the row, and that answer means
+ *  not-found rather than a refusal. */
+export const indexedResultWrites = <Row, Input, Taken extends string>(
+  writes: IndexedPair<Row, Input, Taken>,
+  words: {
+    readonly destroy: (row: Row) => Promise<unknown>;
+    readonly takenKey: string;
+    readonly transaction: WriteTransaction;
+  },
+) =>
+  resultWrites<Row, Input, Taken | "notFound">({
+    create: writes.create,
+    message: () => t(words.takenKey),
+    notFound: "notFound",
+    remove: removeRow(words.destroy),
+    transaction: words.transaction,
+    update: writes.update,
+  });

@@ -50,8 +50,8 @@ export const reviewsExistenceRead: FillableRead = reviewExistence.read;
 /** Does at least one review exist? Drives the public nav and sitemap link. */
 export const hasReviews = reviewExistence.exists;
 
-/** The writes of a review. A review without a URL has no URL index. */
-const reviewWrites = indexedWrites({
+/** The indexed writes of a review. A review without a URL has no URL index. */
+const indexedReviewWrites = indexedWrites({
   columns: (input: ReviewInput) => input,
   index: {
     field: "urlIndex",
@@ -66,18 +66,13 @@ const reviewWrites = indexedWrites({
   table: tables.reviews,
 });
 
-/** Add one review. An existing URL answers `urlTaken`. */
-export const createReview = (
-  input: ReviewInput,
-): Promise<Result<Review, ReviewWriteError>> => reviewWrites.create(input);
-
-/** Change one review. A URL another review holds answers `urlTaken`, and a
- *  review that is gone answers `notFound`. */
-export const updateReview = (
-  id: number,
-  input: ReviewInput,
-): Promise<Result<Review, ReviewWriteError | "notFound">> =>
-  reviewWrites.update(id, input);
+/** Add or change one review. A URL another review holds answers `urlTaken`,
+ *  and an update of a review that is gone answers `notFound`. */
+export const reviewWrites = {
+  create: (input: ReviewInput): Promise<Result<Review, ReviewWriteError>> =>
+    indexedReviewWrites.create(input),
+  update: indexedReviewWrites.update,
+};
 
 /** Remove one review. */
 export const deleteReview = (id: number): Promise<void> =>
