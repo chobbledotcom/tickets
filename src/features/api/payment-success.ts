@@ -1,31 +1,66 @@
 import { bookedPathGroupIds } from "#booking/signed-metadata.ts";
 import { getPackageDisplaysByIds } from "#db/groups/package-display.ts";
+import { addPageImageUrls } from "#db/image-urls.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { clearSessionTokens } from "#db/processed-payments.ts";
+import { settings } from "#db/settings.ts";
 import { unique } from "#fp";
-import { validatePaidSession } from "#routes/api/payment-processing/classify.ts";
+import { t } from "#i18n";
 import {
-  formatPaymentError,
-  processPaymentSession,
-} from "#routes/api/payment-processing/index.ts";
+  answerOutcome,
+  type OutcomeAnswers,
+  type RedirectOutcome,
+  settleSessionById,
+} from "#routes/api/payment-callback.ts";
+import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
+import { formatPaymentError } from "#routes/api/payment-processing/index.ts";
 import { failureDetail } from "#routes/api/payment-processing/refunds.ts";
-import { staffPaymentDiagnostics } from "#routes/api/payment-processing/staff-diagnostics.ts";
+import {
+  answerRejectedSession,
+  type RejectedCharge,
+} from "#routes/api/payment-processing/rejected-target.ts";
+import {
+  paymentSessionErrorLogger,
+  sessionNotFoundPage,
+} from "#routes/api/payment-processing/session-errors.ts";
+import {
+  type StaffPaymentFacts,
+  staffPaymentDiagnostics,
+} from "#routes/api/payment-processing/staff-diagnostics.ts";
 import { paymentErrorResponse } from "#routes/payment-response.ts";
 import { getFromEmailIfConfigured } from "#routes/public/ticket-routes.ts";
-import { publicPageResponse, redirectResponse } from "#routes/response.ts";
+import {
+  htmlResponse,
+  publicPageResponse,
+  redirectResponse,
+} from "#routes/response.ts";
 import {
   parseTokens,
   verifyTokensWithRealLine,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
+import { encodedAfter } from "#shared/encoded-after.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import { hasNamedBookingPath } from "#shared/package-privacy.ts";
-import { successPage } from "#templates/payment.tsx";
+import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import { parseNonNegativeInt } from "#shared/validation/number.ts";
+import {
+  paymentWaitingPage,
+  successPage,
+  WAITING_PAGE_RELOAD_LIMIT,
+  waitingPageStillReloads,
+} from "#templates/payment.tsx";
 
 /** The payment session id from a success redirect: Stripe's `session_id`, or
  * Square's `orderId` when `session_id` is absent. "" when neither is present. */
 const redirectSessionId = (request: Request): string =>
   getSearchParam(request, "session_id") || getSearchParam(request, "orderId");
+
+/** The success redirect a buyer's browser made, and the session it names. */
+type RedirectVisit = { readonly request: Request; readonly sessionId: string };
+
+/** Log a payment session error with redirect context prefix */
+const logRedirectError = paymentSessionErrorLogger("redirect");
 
 /** Render the paid success page, drawing the sender email from settings. Shared
  * by the direct-render redirect path and the verified-tokens render path. */
@@ -57,20 +92,19 @@ const singleListingThankYou = async (
   return listing?.thankYouUrl.trim() ?? "";
 };
 
-const processSessionAndRedirect = async (
-  sessionId: string,
-  request: Request,
+/** The success page for a booked session. The ticket token is finalized
+ * atomically with the booking, so a racing webhook and redirect always
+ * resolve the same attendee and token. */
+const bookedResponse = async (
+  { intent, result }: Extract<RedirectOutcome, { kind: "booked" }>,
+  { sessionId }: RedirectVisit,
 ): Promise<Response> => {
-  const validation = await validatePaidSession(sessionId, request);
-  if (!validation.ok) return validation.response;
-
   // A parent booking carries an explicit thank-you URL through its signed
   // metadata so folding a child (which makes the order multi-listing) doesn't
   // drop the parent's configured redirect. The token-derive render keys off the
   // booked listing ids, so it can't recover that URL once >1 listing is booked
   // — that path renders the success page directly here (below), where the
   // verified intent still holds it, rather than redirecting to the token path.
-  const intent = validation.data.intent;
   // A balance checkout's single synthetic line references a listing but
   // selects no path, so a balance payment never shows a thank-you redirect —
   // whatever its original booking's paths were.
@@ -84,29 +118,6 @@ const processSessionAndRedirect = async (
     (await pathsShowListings(bookingGroupIds))
       ? intent.thankYouUrl
       : "";
-
-  // The ticket token is finalized atomically with the booking, so a racing
-  // webhook and redirect always resolve the same attendee and token.
-  const result = await processPaymentSession(sessionId, validation.data);
-
-  if (!result.success) {
-    // Log once at the redirect boundary
-    const listingId = validation.data.intent.items[0]?.e;
-    logError({
-      code: ErrorCode.PAYMENT_SESSION,
-      detail: `[redirect] ${failureDetail(result)}`,
-      listingId,
-    });
-    return paymentErrorResponse(
-      formatPaymentError(result),
-      result.status,
-      await staffPaymentDiagnostics(request, {
-        provider: validation.data.session.provider,
-        sessionId,
-        status: validation.data.session.paymentStatus,
-      }),
-    );
-  }
 
   // Direct-render path: render the success page here (with the ticket URL drawn
   // from the persisted/just-created tokens) so the parent's thank-you URL is
@@ -144,6 +155,149 @@ const processSessionAndRedirect = async (
     successPage({ paid: true, thankYouUrl, ticketUrl: null }),
   );
 };
+
+/** The refusal page for one refused checkout. An owner also gets the facts
+ * the refusing branch knows. */
+const refusalPage = async (
+  request: Request,
+  message: string,
+  facts: StaffPaymentFacts,
+  status = 400,
+): Promise<Response> =>
+  paymentErrorResponse(
+    message,
+    status,
+    await staffPaymentDiagnostics(request, facts),
+  );
+
+/** The facts an owner reads about a checkout the provider found. */
+const sessionFacts = (
+  session: ValidatedPaymentSession,
+  sessionId: string,
+): StaffPaymentFacts => ({
+  provider: session.provider,
+  sessionId,
+  status: session.paymentStatus,
+});
+
+/** The engine did not book the session. Logged once, here at the redirect
+ * boundary. */
+const notBookedPage = async (
+  outcome: Extract<RedirectOutcome, { kind: "held" | "settled" | "unsettled" }>,
+  { request, sessionId }: RedirectVisit,
+): Promise<Response> => {
+  logError({
+    code: ErrorCode.PAYMENT_SESSION,
+    detail: `[redirect] ${failureDetail(outcome.result)}`,
+    listingId: outcome.listingId,
+  });
+  return refusalPage(
+    request,
+    formatPaymentError(outcome.result),
+    sessionFacts(outcome.session, sessionId),
+    outcome.result.status,
+  );
+};
+
+/** The return URL that names this session — where one click re-asks the
+ * provider, and where the waiting page's timed reload goes. */
+const returnAgainHref = encodedAfter("/payment/success?session_id=");
+
+/** The reload count the return URL carries, held to a whole number within
+ * the limit, so a forged `wait` value changes no other page fact. */
+const reloadsSoFarOn = (request: Request): number => {
+  const count = parseNonNegativeInt(getSearchParam(request, "wait"));
+  if (count === null) return 0;
+  return Math.min(count, WAITING_PAGE_RELOAD_LIMIT);
+};
+
+/** A hosted checkout redirects on flow completion, and its transaction status
+ * can settle later, so an unpaid session is a normal state. Tell the buyer,
+ * not the owner's error channel. */
+const waitingResponse = async (
+  { session }: { readonly session: ValidatedPaymentSession },
+  { request, sessionId }: RedirectVisit,
+): Promise<Response> => {
+  const reloads = reloadsSoFarOn(request);
+  logDebug(
+    "Payment",
+    `Payment not confirmed yet (session=${sessionId}, status=${session.paymentStatus})`,
+  );
+  await addPageImageUrls([settings.siteFooter]);
+  return htmlResponse(
+    paymentWaitingPage({
+      checkAgainHref: returnAgainHref(sessionId),
+      diagnostics: await staffPaymentDiagnostics(
+        request,
+        sessionFacts(session, sessionId),
+      ),
+      refreshUrl: waitingPageStillReloads(reloads)
+        ? `${returnAgainHref(sessionId)}&wait=${reloads + 1}`
+        : null,
+    }),
+  );
+};
+
+const rejectedResponse = (
+  outcome: RejectedCharge,
+  { request }: RedirectVisit,
+): Promise<Response> =>
+  answerRejectedSession(outcome, logRedirectError, request);
+
+/** What the success redirect shows for each outcome. */
+const REDIRECT_ANSWERS: OutcomeAnswers<
+  RedirectOutcome,
+  Promise<Response>,
+  RedirectVisit
+> = {
+  booked: bookedResponse,
+  // Declined or expired checkout: SumUp's hosted page has a single redirect
+  // URL for every outcome, so a card decline lands here. Show the friendly
+  // cancel/try-again page, not a "contact support" error.
+  failed: ({ session }) => cancelPageResponse(session, logRedirectError),
+  held: notBookedPage,
+  no_provider: (_outcome, { request, sessionId }) => {
+    logRedirectError(`No payment provider configured (session=${sessionId})`);
+    return refusalPage(request, t("payment.error.provider_not_configured"), {
+      sessionId,
+    });
+  },
+  rejected: rejectedResponse,
+  rejected_unsettled: rejectedResponse,
+  settled: notBookedPage,
+  unpaid: waitingResponse,
+  // Only a session carrying a valid price proof is provably ours. Without one
+  // we cannot prove ownership (foreign instance sharing the provider, replayed
+  // or corrupt data), so we neither process nor refund it. Refunding an
+  // unverifiable session can refund another instance's payment.
+  unreadable: ({ session }, { request, sessionId }) =>
+    refusalPage(
+      request,
+      t("payment.error.verification_failed"),
+      sessionFacts(session, sessionId),
+      503,
+    ),
+  unrecognised: (_outcome, { request, sessionId }) =>
+    sessionNotFoundPage(logRedirectError, sessionId, request),
+  unsettled: notBookedPage,
+  unverifiable: ({ session }, { request, sessionId }) => {
+    logRedirectError(`Unrecognized payment session (session=${sessionId})`);
+    return refusalPage(
+      request,
+      t("payment.error.session_not_recognized"),
+      sessionFacts(session, sessionId),
+    );
+  },
+};
+
+const processSessionAndRedirect = async (
+  sessionId: string,
+  request: Request,
+): Promise<Response> =>
+  answerOutcome(REDIRECT_ANSWERS, await settleSessionById(sessionId), {
+    request,
+    sessionId,
+  });
 
 /** Render the success page from a verified tokens query parameter. */
 const renderSuccessFromTokens = async (
