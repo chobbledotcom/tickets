@@ -20,10 +20,7 @@ import {
   createVerifiedFormRoute,
   verifiedDelete,
 } from "#routes/admin/confirmation.ts";
-import {
-  defineAdminRoutes,
-  listCrudRoutes,
-} from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { formGuard, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import {
   createEntityHandler,
@@ -33,7 +30,7 @@ import {
 } from "#routes/entity.ts";
 import { adminRedirect, htmlResponse } from "#routes/response.ts";
 import type { AdminPathParams } from "#shared/admin-surface/ids.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
@@ -330,7 +327,7 @@ const handleListingAttributesPost = createListingChoicePost({
 });
 
 export const adminHandlers = defineAdminRoutes({
-  ...listCrudRoutes(adminPattern("attributes"), pages),
+  ...pages,
   "GET /admin/attributes/:id": handleAttributeGet,
   "GET /admin/attributes/:id/options/:optionId/delete": handleDeleteOptionGet,
   "GET /admin/attributes/:id/options/:optionId/edit": handleEditOptionGet,

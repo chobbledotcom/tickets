@@ -1,6 +1,6 @@
 /**
  * Direct unit tests for the record page routes: the parse step, the edit
- * refusal answers, the skipped-route guards, and the default delete render.
+ * refusal answers, and the default delete render.
  * The integration suites drive the same pages through real routes; these
  * mirror the branches a single record's fake supplies.
  */
@@ -12,11 +12,13 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 import {
+  callRoute,
   createAs,
   editAs,
   editUrl,
   expectRedirect,
   form,
+  formRequest,
   type Input,
   type PagesConfig,
   pagesFor,
@@ -41,12 +43,24 @@ describeWithEnv("the record page routes", { db: true }, () => {
     expectRedirect(await createAs(pagesFor()), "/admin/holidays/9");
   });
 
-  test("a create page that declares no form refuses the submission", async () => {
-    const pages = recordPages<Shape, Values>(recordWith(), { toInput });
+  test("a create form with no mapper refuses the submission", async () => {
+    const pages = recordPages<Shape, Values>(recordWith(), {
+      form: form("Widget"),
+    });
 
     await expect(createAs(pages)).rejects.toThrow(
       "The record page declares no form",
     );
+  });
+
+  test("a page serves only the routes its config can answer", () => {
+    const pages = recordPages<Shape, Values>(recordWith(), { toInput });
+
+    expect(Object.keys(pages).toSorted()).toEqual([
+      "GET /admin/holidays/:id/delete",
+      "POST /admin/holidays/:id/delete",
+      "POST /admin/holidays/:id/edit",
+    ]);
   });
 
   test("an edit page that declares no mapper refuses the edit", async () => {
@@ -121,19 +135,33 @@ describeWithEnv("the record page routes", { db: true }, () => {
     expectRedirect(await editAs(pages), editUrl);
   });
 
-  test("a page with no edit route answers the edit POST with 404", async () => {
-    const pages = pagesFor({ skip: ["edit"] });
+  test("a refused delete returns to the delete page its surface names", async () => {
+    const record = recordWith(
+      { remove: refusedWrite },
+      { surface: { deleteDestination: "apiKeyDelete", list: "apiKeys" } },
+    );
+    const pages = recordPages(record, { form: form("Widget"), toInput });
+    const request = await formRequest("/admin/api-keys/7/delete", {
+      confirmIdentifier: "Widget",
+    });
 
-    const response = await pages.editPost(mockRequest(editUrl), { id: 7 });
+    const response = await callRoute(
+      pages,
+      "POST /admin/api-keys/:apiKeyId/delete",
+      request,
+      { apiKeyId: 7 },
+    );
 
-    expect(response.status).toBe(404);
+    expectRedirect(response, "/admin/api-keys/7/delete");
   });
 
   test("a delete confirmation without a renderer shows an empty page", async () => {
     const cookie = await testCookie();
     const pages = pagesFor();
 
-    const response = await pages.deleteGet(
+    const response = await callRoute(
+      pages,
+      "GET /admin/holidays/:id/delete",
       mockRequest("/admin/holidays/7/delete", { headers: { cookie } }),
       { id: 7 },
     );

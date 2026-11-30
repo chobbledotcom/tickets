@@ -33,7 +33,6 @@ const pages = recordPages(reviewRecord, {
       }),
     ).listPage(rows, session, undefined, success),
   renderNew: (session, error) => views.newPage(session, error),
-  routes: { delete: "reviewDelete", edit: "reviewEdit" },
   savePath: () => "/admin/site/reviews",
   toInput: reviewInputFromForm,
   updateSavePath: () => "/admin/site/reviews",
@@ -47,11 +46,6 @@ const handleReviewEditGet = entityPageById(
 );
 
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/site/reviews": pages.listGet,
-  "GET /admin/site/reviews/:id/delete": pages.deleteGet,
+  ...pages,
   "GET /admin/site/reviews/:id/edit": handleReviewEditGet,
-  "GET /admin/site/reviews/new": pages.newGet,
-  "POST /admin/site/reviews": pages.createPost,
-  "POST /admin/site/reviews/:id/delete": pages.deletePost,
-  "POST /admin/site/reviews/:id/edit": pages.editPost,
 });

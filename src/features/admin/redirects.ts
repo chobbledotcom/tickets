@@ -17,14 +17,7 @@ const pages = recordPages(redirectRecord, {
   renderList: (rows, session, success) =>
     getRedirectPages().listPage(rows, session, undefined, success),
   renderNew: (...args) => getRedirectPages().newPage(...args),
-  skip: ["edit"],
   toInput: formInput(REDIRECT_FIELDS),
 });
 
-export const adminHandlers = defineAdminRoutes({
-  "GET /admin/redirects": pages.listGet,
-  "GET /admin/redirects/:id/delete": pages.deleteGet,
-  "GET /admin/redirects/new": pages.newGet,
-  "POST /admin/redirects": pages.createPost,
-  "POST /admin/redirects/:id/delete": pages.deletePost,
-});
+export const adminHandlers = defineAdminRoutes(pages);

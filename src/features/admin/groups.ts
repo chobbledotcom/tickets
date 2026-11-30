@@ -12,11 +12,7 @@ import {
   handleRemoveListingsGet,
   handleRemoveListingsPost,
 } from "#routes/admin/group-listing-forms.ts";
-import {
-  defineAdminRoutes,
-  entityTabRoutes,
-} from "#routes/admin/route-tables.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import {
   applyDemoOverrides,
   GROUP_DEMO_FIELDS,
@@ -39,7 +35,7 @@ import {
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { withEntityLoader } from "./entity-handlers.ts";
 import { groupPage } from "./group-page.ts";
-import { createItemImageHandlers, imageOrderRoutes } from "./item-images.ts";
+import { imagePanelRoutes } from "./item-images.ts";
 import {
   parsePackageMembers,
   validatePackageMemberForm,
@@ -92,28 +88,15 @@ const pages = recordPages(groupRecord, {
 
 export const withGroup = withEntityLoader((id: number) => getGroupById(id));
 
-const groupImageHandlers = createItemImageHandlers({
-  disabledPath: (id) => `/admin/groups/${id}/edit`,
-  itemType: "group",
-  load: (id) => getGroupById(id),
-  nameOf: (group) => group.name,
-  path: (id) => `/admin/groups/${id}/images`,
-});
-
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/groups": pages.listGet,
-
-  ...entityTabRoutes(adminPattern("group"), groupPage),
+  ...recordRoutes(groupRecord, pages, groupPage),
   ...bindNoteRoutes("/admin/groups", "id", groupNoteFeature.routes),
-  "GET /admin/groups/:id/delete": pages.deleteGet,
   "GET /admin/groups/:id/remove-listings": handleRemoveListingsGet,
-  "GET /admin/groups/new": pages.newGet,
-  "POST /admin/groups": pages.createPost,
   "POST /admin/groups/:id/add-listings": handleAddListingsToGroup,
-  "POST /admin/groups/:id/delete": pages.deletePost,
-  "POST /admin/groups/:id/edit": pages.editPost,
-  "POST /admin/groups/:id/images": groupImageHandlers.set,
-  "POST /admin/groups/:id/images/upload": groupImageHandlers.upload,
-  ...imageOrderRoutes("group"),
+  ...imagePanelRoutes({
+    itemType: "group",
+    load: (id) => getGroupById(id),
+    nameOf: (group) => group.name,
+  }),
   "POST /admin/groups/:id/remove-listings": handleRemoveListingsPost,
 });

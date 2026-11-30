@@ -417,8 +417,7 @@ src/shared/rest/field-reads.ts::CREATE_VALUES.switch~0d33tyd  ??→|| audited:1l
 src/shared/rest/field-values.ts::KIND_VALUES.count~16n3kul  ??→|| audited:1lg2eim # a count minimum is a number or absent, and the only falsy number, 0, falls back to 0 either way
 src/shared/rest/field-values.ts::apiRefusal~1dtjlxu ??→||  audited:1lg2eim   # every special refusal is a non-empty message, so ?? and || pick the same side
 src/shared/rest/record.ts::buildRecord.rule~0wug6os  ??→|| audited:12mmqi8 # spec.rule is a function or undefined; a function is never falsy, so ?? and || pick the same value
-src/shared/rest/record-pages.ts::resolvePagePaths.skipped~133lhn6  ??→|| audited:0ikjm5v # config.skip is an array or undefined; an array is never falsy, so ?? and || pick the same value
-src/shared/rest/record-pages.ts::recordPages~12ka3fc  ??→|| audited:0ikjm5v # record.saveLanding is an AdminDestinationId or undefined; every destination id is a non-empty string, so it is never falsy
+src/shared/rest/record-pages.ts::recordPages.paths~12ka3fc  ??→|| audited:1xsm9r5 # record.saveLanding is an AdminDestinationId or undefined; every destination id is a non-empty string, so it is never falsy
 src/shared/rest/record-pages.ts::recordPages.editVerdict~199e4ug  ??→|| audited:0ikjm5v # config.updateSavePath is a function or undefined; a function is never falsy, so ?? and || pick the same value
 src/shared/rest/record-pages.ts::recordPages.confirmedDelete.onConfirm~17rcqfd  ??→|| audited:0ikjm5v # failure is a Response or null; a Response object is never falsy, and null gives undefined under both
 src/shared/rest/record-pages.ts::recordPages.confirmedDelete.render~1jop8vb  ??→|| audited:0ikjm5v # config.renderDelete is a function or undefined; a function is never falsy, so ?? and || pick the same value
