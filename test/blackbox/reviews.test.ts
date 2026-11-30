@@ -2,7 +2,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -21,6 +21,18 @@ import {
 import { loggedIn } from "./settings.ts";
 
 describeWithEnv("the reviews page", { db: true }, () => {
+  test("refuses a save with no redirect address", () => {
+    const page: Page = {
+      headers: new Headers(),
+      html: "",
+      location: null,
+      status: 302,
+    };
+    expect(() => follow(createApp(inProcess), page)).toThrow(
+      "The save named no address.",
+    );
+  });
+
   test("starts with no reviews", () =>
     withReviews(async (app) => {
       const list = await app.get("/admin/site/reviews");

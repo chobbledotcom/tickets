@@ -94,7 +94,7 @@ export const reviewListIntro = ({
 );
 
 export const getReviewPages = (
-  listIntro?: Child,
+  listIntro: Child,
 ): Pick<AdminResourcePages<Review>, "listPage"> =>
   defineRecordPages(reviewRecord, {
     list: {
@@ -102,7 +102,7 @@ export const getReviewPages = (
       columns: reviewColumns(),
       empty: catalogParagraph("reviews.list.empty"),
       guide: "settings",
-      intro: listIntro ?? catalogParagraph("reviews.list.intro"),
+      intro: listIntro,
     },
     resource: "reviews",
   });
