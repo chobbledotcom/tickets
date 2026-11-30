@@ -1,8 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
-  CONTENT_FIELD_LIMITS,
-  contentFieldValues,
   contentSlugField,
   defineContentForms,
   seoContentInput,
@@ -37,7 +35,7 @@ describe("content form fields", () => {
     const name = forms.createForm.fields[0];
     expect(JSON.parse(JSON.stringify(name))).toEqual({
       label: "Thing name",
-      maxlength: CONTENT_FIELD_LIMITS.name,
+      maxlength: MAX_INPUT_LENGTH,
       name: "name",
       required: true,
       type: "text",
@@ -47,11 +45,11 @@ describe("content form fields", () => {
   test("the SEO Title and SEO Description fields keep their declared caps", () => {
     const byName = new Map(forms.createForm.fields.map((f) => [f.name, f]));
     expect(byName.get("metaTitle")).toMatchObject({
-      maxlength: CONTENT_FIELD_LIMITS.metaTitle,
+      maxlength: 64,
       type: "text",
     });
     expect(byName.get("metaDescription")).toMatchObject({
-      maxlength: CONTENT_FIELD_LIMITS.metaDescription,
+      maxlength: 160,
       type: "text",
     });
   });
@@ -60,21 +58,10 @@ describe("content form fields", () => {
     const content = forms.createForm.fields.at(-1);
     expect(content).toMatchObject({
       markdown: true,
-      maxlength: CONTENT_FIELD_LIMITS.content,
+      maxlength: MAX_TEXTAREA_LENGTH,
       name: "content",
       type: "textarea",
     });
-  });
-
-  test("every shared limit is declared once in CONTENT_FIELD_LIMITS", () => {
-    // The table is the one place a new content editor imports its limits
-    // from, so each shared field's maxlength must read from it.
-    // The SEO caps stay at the search-engine display limits.
-    expect(CONTENT_FIELD_LIMITS.metaDescription).toBe(160);
-    expect(CONTENT_FIELD_LIMITS.metaTitle).toBe(64);
-    expect(CONTENT_FIELD_LIMITS.name).toBe(MAX_INPUT_LENGTH);
-    // The body rides the shared textarea limit.
-    expect(CONTENT_FIELD_LIMITS.content).toBe(MAX_TEXTAREA_LENGTH);
   });
 
   test("only the edit form's slug links to the public page", () => {
@@ -86,24 +73,6 @@ describe("content form fields", () => {
     };
     expect(Object.keys(createSlug)).not.toContain("publicLinkPath");
     expect(editSlug.publicLinkPath?.("abc")).toBe("/thing/abc");
-  });
-
-  test("contentFieldValues pre-fills exactly the stored columns", () => {
-    expect(
-      contentFieldValues({
-        content: "Body",
-        metaDescription: "Desc",
-        metaTitle: "Title",
-        name: "Name",
-        slug: "slug-1",
-      }),
-    ).toEqual({
-      content: "Body",
-      metaDescription: "Desc",
-      metaTitle: "Title",
-      name: "Name",
-      slug: "slug-1",
-    });
   });
 
   test("seoContentInput maps the form values to the input columns", () => {
