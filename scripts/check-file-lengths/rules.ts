@@ -11,6 +11,10 @@
  */
 
 import type { PerFileFinding } from "#scripts/check-runner.ts";
+import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
+
+/** The accepted list, named where a finding tells a reader what to edit. */
+const REGISTRY = REGISTRIES["file-lengths"].file;
 
 /** The enforced ceiling. A file over it must be split, or sit on the
  * accepted list at its recorded count. The 400-line aim is AGENTS.md
@@ -40,7 +44,7 @@ export const findIssues = (
     return file in accepted
       ? [
           {
-            fix: "delete the entry in scripts/check-file-lengths/over-limit.json",
+            fix: `delete the entry in ${REGISTRY}`,
             line: 1,
             problem: `holds ${lines} lines, under the ${limit}-line limit`,
             rule: "stale-entry",
@@ -72,7 +76,7 @@ export const findIssues = (
   if (lines < recorded) {
     return [
       {
-        fix: "lower the entry in scripts/check-file-lengths/over-limit.json",
+        fix: `lower the entry in ${REGISTRY}`,
         line: 1,
         problem: `shrank from ${recorded} lines to ${lines}`,
         rule: "improved",
