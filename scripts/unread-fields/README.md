@@ -256,8 +256,7 @@ A field that no code names has no reference to find, so the scan calls it
 unread. Four cases do that in this repository:
 
 - A field carried by a spread. `({ title, ...props }) => ({ ...props })` moves
-  every other field of the shape, and names none of them. Six fields of
-  `WarningDeleteProps` travel that way, and all six report as unread.
+  every other field of the shape, and names none of them.
 - A row written and read through the table machinery, where the column is named
   by a `dbKey` string rather than by the field.
 - A shape that crosses a boundary as JSON. The reader is another program, or a
