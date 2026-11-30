@@ -2,13 +2,10 @@ import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import type { FlashPageRenderer } from "#templates/admin/admin-page-spec.tsx";
-import { adminRecalculatePage } from "#templates/admin/recalculate.tsx";
 import type { IconName } from "#templates/components/actions.tsx";
 import { mappedItems } from "#templates/components/item-list.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { saveFormComponent } from "#templates/components/save-form.tsx";
-import type { AdminSession } from "#types";
 
 type StackBaseProps = {
   children: Child;
@@ -193,7 +190,7 @@ export const CheckboxForm = saveFormComponent<{
 }));
 
 export type RunningTotalsConfig = {
-  className?: string;
+  className?: string | undefined;
   fields: Field[];
   legend: string;
   note: string;
@@ -206,7 +203,7 @@ export const RunningTotalsFieldset = ({
   children,
   config,
 }: {
-  children?: JSX.Element;
+  children?: Child;
   config: RunningTotalsConfig;
 }): JSX.Element => (
   <SectionFieldset className={config.className} legend={config.legend}>
@@ -226,29 +223,3 @@ export const RunningTotalsFieldset = ({
     </p>
   </SectionFieldset>
 );
-
-export const recalculatePageRenderer =
-  (
-    config: Omit<
-      Parameters<typeof adminRecalculatePage>[0],
-      "error" | "session" | "success"
-    >,
-  ): FlashPageRenderer =>
-  (session, error, success) =>
-    adminRecalculatePage({ ...config, error, session, success });
-
-/** Binds a two-argument recalculate renderer (which captures the record and its
- *  recounted snapshot) to the per-request `(session, error?, success?)` tail the
- *  listing and modifier recalculate page routes call with. */
-export const bindRecalculatePage =
-  <Record, Snapshot>(
-    renderer: (record: Record, snapshot: Snapshot) => FlashPageRenderer,
-  ): ((
-    record: Record,
-    snapshot: Snapshot,
-    session: AdminSession,
-    error?: string,
-    success?: string,
-  ) => string) =>
-  (record, snapshot, session, error, success) =>
-    renderer(record, snapshot)(session, error, success);

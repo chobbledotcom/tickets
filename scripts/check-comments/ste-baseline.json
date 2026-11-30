@@ -1730,7 +1730,7 @@
     "banned-modal": 2
   },
   "src/ui/templates/components/aggregate-sections.tsx": {
-    "long-sentence": 4,
+    "long-sentence": 3,
     "contraction": 2,
     "semicolon": 1
   },
