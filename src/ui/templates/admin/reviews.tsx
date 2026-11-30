@@ -16,15 +16,12 @@ import {
   recordPageConfig,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
+import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
-import {
-  renderedFieldsSaveForm,
-  SaveForm,
-} from "#templates/components/save-form.tsx";
+import { SaveForm } from "#templates/components/save-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { getReviewForm } from "#templates/fields/reviews.ts";
-import { siteReviewsForm } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
 const reviewColumns = (): TableColumn<Review>[] => [
@@ -64,8 +61,6 @@ const renderFields = (review: Review | undefined) => {
   );
 };
 
-const reviewsIntroForm = renderedFieldsSaveForm(t("common.save"));
-
 /** The reviews list controls: the page switch and the optional intro text. */
 export const reviewListIntro = ({
   enabled,
@@ -80,25 +75,9 @@ export const reviewListIntro = ({
       intro={t("reviews.list.intro")}
     />
 
-    <SaveForm
-      action="/admin/site/reviews/toggle"
-      submitLabel={t("common.save")}
-    >
-      <label>
-        <input
-          checked={enabled}
-          name="reviewsEnabled"
-          type="checkbox"
-          value="true"
-        />{" "}
-        {t("site.reviews_enabled_label")}
-      </label>
-    </SaveForm>
+    {sitePageToggle("reviews", enabled)}
 
-    {reviewsIntroForm(
-      "/admin/site/reviews/intro",
-      siteReviewsForm.render({ reviewsIntroText: introText }),
-    )}
+    {sitePageTextForm("reviews", introText)}
   </>
 );
 

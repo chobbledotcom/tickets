@@ -83,6 +83,8 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
   switch (name) {
     case "addressLookup":
       return handleAddressLookupPost;
+    case "appleWallet":
+      return handleAppleWalletPost;
     case "attendeeColumnOrder":
       return handleAttendeeColumnOrderPost;
     case "bookingFee":
@@ -99,6 +101,8 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
       return handleEmbedHostsPost;
     case "externalOrder":
       return handleExternalOrderPost;
+    case "googleWallet":
+      return handleGoogleWalletPost;
     case "listingColumnOrder":
       return handleListingColumnOrderPost;
     case "listingMode":
@@ -107,6 +111,8 @@ const formHandler = (name: SettingsFormName): RequestRoute => {
       return handleShowPublicApiPost;
     case "siteFooter":
       return handleSiteFooterPost;
+    case "smsGateway":
+      return handleSmsGatewayPost;
     case "tax":
       return handleTaxPost;
     case "terms":
@@ -127,14 +133,12 @@ const ENDPOINT_HANDLERS: {
       formHandler(definition.name),
     ]),
   ) as Record<SettingsFormName, RequestRoute>),
-  appleWallet: handleAppleWalletPost,
   customDomain: handleCustomDomainPost,
   customDomainValidate: handleCustomDomainValidatePost,
   email: handleEmailPost,
   emailTemplatesAdmin: handleEmailTemplatePost("admin"),
   emailTemplatesConfirmation: handleEmailTemplatePost("confirmation"),
   emailTest: handleEmailTestPost,
-  googleWallet: handleGoogleWalletPost,
   headerImage: handleHeaderImagePost,
   headerImageDelete: handleHeaderImageDeletePost,
   hostSubdomain: handleHostSubdomainPost,
@@ -142,7 +146,6 @@ const ENDPOINT_HANDLERS: {
   paymentProvider: handlePaymentProviderPost,
   paymentProviderRecovery: handlePaymentProviderRecoveryPost,
   resetDatabase: handleResetDatabasePost,
-  smsGateway: handleSmsGatewayPost,
   square: squareRoutes.save,
   squareTest: squareRoutes.test,
   squareWebhook: handleAdminSquareWebhookPost,
