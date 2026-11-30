@@ -1373,7 +1373,7 @@
   "test/shared/db/prune/helpers.ts": 4,
   "test/shared/db/prune/invites.test.ts": 6,
   "test/shared/db/prune/payments.test.ts": 3,
-  "test/shared/db/prune/square-retention.test.ts": 7,
+  "test/shared/db/prune/square-retention.test.ts": 6,
   "test/shared/db/prune/tables.test.ts": 7,
   "test/shared/db/query-log.test.ts": 3,
   "test/shared/db/questions/aggregates.test.ts": 3,
