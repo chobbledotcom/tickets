@@ -29,12 +29,15 @@ const keptDisplayType = (
 };
 
 describe("the question rule", () => {
-  test("refuses a text past the text area limit", () => {
+  test("refuses a text past the text area limit", async () => {
     expect(
-      questionRule({ displayType: "radio", text: "q".repeat(LIMIT + 1) }, null),
+      await questionRecord.create({
+        displayType: "radio",
+        text: "q".repeat(LIMIT + 1),
+      }),
     ).toEqual({
-      error: `Question text must be ${LIMIT} characters or fewer`,
-      ok: false,
+      kind: "refused",
+      message: `Question text must be ${LIMIT} characters or fewer`,
     });
   });
 

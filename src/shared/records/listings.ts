@@ -54,7 +54,7 @@ export const listingRecord = defineNamedRowRecord<
   // The listing delete, deactivate, and reactivate routes are staff-only, the
   // same audience the dashboard's lifecycle controls declare.
   checkTx: refuseUndatedListingSwitch,
-  fieldDefaults: LISTING_FIELDS,
+  fields: LISTING_FIELDS,
   getAll: getAllListings,
   linkActivityToRow: true,
   load: getListingWithCount,

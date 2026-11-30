@@ -9,7 +9,6 @@ import {
   adminAttributeOptionEditPage,
   adminAttributePage,
   adminAttributesPage,
-  attributeNameFlat,
   ListingAttributesPanel,
 } from "#templates/admin/attributes.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
@@ -61,16 +60,6 @@ const COUNTS = new Map([[10, 3]]);
 const NO_LISTINGS_TEXT = "No listings have this attribute set yet.";
 
 const setupAttributePageTest = setupFeaturePageTest("attributes");
-
-describe("attributeNameFlat", () => {
-  test("joins name lines with a slash separator", () => {
-    // A two-line attribute name flattens with " / " between the lines, so the
-    // dropping the separator (or changing it) is caught.
-    expect(attributeNameFlat("Red\nGreen")).toBe("Red / Green");
-    expect(attributeNameFlat("A\r\nB")).toBe("A / B");
-    expect(attributeNameFlat("Plain")).toBe("Plain");
-  });
-});
 
 describe("adminAttributesPage (writable list)", () => {
   beforeAll(setupAttributePageTest);
@@ -252,8 +241,7 @@ describe("attribute delete pages", () => {
 
   test("option delete page marks the nav active and posts to delete", () => {
     const html = adminAttributeOptionDeletePage(
-      ATTRIBUTE,
-      OPTION,
+      { parent: ATTRIBUTE, row: OPTION },
       OWNER_SESSION,
     );
     expectIncludesAll(html, [
