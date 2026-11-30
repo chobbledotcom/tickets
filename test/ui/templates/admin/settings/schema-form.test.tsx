@@ -30,7 +30,13 @@ const state = {
   underlineLinks: false,
 };
 
-const htmlFor = (name: keyof typeof SETTINGS_FORMS): string =>
+/** The forms this state fits. The credential forms have their own test. */
+type StateFormName = Exclude<
+  keyof typeof SETTINGS_FORMS,
+  "appleWallet" | "googleWallet" | "smsGateway"
+>;
+
+const htmlFor = (name: StateFormName): string =>
   String(settingsForm(SETTINGS_FORMS[name], state));
 
 describe("settingsForm", () => {

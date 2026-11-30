@@ -13,17 +13,13 @@ import {
 const text = (
   name: string,
   label: string,
-  type: "text" | "email" | "url" = "text",
+  type: "text" | "email" = "text",
 ): Field => ({ label: t(label), name, type });
-const secret = (
-  name: string,
-  label: string,
-  type: "password" | "textarea" = "password",
-): Field => ({
+const secret = (name: string, label: string): Field => ({
   label: t(label),
-  maxlength: type === "textarea" ? MAX_TEXTAREA_LENGTH : MAX_INPUT_LENGTH,
+  maxlength: MAX_INPUT_LENGTH,
   name,
-  type,
+  type: "password",
 });
 
 /** The run sheet's two templates: the day heading and the day body. */
@@ -63,25 +59,6 @@ export const emailTemplateSettingsFields = (): readonly Field[] => [
 export const CUSTOM_SETTINGS_FIELDS: {
   readonly [Name in SettingsEndpointName]?: () => readonly Field[];
 } = {
-  appleWallet: () => [
-    text("appleWalletPassTypeId", "settings.advanced.apple_pass_type_id"),
-    text("appleWalletTeamId", "settings.advanced.apple_team_id"),
-    secret(
-      "appleWalletSigningCert",
-      "settings.advanced.apple_signing_cert",
-      "textarea",
-    ),
-    secret(
-      "appleWalletSigningKey",
-      "settings.advanced.apple_signing_key",
-      "textarea",
-    ),
-    secret(
-      "appleWalletWwdrCert",
-      "settings.advanced.apple_wwdr_cert",
-      "textarea",
-    ),
-  ],
   customDomain: () => [text("customDomain", "settings.advanced.domain_label")],
   email: () => [
     secret("emailApiKey", "settings.advanced.api_key"),
@@ -89,30 +66,10 @@ export const CUSTOM_SETTINGS_FIELDS: {
   ],
   emailTemplatesAdmin: emailTemplateSettingsFields,
   emailTemplatesConfirmation: emailTemplateSettingsFields,
-  googleWallet: () => [
-    text("googleWalletIssuerId", "settings.advanced.google_issuer_id"),
-    text(
-      "googleWalletServiceAccountEmail",
-      "settings.advanced.google_service_email",
-      "email",
-    ),
-    secret(
-      "googleWalletServiceAccountKey",
-      "settings.advanced.google_service_key",
-      "textarea",
-    ),
-  ],
   hostSubdomain: () => [
     text("subdomain", "settings.subdomain.subdomain_label"),
   ],
   logisticsRunSheet: runSheetTemplateSettingsFields,
-  smsGateway: () => [
-    text("smsGatewayUsername", "sms.settings.username"),
-    text("smsGatewayBaseUrl", "sms.settings.base_url", "url"),
-    secret("smsGatewayPassword", "sms.settings.password"),
-    secret("smsGatewayPassphrase", "sms.settings.passphrase"),
-    secret("smsGatewayWebhookSecret", "sms.settings.webhook_secret"),
-  ],
   square: squareAccessTokenFields,
   squareWebhook: getSquareWebhookFields,
   stripe: getStripeKeyFields,
