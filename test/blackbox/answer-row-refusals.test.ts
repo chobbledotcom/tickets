@@ -186,4 +186,20 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     expect(saved.status).toBe(302);
     expect((await owner.get(path)).html).toContain(offer);
   });
+
+  test("refuses an API answer whose line it cannot read", async () => {
+    const { api, id, line } = await openBooking();
+
+    const refused = await api.put(`/api/admin/attendees/${id}`, {
+      answers: [{ freeText: "Ava", line: { listing_id: 0 }, questionId: line }],
+    });
+
+    expect([refused.status, refused.body]).toEqual([
+      400,
+      {
+        error:
+          "answers[0].line needs a listing_id and valid booking row fields",
+      },
+    ]);
+  });
 });
