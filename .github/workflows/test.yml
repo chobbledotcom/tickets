@@ -81,9 +81,9 @@ jobs:
       - name: Typecheck
         run: deno task typecheck
 
-      # The cpd step runs the cpd counts ratchet, and the coverage exclusion
-      # ratchet below diffs its list. Both read the merge base on origin/main,
-      # so the checkout needs that one ref.
+      # The cpd counts ratchet, the coverage exclusion ratchet and the registry
+      # checks below read the merge base on origin/main, so the checkout needs
+      # that one ref.
       - name: Fetch main for the merge-base ratchets
         run: git fetch origin main
 

@@ -13,6 +13,10 @@ import {
 } from "#db/images.ts";
 import { t } from "#i18n";
 import {
+  declaredPathOrNull,
+  servedRoutes,
+} from "#routes/admin/route-tables.ts";
+import {
   type AuthPolicy,
   CONTENT_FORM,
   CONTENT_MULTIPART,
@@ -22,13 +26,16 @@ import {
 import { createEntityHandler, withEntity } from "#routes/entity.ts";
 import { redirect } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { bindFirst } from "#shared/fp-bind.ts";
 import type { IdRow } from "#shared/ordered-list.ts";
 import {
   type OrderedListRoutes,
   orderedListRoutes,
 } from "#shared/ordered-list-routes.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import type { ImageUseItemType } from "#types";
@@ -41,14 +48,21 @@ export type ImagePanelRecord<T> = {
   nameOf: (item: T) => string;
 };
 
-type ItemImageConfig<T> = {
+type ImagePanelConfig<T> = {
   /** Who can edit this entity's images. Defaults to the content gates.
    * Entities under the Site tab pass the site gates, so managers stay
    * excluded there. */
   auth?: { form: AuthPolicy<"form">; multipart: AuthPolicy<"multipart"> };
+} & ImagePanelRecord<T>;
+
+/** The pages one image panel lands on: its Images tab, and the Edit tab
+ *  that says storage is off. */
+type ImagePanelPaths = {
   disabledPath: (id: number) => string;
   path: (id: number) => string;
-} & ImagePanelRecord<T>;
+};
+
+type ItemImageConfig<T> = ImagePanelConfig<T> & ImagePanelPaths;
 
 export const loadItemImagesPanel = async (
   itemType: ImageUseItemType,
@@ -90,7 +104,7 @@ const withStorageBackedItem =
 
 /** The image handlers of one kind of record: save the chosen images, and
  *  upload one. */
-export type ItemImageHandlers = {
+type ItemImageHandlers = {
   set: RouteHandlerFn;
   upload: RouteHandlerFn;
 };
@@ -111,7 +125,7 @@ type ImageRowPath<Kind extends ImageUseItemType> =
 
 /** The routes that move one image of a record before or after another. The
  *  arrows and a drop use them. */
-export const imageOrderRoutes = <Kind extends ImageUseItemType>(
+const imageOrderRoutes = <Kind extends ImageUseItemType>(
   kind: Kind,
 ): OrderedListRoutes<ImageRowPath<Kind>> =>
   orderedListRoutes<ImageRowPath<ImageUseItemType>, IdRow, number>(
@@ -119,7 +133,7 @@ export const imageOrderRoutes = <Kind extends ImageUseItemType>(
     imageOrderStore(kind),
   );
 
-export const createItemImageHandlers = <T>(
+const createItemImageHandlers = <T>(
   config: ItemImageConfig<T>,
 ): ItemImageHandlers => {
   const itemHandler = createEntityHandler<RouteParams, T>(({ id }) =>
@@ -177,4 +191,41 @@ export const createItemImageHandlers = <T>(
         ),
     );
   return { set, upload };
+};
+
+/** The record path that one kind of record's images sit under: its image
+ *  row path up to the Images tail. */
+const imageRecordPath = (itemType: ImageUseItemType): string => {
+  const { rowPath } = IMAGE_ORDERS[itemType];
+  return rowPath.slice(0, rowPath.lastIndexOf(`/${IMAGE_TAILS.Images}/`));
+};
+
+/** One record's page with its id filled in. */
+const filledPath = (pattern: string, id: number): string =>
+  fillRoutePattern(pattern, () => id);
+
+/**
+ * The image routes of one kind of record: save the chosen images, upload
+ * one, and move one. The paths sit under the record path of its ordered
+ * images. A write the surface does not declare is not served.
+ */
+export const imagePanelRoutes = <T>(config: ImagePanelConfig<T>) => {
+  const recordPath = imageRecordPath(config.itemType);
+  const setPath = `${recordPath}/${IMAGE_TAILS.Images}`;
+  const handlers = createItemImageHandlers({
+    ...config,
+    disabledPath: bindFirst(filledPath)(`${recordPath}/edit`),
+    path: bindFirst(filledPath)(setPath),
+  });
+  return {
+    ...servedRoutes([
+      ["POST", declaredPathOrNull(setPath), handlers.set],
+      [
+        "POST",
+        declaredPathOrNull(`${recordPath}/${IMAGE_TAILS.ImagesUpload}`),
+        handlers.upload,
+      ],
+    ]),
+    ...imageOrderRoutes(config.itemType),
+  };
 };

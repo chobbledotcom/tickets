@@ -1,76 +1,136 @@
+// effects: pure
 import * as v from "valibot";
 import type { ExtraField } from "#shared/admin-api-example/field-docs.ts";
 import { listOfObjects, TEXT } from "#shared/admin-api-example/value-forms.ts";
+import { fieldViews } from "#shared/rest/api-body-fields.ts";
+import { parseDateString } from "#shared/validation/date-string.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 /**
- * Request schemas for the public JSON API's booking bodies — the ONE
- * declaration of each accepted shape. The route handlers parse against these.
- * The documented examples in admin-api-example.ts are validated through them,
- * so the docs can never drift from what the endpoints accept.
+ * The public JSON API's booking bodies. One table for each booking kind
+ * declares every body key once. The docs page reads its value form. The route
+ * reads the key through its `read` schema. The docs therefore cannot list a
+ * key that the route does not read.
  */
 
-/** A positive integer accepted as a JSON number or a digit string ("2"). */
+const QUANTITY_FORMAT = "Quantity must be a whole number of 1 or more";
+
+/** A positive safe integer sent as a JSON number or as its digits ("2"). A
+ *  number reads through its digits too, so `1.5` and `1e21` are refused. */
 export const ApiQuantitySchema = v.pipe(
-  v.union([v.number(), v.pipe(v.string(), v.digits(), v.transform(Number))]),
-  v.integer(),
-  v.minValue(1),
+  v.union([v.number(), v.string()], QUANTITY_FORMAT),
+  v.transform(String),
+  v.trim(),
+  v.digits(QUANTITY_FORMAT),
+  v.transform(Number),
+  v.safeInteger(QUANTITY_FORMAT),
+  v.minValue(1, "Quantity must be at least 1"),
 );
 
-/** One `children` entry of a booking body — declared once as a schema. The
- * accepted shape, its validation (a NaN/garbage `customPrice` is a parse error,
- * never a stored price), and the {@link ApiChildSelection} type stay one
- * artifact. The package book endpoint layers a required `parent` member slug on
- * top ({@link PackageChildrenSchema}). An absent `children` field is an empty
- * selection: the fold auto-fills a sole child, or rejects a multi-child parent
- * with a "choose more" error. */
+/** One `children` entry of a booking body. A NaN or negative `customPrice` is
+ *  a parse error, never a stored price. */
 const childSelectionEntries = {
   customPrice: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0))),
-  parent: v.optional(NonEmptyTextSchema),
   quantity: ApiQuantitySchema,
   slug: NonEmptyTextSchema,
 };
-
-export const ChildrenSchema = v.nullish(
-  v.array(v.object(childSelectionEntries)),
-  [],
-);
-export const PackageChildrenSchema = v.nullish(
-  v.array(v.object({ ...childSelectionEntries, parent: NonEmptyTextSchema })),
-  [],
-);
 
 export type ApiChildSelection = v.InferOutput<
   ReturnType<typeof v.object<typeof childSelectionEntries>>
 >;
 
-/** The fields a public booking body takes. The listing's contact setting
- *  decides which of the four contact keys it must carry, beside the name. A
- *  listing booked per date also needs `date`. */
+/** A package entry also names `parent`, the member that it chooses an add-on
+ *  for. */
+const packageChildEntries = {
+  ...childSelectionEntries,
+  parent: NonEmptyTextSchema,
+};
+
+/** A `children` list whose entries carry these keys. An absent list is an
+ *  empty selection: the fold auto-fills a sole child, or refuses a parent
+ *  that needs more. */
+const childrenListSchema = <Entries extends v.ObjectEntries>(
+  entries: Entries,
+) => v.nullish(v.array(v.object(entries)), []);
+
+export const PackageChildrenSchema = childrenListSchema(packageChildEntries);
+
+/** The value `schema` reads, or null when the value is unusable. The route
+ *  decides whether a null matters: a listing without dates ignores `date`. */
+const unusableAsNull = <Schema extends v.GenericSchema>(schema: Schema) =>
+  v.fallback(
+    v.pipe(
+      schema,
+      v.transform(
+        (value: v.InferOutput<Schema>): v.InferOutput<Schema> | null => value,
+      ),
+    ),
+    null,
+  );
+
+/** A key that the route keeps as sent. A later read judges its value: the
+ *  ticket validator, the pay-more price, or the day count. */
+const AS_SENT = v.optional(v.unknown());
+
+/** One booking body key: its documented form and the route's read. */
+type BookingField = ExtraField & { read: v.GenericSchema };
+
+/** The keys both booking bodies take. The listing's contact setting decides
+ *  which of the four contact keys it must carry, beside the name. A listing
+ *  booked per date also needs `date`. */
 const PUBLIC_BOOKING_FIELDS = {
-  address: { value: TEXT },
-  children: { value: listOfObjects(Object.keys(childSelectionEntries)) },
-  date: { value: { form: "date" } },
-  email: { value: TEXT },
-  name: { required: true, value: TEXT },
-  phone: { value: TEXT },
+  address: { read: AS_SENT, value: TEXT },
+  date: {
+    read: unusableAsNull(v.pipe(v.string(), v.transform(parseDateString))),
+    value: { form: "date" },
+  },
+  email: { read: AS_SENT, value: TEXT },
+  name: { read: AS_SENT, required: true, value: TEXT },
+  phone: { read: AS_SENT, value: TEXT },
   quantity: {
+    read: ApiQuantitySchema,
     required: true,
     value: { form: "whole_number", min: 1 },
   },
-  special_instructions: { value: TEXT },
-} as const satisfies Record<string, ExtraField>;
+  special_instructions: { read: AS_SENT, value: TEXT },
+} as const satisfies Record<string, BookingField>;
+
+/** The `children` key of a booking kind whose entries carry these keys. */
+const childrenField = <Entries extends v.ObjectEntries>(entries: Entries) => ({
+  read: unusableAsNull(childrenListSchema(entries)),
+  value: listOfObjects(Object.keys(entries).toSorted()),
+});
 
 /** The body keys of POST /api/listings/:slug/book. A pay-more listing takes
  *  `customPrice`, a price in minor units. */
 export const LISTING_BOOKING_FIELDS = {
   ...PUBLIC_BOOKING_FIELDS,
-  customPrice: { value: { form: "price" } },
-} as const satisfies Record<string, ExtraField>;
+  children: childrenField(childSelectionEntries),
+  customPrice: { read: AS_SENT, value: { form: "price" } },
+} as const satisfies Record<string, BookingField>;
 
 /** The body keys of POST /api/packages/:slug/book. A bundle with customisable
  *  days takes `dayCount`. Each `children` entry names its `parent` member. */
 export const PACKAGE_BOOKING_FIELDS = {
   ...PUBLIC_BOOKING_FIELDS,
-  dayCount: { value: { form: "whole_number", min: 1 } },
-} as const satisfies Record<string, ExtraField>;
+  children: childrenField(packageChildEntries),
+  dayCount: { read: AS_SENT, value: { form: "whole_number", min: 1 } },
+} as const satisfies Record<string, BookingField>;
+
+/** `quantity` is the one key that a read requires. A missing key is the only
+ *  refusal that the object raises, because the route reads only records.
+ *  Keys outside the table stay in the body as sent. */
+const QUANTITY_REQUIRED = "Quantity is required";
+
+export const ListingBookingBodySchema = v.looseObject(
+  fieldViews(LISTING_BOOKING_FIELDS, "read"),
+  QUANTITY_REQUIRED,
+);
+
+export const PackageBookingBodySchema = v.looseObject(
+  fieldViews(PACKAGE_BOOKING_FIELDS, "read"),
+  QUANTITY_REQUIRED,
+);
+
+export type ListingBookingBody = v.InferOutput<typeof ListingBookingBodySchema>;
+export type PackageBookingBody = v.InferOutput<typeof PackageBookingBodySchema>;

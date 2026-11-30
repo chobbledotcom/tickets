@@ -10,23 +10,6 @@ import {
   sumupRecoveryOutcome,
 } from "#shared/sumup/recovery.ts";
 
-/** A settled outcome of each kind, with the fields its arm carries. */
-const outcomeOf = (kind: CallbackOutcome["kind"]): CallbackOutcome => {
-  const failure = { detail: "why", error: "sorry", listingId: 7 };
-  switch (kind) {
-    case "booked":
-      return { kind, listingId: 7, result: { error: "x", success: false } };
-    case "held":
-    case "settled":
-    case "unsettled":
-      return { ...failure, kind };
-    case "unpaid":
-      return { detail: "why", kind };
-    default:
-      return { kind };
-  }
-};
-
 /** SumUp's own word decides everything but a paid checkout, so these carry
  * an outcome that would say something different if it were consulted. */
 const SUMUP_DECIDES: readonly [SumupCheckoutReading, string][] = [
@@ -39,15 +22,18 @@ const SUMUP_DECIDES: readonly [SumupCheckoutReading, string][] = [
 describe("sumupRecoveryOutcome", () => {
   for (const [reading, event] of SUMUP_DECIDES) {
     test(`a ${reading} read is ${event} whatever settling said`, () => {
-      expect(sumupRecoveryOutcome(reading, outcomeOf("booked"))).toBe(event);
+      expect(sumupRecoveryOutcome(reading, "booked")).toBe(event);
     });
   }
 
   const PAID: readonly [CallbackOutcome["kind"], string][] = [
     ["booked", "read_paid_booked"],
+    ["failed", "read_paid_contradiction"],
     ["held", "read_paid_unreadable"],
     ["not_yet", "read_paid_contradiction"],
     ["refused", "read_paid_contradiction"],
+    ["rejected", "read_paid_settled"],
+    ["rejected_unsettled", "read_paid_unsettled"],
     ["settled", "read_paid_settled"],
     ["unpaid", "read_paid_contradiction"],
     ["unreadable", "read_paid_unreadable"],
@@ -58,14 +44,14 @@ describe("sumupRecoveryOutcome", () => {
 
   for (const [kind, event] of PAID) {
     test(`a paid read settled as ${kind} is ${event}`, () => {
-      expect(sumupRecoveryOutcome("PAID", outcomeOf(kind))).toBe(event);
+      expect(sumupRecoveryOutcome("PAID", kind)).toBe(event);
     });
   }
 
   test("names an event for every outcome a callback can produce", () => {
     // The table above must stay exhaustive: a new outcome with no row here
     // would otherwise be silently read as one of the existing ones.
-    expect(PAID.length).toBe(10);
+    expect(PAID.length).toBe(13);
     expect([...new Set(PAID.map(([kind]) => kind))].length).toBe(PAID.length);
   });
 

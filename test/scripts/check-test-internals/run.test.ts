@@ -1,9 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
-  freshCounts,
   loadContext,
-  runInternalsCheck,
+  testInternalsRatchet,
 } from "#scripts/check-test-internals/run.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
 
@@ -35,27 +34,23 @@ describe("loadContext", () => {
   });
 });
 
-describe("freshCounts", () => {
+describe("the counts an update records", () => {
   test("counts each file's internals, and leaves out clean and skipped files", async () => {
-    const context = await loadContext(source);
-    expect(await freshCounts([`${F}/tests`], context)).toEqual({
+    const ratchet = await testInternalsRatchet([`${F}/tests`], source);
+    expect(await ratchet.fresh()).toEqual({
       [`${F}/tests/blackbox/leaky.ts`]: 1,
       [`${F}/tests/orders.ts`]: 1,
     });
   });
 });
 
-describe("runInternalsCheck", () => {
+describe("the test-internals check", () => {
   const output = capturedCheckOutput();
 
   test("reports the black-box import even when the registry covers the other file", async () => {
     output.lines.length = 0;
-    const context = await loadContext(source);
-    const code = await runInternalsCheck(context)(
-      [`${F}/tests`],
-      { [`${F}/tests/orders.ts`]: 1 },
-      output,
-    );
+    const ratchet = await testInternalsRatchet([`${F}/tests`], source);
+    const code = await ratchet.run({ [`${F}/tests/orders.ts`]: 1 }, output);
     expect(output.lines.some((line) => line.includes("blackbox-import"))).toBe(
       true,
     );
@@ -64,12 +59,8 @@ describe("runInternalsCheck", () => {
 
   test("reports a stale entry, a risen count, and the black-box import", async () => {
     output.lines.length = 0;
-    const context = await loadContext(source);
-    const code = await runInternalsCheck(context)(
-      [`${F}/tests`],
-      { [`${F}/tests/gone.ts`]: 1 },
-      output,
-    );
+    const ratchet = await testInternalsRatchet([`${F}/tests`], source);
+    const code = await ratchet.run({ [`${F}/tests/gone.ts`]: 1 }, output);
     expect(code).toBe(1);
     expect(output.lines).toEqual([
       `${F}/tests/blackbox/leaky.ts:1 [blackbox-import]: imports ${F}/src/app/db.ts: black-box tests use the driver only — drive the app through the driver`,
@@ -81,16 +72,11 @@ describe("runInternalsCheck", () => {
 
   test("passes and says so when every file holds its recorded count", async () => {
     output.lines.length = 0;
-    const context = await loadContext(source);
-    const quiet = {
-      ...context,
-      skippedTrees: [...context.skippedTrees, `${F}/tests/blackbox/`],
-    };
-    const code = await runInternalsCheck(quiet)(
-      [`${F}/tests`],
-      { [`${F}/tests/orders.ts`]: 1 },
-      output,
-    );
+    const quiet = await testInternalsRatchet([`${F}/tests`], {
+      ...source,
+      skippedTrees: [...source.skippedTrees, `${F}/tests/blackbox/`],
+    });
+    const code = await quiet.run({ [`${F}/tests/orders.ts`]: 1 }, output);
     expect(code).toBe(0);
     expect(output.lines).toEqual([
       "No test file imports more src internals than its recorded count.",

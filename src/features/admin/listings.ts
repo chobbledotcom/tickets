@@ -21,7 +21,7 @@ import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import { listingNoteFeature } from "./catalog-notes.ts";
-import { createItemImageHandlers, imageOrderRoutes } from "./item-images.ts";
+import { imagePanelRoutes } from "./item-images.ts";
 import { listingPage } from "./listing-page.ts";
 import {
   handleAdminListingDuplicateGet,
@@ -52,14 +52,6 @@ const listingOrderRoutes = orderedListRoutes(ORDERED_LISTS.listing, {
   rows: async () => (await loadSortedListings()).listings,
 });
 
-const listingImageHandlers = createItemImageHandlers({
-  disabledPath: (id) => `/admin/listing/${id}/edit`,
-  itemType: "listing",
-  load: getListingWithCount,
-  nameOf: (listing) => listing.name,
-  path: (id) => `/admin/listing/${id}/images`,
-});
-
 /** Listing routes.
  *
  * The single-listing GET surface is the tabbed entity page (listing-page.ts):
@@ -86,8 +78,11 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/listing/:id/deactivate": idRouteFor(listingDeactivate.post),
   "POST /admin/listing/:id/delete": handleAdminListingDelete,
   "POST /admin/listing/:id/edit": handleAdminListingEditPost,
-  "POST /admin/listing/:id/images": listingImageHandlers.set,
-  ...imageOrderRoutes("listing"),
+  ...imagePanelRoutes({
+    itemType: "listing",
+    load: getListingWithCount,
+    nameOf: (listing) => listing.name,
+  }),
   "POST /admin/listing/:id/income": handleAdminListingIncomePost,
   ...listingOrderRoutes,
   "POST /admin/listing/:id/reactivate": idRouteFor(listingReactivate.post),

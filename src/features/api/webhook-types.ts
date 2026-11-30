@@ -25,11 +25,6 @@ export type ValidatedSession = {
   verdict: SignedVerdict;
 };
 
-/** Result of session validation: either valid data or an error response */
-export type SessionValidation =
-  | { ok: true; data: ValidatedSession }
-  | { ok: false; response: Response };
-
 /** Validate listing is eligible for post-payment registration */
 export type ListingValidation =
   | { ok: true; listing: ListingWithCount }

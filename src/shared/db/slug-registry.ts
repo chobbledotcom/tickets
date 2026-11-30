@@ -10,34 +10,20 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import {
-  queryBatch,
-  resultRows,
-  rowExists,
-  type TxScope,
-  useTransaction,
-} from "#db/client.ts";
-
-import {
-  existsOn,
-  type NewRecord,
-  type RecordChanges,
-  recordsOf,
-} from "#db/record-table.ts";
-import { equal, named, wholeCondition } from "#db/select/expression.ts";
+  type IndexedWrites,
+  indexedWrites,
+  type UnclaimedIndex,
+  unclaimedIndexCondition,
+} from "#db/blind-index-writes.ts";
+import { queryBatch, resultRows, rowExists } from "#db/client.ts";
+import { type RecordChanges, recordsOf } from "#db/record-table.ts";
+import { equal, named } from "#db/select/expression.ts";
 import type { DecodedRowOf, TableHandle } from "#db/select/tables.ts";
 import {
   contentValues,
   type SluggedContentInput,
 } from "#db/slugged-content-input.ts";
-import {
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  sqlJoin,
-  sqlList,
-  sqlName,
-} from "#db/sql.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import type { SitePageItemType } from "#types";
 
 /** The slug-owning tables (plural form, one per {@link SitePageItemType}). */
@@ -55,50 +41,22 @@ const SLUG_TABLE_BY_TYPE: Record<SitePageItemType, SlugTable> = {
 
 const SLUG_TABLES: readonly SlugTable[] = Object.values(SLUG_TABLE_BY_TYPE);
 
-type SlugOwnerTable = SlugTable | "news_posts";
-
 /** The one row that keeps its own slug: the entity being edited. */
 type SlugExclusion = { table: SlugTable; id: number };
-type SlugOwner = { table: SlugOwnerTable; excludeId?: number };
-
-/** SQL condition that is true only while no listed row owns `slugIndex`.
- * Callers put it directly in an INSERT/UPDATE statement, so the check and write
- * are one atomic database operation rather than a race-prone preflight. */
-export const unclaimedSlugCondition = (
-  slugIndex: string,
-  owners: readonly SlugOwner[],
-): SqlStatement =>
-  sqlJoin(
-    owners.map(
-      (owner) =>
-        sql`NOT EXISTS (SELECT 1 FROM ${sqlName(owner.table)} WHERE slug_index = ${slugIndex}${
-          owner.excludeId === undefined
-            ? sql``
-            : sql` AND id != ${owner.excludeId}`
-        })`,
-    ),
-    sql` AND `,
-  );
 
 /** Atomic availability condition for the shared listing/group/page namespace. */
 export const unclaimedSiteSlugCondition = (
-  slugIndex: string,
+  slugIndex: BlindIndex,
   exclude?: SlugExclusion,
 ): SqlStatement =>
-  unclaimedSlugCondition(
+  unclaimedIndexCondition(
+    "slug_index",
     slugIndex,
     SLUG_TABLES.map((table) => ({
       ...(exclude?.table === table ? { excludeId: exclude.id } : {}),
       table,
     })),
   );
-
-/** The condition builder every slugged write takes: the fresh blind index
- * and the row being written, if any. */
-export type UnclaimedSlugCondition = (
-  slugIndex: BlindIndex,
-  id: number | undefined,
-) => SqlStatement;
 
 /** The content tables whose rows own a slug and its blind index. */
 export type SluggedTable = "news_posts" | "site_pages";
@@ -112,107 +70,31 @@ export const rowBySlugIndex =
       equal(named<string>(`${table.singular}.slug_index`), slugIndex),
     );
 
-/** The values of a slugged write: never the blind index, which the write
- *  computes from the slug. */
-type WithoutIndex<Values> = Omit<Values, "slugIndex">;
-
-/** The write surface {@link freshSlugIndexWrites} hands back for one table.
- * The blind index is always computed inside, never passed in, so `slug` and
- * `slug_index` move together. */
-type SluggedContentWrites<
-  Name extends SluggedTable,
-  Input extends Required<SluggedContentInput>,
-> = {
-  create: (
-    input: Input,
-    writtenColumns: (tx: TxScope) => Promise<WithoutIndex<RecordChanges<Name>>>,
-    transaction?: TxScope,
-  ) => Promise<Result<DecodedRowOf<Name>, "slugTaken">>;
-  update: (
-    id: number,
-    input: Input,
-    transaction?: TxScope,
-  ) => Promise<Result<DecodedRowOf<Name>, "notFound" | "slugTaken">>;
-};
-
-/** Conditional writes for a slugged content table. The blind index is always
- * computed here from the slug (never caller-supplied), so `slug` and
- * `slug_index` move together, and every write carries the unclaimed-slug
- * condition, so a create or a rename stays unique in the namespace that
- * condition checks. An update writes the shared content fields of its input,
- * and the columns of the table's own fields that `ownColumns` gives. A create
- * also writes the columns that `writtenColumns` gives inside its transaction. */
+/** Conditional writes for a slugged content table. The blind index is the
+ * hash of the slug, and a held slug answers `slugTaken`. An update writes the
+ * shared content fields of its input, and the columns of the table's own
+ * fields that `ownColumns` gives. */
 export const freshSlugIndexWrites = <
   Name extends SluggedTable,
   Input extends Required<SluggedContentInput>,
 >(
   table: TableHandle<Name>,
-  unclaimed: UnclaimedSlugCondition,
-  ownColumns: (input: Input) => WithoutIndex<RecordChanges<Name>>,
-): SluggedContentWrites<Name, Input> => {
-  /** Run one write of `input` with its fresh blind index, and answer from the
-   *  row that the write gives back, if any. */
-  const slugWrite = <Answer>(
-    input: Input,
-    transaction: TxScope | undefined,
-    write: (
-      tx: TxScope,
-      values: WithoutIndex<RecordChanges<Name>>,
-      slugIndex: BlindIndex,
-    ) => Promise<RowsStatement<DecodedRowOf<Name>>>,
-    answer: (
-      row: DecodedRowOf<Name> | undefined,
-      tx: TxScope,
-    ) => Promise<Answer> | Answer,
-  ): Promise<Answer> =>
-    useTransaction(transaction, async (tx) => {
-      const slugIndex = await hmacHash(input.slug);
-      const values = { ...contentValues(input), ...ownColumns(input) };
-      const [row] = resultRows(
-        await tx.execute(await write(tx, values, slugIndex)),
-      );
-      return answer(row, tx);
-    });
-  return {
-    create: (input, writtenColumns, transaction) =>
-      slugWrite(
-        input,
-        transaction,
-        async (tx, values, slugIndex) =>
-          recordsOf(table).insertStatement(
-            // The values name every column but the index, which is added here.
-            {
-              ...values,
-              ...(await writtenColumns(tx)),
-              slugIndex,
-            } as NewRecord<Name>,
-            { when: wholeCondition(unclaimed(slugIndex, undefined)) },
-          ),
-        (row) => (row === undefined ? errorResult("slugTaken") : okResult(row)),
-      ),
-    update: (id, input, transaction) =>
-      slugWrite(
-        input,
-        transaction,
-        (_tx, values, slugIndex) =>
-          recordsOf(table).updateStatement(
-            id,
-            { ...values, slugIndex } as RecordChanges<Name>,
-            () => wholeCondition(unclaimed(slugIndex, id)),
-          ),
-        // The failed update cannot tell a missing row from a slug conflict,
-        // so only this rejection path reads the row.
-        async (row, tx) =>
-          row
-            ? okResult(row)
-            : errorResult(
-                (await existsOn(tx, recordsOf(table).byId(id)))
-                  ? "slugTaken"
-                  : "notFound",
-              ),
-      ),
-  };
-};
+  unclaimed: UnclaimedIndex,
+  ownColumns: (input: Input) => RecordChanges<Name>,
+): IndexedWrites<Name, Input, "slugTaken"> =>
+  indexedWrites({
+    columns: (input: Input) => ({
+      ...contentValues(input),
+      ...ownColumns(input),
+    }),
+    index: {
+      field: "slugIndex",
+      of: (input: Input) => hmacHash(input.slug),
+      taken: "slugTaken",
+      unclaimed,
+    },
+    table,
+  });
 
 /**
  * Is `slug` already used by any listing, group, or page? `exclude` skips one row

@@ -60,9 +60,21 @@ const blankReference = (): SessionRejection => ({
   sessionId: "cs_blank",
 });
 
+/** The answer a callback gives once the rejected charge was chased for its
+ *  money. */
+const answerFor = async (
+  rejection: SessionRejection,
+  request?: Request,
+): Promise<Response> =>
+  answerRejectedSession(
+    { receipt: await settleRejectedCharge(rejection), rejection },
+    () => {},
+    request,
+  );
+
 describeWithEnv("the rejected-checkout answer", { db: true }, () => {
   it("tells the buyer the session could not be found", async () => {
-    const response = await answerRejectedSession(blankReference(), () => {});
+    const response = await answerFor(blankReference());
 
     expect(response.status).toBe(400);
     const page = await response.text();
@@ -72,9 +84,8 @@ describeWithEnv("the rejected-checkout answer", { db: true }, () => {
 
   it("hands an owner the diagnostics beside the refusal", async () => {
     const response = await withRequestContext(async () =>
-      answerRejectedSession(
+      answerFor(
         blankReference(),
-        () => {},
         await requestAsSession("/payment/success", await getTestSession()),
       ),
     );
@@ -85,7 +96,7 @@ describeWithEnv("the rejected-checkout answer", { db: true }, () => {
 
   it("tells the buyer the money went back when the refund succeeded", async () => {
     const { result: response } = await withSucceedingRefundFor(750)(() =>
-      answerRejectedSession(ourRejection("pi_answer_refunded"), () => {}),
+      answerFor(ourRejection("pi_answer_refunded")),
     );
 
     expect(response.status).toBe(400);
@@ -104,9 +115,7 @@ describeWithEnv("the rejected-checkout answer", { db: true }, () => {
         request.charge.captured.amount,
       ),
       kind: "accepted" as const,
-    }))(() =>
-      answerRejectedSession(ourRejection("pi_answer_pending"), () => {}),
-    );
+    }))(() => answerFor(ourRejection("pi_answer_pending")));
 
     expect(response.status).toBe(503);
     const page = await response.text();

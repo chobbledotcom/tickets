@@ -1,20 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
-import {
-  applyChildSelectionsToForm,
-  parseApiChildSelections,
-} from "#routes/api/folded-booking.ts";
-import {
-  type ApiChildSelection,
-  PackageChildrenSchema,
-} from "#routes/api/request-schemas.ts";
+import { applyChildSelectionsToForm } from "#routes/api/folded-booking.ts";
+import type { ApiChildSelection } from "#routes/api/request-schemas.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { resolved } from "#test-utils/booking-model-fixtures.ts";
 
 /** Direct, pure tests of the folded-booking API's child-selection layer —
- * `parseApiChildSelections` (parse the `children` body) and
  * `applyChildSelectionsToForm` (translate resolved selections onto the fold's
  * `childQty*` / `childPrice*` form fields, rejecting stranger slugs and
  * conflicting per-child prices). These reach the functions directly with a
@@ -64,53 +57,6 @@ const applySelections = (
   );
   return { form, result };
 };
-
-describe("parseApiChildSelections", () => {
-  test("returns the parsed children for a valid body", () => {
-    const selections = parseApiChildSelections({
-      children: [{ quantity: 2, slug: "gig" }],
-    });
-    expect(selections).toEqual([{ quantity: 2, slug: "gig" }]);
-  });
-
-  test("round-trips a customPrice and an optional parent", () => {
-    const selections = parseApiChildSelections({
-      children: [{ customPrice: 12.5, parent: "pkg", quantity: 1, slug: "g" }],
-    });
-    expect(selections).toEqual([
-      { customPrice: 12.5, parent: "pkg", quantity: 1, slug: "g" },
-    ]);
-  });
-
-  test("defaults an absent children field to an empty array", () => {
-    expect(parseApiChildSelections({})).toEqual([]);
-    expect(parseApiChildSelections({ children: undefined })).toEqual([]);
-    expect(parseApiChildSelections({ children: null })).toEqual([]);
-  });
-
-  test("returns null when children is malformed", () => {
-    expect(parseApiChildSelections({ children: "nope" })).toBe(null);
-    expect(
-      parseApiChildSelections({ children: [{ quantity: 0, slug: "g" }] }),
-    ).toBe(null);
-    expect(parseApiChildSelections({ children: [{ quantity: 1 }] })).toBe(null);
-  });
-
-  test("validates against the package schema, which requires a parent on each entry", () => {
-    expect(
-      parseApiChildSelections(
-        { children: [{ parent: "pkg", quantity: 1, slug: "g" }] },
-        PackageChildrenSchema,
-      ),
-    ).toEqual([{ parent: "pkg", quantity: 1, slug: "g" }]);
-    expect(
-      parseApiChildSelections(
-        { children: [{ quantity: 1, slug: "g" }] },
-        PackageChildrenSchema,
-      ),
-    ).toBe(null);
-  });
-});
 
 describe("applyChildSelectionsToForm", () => {
   test("writes a per-child quantity field and returns null", () => {

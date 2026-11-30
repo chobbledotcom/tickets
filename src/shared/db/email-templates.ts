@@ -1,38 +1,25 @@
 /**
- * Raw storage for email templates.
+ * The subject reads of the email templates.
  *
- * Subject and body are stored as owner-keypair-encrypted blobs — the same
- * approach used for bulk_email_draft in settings. Encryption and decryption
- * are handled at the route layer. This module only reads and writes the
- * sealed values as-is.
+ * The codec seals the subject and body under the owner key, the same key that
+ * seals bulk_email_draft in settings. A read opens only the columns that it
+ * picks, so a subject read never opens a body.
  */
 
-import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import { readOneRow, readRows } from "#db/read.ts";
+import { desc, named } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 
-import { allRowsNewestFirst, records } from "#db/record-table.ts";
-import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+/** Every template subject, newest first (the compose page list). */
+export const getTemplateSubjects = () =>
+  readRows(
+    from(tables.email_templates)
+      .orderBy(() => [desc(named<number>("emailTemplate.id"))])
+      .pick("id", "subject"),
+  );
 
-export type RawEmailTemplate = DecodedRowOf<"email_templates">;
-
-/** Every template, newest first (the admin templates list). */
-export const getAllRawEmailTemplates = allRowsNewestFirst(
-  tables.email_templates,
-);
-
-export const getRawEmailTemplate = (
-  id: number,
-): Promise<RawEmailTemplate | null> => records.email_templates.find(id);
-
-export const insertEmailTemplate = async (
-  subject: OwnerKeyEncrypted,
-  body: OwnerKeyEncrypted,
-): Promise<number> =>
-  (await records.email_templates.insert({ body, subject })).id;
-
-export const updateEmailTemplate = async (
-  id: number,
-  subject: OwnerKeyEncrypted,
-  body: OwnerKeyEncrypted,
-): Promise<void> => {
-  await records.email_templates.update(id, { body, subject });
-};
+/** The subject of one template, or null when it is gone. A delete of a
+ *  template that another admin deleted first finds none. */
+export const getTemplateSubjectOrNull = (id: number) =>
+  readOneRow(from(tables.email_templates).where({ id }).pick("id", "subject"));

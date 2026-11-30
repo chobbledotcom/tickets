@@ -231,8 +231,6 @@ src/features/public/ticket-submit.ts::parseQuantityPrefill.qty~15gaxm3  ?? → |
 src/features/public/ticket-submit.ts::parseQuantityPrefill.qty~15gaxm3   → "mutated" audited:1ntpyzf # an absent quantity uses the fallback, and both fallback strings fail the positive-integer parser
 src/features/public/ticket-submit.ts::renderTicketFlow.prefill~160lbzo  ?? → || audited:1ntpyzf # a supplied prefill is an object, so every present value is truthy
 src/features/admin/api-external-sources.ts::linkConfirmText~0fh86v2 ??→||  audited:0y04i0d   # externalId is null or non-empty: parseLinkWrite reads a supplied id through requireEntityField with no stored value, and requireStrings refuses a blank one, so "" never reaches a stored link
-src/features/admin/api-questions.ts::createQuestionInput.assignAll~1g4dg5p  ?? → || audited:1gxyldu # the flag is a boolean or undefined, and the only falsy boolean is the false fallback itself
-src/features/admin/api-questions.ts::updateQuestionInput.displayType~0gcwri5 ??→||  audited:1hclmb5   # the schema's display_type picklist holds only non-empty type names, so a present value is never falsy
 src/features/admin/api-site-pages.ts::toRow.parent~1gj7tiu  ?? → || audited:1whf57q # pageParents maps a child page id to its parent's page id, a positive row id, so a present value is never falsy
 src/features/admin/api-images.ts::hydrateImages~1spe1vb  ?? → || audited:1ascacv # the uses map holds an array or nothing for an id, and an array is always truthy
 src/features/admin/api-images.ts::toCreateInput.metadata~01ftj84  ?? → || audited:1ascacv # the alt text is a string or undefined, and the only falsy string is the "" fallback itself
@@ -275,14 +273,14 @@ src/features/api/payment-processing/rejected-target.ts::resumeRejectedTarget~18f
 # already-processed replay splits that same single-token form. A multi-token
 # URL is only ever built by the buyer from the ?tokens= parameter, which the
 # redirect paths never produce.
-src/features/api/payment-success.ts::processSessionAndRedirect~1llgzg4@1  + → "" audited:1pu8a2r # ["tok"].join("+") === ["tok"].join(""): the array holds at most one token (proof above), so the separator never renders
-src/features/api/payment-success.ts::processSessionAndRedirect~1llgzg4@2  + → "" audited:1pu8a2r # same single-token producer for the redirect URL's encoded token list
+src/features/api/payment-success.ts::bookedResponse~1llgzg4@1  + → "" audited:1h5c2af # ["tok"].join("+") === ["tok"].join(""): the array holds at most one token (proof above), so the separator never renders
+src/features/api/payment-success.ts::bookedResponse~1llgzg4@2  + → "" audited:1h5c2af # same single-token producer for the redirect URL's encoded token list
 
 src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  ?? → || audited:03s00pn # checkUnlessBlank answers null for a blank price, or the non-empty price error string; the empty string never reaches this operand
 src/features/api/payment-processing/cancel.ts::retryHrefFor.disclosureGroupIds~1sr8ybw  ?? → || audited:1hjmd1r # intent.allocations is an array or undefined, and every array is truthy
 src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFacts.hasOwnUnits~1sr8ybw  ?? → || audited:1cn80jx # intent.allocations is an array or undefined, and every array is truthy
 src/features/api/payment-processing/package-pricing.ts::hasStaleStandaloneChildFromFacts.allocations~1sr8ybw  ?? → || audited:1cn80jx # allocationsByParent.get answers an array or undefined, and every array is truthy
-src/features/api/payment-success.ts::processSessionAndRedirect.bookingGroupIds~1sr8ybw  ?? → || audited:1pu8a2r # intent.allocations is an array or undefined, and every array is truthy
+src/features/api/payment-success.ts::bookedResponse.bookingGroupIds~1sr8ybw  ?? → || audited:1h5c2af # intent.allocations is an array or undefined, and every array is truthy
 src/features/public/ticket-submit/prepare.ts::prepareOrder.selectedStandIns~0ikwcj1  ?? → || audited:0hs8c8i # intent.allocations is an array or undefined, and every array is truthy
 src/features/public/ticket-submit/prepare.ts::singleListingThankYouUrl~0eqzp6w  ?? → || audited:0hs8c8i # packageGroupId is a group id (an integer at least 1) or absent, and the absent case takes the same fallback under both operators
 src/features/api/payment-processing/items.ts::buyerLineName.allocations~1sr8ybw  ?? → || audited:0enexhe # intent.allocations is an array or undefined, and every array is truthy

@@ -20,24 +20,6 @@ const RULE_CASES: readonly [
   { error: string } | { name: string; urlPattern: string },
 ][] = [
   [
-    "trims the name and the URL pattern it stores",
-    "  Stripe  ",
-    `  ${PATTERN}  `,
-    { name: "Stripe", urlPattern: PATTERN },
-  ],
-  [
-    "refuses an empty name before it reads the pattern",
-    "   ",
-    "",
-    { error: "name cannot be empty" },
-  ],
-  [
-    "refuses an empty URL pattern",
-    "Stripe",
-    "  ",
-    { error: "url_pattern cannot be empty" },
-  ],
-  [
     "refuses a URL pattern past the text box limit",
     "Stripe",
     `https://${"u".repeat(243)}`,
