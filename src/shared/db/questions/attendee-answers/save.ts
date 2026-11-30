@@ -7,8 +7,8 @@
  */
 
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-import { executeBatch, type TxScope, withTransaction } from "#db/client.ts";
-import type { TextAnswer, TextAnswerId } from "#db/question-types.ts";
+import { executeBatch, type TxScope } from "#db/client.ts";
+import type { TextAnswer } from "#db/question-types.ts";
 import {
   internWriteStatements,
   type PreparedStringRow,
@@ -21,7 +21,6 @@ import { requiredMapValue } from "#fp";
 
 export type AttendeeAnswerSet = {
   answerIds: number[];
-  textAnswerIds?: TextAnswerId[];
   textAnswers?: TextAnswer[];
 };
 
@@ -46,7 +45,6 @@ const dedupeByQuestion = <T extends { questionId: number }>(
 };
 
 type NormalizedAnswerSet = AttendeeAnswerSet & {
-  textAnswerIds: TextAnswerId[];
   textAnswers: TextAnswer[];
 };
 
@@ -125,6 +123,14 @@ const pushAnswerRows = <Row extends { attendeeId: number }>(
   );
 };
 
+const attendeeRows = <Row extends object>(
+  normalized: Map<number, NormalizedAnswerSet>,
+  rowsOf: (set: NormalizedAnswerSet) => Row[],
+) =>
+  [...normalized].flatMap(([attendeeId, set]) =>
+    rowsOf(set).map((row) => ({ attendeeId, ...row })),
+  );
+
 /** The whole save as plain statements: delete the attendees' previous answers,
  * intern the prepared free-text strings, then re-insert the surviving choices
  * and texts. Deleted answers and questions drop out through the SQL joins, so
@@ -145,12 +151,8 @@ const answerSaveStatements = (
   if (preparedStringRows.length > 0) {
     statements.push(...internWriteStatements(preparedStringRows));
   }
-  const choiceRows = [...normalized].flatMap(([attendeeId, set]) =>
-    set.answerIds.map((answerId, position) => ({
-      answerId,
-      attendeeId,
-      position,
-    })),
+  const choiceRows = attendeeRows(normalized, (set) =>
+    set.answerIds.map((answerId, position) => ({ answerId, position })),
   );
   pushAnswerRows(statements, ref, {
     // Last answer per question wins: the row numbers rank each question's
@@ -175,27 +177,11 @@ const answerSaveStatements = (
   const textIndexByText = new Map(
     preparedStringRows.map((row) => [row.text, row.textIndex]),
   );
-  // One text row per question, the last answer winning: a stored string id
-  // binds directly, a prepared answer binds its blind index and resolves the
-  // id inside the insert.
-  type TextRow = { questionId: number; value: number | string };
-  const textRowsByQuestion = (set: NormalizedAnswerSet): TextRow[] => {
-    const valueByQuestion = new Map<number, number | string>(
-      set.textAnswerIds.map((answer) => [answer.questionId, answer.stringId]),
-    );
-    for (const answer of set.textAnswers) {
-      valueByQuestion.set(
-        answer.questionId,
-        requiredMapValue(textIndexByText, answer.text),
-      );
-    }
-    return [...valueByQuestion].map(([questionId, value]) => ({
+  const textRows = attendeeRows(normalized, (set) =>
+    set.textAnswers.map(({ questionId, text }) => ({
       questionId,
-      value,
-    }));
-  };
-  const textRows = [...normalized].flatMap(([attendeeId, set]) =>
-    textRowsByQuestion(set).map((row) => ({ attendeeId, ...row })),
+      textIndex: requiredMapValue(textIndexByText, text),
+    })),
   );
   pushAnswerRows(statements, ref, {
     // The questions join drops a question deleted between checkout and
@@ -208,9 +194,7 @@ const answerSaveStatements = (
     rows: textRows,
     rowValues: (row) => [
       row.questionId,
-      typeof row.value === "string"
-        ? sql`(SELECT id FROM strings WHERE text_index = ${row.value})`
-        : row.value,
+      sql`(SELECT id FROM strings WHERE text_index = ${row.textIndex})`,
     ],
   });
   return [...statements, ...alongside];
@@ -233,9 +217,6 @@ export const prepareAttendeeAnswerSave = async (
         id,
         {
           ...answerSet,
-          textAnswerIds: dedupeByQuestion(
-            arrayOrEmpty(answerSet.textAnswerIds),
-          ),
           textAnswers: dedupeByQuestion(arrayOrEmpty(answerSet.textAnswers)),
         },
       ];
@@ -275,22 +256,15 @@ export const saveAttendeeAnswersTx = async (
   await tx.batch(answerSaveStatements(prepared, idsRef, alongside));
 };
 
-/**
- * Save each attendee's answers in one atomic write. With no free text the save
- * is pure statements and runs as one batch; free text wraps the same
- * statements in one transaction.
- */
+/** Save each attendee's answers in one atomic batch. */
 export const saveAttendeeAnswers = async (
   answersByAttendee: Map<number, number[] | AttendeeAnswerSet>,
   alongside: SqlStatement[] = [],
 ): Promise<void> => {
   const prepared = await prepareAttendeeAnswerSave(answersByAttendee);
   if (prepared.normalized.size === 0 && alongside.length === 0) return;
-  if (prepared.preparedStringRows.length === 0) {
-    await executeBatch(answerSaveStatements(prepared, idsRef, alongside));
-    return;
-  }
-  await withTransaction((tx) => saveAttendeeAnswersTx(tx, prepared, alongside));
+  const statements = answerSaveStatements(prepared, idsRef, alongside);
+  await executeBatch(statements);
 };
 
 /** The save's statements for a reservation boundary: the one attendee is
@@ -315,29 +289,20 @@ export type AttendeeListingEntry = {
  * listing's answers; listings with no answers contribute nothing. Repeated
  * text answers for one question keep the last value, matching the
  * single-answer-per-question invariant. `listingTextAnswers` is optional
- * because a choice-only save legitimately has no text answers.
- * `listingTextRefs` carries the same answers the other way round, as the
- * string ids a checkout's intent stores; both merge into the same set. Feeds
- * the map straight into `saveAttendeeAnswers`.
+ * because a choice-only save legitimately has no text answers. Feeds the
+ * map straight into `saveAttendeeAnswers`.
  */
 export const groupListingAnswerSets = (
   entries: AttendeeListingEntry[],
   listingAnswerIds: Record<string, number[]>,
   listingTextAnswers: Record<string, TextAnswer[]> = {},
-  listingTextRefs: Record<string, TextAnswerId[]> = {},
 ): Map<number, AttendeeAnswerSet> => {
   const answersByAttendee = new Map<number, AttendeeAnswerSet>();
   for (const { attendee, listing } of entries) {
     const key = String(listing.id);
     const answerIds = arrayOrEmpty(listingAnswerIds[key]);
     const textAnswers = arrayOrEmpty(listingTextAnswers[key]);
-    const textRefs = arrayOrEmpty(listingTextRefs[key]);
-    if (
-      answerIds.length === 0 &&
-      textAnswers.length === 0 &&
-      textRefs.length === 0
-    )
-      continue;
+    if (answerIds.length === 0 && textAnswers.length === 0) continue;
     const saved = answersByAttendee.get(attendee.id);
     const existing = saved === undefined ? { answerIds: [] } : saved;
     existing.answerIds.push(...answerIds);
@@ -345,12 +310,6 @@ export const groupListingAnswerSets = (
       existing.textAnswers = dedupeByQuestion([
         ...arrayOrEmpty(existing.textAnswers),
         ...textAnswers,
-      ]);
-    }
-    if (textRefs.length > 0) {
-      existing.textAnswerIds = dedupeByQuestion([
-        ...arrayOrEmpty(existing.textAnswerIds),
-        ...textRefs,
       ]);
     }
     answersByAttendee.set(attendee.id, existing);

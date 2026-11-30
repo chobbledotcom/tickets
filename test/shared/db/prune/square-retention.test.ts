@@ -7,10 +7,6 @@ import {
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
-import {
-  readCheckoutAnswers,
-  stageCheckoutAnswers,
-} from "#db/checkout-pending-answers.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
@@ -20,6 +16,7 @@ import {
 } from "#shared/limits.ts";
 import { DAY_MS, nowMs } from "#shared/now.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { runWrite } from "#test-utils/raw-db.ts";
 
@@ -33,22 +30,16 @@ const boundaries = [
   ["after", 1, false],
 ] as const;
 
-const answers = { "7": "Keep my answers" };
-const expectedAnswers = (kept: boolean): Map<number, string> =>
-  kept ? new Map([[7, answers["7"]]]) : new Map();
-
-const order = { name: "Keep my order" };
+const order = {
+  checkout_text_answers: JSON.stringify({
+    booking: [{ questionId: 7, text: "Keep my answers" }],
+  }),
+};
 
 const states = ["pending", "ending", "gone"] as const;
 
-const setCreatedAt = async (session: string, createdAt: string) => {
-  await runWrite(
-    sql`UPDATE checkout_pending_answers SET created_at = ${createdAt} WHERE session_index = ${await hmacHash(session)}`,
-  );
-};
-
 /** Seal an order for a Square checkout as old as `createdAt`. A state other
- * than `gone` also stages its answers and its handle row at that age. */
+ * than `gone` also stages its handle row at that age. */
 const stageAtAge = async (
   session: string,
   state: (typeof states)[number],
@@ -62,8 +53,6 @@ const stageAtAge = async (
     sql`UPDATE checkout_bundles SET created_at = ${createdAt} WHERE session_index = ${index}`,
   );
   if (state === "gone") return token;
-  await stageCheckoutAnswers(session, answers, linkEndsAt);
-  await setCreatedAt(session, createdAt);
   await stageSquareLinkEnd(session, `link_${session}`, linkEndsAt);
   await runWrite(
     sql`UPDATE square_link_ends SET created_at = ${createdAt}, state = ${state} WHERE session_index = ${index}`,
@@ -71,8 +60,8 @@ const stageAtAge = async (
   return token;
 };
 
-/** What the prune kept of one staged checkout: its handle row, its sealed
- * order and, while the handle stays, its answers. */
+/** What the prune kept of one staged checkout: its handle row and its sealed
+ * order. */
 const expectRetained = async (
   session: string,
   state: (typeof states)[number],
@@ -86,8 +75,6 @@ const expectRetained = async (
   expect(await openCheckoutBundle(token)).toEqual(
     kept ? { record: order, status: "opened" } : { status: "missing" },
   );
-  if (state === "gone") return;
-  expect(await readCheckoutAnswers(session)).toEqual(expectedAnswers(kept));
 };
 
 describeWithEnv(
@@ -95,7 +82,7 @@ describeWithEnv(
   { db: true },
   () => {
     for (const [position, ageOffset, kept] of boundaries) {
-      test(`handles, answers and sealed orders respect the Square retention cutoff ${position} its boundary, and a sealed order does so even after the handle is gone`, async () => {
+      test(`handles and sealed orders respect the Square retention cutoff ${position} its boundary, even after the handle is gone`, async () => {
         const clock = nowMs();
         using _clock = stub(Date, "now", () => clock);
         const createdAt = new Date(
@@ -123,26 +110,34 @@ describeWithEnv(
           await expectRetained(session, state, token, kept);
         }
       });
-
-      test(`answers survive Square webhook retries ${position} their strict cutoff after the handle is gone`, async () => {
-        const clock = nowMs();
-        using _clock = stub(Date, "now", () => clock);
-        const session = `sq_webhook_${position}`;
-        const linkEndsAt = new Date(
-          clock - WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS - ageOffset,
-        ).toISOString();
-        await stageCheckoutAnswers(session, answers, linkEndsAt);
-        await setCreatedAt(
-          session,
-          new Date(clock - PRUNE_PAYMENTS_RETENTION_MS - 1).toISOString(),
-        );
-
-        await runDatabasePruning();
-
-        expect(await readCheckoutAnswers(session)).toEqual(
-          expectedAnswers(kept),
-        );
-      });
     }
+
+    test("text that a checkout from the released build staged stays for the Square link's whole lifetime, even after its handle is gone", async () => {
+      const clock = nowMs();
+      using _clock = stub(Date, "now", () => clock);
+      const at = (ageMs: number): string =>
+        new Date(clock - ageMs).toISOString();
+      const old = at(PRUNE_PAYMENTS_RETENTION_MS + 1);
+      const ended = at(WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS + 1);
+      await seedReleasedCheckoutText("sq_held", { "7": "Held" }, old, ended);
+      await stageSquareLinkEnd("sq_held", "link_sq_held", ended);
+      await seedReleasedCheckoutText("sq_gone", { "7": "Gone" }, old, ended);
+      const square = at(requiredSquareRetentionMs);
+      await seedReleasedCheckoutText("sq_last", { "7": "Last" }, square, ended);
+      const past = at(requiredSquareRetentionMs + 1);
+      await seedReleasedCheckoutText("sq_past", { "7": "Past" }, past, ended);
+      await seedReleasedCheckoutText("cs_old", { "7": "Old" }, old);
+      await seedReleasedCheckoutText("cs_new", { "7": "New" }, at(0));
+
+      await runDatabasePruning();
+
+      const kept = await Promise.all(
+        ["sq_held", "sq_gone", "sq_last", "cs_new"].map(hmacHash),
+      );
+      await expectQueryRows(
+        sql`SELECT session_index FROM checkout_pending_answers ORDER BY session_index`,
+        kept.toSorted().map((index) => ({ session_index: index })),
+      );
+    });
   },
 );

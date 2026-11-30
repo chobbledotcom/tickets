@@ -14,13 +14,14 @@ import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
-import { sealUnderToken, type TokenSealWrite } from "#crypto/token-seal.ts";
+import { sealUnderToken } from "#crypto/token-seal.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
+import { withoutCheckoutText } from "#shared/session-metadata.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
 
 /** What opening a token found. A row that is gone and a row that will not open
@@ -58,9 +59,20 @@ export const sealCheckoutBundle = async (
 
 /** Seal a new record under a token that already names a row: the record that
  * a settled session keeps in place of its order. */
-export const rewriteCheckoutBundle: TokenSealWrite = async (token, record) => {
+export const rewriteCheckoutBundle = async (
+  token: string,
+  record: Record<string, string>,
+  previousCiphertext?: KeyEncrypted,
+): Promise<void> => {
   const { tokenIndex, ...changes } = await sealUnder(token, record);
-  await execute(update(tables.checkout_bundles, changes).where({ tokenIndex }));
+  await execute(
+    update(tables.checkout_bundles, changes).where({
+      tokenIndex,
+      ...(previousCiphertext === undefined
+        ? {}
+        : { sealed: previousCiphertext }),
+    }),
+  );
 };
 
 /** After Square creates the link, start its retention clock. The seal
@@ -77,20 +89,19 @@ export const linkCheckoutBundleToSession = async (
   );
 };
 
-/** Open the order that a token seals. A row that fails to unwrap, decrypt or
- * parse is damaged or was never ours. It reads as `unreadable`, and the caller
- * raises it. The read uses the primary, because a lagging replica can miss a
- * row that was just written. */
-export const openCheckoutBundle = async (
-  token: string,
-): Promise<BundleRead> => {
-  const row = await queryOnePrimary<{
-    sealed: KeyEncrypted;
-    wrapped_key: WrappedKey;
-  }>(
+type SealedBundle = { sealed: KeyEncrypted; wrapped_key: WrappedKey };
+
+/** The read uses the primary, because a lagging replica can miss a row that
+ * was just written. */
+const loadBundle = async (token: string): Promise<SealedBundle | null> =>
+  queryOnePrimary<SealedBundle>(
     sql`SELECT sealed, wrapped_key FROM checkout_bundles WHERE token_index = ${await hmacHash(token)}`,
   );
-  if (row === null) return { status: "missing" };
+
+const openBundle = async (
+  row: SealedBundle,
+  token: string,
+): Promise<BundleRead> => {
   try {
     const dataKey = await unwrapKeyWithToken(row.wrapped_key, token);
     const json = await decryptWithKey(row.sealed, dataKey);
@@ -99,8 +110,29 @@ export const openCheckoutBundle = async (
       status: "opened",
     };
   } catch {
-    // A row that will not open is the documented `unreadable` answer: the
-    // caller reports it and refuses the callback so the provider retries.
+    // A row that will not open has no text we can use.
     return { status: "unreadable" };
   }
+};
+
+/** A rejected charge needs its other order facts for refund replay. */
+export const redactBundleAnswers = async (token: string): Promise<void> => {
+  const row = await loadBundle(token);
+  if (row === null) return;
+  const bundle = await openBundle(row, token);
+  if (bundle.status !== "opened") return;
+  const record = withoutCheckoutText(bundle.record);
+  if (record === null) return;
+  // This write must not replace a receipt another callback stored.
+  await rewriteCheckoutBundle(token, record, row.sealed);
+};
+
+/** Open the order that a token seals. A row that fails to unwrap, decrypt or
+ * parse is damaged or was never ours. It reads as `unreadable`, and the caller
+ * raises it. */
+export const openCheckoutBundle = async (
+  token: string,
+): Promise<BundleRead> => {
+  const row = await loadBundle(token);
+  return row === null ? { status: "missing" } : openBundle(row, token);
 };

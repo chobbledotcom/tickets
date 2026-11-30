@@ -10,9 +10,11 @@
 
 import * as v from "valibot";
 import { openCheckoutBundle } from "#db/checkout-bundles.ts";
+import { readStagedCheckoutAnswersOrNull } from "#db/checkout-pending-answers.ts";
 import {
   type BookingIntent,
   BookingIntentSchema,
+  type CheckoutTextAnswers,
 } from "#shared/booking-intent.ts";
 import { nowIso } from "#shared/now.ts";
 import type {
@@ -52,7 +54,7 @@ export const businessTime = (session: ValidatedPaymentSession): string =>
  * field going quietly missing. */
 const jsonMetaField =
   (fallback: unknown) =>
-  (json: string): unknown => {
+  (json: string | undefined): unknown => {
     if (!json) return fallback;
     try {
       return JSON.parse(json);
@@ -89,10 +91,13 @@ export type SessionOrder =
   | { status: "unreadable" }
   | { status: "order_missing" | "order_unreadable" };
 
-/** The booking that a set of order fields describes, or `unreadable`. */
+/** The booking that a set of order fields describes, or `unreadable`. Text
+ * that a checkout from the earlier release staged takes the place of the
+ * order's own text. */
 const orderFrom = (
   metadata: SessionMetadata,
   receipt: boolean,
+  stagedText: CheckoutTextAnswers | null,
 ): SessionOrder => {
   const result = v.safeParse(BookingIntentSchema, {
     address: metadata.address,
@@ -103,7 +108,6 @@ const orderFrom = (
     email: metadata.email,
     items: parseBookingItems(metadata.items),
     listingAnswerIds: parseAnswerRefs(metadata.answer_ids),
-    listingTextAnswerIds: parseAnswerRefs(metadata.text_answer_ids),
     modifiers: parseModifierRefs(metadata.modifiers),
     name: metadata.name,
     phone: metadata.phone,
@@ -111,6 +115,7 @@ const orderFrom = (
     siteTokenIndex: metadata.site_token_index || undefined,
     special_instructions: metadata.special_instructions,
     taxPolicy: parseTaxPolicy(metadata.tax_policy),
+    textAnswers: stagedText ?? parseAnswerRefs(metadata.checkout_text_answers),
     thankYouUrl: metadata.thank_you_url || undefined,
   });
   return result.success
@@ -118,32 +123,64 @@ const orderFrom = (
     : { status: "unreadable" };
 };
 
+/** The fields of a session's order, or why there are none. */
+type OrderFields =
+  | { status: "fields"; fields: SessionMetadata; receipt: boolean }
+  | { status: "order_missing" | "order_unreadable" };
+
 /**
- * Read a session's booking out of its order. A Stripe or Square checkout names
- * its sealed order by token, and the order is opened from our database. A
- * checkout that carries its order in its own fields (SumUp, or one made before
- * orders were sealed) is read as it stands.
+ * Find a session's order. A Stripe or Square checkout names its sealed order
+ * by token, and the order is opened from our database. A checkout that
+ * carries its order in its own fields (SumUp, or one made before orders were
+ * sealed) is read as it stands.
+ */
+const orderFieldsOf = async (
+  metadata: SessionMetadata,
+): Promise<OrderFields> => {
+  if (metadata.bundle === "") {
+    return {
+      fields: metadata,
+      receipt: isReceiptRecord(metadata),
+      status: "fields",
+    };
+  }
+  const bundle = await openCheckoutBundle(metadata.bundle);
+  if (bundle.status !== "opened") return { status: `order_${bundle.status}` };
+  return {
+    fields: extractSessionMetadata(bundle.record),
+    receipt: isReceiptRecord(bundle.record),
+    status: "fields",
+  };
+};
+
+/**
+ * Read a paid session's booking out of its order. An order from the earlier
+ * release names staged text instead of carrying it, so the staged text is
+ * read beside the order.
  *
  * Everything is parsed against the schema before anyone sees it, so a drifted,
  * tampered, or foreign order fails here rather than after the buyer pays.
  */
-export const readSessionOrder = async ({
-  metadata,
-}: HasMetadata): Promise<SessionOrder> => {
-  if (metadata.bundle === "") return orderFrom(metadata, false);
-  const bundle = await openCheckoutBundle(metadata.bundle);
-  if (bundle.status !== "opened") return { status: `order_${bundle.status}` };
-  return orderFrom(
-    extractSessionMetadata(bundle.record),
-    isReceiptRecord(bundle.record),
-  );
+export const readSessionOrder = async (
+  session: Pick<ValidatedPaymentSession, "id" | "metadata" | "provider">,
+): Promise<SessionOrder> => {
+  const found = await orderFieldsOf(session.metadata);
+  if (found.status !== "fields") return found;
+  const stagedText =
+    found.fields.text_answer_ids === ""
+      ? null
+      : await readStagedCheckoutAnswersOrNull(session);
+  return orderFrom(found.fields, found.receipt, stagedText);
 };
 
 /** Read the booking a session's order describes, or null when it cannot be
- * read as one — a rejected session's order can predate the current shape. */
-export const extractIntent = async (
-  holder: HasMetadata,
-): Promise<BookingIntent | null> => {
-  const order = await readSessionOrder(holder);
+ * read as one — a rejected session's order can predate the current shape.
+ * A rejected session books nobody, so staged text plays no part. */
+export const extractIntent = async ({
+  metadata,
+}: HasMetadata): Promise<BookingIntent | null> => {
+  const found = await orderFieldsOf(metadata);
+  if (found.status !== "fields") return null;
+  const order = orderFrom(found.fields, found.receipt, null);
   return order.status === "read" ? order.intent : null;
 };

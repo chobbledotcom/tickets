@@ -29,7 +29,6 @@ import type {
 } from "#shared/checkout-pricing.ts";
 import type { CheckoutIntent, CheckoutItem } from "#shared/payments.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
-import { computeListingTextAnswerIdMap } from "./parse.ts";
 
 export type PathParams = OrderSpan & {
   ctx: TicketCtx;
@@ -61,17 +60,8 @@ export const handlePaidPath = async (
   if (!available) {
     return ticketFormErrorResponse(ctx)(TICKETS_UNAVAILABLE_MESSAGE);
   }
-  // Create the encrypted free-text strings only once availability is confirmed,
-  // so a rejected over-capacity submission never leaves orphaned plaintext rows.
-  const listingTextAnswerIds = await computeListingTextAnswerIdMap(ctx, info);
-  if (listingTextAnswerIds !== undefined) {
-    intent.listingTextAnswerIds = listingTextAnswerIds;
-    intent.textAnswers = Object.fromEntries(
-      info.textAnswers.map(({ questionId, text }) => [
-        String(questionId),
-        text,
-      ]),
-    );
+  if (info.textAnswers.length > 0) {
+    intent.textAnswers = { booking: info.textAnswers };
   }
   return handlePaymentFlow(request, intent, ctx);
 };

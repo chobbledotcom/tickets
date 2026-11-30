@@ -49,7 +49,9 @@ export const expectOrderMetadata = async (
   expected: ExpectedOrderMetadata,
 ): Promise<void> => {
   const metadata = extractSessionMetadata(wireMetadata(order.metadata));
-  expect(await readSessionOrder({ metadata })).toMatchObject({
+  expect(
+    await readSessionOrder({ id: "sq_order", metadata, provider: "square" }),
+  ).toMatchObject({
     intent: {
       email: expected.email,
       items: expected.items,

@@ -30,9 +30,3 @@ export const sealUnderToken = async (
   ]);
   return { index, sealed, wrappedKey };
 };
-
-/** A write that seals a record under a token and stores it. */
-export type TokenSealWrite = (
-  token: string,
-  record: Record<string, string>,
-) => Promise<void>;

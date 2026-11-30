@@ -110,7 +110,24 @@ export const extractSessionMetadata = (
   for (const key of METADATA_FIELDS) {
     fields[key] = packed[key] || metadata[key] || "";
   }
-  return fields;
+  const receipt = metadata._receipt;
+  const text = metadata.checkout_text_answers;
+  return {
+    ...fields,
+    ...(receipt === undefined ? {} : { _receipt: receipt }),
+    ...(text === undefined ? {} : { checkout_text_answers: text }),
+  };
+};
+
+type CheckoutRecord = Readonly<Record<string, string>>;
+
+/** Keep the order facts but remove the buyer's text answers. */
+export const withoutCheckoutText = (
+  record: CheckoutRecord,
+): Record<string, string> | null => {
+  if (record.checkout_text_answers === undefined) return null;
+  const { checkout_text_answers: _text, ...remaining } = record;
+  return remaining;
 };
 
 /** Whether the receipt of a settled order keeps each order field. It keeps
@@ -119,11 +136,13 @@ export const extractSessionMetadata = (
 /* jscpd:ignore-start -- static data, not code */
 const RECEIPT_KEEPS: Record<keyof SessionMetadata, boolean> = {
   _origin: true,
+  _receipt: false,
   address: false,
   allocations: true,
   answer_ids: false,
   balance_attendee_id: true,
   bundle: false,
+  checkout_text_answers: false,
   date: false,
   day_count: false,
   email: false,
@@ -152,7 +171,7 @@ const RECEIPT_MARK = "_receipt";
 /** The receipt of a settled order. It holds the fields of the order that a
  * receipt keeps, and the mark that tells it from an order. */
 export const receiptRecord = (
-  record: Readonly<Record<string, string>>,
+  record: CheckoutRecord,
 ): Record<string, string> => ({
   ...Object.fromEntries(
     Object.entries(record).filter(([field]) => RECEIPT_FIELDS.includes(field)),
@@ -163,5 +182,5 @@ export const receiptRecord = (
 /** Whether a sealed record is a receipt. A receipt has no buyer in it, so it
  * can serve a replay of a settled session and can never book anyone. */
 export const isReceiptRecord = (
-  record: Readonly<Record<string, string>>,
-): boolean => record[RECEIPT_MARK] === "1";
+  record: Pick<SessionMetadata, "_receipt">,
+): boolean => record._receipt === "1";

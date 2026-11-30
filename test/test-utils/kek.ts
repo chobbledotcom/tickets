@@ -69,3 +69,41 @@ export const sharesOwnerDataKey = async (
   const sealed = await encryptWithKey("shared-secret", await ownerDataKey());
   return (await decryptWithKey(sealed, userDataKey)) === "shared-secret";
 };
+
+/** Seed the text that a checkout from the released build staged: sealed with
+ * the environment key, under the HMAC of its session id. `linkEndsAt` is when
+ * a Square link stops taking payment, or null for a short checkout. */
+export const seedReleasedCheckoutText = async (
+  sessionId: string,
+  texts: Record<string, string>,
+  createdAt: string,
+  linkEndsAt: string | null = null,
+): Promise<void> => {
+  await getDb().execute(
+    insertInto(tables.checkout_pending_answers, {
+      createdAt,
+      linkEndsAt,
+      sealed: await encrypt(JSON.stringify(texts)),
+      sessionIndex: await hmacHash(sessionId),
+    }),
+  );
+};
+
+/** Seed the cancel handle that the released build kept for a Square link
+ * it made at `createdAt`. The link is due for its end at once. */
+export const seedReleasedSquareHandle = async (
+  sessionId: string,
+  linkId: string,
+  createdAt: string,
+): Promise<void> => {
+  await getDb().execute(
+    insertInto(tables.square_link_ends, {
+      createdAt,
+      linkEndsAt: createdAt,
+      nextAttemptAt: createdAt,
+      sealedHandle: await encrypt(linkId),
+      sessionIndex: await hmacHash(sessionId),
+      state: "pending",
+    }),
+  );
+};

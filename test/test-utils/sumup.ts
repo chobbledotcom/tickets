@@ -4,12 +4,18 @@ import { stub } from "@std/testing/mock";
 import { execute, getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { setSumupCheckoutId, storeSumupCheckout } from "#db/sumup-checkouts.ts";
+import {
+  getSealedSumupCheckout,
+  openSumupCheckout,
+  setSumupCheckoutId,
+  storeSumupCheckout,
+} from "#db/sumup-checkouts.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
 import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import type { SumupCheckout } from "#shared/sumup-observation.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -69,9 +75,19 @@ export const sumupCheckout = (
 });
 
 /** Stage {@link SUMUP_META} for reference "ref" mapped to SumUp id "co_1". */
-export const stageSumupCheckout = async (): Promise<void> => {
-  await storeSumupCheckout("ref", SUMUP_META);
-  await setSumupCheckoutId("ref", "co_1");
+export const stageSumupCheckout = async (): Promise<string> => {
+  const sessionId = await storeSumupCheckout("ref", SUMUP_META);
+  await setSumupCheckoutId(sessionId, "co_1");
+  return sessionId;
+};
+
+/** Inspect the stored order with the reference SumUp supplies. */
+export const readSumupOrder = async (sumupId: string, reference: string) => {
+  const sealed = requireValue(
+    await getSealedSumupCheckout({ sumupId }),
+    `No staged checkout for ${sumupId}`,
+  );
+  return (await openSumupCheckout(sealed, reference))?.metadata ?? null;
 };
 
 /**
@@ -83,11 +99,20 @@ export const stageSumupCheckout = async (): Promise<void> => {
 export const stageSignedSumupCheckout = async (
   checkoutId: string,
   unitPrice = 1000,
-): Promise<{ listing: { id: number }; reference: string }> => {
-  const staged = await stageSignedMultiItemSumupCheckout(checkoutId, 1, [
-    unitPrice,
-  ]);
-  return { listing: staged.listings[0]!, reference: staged.reference };
+  textAnswers?: CheckoutIntent["textAnswers"],
+): Promise<{
+  listing: { id: number };
+  reference: string;
+  sessionId: string;
+}> => {
+  const staged = await stageSignedMultiItemSumupCheckout(
+    checkoutId,
+    1,
+    [unitPrice],
+    textAnswers,
+  );
+  const { listings, ...checkout } = staged;
+  return { listing: listings[0]!, ...checkout };
 };
 
 /** Stage a signed checkout holding one item per listing, so a test can tell
@@ -96,7 +121,12 @@ export const stageSignedMultiItemSumupCheckout = async (
   checkoutId: string,
   itemCount: number,
   unitPrices: number[] = [],
-): Promise<{ listings: { id: number }[]; reference: string }> => {
+  textAnswers?: CheckoutIntent["textAnswers"],
+): Promise<{
+  listings: { id: number }[];
+  reference: string;
+  sessionId: string;
+}> => {
   const listings: Awaited<ReturnType<typeof createTestListing>>[] = [];
   for (let index = 0; index < itemCount; index++) {
     listings.push(
@@ -120,8 +150,9 @@ export const stageSignedMultiItemSumupCheckout = async (
     name: "Alice",
     phone: "",
     special_instructions: "",
+    textAnswers,
   };
-  await storeSumupCheckout(
+  const sessionId = await storeSumupCheckout(
     reference,
     await assembleCheckoutMetadata(
       "sumup",
@@ -129,8 +160,8 @@ export const stageSignedMultiItemSumupCheckout = async (
       priceCheckout(intent).total,
     ),
   );
-  await setSumupCheckoutId(reference, checkoutId);
-  return { listings, reference };
+  await setSumupCheckoutId(sessionId, checkoutId);
+  return { listings, reference, sessionId };
 };
 
 /** Bring a staged checkout's next recovery check forward, so a test does not

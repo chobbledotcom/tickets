@@ -7,7 +7,10 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
-import { readSessionOrder } from "#routes/api/payment-processing/metadata.ts";
+import {
+  extractIntent,
+  readSessionOrder,
+} from "#routes/api/payment-processing/metadata.ts";
 import type { BookingItem } from "#shared/booking-intent.ts";
 import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -26,7 +29,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
       const { metadata } = await withProof(intent, provider);
 
-      const order = await readSessionOrder({ metadata });
+      const order = await readSessionOrder({
+        id: "cs_read",
+        metadata,
+        provider,
+      });
 
       expect(order).toMatchObject({
         intent: {
@@ -54,7 +61,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
       const { metadata } = await withProof(intent, provider);
 
-      const order = await readSessionOrder({ metadata });
+      const order = await readSessionOrder({
+        id: "cs_read",
+        metadata,
+        provider,
+      });
 
       expect(order.status).toBe("read");
       if (order.status !== "read") return;
@@ -78,7 +89,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
       const { metadata } = await withProof(intent, provider);
 
-      const order = await readSessionOrder({ metadata });
+      const order = await readSessionOrder({
+        id: "cs_read",
+        metadata,
+        provider,
+      });
 
       expect(order.status).toBe("read");
       if (order.status !== "read") return;
@@ -103,11 +118,23 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
 
     expect(
       await readSessionOrder({
+        id: "cs_read",
         metadata: { ...metadata, bundle: "never-sealed" },
+        provider: "stripe",
       }),
     ).toEqual({
       status: "order_missing",
     });
+  });
+
+  test("a rejected session whose order is gone reads as no booking", async () => {
+    const { metadata } = await withProof(checkoutIntent(), "stripe");
+
+    expect(
+      await extractIntent({
+        metadata: { ...metadata, bundle: "never-sealed" },
+      }),
+    ).toBeNull();
   });
 
   test("a sealed record that holds no buyer or lines reads as no booking", async () => {
@@ -115,7 +142,11 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
     const { metadata } = await withProof(checkoutIntent(), "stripe");
 
     expect(
-      await readSessionOrder({ metadata: { ...metadata, bundle } }),
+      await readSessionOrder({
+        id: "cs_read",
+        metadata: { ...metadata, bundle },
+        provider: "stripe",
+      }),
     ).toEqual({ status: "unreadable" });
   });
 });

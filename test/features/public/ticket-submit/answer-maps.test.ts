@@ -6,14 +6,10 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import type { AnswerInfo } from "#routes/public/ticket-form.ts";
-import {
-  computeListingAnswerMap,
-  computeListingTextAnswerIdMap,
-} from "#routes/public/ticket-submit/parse.ts";
+import { computeListingAnswerMap } from "#routes/public/ticket-submit/parse.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { freeTextQuestionsOn } from "#test-utils/db-helpers/question-seeds.ts";
 import { createQuestionWithAnswer } from "#test-utils/db-helpers/questions.ts";
 import { ticketContext } from "#test-utils/ticket-ctx.ts";
 
@@ -57,34 +53,6 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(computeListingAnswerMap(ctx, answerInfo(ctx, listing.id))).toBe(
         undefined,
       );
-    });
-
-    test("gives text answers their stored string ids, keyed per listing", async () => {
-      const listing = await createTestListing({ maxAttendees: 5 });
-      const [question] = await freeTextQuestionsOn(listing.id, [
-        "Say something",
-      ]);
-      const ctx = await ticketContext([listing.id]);
-
-      const map = await computeListingTextAnswerIdMap(
-        ctx,
-        answerInfo(ctx, listing.id, {
-          answerIds: [],
-          textAnswers: [{ questionId: question.id, text: "Hello" }],
-        }),
-      );
-      const entry = map?.[String(listing.id)]?.[0];
-      expect(entry?.q).toBe(question.id);
-      expect(entry?.s).toBeGreaterThan(0);
-    });
-
-    test("has no text map when no text answer was given", async () => {
-      const listing = await createTestListing({ maxAttendees: 5 });
-      const ctx = await ticketContext([listing.id]);
-
-      expect(
-        await computeListingTextAnswerIdMap(ctx, answerInfo(ctx, listing.id)),
-      ).toBe(undefined);
     });
   });
 });

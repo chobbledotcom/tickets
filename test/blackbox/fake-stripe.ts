@@ -46,7 +46,11 @@ export interface FakeStripe {
    * is what Stripe says it took, and `metadata` replaces what the app sent. */
   completedEvent(
     checkout: FakeCheckout,
-    changes?: { charged?: number; metadata?: Record<string, string> },
+    changes?: {
+      charged?: number;
+      currency?: string | null;
+      metadata?: Record<string, string>;
+    },
   ): Promise<{ body: string; signature: string }>;
   /** Stripe accepts each later refund, but does not finish it. */
   holdRefunds(): void;
@@ -83,10 +87,11 @@ const totalOf = (form: URLSearchParams): number => {
 const sessionJson = (
   checkout: FakeCheckout,
   paid: { charged: number; metadata: Record<string, string> } | null,
+  currency: string | null = "gbp",
 ) => ({
   amount_total: paid?.charged ?? checkout.amountTotal,
   created: Math.floor(Date.now() / 1000),
-  currency: "gbp",
+  currency,
   expires_at: Math.floor(Date.now() / 1000) + 3600,
   id: checkout.id,
   invoice: null,
@@ -275,10 +280,14 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       paidAs.set(checkout.paymentIntent, charged);
       const body = JSON.stringify({
         data: {
-          object: sessionJson(checkout, {
-            charged,
-            metadata: changes.metadata ?? checkout.metadata,
-          }),
+          object: sessionJson(
+            checkout,
+            {
+              charged,
+              metadata: changes.metadata ?? checkout.metadata,
+            },
+            changes.currency,
+          ),
         },
         id: `evt_${checkout.id}_${charged}`,
         type: "checkout.session.completed",

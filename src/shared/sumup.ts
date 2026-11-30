@@ -52,7 +52,7 @@ import {
 } from "#shared/sumup-observation.ts";
 
 /** Result of creating a hosted checkout. */
-export type SumupCheckoutResult = { reference: string; url: string } | null;
+export type SumupCheckoutResult = { sessionId: string; url: string } | null;
 
 /** Result of testing the SumUp connection. */
 export type SumupConnectionTestResult = {
@@ -203,7 +203,7 @@ export const sumupApi: {
     const reference = crypto.randomUUID();
     // SumUp carries no provider metadata: the booking fields are stored locally
     // (db/sumup-checkouts.ts).
-    await storeSumupCheckout(
+    const sessionId = await storeSumupCheckout(
       reference,
       await checkoutMetadata("sumup", intent, order, totalMinor),
     );
@@ -217,7 +217,7 @@ export const sumupApi: {
           description: sumupDescription(intent),
           hosted_checkout: { enabled: true },
           merchant_code: merchantCode,
-          redirect_url: `${baseUrl}/payment/success?session_id=${reference}`,
+          redirect_url: `${baseUrl}/payment/success?session_id=${encodeURIComponent(sessionId)}`,
           return_url: getPaymentWebhookUrl(),
         }),
       );
@@ -231,16 +231,13 @@ export const sumupApi: {
       // Record the SumUp id so webhooks for this checkout pass the pre-filter
       // and the redirect can fetch it directly. Runs before the customer ever
       // sees the payment URL, so no webhook can race it.
-      await setSumupCheckoutId(reference, checkout.id);
-      // Logged so the payment-sandbox e2e can deliver this checkout's own
-      // callback and rebuild its return URL before payment; Square logs its
-      // created orderId the same way. The reference never rests in the
-      // database, only its one-way code.
+      await setSumupCheckoutId(sessionId, checkout.id);
+      // The sandbox uses the public session id to check the buyer's return.
       logDebug(
         "SumUp",
-        `Checkout created id=${checkout.id} reference=${reference}`,
+        `Checkout created id=${checkout.id} sessionId=${sessionId}`,
       );
-      return { reference, url };
+      return { sessionId, url };
     }, ErrorCode.PAYMENT_CHECKOUT);
   },
 

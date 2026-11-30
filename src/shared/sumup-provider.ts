@@ -3,12 +3,16 @@
  *
  * SumUp webhooks are unsigned, so authenticity comes from a pre-filter against
  * our staging rows and a re-fetch of the checkout. A SumUp checkout holds no
- * metadata of ours, so booking metadata is staged in db/sumup-checkouts.ts
- * under the checkout_reference we generate, which is our session id throughout.
+ * metadata of ours. Its reference opens the order but never names a session.
+ * The reference index names the session.
  */
 
 import * as v from "valibot";
-import { getSumupCheckout } from "#db/sumup-checkouts.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import {
+  getSealedSumupCheckout,
+  type SealedSumupCheckout,
+} from "#db/sumup-checkouts.ts";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
 import {
   type RefundAttemptResult,
@@ -64,8 +68,18 @@ const createSumupCheckoutSession = makeCreateCheckoutSession(
   // A lambda, not the member itself: the checkout builder is captured once
   // at module load, and resolving the member per call keeps test stubs live.
   (intent, baseUrl) => sumupApi.createCheckout(intent, baseUrl),
-  (result) => ({ id: result?.reference, url: result?.url }),
+  (result) => result.sessionId,
+  (result) => result.url,
 );
+
+/** The staged checkout that a return names. A return names it by the
+ * reference index. A return from a checkout that the released build made
+ * names it by the raw reference, whose HMAC is the index. */
+const sealedCheckoutForReturn = async (
+  sessionId: string,
+): Promise<SealedSumupCheckout | null> =>
+  (await getSealedSumupCheckout({ referenceIndex: sessionId })) ??
+  getSealedSumupCheckout({ referenceIndex: await hmacHash(sessionId) });
 
 /** SumUp payment provider implementation. */
 export const sumupPaymentProvider: PaymentProvider = {
@@ -111,12 +125,9 @@ export const sumupPaymentProvider: PaymentProvider = {
      Square fetches the order and its payment from the API). */
   async retrieveSession(sessionId: string): Promise<RetrieveSessionResult> {
     /* jscpd:ignore-end */
-    // sessionId is our checkout_reference (set on the redirect URL); the
-    // staged row carries the SumUp id for a direct fetch. An empty sumupId
-    // means checkout creation failed after staging — nothing to retrieve.
-    const stored = await getSumupCheckout(sessionId);
-    if (!stored?.sumupId) return null;
-    const read = await sumupApi.readCheckoutById(stored.sumupId);
+    const sealed = await sealedCheckoutForReturn(sessionId);
+    if (!sealed?.sumupId) return null;
+    const read = await sumupApi.readCheckoutById(sealed.sumupId);
     // SumUp being unreachable is temporary: throwing keeps the browser's
     // answer honest — a "not found" page for a passing outage would read as
     // a missing payment.
@@ -125,13 +136,8 @@ export const sumupPaymentProvider: PaymentProvider = {
         `SumUp could not answer for a staged checkout (${read.reason})`,
       );
     }
-    // The redirect's reference opened this staging row, so the checkout it
-    // names must echo that same reference back; anything else is not this
-    // booking.
-    if (read.status !== "found" || read.resource.reference !== sessionId) {
-      return null;
-    }
-    return buildSumupSession(read.resource, stored.metadata);
+    if (read.status !== "found") return null;
+    return buildSumupSession(read.resource, sealed);
   },
 
   // SumUp sets return_url per checkout — there is no global endpoint to register.

@@ -44,14 +44,15 @@ describe("sumup-provider resolveWebhookSession", () => {
   /** The refusal a paid charge earns when its money was captured but the
    *  boundary cannot read its amount or currency. The metadata comes back in
    *  the canonical shape the price proof was signed over, not as staged. */
-  const REFUNDABLE_REJECTION = {
+  const refundableRejection = (sessionId: string) => ({
     metadata: { ...BLANK_SESSION_METADATA, ...SUMUP_META },
     paymentReference: "txn",
     provider: "sumup",
     reason: "malformed_charge",
     refundable: true,
-    sessionId: "ref",
-  };
+    replaceOrder: expect.any(Function),
+    sessionId,
+  });
 
   // Blank, or longer than any id SumUp mints: the same fixed refusal as
   // every other unstaged callback, before even a database lookup — so the
@@ -70,13 +71,13 @@ describe("sumup-provider resolveWebhookSession", () => {
 
   test("treats a 255-byte id like any other staged checkout", async () => {
     const longId = "x".repeat(255);
-    await storeSumupCheckout("ref255", SUMUP_META);
-    await setSumupCheckoutId("ref255", longId);
+    const sessionId = await storeSumupCheckout("ref255", SUMUP_META);
+    await setSumupCheckoutId(sessionId, longId);
     await withFetchedSumupCheckout(
       sumupCheckout({ reference: "ref255" }),
       async () => {
         expect(await resolve(longId)).toEqual(
-          expect.objectContaining({ id: "ref255" }),
+          expect.objectContaining({ id: sessionId }),
         );
       },
     );
@@ -120,18 +121,18 @@ describe("sumup-provider resolveWebhookSession", () => {
     ["a paid charge with no currency", { currency: null }],
   ] as const) {
     test(`returns a refundable rejection for ${name}`, async () => {
-      await stageSumupCheckout();
+      const sessionId = await stageSumupCheckout();
       await withFetchedSumupCheckout(
         sumupCheckout(checkoutOverrides),
         async () => {
-          expect(await resolveStaged()).toEqual(REFUNDABLE_REJECTION);
+          expect(await resolveStaged()).toEqual(refundableRejection(sessionId));
         },
       );
     });
   }
 
   test("hands a paid charge SumUp priced in a malformed currency to the refund path", async () => {
-    await stageSumupCheckout();
+    const sessionId = await stageSumupCheckout();
     // The real adapter reads this response through the real classifier: the
     // ownership facts (id, merchant, named transaction) all agree, so the
     // unreadable money must reach the refund path rather than refuse the
@@ -159,7 +160,7 @@ describe("sumup-provider resolveWebhookSession", () => {
           }),
       }),
       async () => {
-        expect(await resolveStaged()).toEqual(REFUNDABLE_REJECTION);
+        expect(await resolveStaged()).toEqual(refundableRejection(sessionId));
       },
     );
   });
@@ -178,8 +179,8 @@ describe("sumup-provider resolveWebhookSession", () => {
   ] as const) {
     test(`asks to be retried when the checkout reference ${name}`, async () => {
       await stageSumupCheckout();
-      await storeSumupCheckout("ref_other", SUMUP_META);
-      await setSumupCheckoutId("ref_other", "co_other");
+      const sessionId = await storeSumupCheckout("ref_other", SUMUP_META);
+      await setSumupCheckoutId(sessionId, "co_other");
       await withFetchedSumupCheckout(sumupCheckout({ reference }), async () => {
         expect(await resolveStaged()).toBe("retry");
       });
@@ -197,11 +198,11 @@ describe("sumup-provider resolveWebhookSession", () => {
   });
 
   test("fetches the checkout by listing id and returns the paid session", async () => {
-    await stageSumupCheckout();
+    const sessionId = await stageSumupCheckout();
     await withFetchedSumupCheckout(sumupCheckout(), async (calls) => {
       const result = await resolveStaged();
       expect(result).toEqual(
-        expect.objectContaining({ id: "ref", paymentReference: "txn" }),
+        expect.objectContaining({ id: sessionId, paymentReference: "txn" }),
       );
       expect(calls()).toEqual([["co_1"]]);
     });

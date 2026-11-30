@@ -26,9 +26,11 @@ const callback = () =>
   );
 
 /** The buyer's return to /payment/success for the checkout they paid. */
-const returnToSuccessPage = (reference: string): Promise<Response> =>
+const returnToSuccessPage = (sessionId: string): Promise<Response> =>
   handleRequest(
-    new Request(`https://example.com/payment/success?session_id=${reference}`),
+    new Request(
+      `https://example.com/payment/success?session_id=${encodeURIComponent(sessionId)}`,
+    ),
   );
 
 /** Every distinct event group in the ledger. The payment's own legs share
@@ -46,14 +48,15 @@ describeWithEnv(
   () => {
     /** Stage a paid checkout, then run the callback, the recovery check, and
      * every attempt given at the same moment. Each attempt receives the
-     * checkout's reference, and the attempts' responses come back. */
+     * public session id, and the attempts' responses come back. */
     const runAllAtOnce = async (
-      attempts: readonly ((reference: string) => Promise<Response>)[],
+      attempts: readonly ((sessionId: string) => Promise<Response>)[],
     ): Promise<Response[]> => {
-      const { reference } = await stageSignedSumupCheckout(CHECKOUT_ID);
+      const { reference, sessionId } =
+        await stageSignedSumupCheckout(CHECKOUT_ID);
       await makeSumupCheckoutDue(CHECKOUT_ID);
       const restore = withSumupCheckoutStatus(reference, "PAID", "txn_race");
-      const attemptResponses = attempts.map((attempt) => attempt(reference));
+      const attemptResponses = attempts.map((attempt) => attempt(sessionId));
       try {
         await Promise.all([
           callback(),

@@ -39,6 +39,7 @@ import {
 } from "#routes/api/payment-processing/rejected-money.ts";
 import { withRejectedSession } from "#routes/api/payment-processing/rejected-session.ts";
 import { settleRejectedSubscription } from "#routes/api/payment-processing/rejected-subscription.ts";
+import { redactRejectedOrderAnswers } from "#routes/api/payment-processing/settled-order.ts";
 import { staffPaymentDiagnostics } from "#routes/api/payment-processing/staff-diagnostics.ts";
 import {
   datelessGhostBookings,
@@ -62,7 +63,7 @@ const STORED_OUTCOME = {
  * Refund a rejected paid charge and, when the money came back, persist its
  * quantity-0 ghost and Money legs so the authority records mechanically.
  */
-export const settleRejectedCharge: RejectionHandler = async (rejection) => {
+const refundAndRecordRejectedCharge: RejectionHandler = async (rejection) => {
   if (
     rejection.reason === "malformed_charge" &&
     rejection.subscription !== undefined
@@ -84,6 +85,14 @@ export const settleRejectedCharge: RejectionHandler = async (rejection) => {
     }
     return outcome;
   });
+};
+
+export const settleRejectedCharge: RejectionHandler = async (rejection) => {
+  const outcome = await refundAndRecordRejectedCharge(rejection);
+  if (outcome.refunded && outcome.settled) {
+    await redactRejectedOrderAnswers(rejection);
+  }
+  return outcome;
 };
 
 /**
