@@ -1603,7 +1603,7 @@
   "test/shared/records/attribute-fields.test.ts": 1,
   "test/shared/records/attributes.test.ts": 2,
   "test/shared/records/built-sites.test.ts": 1,
-  "test/shared/records/email-templates.test.ts": 5,
+  "test/shared/records/email-templates.test.ts": 4,
   "test/shared/records/external-sources.test.ts": 1,
   "test/shared/records/groups/record.test.ts": 8,
   "test/shared/records/groups/validation.test.ts": 1,

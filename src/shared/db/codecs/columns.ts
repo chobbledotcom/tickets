@@ -110,10 +110,7 @@ export const CODECS = {
   },
   built_sites: { site_data: sealed },
   contact_preferences: { stats_blob: typed<OwnerKeyEncrypted | "">() },
-  email_templates: {
-    body: typed<OwnerKeyEncrypted>(),
-    subject: typed<OwnerKeyEncrypted>(),
-  },
+  email_templates: { body: adminSealed, subject: adminSealed },
   external_source_links: {
     external_id: nullable(adminSealed),
     external_id_index: typed<BlindIndex | null>(),
