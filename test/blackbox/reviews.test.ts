@@ -2,12 +2,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import {
-  type App,
-  createApp,
-  inProcess,
-  type Page,
-} from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -15,60 +10,14 @@ import {
   enablePublicSite,
   setReviewsPageEnabled,
 } from "#test-utils/settings.ts";
+import {
+  addReview,
+  deleteReview,
+  fields,
+  follow,
+  withReviews,
+} from "./reviews-support.ts";
 import { loggedIn } from "./settings.ts";
-
-const fields = (name: string, url: string, text = "A new review.") => ({
-  date: "2026-11-24",
-  name,
-  rating: "5",
-  text,
-  url,
-});
-
-const follow = async (app: App, page: Page): Promise<Page> => {
-  expect(page.status).toBe(302);
-  if (page.location === null) throw new Error("The save named no address.");
-  return app.get(page.location);
-};
-
-const addReview = async (app: App, name: string, url: string): Promise<Page> =>
-  follow(
-    app,
-    await app.submit(
-      "/admin/site/reviews/new",
-      fields(name, url),
-      "/admin/site/reviews",
-    ),
-  );
-
-const enableReviews = async (): Promise<void> => {
-  await enablePublicSite();
-  await setReviewsPageEnabled(true);
-};
-
-const cleanUp = async (): Promise<void> => {
-  await setReviewsPageEnabled(false);
-  await disablePublicSite();
-};
-
-const withReviews = async (
-  body: (app: App) => Promise<void>,
-): Promise<void> => {
-  await enableReviews();
-  try {
-    await body(await loggedIn());
-  } finally {
-    await cleanUp();
-  }
-};
-
-const deleteReview = async (app: App, name: string): Promise<Page> =>
-  follow(
-    app,
-    await app.submit("/admin/site/reviews/1/delete", {
-      confirmIdentifier: name,
-    }),
-  );
 
 describeWithEnv("the reviews page", { db: true }, () => {
   test("starts with no reviews", () =>

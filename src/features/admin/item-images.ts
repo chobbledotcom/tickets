@@ -8,7 +8,6 @@ import {
   arrangeItemImages,
   getAllImages,
   getImagesForItem,
-  imageUseTargets,
   setImagesForItem,
 } from "#db/images.ts";
 import { t } from "#i18n";
@@ -23,6 +22,10 @@ import { createEntityHandler, withEntity } from "#routes/entity.ts";
 import { redirect } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import {
+  type ItemLinkType,
+  itemLinkTargets,
+} from "#shared/item-links/target.ts";
 import type { IdRow } from "#shared/ordered-list.ts";
 import {
   type OrderedListRoutes,
@@ -31,12 +34,11 @@ import {
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
-import type { ImageUseItemType } from "#types";
 import { withUploadedImage } from "./image-upload.ts";
 
 /** The record facts every image panel needs. */
 export type ImagePanelRecord<T> = {
-  itemType: ImageUseItemType;
+  itemType: ItemLinkType;
   load: (id: number) => Promise<T | null>;
   nameOf: (item: T) => string;
 };
@@ -51,7 +53,7 @@ type ItemImageConfig<T> = {
 } & ImagePanelRecord<T>;
 
 export const loadItemImagesPanel = async (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemId: number,
   path: string,
 ): Promise<JSX.Element> => {
@@ -96,25 +98,25 @@ export type ItemImageHandlers = {
 };
 
 /** How one kind of record reads and stores the order of its images. */
-const imageOrderStore = (itemType: ImageUseItemType) => ({
+const imageOrderStore = (itemType: ItemLinkType) => ({
   arrange: (images: readonly IdRow[], itemId: number): Promise<void> =>
     arrangeItemImages(
-      imageUseTargets.of(itemType)(itemId),
+      itemLinkTargets.of(itemType)(itemId),
       images.map((image) => image.id),
     ),
   rows: (itemId: number) => getImagesForItem(itemType, itemId),
 });
 
 /** The row path of one kind of record's ordered images. */
-type ImageRowPath<Kind extends ImageUseItemType> =
+type ImageRowPath<Kind extends ItemLinkType> =
   (typeof IMAGE_ORDERS)[Kind]["rowPath"];
 
 /** The routes that move one image of a record before or after another. The
  *  arrows and a drop use them. */
-export const imageOrderRoutes = <Kind extends ImageUseItemType>(
+export const imageOrderRoutes = <Kind extends ItemLinkType>(
   kind: Kind,
 ): OrderedListRoutes<ImageRowPath<Kind>> =>
-  orderedListRoutes<ImageRowPath<ImageUseItemType>, IdRow, number>(
+  orderedListRoutes<ImageRowPath<ItemLinkType>, IdRow, number>(
     IMAGE_ORDERS[kind],
     imageOrderStore(kind),
   );
@@ -153,7 +155,7 @@ export const createItemImageHandlers = <T>(
       return withUploadedImage(formData, itemPath, async (image) => {
         await appendImageToItem(
           image.id,
-          imageUseTargets.of(config.itemType)(itemId),
+          itemLinkTargets.of(config.itemType)(itemId),
         );
         await logActivity(
           `Image '${image.name}' uploaded for ${config.itemType} '${config.nameOf(

@@ -7,10 +7,11 @@
   "reviews.edit.title": "Edit review",
   "reviews.delete.heading": "Delete review",
   "reviews.delete.submit": "Delete review",
-  "reviews.delete.confirm": "The review by <strong>{name}</strong> will be removed from the public reviews page.",
+  "reviews.delete.confirm": "The review by <strong>{name}</strong> will be removed from the public reviews page and from every linked item.",
   "reviews.delete.confirm_label": "Reviewer name",
   "reviews.delete.prompt": "Type the reviewer's name \"{name}\" to confirm:",
   "reviews.error.url_taken": "That review URL is already used by another review.",
+  "reviews.error.items_missing": "One or more linked items no longer exist. Please choose the items again.",
   "reviews.error.url_invalid": "Enter a full review URL that starts with http:// or https://.",
   "reviews.error.name_required": "Enter the reviewer's name.",
   "reviews.error.rating_invalid": "Enter a rating from 1 to 5, or leave it blank.",
@@ -24,11 +25,11 @@
   "reviews.field.url": "Review URL",
   "reviews.field.url_hint": "Optional. The public address of the review. Each review needs its own address.",
   "reviews.section.details": "Review details",
-  "reviews.list.intro": "Reviews appear on the public reviews page, newest first.",
+  "reviews.list.intro": "Reviews appear on the public reviews page, newest first. Link a review to products, categories, news posts, or pages to show it there too.",
   "reviews.list.empty": "No reviews yet.",
   "reviews.col.rating": "Rating",
   "reviews.col.date": "Date",
   "reviews.col.url": "Review URL",
   "reviews.guide_link": "Reviews guide",
-  "reviews.guide_answer": "<p>Reviews are comments from your customers. They show on a page of their own when you turn them on. Each review shows the person's name, a star rating, the date, and what they wrote.</p><p>Open <a href=\"/admin/site/reviews\">Site &rarr; Reviews</a> and tick <strong>Enable reviews page</strong>. A Reviews link then appears in the public site menu. You can also add an intro for the page.</p><p>Add, change, or delete one review at a time on the same page.</p>"
+  "reviews.guide_answer": "<p>Reviews are comments from your customers. They show on a page of their own when you turn them on. Each review shows the person's name, a star rating, the date, and what they wrote.</p><p>Open <a href=\"/admin/site/reviews\">Site &rarr; Reviews</a> and tick <strong>Enable reviews page</strong>. A Reviews link then appears in the public site menu. You can also add an intro for the page.</p><p>When you add or change a review, tick the products, categories, news posts, or pages it is about. The review then shows on each of those public pages too. Untick an item to remove the review from that page.</p><p>Add, change, or delete one review at a time on the same page.</p>"
 }

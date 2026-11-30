@@ -6,6 +6,7 @@ import {
   deleteReview,
   getAllReviews,
   getReviewById,
+  type ReviewWriteError,
   updateReview,
 } from "#db/reviews.ts";
 import { t } from "#i18n";
@@ -63,15 +64,18 @@ const rule = (input: ReviewInput) => {
 
 const logReview = logNameActivity("Review");
 
-const refused = (): string => t("reviews.error.url_taken");
+const refused = (error: ReviewWriteError): string =>
+  error === "itemsMissing"
+    ? t("reviews.error.items_missing")
+    : t("reviews.error.url_taken");
 
 const commitReview =
   (
     action: "created" | "updated",
-    write: (input: ReviewInput) => Promise<Result<Review, "urlTaken">>,
+    write: (input: ReviewInput) => Promise<Result<Review, ReviewWriteError>>,
   ) =>
   (input: ReviewInput) =>
-    commitCommand<Review, ReviewInput, "urlTaken">({
+    commitCommand<Review, ReviewInput, ReviewWriteError>({
       input,
       log: (row) => logReview(row.name, action),
       message: refused,

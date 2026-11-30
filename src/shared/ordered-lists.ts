@@ -4,12 +4,13 @@
  * list. The admin routes list, the move routes and the pages read it.
  */
 
+import type { ItemLinkType } from "#shared/item-links/target.ts";
 import {
   type IdRow,
   type OrderedListSpec,
   orderedListSpec,
 } from "#shared/ordered-list.ts";
-import type { ImageUseItemType, SitePageItemType } from "#types";
+import type { SitePageItemType } from "#types";
 
 /** The paths and message of a list whose rows go by their own id. */
 type IdListPaths = {
@@ -120,4 +121,4 @@ export const IMAGE_ORDERS = {
   listing: ORDERED_LISTS.listingImage,
   news: ORDERED_LISTS.newsImage,
   page: ORDERED_LISTS.sitePageImage,
-} as const satisfies Record<ImageUseItemType, object>;
+} as const satisfies Record<ItemLinkType, object>;

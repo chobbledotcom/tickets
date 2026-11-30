@@ -2,7 +2,9 @@
  *  and the optional public review address. */
 
 import { t } from "#i18n";
+import type { FormParams } from "#shared/form-data.ts";
 import { defineForm } from "#shared/forms/definition.ts";
+import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
@@ -76,18 +78,20 @@ export const getReviewForm = () =>
 
 /** The form's saved values for one review. */
 export const reviewFormValues = (review: Review) => ({
-  date: review.date,
-  name: review.name,
-  rating: review.rating,
-  text: review.text,
+  ...review,
   url: review.url ?? "",
 });
 
+/** The form values a review write reads, before the record adds the links. */
+type ReviewFormValues = Omit<ReviewInput, "items" | "url"> & { url: string };
+
 /** The validated form values as the record's write input. */
 export const reviewInputFromForm = (
-  values: Omit<ReviewInput, "url"> & { url: string },
+  values: ReviewFormValues,
+  form: FormParams,
 ): ReviewInput => ({
   date: values.date,
+  items: parseItemLinkTargets(form, "reviewItems"),
   name: values.name.trim(),
   rating: values.rating,
   text: values.text.trim(),

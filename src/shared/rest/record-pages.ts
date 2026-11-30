@@ -105,7 +105,10 @@ export type RecordPagesConfig<
 > = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> & {
   renderDelete?: RenderDelete<Shape>;
   renderList?: RenderList<Shape>;
-  renderNew?: (session: AdminSession, error?: string) => string;
+  renderNew?: (
+    session: AdminSession,
+    error?: string,
+  ) => string | Promise<string>;
   /** The noun the flash messages use ("Holiday created"), when it is not the
    * record's activity name. */
   singular?: string;

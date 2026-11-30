@@ -1,12 +1,12 @@
 /**
  * `news_posts` table operations — operator-written news posts.
  *
- * Cold-start efficiency is deliberate here, mirroring site-pages: the public
- * nav only needs to know whether ANY post exists (one indexed `LIMIT 1` read,
- * no decryption), the /news list and RSS feed read a **narrow projection**
- * (never the large `content`/`meta_*` blobs), and the full row is decrypted
- * one at a time, only for a single `/news/:slug` (or admin edit) view. Images
- * attach through the shared `image_uses` table with item_type 'news'.
+ * Cold-start efficiency is deliberate here, mirroring site-pages. The public
+ * nav needs only to know whether any post exists: one indexed `LIMIT 1` read
+ * with no decryption. The /news list and RSS feed read a narrow projection and
+ * never the large `content`/`meta_*` blobs. The full row is decrypted one at a
+ * time, only for a single `/news/:slug` (or admin edit) view. Images attach
+ * through the shared `image_uses` table with item_type 'news'.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -20,12 +20,11 @@ import {
 import { existenceProbe } from "#db/existence.ts";
 import type { FillableRead } from "#db/fill-together.ts";
 import {
-  clearImageUsesForItemStatement,
-  imageUseTargets,
   itemImageValues,
   openItemImages,
   type SealedItemImages,
 } from "#db/images.ts";
+import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
 import { readRows } from "#db/read.ts";
 import { desc } from "#db/select/expression.ts";
@@ -192,10 +191,11 @@ const newsPostWrites = freshSlugIndexWrites(
 
 export const updateNewsPost = newsPostWrites.update;
 
-/** Delete a post and its image links in one batch (images themselves stay in
- * the library — only the uses are pruned, as with listing/group deletion). */
+/** Delete a post and its image and review links in one batch (the linked
+ * records themselves stay — only the links are pruned, as with listing/group
+ * deletion). */
 export const deleteNewsPostWithImages = (id: number): Promise<void> =>
   executeBatch([
-    clearImageUsesForItemStatement(imageUseTargets.of("news")(id)),
+    ...clearItemLinkStatements("news", id),
     deleteFrom(tables.news_posts).where({ id }),
   ]);

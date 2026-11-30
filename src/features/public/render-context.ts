@@ -12,6 +12,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
+import { getReviewsForItem } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
@@ -30,12 +31,19 @@ import type { TicketCtx } from "./types.ts";
  * with its clear error. */
 export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
   const children = allChildListings(ctx.childrenByParentId);
+  const galleryRead = <T>(
+    read: (type: "group" | "listing", id: number) => Promise<T[]>,
+  ): Promise<T[]> =>
+    ctx.galleryTarget
+      ? read(ctx.galleryTarget.type, ctx.galleryTarget.id)
+      : Promise.resolve([]);
   const [
     childCaps,
     childOwnRemaining,
     holidays,
     membership,
     galleryImages,
+    reviews,
     attributesByListing,
     nav,
   ] = await Promise.all([
@@ -48,8 +56,11 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
     ]),
     // The header entity's image gallery — read only here, on the render path,
     // never on the submit/quote/API flows that do not show it.
-    ctx.galleryTarget
-      ? getImagesForItem(ctx.galleryTarget.type, ctx.galleryTarget.id)
+    galleryRead(getImagesForItem),
+    // The header entity's linked reviews, for the same render-only surface.
+    // A site with the reviews page off shows none.
+    settings.reviewsEnabled
+      ? galleryRead(getReviewsForItem)
       : Promise.resolve([]),
     getSelectedAttributesForListings([
       ...ctx.listings.map((entry) => entry.listing.id),
@@ -88,6 +99,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
       caps,
       holidays,
     ),
+    reviews,
     ...(nav ? { nav } : {}),
   };
 };

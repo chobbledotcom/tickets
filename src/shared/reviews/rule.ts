@@ -2,13 +2,15 @@
 /** The review write rule, kept pure so both the form path and a direct test
  *  read the same decision without loading the database. */
 
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 
 /** One review as a form and a write carry it. The URL index is computed by
- *  the table module. */
+ *  the table module, and the linked items are stored beside the row. */
 export type ReviewInput = {
   date: string;
+  items: readonly ItemLinkTarget[];
   name: string;
   rating: number | null;
   text: string;
@@ -54,6 +56,7 @@ export const reviewRule = (
   if (problem !== null) return errorResult(problem);
   return okResult({
     date: input.date,
+    items: input.items,
     name,
     rating: input.rating,
     text,
