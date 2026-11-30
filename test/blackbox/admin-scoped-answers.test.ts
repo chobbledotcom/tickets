@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
-  type AnswerLevel,
   addGlowPack,
   addPartyPack,
   addQuestion,
@@ -65,9 +64,8 @@ const freeTextAnswer = (
   freeText: string,
 ) => ({ freeText, line: { listing_id: listingId }, questionId });
 
-/** The orders that book a folded child's answer: the level the question asks
- * at, and how many places each line books. */
-const FOLDED_CHILD_ORDERS: [AnswerLevel, number][] = [["listing", 1]];
+/** A folded child's answer level, and the places that each line books. */
+const FOLDED_CHILD_ORDERS = [["listing", 1]] as const;
 
 describeWithEnv(
   "admin writes of scoped free text",
