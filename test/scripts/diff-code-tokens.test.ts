@@ -8,91 +8,128 @@ import {
   tallyTokens,
 } from "#scripts/diff-code-tokens.ts";
 
-/** The tokens of one text, joined by spaces, so one string shows them all. */
-const tokens = (path: string, text: string): string =>
-  codeTokens(path, text).join(" ");
+/** One file text and the code tokens it holds, joined by spaces. */
+type TokenCase = { name: string; path: string; text: string; tokens: string };
 
-describe("codeTokens", () => {
-  test("splits a script into code tokens and drops comments and imports", () => {
-    const text = [
+/* jscpd:ignore-start -- static data, not code */
+const TOKEN_CASES: readonly TokenCase[] = [
+  {
+    name: "drops comments, imports, re-exports and import bindings",
+    path: "src/x.ts",
+    text: [
       'import { a } from "./a.ts";',
       'export { b } from "./b.ts";',
       "/** A doc comment. */",
       "// A line comment.",
       "export const c = a + 1; /* a block */",
       'const { d } = await import("./d.ts");',
-    ].join("\n");
-    expect(tokens("src/x.ts", text)).toBe("export const c = a + 1 ;");
-  });
+    ].join("\n"),
+    tokens: "export const c = a + 1 ;",
+  },
+  {
+    name: "keeps a variable statement whose value is not only an import",
+    path: "src/x.ts",
+    text: 'const a = await import("./a.ts"), b = 1;',
+    tokens: 'const a = await import ( "./a.ts" ) , b = 1 ;',
+  },
+  {
+    name: "gives the same tokens for a call wrapped over several lines",
+    path: "src/x.ts",
+    text: "const t = sum(\n  a,\n  b\n);",
+    tokens: "const t = sum ( a , b ) ;",
+  },
+  {
+    name: "keeps JSX text and drops JSX white space",
+    path: "src/x.tsx",
+    text: "const p = <p>\n  Hello\n</p>;",
+    tokens: "const p = < p > Hello </ p > ;",
+  },
+  {
+    name: "parses a .js file as a script",
+    path: "src/x.js",
+    text: "// note\nlet a;",
+    tokens: "let a ;",
+  },
+  {
+    name: "parses a .jsx file as a script",
+    path: "src/x.jsx",
+    text: "// note\nlet a;",
+    tokens: "let a ;",
+  },
+  {
+    name: "splits any other file into words and marks",
+    path: "src/locales/en/x.json",
+    text: '{ "a_b": "C d." }',
+    tokens: '{ " a_b " : " C d . " }',
+  },
+  {
+    name: "finds no token in a file of white space",
+    path: "README.md",
+    text: "   ",
+    tokens: "",
+  },
+];
+/* jscpd:ignore-end */
 
-  test("keeps a variable statement whose value is not only an import", () => {
-    expect(tokens("src/x.ts", 'const a = await import("./a.ts"), b = 1;')).toBe(
-      'const a = await import ( "./a.ts" ) , b = 1 ;',
-    );
-  });
-
-  test("gives the same tokens for the same code in any layout", () => {
-    const oneLine = "const t = sum(a, b);";
-    const wrapped = "const t = sum(\n  a,\n  b\n);";
-    expect(codeTokens("src/x.ts", wrapped)).toEqual(
-      codeTokens("src/x.ts", oneLine),
-    );
-  });
-
-  test("keeps JSX text and drops JSX white space", () => {
-    expect(tokens("src/x.tsx", "const p = <p>\n  Hello\n</p>;")).toBe(
-      "const p = < p > Hello </ p > ;",
-    );
-  });
-
-  test("parses .js and .jsx files as scripts", () => {
-    expect(tokens("src/x.js", "// note\nlet a;")).toBe("let a ;");
-    expect(tokens("src/x.jsx", "// note\nlet a;")).toBe("let a ;");
-  });
-
-  test("splits any other file into words and marks", () => {
-    expect(tokens("src/locales/en/x.json", '{ "a_b": "C d." }')).toBe(
-      '{ " a_b " : " C d . " }',
-    );
-    expect(tokens("README.md", "   ")).toBe("");
-  });
+describe("codeTokens", () => {
+  for (const { name, path, text, tokens } of TOKEN_CASES) {
+    test(name, () => {
+      expect(codeTokens(path, text).join(" ")).toBe(tokens);
+    });
+  }
 });
 
+/** Two token lists, as space-separated words, and the edit between them. */
+type EditCase = {
+  added: number;
+  after: string;
+  before: string;
+  name: string;
+  removed: number;
+};
+
+/* jscpd:ignore-start -- static data, not code */
+const EDIT_CASES: readonly EditCase[] = [
+  { added: 0, after: "a b", before: "a b", name: "equal lists", removed: 0 },
+  { added: 0, after: "", before: "", name: "two empty lists", removed: 0 },
+  {
+    added: 2,
+    after: "f ( a , b )",
+    before: "f ( a )",
+    name: "tokens added inside a list",
+    removed: 0,
+  },
+  {
+    added: 1,
+    after: "a y c",
+    before: "a x c",
+    name: "a replaced token",
+    removed: 1,
+  },
+  { added: 3, after: "a b c", before: "", name: "a new file", removed: 0 },
+  { added: 0, after: "", before: "a b", name: "a deleted file", removed: 2 },
+  {
+    added: 2,
+    after: "c b a b a c",
+    before: "a b c a b b a",
+    name: "the shortest edit when the middle moves",
+    removed: 3,
+  },
+];
+/* jscpd:ignore-end */
+
+const wordsOf = (text: string): string[] =>
+  text === "" ? [] : text.split(" ");
+
 describe("editCounts", () => {
-  test("counts nothing for equal lists", () => {
-    expect(editCounts(["a", "b"], ["a", "b"])).toEqual({
-      added: 0,
-      removed: 0,
+  for (const { added, after, before, name, removed } of EDIT_CASES) {
+    test(`counts ${name}`, () => {
+      expect(editCounts(wordsOf(before), wordsOf(after))).toEqual({
+        added,
+        removed,
+      });
     });
-    expect(editCounts([], [])).toEqual({ added: 0, removed: 0 });
-  });
-
-  test("counts tokens added inside a list", () => {
-    expect(
-      editCounts(["f", "(", "a", ")"], ["f", "(", "a", ",", "b", ")"]),
-    ).toEqual({ added: 2, removed: 0 });
-  });
-
-  test("counts a replaced token as one removed and one added", () => {
-    expect(editCounts(["a", "x", "c"], ["a", "y", "c"])).toEqual({
-      added: 1,
-      removed: 1,
-    });
-  });
-
-  test("counts a whole new or whole deleted file", () => {
-    expect(editCounts([], ["a", "b", "c"])).toEqual({ added: 3, removed: 0 });
-    expect(editCounts(["a", "b"], [])).toEqual({ added: 0, removed: 2 });
-  });
-
-  test("finds the shortest edit when the middle moves", () => {
-    expect(
-      editCounts(
-        ["a", "b", "c", "a", "b", "b", "a"],
-        ["c", "b", "a", "b", "a", "c"],
-      ),
-    ).toEqual({ added: 2, removed: 3 });
-  });
+  }
 });
 
 describe("parseNameStatus", () => {
