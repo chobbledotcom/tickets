@@ -392,7 +392,6 @@
   "test/features/api/payment-processing/booking-flags.test.ts": 2,
   "test/features/api/payment-processing/cancel.test.ts": 3,
   "test/features/api/payment-processing/classify.test.ts": 2,
-  "test/features/api/payment-processing/classify/waiting-page.test.ts": 1,
   "test/features/api/payment-processing/committed-entries.test.ts": 4,
   "test/features/api/payment-processing/completion.test.ts": 2,
   "test/features/api/payment-processing/create.test.ts": 8,

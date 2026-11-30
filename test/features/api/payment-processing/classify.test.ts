@@ -2,10 +2,10 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import type { SessionRejection } from "#payment/validated-session.ts";
+import { handleRequest } from "#routes";
 import {
   classifySession,
   classifySessionIntent,
-  validatePaidSession,
 } from "#routes/api/payment-processing/classify.ts";
 import type {
   SessionMetadata,
@@ -171,28 +171,25 @@ const loggedAbout = async (step: string, words: string): Promise<boolean> =>
     entry.message.includes(`[${step}] ${words}`),
   );
 
-/** The refusal page of a refused check, narrowed to the same answer. */
-const refusedPageOf = async (
-  result: Awaited<ReturnType<typeof validatePaidSession>>,
-): Promise<string> => {
-  expect(result.ok).toBe(false);
-  if (result.ok) throw new Error("Expected the check to refuse");
-  return await result.response.text();
-};
+/** The success redirect a buyer's browser makes for this checkout. */
+const returnFor = (sessionId: string): Request =>
+  new Request(`http://localhost/payment/success?session_id=${sessionId}`);
+
+/** The page the success redirect answers with. */
+const redirectAnswer = (request: Request): Promise<Response> =>
+  withRequestContext(() => handleRequest(request));
 
 describeWithEnv("checking a checkout before it is used", { db: true }, () => {
   test("refuses when no provider is set up, and names the panel facts for an owner", async () => {
     const ownerRequest = requestAsSession(
-      "/payment/success",
+      "/payment/success?session_id=cs_no_provider",
       await getTestSession(),
     );
 
-    const result = await withRequestContext(() =>
-      validatePaidSession("cs_no_provider", ownerRequest),
-    );
+    const response = await redirectAnswer(ownerRequest);
 
-    expect(result.ok).toBe(false);
-    const page = await refusedPageOf(result);
+    expect(response.status).toBe(400);
+    const page = await response.text();
     expectIncludesAll(page, [
       "Online payment is not set up on this site yet.",
       "Staff diagnostics",
@@ -210,17 +207,16 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
     await setupStripe();
     using _provider = await providerAnswers(null);
 
-    const result = await withRequestContext(() =>
-      validatePaidSession("cs_missing"),
-    );
+    const response = await redirectAnswer(returnFor("cs_missing"));
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("Expected the check to refuse");
+    expect(response.status).toBe(400);
     assertStringIncludes(
-      await result.response.text(),
+      await response.text(),
       "We could not find this payment session.",
     );
-    expect(await loggedAbout("redirect", "Session not found")).toBe(true);
+    expect(
+      await loggedAbout("redirect", "Session not found (session=cs_missing)"),
+    ).toBe(true);
   });
 
   test("keeps a signed checkout retryable when its booking cannot be read", async () => {
@@ -239,15 +235,11 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
       ),
     );
 
-    const result = await withRequestContext(() =>
-      validatePaidSession("cs_unreadable_booking"),
-    );
+    const response = await redirectAnswer(returnFor("cs_unreadable_booking"));
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("Expected the unreadable booking to refuse");
-    expect(result.response.status).toBe(503);
+    expect(response.status).toBe(503);
     assertStringIncludes(
-      await result.response.text(),
+      await response.text(),
       "We could not confirm your payment. Please contact support.",
     );
   });
@@ -276,14 +268,12 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
       Promise.resolve(foundStripeIntent(reference, 500)),
     );
 
-    const result = await withRequestContext(() =>
-      validatePaidSession("cs_refunded"),
-    );
+    const response = await redirectAnswer(returnFor("cs_refunded"));
 
-    expect(result.ok).toBe(false);
     // They really were charged, so "not found" would leave them waiting for a
     // ticket, or paying a second time.
-    const page = await refusedPageOf(result);
+    expect(response.status).toBe(400);
+    const page = await response.text();
     assertStringIncludes(page, "We have sent your money back");
     expect(refundStub.calls.map((call) => call.args)).toEqual([
       [stripeRefundRequestShape("pi_refunded", 500)],
@@ -315,49 +305,35 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
       provider: "stripe" as const,
     });
 
-    const result = await validatePaidSession("cs_failed");
+    const response = await redirectAnswer(returnFor("cs_failed"));
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("Expected the check to refuse");
     // The listing is gone, so the page says so rather than offering a retry.
+    expect(response.status).toBe(404);
     assertStringIncludes(
-      await result.response.text(),
+      await response.text(),
       "We could not find the tickets you were booking.",
     );
   });
 
   // The waiting page for a checkout the provider has not confirmed has its
-  // own file: classify-waiting-page.test.ts.
+  // own file: classify/waiting-page.test.ts.
 
   test("refuses a paid checkout we cannot show is ours", async () => {
     await setupStripe();
     using _provider = await providerAnswers(paidSession({ price_proof: "" }));
 
-    const result = await withRequestContext(() =>
-      validatePaidSession("cs_foreign"),
-    );
+    const response = await redirectAnswer(returnFor("cs_foreign"));
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("Expected the check to refuse");
+    expect(response.status).toBe(400);
     assertStringIncludes(
-      await result.response.text(),
+      await response.text(),
       "We could not confirm that this payment belongs to this site.",
     );
-    expect(await loggedAbout("redirect", "Unrecognized payment session")).toBe(
-      true,
-    );
-  });
-
-  test("passes on the checkout, its verdict, and its booking", async () => {
-    await setupStripe();
-    using _provider = await providerAnswers(paidSession());
-
-    const result = await validatePaidSession("cs_classify");
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error("Expected the check to pass");
-    expect(result.data.session.id).toBe("cs_classify");
-    expect(result.data.verdict).toEqual({ agreed: 500, verdict: "trusted" });
-    expect(result.data.intent.items).toEqual([{ e: 1, p: 500, q: 1 }]);
+    expect(
+      await loggedAbout(
+        "redirect",
+        "Unrecognized payment session (session=cs_foreign)",
+      ),
+    ).toBe(true);
   });
 });

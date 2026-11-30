@@ -1,5 +1,4 @@
 import { bookingError, parseCustomPrice } from "#booking/form.ts";
-import type { OutcomeTable } from "#booking/place-order.ts";
 import { bookingLimiter } from "#db/booking-attempts.ts";
 import { getListingWithCountBySlug } from "#db/listings/records.ts";
 import { apiError, apiResponse } from "#routes/api/cors.ts";
@@ -9,6 +8,7 @@ import { orResponse, withHeaders } from "#routes/response.ts";
 import type { BookingResult } from "#shared/booking.ts";
 import { fieldName } from "#shared/column-names.ts";
 import { FormParams } from "#shared/form-data.ts";
+import type { KindAnswers } from "#shared/fp-bind.ts";
 import { BOOKING_LOCKOUT_MS } from "#shared/limits.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
@@ -24,7 +24,7 @@ const refusalResponse = (error: string): Response =>
 /** The public booking JSON body for each way a booking can end. The
  * standalone and folded booking paths share it, so the two spell the contract
  * one way. */
-const BOOKING_RESPONSES: OutcomeTable<BookingResult, Response> = {
+const BOOKING_RESPONSES: KindAnswers<BookingResult, Response> = {
   // The hosted checkout page where the buyer finishes paying.
   checkout: ({ checkoutUrl }) => apiResponse({ booking: { checkoutUrl } }),
   checkout_failed: () => apiError(bookingError.paymentSessionFailed, 500),
