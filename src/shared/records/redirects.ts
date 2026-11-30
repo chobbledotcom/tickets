@@ -4,7 +4,6 @@
  * declares no update.
  */
 
-import { records } from "#db/record-table.ts";
 import {
   createRedirect,
   deleteRedirect,
@@ -22,12 +21,8 @@ import {
   checkRedirectTo,
   redirectKeyOfTarget,
 } from "#shared/redirect-paths.ts";
-import {
-  defineRecord,
-  logNameActivity,
-  type RecordShapeOf,
-} from "#shared/rest/record.ts";
-import { commitCommand, deleteCommand } from "#shared/rest/record-command.ts";
+import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
+import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 /** The one redirect rule. It keeps the key of the missing page and the new
@@ -54,8 +49,6 @@ export const redirectRule = (input: RedirectInput): Result<RedirectInput> => {
     : okResult({ fromPath: fromPath.value, toUrl: toUrl.value });
 };
 
-const logRedirect = logNameActivity("Redirect");
-
 /** The name of a redirect is the page that it leaves. */
 const fromPathOf = ({ fromPath }: { fromPath: string }): string => fromPath;
 
@@ -72,20 +65,10 @@ export const redirectRecord = defineRecord<
   rule: redirectRule,
   surface: { deleteDestination: "redirectDelete", list: "redirects" },
   table: tables.redirects,
-  write: {
-    create: (input) =>
-      commitCommand<Redirect, RedirectInput, RedirectConflict>({
-        input,
-        log: (row) => logRedirect(fromPathOf(row), "created"),
-        message: (conflict) => t(`redirects.error.${conflict}`),
-        rule: redirectRule,
-        stored: null,
-        write: createRedirect,
-      }),
-    remove: deleteCommand(
-      records.redirects.find,
-      (row) => deleteRedirect(row.id),
-      (row) => logRedirect(fromPathOf(row), "deleted"),
-    ),
-  },
+  write: resultWrites<Redirect, RedirectInput, RedirectConflict>({
+    create: createRedirect,
+    message: (conflict) => t(`redirects.error.${conflict}`),
+    remove: removeRow((row) => deleteRedirect(row.id)),
+    transaction: "own",
+  }),
 });

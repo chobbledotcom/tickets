@@ -35,6 +35,7 @@ import {
   type StateOf,
   type UpdateCommand,
   type WritePlan,
+  type WritesFromRecord,
   type WriteVerdict,
 } from "#shared/rest/record-contract.ts";
 import {
@@ -100,14 +101,28 @@ type DeclaredSpec<
   NameField extends (keyof FullRowOf<Shape> & string) | undefined,
 > = Omit<RecordSpec<Shape, NameField, Surface>, "deleteRefusal" | "write"> & {
   readonly deleteRefusal?: Refusal;
-  readonly write?: RecordWrites<
-    InputOf<Shape>,
-    FullRowOf<Shape>,
-    Create & WriteVerdict<FullRowOf<Shape>>,
-    Update & WriteVerdict<FullRowOf<Shape>>,
-    Remove & DeleteVerdict
-  >;
+  readonly write?:
+    | DeclaredWrites<Shape, Create, Update, Remove>
+    | WritesFromRecord<
+        InputOf<Shape>,
+        FullRowOf<Shape>,
+        DeclaredWrites<Shape, Create, Update, Remove>
+      >;
 };
+
+/** The domain commands one declaration gives, with their declared answers. */
+type DeclaredWrites<
+  Shape extends RecordShape,
+  Create,
+  Update,
+  Remove,
+> = RecordWrites<
+  InputOf<Shape>,
+  FullRowOf<Shape>,
+  Create & WriteVerdict<FullRowOf<Shape>>,
+  Update & WriteVerdict<FullRowOf<Shape>>,
+  Remove & DeleteVerdict
+>;
 
 /**
  * A function that defines one record of a known shape. Each answer type
@@ -428,10 +443,21 @@ const buildRecord = <
       removeRow(id, input, actor, existing, table),
     );
 
-  const write = spec.write;
+  /** Domain writes built from the record's facts read its load, its rule, and
+   * its activity line here. */
+  const write =
+    typeof spec.write === "function"
+      ? spec.write({
+          load,
+          log: (row, verb, tx) =>
+            logNameActivity(spec.activityName)(spec.nameOf(row), verb, tx),
+          rule: (input, stored) =>
+            rule(input, stored === null ? null : storedValues(stored)),
+        })
+      : spec.write;
   /** The domain update, or the error of a record that declares none. */
   const updateOf = (
-    declared: NonNullable<typeof spec.write>,
+    declared: RecordWrites<Input, FullRow>,
   ): UpdateCommand<Input, WriteVerdict<FullRow>> => {
     if (declared.update === undefined) {
       throw new Error(`The record for ${surface.list} declares no update`);
