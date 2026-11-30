@@ -87,13 +87,14 @@ type NamedStep<T> = {
 };
 
 /** The record of the step's name: the existing one, the one a real run
- *  creates, or undefined when plan mode would create it. The server folds
+ *  creates, or null when plan mode would create it, since a plan
+ *  writes nothing. The server folds
  *  case and trims names, so a record under another spelling is the same
  *  record, and a rerun never duplicates it. */
-const ensureNamed = async <T>(
+const ensureNamedOrNull = async <T>(
   report: ImportReport,
   step: NamedStep<T>,
-): Promise<T | undefined> => {
+): Promise<T | null> => {
   const found = uniqueByName(
     step.existing,
     step.nameOf,
@@ -103,7 +104,7 @@ const ensureNamed = async <T>(
   if (found !== undefined) return found;
   if (step.create === null) {
     line(report, subjectLine("plan", step.subject.plan));
-    return;
+    return null;
   }
   const created = await step.create();
   report.created[step.counter] += 1;
@@ -142,22 +143,22 @@ const syncAttributeOptions = async (
   transport: AdminApiTransport,
   name: string,
   values: readonly string[],
-  attribute: AdminApiAttribute | undefined,
+  attribute: AdminApiAttribute | null,
   mode: ImportMode,
   report: ImportReport,
   optionIds: Map<string, number>,
 ): Promise<void> => {
   for (const value of values) {
     // Two options with one text inside one attribute are indistinguishable.
-    const option = await ensureNamed(report, {
+    const option = await ensureNamedOrNull(report, {
       ambiguity: (count) =>
         `attribute '${name}' has ${count} options named '${value}'; delete all but one on the site and rerun`,
       counter: "options",
       create:
-        mode === "plan" || attribute === undefined
+        mode === "plan" || attribute === null
           ? null
           : () => createOption(transport, attribute, value),
-      existing: attribute === undefined ? [] : attribute.options,
+      existing: attribute === null ? [] : attribute.options,
       name: value,
       nameOf: (item) => item.text,
       subject: {
@@ -165,7 +166,7 @@ const syncAttributeOptions = async (
         run: `option ${name}: ${value}`,
       },
     });
-    if (option !== undefined) optionIds.set(optionKey(name, value), option.id);
+    if (option !== null) optionIds.set(optionKey(name, value), option.id);
   }
 };
 
@@ -202,7 +203,7 @@ const syncAttributes = async (
   ).attributes;
   const optionIds = new Map<string, number>();
   for (const { name, values } of planned) {
-    const attribute = await ensureNamed(report, {
+    const attribute = await ensureNamedOrNull(report, {
       ambiguity: (count) =>
         `attribute '${name}' matches ${count} existing attributes; rename all but one on the site and rerun`,
       counter: "attributes",
@@ -250,7 +251,7 @@ const syncGroups = async (
 ): Promise<Map<string, number>> => {
   const idsBySlug = new Map<string, number>();
   for (const { name, slug } of entries) {
-    const group = await ensureNamed(report, {
+    const group = await ensureNamedOrNull(report, {
       ambiguity: (count) =>
         `group '${name}' matches ${count} existing groups; rename all but one on the site and rerun`,
       counter: "groups",
@@ -272,7 +273,7 @@ const syncGroups = async (
       nameOf: (item) => item.name,
       subject: { plan: `group ${name}`, run: `group ${name}` },
     });
-    if (group === undefined) continue;
+    if (group === null) continue;
     // A package is a bookable bundle, not a category: attaching imported
     // products to it by name would change the package's contents.
     if (group.is_package) {
