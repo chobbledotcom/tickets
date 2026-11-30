@@ -28,13 +28,12 @@ type EmailFormData = {
 };
 
 export const handleEmailPost = settingsHandler<EmailFormData>({
-  advanced: true,
+  endpoint: "email",
   extract: (form) => ({
     apiKey: processSecretField(form, "emailApiKey"),
     fromAddress: form.getString("emailFromAddress"),
     provider: form.getString("emailProvider"),
   }),
-  formId: "settings-email",
   log: ({ provider }) =>
     provider === ""
       ? t("success.email_provider_disabled")

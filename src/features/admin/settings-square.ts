@@ -56,8 +56,8 @@ export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
  * Handle POST /admin/settings/square-webhook - owner only
  */
 export const handleAdminSquareWebhookPost = settingsSecret({
+  endpoint: "squareWebhook",
   field: "squareWebhookSignatureKey",
-  formId: "settings-square-webhook",
   label: "Square webhook signature key",
   save: (v) => settings.update.square.webhookSignatureKey(v),
   validate: validateSquareWebhookSignatureKey,
