@@ -1,18 +1,21 @@
-import { logActivity } from "#db/activity-log.ts";
 import { parseTaxPolicy } from "#db/settings/tax.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { formPost, OWNER_FORM } from "#routes/auth.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import type { SettingsFormValues } from "#routes/admin/settings-form-handler.ts";
+import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 
-const formId = "settings-tax";
-const destination = "/admin/settings";
+type TaxValues = SettingsFormValues<typeof SETTINGS_FORMS.tax>;
 
 type TaxFormResult =
   | { ok: true; policy: TaxPolicy; expected: TaxPolicy }
   | { ok: false; error: string };
+
+/** The rate box's own `pattern`, matched against the whole text the way the
+ *  browser matches it. */
+const TAX_RATE_PATTERN = new RegExp(
+  `^(?:${SETTINGS_FORMS.tax.fields[1].pattern})$`,
+);
 
 /** Reads the posted rate into basis points: "12" or "12.5" or "12.50". The
  * settings page shows one error for every bad rate, so the parser carries no
@@ -20,53 +23,46 @@ type TaxFormResult =
 const parseTaxRate = (
   raw: string,
 ): { ok: true; rateBasisPoints: number } | { ok: false } => {
-  if (!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(raw)) return { ok: false };
+  if (!TAX_RATE_PATTERN.test(raw)) return { ok: false };
   const [whole, fraction = ""] = raw.split(".");
   const rateBasisPoints = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
   if (!Number.isSafeInteger(rateBasisPoints)) return { ok: false };
   return { ok: true, rateBasisPoints };
 };
 
-export const parseTaxSettingsForm = (form: FormParams): TaxFormResult => {
-  const mode = form.getString("taxMode");
-  const storedExpected = form.getString("expectedTax");
-  if (
-    !storedExpected ||
-    !["none", "add_to_total", "calculate_from_total"].includes(mode)
-  ) {
-    return { error: t("settings.tax_invalid"), ok: false };
-  }
+/** Reads the tax form. The form definition already refused a mode that the
+ *  radios do not offer. */
+export const parseTaxSettings = (values: TaxValues): TaxFormResult => {
+  const { expectedTax, taxMode, taxRate } = values;
+  if (!expectedTax) return { error: t("settings.tax_invalid"), ok: false };
   let expected: TaxPolicy;
   try {
-    expected = parseTaxPolicy(storedExpected);
+    expected = parseTaxPolicy(expectedTax);
   } catch {
     return { error: t("settings.tax_invalid"), ok: false };
   }
-  const raw = form.get("taxRate") ?? "";
-  if (mode === "none" && raw === "")
+  if (taxMode === "none" && taxRate === "")
     return { expected, ok: true, policy: { mode: "none" } };
-  const rate = parseTaxRate(raw);
+  const rate = parseTaxRate(taxRate);
   if (!rate.ok) return { error: t("settings.tax_rate_invalid"), ok: false };
   return {
     expected,
     ok: true,
     policy:
-      mode === "none"
+      taxMode === "none"
         ? { mode: "none" }
-        : {
-            mode: mode as "add_to_total" | "calculate_from_total",
-            rateBasisPoints: rate.rateBasisPoints,
-          },
+        : { mode: taxMode, rateBasisPoints: rate.rateBasisPoints },
   };
 };
 
-export const handleTaxPost = formPost(OWNER_FORM)(async (form) => {
-  const parsed = parseTaxSettingsForm(form);
-  if (!parsed.ok) return errorRedirect(destination, parsed.error, formId);
-  if (!(await settings.update.tax(parsed.policy, parsed.expected))) {
-    return errorRedirect(destination, t("settings.tax_stale"), formId);
-  }
-  const message = t("settings.tax_saved");
-  await logActivity(message);
-  return redirect(destination, message, true, { formId });
-});
+/** Saves the tax form. The result is the refusal message, or null when the
+ *  policy saved. The save refuses a stored policy that moved since the form
+ *  opened. */
+export const saveTaxSettings = async (
+  values: TaxValues,
+): Promise<string | null> => {
+  const parsed = parseTaxSettings(values);
+  if (!parsed.ok) return parsed.error;
+  const saved = await settings.update.tax(parsed.policy, parsed.expected);
+  return saved ? null : t("settings.tax_stale");
+};
