@@ -723,7 +723,7 @@
   "test/integration/server/misc-admin-handlers.test.ts": 3,
   "test/integration/server/news-feed.test.ts": 1,
   "test/integration/server/news-public.test.ts": 2,
-  "test/integration/server/news/admin.test.ts": 4,
+  "test/integration/server/news/admin.test.ts": 3,
   "test/integration/server/package-children/availability.test.ts": 3,
   "test/integration/server/package-children/bookings.test.ts": 1,
   "test/integration/server/package-children/configuration-drift.test.ts": 2,

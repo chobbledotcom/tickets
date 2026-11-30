@@ -5,7 +5,6 @@ import { getDb } from "#db/client.ts";
 import { getNewsPostCards } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import { CONTENT_FIELD_LIMITS } from "#routes/admin/content-form-fields.ts";
 import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
 import {
   expectErrorFlash,
@@ -54,9 +53,9 @@ describeWithEnv("server (admin news)", { db: true }, () => {
     test("the shared content fields render their input limits", async () => {
       const html = await expectHtmlResponse(await adminGet(`${BASE}/new`), 200);
       expectIncludesAll(html, [
-        `maxlength="${CONTENT_FIELD_LIMITS.name}" name="name"`,
-        `maxlength="${CONTENT_FIELD_LIMITS.metaTitle}" name="metaTitle"`,
-        `maxlength="${CONTENT_FIELD_LIMITS.metaDescription}" name="metaDescription"`,
+        'maxlength="250" name="name"',
+        'maxlength="64" name="metaTitle"',
+        'maxlength="160" name="metaDescription"',
       ]);
     });
 

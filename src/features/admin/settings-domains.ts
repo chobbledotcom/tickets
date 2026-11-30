@@ -79,7 +79,7 @@ const runBunnyDomainTask = <T extends { ok: true }>(
 
 /** Handle POST /admin/settings/custom-domain - save custom domain */
 export const handleCustomDomainPost = advancedSettingsRoute(
-  withSettingsFields("settings-custom-domain", async (form, errorPage) => {
+  withSettingsFields("customDomain", async (form, errorPage) => {
     const cdnError = requireBunnyCdn(errorPage, "settings-custom-domain");
     if (cdnError) return cdnError;
     const raw = form.getString("customDomain").toLowerCase();
@@ -180,7 +180,7 @@ const FORM_ID_HOST_SUBDOMAIN = "settings-host-subdomain";
 
 /** Handle POST /admin/settings/host-subdomain - preview or register subdomain */
 export const handleHostSubdomainPost = advancedSettingsRoute(
-  withSettingsFields("settings-host-subdomain", async (form, errorPage) => {
+  withSettingsFields("hostSubdomain", async (form, errorPage) => {
     if (!isBunnyDnsEnabled()) {
       return errorPage(
         t("settings.subdomain.flash.not_configured"),

@@ -40,8 +40,8 @@ const makeSave = (): SaveSpy => mockFn(() => Promise.resolve());
 
 /** One handler config: the email API key field, saved by the given spy. */
 const emailKeyConfig = (saveFn: SaveSpy): SettingsHandlerConfig<string> => ({
+  endpoint: "email",
   extract: (form) => form.getString(FIELD),
-  formId: FORM_ID,
   label: "Email settings",
   save: saveFn,
 });
@@ -59,8 +59,8 @@ const KEY_SAVERS: [
     "secretFieldHandler",
     (saveFn) =>
       secretFieldHandler({
+        endpoint: "email",
         field: FIELD,
-        formId: FORM_ID,
         label: "API key",
         save: saveFn,
       }),
@@ -120,8 +120,8 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     const saveFn = makeSave();
     const response = await runHandler(
       secretFieldHandler({
+        endpoint: "email",
         field: FIELD,
-        formId: FORM_ID,
         label: "API key",
         save: saveFn as (value: string) => Promise<void>,
       }),

@@ -1,7 +1,7 @@
 /**
  * The SEO and content form fields shared by the Site tab's content editors
- * (Pages, News). The value helpers pre-fill an edit form and read a submitted
- * one.
+ * (Pages, News). The value helper reads a submitted form. The site-pages JSON
+ * API reads each box's label and cap from these fields.
  */
 
 import { pick } from "@std/collections";
@@ -12,11 +12,8 @@ import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { slugFieldBase } from "#templates/fields/validators.ts";
 
-/**
- * The shared SEO/content fields' character limits, keyed by the form field
- * name a new content editor imports.
- */
-export const CONTENT_FIELD_LIMITS = {
+/** The shared SEO/content fields' character limits, keyed by box name. */
+const CONTENT_FIELD_LIMITS = {
   content: MAX_TEXTAREA_LENGTH,
   // The SEO caps are display limits, not storage limits. Search engines
   // truncate a title past ~64 characters and a description past ~160. A
@@ -151,16 +148,6 @@ export const defineContentForms = <
     }),
   };
 };
-
-/** Values for pre-filling a content editor's edit form, keyed by box name. */
-export const contentFieldValues = (row: {
-  content: string;
-  metaDescription: string;
-  metaTitle: string;
-  name: string;
-  slug: string;
-}): Record<string, string> =>
-  pick(row, ["content", "metaDescription", "metaTitle", "name", "slug"]);
 
 type SeoContentValues = {
   content: string;

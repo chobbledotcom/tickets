@@ -7,11 +7,10 @@ import {
   hostOverrideHint,
   WalletSettingsForm,
 } from "#templates/admin/settings/wallet-settings.tsx";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 
-export const GoogleWalletForm = (s: AdvancedSettingsPageState): JSX.Element =>
-  WalletSettingsForm({
-    action: "/admin/settings/google-wallet",
+export const GoogleWalletForm: AdvancedSettingsSection = (s) =>
+  WalletSettingsForm("googleWallet", {
     configured: s.googleWalletConfigured,
     description: (
       <p>
@@ -22,7 +21,6 @@ export const GoogleWalletForm = (s: AdvancedSettingsPageState): JSX.Element =>
         {hostOverrideHint(s.hostGoogleWalletLabel, s.googleWalletConfigured)}
       </p>
     ),
-    formId: "settings-google-wallet",
     secretFields: [
       {
         labelKey: "settings.advanced.google_service_key",
