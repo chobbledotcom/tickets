@@ -2,7 +2,12 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { countsRose } from "#scripts/check-runner.ts";
 import { findIssues } from "#scripts/check-ste/rules.ts";
-import { freshEntry } from "#scripts/check-ste/run.ts";
+import { identityOf } from "#scripts/check-ste/run.ts";
+import { countBy } from "#scripts/count-by.ts";
+
+/** The baseline entry one document holds today. */
+const freshEntry = (content: string): Record<string, number> =>
+  countBy(identityOf)(findIssues(content));
 
 describe("STE Markdown block contract", () => {
   test("finds phrases across soft wraps at their source line", () => {
