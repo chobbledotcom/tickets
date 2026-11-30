@@ -1,5 +1,7 @@
+import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { settingsDefinitionFields } from "#shared/settings/definition-fields.ts";
 import { settingsFieldAttributes } from "#shared/settings/fields.ts";
 import type {
   BooleanSettingsFormConfig,
@@ -8,6 +10,9 @@ import type {
   FieldSpec,
   FieldsSettingsFormConfig,
   FormCopyBase,
+  HostOverride,
+  InputFieldSpec,
+  PassphraseFieldSpec,
   RadiosFieldSpec,
   SecretFieldSpec,
   SelectFieldSpec,
@@ -15,10 +20,10 @@ import type {
   TextareaSettingsFormConfig,
   TextSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
-import { settingsDefinitionFields } from "#shared/settings/forms.ts";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
+import { MaskedTextarea } from "#templates/components/masked-textarea.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 import {
   choiceOptions,
@@ -36,11 +41,21 @@ type StateFieldOf<Value> = Value extends {
     ? Field
     : never;
 
-type FormStateField<Definition> = Definition extends {
-  fields: readonly (infer Field)[];
+type HostOverrideStateField<Definition> = Definition extends {
+  hostOverride: HostOverride;
 }
-  ? StateFieldOf<Field>
-  : StateFieldOf<Definition>;
+  ?
+      | Definition["hostOverride"]["labelStateField"]
+      | Definition["hostOverride"]["configuredStateField"]
+  : never;
+
+type FormStateField<Definition> =
+  | (Definition extends {
+      fields: readonly (infer Field)[];
+    }
+      ? StateFieldOf<Field>
+      : StateFieldOf<Definition>)
+  | HostOverrideStateField<Definition>;
 
 type FitsState<Definition, State> =
   Exclude<FormStateField<Definition>, keyof State & string> extends never
@@ -62,14 +77,22 @@ const resolveCopy = (
   build: (() => string) | undefined,
 ): string | undefined => (key !== undefined ? t(key) : build?.());
 
-const description = (copy: FormCopyBase): Child => {
+/** `note` ends the description paragraph. */
+const description = (copy: FormCopyBase, note: Child): Child => {
   const body = copy.descriptionHtml ? (
     <Raw html={t(copy.descriptionKey)} />
   ) : (
     t(copy.descriptionKey)
   );
   // "block" copy carries its own block markup, so no paragraph wrapper.
-  return copy.descriptionHtml === "block" ? body : <p>{body}</p>;
+  return copy.descriptionHtml === "block" ? (
+    body
+  ) : (
+    <p>
+      {body}
+      {note}
+    </p>
+  );
 };
 
 const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
@@ -78,10 +101,11 @@ const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
 const formSection = (
   definition: Pick<SettingsFormConfig, "copy" | "name">,
   children: Child,
+  note?: Child,
 ): JSX.Element =>
   settingsSectionWith(
     {
-      description: description(definition.copy),
+      description: description(definition.copy, note),
       endpoint: definition.name,
       submitLabel: submitLabel(definition.copy),
       title: t(definition.copy.titleKey),
@@ -240,8 +264,60 @@ const secretField = (spec: SecretFieldSpec, state: object): JSX.Element => (
   />
 );
 
+const passphraseField = (
+  spec: PassphraseFieldSpec,
+  state: object,
+): JSX.Element => {
+  const limits = { maxlength: spec.maxlength, name: spec.fieldName };
+  return (
+    <label>
+      {t(spec.labelKey)}
+      <input
+        autocomplete="off"
+        minlength={spec.minlength}
+        {...limits}
+        placeholder={t(spec.placeholderKey)}
+        type="password"
+        value={
+          booleanState(state, spec.configuredStateField)
+            ? MASK_SENTINEL
+            : undefined
+        }
+      />
+      <Raw html={t(spec.helpHtmlKey)} />
+    </label>
+  );
+};
+
+const inputField = (spec: InputFieldSpec, state: object): JSX.Element => (
+  <TextField
+    label={t(spec.labelKey)}
+    name={spec.fieldName}
+    placeholder={
+      spec.placeholderKey === undefined
+        ? spec.placeholder
+        : t(spec.placeholderKey)
+    }
+    type={spec.inputType}
+    value={stringState(state, spec.stateField)}
+  />
+);
+
 const renderField = (spec: FieldSpec, state: object): Child => {
   switch (spec.kind) {
+    case "input":
+      return inputField(spec, state);
+    case "passphrase":
+      return passphraseField(spec, state);
+    case "secretTextarea":
+      return (
+        <MaskedTextarea
+          configured={booleanState(state, spec.configuredStateField)}
+          labelKey={spec.labelKey}
+          name={spec.fieldName}
+          placeholder={spec.placeholder}
+        />
+      );
     case "hidden":
       return (
         <input
@@ -272,13 +348,33 @@ const renderField = (spec: FieldSpec, state: object): Child => {
   }
 };
 
+/** The sentence on the host's credentials: the site falls back to them until
+ *  it saves its own, which then override them. Empty when the host has none. */
+const hostOverrideNote = (
+  override: HostOverride | undefined,
+  state: object,
+): string => {
+  if (override === undefined) return "";
+  const hostLabel = stringState(state, override.labelStateField);
+  if (!hostLabel) return "";
+  return booleanState(state, override.configuredStateField)
+    ? ` Overriding: ${hostLabel}.`
+    : ` Currently using: ${hostLabel}. Override below or leave empty to keep using host config.`;
+};
+
 const fieldsForm = (
   definition: FieldsSettingsFormConfig,
   state: object,
 ): JSX.Element =>
   formSection(
     definition,
-    definition.fields.map((spec) => renderField(spec, state)),
+    [
+      definition.fields.map((spec) => renderField(spec, state)),
+      definition.copy.footerHtmlKey !== undefined ? (
+        <Raw html={t(definition.copy.footerHtmlKey)} />
+      ) : undefined,
+    ],
+    hostOverrideNote(definition.hostOverride, state),
   );
 
 /** Render a settings form from its registry definition. The definition's
