@@ -6,10 +6,11 @@
 
 import type { ValueForm } from "./field-docs.ts";
 
-export const TEXT: ValueForm = { form: "text" };
+export const TEXT = { form: "text" } as const satisfies ValueForm;
 
 /** A list whose entries are objects with these keys. */
-export const listOfObjects = (names: readonly string[]): ValueForm => ({
-  form: "list_of",
-  of: { form: "object", names },
-});
+export const listOfObjects = (names: readonly string[]) =>
+  ({
+    form: "list_of",
+    of: { form: "object", names },
+  }) as const satisfies ValueForm;

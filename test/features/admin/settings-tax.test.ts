@@ -3,31 +3,28 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { attendeeTaxSavedMessage } from "#routes/admin/attendee-tax.ts";
-import { parseTaxSettingsForm } from "#routes/admin/settings-tax.ts";
-import { FormParams } from "#shared/form-data.ts";
+import { parseTaxSettings } from "#routes/admin/settings-tax.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
 
-const formOf = (entries: Record<string, string>): FormParams => {
-  const form = new FormParams();
-  for (const [key, value] of Object.entries(entries)) form.set(key, value);
-  return form;
-};
+type TaxValues = Parameters<typeof parseTaxSettings>[0];
 
-const settingsForm = (entries: Record<string, string>): FormParams =>
-  formOf({
-    expectedTax: JSON.stringify({ mode: "none" }),
-    ...entries,
-  });
+/** The tax form values, expecting no stored tax and a blank rate. */
+const settingsForm = (entries: Partial<TaxValues>): TaxValues => ({
+  expectedTax: JSON.stringify({ mode: "none" }),
+  taxMode: "none",
+  taxRate: "",
+  ...entries,
+});
 
-describe("parseTaxSettingsForm", () => {
+describe("parseTaxSettings", () => {
   test("accepts none with a blank rate", () => {
-    const parsed = parseTaxSettingsForm(
+    const parsed = parseTaxSettings(
       settingsForm({ taxMode: "none", taxRate: "" }),
     );
     expect(parsed).toEqual({
@@ -38,7 +35,7 @@ describe("parseTaxSettingsForm", () => {
   });
 
   test("accepts none with a rate typed in", () => {
-    const parsed = parseTaxSettingsForm(
+    const parsed = parseTaxSettings(
       settingsForm({ taxMode: "none", taxRate: "20" }),
     );
     expect(parsed).toEqual({
@@ -49,7 +46,7 @@ describe("parseTaxSettingsForm", () => {
   });
 
   test("parses a rate into basis points", () => {
-    const parsed = parseTaxSettingsForm(
+    const parsed = parseTaxSettings(
       settingsForm({ taxMode: "add_to_total", taxRate: "20.5" }),
     );
     expect(parsed).toEqual({
@@ -59,18 +56,8 @@ describe("parseTaxSettingsForm", () => {
     });
   });
 
-  test("refuses an unknown mode", () => {
-    const parsed = parseTaxSettingsForm(
-      settingsForm({ taxMode: "wat", taxRate: "" }),
-    );
-    expect(parsed).toEqual({
-      error: "Tax settings are invalid. Reload the page and try again.",
-      ok: false,
-    });
-  });
-
   test("refuses a rate that is not a number", () => {
-    const parsed = parseTaxSettingsForm(
+    const parsed = parseTaxSettings(
       settingsForm({ taxMode: "add_to_total", taxRate: "twenty" }),
     );
     expect(parsed).toEqual({
@@ -80,21 +67,18 @@ describe("parseTaxSettingsForm", () => {
   });
 
   test("refuses an unreadable stored expected policy", () => {
-    const parsed = parseTaxSettingsForm(
-      formOf({ expectedTax: "{", taxMode: "none", taxRate: "" }),
-    );
+    const parsed = parseTaxSettings(settingsForm({ expectedTax: "{" }));
     expect(parsed).toEqual({
       error: "Tax settings are invalid. Reload the page and try again.",
       ok: false,
     });
   });
 
-  test("treats a missing rate field as blank", () => {
-    const parsed = parseTaxSettingsForm(settingsForm({ taxMode: "none" }));
+  test("refuses a form without the policy it read", () => {
+    const parsed = parseTaxSettings(settingsForm({ expectedTax: "" }));
     expect(parsed).toEqual({
-      expected: { mode: "none" },
-      ok: true,
-      policy: { mode: "none" },
+      error: "Tax settings are invalid. Reload the page and try again.",
+      ok: false,
     });
   });
 });
@@ -212,6 +196,31 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     const html = await page.text();
     expect(hasCheckedInput(html, "taxMode", "add_to_total")).toBe(true);
     expect(inputTagWithValue(html, "20.00", "taxRate")).not.toBe("");
+  });
+
+  test("refuses a mode that the form does not offer", async () => {
+    await settings.update.tax({ mode: "none" });
+    const { response } = await adminFormPost("/admin/settings/tax", {
+      expectedTax: JSON.stringify({ mode: "none" }),
+      taxMode: "wat",
+      taxRate: "20",
+    });
+    expectFlash(
+      response,
+      "Tax settings are invalid. Reload the page and try again.",
+      false,
+    );
+    expect(settings.tax).toEqual({ mode: "none" });
+  });
+
+  test("treats a missing rate box as blank", async () => {
+    await settings.update.tax({ mode: "none" });
+    const { response } = await adminFormPost("/admin/settings/tax", {
+      expectedTax: JSON.stringify({ mode: "none" }),
+      taxMode: "none",
+    });
+    expectFlash(response, "Tax settings saved");
+    expect(settings.tax).toEqual({ mode: "none" });
   });
 
   test("refuses a rate the site cannot store", async () => {

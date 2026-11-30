@@ -4,8 +4,12 @@
  * canonical shape instead of re-deriving it (hand-rolled key checks or casts).
  */
 
+import { mapValues } from "@std/collections";
 import * as v from "valibot";
-import { ApiQuantitySchema } from "#routes/api/request-schemas.ts";
+import {
+  ApiQuantitySchema,
+  PACKAGE_BOOKING_FIELDS,
+} from "#routes/api/request-schemas.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
@@ -13,7 +17,7 @@ import { byFieldKey } from "#shared/rest/field-specs.ts";
 import { fieldValueSchema } from "#shared/rest/field-values.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { EmailSchema } from "#shared/validation/email.ts";
-import { CONTACT_FIELDS, DayPricesSchema, MAX_DURATION_DAYS } from "#types";
+import { DayPricesSchema, MAX_DURATION_DAYS } from "#types";
 
 /**
  * Shape of a public listing as returned by the JSON API (mirrors the production
@@ -307,28 +311,39 @@ export const PackageResponseSchema = v.union([
   }),
 ]);
 
+/** The value forms that a package booking key takes. */
+type PackageBookingForm =
+  (typeof PACKAGE_BOOKING_FIELDS)[keyof typeof PACKAGE_BOOKING_FIELDS]["value"]["form"];
+
+/** How a documented example must fill each value form. A digit string spells
+ *  a number, as the endpoint reads it. */
+const EXAMPLE_VALUES: Record<PackageBookingForm, v.GenericSchema> = {
+  date: IsoDateSchema,
+  list_of: v.array(v.unknown()),
+  text: NonEmpty,
+  whole_number: ApiQuantitySchema,
+};
+
+/** One documented key as an example fills it. A key that the docs mark
+ *  required must be there. */
+const exampleEntry = (field: {
+  required?: boolean;
+  value: { form: PackageBookingForm };
+}): v.GenericSchema =>
+  field.required
+    ? EXAMPLE_VALUES[field.value.form]
+    : v.optional(EXAMPLE_VALUES[field.value.form]);
+
 /**
- * A booking request as `POST /api/packages/:slug/book` accepts it. The email
- * goes through the app's own email schema, so a documented example that would
- * be turned away cannot pass.
+ * A booking request as `POST /api/packages/:slug/book` accepts it, built from
+ * the endpoint's own key table. Which contact keys a booking must fill in is
+ * checked against the package's own `fields` list, not here. The email goes
+ * through the app's own email schema, because the documented package asks
+ * for one.
  */
 export const PackageBookRequestSchema = v.strictObject({
-  children: v.optional(v.array(v.unknown())),
-  date: v.optional(IsoDateSchema),
-  // Spelled as a number or as the digits of one, like the bundle count.
-  dayCount: v.optional(ApiQuantitySchema),
+  ...mapValues(PACKAGE_BOOKING_FIELDS, exampleEntry),
   email: EmailSchema,
-  name: NonEmpty,
-  // The endpoint takes one bundle when a booking says nothing, and reads a
-  // digit string as the number it spells.
-  quantity: v.optional(ApiQuantitySchema),
-  // The contact fields a package can ask for beyond the always-required name
-  // and email. Which of them a booking must fill in is checked against the
-  // package's own `fields` list, not here.
-  ...v.entriesFromList(
-    CONTACT_FIELDS.filter((field) => field !== "email"),
-    v.optional(NonEmpty),
-  ),
 });
 
 /** Every group field under its own value rule and its wire name, so the
