@@ -4,14 +4,15 @@
 import { getItemTargetsForReview } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import { entityPageById, type IdRouteHandler } from "#routes/entity.ts";
+import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { pageGuardAt } from "#routes/route-gates.ts";
+import type { RouteParams } from "#routes/router.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
-import type { RequestRoute } from "#shared/response-steps.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminReviewEditPage,
@@ -75,24 +76,42 @@ const handleReviewEditGet = entityPageById(
     ),
 );
 
-/** Refuse a review page while the reviews flag is off. */
-const whenReviews =
-  (handler: RequestRoute): RequestRoute =>
-  (request) =>
-    settings.reviewsEnabled ? handler(request) : notFoundResponse();
+/** Refuse a review route while the reviews flag is off, after its role guard. */
+type ReviewHandler = (
+  request: Request,
+  params?: RouteParams,
+) => Promise<Response>;
 
-/** Refuse a review page with an id while the reviews flag is off. */
-const whenReviewsById =
-  (handler: IdRouteHandler): IdRouteHandler =>
+const withReviews =
+  (route: string, handler: ReviewHandler): ReviewHandler =>
   (request, params) =>
-    settings.reviewsEnabled ? handler(request, params) : notFoundResponse();
+    pageGuardAt(route)(request, () =>
+      settings.reviewsEnabled ? handler(request, params) : notFoundResponse(),
+    );
+
+const LIST_PATH = adminPattern("siteReviews");
+const NEW_PATH = `${LIST_PATH}/new`;
+const DELETE_PATH = adminPattern("reviewDelete");
+const EDIT_PATH = adminPattern("reviewEdit");
 
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/site/reviews": whenReviews(pages.listGet),
-  "GET /admin/site/reviews/:id/delete": whenReviewsById(pages.deleteGet),
-  "GET /admin/site/reviews/:id/edit": whenReviewsById(handleReviewEditGet),
-  "GET /admin/site/reviews/new": whenReviews(pages.newGet),
-  "POST /admin/site/reviews": whenReviews(pages.createPost),
-  "POST /admin/site/reviews/:id/delete": whenReviewsById(pages.deletePost),
-  "POST /admin/site/reviews/:id/edit": whenReviewsById(pages.editPost),
+  "GET /admin/site/reviews": withReviews(LIST_PATH, pages.listGet),
+  "GET /admin/site/reviews/:id/delete": withReviews(
+    DELETE_PATH,
+    pages.deleteGet as ReviewHandler,
+  ),
+  "GET /admin/site/reviews/:id/edit": withReviews(
+    EDIT_PATH,
+    handleReviewEditGet as ReviewHandler,
+  ),
+  "GET /admin/site/reviews/new": withReviews(NEW_PATH, pages.newGet),
+  "POST /admin/site/reviews": withReviews(LIST_PATH, pages.createPost),
+  "POST /admin/site/reviews/:id/delete": withReviews(
+    DELETE_PATH,
+    pages.deletePost as ReviewHandler,
+  ),
+  "POST /admin/site/reviews/:id/edit": withReviews(
+    EDIT_PATH,
+    pages.editPost as ReviewHandler,
+  ),
 });
