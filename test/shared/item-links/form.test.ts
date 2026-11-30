@@ -1,10 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/form-data.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 
-const formOf = (values: readonly string[]): FormParams =>
-  ({ getAll: () => values }) as unknown as FormParams;
+const formOf = (values: readonly string[]): FormParams => {
+  const form = new FormParams();
+  for (const value of values) form.append("reviewItems", value);
+  return form;
+};
 
 describe("item link form parsing", () => {
   test("reads every valid kind and id", () => {

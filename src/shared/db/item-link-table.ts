@@ -8,7 +8,6 @@ import { recordsOf } from "#db/record-table.ts";
 import {
   and,
   type Condition,
-  type Expr,
   equal,
   named,
   wholeCondition,
@@ -19,7 +18,6 @@ import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto, type Write } from "#db/write.ts";
 import {
   type ItemLinkTarget,
-  type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 
@@ -30,27 +28,21 @@ type LinkStatements = (
   tx: TxScope,
 ) => readonly SqlStatement[] | Promise<readonly SqlStatement[]>;
 
-/** One node of a link table read, as the order step names it. */
-type LinkNode = {
-  itemId: Expr<number>;
-  itemType: Expr<ItemLinkType>;
-};
-
 /** The links one owner holds, in item order. The caller picks the columns. */
 export const itemLinksOfOwner = (
   table: TableHandle,
   ownerTable: TableHandle<TableWithId>,
   ownerId: number,
-) =>
-  from(table)
-    .where((row) => {
-      const link = row as unknown as Record<string, Expr<number>>;
-      return equal(link[`${ownerTable.singular}Id`]!, ownerId);
-    })
-    .orderBy((row) => {
-      const link = row as unknown as LinkNode;
-      return [link.itemType, link.itemId];
-    });
+) => {
+  const ownerColumn = `${ownerTable.singular}_id`;
+  const owner = named<number>(`${table.singular}.${ownerColumn}`);
+  return from(table)
+    .where(() => equal(owner, ownerId))
+    .orderBy(() => [
+      named<string>(`${table.singular}.item_type`),
+      named<number>(`${table.singular}.item_id`),
+    ]);
+};
 
 /** One replace step for an owner's links. */
 export type ItemLinkReplace = (
