@@ -46,8 +46,8 @@ describeWithEnv("public API creation VAT", { db: true, triggers: true }, () => {
           null,
           "http://localhost",
         );
-        expect(result.type).toBe("success");
-        if (result.type !== "success")
+        expect(result.kind).toBe("reserved");
+        if (result.kind !== "reserved")
           throw new Error("Booking did not complete");
         expect(
           (await getAttendeeBalanceState(result.attendee.id))?.remainingBalance,
@@ -70,7 +70,7 @@ describeWithEnv("public API creation VAT", { db: true, triggers: true }, () => {
         null,
         "http://localhost",
       );
-      if (result.type !== "success")
+      if (result.kind !== "reserved")
         throw new Error("Booking did not complete");
       await expectStoredAssessment(result.attendee.id, policy, 0);
     });

@@ -52,7 +52,6 @@ src/features/api/public-listing.ts::buildChildPublicListings~1eo8erl ??→||  au
 # v2 signed metadata (Phase 2d).
 src/shared/payment-helpers.ts::toBookingItems.foldedChildIds~1sr8ybw  ?? → || audited:1sm34tf # toBookingItems intent.allocations: ChildAllocation[]|undefined — an array is always truthy, undefined→[] either way
 src/shared/payment-helpers.ts::orderRecord.taxPolicy~1exa23e  ?? → || audited:1sm34tf # intent.taxPolicy: TaxPolicy|undefined — a TaxPolicy is a valibot object, always truthy, so only undefined reaches settings.tax either way
-src/shared/payments.ts::createActiveCheckout.provider~1d3a308  Payments are on with no provider → "" audited:0yhcw4j # unreachable: both callers (booking.ts, folded-booking.ts) run it only after isPaymentsEnabled(), which needs settings.paymentProvider set, so getActivePaymentProvider always loads a provider and requireValue never raises this message
 src/shared/session-metadata.ts::parsePackedFields~0lfi795  || → && audited:06o8ebx # parsed JSON null/falsy primitives return {} in both forms; truthy primitives expose none of PACKED_KEYS and also produce {}
 
 # The SumUp machine has no split move. Representative tags label only the test
@@ -188,7 +187,6 @@ src/shared/url-safety.ts::isIpLiteral~1d8tf9e  true → false audited:17s6jj1 # 
 src/ui/templates/admin/images.tsx::imageValue.altText~1s6oq8f ??→||  audited:1cashdd   # altText ?? "" vs || "": identical for every string — "" falls through to "" either way
 src/ui/templates/admin/images.tsx::imageValue.name~0pg0nzi  ?? → || audited:0bs4xwa # name ?? "" vs || "": identical for every string — "" falls through to "" either way
 src/ui/templates/admin/images.tsx::imageColumns~0lssgxj  thumbnail → "" audited:0bs4xwa # renderTable reads a column key only for its columnKeys lookup, its hiddenKeys lookup, and a saved filter. The images library page and the item image pickers pass none of these, and the guide reference table covers the listing and attendee tables only, so this key reaches no output
-src/ui/templates/admin/images.tsx::imageColumns~06lk820  name → "" audited:01pyjla # same as the thumbnail key above — the images table supplies no columnKeys, no hiddenKeys, and no filter
 src/ui/templates/admin/images.tsx::imageColumns~11ld3ik alt_text→""  audited:1cashdd   # same as the thumbnail key above — the images table supplies no columnKeys, no hiddenKeys, and no filter
 src/ui/templates/admin/images.tsx::imageEditBody~0yyu6ex  0 → 1 audited:01pyjla # the edit page renders one thumbnail, and LAZY_THUMBNAIL_FROM is 9, so every position below 9 gives the same eager tag
 src/features/admin/images.ts::parseImageTargets.itemType~01dj453   → "mutated" audited:0qhp2w3 # itemType destructure default: split(":") always yields ≥1 part, so the default is unreachable
@@ -200,24 +198,13 @@ src/features/admin/images.ts::parseImageTargets.itemId~1gk0kbs   → "mutated" a
 # value type here is "object" or undefined — an object is always truthy, and
 # undefined falls through to the RHS for both. (Source-side mirror at :245
 # holds the same type.)
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:120ieie # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:120ieie # same as :245 — Map<number,object>.get returns undefined or a truthy object
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:120ieie # questionTextMap.get returns undefined or a truthy validated question string
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:120ieie # sa?.answerId is undefined or a positive id, never 0
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:120ieie # sa?.answerText is undefined or a non-empty validated answer string
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:120ieie # ta?.answerId is undefined or a positive id, never 0
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?? → || audited:120ieie # ta?.answerText is undefined or a non-empty validated answer string
-
-# Attendee merge service (attendee-merge.ts) — `applyPiiDecisions` writes the
-# merged PII into `mergedPii` and returns it; `applyAttendeeMerge` is the sole
-# caller and it destructures ONLY `piiFieldsFromSource` from the return,
-# discarding `mergedPii`. The `mergedPii[field] = sourceValue` line is the
-# only site that touches the mergedPii object after the spread copy, so any
-# assignment-operator mutation (`= → +=`, `= → -=`, …) on `mergedPii[field]`
-# is unobservable: the field is computed but never read. (PII itself is
-# re-blobbed by the feature layer from `decision.pii` and `targetPii` raw —
-# not from `mergedPii` — so nothing downstream reads it either.)
-src/shared/merge/attendee-merge.ts::applyPiiDecisions.%28mergedPii%20as%20Record%3cstring%2c%20string%3e%29%5bfield%2efield%5d~0ce4on8  = → += audited:120ieie # mergedPii is computed then discarded by applyAttendeeMerge; only piiFieldsFromSource is observed
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:1gecgds # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:1gecgds # same as :245 — Map<number,object>.get returns undefined or a truthy object
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:1gecgds # questionTextMap.get returns undefined or a truthy validated question string
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:1gecgds # sa?.answerId is undefined or a positive id, never 0
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:1gecgds # sa?.answerText is undefined or a non-empty validated answer string
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:1gecgds # ta?.answerId is undefined or a positive id, never 0
+src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?? → || audited:1gecgds # ta?.answerText is undefined or a non-empty validated answer string
 
 # Attendee merge service (attendee-merge.ts) — `moneyReversalLegs`'s keyParts
 # prefix strings ("merge-unbill", "merge-credit") are the FIRST element of an
@@ -231,8 +218,8 @@ src/shared/merge/attendee-merge.ts::applyPiiDecisions.%28mergedPii%20as%20Record
 # hash change can't surface via an idempotent-replay either; and no test or
 # production code queries the merged attendee's reversal legs by their
 # `event_group` value.
-src/shared/merge/attendee-merge.ts::moneyReversalLegs.keyParts~0ut5xv3  merge-unbill → "" audited:120ieie # keyParts prefix feeds only the non-reversible event_group/reference hashes; never observed
-src/shared/merge/attendee-merge.ts::moneyReversalLegs.keyParts~05pepwi  merge-credit → "" audited:120ieie # same as :725 — keyParts prefix feeds only the non-reversible hashes; never observed
+src/shared/merge/attendee-merge.ts::moneyReversalLegs.keyParts~0ut5xv3  merge-unbill → "" audited:1gecgds # keyParts prefix feeds only the non-reversible event_group/reference hashes; never observed
+src/shared/merge/attendee-merge.ts::moneyReversalLegs.keyParts~05pepwi  merge-credit → "" audited:1gecgds # same as :725 — keyParts prefix feeds only the non-reversible hashes; never observed
 
 # i18n copy handling (shared/rebrand.ts + shared/i18n.ts) — the equivalent
 # survivors here were provably unobservable: needsIcu routes plain copy
@@ -289,7 +276,7 @@ src/shared/payment/row-state.ts::SortedAttendeeIdsSchema~1d17kt9  Refund claim a
 # parseDayPrices, and the fail-closed admin API parser), so no reachable
 # input carries a day count below 1. The schema's own minimum check agrees
 # with the regex on every string that reaches it.
-src/shared/types.ts::DayPriceKeySchema~0yvxbbw 1 → 0 audited:0twdn2q # the regex already admits only keys >= 1, so >= 1 and >= 0 agree on every string that reaches the check
+src/shared/types.ts::DayPriceKeySchema~0yvxbbw 1 → 0 audited:0vghtr7 # the regex already admits only keys >= 1, so >= 1 and >= 0 agree on every string that reaches the check
 
 # seeds.ts — two thresholds no seeded value can fall between.
 src/shared/seeds.ts::prepareAttendee.paymentId~01ncynu  0 → 1 audited:0oov4uv # a seeded listing's unit price is 0 or one of the demo prices (500 and up), so no listing sits between the two thresholds

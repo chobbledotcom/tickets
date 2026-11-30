@@ -166,7 +166,6 @@
     "semicolon \";\" in current-system value and exact production caller;": 1,
     "semicolon \";\" in trusted and observed facts affected;": 1,
     "semicolon \";\" in old path deleted;": 1,
-    "semicolon \";\" in source and total changed-line counts;": 1,
     "semicolon \";\" in database and provider call counts where relevant;": 1,
     "semicolon \";\" in tests and mutation commands run;": 1,
     "semicolon \";\" in every planned contract row is implemented and tested;": 1,

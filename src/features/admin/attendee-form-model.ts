@@ -30,6 +30,11 @@ import {
   taxableChargeAmounts,
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+import {
+  CONTACT_INFO_FIELDS,
+  contactInfoFrom,
+  pickContactInfo,
+} from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
 import {
@@ -197,10 +202,9 @@ export const parseAttendeeForm = (
 ): ParsedAttendeeForm => {
   const statusIdRaw = form.getOptionalInt(STATUS_FIELD);
   return {
-    address: form.getString("address"),
+    ...contactInfoFrom((key) => form.getString(CONTACT_INFO_FIELDS[key].form)),
     adjustments: adjustmentSlots(form),
     dayCount: clampDayCount(form.getOptionalInt(DAY_COUNT_FIELD)),
-    email: form.getString("email"),
     lines: parseLines(
       form,
       (id, key) => ({
@@ -209,11 +213,8 @@ export const parseAttendeeForm = (
       }),
       packagesByListingId,
     ),
-    name: form.getString("name"),
     payments: paymentSlots(form),
-    phone: form.getString("phone"),
     returnUrl: form.getString("returnUrl"),
-    special_instructions: form.getString("specialInstructions"),
     startDate: form.getString(START_DATE_BOX),
     statusId: statusIdRaw !== null && statusIdRaw > 0 ? statusIdRaw : null,
   };
@@ -259,7 +260,7 @@ export const toCreateInput = (
   bookings: ListingBooking[];
   statusId: number | null;
 } => ({
-  address: parsed.address,
+  ...pickContactInfo(parsed),
   // Retained lines, not just booked lines: a no-quantity line is persisted as a
   // quantity-0 sentinel (price_paid defaults to 0, satisfying the §1 invariant).
   bookings: parsed.lines.filter(isRetainedLine).map((line): ListingBooking => {
@@ -270,10 +271,6 @@ export const toCreateInput = (
       ...(booking.date ? { durationDays } : {}),
     };
   }),
-  email: parsed.email,
-  name: parsed.name,
-  phone: parsed.phone,
-  special_instructions: parsed.special_instructions,
   statusId: parsed.statusId,
 });
 
