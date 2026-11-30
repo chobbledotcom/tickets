@@ -43,7 +43,7 @@
   "common.close": "Close",
   "common.continue": "Continue",
   "linked_items.heading": "Linked items ({count}):",
-  "linked_items.heading_typed": "Linked {type} ({count}):",
+  "linked_items.heading_typed": "Linked {type}:",
   "linked_items.heading_add": "Add {type}:",
   "linked_items.heading_remove": "Remove {type}:",
   "linked_items.empty": "No items to link.",
