@@ -107,11 +107,11 @@ export const objectEntries = (
   return schema.entries as Record<string, v.GenericSchema>;
 };
 
-/** One view of every field: `create` for the complete body, `update` for the
- *  body an update takes. */
+/** One view of every field, such as `create` for the complete body or
+ *  `update` for the body an update takes. */
 export const fieldViews = <
-  Fields extends Record<string, BodyField>,
-  View extends keyof BodyField,
+  View extends string,
+  Fields extends Record<string, Readonly<Record<View, v.GenericSchema>>>,
 >(
   fields: Fields,
   view: View,

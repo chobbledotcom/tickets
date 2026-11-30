@@ -20,11 +20,10 @@ import {
   applyChildSelectionsToForm,
   finishFoldedBooking,
   foldAndBuildOrderLines,
-  parseApiChildSelections,
 } from "#routes/api/folded-booking.ts";
 import {
   checkBookingRateLimit,
-  resolvePositiveQuantity,
+  readBookingBody,
   type SlugRouteHandler,
   toFormParams,
   withApiBody,
@@ -32,8 +31,8 @@ import {
 } from "#routes/api/helpers.ts";
 import { resolvedToPublicListing } from "#routes/api/public-listing.ts";
 import {
-  type ApiChildSelection,
-  PackageChildrenSchema,
+  type PackageBookingBody,
+  PackageBookingBodySchema,
 } from "#routes/api/request-schemas.ts";
 import { resolveDayCount } from "#routes/public/booking-dates.ts";
 import { loadBookablePackageBySlug } from "#routes/public/groups.ts";
@@ -216,9 +215,9 @@ export const handleGetPackage = withPackageContext(
 const applyPackageChildSelections = (
   form: FormParams,
   ctx: TicketCtx,
-  selections: ApiChildSelection[],
+  selections: NonNullable<PackageBookingBody["children"]>,
 ): Response | null => {
-  const byParent = Map.groupBy(selections, (s) => s.parent!);
+  const byParent = Map.groupBy(selections, (s) => s.parent);
   for (const [parentSlug, perParent] of byParent) {
     const member = ctx.listings.find((e) => e.listing.slug === parentSlug);
     if (!member) {
@@ -252,7 +251,7 @@ const concealedPackageRefusal = (response: Response): Response =>
 
 /** Reads a package API booking body and builds the form the booking flow uses. */
 const resolvePackageOrder = async (
-  body: Record<string, unknown>,
+  body: PackageBookingBody,
   ctx: TicketCtx,
   tree: BookingTree,
   limit: number,
@@ -267,8 +266,7 @@ const resolvePackageOrder = async (
       quantities: Map<number, number>;
     }
 > => {
-  const requestedQty = resolvePositiveQuantity(body);
-  if (requestedQty instanceof Response) return requestedQty;
+  const requestedQty = body.quantity;
   if (requestedQty > limit) {
     return apiError(bookingError.aboveMaximumQuantity(limit));
   }
@@ -290,9 +288,7 @@ const resolvePackageOrder = async (
     ]),
   );
 
-  const rawDate = body.date;
-  const submittedDate = rawDate === undefined ? null : String(rawDate);
-  const dateResult = resolvePageDate(ctx.dates, submittedDate);
+  const dateResult = resolvePageDate(ctx.dates, body.date);
   if (!dateResult.ok) return apiError(dateResult.error);
   const date = dateResult.date;
 
@@ -334,8 +330,10 @@ export const handleBookPackage: SlugRouteHandler = async (
   const { ctx, group, limit, tree } = pkg;
 
   const bookOrFail = async (
-    body: Record<string, unknown>,
+    raw: Record<string, unknown>,
   ): Promise<Response> => {
+    const body = readBookingBody(PackageBookingBodySchema, raw);
+    if (body instanceof Response) return body;
     const standIns = ctxStandInNames(ctx);
     const order = await resolvePackageOrder(
       body,
@@ -347,7 +345,7 @@ export const handleBookPackage: SlugRouteHandler = async (
     if (order instanceof Response) return order;
     const { date, dayCount, form, requestedQty, quantities } = order;
 
-    const selections = parseApiChildSelections(body, PackageChildrenSchema);
+    const selections = body.children;
     if (selections === null) {
       return apiError(
         "Provide a `children` array of { parent, slug, quantity } choosing each member's add-ons.",

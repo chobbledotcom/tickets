@@ -15,10 +15,9 @@ import {
   soldOutResponse,
   toFormParams,
 } from "#routes/api/helpers.ts";
-import {
-  type ApiChildSelection,
-  ChildrenSchema,
-  type PackageChildrenSchema,
+import type {
+  ApiChildSelection,
+  ListingBookingBody,
 } from "#routes/api/request-schemas.ts";
 import { createFreeReservation } from "#routes/public/free-reservation.ts";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
@@ -41,7 +40,6 @@ import {
   createActiveCheckout,
 } from "#shared/payments.ts";
 import { subscriptionOrderError } from "#shared/subscriptions/checkout-rules.ts";
-import { parseOrNull } from "#shared/validation/parse.ts";
 import { queueRegistrationSends } from "#shared/webhook/delivery.ts";
 import {
   extractContact,
@@ -49,13 +47,6 @@ import {
   tryValidateTicketFields,
 } from "#templates/fields/ticket.ts";
 import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
-
-/** Parse the `children` array of a booking body against `schema`, or null (the
- * caller's 400) when it is present but malformed. */
-export const parseApiChildSelections = (
-  body: Record<string, unknown>,
-  schema: typeof ChildrenSchema | typeof PackageChildrenSchema = ChildrenSchema,
-): ApiChildSelection[] | null => parseOrNull(schema, body.children);
 
 /** Translate one parent's resolved child selections into the `childQty*` /
  * `childPrice*` fields the shared fold reads on `form`. Each submitted slug
@@ -305,7 +296,7 @@ const completeFoldedBooking = async (
 export const processParentApiBooking = async (
   request: Request,
   listing: ListingWithCount,
-  body: Record<string, unknown>,
+  body: ListingBookingBody,
   quantity: number,
   date: string | null,
 ): Promise<Response> => {
@@ -315,7 +306,7 @@ export const processParentApiBooking = async (
   if (listing.customisableDays) {
     return apiError("This listing must be booked through the website.");
   }
-  const selections = parseApiChildSelections(body);
+  const selections = body.children;
   if (selections === null) {
     return apiError(
       "Provide a `children` array of { slug, quantity } totalling the booked quantity.",

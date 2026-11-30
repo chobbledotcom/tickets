@@ -9,20 +9,23 @@ import {
   checkBookingRateLimit,
   checkoutFailedResponse,
   checkoutResponse,
+  readBookingBody,
   resolveCustomPrice,
-  resolvePositiveQuantity,
   soldOutResponse,
   toFormParams,
   withActiveListing,
   withApiBody,
 } from "#routes/api/helpers.ts";
+import {
+  type ListingBookingBody,
+  ListingBookingBodySchema,
+} from "#routes/api/request-schemas.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
 import { parentRequiresChild } from "#routes/public/page-listings.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { processBooking } from "#shared/booking.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
 import { getAvailableDates } from "#shared/dates.ts";
-import { parseDateString } from "#shared/validation/date-string.ts";
 import {
   extractContact,
   tryValidateTicketFields,
@@ -45,17 +48,15 @@ const bookingResultToResponse = (
   }
 };
 
-/** Resolve a booking's quantity and its date. Listings booked per date must
- * submit an available date. Date-less listings (whose capacity is one running
- * total) resolve to a null date. Returns a 400 response for an invalid
- * quantity or a missing/unavailable date. Shared by the standalone and parent
- * booking paths. */
+/** Check a booking's quantity against the listing and resolve its date.
+ * Listings booked per date must submit an available date. Date-less listings
+ * (whose capacity is one running total) resolve to a null date. Returns a 400
+ * response for a quantity out of range or a missing/unavailable date. Shared
+ * by the standalone and parent booking paths. */
 const resolveQuantityAndDate = async (
   listing: ListingWithCount,
-  body: Record<string, unknown>,
+  { date, quantity }: ListingBookingBody,
 ): Promise<{ quantity: number; date: string | null } | Response> => {
-  const quantity = resolvePositiveQuantity(body);
-  if (quantity instanceof Response) return quantity;
   if (quantityBelowMin(quantity, listing.minQuantity)) {
     return apiError(bookingError.belowMinimumQuantity(listing.minQuantity));
   }
@@ -66,10 +67,6 @@ const resolveQuantityAndDate = async (
     return { date: null, quantity };
   }
   const availableDates = getAvailableDates(listing, await getActiveHolidays());
-  if (typeof body.date !== "string") {
-    return apiError(bookingError.invalidDate);
-  }
-  const date = parseDateString(body.date);
   if (date === null || !availableDates.includes(date)) {
     return apiError(bookingError.invalidDate);
   }
@@ -93,7 +90,10 @@ export const handleBook = withActiveListing(async (request, listing) => {
     return apiError("Registration is closed");
   }
 
-  return withApiBody(request, async (body) => {
+  return withApiBody(request, async (raw) => {
+    const body = readBookingBody(ListingBookingBodySchema, raw);
+    if (body instanceof Response) return body;
+
     // Resolve the booking quantity + date once, shared by the parent and standalone
     // paths so neither re-derives it (and the JSON contract reads one way).
     const qtyAndDate = await resolveQuantityAndDate(listing, body);
