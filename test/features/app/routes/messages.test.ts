@@ -44,8 +44,8 @@ describeWithEnv("route message loading", { db: true }, () => {
       const response = await handleRequest(mockRequest("/news"));
 
       expect(response.status).toBe(302);
-      expect(() => t("news.title")).toThrow(
-        'Missing translation for key "news.title"',
+      expect(() => t("news.none")).toThrow(
+        'Missing translation for key "news.none"',
       );
     }));
 
@@ -56,8 +56,8 @@ describeWithEnv("route message loading", { db: true }, () => {
       const response = await handleRequest(mockRequest("/page/example"));
 
       expect(response.status).toBe(302);
-      expect(() => t("site.pages.title")).toThrow(
-        'Missing translation for key "site.pages.title"',
+      expect(() => t("site.pages.none")).toThrow(
+        'Missing translation for key "site.pages.none"',
       );
     }));
 

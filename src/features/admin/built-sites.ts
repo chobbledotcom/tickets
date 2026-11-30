@@ -39,8 +39,8 @@ import {
 import { uptimeKumaMonitorService } from "#shared/uptime-kuma/monitors.ts";
 import {
   adminBuiltSiteDeletePage,
-  adminBuiltSiteNewPage,
   adminBuiltSitesPage,
+  builtSitePages,
 } from "#templates/admin/built-sites.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import { databaseKeyRoutes } from "./built-site-database-key.ts";
@@ -92,7 +92,7 @@ const pages = recordPages(builtSiteRecord, {
   renderDelete: adminBuiltSiteDeletePage,
   renderEditError: builtSitePage.renderEditError,
   renderList: adminBuiltSitesPage,
-  renderNew: adminBuiltSiteNewPage,
+  renderNew: builtSitePages.newPage,
   toInput: extractBuiltSiteInput,
 });
 

@@ -110,9 +110,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           },
           diff,
           source,
-          sourcePii,
           target,
-          targetPii,
         }),
       );
 

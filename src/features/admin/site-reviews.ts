@@ -30,7 +30,7 @@ const pages = recordPages(reviewRecord, {
         enabled: settings.reviewsEnabled,
         introText: settings.reviewsIntroText,
       }),
-    ).listPage(rows, session, undefined, success),
+    ).listPage(rows, session, success),
   renderNew: (session, error) => views.newPage(session, error),
   routes: { delete: "reviewDelete", edit: "reviewEdit" },
   savePath: () => "/admin/site/reviews",
