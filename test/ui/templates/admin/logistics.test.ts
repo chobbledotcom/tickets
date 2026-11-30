@@ -5,6 +5,7 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import {
   type AgentUserOption,
   LogisticsAgentEditPanel,
+  logisticsAgentDeletePage,
   logisticsAgentPages,
 } from "#templates/admin/logistics.tsx";
 import {
@@ -97,28 +98,20 @@ describe("LogisticsAgentEditPanel", () => {
   });
 });
 
-describe("logisticsAgentPages delete page", () => {
+describe("logistics agent delete and new pages", () => {
   beforeAll(setupAdminPageTest);
 
-  test("confirms the agent by name and posts to its delete path", () => {
-    const html = logisticsAgentPages.deletePage(agent, OWNER_SESSION);
+  test("confirms the agent by name with a plain submit button", () => {
+    const html = logisticsAgentDeletePage(agent, OWNER_SESSION);
     expectIncludesAll(html, [
       'action="/admin/logistics/7/delete"',
       "delete the logistics agent <strong>Van 1</strong>?",
       "Type the agent name &quot;Van 1&quot; to confirm:",
     ]);
-  });
-
-  test("renders the delete as a non-danger confirmation", () => {
-    const html = logisticsAgentPages.deletePage(agent, OWNER_SESSION);
-    // delete.danger is false, so the submit is the plain (check) button, not
-    // the red danger one.
+    // The table marks the page as not dangerous, so the submit is the plain
+    // (check) button, not the red danger one.
     assert(!html.includes('<button class="danger"'));
   });
-});
-
-describe("logisticsAgentPages new page", () => {
-  beforeAll(setupAdminPageTest);
 
   test("renders the add-agent form posting to the logistics base path", () => {
     const html = logisticsAgentPages.newPage(OWNER_SESSION);

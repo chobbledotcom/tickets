@@ -33,6 +33,7 @@ import type { AdminPathParams } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import { flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -44,7 +45,6 @@ import {
   adminAttributeOptionEditPage,
   adminAttributePage,
   adminAttributesPage,
-  attributeNameFlat,
 } from "#templates/admin/attributes.tsx";
 import {
   attributeNameForm,
@@ -60,7 +60,7 @@ import { createListingChoicePost } from "./listing-choice-post.ts";
 const pages = recordPages(attributeRecord, {
   createErrorPath: "/admin/attributes",
   form: attributeNameForm,
-  identifier: (attribute) => attributeNameFlat(attribute.name),
+  identifier: (attribute) => flatText(attribute.name),
   renderDelete: adminAttributeDeletePage,
   renderEditError: (id, session, form, error) =>
     orNotFound(getAttributeWithOptions(id), async (attribute) =>
@@ -129,9 +129,7 @@ const logAttributeOptionActivity = (
   transaction?: TxScope,
 ) =>
   logActivity(
-    `Attribute option '${optionText}' ${action} ${attributeNameFlat(
-      attribute.name,
-    )}`,
+    `Attribute option '${optionText}' ${action} ${flatText(attribute.name)}`,
     undefined,
     undefined,
     transaction,
@@ -231,8 +229,7 @@ const handleDeleteOptionGet = attributeOptionHandlers.get(
   ({ attribute, option }, session) =>
     htmlResponse(
       adminAttributeOptionDeletePage(
-        attribute,
-        option,
+        { parent: attribute, row: option },
         session,
         getFlash().error,
       ),

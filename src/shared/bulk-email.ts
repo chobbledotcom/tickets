@@ -38,6 +38,7 @@ import {
   type BulkRecipient,
 } from "#shared/email/bulk.ts";
 import { cappedReply } from "#shared/email.ts";
+import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { shortFormImageId } from "#shared/images/short-form.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { rewriteImageDestinations } from "#shared/markdown.ts";
@@ -121,9 +122,8 @@ const checkedText = (
 ): { ok: true; text: string } | { ok: false; error: string } => {
   const text = clean(raw);
   if (!text) return { error: `${field} is required`, ok: false };
-  if (text.length > max) {
-    return { error: `${field} must be ${max} characters or fewer`, ok: false };
-  }
+  const tooLong = tooLongErrorOrNull([{ label: field, max, text }]);
+  if (tooLong !== null) return { error: tooLong, ok: false };
   return { ok: true, text };
 };
 

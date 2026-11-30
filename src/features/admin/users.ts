@@ -232,7 +232,7 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
 ]);
 
 const userActionsTab: TabDef<DisplayUser> = {
-  ...deleteActionTab("users.delete_user.submit", "userDelete"),
+  ...deleteActionTab("users.delete.submit", "userDelete"),
   visible: (user, session) => user.id !== session.userId,
 };
 

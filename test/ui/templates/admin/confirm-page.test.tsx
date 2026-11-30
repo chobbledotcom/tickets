@@ -1,9 +1,6 @@
 import { assert } from "@std/assert";
 import { describe, it as test } from "@std/testing/bdd";
-import {
-  ConfirmPage,
-  warningDeletePage,
-} from "#templates/admin/confirm-page.tsx";
+import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import type { AdminSession } from "#types";
 
@@ -29,27 +26,6 @@ const renderConfirmation = (disabled = false): string =>
   });
 
 describe("ConfirmPage", () => {
-  test("uses an explicitly blank warning-page title", () => {
-    const html = warningDeletePage("/admin/people")(
-      {
-        action: "/admin/people/1/delete",
-        buttonText: "Delete",
-        heading: "Delete Alice",
-        label: "Person name",
-        name: "Alice Example",
-        prompt: {
-          args: { name: "Alice Example" },
-          key: "admin.attendees.delete_confirm",
-        },
-        title: "",
-        warning: <p>Permanent.</p>,
-      },
-      OWNER,
-    );
-
-    expectIncludesAll(html, ["<title></title>", "<h1>Delete Alice</h1>"]);
-  });
-
   test("renders the real confirmation form while the action is available", () => {
     const html = renderConfirmation();
 

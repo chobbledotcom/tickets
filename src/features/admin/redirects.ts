@@ -8,12 +8,15 @@ import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { redirectRecord } from "#shared/records/redirects.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
-import { getRedirectPages } from "#templates/admin/redirects.tsx";
+import {
+  getRedirectPages,
+  redirectDeletePage,
+} from "#templates/admin/redirects.tsx";
 import { getRedirectForm } from "#templates/fields/redirect.ts";
 
 const pages = recordPages(redirectRecord, {
   form: getRedirectForm(),
-  renderDelete: (...args) => getRedirectPages().deletePage(...args),
+  renderDelete: redirectDeletePage,
   renderList: (...args) => getRedirectPages().listPage(...args),
   renderNew: (...args) => getRedirectPages().newPage(...args),
   toInput: formInput(REDIRECT_FIELDS),

@@ -113,7 +113,7 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
     overviewTab([
       summarySection((apiKey) => Promise.resolve(apiKeySummaryRows(apiKey))),
     ]),
-    deleteActionTab("api_keys.delete_submit", "apiKeyDelete"),
+    deleteActionTab("api_keys.delete.submit", "apiKeyDelete"),
   ],
   titleOf: (apiKey) => apiKey.name,
 });
