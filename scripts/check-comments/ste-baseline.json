@@ -1099,10 +1099,9 @@
   },
   "src/shared/payments.ts": {
     "long-sentence": 8,
-    "semicolon": 13,
-    "contraction": 3,
+    "semicolon": 12,
+    "contraction": 2,
     "banned-modal": 3,
-    "wordy": 1,
     "present-perfect": 1
   },
   "src/shared/pending-work.ts": {
@@ -1409,9 +1408,7 @@
     "banned-modal": 1
   },
   "src/shared/webhook-verification.ts": {
-    "long-sentence": 1,
-    "semicolon": 1,
-    "contraction": 1
+    "long-sentence": 1
   },
   "src/shared/webhook.ts": {
     "semicolon": 6,
