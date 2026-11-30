@@ -2,15 +2,14 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { cliErrorFromUnknown, exitCodeFor } from "#cli/errors.ts";
+import { IMPORT_ACTIONS } from "#cli/import-actions.ts";
 import { parseProductFile } from "#cli/product-catalog/parse.ts";
 import {
   composeDescription,
-  conflictLine,
   ensureNamespaceFree,
   matchedIds,
   minorUnits,
   parseImportFlags,
-  planLine,
   refuseChangedFile,
   resolveImportPlan,
   resolveOptionIds,
@@ -248,34 +247,62 @@ Body text that the importer never reads.
 
   test("prints the plan from the product's own selection", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
-    expect(planLine({ action: "create" }, product)).toBe(
+    expect(
+      IMPORT_ACTIONS.create.line("plan", { action: "create" }, product),
+    ).toBe(
       "would create listing 8 Lane Reindeer Racing Hire " +
-        "(2 rental options, 3 attributes)\n",
-    );
-    expect(planLine({ action: "update", listingId: 7 }, product)).toBe(
-      "would update listing 8 Lane Reindeer Racing Hire " +
-        "(2 rental options, 3 attributes)\n",
-    );
-    expect(planLine({ action: "skip-imported" }, product)).toBe(
-      "already imported: 8 Lane Reindeer Racing Hire\n",
-    );
-    expect(planLine({ action: "skip-conflict", listingId: 7 }, product)).toBe(
-      "would skip listing 8 Lane Reindeer Racing Hire: the name matches " +
-        "listing 7; rerun with --update to overwrite it\n",
+        "(2 rental options, 3 attributes)",
     );
     expect(
-      planLine({ action: "skip-ambiguous", listingIds: [7, 9] }, product),
+      IMPORT_ACTIONS.update.line(
+        "plan",
+        { action: "update", listingId: 7 },
+        product,
+      ),
+    ).toBe(
+      "would update listing 8 Lane Reindeer Racing Hire " +
+        "(2 rental options, 3 attributes)",
+    );
+    expect(
+      IMPORT_ACTIONS["skip-imported"].line(
+        "plan",
+        { action: "skip-imported" },
+        product,
+      ),
+    ).toBe("already imported: 8 Lane Reindeer Racing Hire");
+    expect(
+      IMPORT_ACTIONS["skip-conflict"].line(
+        "plan",
+        { action: "skip-conflict", listingId: 7 },
+        product,
+      ),
     ).toBe(
       "would skip listing 8 Lane Reindeer Racing Hire: the name matches " +
-        "listings 7 and 9; rename one on the site and rerun\n",
+        "listing 7; rerun with --update to overwrite it",
+    );
+    expect(
+      IMPORT_ACTIONS["skip-ambiguous"].line(
+        "plan",
+        { action: "skip-ambiguous", listingIds: [7, 9] },
+        product,
+      ),
+    ).toBe(
+      "would skip listing 8 Lane Reindeer Racing Hire: the name matches " +
+        "listings 7 and 9; rename one on the site and rerun",
     );
   });
 
   test("prints a real-run conflict line that names the way out", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
-    expect(conflictLine(product, 7, false)).toBe(
+    expect(
+      IMPORT_ACTIONS["skip-conflict"].line(
+        "run",
+        { action: "skip-conflict", listingId: 7 },
+        product,
+      ),
+    ).toBe(
       "skipped listing 8 Lane Reindeer Racing Hire: the name matches " +
-        "listing 7; rerun with --update to overwrite it\n",
+        "listing 7; rerun with --update to overwrite it",
     );
   });
 
