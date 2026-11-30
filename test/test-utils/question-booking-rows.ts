@@ -18,7 +18,6 @@ export type QuestionBooking = {
     package_group_id: number;
     parent_listing_id: number;
     start_at: string | null;
-    ticket: number;
   } | null;
   listing_ids: number[];
   question_id: number;

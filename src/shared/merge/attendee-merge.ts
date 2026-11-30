@@ -23,6 +23,12 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { fieldById, map, mapNotNullish, mapParallel, reduce } from "#fp";
+import {
+  CONTACT_INFO_FIELDS,
+  CONTACT_INFO_KEYS,
+  type ContactInfoKey,
+} from "#shared/contact-info.ts";
+import { bindFirst } from "#shared/fp-bind.ts";
 import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import {
@@ -46,30 +52,28 @@ import type {
 } from "#shared/merge/attendee-merge-types.ts";
 import {
   applyAnswerDecisions,
-  applyPiiDecisions,
+  piiFieldsTakenFromSource,
 } from "#shared/merge/decisions.ts";
 import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
 import { nowIso } from "#shared/now.ts";
 
-// ---------------------------------------------------------------------------
-// PII field definitions
-// ---------------------------------------------------------------------------
-
-const PII_FIELDS: {
-  field: string;
-  label: string;
-  multiline: boolean;
-}[] = [
-  { field: "name", label: "Name", multiline: false },
-  { field: "email", label: "Email", multiline: false },
-  { field: "phone", label: "Phone", multiline: false },
-  { field: "address", label: "Address", multiline: true },
-  {
-    field: "special_instructions",
-    label: "Special Instructions",
-    multiline: true,
-  },
-];
+/** How one contact field compares between the two attendees. */
+const contactFieldDiff = (
+  input: BuildAttendeeMergeDiffInput,
+  field: ContactInfoKey,
+): AttendeeMergeDiffPiiField => {
+  const { label, multiline } = CONTACT_INFO_FIELDS[field];
+  const targetValue = input.targetPii[field];
+  const sourceValue = input.sourcePii[field];
+  return {
+    field,
+    label,
+    multiline,
+    same: targetValue === sourceValue,
+    sourceValue,
+    targetValue,
+  };
+};
 
 // ---------------------------------------------------------------------------
 // Booking key helper
@@ -178,30 +182,9 @@ export const buildAttendeeMergeDiff = async (
   input: BuildAttendeeMergeDiffInput,
   questions: QuestionWithAnswers[],
 ): Promise<AttendeeMergeDiff> => {
-  const {
-    targetId,
-    sourceId,
-    targetPii,
-    sourcePii,
-    targetBookings,
-    sourceBookings,
-  } = input;
+  const { targetId, sourceId, targetBookings, sourceBookings } = input;
 
-  // --- PII fields ---
-  const piiFields: AttendeeMergeDiffPiiField[] = map(
-    (def: { field: string; label: string; multiline: boolean }) => {
-      const targetValue =
-        (targetPii as Record<string, string>)[def.field] || "";
-      const sourceValue =
-        (sourcePii as Record<string, string>)[def.field] || "";
-      return {
-        ...def,
-        same: targetValue === sourceValue,
-        sourceValue,
-        targetValue,
-      };
-    },
-  )(PII_FIELDS);
+  const piiFields = CONTACT_INFO_KEYS.map(bindFirst(contactFieldDiff)(input));
 
   // --- Custom question answers ---
   const [targetAnswers, sourceAnswers] = await Promise.all([
@@ -560,23 +543,10 @@ const moneyReversalLegs = (
 export const applyAttendeeMerge = async (
   input: ApplyAttendeeMergeInput,
 ): Promise<AttendeeMergeApplyResult> => {
-  const {
-    targetId,
-    sourceId,
-    targetPii,
-    sourcePii,
-    diff,
-    decision,
-    privateKey,
-  } = input;
+  const { targetId, sourceId, diff, decision, privateKey } = input;
 
   // --- 1. Apply PII decisions ---
-  const { piiFieldsFromSource } = applyPiiDecisions(
-    diff,
-    decision,
-    targetPii as Record<string, unknown>,
-    sourcePii as Record<string, unknown>,
-  );
+  const piiFieldsFromSource = piiFieldsTakenFromSource(diff, decision);
 
   // --- 2. Apply answer decisions ---
   const { finalAnswers, answersKept, answersTakenFromSource, answersCleared } =

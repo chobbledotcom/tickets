@@ -51,6 +51,7 @@ import {
   type AddAttendeeFormValues,
   getAddAttendeeFields,
 } from "#templates/fields/add-attendee.ts";
+import { extractContact } from "#templates/fields/ticket.ts";
 import {
   availableDayCounts,
   isPaidListing,
@@ -130,8 +131,7 @@ const buildCreateAttendeeInput = (
     "customisableDays" | "durationDays" | "fields" | "id" | "listingType"
   >,
 ) => {
-  const { name, email, phone, address, specialInstructions, quantity, date } =
-    values;
+  const { quantity, date } = values;
   const isDaily = listing.listingType === "daily";
   // Customisable daily bookings span the admin's chosen day count. Only a
   // whole number reaches the booking, so a forged select value never books a
@@ -142,7 +142,7 @@ const buildCreateAttendeeInput = (
       ? requireValue(parsePositiveInt(values.dayCount), "Day count missing")
       : listing.durationDays;
   return {
-    address: address || "",
+    ...extractContact(values),
     bookings: [
       {
         date: isDaily ? date : null,
@@ -151,7 +151,6 @@ const buildCreateAttendeeInput = (
         quantity,
       },
     ],
-    email: email || "",
     // The confirmation email is owed the moment the attendee exists. The
     // admin add never sends it itself, so the flag stays up until the
     // Re-send notification action gets an accepted send. Webhooks are never
@@ -159,10 +158,7 @@ const buildCreateAttendeeInput = (
     emailPending: emailPendingForAdminLines([
       { fields: listing.fields, isBooked: quantity > 0 },
     ]),
-    name,
-    phone: phone || "",
     source: "admin" as const,
-    special_instructions: specialInstructions || "",
   };
 };
 

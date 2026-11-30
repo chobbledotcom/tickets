@@ -10,6 +10,7 @@
 import * as v from "valibot";
 import { isUpdateTier } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
+import type { ContactInfoKey } from "#shared/contact-info.ts";
 import { isValidDayName, VALID_DAY_NAMES } from "#shared/day-names.ts";
 import type {
   ChoiceField,
@@ -297,3 +298,28 @@ export const validateSpecialInstructions = atMostLong(
   CONTACT_TEXTAREA_LIMIT,
   "fields.validation.special_instructions_max",
 );
+
+/** The rule each contact value answers to. */
+const CONTACT_VALUE_RULES: Record<ContactInfoKey, ValueCheck> = {
+  address: validateAddress,
+  email: validateEmail,
+  name: validateName,
+  phone: validatePhone,
+  special_instructions: validateSpecialInstructions,
+};
+
+/** Why an optional value is refused, or null. A blank value always passes. */
+export const checkUnlessBlank = (
+  check: ValueCheck,
+  value: string,
+): string | null => {
+  if (!value) return null;
+  return check(value);
+};
+
+/** Why one contact value is refused, or null. Only the name is required, and
+ *  each caller says so in its own words. */
+export const contactValueError = (
+  key: ContactInfoKey,
+  value: string,
+): string | null => checkUnlessBlank(CONTACT_VALUE_RULES[key], value);

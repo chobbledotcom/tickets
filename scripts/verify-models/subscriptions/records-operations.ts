@@ -229,9 +229,7 @@ const merge = async (input: RecordScenario, keys: Keys) => {
       diff,
       privateKey: await importPrivateKey(keys.privateKey),
       sourceId: 1,
-      sourcePii: pii,
       targetId: 2,
-      targetPii: pii,
       updateTargetPii: async (tx: TxScope) => {
         await tx.batch(
           await attendeePiiWriteStatements(2, {

@@ -130,16 +130,14 @@ export const buildMergeDiff = async (args: {
     args.questions ?? [],
   );
 
-/** Apply a merge, filling in the target's payment_id/ticket_token and a test
- *  private key so each test only supplies the parts it actually varies. The
- *  target's PII write belongs to the feature layer, so these service tests
- *  pass a no-op; the server merge tests cover the real write. */
+/** Apply a merge with a test private key, so each test only supplies the
+ *  parts it actually varies. The target's PII write belongs to the feature
+ *  layer, so these service tests pass a no-op; the server merge tests cover
+ *  the real write. */
 export const applyMerge = async (args: {
   diff: AttendeeMergeDiff;
   source: TestAttendee;
-  sourcePii: ContactInfo;
   target: TestAttendee;
-  targetPii: ContactInfo;
   decision: AttendeeMergeDecisionInput;
 }) =>
   applyAttendeeMerge({
@@ -147,13 +145,7 @@ export const applyMerge = async (args: {
     diff: args.diff,
     privateKey: await getTestPrivateKey(),
     sourceId: args.source.id,
-    sourcePii: args.sourcePii,
     targetId: args.target.id,
-    targetPii: {
-      ...args.targetPii,
-      payment_id: args.target.payment_id,
-      ticket_token: args.target.ticket_token,
-    },
     updateTargetPii: () => Promise.resolve(),
   });
 
@@ -203,9 +195,7 @@ export const runMerge = async (args: {
     },
     diff,
     source: args.source,
-    sourcePii,
     target: args.target,
-    targetPii,
   });
   return { diff, result };
 };
