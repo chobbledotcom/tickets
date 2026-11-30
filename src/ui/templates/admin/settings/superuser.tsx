@@ -2,6 +2,7 @@ import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import type { SuperuserState } from "#shared/superuser.ts";
 import { SaveButton } from "#templates/components/actions.tsx";
 import type { SuperuserChoice } from "#types";
@@ -39,7 +40,7 @@ export const SuperuserForm = (s: {
   const disabled = superuser.activated;
 
   return (
-    <CsrfForm action="/admin/settings/superuser" id="settings-superuser">
+    <CsrfForm {...settingsFormTarget("superuser")}>
       <h2>{t("settings.superuser.heading")}</h2>
 
       {disabled ? (

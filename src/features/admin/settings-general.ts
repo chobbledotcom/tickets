@@ -52,9 +52,8 @@ import {
 type SingleFieldSettingsForm = Exclude<SettingsFormConfig, { kind: "fields" }>;
 
 const formRoute = (definition: SingleFieldSettingsForm) => ({
-  advanced: definition.page === "advanced",
+  endpoint: definition.name,
   field: definition.fieldName,
-  formId: definition.formId,
   label: definition.routeLabel,
 });
 
@@ -84,8 +83,8 @@ const removedOrUpdated =
  * Handle POST /admin/settings/payment-provider - owner only
  */
 export const handlePaymentProviderPost = settingsHandler({
+  endpoint: "paymentProvider",
   extract: (form) => form.getString("paymentProvider"),
-  formId: "settings-payment-provider",
   log: (v) =>
     v === "none"
       ? t("success.payment_provider_disabled")
@@ -199,11 +198,11 @@ export const handleBusinessEmailPost = settingsClearable({
  * saves both the theme and the underline-links toggle in one submission. It
  * saves the toggle as off when the checkbox is absent. */
 export const handleThemePost = settingsHandler({
+  endpoint: "theme",
   extract: (form) => ({
     theme: form.getString("theme"),
     underlineLinks: form.get("underlineLinks") === "true",
   }),
-  formId: "settings-theme",
   log: (v) => `Theme set to ${v.theme}`,
   save: async (v) => {
     await settings.update.theme(v.theme as Theme);
@@ -241,9 +240,8 @@ export const handleExternalOrderPost = settingsToggleFor(
 
 /** Handle POST /admin/settings/listing-mode - owner only */
 export const handleListingModePost = settingsChoice<ListingMode>({
-  advanced: true,
+  endpoint: "listingMode",
   field: "listingMode",
-  formId: "settings-listing-mode",
   invalidKey: "error.invalid_listing_mode",
   label: "Listing mode",
   save: settings.update.listingMode,
@@ -252,8 +250,8 @@ export const handleListingModePost = settingsChoice<ListingMode>({
 
 /** Handle POST /admin/settings/dashboard-type - owner only */
 export const handleDashboardTypePost = settingsChoice<DashboardType>({
+  endpoint: "dashboardType",
   field: "dashboardType",
-  formId: "settings-dashboard-type",
   invalidKey: "error.invalid_dashboard_type",
   label: "Dashboard type",
   save: settings.update.dashboardType,
@@ -262,11 +260,11 @@ export const handleDashboardTypePost = settingsChoice<DashboardType>({
 
 /** Handle POST /admin/settings/calendar-feeds - owner only */
 export const handleCalendarFeedsPost = settingsHandler({
+  endpoint: "calendarFeeds",
   extract: (form) => ({
     enabled: form.getString("calendarFeedsEnabled") === "true",
     groupBy: form.getString("calendarFeedsGroupBy"),
   }),
-  formId: "settings-calendar-feeds",
   log: (v) =>
     v.enabled
       ? `Calendar feeds enabled (${v.groupBy})`
