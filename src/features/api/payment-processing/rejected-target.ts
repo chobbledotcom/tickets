@@ -30,6 +30,7 @@ import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
 import { loadRefundResume } from "#routes/api/payment-processing/placeholder-resume.ts";
 import {
   type RejectionHandler,
+  type RejectionOutcome,
   type ReturnedRejectionReceipt,
   refundRejectedCharge,
 } from "#routes/api/payment-processing/refunds.ts";
@@ -132,18 +133,25 @@ const resumeRejectedTarget = async (
   })(search.target);
 };
 
+/** A charge the boundary cannot read, and what chasing its money found. */
+export type RejectedCharge = {
+  readonly receipt: RejectionOutcome;
+  readonly rejection: SessionRejection;
+};
+
 /**
- * The answer a buyer-facing callback gives for a rejected session. A charge
- * left unsettled answers 503, so the caller comes back for it rather than
- * acknowledging money that is still out there. When the caller saw a browser
- * request, an owner reading the page also gets the checkout's facts.
+ * The answer a buyer-facing callback gives for a rejected session whose
+ * money was already chased. A charge left unsettled answers 503, so the
+ * caller comes back for it rather than acknowledging money that is still out
+ * there. When the caller saw a browser request, an owner reading the page
+ * also gets the checkout's facts.
  */
 export const answerRejectedSession = async (
-  rejection: SessionRejection,
+  { receipt, rejection }: RejectedCharge,
   log: (detail: string) => void,
   request?: Request,
 ): Promise<Response> => {
-  const { refunded, settled } = await settleRejectedCharge(rejection);
+  const { refunded, settled } = receipt;
   log(
     `Session rejected as ${rejection.reason} (session=${rejection.sessionId}, refunded: ${refunded})`,
   );

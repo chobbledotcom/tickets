@@ -1,4 +1,3 @@
-import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
@@ -26,7 +25,7 @@ import {
   withSumupCheckoutStatus,
 } from "#test-utils/sumup.ts";
 
-const sessionFor = (paymentStatus: "paid" | "unpaid") =>
+const sessionFor = (paymentStatus: "failed" | "paid" | "unpaid") =>
   paidSession("session_callback", {
     metadata: {
       ...BLANK_SESSION_METADATA,
@@ -47,7 +46,7 @@ const settleStaged = async (
   const restore = withSumupCheckoutStatus(reference, "PAID", "txn_staged");
   try {
     const { resolved } = await resolveSumupCheckoutById(checkoutId, "Webhook");
-    return await settlePaymentCallback(resolved, "Webhook");
+    return await settlePaymentCallback(resolved);
   } finally {
     restore.restore();
   }
@@ -69,10 +68,7 @@ const settleAsReleasedBuild = async (
     ) {
       throw new Error("The staged checkout did not resolve to a session");
     }
-    return await settlePaymentCallback(
-      { ...resolved, id: reference },
-      "Webhook",
-    );
+    return await settlePaymentCallback({ ...resolved, id: reference });
   } finally {
     restore.restore();
   }
@@ -101,19 +97,15 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
   });
 
   test("asks to be tried again when the provider's answer was unusable", async () => {
-    expect(await settlePaymentCallback("retry", "Webhook")).toEqual({
-      kind: "refused",
-    });
+    expect(await settlePaymentCallback("retry")).toEqual({ kind: "refused" });
   });
 
   test("says nothing has happened when the provider says not yet", async () => {
-    expect(await settlePaymentCallback("skip", "Webhook")).toEqual({
-      kind: "not_yet",
-    });
+    expect(await settlePaymentCallback("skip")).toEqual({ kind: "not_yet" });
   });
 
   test("says it does not know the session when there is none", async () => {
-    expect(await settlePaymentCallback(null, "Webhook")).toEqual({
+    expect(await settlePaymentCallback(null)).toEqual({
       kind: "unrecognised",
     });
   });
@@ -121,37 +113,33 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
   test("records an unpaid session rather than passing over it", async () => {
     // Kept apart from "not yet": the provider gave us a session and it is not
     // paid, which is worth a line in the log where a plain "not yet" is not.
-    const outcome = await settlePaymentCallback(
-      sessionFor("unpaid"),
-      "Webhook",
-    );
+    const session = sessionFor("unpaid");
 
-    expect(outcome.kind).toBe("unpaid");
-    // A non-string detail (boolean false) fails the assertion, as the
-    // override did.
-    const unpaidDetail = "detail" in outcome && outcome.detail;
-    assert(typeof unpaidDetail === "string");
-    assertStringIncludes(unpaidDetail, "status=unpaid");
+    expect(await settlePaymentCallback(session)).toEqual({
+      kind: "unpaid",
+      session,
+    });
   });
 
-  test("names the caller in what it records, so an operator can tell them apart", async () => {
-    // The webhook and the recovery check write the same facts. Which one was
-    // running is the part that says whether a customer was waiting on it.
-    const outcome = await settlePaymentCallback(
-      sessionFor("unpaid"),
-      "Recovery check",
-    );
+  test("names a declined or expired checkout apart from an unpaid one", async () => {
+    // A browser that lands on a failed checkout gets the cancel page, so the
+    // answer says it can never be paid rather than "not yet".
+    const session = sessionFor("failed");
 
-    const recoveryDetail = "detail" in outcome && outcome.detail;
-    assert(typeof recoveryDetail === "string");
-    assertStringIncludes(recoveryDetail, "Recovery check");
+    expect(await settlePaymentCallback(session)).toEqual({
+      kind: "failed",
+      session,
+    });
   });
 
   test("will not touch money for a paid session nothing proves is ours", async () => {
     // No valid price proof: refunding could refund another site's payment.
-    const outcome = await settlePaymentCallback(sessionFor("paid"), "Webhook");
+    const session = sessionFor("paid");
 
-    expect(outcome.kind).toBe("unverifiable");
+    expect(await settlePaymentCallback(session)).toEqual({
+      kind: "unverifiable",
+      session,
+    });
   });
 
   test("says another request holds the reservation right now", async () => {
@@ -163,10 +151,14 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
 
     const outcome = await settleStaged("co_held", reference);
 
-    expect(outcome.kind).toBe("held");
-    const heldDetail = "detail" in outcome && outcome.detail;
-    assert(typeof heldDetail === "string");
-    assertStringIncludes(heldDetail, "Payment is being processed");
+    expect(outcome).toMatchObject({
+      kind: "held",
+      result: {
+        error: "Payment is being processed. Please wait a moment and refresh.",
+        status: 409,
+        success: false,
+      },
+    });
   });
 
   test("blames the booking's first listing when it cannot be read", async () => {
@@ -179,8 +171,10 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
 
     const outcome = await settleStaged("co_first_item", reference);
 
-    expect(outcome.kind).toBe("held");
-    expect("listingId" in outcome && outcome.listingId).toBe(listings[0]!.id);
+    expect(outcome).toMatchObject({
+      kind: "held",
+      listingId: listings[0]!.id,
+    });
   });
 
   for (const [name, stored] of [
@@ -202,20 +196,21 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
 
       const outcome = await settleStaged(`co_${stored.status}`, reference);
 
-      expect(outcome).toMatchObject({ error: stored.error, kind: "settled" });
+      expect(outcome).toMatchObject({
+        kind: "settled",
+        result: { error: stored.error },
+      });
     });
   }
 
   test("answers a rejected charge whose refund went through as settled", async () => {
     const { result } = await withSucceedingRefundFor(500)(() =>
-      settlePaymentCallback(ourRejection("pi_callback_settled"), "Webhook"),
+      settlePaymentCallback(ourRejection("pi_callback_settled")),
     );
 
-    expect(result).toEqual({
-      detail: "Webhook session rejected as malformed_charge (refunded: true)",
-      error: "rejected",
-      kind: "settled",
-      listingId: undefined,
+    expect(result).toMatchObject({
+      kind: "rejected",
+      receipt: { refunded: true, settled: true },
     });
   });
 
@@ -223,15 +218,11 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     const { result } = await withRefundAnswering(() => ({
       kind: "rejected",
       reason: "failed",
-    }))(() =>
-      settlePaymentCallback(ourRejection("pi_callback_unsettled"), "Webhook"),
-    );
+    }))(() => settlePaymentCallback(ourRejection("pi_callback_unsettled")));
 
-    expect(result).toEqual({
-      detail: "Webhook session rejected as malformed_charge (refunded: false)",
-      error: "Refund failed",
-      kind: "unsettled",
-      listingId: undefined,
+    expect(result).toMatchObject({
+      kind: "rejected_unsettled",
+      receipt: { refunded: false, settled: false },
     });
   });
 });
