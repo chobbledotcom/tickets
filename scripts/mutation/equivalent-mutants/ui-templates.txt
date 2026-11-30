@@ -181,6 +181,3 @@ src/ui/templates/admin/bulk-email.tsx::bulkEmailComposePage.checked~0aepv7o  ?? 
 
 # activity log page (ui/templates/admin/activity-log.tsx) — the route that the nav marks.
 src/ui/templates/admin/activity-log.tsx::activityLogPage.active~0wlvs02  /admin/log → "" audited:1i6vfn0 # No nav link or section names /admin/log, and none names the empty route, so the nav marks nothing for either value. The page renders the same HTML for every role.
-
-# resource page factory (ui/templates/admin/resource-pages.tsx).
-src/ui/templates/admin/resource-pages.tsx::confirmDeleteSpec.confirmName~15dadqb  ?? → || audited:0i68fve # confirmName is a function or undefined, and a function is always truthy, so || keeps exactly what ?? keeps

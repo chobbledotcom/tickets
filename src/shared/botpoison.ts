@@ -8,6 +8,7 @@
  * reaches the browser.
  */
 
+import * as v from "valibot";
 import { defineApiClient } from "#shared/api-client.ts";
 import { getBotpoisonSecretKey } from "#shared/config.ts";
 import { errorMessage } from "#shared/error-message.ts";
@@ -21,10 +22,20 @@ const BOTPOISON_VERIFY_URL = "https://api.botpoison.com/verify";
 const botpoisonClient = defineApiClient({
   baseUrl: BOTPOISON_VERIFY_URL,
   headers: () => ({}),
+  parseError: (response) => `status=${response.status}`,
 });
+
+/** The verify answer. Only `ok: true` passes, so any other `ok` reads as a
+ * failed check, not as an unreadable answer. */
+const VerdictSchema = v.object({ ok: v.optional(v.unknown()) });
 
 /** Hidden form field populated by the browser widget with the solved challenge */
 export const BOTPOISON_FIELD = "_botpoison";
+
+/** Log one failed verify call. */
+const logVerifyFailure = (detail: string): void => {
+  logError({ code: ErrorCode.BOTPOISON_VERIFY, detail });
+};
 
 /**
  * Verify a Botpoison solution against the API using the secret key.
@@ -42,28 +53,26 @@ export const verifyBotpoisonSolution = async (
   if (!secretKey) return false;
 
   try {
-    const { ok, status, text } = await botpoisonClient.raw("", {
-      body: JSON.stringify({ secretKey, solution }),
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
+    const verdict = await botpoisonClient.request(
+      "",
+      {
+        body: JSON.stringify({ secretKey, solution }),
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        method: "POST",
       },
-      method: "POST",
-    });
-    if (!ok) {
-      logError({
-        code: ErrorCode.BOTPOISON_VERIFY,
-        detail: `status=${status}`,
-      });
+      VerdictSchema,
+      "Botpoison verify",
+    );
+    if (!verdict.ok) {
+      logVerifyFailure(verdict.error);
       return false;
     }
-    const data = JSON.parse(text) as { ok?: boolean };
-    return data.ok === true;
+    return verdict.value.ok === true;
   } catch (error) {
-    logError({
-      code: ErrorCode.BOTPOISON_VERIFY,
-      detail: errorMessage(error),
-    });
+    logVerifyFailure(errorMessage(error));
     return false;
   }
 };
