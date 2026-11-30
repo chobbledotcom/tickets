@@ -82,9 +82,7 @@ const statusFields = (
 
 /** What the status delete pages read from a status. The stock delete page
  *  and the retire page both start from it. */
-const STATUS_DELETE: RecordDeleteSpec<AttendeeStatus> = {
-  name: recordName,
-};
+const STATUS_DELETE: RecordDeleteSpec<AttendeeStatus> = { name: recordName };
 
 /** What the delete page offers beneath the heading: the reassign choice for a
  *  status attendees hold (the count and the statuses they can move to), the
