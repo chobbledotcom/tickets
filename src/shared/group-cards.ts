@@ -10,11 +10,12 @@
 
 import { requiredMapValue } from "#fp";
 import { idSet } from "#shared/fp-records.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 import type { Group, ListingWithCount } from "#types";
 
 /** What the admin home page shows: one table of every listing, or one card
  * for each group. */
-export type DashboardType = "listings" | "groups";
+export type DashboardType = SettingChoice<"dashboard_type">;
 
 /** The `view` value that asks for the listings table. */
 export const LISTINGS_TABLE_VIEW = "listings";

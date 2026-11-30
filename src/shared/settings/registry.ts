@@ -1,3 +1,4 @@
+// effects: pure
 import { definition } from "#shared/settings/definition.ts";
 import { CONFIG_KEYS, type ConfigKey } from "#shared/settings/keys.ts";
 
@@ -12,12 +13,46 @@ type AccessorConfig = {
   readOnly?: true;
 };
 
-type StringSettingConfig<K extends ConfigKey = ConfigKey> = {
-  key: K;
+type StringSettingConfig = {
+  kind: "string";
+  key: ConfigKey;
   storage: StringStorage;
   tags?: readonly StringTag[];
   accessor?: AccessorConfig;
 };
+
+/** The generated accessors that a switch or a choice leaves out. Without it,
+ *  the setting gets a getter and a writer, both named from its key. */
+type ValueAccess = "readOnly" | "none";
+
+type BoolSettingConfig = {
+  kind: "bool";
+  key: ConfigKey;
+  default: boolean;
+  access?: ValueAccess;
+};
+
+type ChoiceSettingConfig = {
+  kind: "choice";
+  key: ConfigKey;
+  options: readonly [string, ...string[]];
+  default: string;
+  access?: ValueAccess;
+};
+
+type SettingConfig =
+  | StringSettingConfig
+  | BoolSettingConfig
+  | ChoiceSettingConfig;
+
+/** A string setting that no generated accessor reads. */
+const stringSetting = <
+  const Storage extends StringStorage,
+  const Key extends ConfigKey,
+>(
+  storage: Storage,
+  key: Key,
+) => definition({ key, kind: "string", storage });
 
 /** An email template/credential setting: encrypted and tagged so it is rebuilt
  * whenever the email body changes. Collapses the repeated shape of the email
@@ -25,6 +60,7 @@ type StringSettingConfig<K extends ConfigKey = ConfigKey> = {
 const emailBodySetting = <const Key extends ConfigKey>(key: Key) =>
   definition({
     key,
+    kind: "string",
     storage: "encrypted",
     tags: ["emailBody"],
   });
@@ -38,7 +74,7 @@ const accessorSetting = <
   storage: Storage,
   name: Name,
   key: Key,
-) => definition({ accessor: { name }, key, storage });
+) => definition({ accessor: { name }, key, kind: "string", storage });
 
 /** A plaintext setting that the settings object reads by a name and never
  * writes. Another module stores it. */
@@ -52,20 +88,70 @@ const readOnlySetting = <
   definition({
     accessor: { name, readOnly: true as const },
     key,
+    kind: "string",
     storage: "plaintext" as const,
   });
 
-export const STRING_SETTING_DEFINITIONS = [
+/** An on/off setting. The row holds "true" or "false". */
+const boolSetting = <const Key extends ConfigKey>(
+  key: Key,
+  fallback: boolean,
+) => definition({ default: fallback, key, kind: "bool" });
+
+/** A setting that holds one value from a fixed list. The settings form shows
+ *  the values in the list order. */
+const choiceSetting = <
+  const Key extends ConfigKey,
+  const Options extends readonly [string, ...string[]],
+>(
+  key: Key,
+  options: Options,
+  fallback: Options[number],
+) => definition({ default: fallback, key, kind: "choice", options });
+
+export const SETTING_DEFINITIONS = [
+  boolSetting(CONFIG_KEYS.AUTO_PURGE_ORPHANS, true),
+  boolSetting(CONFIG_KEYS.CALENDAR_FEEDS_ENABLED, false),
+  boolSetting(CONFIG_KEYS.CONTACT_FORM_ENABLED, false),
+  // Derived when the stylesheet is saved, so the CSP builder reads a flag
+  // instead of scanning the stylesheet on every response. The custom CSS
+  // writer stores it.
+  definition({
+    access: "readOnly",
+    default: false,
+    key: CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS,
+    kind: "bool",
+  }),
+  boolSetting(CONFIG_KEYS.EXTERNAL_ORDER_ENABLED, false),
+  boolSetting(CONFIG_KEYS.ORDER_ENABLED, false),
+  // The reviews switch drives the public nav on every public page.
+  boolSetting(CONFIG_KEYS.REVIEWS_ENABLED, false),
+  boolSetting(CONFIG_KEYS.SHOW_PUBLIC_API, false),
+  // The Square settings read and write it beside the other Square settings.
+  definition({
+    access: "none",
+    default: false,
+    key: CONFIG_KEYS.SQUARE_SANDBOX,
+    kind: "bool",
+  }),
+  boolSetting(CONFIG_KEYS.UNDERLINE_LINKS, false),
+  // A site that never stored the flag never shows the welcome message.
+  boolSetting(CONFIG_KEYS.WELCOME_ENABLED, false),
+  choiceSetting(
+    CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY,
+    ["attendees", "listings"],
+    "attendees",
+  ),
+  choiceSetting(CONFIG_KEYS.DASHBOARD_TYPE, ["listings", "groups"], "listings"),
+  choiceSetting(CONFIG_KEYS.LISTING_MODE, ["text", "image"], "text"),
+  choiceSetting(CONFIG_KEYS.THEME, ["light", "dark"], "light"),
   accessorSetting("plaintext", "terms", CONFIG_KEYS.TERMS_AND_CONDITIONS),
   accessorSetting("plaintext", "bulkEmailDraft", CONFIG_KEYS.BULK_EMAIL_DRAFT),
-  definition({ key: CONFIG_KEYS.EMAIL_PROVIDER, storage: "plaintext" }),
-  definition({
-    key: CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER,
-    storage: "plaintext",
-  }),
-  definition({ key: CONFIG_KEYS.ADDRESS_LOOKUP_API_KEY, storage: "encrypted" }),
-  definition({ key: CONFIG_KEYS.ENABLED_FEATURES, storage: "plaintext" }),
-  definition({ key: CONFIG_KEYS.TAX, storage: "plaintext" }),
+  stringSetting("plaintext", CONFIG_KEYS.EMAIL_PROVIDER),
+  stringSetting("plaintext", CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER),
+  stringSetting("encrypted", CONFIG_KEYS.ADDRESS_LOOKUP_API_KEY),
+  stringSetting("plaintext", CONFIG_KEYS.ENABLED_FEATURES),
+  stringSetting("plaintext", CONFIG_KEYS.TAX),
   // Custom CSS is served verbatim as a public stylesheet at /custom.css, so it
   // is stored unencrypted. There is nothing secret about it.
   accessorSetting("plaintext", "customCss", CONFIG_KEYS.CUSTOM_CSS),
@@ -83,12 +169,9 @@ export const STRING_SETTING_DEFINITIONS = [
   // They do not query the table.
   readOnlySetting("redirectCount", CONFIG_KEYS.REDIRECT_COUNT),
   readOnlySetting("wrappedPrivateKey", CONFIG_KEYS.WRAPPED_PRIVATE_KEY),
-  definition({ key: CONFIG_KEYS.SQUARE_LOCATION_ID, storage: "plaintext" }),
-  definition({
-    key: CONFIG_KEYS.STRIPE_WEBHOOK_ENDPOINT_ID,
-    storage: "plaintext",
-  }),
-  definition({ key: CONFIG_KEYS.SUMUP_MERCHANT_CODE, storage: "plaintext" }),
+  stringSetting("plaintext", CONFIG_KEYS.SQUARE_LOCATION_ID),
+  stringSetting("plaintext", CONFIG_KEYS.STRIPE_WEBHOOK_ENDPOINT_ID),
+  stringSetting("plaintext", CONFIG_KEYS.SUMUP_MERCHANT_CODE),
   accessorSetting(
     "plaintext",
     "latestScriptVersion",
@@ -103,11 +186,8 @@ export const STRING_SETTING_DEFINITIONS = [
   // ("none"). Its credentials stay stored. Refunds, replayed callbacks, and
   // in-flight completions of payments that already exist keep running against
   // the provider that captured them. The money does not get stranded.
-  definition({
-    key: CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER,
-    storage: "plaintext",
-  }),
-  definition({ key: CONFIG_KEYS.SUPERUSER_CHOICE, storage: "plaintext" }),
+  stringSetting("plaintext", CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER),
+  stringSetting("plaintext", CONFIG_KEYS.SUPERUSER_CHOICE),
   readOnlySetting(
     "supportFormLastSubmitted",
     CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED,
@@ -162,14 +242,11 @@ export const STRING_SETTING_DEFINITIONS = [
     CONFIG_KEYS.REVIEWS_INTRO_TEXT,
   ),
   accessorSetting("encrypted", "siteFooter", CONFIG_KEYS.SITE_FOOTER),
-  definition({ key: CONFIG_KEYS.STRIPE_SECRET_KEY, storage: "encrypted" }),
-  definition({ key: CONFIG_KEYS.STRIPE_WEBHOOK_SECRET, storage: "encrypted" }),
-  definition({ key: CONFIG_KEYS.SQUARE_ACCESS_TOKEN, storage: "encrypted" }),
-  definition({
-    key: CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY,
-    storage: "encrypted",
-  }),
-  definition({ key: CONFIG_KEYS.SUMUP_API_KEY, storage: "encrypted" }),
+  stringSetting("encrypted", CONFIG_KEYS.STRIPE_SECRET_KEY),
+  stringSetting("encrypted", CONFIG_KEYS.STRIPE_WEBHOOK_SECRET),
+  stringSetting("encrypted", CONFIG_KEYS.SQUARE_ACCESS_TOKEN),
+  stringSetting("encrypted", CONFIG_KEYS.SQUARE_WEBHOOK_SIGNATURE_KEY),
+  stringSetting("encrypted", CONFIG_KEYS.SUMUP_API_KEY),
   accessorSetting("encrypted", "embedHosts", CONFIG_KEYS.EMBED_HOSTS),
   emailBodySetting(CONFIG_KEYS.EMAIL_API_KEY),
   emailBodySetting(CONFIG_KEYS.EMAIL_FROM_ADDRESS),
@@ -179,32 +256,14 @@ export const STRING_SETTING_DEFINITIONS = [
   emailBodySetting(CONFIG_KEYS.EMAIL_TPL_ADMIN_SUBJECT),
   emailBodySetting(CONFIG_KEYS.EMAIL_TPL_ADMIN_HTML),
   emailBodySetting(CONFIG_KEYS.EMAIL_TPL_ADMIN_TEXT),
-  definition({
-    key: CONFIG_KEYS.APPLE_WALLET_PASS_TYPE_ID,
-    storage: "encrypted",
-  }),
-  definition({ key: CONFIG_KEYS.APPLE_WALLET_TEAM_ID, storage: "encrypted" }),
-  definition({
-    key: CONFIG_KEYS.APPLE_WALLET_SIGNING_CERT,
-    storage: "encrypted",
-  }),
-  definition({
-    key: CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY,
-    storage: "encrypted",
-  }),
-  definition({ key: CONFIG_KEYS.APPLE_WALLET_WWDR_CERT, storage: "encrypted" }),
-  definition({
-    key: CONFIG_KEYS.GOOGLE_WALLET_ISSUER_ID,
-    storage: "encrypted",
-  }),
-  definition({
-    key: CONFIG_KEYS.GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL,
-    storage: "encrypted",
-  }),
-  definition({
-    key: CONFIG_KEYS.GOOGLE_WALLET_SERVICE_ACCOUNT_KEY,
-    storage: "encrypted",
-  }),
+  stringSetting("encrypted", CONFIG_KEYS.APPLE_WALLET_PASS_TYPE_ID),
+  stringSetting("encrypted", CONFIG_KEYS.APPLE_WALLET_TEAM_ID),
+  stringSetting("encrypted", CONFIG_KEYS.APPLE_WALLET_SIGNING_CERT),
+  stringSetting("encrypted", CONFIG_KEYS.APPLE_WALLET_SIGNING_KEY),
+  stringSetting("encrypted", CONFIG_KEYS.APPLE_WALLET_WWDR_CERT),
+  stringSetting("encrypted", CONFIG_KEYS.GOOGLE_WALLET_ISSUER_ID),
+  stringSetting("encrypted", CONFIG_KEYS.GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL),
+  stringSetting("encrypted", CONFIG_KEYS.GOOGLE_WALLET_SERVICE_ACCOUNT_KEY),
   accessorSetting(
     "encrypted",
     "smsGatewayPassphrase",
@@ -228,12 +287,31 @@ export const STRING_SETTING_DEFINITIONS = [
   // The defaults blob can carry a webhook / thank-you URL, which commonly hold
   // bearer tokens or private endpoints. The same fields are encrypted on
   // listings, so the shared default is encrypted at rest too.
-  definition({ key: CONFIG_KEYS.LISTING_DEFAULTS, storage: "encrypted" }),
-] as const satisfies readonly StringSettingConfig[];
+  stringSetting("encrypted", CONFIG_KEYS.LISTING_DEFAULTS),
+] as const satisfies readonly SettingConfig[];
 
-export type StringSettingDefinition =
-  (typeof STRING_SETTING_DEFINITIONS)[number];
+export type SettingDefinition = (typeof SETTING_DEFINITIONS)[number];
+
+export type StringSettingDefinition = Extract<
+  SettingDefinition,
+  { kind: "string" }
+>;
 export type StringSettingKey = StringSettingDefinition["key"];
+
+type SettingKind = SettingDefinition["kind"];
+
+/** The registry entries of the given kinds, in registry order. */
+export const settingsOfKind = <Kind extends SettingKind>(
+  ...kinds: Kind[]
+): readonly Extract<SettingDefinition, { kind: Kind }>[] => {
+  const wanted = new Set<SettingKind>(kinds);
+  return SETTING_DEFINITIONS.filter(
+    (definition): definition is Extract<SettingDefinition, { kind: Kind }> =>
+      wanted.has(definition.kind),
+  );
+};
+
+export const STRING_SETTING_DEFINITIONS = settingsOfKind("string");
 
 type SettingWithAccessor = Extract<
   StringSettingDefinition,

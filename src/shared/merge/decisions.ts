@@ -2,31 +2,22 @@
  * target's values. */
 
 import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
+import type { ContactInfoKey } from "#shared/contact-info.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
 } from "#shared/merge/attendee-merge-types.ts";
 
-/** Apply PII decisions — mutates mergedPii and returns fields taken from source */
-export const applyPiiDecisions = (
+/** The contact fields the operator takes from the source. `updateTargetPii`
+ *  writes them. */
+export const piiFieldsTakenFromSource = (
   diff: AttendeeMergeDiff,
   decision: AttendeeMergeDecisionInput,
-  targetPii: Record<string, unknown>,
-  sourcePii: Record<string, unknown>,
-): { mergedPii: Record<string, unknown>; piiFieldsFromSource: string[] } => {
-  const piiFieldsFromSource: string[] = [];
-  const mergedPii = { ...targetPii };
-  for (const field of diff.piiFields) {
-    if (decision.pii[field.field] === "source") {
-      (mergedPii as Record<string, string>)[field.field] = (
-        sourcePii as Record<string, string>
-      )[field.field]!;
-      piiFieldsFromSource.push(field.field);
-    }
-  }
-  return { mergedPii, piiFieldsFromSource };
-};
+): ContactInfoKey[] =>
+  diff.piiFields
+    .filter((field) => decision.pii[field.field] === "source")
+    .map((field) => field.field);
 
 /** Take the source answer, and count it as taken. */
 const takeSourceAnswer = (

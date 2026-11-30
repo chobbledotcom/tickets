@@ -29,11 +29,13 @@ import { createFreeTextQuestion } from "#test-utils/db-helpers/questions.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { signedMeta } from "#test-utils/factories.ts";
+import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
 import { useFetchStub } from "#test-utils/mocks.ts";
 import {
   expectSessionFailed,
   getProcessedPayment,
 } from "#test-utils/processed-payments.ts";
+import { expectQueryRows } from "#test-utils/query-rows.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   expectScheduledResponse,
@@ -354,10 +356,15 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     await expectSessionFailed(id);
   });
 
-  test("redacts the sealed answers when a session ends refunded", async () => {
+  test("redacts the sealed answers and takes back staged text when a session ends refunded", async () => {
     await setupStripe();
     const id = "cs_direct_refunded_answers";
     const { bundle, data, listing } = await checkoutWithTypedAnswer(id);
+    await seedReleasedCheckoutText(
+      id,
+      { "1": "Arriving late" },
+      new Date().toISOString(),
+    );
     await execute(sql`DELETE FROM listings WHERE id = ${listing.id}`);
     using _refund = stubRefundPayment("re_refunded_answers", 1000);
 
@@ -372,6 +379,10 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       },
       status: "opened",
     });
+    await expectQueryRows(
+      sql`SELECT session_index FROM checkout_pending_answers`,
+      [],
+    );
   });
 
   test("keeps a charge-mismatched booking and records a terminal refund", async () => {
