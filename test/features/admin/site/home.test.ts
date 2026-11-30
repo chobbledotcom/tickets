@@ -48,8 +48,8 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
     });
 
     test("serves the contact form box with its label", async () => {
-      const { siteContactForm } = await import("#templates/fields/site.ts");
-      const html = siteContactForm.render();
+      const { SITE_PAGE_FORMS } = await import("#templates/fields/site.ts");
+      const html = SITE_PAGE_FORMS.contact.text.form.render();
       inputNamed(html, "contactPageText");
       assertStringIncludes(html, "Contact page text");
     });

@@ -351,6 +351,13 @@
       "evidence": "settingsForm reads state fields through each form definition"
     }
   ],
+  "src/ui/templates/admin/settings-advanced.tsx": [
+    {
+      "path": [{ "name": "AdvancedSettingsPageState" }],
+      "kind": "schema-driven",
+      "evidence": "settingsForm reads state fields through each form definition, including the wallet and SMS gateway forms"
+    }
+  ],
   "src/ui/templates/fields/listing-copy.ts": [
     {
       "path": [{ "name": "ListingCopy" }],
