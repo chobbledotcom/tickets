@@ -29,12 +29,13 @@ import {
   type PendingNotificationFlag,
 } from "#db/attendees/notification-flags.ts";
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
-import { contactFields, encryptAttendeeFields } from "#db/attendees/pii.ts";
+import { encryptAttendeeFields } from "#db/attendees/pii.ts";
 import { orderActivityStatements } from "#db/contact-tokens.ts";
 import { anyModifierSoldOut } from "#db/modifier-usage.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
 import { addDays } from "#shared/dates.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { type Attendee, type ContactInfo, clampDurationDays } from "#types";
@@ -62,18 +63,14 @@ export const buildAttendeeInsert = (
     webhooksPending: order.webhooksPending ?? PENDING_NOTIFICATION.none,
   });
 
-const contactInfoFromInput = (input: AttendeeInput): ContactInfo => ({
-  address: input.address ?? "",
-  email: input.email,
-  name: input.name,
-  phone: input.phone ?? "",
-  special_instructions: input.special_instructions ?? "",
-});
+/** The phone, address and special instructions are optional on a create. */
+const contactInfoFromInput = (input: AttendeeInput): ContactInfo =>
+  contactInfoFrom((key) => input[key] ?? "");
 
 const buildAttendeeResult = (input: BuildAttendeeInput): Attendee => ({
   id: Number(input.insertId),
   listing_id: input.listingId,
-  ...contactFields(input),
+  ...pickContactInfo(input),
   attachment_downloads: 0,
   checked_in: 0,
   created: input.created,

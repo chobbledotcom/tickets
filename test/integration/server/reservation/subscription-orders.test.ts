@@ -122,7 +122,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     const listing = await monthlyListing();
     expect(
       await processBooking(listing, CONTACT, 1, null, "http://localhost"),
-    ).toEqual({ error: t(NEEDS_STRIPE), type: "checkout_failed" });
+    ).toEqual({ error: t(NEEDS_STRIPE), kind: "refused" });
     await expectNoBooking(listing);
   });
 
@@ -138,7 +138,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     const listing = await monthlyListing();
     expect(
       await processBooking(listing, CONTACT, 1, null, "http://localhost", 0),
-    ).toEqual({ error: t(FREE), type: "checkout_failed" });
+    ).toEqual({ error: t(FREE), kind: "refused" });
     await expectNoBooking(listing);
   });
 
@@ -156,7 +156,11 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     const asked = await withStubbedCheckout(async () => {
       expect(
         await processBooking(listing, CONTACT, 2, null, "http://localhost"),
-      ).toEqual({ checkoutUrl: CHECKOUT_URL, type: "checkout" });
+      ).toEqual({
+        checkoutUrl: CHECKOUT_URL,
+        kind: "checkout",
+        sessionId: "cs_test",
+      });
     });
     expect(subscriptionLines(asked)).toEqual({
       lines: [
