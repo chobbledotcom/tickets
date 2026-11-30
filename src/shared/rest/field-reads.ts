@@ -10,15 +10,20 @@ import {
   optionalDateString,
   parseEach,
   requireDateString,
-  writeEntityName,
+  writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
+import {
+  type BodyReadName,
+  FIELD_KINDS,
+  type FormReadName,
+  textClean,
+} from "#shared/rest/field-kinds.ts";
 import {
   apiClosedFields,
   byFieldKey,
   type ClosedFields,
   closedFieldErrorOrNull,
   definedByFieldKey,
-  type FieldKind,
   type FieldSpec,
   type FieldSpecs,
   type FieldsInput,
@@ -38,61 +43,33 @@ type BodyRead = (
   stored: unknown,
 ) => Result<unknown>;
 
-/** Read one name. An update without a name keeps the stored one. */
-const nameRead: BodyRead = (field, body, stored) => {
+/** Read one required text. An update without a text keeps the stored one. */
+const requiredTextRead: BodyRead = (field, body, stored) => {
   const key = columnName(field.key);
-  const name = body[key];
-  return name === undefined || typeof name === "string"
-    ? writeEntityName(name, stored as string | null)
+  const text = body[key];
+  return text === undefined || typeof text === "string"
+    ? writeRequiredText(key, text, stored as string | null, textClean(field))
     : errorResult(`${key} must be a string`);
-};
-
-/** The value a create reads for a field it does not supply. A switch and a
- *  plain text always carry one, because the inputs that hold them require
- *  it. Any other field is left out, so the table applies its column
- *  default at insert. */
-const CREATE_VALUES: Partial<Record<FieldKind, (field: FieldSpec) => unknown>> =
-  {
-    recurringInterval: () => "",
-    switch: (field) => field.default ?? false,
-    text: () => "",
-  };
-
-/** The value a JSON `null` writes: an empty value of each text kind, or null
- *  for a kind that can hold no value. A kind without one reads `null` as no
- *  value. */
-const NULL_VALUES: Partial<Record<FieldKind, unknown>> = {
-  contactFields: "",
-  datetime: "",
-  dayPrices: {},
-  listingType: "",
-  optionalDatetime: "",
-  optionalUrl: null,
-  privateText: "",
-  rating: null,
-  recurringInterval: "",
-  text: "",
 };
 
 /** The value a field keeps when the body gives none. An update keeps the
  *  stored value, and a create takes the create value of its kind. */
 const keptValue = (field: FieldSpec, stored: unknown): unknown =>
-  stored ?? CREATE_VALUES[field.kind]?.(field);
+  stored ?? FIELD_KINDS[field.kind].createValue(field);
 
 /** The value rule of one Markdown field, which declares a text kind. Four
  *  spaces start a code block, so the indentation of the first line stays. The
  *  blank lines before the text and the white space after it go. */
 const markdownValueSchema = v.pipe(v.string(), v.transform(markdownSource));
 
-/** Read one supplied value through the field's value rule. */
+/** Read one supplied value through the field's value rule. A JSON `null`
+ *  writes the null value of the field's kind. */
 const checkedRead: BodyRead = (field, body, stored) => {
   const value = body[columnName(field.key)];
   if (value === undefined) return okResult(keptValue(field, stored));
   if (value === null) {
     return okResult(
-      Object.hasOwn(NULL_VALUES, field.kind)
-        ? NULL_VALUES[field.kind]
-        : keptValue(field, stored),
+      FIELD_KINDS[field.kind].nullValue(keptValue(field, stored)),
     );
   }
   if (field.markdown === true) {
@@ -105,33 +82,15 @@ const checkedRead: BodyRead = (field, body, stored) => {
     : errorResult(apiRefusal(field));
 };
 
-const BODY_READS: Record<FieldKind, BodyRead> = {
-  contactFields: checkedRead,
-  count: checkedRead,
+/** The function of each body read that a kind names. */
+const BODY_READS: Record<BodyReadName, BodyRead> = {
+  checked: checkedRead,
   date: (field, body, stored) =>
     stored === null
       ? requireDateString(body, columnName(field.key))
       : optionalDateString(body, columnName(field.key), stored as string),
-  datetime: checkedRead,
-  dayPrices: checkedRead,
-  durationDays: checkedRead,
-  listingType: checkedRead,
-  name: nameRead,
-  optionalDatetime: checkedRead,
-  optionalUrl: checkedRead,
-  price: checkedRead,
-  privateText: checkedRead,
-  rating: checkedRead,
-  recurringInterval: checkedRead,
-  sealedText: checkedRead,
-  switch: checkedRead,
-  text: checkedRead,
-  weekdays: checkedRead,
+  requiredText: requiredTextRead,
 };
-
-/** The box value, or the declared default when the box sends nothing. */
-const orDefault = (value: unknown, field: FieldSpec): unknown =>
-  value ?? field.default;
 
 /** A whole number a shown box must carry. The form's own check refuses a
  *  blank box, so a missing value means the read and the form disagree. */
@@ -144,26 +103,22 @@ const wholeNumberBox = (value: unknown, field: FieldSpec): number => {
 const formTime = (value: unknown, field: FieldSpec): string =>
   value === "" ? "" : normalizeDatetime(value as string, field.key);
 
-/** The value one checked form box stores. A switch box sends "1" when it is
- *  on. A price box holds an amount in major units, and its own check refused
- *  anything else. A blank price box stores the declared default. A time box
- *  holds a local time. A count box must not be blank. Its own check refused a
- *  blank before this read runs. */
+/** The function of each form read that a kind names. A switch box sends
+ *  "1" when it is on. A price box holds an amount in major units, and its
+ *  own check refused anything else. A blank price box stores the declared
+ *  default. A time box holds a local time. A count box must not be blank.
+ *  Its own check refused a blank before this read runs. */
 const FORM_READS: Record<
-  FieldKind,
+  FormReadName,
   (value: unknown, field: FieldSpec) => unknown
 > = {
-  contactFields: orDefault,
-  count: wholeNumberBox,
-  date: (value, field) =>
+  asSent: (value) => value,
+  calendarDate: (value, field) =>
     parseDateStringOrThrow(value as string, `the ${field.key} form box`),
-  datetime: formTime,
-  dayPrices: orDefault,
-  durationDays: wholeNumberBox,
-  listingType: orDefault,
-  name: (value) => value,
-  optionalDatetime: (value, field) => formTime(value, field) || null,
-  optionalUrl: (value) => value || null,
+  commaList: (value) => commaParts(value as string),
+  localTime: formTime,
+  optionalLocalTime: (value, field) => formTime(value, field) || null,
+  orDefault: (value, field) => value ?? field.default,
   price: (value, field) => {
     // The page draws the declared default in an optional price box, and a
     // required box that is blank is refused before this read runs. A box with
@@ -175,14 +130,18 @@ const FORM_READS: Record<
     }
     return amount;
   },
-  privateText: orDefault,
-  rating: (value) => value,
-  recurringInterval: orDefault,
-  sealedText: (value) => value,
   switch: (value) => value === "1",
-  text: orDefault,
-  weekdays: (value) => commaParts(value as string),
+  webAddress: (value) => value || null,
+  wholeNumber: wholeNumberBox,
 };
+
+/** The body read of the field's kind. */
+const bodyRead = (field: FieldSpec): BodyRead =>
+  BODY_READS[FIELD_KINDS[field.kind].bodyRead];
+
+/** The value that one checked form box stores. */
+const formValue = (value: unknown, field: FieldSpec): unknown =>
+  FORM_READS[FIELD_KINDS[field.kind].formRead](value, field);
 
 /** Key each value that a field read by its input name. A field that read no
  *  value is left out, so a write keeps its stored value or column default. */
@@ -211,11 +170,11 @@ const fieldOfBody = (
     const key = columnName(field.key);
     return field.required && (body[key] ?? null) === null
       ? errorResult(`${key} is required`)
-      : BODY_READS[field.kind](field, body, null);
+      : bodyRead(field)(field, body, null);
   }
   // A stored row holds a field for each of its declared fields.
   const kept = (stored as Record<string, unknown>)[field.key];
-  return BODY_READS[field.kind](field, body, kept);
+  return bodyRead(field)(field, body, kept);
 };
 
 /** Read one JSON write into the input the fields declare. A closed field
@@ -279,10 +238,7 @@ export const formFieldsInput = <const Fields extends FieldSpecs>(
       .filter((field) => shown.has(field.key))
       .map((field) => [
         field.key,
-        FORM_READS[field.kind](
-          (values as Record<string, unknown>)[field.key],
-          field,
-        ),
+        formValue((values as Record<string, unknown>)[field.key], field),
       ]),
   );
 
@@ -320,19 +276,10 @@ export const formInput =
     asInput<Fields>(
       Object.entries(
         byFieldKey(fields, (field) =>
-          FORM_READS[field.kind](
-            values[field.key as Fields[number]["key"]],
-            field,
-          ),
+          formValue(values[field.key as Fields[number]["key"]], field),
         ),
       ),
     );
-
-/** True when a stored value carries nothing a transfer must keep. */
-const TRANSFER_SKIPS: Partial<Record<FieldKind, (value: unknown) => boolean>> =
-  {
-    dayPrices: (value) => Object.keys(value as object).length === 0,
-  };
 
 /** The transfer values of one stored row, keyed by input name. `withheld`
  *  names the fields the reader cannot see or set. A record whose every field
@@ -345,8 +292,9 @@ export const transferValues = <const Fields extends FieldSpecs>(
   definedByFieldKey(fields, (field) => {
     // A stored row holds a field for each of its declared fields.
     const value = (row as Record<string, unknown>)[field.key];
-    const skip = TRANSFER_SKIPS[field.kind];
-    return withheld.has(field.key) || value === undefined || skip?.(value)
+    return withheld.has(field.key) ||
+      value === undefined ||
+      FIELD_KINDS[field.kind].transferSkip(value)
       ? undefined
       : value;
   });

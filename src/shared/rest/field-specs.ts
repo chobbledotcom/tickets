@@ -1,18 +1,17 @@
 /**
  * One declaration of a record's writable fields. The declaration is a list,
  * so the form order and the refusal order are the list order. Each field
- * names its kind. The stored row and the write input derive here. The table
- * columns, the value checks, the form boxes, and the reads derive in their
- * own layers. Each layer reads a table keyed by the kind. A new kind that one
- * layer forgets is a compile error.
+ * names its kind. The stored row and the write input derive here. The facts
+ * of each kind are one entry of `FIELD_KINDS`. The table columns and the form
+ * boxes derive in their own layers, each from a table keyed by the kind. A
+ * new kind that one table forgets is a compile error.
  */
 
 import { requiredMapValue } from "#fp";
 import { columnName, type SnakeWord } from "#shared/column-names.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
-import type { RecurringIntervalChoice } from "#shared/subscriptions/plan.ts";
+import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import type { DayPrices, ListingFields, ListingType } from "#types";
 
 /** The kinds of field a record can declare. */
 export type FieldKind =
@@ -28,6 +27,7 @@ export type FieldKind =
   | "optionalUrl"
   | "price"
   | "privateText"
+  | "questionDisplayType"
   | "rating"
   | "recurringInterval"
   | "sealedText"
@@ -130,28 +130,6 @@ export type ShownKind = Extract<FormFieldKind, "date" | "name" | "sealedText">;
 export type ShownField = FormField & {
   readonly header: string;
   readonly kind: ShownKind;
-};
-
-/** The value each kind stores. */
-export type StoredValue = {
-  contactFields: ListingFields;
-  count: number;
-  date: string;
-  datetime: string;
-  dayPrices: DayPrices;
-  durationDays: number;
-  listingType: ListingType;
-  name: string;
-  optionalDatetime: string | null;
-  optionalUrl: string | null;
-  price: number;
-  privateText: string;
-  rating: number | null;
-  recurringInterval: RecurringIntervalChoice;
-  sealedText: string;
-  switch: boolean;
-  text: string;
-  weekdays: string[];
 };
 
 /** The value each kind carries into a write: a date is checked first. */
