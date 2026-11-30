@@ -11,6 +11,12 @@ import {
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
+/** Whether the generated getters and updaters hold an accessor of this name. */
+const accessorParts = (name: string) => ({
+  getter: Object.hasOwn(generatedAccessors.getters, name),
+  updater: Object.hasOwn(generatedAccessors.updaters, name),
+});
+
 describe("db > settings accessors getters", () => {
   test("reads the generated getter from the snapshot at read time", () => {
     settings.setForTest({ sms_gateway_base_url: "https://gw.example" });
@@ -47,13 +53,16 @@ describe("db > settings accessors getters", () => {
     expect(ENCRYPTED_KEY_SET.has(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(false);
   });
 
-  test("gives a readOnly accessor no updater", () => {
-    expect(
-      Object.hasOwn(generatedAccessors.getters, "supportFormLastSubmitted"),
-    ).toBe(true);
-    expect(
-      Object.hasOwn(generatedAccessors.updaters, "supportFormLastSubmitted"),
-    ).toBe(false);
+  test("gives each accessor only the parts its registry entry allows", () => {
+    expect({
+      customCssBunnyFonts: accessorParts("customCssBunnyFonts"),
+      squareSandbox: accessorParts("squareSandbox"),
+      supportFormLastSubmitted: accessorParts("supportFormLastSubmitted"),
+    }).toEqual({
+      customCssBunnyFonts: { getter: true, updater: false },
+      squareSandbox: { getter: false, updater: false },
+      supportFormLastSubmitted: { getter: true, updater: false },
+    });
   });
 
   test("names a switch or a choice accessor from its config key", () => {
@@ -67,24 +76,6 @@ describe("db > settings accessors getters", () => {
     } finally {
       settings.clearTestOverrides();
     }
-  });
-
-  test("gives a read-only switch a getter and no updater", () => {
-    expect(
-      Object.hasOwn(generatedAccessors.getters, "customCssBunnyFonts"),
-    ).toBe(true);
-    expect(
-      Object.hasOwn(generatedAccessors.updaters, "customCssBunnyFonts"),
-    ).toBe(false);
-  });
-
-  test("gives a switch that another namespace owns no accessor", () => {
-    expect(Object.hasOwn(generatedAccessors.getters, "squareSandbox")).toBe(
-      false,
-    );
-    expect(Object.hasOwn(generatedAccessors.updaters, "squareSandbox")).toBe(
-      false,
-    );
   });
 });
 
