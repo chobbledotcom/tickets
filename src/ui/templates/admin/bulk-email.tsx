@@ -17,7 +17,7 @@ import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPage } from "#templates/admin/admin-page.tsx";
 import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
@@ -46,10 +46,8 @@ const bulkEmailPage = (
     <>
       <ProseHeading heading={title} />
       {body}
-      <GuideFooter href="/admin/guide#bulk-email">
-        {t("bulk_email.guide_link")}
-      </GuideFooter>
     </>,
+    "bulk-email",
   );
 
 /** The email-provider-setup deep link inside a sending-unavailable notice. */

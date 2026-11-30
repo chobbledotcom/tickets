@@ -38,6 +38,7 @@ export const MESSAGE_GROUPS = [
   "guide-listings",
   "guide-operations",
   "guide-payments",
+  "guide-sections",
   "guide-tickets",
   "holidays",
   "images",

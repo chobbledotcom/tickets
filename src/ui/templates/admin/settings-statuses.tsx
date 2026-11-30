@@ -23,7 +23,7 @@ import {
   pageLabels,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
@@ -184,11 +184,7 @@ export const statusPages = defineRecordPages(statusRecord, {
       </ActionButton>
     ),
     columns: statusColumns,
-    guideFooter: (
-      <GuideFooter href={`${adminPattern("guide")}#attendee-statuses`}>
-        {t("statuses.guide_link")}
-      </GuideFooter>
-    ),
+    guide: "attendee-statuses",
     intro: <ProseIntro html={t("statuses.attendee_statuses_description")} />,
     reorder: ORDERED_LISTS.status.column(),
   },

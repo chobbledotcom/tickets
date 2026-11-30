@@ -30,7 +30,6 @@ import {
   pageLabels,
 } from "#templates/admin/resource-pages.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
@@ -48,6 +47,7 @@ import type { AdminLevel, LogisticsAgent } from "#types";
 export const adminLogisticsPage = successListPage<LogisticsAgent>(
   "terms.logistics",
   adminPattern("logistics"),
+  "logistics",
   (agents) => ({
     columns: fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
       adminPath("logisticsAgent", { id: agent.id }),
@@ -74,10 +74,6 @@ export const adminLogisticsPage = successListPage<LogisticsAgent>(
           </SaveForm>
         </WritableOnly>
       </ProseArticle>
-    ),
-    guideFooter: guideFooterFor(
-      `${adminPattern("guide")}#logistics`,
-      "logistics.guide_link",
     ),
     items: agents,
   }),

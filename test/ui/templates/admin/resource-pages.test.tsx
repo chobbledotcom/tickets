@@ -68,7 +68,7 @@ const config: AdminResourcePagesConfig<SyntheticResource> = {
       },
     ],
     empty: <p>No synthetic widgets.</p>,
-    guideFooter: <p data-guide-footer="true">Synthetic widget guide</p>,
+    guide: "holidays",
     intro: <p data-list-intro="true">Manage synthetic widgets.</p>,
     reorder: {
       anchor: ({ id }) => String(id),
@@ -144,7 +144,7 @@ describe("admin resource page factory", () => {
       'action="/admin/widgets/17/move-after"',
       'action="/admin/widgets/18/move-before"',
       '<a href="/admin/widgets/new">Add synthetic widget</a>',
-      '<p data-guide-footer="true">Synthetic widget guide</p>',
+      'href="/admin/guide#holidays"',
     ]);
   });
 
@@ -164,7 +164,7 @@ describe("admin resource page factory", () => {
     assert(!html.includes('href="/admin/widgets/new"'));
     assert(!html.includes('class="col-reorder"'));
     assert(!html.includes("/move-"));
-    assertStringIncludes(html, "Synthetic widget guide");
+    assertStringIncludes(html, 'href="/admin/guide#holidays"');
   });
 
   test("renders the create form from the synthetic field callback", () => {

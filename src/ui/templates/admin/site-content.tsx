@@ -11,16 +11,12 @@ import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import {
-  ActionButton,
-  GuideFooter,
-  SubmitButton,
-} from "#templates/components/actions.tsx";
+import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import {
   type RenderedFieldsSaveForm,
   renderedFieldsSaveForm,
 } from "#templates/components/save-form.tsx";
-import type { AdminLevel, AdminSession } from "#types";
+import type { AdminSession } from "#types";
 
 /** Curried list page for a Site-tab collection at `base`. It wraps the
  * AdminPage shell with its success flash and Add button (the page's own flash
@@ -105,17 +101,3 @@ export const contentEntityEditPanel =
         ),
       ),
     );
-
-/** The "Guide: …" help link for a Site content page, rendered as a
- * `GuideFooter` at the bottom of the body (matching every other admin page)
- * and jumping to the given guide section anchor. The site editors are
- * owner+editor but `/admin/guide` is staff-only, so it's role-gated — editors
- * see no footer rather than a link that 403s. */
-export const contentGuideFooter = (
-  anchor: string,
-  adminLevel: AdminLevel,
-): JSX.Element => (
-  <GuideFooter adminLevel={adminLevel} href={`/admin/guide#${anchor}`}>
-    <Raw html={t("common.guide_website_content")} />
-  </GuideFooter>
-);

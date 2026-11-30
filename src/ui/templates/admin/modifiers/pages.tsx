@@ -16,7 +16,6 @@ import {
   EmbeddedAccountStatementSection,
 } from "#templates/admin/ledger/statement.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import {
   SaveForm,
   saveFormComponent,
@@ -141,14 +140,11 @@ const modifierColumns: readonly TableColumn<Modifier, AdminSession>[] = [
 export const adminModifiersPage = successListPage<Modifier, AdminSession>(
   "terms.modifiers",
   "/admin/modifiers",
+  "modifiers",
   (modifiers, session) => ({
     columns: modifierColumns,
     context: session,
     empty: <p>{t("modifiers.no_modifiers")}</p>,
-    guideFooter: guideFooterFor(
-      "/admin/guide#modifiers",
-      "modifiers.guide_link",
-    ),
     items: modifiers,
   }),
 );
@@ -157,18 +153,16 @@ export const adminModifierNewPage = flashFormPage(
   "modifiers.add.heading",
   "/admin/modifiers/new",
   () => (
-    <>
-      <SaveForm
-        action="/admin/modifiers"
-        submitIcon="plus"
-        submitLabel={t("modifiers.add.submit")}
-      >
-        <h1>{t("modifiers.add.heading")}</h1>
-        <Raw html={renderModifierFormFields()} />
-      </SaveForm>
-      {guideFooterFor("/admin/guide#modifiers", "modifiers.guide_link")}
-    </>
+    <SaveForm
+      action="/admin/modifiers"
+      submitIcon="plus"
+      submitLabel={t("modifiers.add.submit")}
+    >
+      <h1>{t("modifiers.add.heading")}</h1>
+      <Raw html={renderModifierFormFields()} />
+    </SaveForm>
   ),
+  "modifiers",
 );
 
 export const ModifierEditPanel = ({

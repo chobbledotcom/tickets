@@ -13,7 +13,6 @@
   "redirects.col.from_path": "From page",
   "redirects.col.to_url": "To page",
   "redirects.intro": "A redirect sends visitors from a page that no longer exists to a new page. It only works for a page that is missing.",
-  "redirects.guide_link": "Redirects guide",
   "fields.redirect.from_path": "From page",
   "fields.redirect.from_path_hint": "The old path on this site, such as /old-page. Capital letters do not matter.",
   "fields.redirect.from_path_placeholder": "/old-page",

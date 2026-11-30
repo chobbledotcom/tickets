@@ -20,12 +20,15 @@ import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { AdminPage } from "#templates/admin/admin-page-spec.tsx";
+import {
+  AdminPage,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import {
   ServicingEventEditLink,
   servicingEventDateLabel,
 } from "#templates/admin/servicing-events.tsx";
-import { GuideFooter, SubmitButton } from "#templates/components/actions.tsx";
+import { SubmitButton } from "#templates/components/actions.tsx";
 import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -351,22 +354,17 @@ export const renderServicingList = (
   events: ServicingEventSummary[],
   listings: ListingWithCount[],
 ): string =>
-  String(
-    <AdminPage
-      active="/admin/servicing"
-      session={session}
-      title={t("servicing.title")}
-    >
-      {renderTable(servicingEventsTable, events, {
-        context: fieldById("name")(listings),
-        empty: t("servicing.empty"),
-        rowAttrs: () => ({
-          class: "servicing-event",
-          "data-servicing": "true",
-        }),
-      })}
-      <GuideFooter href="/admin/guide#servicing">
-        {t("servicing.guide_link")}
-      </GuideFooter>
-    </AdminPage>,
-  );
+  renderAdminPageSpec({
+    active: "/admin/servicing",
+    body: renderTable(servicingEventsTable, events, {
+      context: fieldById("name")(listings),
+      empty: t("servicing.empty"),
+      rowAttrs: () => ({
+        class: "servicing-event",
+        "data-servicing": "true",
+      }),
+    }),
+    guide: "servicing",
+    session,
+    title: t("servicing.title"),
+  });

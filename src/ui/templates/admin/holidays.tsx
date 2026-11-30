@@ -80,8 +80,7 @@ export const HolidayEditPanel = ({
 const holidayList = {
   addLabelKey: "holidays.add_holiday",
   emptyKey: "holidays.no_holidays",
-  guideAnchor: "holidays",
-  resource: "holidays",
+  guide: "holidays",
   route: "holidayNew",
 } as const;
 /* jscpd:ignore-end */

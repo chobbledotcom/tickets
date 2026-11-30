@@ -1601,7 +1601,7 @@
   },
   "src/ui/templates/admin/deliveries.tsx": {
     "long-sentence": 1,
-    "semicolon": 3
+    "semicolon": 2
   },
   "src/ui/templates/admin/detail-rows.tsx": {
     "long-sentence": 4,
@@ -1609,11 +1609,11 @@
     "banned-modal": 2
   },
   "src/ui/templates/admin/entity-pages.tsx": {
-    "long-sentence": 4,
+    "long-sentence": 3,
     "banned-modal": 1,
     "semicolon": 2,
     "contraction": 1,
-    "wordy": 2
+    "wordy": 1
   },
   "src/ui/templates/admin/footer.tsx": {
     "wordy": 1,
@@ -1705,12 +1705,7 @@
     "long-sentence": 2,
     "banned-modal": 1
   },
-  "src/ui/templates/admin/site-content.tsx": {
-    "long-sentence": 1,
-    "contraction": 1
-  },
   "src/ui/templates/admin/site.tsx": {
-    "contraction": 1,
     "participle": 1,
     "present-perfect": 2,
     "semicolon": 1,
@@ -1732,9 +1727,8 @@
   },
   "src/ui/templates/components/actions.tsx": {
     "wordy": 3,
-    "long-sentence": 3,
-    "semicolon": 1,
-    "banned-modal": 2
+    "long-sentence": 1,
+    "semicolon": 1
   },
   "src/ui/templates/components/aggregate-sections.tsx": {
     "long-sentence": 4,

@@ -51,7 +51,6 @@ import {
   adminModifiersPage,
   ModifierEditPanel,
 } from "#templates/admin/modifiers/pages.tsx";
-import { guideFooterSlot } from "#templates/components/actions.tsx";
 import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
 import {
   getModifierForm,
@@ -184,10 +183,7 @@ const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),
-  guideFooter: guideFooterSlot(
-    "/admin/guide#modifiers",
-    "modifiers.guide_link",
-  ),
+  guide: "modifiers",
   navActive: { section: adminPattern("modifiers") },
 });
 

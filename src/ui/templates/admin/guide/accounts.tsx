@@ -9,6 +9,7 @@ import {
   SESSION_MAX_AGE_S,
 } from "#shared/limits.ts";
 import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -29,8 +30,7 @@ export const accountsSections = (): GuideSection[] => [
       faq("invite_admin"),
       faq("invite_link_expiry"),
     ],
-    id: "user-classes",
-    titleKey: "users_and_permissions",
+    ...sectionHeading("user-classes"),
   },
   {
     entries: [
@@ -76,8 +76,7 @@ export const accountsSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "login-security",
-    titleKey: "login_security",
+    ...sectionHeading("login-security"),
   },
   {
     entries: [
@@ -88,8 +87,7 @@ export const accountsSections = (): GuideSection[] => [
       faq("export_attendee_data"),
       faq("reset_database"),
     ],
-    id: "data-privacy",
-    titleKey: "data_and_privacy",
+    ...sectionHeading("data-privacy"),
   },
   {
     entries: [
@@ -115,8 +113,7 @@ export const accountsSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "webhooks",
-    titleKey: "webhooks",
+    ...sectionHeading("webhooks"),
   },
   {
     entries: [
@@ -150,17 +147,14 @@ export const accountsSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "login",
-    titleKey: "login_sessions",
+    ...sectionHeading("login"),
   },
   {
     entries: [faq("what_is_calendar")],
-    id: "calendar",
-    titleKey: "calendar",
+    ...sectionHeading("calendar"),
   },
   {
     entries: [faq("what_is_activity_log")],
-    id: "activity-log",
-    titleKey: "activity_log",
+    ...sectionHeading("activity-log"),
   },
 ];

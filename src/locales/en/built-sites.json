@@ -1,6 +1,5 @@
 {
   "built_sites.add_built_site": "Add Built Site",
-  "built_sites.guide_link": "Built sites guide",
   "built_sites.list_title": "Built sites",
   "built_sites.list_count": "{count, plural, one {1 build} other {# builds}}",
   "built_sites.build_new_site": "Build New Site",

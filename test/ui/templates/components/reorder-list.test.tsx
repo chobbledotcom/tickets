@@ -59,8 +59,7 @@ const listPage = (items: Item[], error?: string): string =>
     columns: COLUMNS,
     emptyText: "Nothing here",
     error,
-    guideHref: "/admin/guide#things",
-    guideLabel: "Things guide",
+    guide: "questions",
     items,
     newFormId: "new-thing",
     reorder: REORDER,
@@ -133,8 +132,8 @@ describe("reorder list components", () => {
       '<label>Name<input name="name"></label>',
       "Add thing",
       "<p><em>Nothing here</em></p>",
-      'href="/admin/guide#things"',
-      "<span>Things guide</span>",
+      'href="/admin/guide#questions"',
+      "<span>Booking questions guide</span>",
     ]);
   });
 
@@ -156,7 +155,7 @@ describe("reorder list components", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = listPage([ITEMS[0]!]);
 
-    expectIncludesAll(html, ["<td>First</td>", "Things guide"]);
+    expectIncludesAll(html, ["<td>First</td>", "Booking questions guide"]);
     assert(!html.includes('id="new-thing"'));
     assert(!html.includes("Add thing"));
     assert(!html.includes('class="col-reorder"'));

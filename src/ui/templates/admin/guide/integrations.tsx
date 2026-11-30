@@ -12,6 +12,7 @@ import {
   API_SINGLE_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   ExampleCode,
@@ -154,8 +155,7 @@ export const integrationsSections = (): GuideSection[] => [
         </p>,
       ),
     ],
-    id: "sms",
-    titleKey: "sms_gateway",
+    ...sectionHeading("sms"),
   },
   {
     entries: [
@@ -264,8 +264,7 @@ export const integrationsSections = (): GuideSection[] => [
       faq("api_data_exposure"),
       faq("where_can_i_find_the_full_api"),
     ],
-    id: "api",
-    titleKey: "public_api",
+    ...sectionHeading("api"),
   },
   {
     entries: [
@@ -277,7 +276,6 @@ export const integrationsSections = (): GuideSection[] => [
       faq("how_do_i_revoke_an_api_key"),
       faq("what_happens_to_api_keys_if_their"),
     ],
-    id: "admin-api",
-    titleKey: "admin_api",
+    ...sectionHeading("admin-api"),
   },
 ];

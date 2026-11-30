@@ -4,7 +4,6 @@ import {
   BuiltSitesListActions,
   BuiltSitesListBody,
 } from "#templates/admin/built-sites/list-parts.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testBuiltSite } from "#test-utils/factories.ts";
 
@@ -99,16 +98,10 @@ test("links a bare bunny.run address as a working b-cdn.net link", () => {
   assert(!html.includes("bunny.run"));
 });
 
-test("renders the list actions and guide destination", () => {
+test("renders the list actions", () => {
   const actions = String(BuiltSitesListActions());
   expectIncludesAll(actions, [
     'href="/admin/built-sites/new"',
     'href="/admin/builder"',
   ]);
-  assertStringIncludes(
-    String(
-      guideFooterFor("/admin/guide#built-sites", "built_sites.guide_link"),
-    ),
-    'href="/admin/guide#built-sites"',
-  );
 });

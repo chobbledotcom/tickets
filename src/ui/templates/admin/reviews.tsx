@@ -86,9 +86,8 @@ export const reviewListIntro = ({
 const reviewList = {
   addLabelKey: "reviews.add.submit",
   emptyKey: "reviews.list.empty",
-  guideAnchor: "settings",
+  guide: "settings",
   introKey: "reviews.list.intro",
-  resource: "reviews",
   route: "reviewNew",
 } as const;
 /* jscpd:ignore-end */

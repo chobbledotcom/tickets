@@ -30,7 +30,6 @@ import {
 } from "#templates/admin/image-picker.tsx";
 import {
   ActionButton,
-  guideFooterFor,
   type IconName,
   SaveChangesButton,
 } from "#templates/components/actions.tsx";
@@ -208,15 +207,9 @@ const imageUploadForm = (
 export const adminImagesPage = successListPage<Image>(
   "terms.images",
   "/admin/images",
-  (images, session) => ({
+  "images",
+  (images) => ({
     empty: <p>{t("images.empty")}</p>,
-    // The images page is editor-reachable, but the guide is staff-only, so
-    // the footer gates the link by role — editors otherwise get a 403.
-    guideFooter: guideFooterFor(
-      "/admin/guide#images",
-      "images.guide_link",
-      session.adminLevel,
-    ),
     items: images,
     render: imageGrid,
     ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),

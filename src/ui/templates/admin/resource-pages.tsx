@@ -28,9 +28,10 @@ import {
   entityDeletePage,
   type TCall,
 } from "#templates/admin/confirm-page.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
-import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   translatedTableColumn,
@@ -125,17 +126,17 @@ export type ResourceList<TEntity> = {
   intro?: Child;
   /** Action-row contents (e.g. an "Add" button). */
   actions: JSX.Element;
-  /** Optional guide link rendered at the very bottom of the list body. */
-  guideFooter?: Child;
+  /** The guide section that the link under the list opens. */
+  guide?: GuideSectionId;
 };
 
 /** The list facet of a record that an Add button creates. It holds the
- *  button, the table, the note for no rows, and the guide link. */
+ *  button, the table, the note for no rows, and the guide section. */
 export const listWithAddButton = <TEntity,>(config: {
   add: { label: string; route: AdminDestinationId };
   columns: readonly TableColumn<TEntity>[];
   empty: string;
-  guide: { anchor: string; label: string };
+  guide: GuideSectionId;
   intro?: Child;
 }): ResourceList<TEntity> => ({
   actions: (
@@ -145,11 +146,7 @@ export const listWithAddButton = <TEntity,>(config: {
   ),
   columns: config.columns,
   empty: <p>{config.empty}</p>,
-  guideFooter: (
-    <GuideFooter href={`${adminPattern("guide")}#${config.guide.anchor}`}>
-      {config.guide.label}
-    </GuideFooter>
-  ),
+  guide: config.guide,
   ...(config.intro === undefined ? {} : { intro: config.intro }),
 });
 
@@ -160,10 +157,9 @@ export type ResourceListConfig<TEntity> = {
   addLabelKey: string;
   columns: readonly TableColumn<TEntity>[];
   emptyKey: string;
-  guideAnchor: string;
+  guide: GuideSectionId;
   intro?: Child;
   introKey?: string;
-  resource: string;
   route: AdminDestinationId;
 };
 
@@ -174,10 +170,7 @@ export const resourceListWithAddButton = <TEntity,>(
     add: { label: t(config.addLabelKey), route: config.route },
     columns: config.columns,
     empty: t(config.emptyKey),
-    guide: {
-      anchor: config.guideAnchor,
-      label: t(`${config.resource}.guide_link`),
-    },
+    guide: config.guide,
     ...(config.intro !== undefined
       ? { intro: config.intro }
       : config.introKey === undefined
@@ -286,10 +279,10 @@ export const defineAdminResourcePages = <TEntity extends { id: number }>(
       actions: <WritableOnly>{list.actions}</WritableOnly>,
       active: config.active,
       flash: { error, success },
+      guide: list.guide,
       list: {
         columns: list.columns,
         empty: list.empty,
-        guideFooter: list.guideFooter,
         intro: list.intro,
         items: entities,
         reorder: list.reorder,

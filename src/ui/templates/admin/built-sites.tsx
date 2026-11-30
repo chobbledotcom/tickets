@@ -13,7 +13,6 @@ import {
   BuiltSitesListBody,
 } from "#templates/admin/built-sites/list-parts.tsx";
 import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import { NewResourceForm } from "#templates/components/new-resource-form.tsx";
 import { saveFormComponent } from "#templates/components/save-form.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
@@ -35,17 +34,15 @@ export const adminBuiltSitesPage = (
     actions: <BuiltSitesListActions />,
     active: "/admin/built-sites",
     body: (
-      <>
-        <BuiltSitesListBody
-          hostingIds={hostingIds}
-          renewalTiers={renewalTiers}
-          sites={sites}
-          sort={sort}
-        />
-        {guideFooterFor("/admin/guide#built-sites", "built_sites.guide_link")}
-      </>
+      <BuiltSitesListBody
+        hostingIds={hostingIds}
+        renewalTiers={renewalTiers}
+        sites={sites}
+        sort={sort}
+      />
     ),
     flash: { success: successMessage },
+    guide: "built-sites",
     session,
     title: t("built_sites.list_title"),
   });

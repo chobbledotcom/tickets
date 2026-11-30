@@ -11,7 +11,6 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
-import { contentGuideFooter } from "#templates/admin/site-content.tsx";
 import type { ImageUseItemType } from "#types";
 import {
   defineEditEntityPage,
@@ -65,10 +64,7 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
     edit: (entity, _ctx, rejected) =>
       Promise.resolve(def.editPanel(entity, submittedValueProps(rejected))),
     extraTabs: [...(def.extraTabs ?? []), imagesTab],
-    guideFooter: (_entity, ctx) =>
-      Promise.resolve(
-        contentGuideFooter("public-site", ctx.session.adminLevel),
-      ),
+    guide: "public-site",
     load: def.load,
     navActive: def.navActive,
     recordId: (entity) => entity.id,

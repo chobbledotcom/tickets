@@ -93,11 +93,9 @@ describe("adminQuestionsPage", () => {
     const html = adminQuestionsPage([colourQuestion], OWNER_SESSION);
     expectIncludesAll(html, [
       '<a class="guide-link" href="/admin/guide#questions">',
-      // The guide link carries its "Questions guide" label, not just the href —
-      // a blanked label would still leave the anchor above. The label renders in
-      // its own <span> (after the icon), so assert it there rather than as loose
-      // page text that unrelated copy could satisfy.
-      "<span>Questions guide</span>",
+      // The label is the guide section heading, in its own <span> after the
+      // icon. A blank label would still leave the anchor above.
+      "<span>Booking questions guide</span>",
     ]);
   });
 

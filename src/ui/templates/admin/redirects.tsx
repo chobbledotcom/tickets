@@ -32,9 +32,8 @@ const redirectColumns = (): TableColumn<Redirect>[] => [
 const redirectList = {
   addLabelKey: "redirects.add_redirect",
   emptyKey: "redirects.none",
-  guideAnchor: "settings",
+  guide: "settings",
   introKey: "redirects.intro",
-  resource: "redirects",
   route: "redirectNew",
 } as const;
 /* jscpd:ignore-end */

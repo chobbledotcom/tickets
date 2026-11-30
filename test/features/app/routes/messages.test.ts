@@ -82,8 +82,8 @@ describeWithEnv("route message loading", { db: true }, () => {
 
       expect(response.status).toBe(200);
       expect(t("common.yes")).toBe("Yes");
-      expect(() => t("admin.dashboard.guide_link")).toThrow(
-        'Missing translation for key "admin.dashboard.guide_link"',
+      expect(() => t("admin.dashboard.no_listings")).toThrow(
+        'Missing translation for key "admin.dashboard.no_listings"',
       );
     }));
 
@@ -112,8 +112,8 @@ describeWithEnv("route message loading", { db: true }, () => {
       const response = await handleRequest(mockRequest("/admin/constructor"));
 
       expect(response.status).toBe(404);
-      expect(() => t("admin.dashboard.guide_link")).toThrow(
-        'Missing translation for key "admin.dashboard.guide_link"',
+      expect(() => t("admin.dashboard.no_listings")).toThrow(
+        'Missing translation for key "admin.dashboard.no_listings"',
       );
     }));
 
@@ -163,8 +163,8 @@ describeWithEnv("route message loading", { db: true }, () => {
       const response = await handleRequest(mockRequest("/api/admin/groups"));
 
       expect(response.status).toBe(401);
-      expect(() => t("groups.guide_link")).toThrow(
-        'Missing translation for key "groups.guide_link"',
+      expect(() => t("groups.no_groups")).toThrow(
+        'Missing translation for key "groups.no_groups"',
       );
       expect(() => t("holidays.col.start_date")).toThrow(
         'Missing translation for key "holidays.col.start_date"',

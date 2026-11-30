@@ -1,5 +1,4 @@
 {
-  "guide.sections.text_formatting": "Text formatting",
   "guide.q.fields_support_formatting": "Which fields can be formatted?",
   "guide.a.fields_support_formatting": "<p>Listing descriptions, terms and conditions, homepage text, and contact page text all understand <a href=\"https://www.markdownguide.org/cheat-sheet/\">Markdown</a> — a simple way of marking text as bold, italic, or linked, using ordinary characters.</p>",
   "guide.q.what_formatting_can_i_use": "What formatting can I use?",
