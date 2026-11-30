@@ -15,7 +15,7 @@ import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPage } from "#templates/admin/admin-page.tsx";
-import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
+import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
@@ -291,25 +291,11 @@ export const bulkEmailComposePage = (
  * re-type the template's subject, matching the typed-identifier delete flow used
  * for other named resources.
  */
-export const bulkEmailTemplateDeletePage = entityDeletePage(
-  (template: { id: number; subject: string }) => ({
-    action: `/admin/emails/templates/${template.id}/delete`,
-    active: NAV_ACTIVE,
-    buttonText: t("bulk_email.delete_template_submit"),
-    children: (
-      <>
-        <p>
-          {t("bulk_email.delete_template_intro")}{" "}
-          <strong>{template.subject}</strong>
-        </p>
-        <p>{t("bulk_email.delete_template_prompt")}</p>
-      </>
-    ),
-    heading: t("bulk_email.delete_template_heading"),
-    label: t("bulk_email.subject_label"),
-    name: template.subject,
-    title: t("bulk_email.delete_template_heading"),
-  }),
+export const bulkEmailTemplateDeletePage = recordDeletePage(
+  "emailTemplateDelete",
+  {
+    name: (template: { id: number; subject: string }) => template.subject,
+  },
 );
 
 export type BulkEmailPreviewState = {

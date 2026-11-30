@@ -16,7 +16,7 @@ import {
 } from "#db/questions/queries.ts";
 import { fieldById, unique } from "#fp";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
-import { questionTextFlat } from "#templates/admin/questions.tsx";
+import { flatText } from "#shared/flat-text.ts";
 
 export type AnswerSlot = LineSlot & {
   bookingPackageGroupId: number;
@@ -100,7 +100,7 @@ export const datedTicketAnswerName = (
   return lineAnswerName(
     {
       answerLevel: question.answerLevel,
-      text: questionTextFlat(question.text),
+      text: flatText(question.text),
     },
     date === "" ? line : `${line}, ${date}`,
     ticket.unit,

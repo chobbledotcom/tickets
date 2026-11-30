@@ -6,7 +6,7 @@ import { map, reduce, sumOf } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { questionTextFlat } from "#templates/admin/questions.tsx";
+import { flatText } from "#shared/flat-text.ts";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import {
   CapacityMeter,
@@ -150,7 +150,7 @@ const buildAnswerSummaryRows = (
   const counts = countAnswers(questionData.attendeeAnswerMap);
   return map(
     (q: { text: string; answers: QuestionAnswer[] }): DetailRow => ({
-      key: questionTextFlat(q.text),
+      key: flatText(q.text),
       value: formatAnswerSummary(q.answers, counts),
     }),
   )(questionData.questions);

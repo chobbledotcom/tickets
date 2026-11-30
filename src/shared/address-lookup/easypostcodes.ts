@@ -10,7 +10,6 @@
 import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { defineApiClient } from "#shared/api-client.ts";
-import { type FetchResult, parseApiError } from "#shared/fetch.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { AddressLookupProviderDefinition, AddressMatch } from "./types.ts";
 
@@ -66,21 +65,10 @@ const entryMatch = (entry: EasypostcodesEntry): AddressMatch | undefined => {
   };
 };
 
-/** Parse a response body into address matches, or null when it isn't the
- * documented shape. */
-export const parseEasypostcodesBody = (body: string): AddressMatch[] | null => {
-  let json: unknown;
-  try {
-    json = JSON.parse(body);
-  } catch {
-    return null;
-  }
-  const parsed = v.safeParse(EasypostcodesResponseSchema, json);
-  if (!parsed.success) return null;
-  return mapNotNullish(entryMatch)(parsed.output);
-};
-
-/** Look up a normalised postcode against the EasyPostcodes API. */
+/** Look up a normalised postcode against the EasyPostcodes API. An
+ * unknown-but-well-formed postcode answers 404. That is a normal "no matches"
+ * outcome, not a provider failure, so it reads (and caches) as the empty
+ * list. */
 export const fetchEasypostcodesAddresses = async (
   search: string,
   apiKey: string,
@@ -88,22 +76,21 @@ export const fetchEasypostcodesAddresses = async (
   const client = defineApiClient({
     baseUrl: API_BASE,
     headers: () => ({ Key: apiKey }),
+    unreadableError: (label) => `${label} returned an unexpected response`,
   });
-  let response: FetchResult;
+  let found: Result<EasypostcodesEntry[]>;
   try {
-    response = await client.raw(encodeURIComponent(search) + GEO_QUERY);
+    found = await client.request(
+      encodeURIComponent(search) + GEO_QUERY,
+      {},
+      EasypostcodesResponseSchema,
+      "EasyPostcodes lookup",
+      { notFound: [] },
+    );
   } catch (error) {
     return errorResult(`EasyPostcodes lookup failed: ${String(error)}`);
   }
-  // An unknown-but-well-formed postcode is a normal "no matches" outcome, not
-  // a provider failure — return (and cache) the empty list.
-  if (response.status === 404) return okResult([]);
-  if (!response.ok) return parseApiError(response, "EasyPostcodes lookup");
-  const addresses = parseEasypostcodesBody(response.text);
-  if (addresses === null) {
-    return errorResult("EasyPostcodes lookup returned an unexpected response");
-  }
-  return okResult(addresses);
+  return found.ok ? okResult(mapNotNullish(entryMatch)(found.value)) : found;
 };
 
 /** The EasyPostcodes provider definition. */

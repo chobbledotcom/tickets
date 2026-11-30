@@ -351,13 +351,6 @@
       "evidence": "sendWebhook serialises the payload into the registration POST body; the reader is the operator's external integration"
     }
   ],
-  "src/ui/templates/admin/confirm-page.tsx": [
-    {
-      "path": [{ "name": "WarningDeleteProps" }],
-      "kind": "dynamic-read",
-      "evidence": "warningDeletePage spreads the remaining props into ConfirmPage"
-    }
-  ],
   "src/ui/templates/admin/settings.tsx": [
     {
       "path": [{ "name": "SettingsPageState" }],

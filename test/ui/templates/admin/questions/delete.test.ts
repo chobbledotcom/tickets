@@ -59,7 +59,10 @@ describe("adminAnswerDeletePage", () => {
 
   beforeAll(async () => {
     await setupQuestionPageTest();
-    html = adminAnswerDeletePage(question, answer, OWNER_SESSION);
+    html = adminAnswerDeletePage(
+      { parent: question, row: answer },
+      OWNER_SESSION,
+    );
   });
   afterAll(resetFeaturePageTest);
 
@@ -78,8 +81,7 @@ describe("adminAnswerDeletePage", () => {
 
   test("renders error message when provided", () => {
     const html = adminAnswerDeletePage(
-      question,
-      answer,
+      { parent: question, row: answer },
       OWNER_SESSION,
       "Text does not match",
     );

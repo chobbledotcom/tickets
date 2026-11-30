@@ -410,28 +410,16 @@ describe("the record read defaults", () => {
     });
   }
 
-  test("refuses a write whose input check answers", async () => {
+  test("refuses a write whose text is past the cap of its field", async () => {
     const record = bareRecord({
-      inputCheck: (input) =>
-        input.name === "Rejected" ? "Name is refused" : null,
+      fields: [{ key: "name", kind: "text", label: "common.name", max: 3 }],
     });
-
-    expect(await record.create({ name: "Rejected" })).toEqual({
+    const refusal = {
       kind: "refused",
-      message: "Name is refused",
-    });
-    expect(await record.update(1, { name: "Rejected" })).toEqual({
-      kind: "refused",
-      message: "Name is refused",
-    });
-  });
+      message: "Name must be 3 characters or fewer",
+    };
 
-  test("refuses a write when the input check answers an empty message", async () => {
-    const record = bareRecord({ inputCheck: () => "" });
-
-    expect(await record.create({ name: "Rejected" })).toEqual({
-      kind: "refused",
-      message: "",
-    });
+    expect(await record.create({ name: "Long" })).toEqual(refusal);
+    expect(await record.update(1, { name: "Long" })).toEqual(refusal);
   });
 });
