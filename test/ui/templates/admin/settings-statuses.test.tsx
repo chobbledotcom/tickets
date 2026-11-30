@@ -8,6 +8,7 @@ import {
   AttendeeStatusEditPanel,
   retireStatusDeletePage,
   type StatusRetire,
+  statusDeletePage,
   statusPages,
 } from "#templates/admin/settings-statuses.tsx";
 import {
@@ -179,7 +180,7 @@ describe("attendee status templates", () => {
   });
 
   test("renders a non-dangerous typed-name delete form", () => {
-    const html = statusPages.deletePage(
+    const html = statusDeletePage(
       RESERVED_STATUS,
       OWNER_SESSION,
       "Status is still in use",

@@ -31,6 +31,7 @@ import {
   getStatusForm,
   retireStatusDeletePage,
   type StatusRetire,
+  statusDeletePage,
   statusPages,
 } from "#templates/admin/settings-statuses.tsx";
 import { attendeeStatusPage } from "./attendee-status-page.ts";
@@ -56,10 +57,10 @@ const statusInput = (
 const pages = recordPages(statusRecord, {
   deleteInput: (form) => form.getOptionalInt("reassignStatusId") ?? undefined,
   form: getStatusForm(),
-  renderDelete: statusPages.deletePage,
+  renderDelete: statusDeletePage,
   renderEditError: attendeeStatusPage.renderEditError,
   renderList: (statuses, session, success) =>
-    statusPages.listPage(statuses, session, getFlash().error, success),
+    statusPages.listPage(statuses, session, success, getFlash().error),
   renderNew: statusPages.newPage,
   singular: "Status",
   toInput: statusInput,

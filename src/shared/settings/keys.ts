@@ -1,3 +1,4 @@
+// effects: pure
 /* jscpd:ignore-start -- a list of strings, not code */
 export const CONFIG_KEY_NAMES = [
   "ADDRESS_LOOKUP_API_KEY",

@@ -2,9 +2,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import type { Holiday } from "#db/holidays.ts";
 import {
-  adminHolidaysPage,
   getHolidayPages,
   HolidayEditPanel,
+  holidayDeletePage,
 } from "#templates/admin/holidays.tsx";
 import {
   OWNER_SESSION,
@@ -23,9 +23,9 @@ const holiday: Holiday = {
 describe("holiday templates", () => {
   beforeAll(setupAdminPageTest);
 
-  describe("adminHolidaysPage (resource factory list page)", () => {
+  describe("holidayPages.listPage (resource factory list page)", () => {
     test("renders the add-holiday action and guide link in the action row", () => {
-      const html = adminHolidaysPage([holiday], OWNER_SESSION);
+      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         'href="/admin/holidays/new"',
         "Add holiday",
@@ -34,7 +34,7 @@ describe("holiday templates", () => {
     });
 
     test("renders the table with name links and start/end columns", () => {
-      const html = adminHolidaysPage([holiday], OWNER_SESSION);
+      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       expectIncludesAll(html, [
         '<a class="active" href="/admin/holidays">Holidays</a>',
         'href="/admin/holidays/42"',
@@ -45,7 +45,7 @@ describe("holiday templates", () => {
     });
 
     test("renders the empty state when there are no holidays", () => {
-      const html = adminHolidaysPage([], OWNER_SESSION);
+      const html = getHolidayPages().listPage([], OWNER_SESSION);
       // The empty-state paragraph; assert no edit links (the only /admin/holidays
       // links are the nav link and the add action).
       assertStringIncludes(html, "No holidays configured");
@@ -53,13 +53,17 @@ describe("holiday templates", () => {
     });
 
     test("renders the success flash when a success message is passed", () => {
-      const html = adminHolidaysPage([], OWNER_SESSION, "Holiday deleted");
+      const html = getHolidayPages().listPage(
+        [],
+        OWNER_SESSION,
+        "Holiday deleted",
+      );
       assertStringIncludes(html, "Holiday deleted");
     });
 
     test("shows holiday data without write links in read-only mode", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const html = adminHolidaysPage([holiday], OWNER_SESSION);
+      const html = getHolidayPages().listPage([holiday], OWNER_SESSION);
       assertStringIncludes(html, "Christmas");
       assert(!html.includes('href="/admin/holidays/new"'));
       assert(!html.includes('href="/admin/holidays/42"'));
@@ -120,26 +124,21 @@ describe("holiday templates", () => {
     });
   });
 
-  describe("holidayPages.deletePage (resource factory delete confirmation)", () => {
-    test("renders the type-the-name confirmation form posting to the delete path", () => {
-      const html = getHolidayPages().deletePage(holiday, OWNER_SESSION);
-      expectIncludesAll(html, [
-        'action="/admin/holidays/42/delete"',
-        'name="confirmIdentifier"',
-        // The name to type is shown as the confirm target.
-        "Christmas",
-        "Delete holiday",
-      ]);
-      assert(!html.includes('<button class="danger"'));
-    });
-
-    test("renders the error flash when an error is passed", () => {
-      const html = getHolidayPages().deletePage(
+  describe("holidayDeletePage (delete table confirmation)", () => {
+    test("renders the type-the-name form, its dates, and the error flash", () => {
+      const html = holidayDeletePage(
         holiday,
         OWNER_SESSION,
         "Holiday name does not match",
       );
-      assertStringIncludes(html, "Holiday name does not match");
+      expectIncludesAll(html, [
+        'action="/admin/holidays/42/delete"',
+        'name="confirmIdentifier"',
+        "the holiday <strong>Christmas</strong> (2026-12-25 to 2026-12-26)?",
+        "Delete holiday",
+        "Holiday name does not match",
+      ]);
+      assert(!html.includes('<button class="danger"'));
     });
   });
 });

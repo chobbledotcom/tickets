@@ -12,6 +12,7 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminReviewEditPage,
   getReviewPages,
+  reviewDeletePage,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
 import {
@@ -23,15 +24,14 @@ const views = getReviewPages();
 
 const pages = recordPages(reviewRecord, {
   form: getReviewForm(),
-  renderDelete: (review, session, error) =>
-    views.deletePage(review, session, error),
+  renderDelete: reviewDeletePage,
   renderList: (rows, session, success) =>
     getReviewPages(
       reviewListIntro({
         enabled: settings.reviewsEnabled,
         introText: settings.reviewsIntroText,
       }),
-    ).listPage(rows, session, undefined, success),
+    ).listPage(rows, session, success),
   renderNew: (session, error) => views.newPage(session, error),
   routes: { delete: "reviewDelete", edit: "reviewEdit" },
   savePath: () => "/admin/site/reviews",

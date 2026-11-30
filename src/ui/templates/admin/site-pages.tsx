@@ -10,6 +10,7 @@ import {
 } from "#routes/admin/site-pages-form.ts";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
@@ -18,10 +19,10 @@ import { defineTable } from "#shared/tables/definition.ts";
 import { rowDeleteLink } from "#templates/admin/delete-link.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
-  collectionPage,
-  contentEntityEditPanel,
-  contentNewPage,
-} from "#templates/admin/site-content.tsx";
+  defineRecordPages,
+  formFields,
+} from "#templates/admin/resource-pages.tsx";
+import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -111,53 +112,64 @@ const nestedPageTable = defineTable<NestedPageRow>([
   nestedPageColumns.actions,
 ]);
 
+/** The root pages table, then the nested pages under their parents. */
+const pageTables = (
+  roots: SitePageNavRow[],
+  nested: NestedPageRow[],
+): JSX.Element => (
+  <>
+    <h2>{t("site.pages.roots_heading")}</h2>
+    {pageReorderTable({
+      columns: [
+        ownPageColumns.name,
+        {
+          cell: (page) => <code>/page/{page.slug}</code>,
+          header: t("common.slug"),
+          key: "slug",
+        },
+        ownPageColumns.actions,
+      ],
+      reorder: ORDERED_LISTS.sitePage.column(),
+      rows: roots,
+    })}
+    {nested.length > 0 && (
+      <>
+        <h2>{t("site.pages.nested_heading")}</h2>
+        {renderTable(nestedPageTable, nested)}
+      </>
+    )}
+  </>
+);
+
+/** The site pages list and create pages. The list draws the root pages as its
+ *  rows. A nested page always has a root ancestor, so no roots means no pages
+ *  at all. */
+const sitePagePages = (nested: NestedPageRow[]) =>
+  defineRecordPages(sitePageRecord, {
+    list: {
+      add: "site.pages.add",
+      empty: (
+        <div class="prose">
+          <p>
+            <em>{t("site.pages.none")}</em>
+          </p>
+        </div>
+      ),
+      render: (roots) => pageTables(roots, nested),
+    },
+    renderFields: formFields(() => sitePageForm),
+    resource: "site.pages",
+  });
+
 export const adminSitePagesListPage = (
   model: ListModel,
   session: AdminSession,
   successMessage?: string,
 ): string =>
-  collectionPage("site.pages", LIST)(
-    session,
-    successMessage,
-    model.roots.length === 0 && model.nested.length === 0 ? (
-      <div class="prose">
-        <p>
-          <em>{t("site.pages.none")}</em>
-        </p>
-      </div>
-    ) : (
-      <>
-        {/* A nested page always has a root ancestor, so reaching here (not the
-              all-empty case above) guarantees at least one root to list. */}
-        <h2>{t("site.pages.roots_heading")}</h2>
-        {pageReorderTable({
-          columns: [
-            ownPageColumns.name,
-            {
-              cell: (page) => <code>/page/{page.slug}</code>,
-              header: t("common.slug"),
-              key: "slug",
-            },
-            ownPageColumns.actions,
-          ],
-          reorder: ORDERED_LISTS.sitePage.column(),
-          rows: model.roots,
-        })}
-        {model.nested.length > 0 && (
-          <>
-            <h2>{t("site.pages.nested_heading")}</h2>
-            {renderTable(nestedPageTable, model.nested)}
-          </>
-        )}
-      </>
-    ),
-  );
+  sitePagePages(model.nested).listPage(model.roots, session, successMessage);
 
-export const adminSitePageNewPage = contentNewPage(
-  LIST,
-  "site.pages",
-  sitePageForm,
-);
+/** The create page reads no nested pages. */
+export const adminSitePageNewPage = sitePagePages([]).newPage;
 
 /** A single "add <type>" picker: a select of eligible targets + an Add button.
  * Renders nothing when there is nothing to add (an empty picker only shows a

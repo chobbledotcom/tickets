@@ -7,7 +7,6 @@
  * than completed.
  */
 
-import { contactFields } from "#db/attendees/pii.ts";
 import { sumOf } from "#fp";
 import {
   type PlaceholderRefund,
@@ -17,6 +16,7 @@ import type { ValidatedItem } from "#routes/api/payment-processing/package-prici
 import { calculateBookingFee } from "#shared/booking-fee.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { PricedOrder } from "#shared/checkout-pricing.ts";
+import { pickContactInfo } from "#shared/contact-info.ts";
 import {
   type CheckoutIntent,
   type CheckoutItem,
@@ -54,7 +54,7 @@ export const checkoutIntentForSession = (
   validatedItems: ValidatedItem[],
   modifierSpecs: ModifierSpec[],
 ): CheckoutIntent => ({
-  ...contactFields(intent),
+  ...pickContactInfo(intent),
   date: intent.date,
   items: validatedItems.map((v) => ({
     // The signed name conceals a hidden package's member. The listing facts

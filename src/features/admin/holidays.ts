@@ -13,8 +13,8 @@ import { holidayRecord } from "#shared/records/holidays.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
-  adminHolidaysPage,
   getHolidayPages,
+  holidayDeletePage,
 } from "#templates/admin/holidays.tsx";
 import { getHolidayForm } from "#templates/fields/admin.ts";
 import { holidayPage } from "./holiday-page.ts";
@@ -22,9 +22,9 @@ import { holidayPage } from "./holiday-page.ts";
 const pages = recordPages(holidayRecord, {
   form: getHolidayForm(),
   preprocessForm: (form) => applyDemoOverrides(form, HOLIDAY_DEMO_FIELDS),
-  renderDelete: (...args) => getHolidayPages().deletePage(...args),
+  renderDelete: holidayDeletePage,
   renderEditError: holidayPage.renderEditError,
-  renderList: adminHolidaysPage,
+  renderList: (...args) => getHolidayPages().listPage(...args),
   renderNew: (...args) => getHolidayPages().newPage(...args),
   toInput: formInput(HOLIDAY_FIELDS),
 });

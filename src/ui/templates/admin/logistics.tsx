@@ -5,31 +5,28 @@
  * simple id + name list with add / edit / remove). Logistics listings surface
  * start and end agent selectors on their attendees.
  *
- * The main settings page opens through the AdminPageSpec list facet. Its
- * agents article frames the table and the inline add form. The agent
- * create/delete pages go through {@link defineAdminResourcePages}. The
- * edit form is a panel in the logistics-agent entity page.
+ * The list and create pages go through {@link defineRecordPages}, and the
+ * delete page through {@link recordDeletePage}. The agents article on the list
+ * page frames the table and the inline add form. The edit form is a panel in
+ * the logistics-agent entity page.
  */
 
 import { t } from "#i18n";
-import { Raw } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
-import {
-  recordEditPanel,
-  successListPage,
-} from "#templates/admin/admin-page.tsx";
-import { recordName } from "#templates/admin/delete-page.tsx";
+import { recordEditPanel } from "#templates/admin/admin-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
+  catalogParagraph,
   defineRecordPages,
-  pageLabels,
+  formFields,
 } from "#templates/admin/resource-pages.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
@@ -40,46 +37,28 @@ import { SaveForm } from "#templates/components/save-form.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, LogisticsAgent } from "#types";
 
-/**
- * Admin logistics settings page with logistics-agent management: the agents
- * article frames the list, with the inline add form under it.
- */
-export const adminLogisticsPage = successListPage<LogisticsAgent>(
-  "terms.logistics",
-  adminPattern("logistics"),
-  (agents) => ({
-    columns: fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
-      adminPath("logisticsAgent", { id: agent.id }),
-    ),
-    empty: <p>{t("logistics.no_agents_yet")}</p>,
-    frame: (section) => (
-      <ProseArticle
-        heading={<h2>{t("logistics.agents_heading")}</h2>}
-        prose={<p>{t("logistics.agents_hint")}</p>}
+/** The agents article around the list, with the inline add form under it. */
+const agentsArticle = (section: Child): JSX.Element => (
+  <ProseArticle
+    heading={<h2>{t("logistics.agents_heading")}</h2>}
+    prose={<p>{t("logistics.agents_hint")}</p>}
+  >
+    {section}
+    <WritableOnly>
+      <SaveForm
+        action={adminPattern("logistics")}
+        submitIcon="plus"
+        submitLabel={t("logistics.add_agent")}
       >
-        {section}
-        <WritableOnly>
-          <SaveForm
-            action={adminPattern("logistics")}
-            submitIcon="plus"
-            submitLabel={t("logistics.add_agent")}
-          >
-            <SectionFieldset
-              className="listing-section"
-              legend={t("logistics.add_agent")}
-            >
-              <Raw html={getLogisticsAgentForm().render()} />
-            </SectionFieldset>
-          </SaveForm>
-        </WritableOnly>
-      </ProseArticle>
-    ),
-    guideFooter: guideFooterFor(
-      `${adminPattern("guide")}#logistics`,
-      "logistics.guide_link",
-    ),
-    items: agents,
-  }),
+        <SectionFieldset
+          className="listing-section"
+          legend={t("logistics.add_agent")}
+        >
+          <Raw html={getLogisticsAgentForm().render()} />
+        </SectionFieldset>
+      </SaveForm>
+    </WritableOnly>
+  </ProseArticle>
 );
 
 /** Logistics agent create/edit form values. */
@@ -130,10 +109,22 @@ const AgentUsersSelector = ({
 );
 
 export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
-  delete: { name: recordName },
-  labels: pageLabels("logistics"),
-  renderFields: () => <Raw html={getLogisticsAgentForm().render()} />,
+  list: {
+    columns: fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
+      adminPath("logisticsAgent", { id: agent.id }),
+    ),
+    empty: catalogParagraph("logistics.no_agents_yet"),
+    frame: agentsArticle,
+    guide: "logistics",
+  },
+  renderFields: formFields(getLogisticsAgentForm),
+  resource: "logistics",
 });
+
+export const logisticsAgentDeletePage = recordDeletePage<LogisticsAgent>(
+  "logisticsDelete",
+  { name: recordName },
+);
 
 type LogisticsAgentRenderValues = FormRenderValuesFor<
   ReturnType<typeof getLogisticsAgentForm>["fields"]

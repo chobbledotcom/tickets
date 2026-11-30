@@ -14,11 +14,7 @@ import type {
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import {
-  adminDestinationAt,
-  adminPath,
-  adminPattern,
-} from "#shared/admin-surface.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
   type ConfirmPageProps,
@@ -256,23 +252,6 @@ export const recordDeletePage = <Entity extends { id: number }>(
     ...spec,
     params: (entity: Entity) => ({ id: entity.id }),
   });
-
-/** Whether a route has a delete page and takes only the record id. */
-const isRecordDeleteRoute = (id: string): id is RecordDeleteRoute =>
-  Object.hasOwn(DELETE_PAGES, id) &&
-  adminDestinationAt(id).pattern.match(/:\w+/g)?.join() === ":id";
-
-/** The delete route of the records that a list shows: the list path with
- *  `/:id/delete`. */
-export const recordDeleteRoute = (
-  list: AdminDestinationId,
-): RecordDeleteRoute => {
-  const { id } = adminDestinationAt(`${adminPattern(list)}/:id/delete`);
-  if (!isRecordDeleteRoute(id)) {
-    throw new Error(`No delete page is declared for "${id}"`);
-  }
-  return id;
-};
 
 /** A row inside a parent record, as its delete page reads it. */
 export type ParentRow<Parent> = {

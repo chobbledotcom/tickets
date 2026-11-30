@@ -2,7 +2,6 @@
  * Admin attendee merge routes
  */
 
-import { pick } from "@std/collections";
 import { logActivity } from "#db/activity-log.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { decryptAttendeeOrNull, decryptPiiBlob } from "#db/attendees/pii.ts";
@@ -26,6 +25,7 @@ import {
 } from "#routes/entity.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import {
@@ -94,20 +94,6 @@ const collectListingIds = (
 
 type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
 
-/** The five values a merge compares, whichever attendee they are read off. */
-const PII_FIELDS = [
-  "address",
-  "email",
-  "name",
-  "phone",
-  "special_instructions",
-] as const;
-
-type MergePii = Pick<Attendee, (typeof PII_FIELDS)[number]>;
-
-/** The values a merge compares, read off either attendee. */
-const extractPii = (person: MergePii): MergePii => pick(person, PII_FIELDS);
-
 /** Build merge diff from source + target */
 const buildMergeDiffFor = async (
   target: Attendee,
@@ -125,10 +111,10 @@ const buildMergeDiffFor = async (
     {
       sourceBookings: source.bookings,
       sourceId: source.id,
-      sourcePii: extractPii(source),
+      sourcePii: pickContactInfo(source),
       targetBookings,
       targetId: attendeeId,
-      targetPii: extractPii(target),
+      targetPii: pickContactInfo(target),
     },
     questions,
   );
@@ -142,13 +128,10 @@ const updateTargetPiiFromDecision = async (
   target: Attendee,
   transaction: TxScope,
 ): Promise<void> => {
-  // The (possibly-source) value of one PII field, read off the side the
-  // operator's decision names. The field is one of the five contact fields,
-  // which both sides carry as strings — no widening cast needed.
-  const chosen = (field: keyof ContactInfo): string => {
-    const decisionChoice = decision.pii[field];
-    return decisionChoice === "source" ? source[field] : target[field];
-  };
+  // Each contact value comes off the side the operator's decision names.
+  const contact = contactInfoFrom((field) =>
+    decision.pii[field] === "source" ? source[field] : target[field],
+  );
   // The pin follows whichever side's address the operator keeps. When the kept
   // side has no pin but the OTHER side pinned the very same address text, keep
   // that pin. Identical addresses render as one "(same)" value on the merge
@@ -158,19 +141,14 @@ const updateTargetPiiFromDecision = async (
   const keptIsPinned = Boolean(kept.lat && kept.lng);
   const addressFrom =
     keptIsPinned || kept.address !== other.address ? kept : other;
-  const email = chosen("email");
-  const phone = chosen("phone");
+  const { email, phone } = contact;
   await updateAttendeePII(
     attendeeId,
     {
-      address: chosen("address"),
-      email,
+      ...contact,
       lat: addressFrom.lat,
       lng: addressFrom.lng,
-      name: chosen("name"),
       payment_id: target.payment_id,
-      phone,
-      special_instructions: chosen("special_instructions"),
       ticket_token: target.ticket_token,
     },
     transaction,
@@ -296,13 +274,7 @@ const applyMergeDecisions = async (
     diff,
     privateKey: await requireRequestPrivateKey(),
     sourceId: source.id,
-    sourcePii: extractPii(source),
     targetId: attendeeId,
-    targetPii: {
-      ...extractPii(target),
-      payment_id: target.payment_id,
-      ticket_token: target.ticket_token,
-    },
     // The merged PII writes with the merge, so its failure rolls the delete back.
     updateTargetPii: (tx) =>
       updateTargetPiiFromDecision(attendeeId, decision, source, target, tx),

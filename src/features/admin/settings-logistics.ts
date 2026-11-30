@@ -15,7 +15,7 @@ import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import {
-  adminLogisticsPage,
+  logisticsAgentDeletePage,
   logisticsAgentPages,
 } from "#templates/admin/logistics.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
@@ -36,9 +36,9 @@ const pages = recordPages(logisticsAgentRecord, {
     return { persist: (tx, id) => agentUsers.setIdsTx(tx, id, userIds) };
   },
   form: getLogisticsAgentForm(),
-  renderDelete: logisticsAgentPages.deletePage,
+  renderDelete: logisticsAgentDeletePage,
   renderEditError: logisticsAgentPage.renderEditError,
-  renderList: adminLogisticsPage,
+  renderList: logisticsAgentPages.listPage,
   renderNew: logisticsAgentPages.newPage,
   toInput: formInput(LOGISTICS_AGENT_FIELDS),
 });

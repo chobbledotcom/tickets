@@ -8,12 +8,12 @@ import { reviewRecord } from "#shared/records/reviews.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { recordName } from "#templates/admin/delete-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   type AdminResourcePages,
+  catalogParagraph,
   defineRecordPages,
   deleteLinkColumn,
-  recordPageConfig,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
@@ -47,7 +47,7 @@ const reviewColumns = (): TableColumn<Review>[] => [
   deleteLinkColumn((review) => `/admin/site/reviews/${review.id}/delete`),
 ];
 
-const renderFields = (review: Review | undefined) => {
+const renderFields = (review?: Review) => {
   const form = getReviewForm();
   const values = review ? reviewFormValues(review) : undefined;
   return (
@@ -82,30 +82,22 @@ export const reviewListIntro = ({
   </>
 );
 
-/* jscpd:ignore-start -- static page config, not code */
-const reviewList = {
-  addLabelKey: "reviews.add.submit",
-  emptyKey: "reviews.list.empty",
-  guideAnchor: "settings",
-  introKey: "reviews.list.intro",
-  resource: "reviews",
-  route: "reviewNew",
-} as const;
-/* jscpd:ignore-end */
-
 export const getReviewPages = (listIntro?: Child): AdminResourcePages<Review> =>
-  defineRecordPages(
-    reviewRecord,
-    recordPageConfig(
-      "reviews",
-      reviewColumns(),
-      listIntro === undefined
-        ? reviewList
-        : { ...reviewList, intro: listIntro },
-      { name: recordName },
-      renderFields,
-    ),
-  );
+  defineRecordPages(reviewRecord, {
+    list: {
+      add: "reviews.add.submit",
+      columns: reviewColumns(),
+      empty: catalogParagraph("reviews.list.empty"),
+      guide: "settings",
+      intro: listIntro ?? catalogParagraph("reviews.list.intro"),
+    },
+    renderFields,
+    resource: "reviews",
+  });
+
+export const reviewDeletePage = recordDeletePage<Review>("reviewDelete", {
+  name: recordName,
+});
 
 /** One review's edit page. */
 export const adminReviewEditPage = (

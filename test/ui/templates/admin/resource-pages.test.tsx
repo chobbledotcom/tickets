@@ -3,13 +3,13 @@ import { expect } from "@std/expect";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import {
   recordDeletePage,
-  recordDeleteRoute,
   resourceDeletePage,
 } from "#templates/admin/delete-page.tsx";
 import {
   type AdminResourcePagesConfig,
   defineAdminResourcePages,
-  pageLabels,
+  deleteLinkColumn,
+  editNameColumn,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
@@ -36,23 +36,11 @@ const secondEntity: SyntheticResource = {
   name: "Widget Two",
 };
 
-const config: AdminResourcePagesConfig<SyntheticResource> = {
+const config = {
   active: "/admin/settings",
   basePath: "/admin/widgets",
-  delete: {
-    args: ({ code }) => ({ slug: code }),
-    children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
-    name: ({ name }) => name,
-    route: "groupDelete",
-  },
-  labels: {
-    addHeading: "Add synthetic widget",
-    addSubmit: "Create synthetic widget",
-    addTitle: "New synthetic widget",
-    listTitle: "Synthetic widgets",
-  },
   list: {
-    actions: <a href="/admin/widgets/new">Add synthetic widget</a>,
+    add: "statuses.add_status_button",
     columns: [
       writableNameColumn(
         ({ id }) => `/admin/widgets/${id}/edit`,
@@ -65,23 +53,24 @@ const config: AdminResourcePagesConfig<SyntheticResource> = {
       },
     ],
     empty: <p>No synthetic widgets.</p>,
-    guideFooter: <p data-guide-footer="true">Synthetic widget guide</p>,
+    guide: "attendee-statuses",
     intro: <p data-list-intro="true">Manage synthetic widgets.</p>,
     reorder: {
       anchor: ({ id }) => String(id),
       path: ({ id }) => `/admin/widgets/${id}`,
     },
   },
-  renderFields: (current) => (
-    <input
-      name="widgetName"
-      type="text"
-      value={current === undefined ? "new widget" : current.name}
-    />
+  renderFields: () => (
+    <input name="widgetName" type="text" value="new widget" />
   ),
-};
+  resource: "statuses",
+} satisfies AdminResourcePagesConfig<SyntheticResource>;
 
-const pages = defineAdminResourcePages(config);
+const pages = defineAdminResourcePages<
+  SyntheticResource,
+  SyntheticResource,
+  typeof config
+>(config);
 
 const listPage = (
   entities: SyntheticResource[],
@@ -98,15 +87,17 @@ const listPage = (
 describe("admin resource page factory", () => {
   beforeAll(setupAdminPageTest);
 
-  test("builds one resource's list and create labels from its key", () => {
-    // Every role reads its own scheme key, so a swap between the list and
-    // create pages, or a Title Case copy slip, fails here.
-    expect(pageLabels("statuses")).toEqual({
-      addHeading: "Add attendee status",
-      addSubmit: "Create status",
-      addTitle: "Add attendee status",
-      listTitle: "Attendee statuses",
-    });
+  test("the delete link column opens the row's delete page", () => {
+    const column = deleteLinkColumn<SyntheticResource>(
+      ({ id }) => `/delete/${id}`,
+    );
+    expect(column.key).toBe("actions");
+    expect(
+      String(typeof column.header === "function" ? column.header() : ""),
+    ).toBe("Actions");
+    expect(String(column.cell(entity, undefined, 0, [entity]))).toBe(
+      '<a href="/delete/17">Delete</a>',
+    );
   });
 
   test("the writable name column keys itself as the row's name", () => {
@@ -119,6 +110,19 @@ describe("admin resource page factory", () => {
     expect(column.key).toBe("name");
     const cell = String(column.cell(entity, undefined, 0, [entity]));
     expectIncludesAll(cell, ["/edit/17", "Widget &amp; One"]);
+  });
+
+  test("the edit name column links staff and shows bare text when read-only", () => {
+    const column = editNameColumn<"imageEdit", SyntheticResource>("imageEdit");
+    expect(column.key).toBe("name");
+    expect(typeof column.header === "function" ? column.header() : "").toBe(
+      "Name",
+    );
+    expect(String(column.cell(entity, undefined, 0, [entity]))).toBe(
+      '<a href="/admin/images/17/edit">Widget &amp; One</a>',
+    );
+    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+    expect(column.cell(entity, undefined, 0, [entity])).toBe("Widget & One");
   });
 
   test("renders the synthetic list schema and writable row link", () => {
@@ -138,8 +142,12 @@ describe("admin resource page factory", () => {
       "<td>W-17</td>",
       'action="/admin/widgets/17/move-after"',
       'action="/admin/widgets/18/move-before"',
-      '<a href="/admin/widgets/new">Add synthetic widget</a>',
-      '<p data-guide-footer="true">Synthetic widget guide</p>',
+      "<title>Attendee statuses",
+      '<a class="btn" href="/admin/widgets/new">',
+      "<span>Add status</span>",
+      '<p class="guide-footer">',
+      'href="/admin/guide#attendee-statuses"',
+      "Attendee statuses guide",
     ]);
   });
 
@@ -159,7 +167,7 @@ describe("admin resource page factory", () => {
     assert(!html.includes('href="/admin/widgets/new"'));
     assert(!html.includes('class="col-reorder"'));
     assert(!html.includes("/move-"));
-    assertStringIncludes(html, "Synthetic widget guide");
+    assertStringIncludes(html, "Attendee statuses guide");
   });
 
   test("renders the create form from the synthetic field callback", () => {
@@ -168,19 +176,26 @@ describe("admin resource page factory", () => {
     expectIncludesAll(html, [
       'action="/admin/widgets"',
       "Widget name is required.",
-      "<h1>Add synthetic widget</h1>",
+      "<title>Add attendee status",
+      "<h1>Add attendee status</h1>",
       '<input name="widgetName" type="text" value="new widget">',
-      "Create synthetic widget",
+      "Create status",
       "/icons.svg#plus",
+      // The sub-nav links no widget create page, so the list's nav key stays.
+      '<a class="active" href="/admin/settings">',
     ]);
   });
+});
+
+describe("delete page table", () => {
+  beforeAll(setupAdminPageTest);
 
   test("renders every delete detail from the table and the record", () => {
-    const html = pages.deletePage(
-      entity,
-      OWNER_SESSION,
-      "Widget did not match.",
-    );
+    const html = recordDeletePage("groupDelete", {
+      args: ({ code }: SyntheticResource) => ({ slug: code }),
+      children: ({ code }) => <p data-delete-extra="true">Code: {code}</p>,
+      name: ({ name }) => name,
+    })(entity, OWNER_SESSION, "Widget did not match.");
 
     expectIncludesAll(html, [
       'action="/admin/groups/17/delete"',
@@ -195,10 +210,6 @@ describe("admin resource page factory", () => {
       "Delete Group",
     ]);
   });
-});
-
-describe("delete page table", () => {
-  beforeAll(setupAdminPageTest);
 
   test("names a page from its resource keys and escapes only the HTML", () => {
     const html = recordDeletePage("userDelete", {
@@ -231,12 +242,5 @@ describe("delete page table", () => {
       'action="/admin/api-keys/9/delete"',
     ]);
     assert(!html.includes("<h1>"));
-  });
-
-  test("refuses a list whose records have no delete page", () => {
-    expect(() => recordDeleteRoute("users")).not.toThrow();
-    expect(() => recordDeleteRoute("invoices")).toThrow(
-      'No delete page is declared for "invoiceDelete"',
-    );
   });
 });

@@ -4,8 +4,8 @@ import { beforeAll, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
   type AgentUserOption,
-  adminLogisticsPage,
   LogisticsAgentEditPanel,
+  logisticsAgentDeletePage,
   logisticsAgentPages,
 } from "#templates/admin/logistics.tsx";
 import {
@@ -98,28 +98,20 @@ describe("LogisticsAgentEditPanel", () => {
   });
 });
 
-describe("logisticsAgentPages delete page", () => {
+describe("logistics agent delete and new pages", () => {
   beforeAll(setupAdminPageTest);
 
-  test("confirms the agent by name and posts to its delete path", () => {
-    const html = logisticsAgentPages.deletePage(agent, OWNER_SESSION);
+  test("confirms the agent by name with a plain submit button", () => {
+    const html = logisticsAgentDeletePage(agent, OWNER_SESSION);
     expectIncludesAll(html, [
       'action="/admin/logistics/7/delete"',
       "delete the logistics agent <strong>Van 1</strong>?",
       "Type the agent name &quot;Van 1&quot; to confirm:",
     ]);
-  });
-
-  test("renders the delete as a non-danger confirmation", () => {
-    const html = logisticsAgentPages.deletePage(agent, OWNER_SESSION);
-    // delete.danger is false, so the submit is the plain (check) button, not
-    // the red danger one.
+    // The table marks the page as not dangerous, so the submit is the plain
+    // (check) button, not the red danger one.
     assert(!html.includes('<button class="danger"'));
   });
-});
-
-describe("logisticsAgentPages new page", () => {
-  beforeAll(setupAdminPageTest);
 
   test("renders the add-agent form posting to the logistics base path", () => {
     const html = logisticsAgentPages.newPage(OWNER_SESSION);
@@ -136,50 +128,54 @@ describe("logisticsAgentPages new page", () => {
   });
 });
 
-describeWithEnv("adminLogisticsPage", { db: true, encryptionKey: true }, () => {
-  beforeEach(async () => {
-    await signCsrfToken();
-  });
+describeWithEnv(
+  "logisticsAgentPages list page",
+  { db: true, encryptionKey: true },
+  () => {
+    beforeEach(async () => {
+      await signCsrfToken();
+    });
 
-  test("renders agent management and the guide without the old toggle", () => {
-    const html = adminLogisticsPage([agent], OWNER_SESSION);
+    test("renders agent management and the guide without the old toggle", () => {
+      const html = logisticsAgentPages.listPage([agent], OWNER_SESSION);
 
-    assert(!html.includes('action="/admin/logistics/has-logistics"'));
-    assert(!html.includes('name="hasLogistics"'));
-    expectIncludesAll(html, [
-      'href="/admin/guide#logistics"',
-      "Logistics guide",
-      "Logistics agents",
-      'href="/admin/logistics/7"',
-    ]);
-  });
+      assert(!html.includes('action="/admin/logistics/has-logistics"'));
+      assert(!html.includes('name="hasLogistics"'));
+      expectIncludesAll(html, [
+        'href="/admin/guide#logistics"',
+        "Logistics guide",
+        "Logistics agents",
+        'href="/admin/logistics/7"',
+      ]);
+    });
 
-  test("renders a row per agent and marks enabled logistics active", async () => {
-    await enableFeature("logistics");
-    const html = adminLogisticsPage([agent], OWNER_SESSION);
+    test("renders a row per agent and marks enabled logistics active", async () => {
+      await enableFeature("logistics");
+      const html = logisticsAgentPages.listPage([agent], OWNER_SESSION);
 
-    expectIncludesAll(html, [
-      "Logistics agents",
-      "Agents (e.g. vans, drivers, or crew)",
-      'href="/admin/logistics/7"',
-      "Van 1",
-      // The inline add form, its section fieldset and the add (plus) button.
-      'action="/admin/logistics"',
-      'class="listing-section"',
-      'href="/icons.svg#plus"',
-      "Add agent",
-      // The page marks the logistics nav entry active.
-      '<a class="active" href="/admin/logistics">',
-    ]);
-    // A populated list shows the table, not the empty-state placeholder.
-    assert(!html.includes("No logistics agents yet."));
-  });
+      expectIncludesAll(html, [
+        "Logistics agents",
+        "Agents (e.g. vans, drivers, or crew)",
+        'href="/admin/logistics/7"',
+        "Van 1",
+        // The inline add form, its section fieldset and the add (plus) button.
+        'action="/admin/logistics"',
+        'class="listing-section"',
+        'href="/icons.svg#plus"',
+        "Add agent",
+        // The page marks the logistics nav entry active.
+        '<a class="active" href="/admin/logistics">',
+      ]);
+      // A populated list shows the table, not the empty-state placeholder.
+      assert(!html.includes("No logistics agents yet."));
+    });
 
-  test("shows the empty-state placeholder with no agents", () => {
-    const html = adminLogisticsPage([], OWNER_SESSION);
+    test("shows the empty-state placeholder with no agents", () => {
+      const html = logisticsAgentPages.listPage([], OWNER_SESSION);
 
-    expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
-    // No agent rows are rendered.
-    assert(!html.includes('href="/admin/logistics/7"'));
-  });
-});
+      expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
+      // No agent rows are rendered.
+      assert(!html.includes('href="/admin/logistics/7"'));
+    });
+  },
+);

@@ -9,22 +9,22 @@
 import { t } from "#i18n";
 import { newsPostEditForm, newsPostForm } from "#routes/admin/news-form.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { defineTable } from "#shared/tables/definition.ts";
+import { newsRecord } from "#shared/records/news.ts";
+import type { TableColumn } from "#shared/tables/column.ts";
 import { rowDeleteLink } from "#templates/admin/delete-link.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
-  collectionPage,
-  contentEntityEditPanel,
-  contentNewPage,
-} from "#templates/admin/site-content.tsx";
+  defineRecordPages,
+  formFields,
+} from "#templates/admin/resource-pages.tsx";
+import { contentEntityEditPanel } from "#templates/admin/site-content.tsx";
 import { WritableLink } from "#templates/admin/writable-only.tsx";
-import { renderTable } from "#templates/components/table.tsx";
-import type { AdminSession, NewsPost, NewsPostSummary } from "#types";
+import type { NewsPost, NewsPostSummary } from "#types";
 
 const LIST = "/admin/site/news";
 const DeleteLink = rowDeleteLink(LIST);
 
-const newsTable = defineTable<NewsPostSummary>([
+const newsColumns: readonly TableColumn<NewsPostSummary>[] = [
   {
     cell: (post) => (
       <WritableLink href={`${LIST}/${post.id}/edit`}>{post.name}</WritableLink>
@@ -42,26 +42,22 @@ const newsTable = defineTable<NewsPostSummary>([
     header: "",
     key: "delete",
   },
-]);
+];
 
-export const adminNewsListPage = (
-  posts: NewsPostSummary[],
-  session: AdminSession,
-  successMessage?: string,
-): string =>
-  collectionPage("news", LIST)(
-    session,
-    successMessage,
-    posts.length === 0 ? (
+/** The news list and create pages. */
+export const newsPages = defineRecordPages(newsRecord, {
+  list: {
+    add: "news.add",
+    columns: newsColumns,
+    empty: (
       <p>
         <em>{t("news.none")}</em>
       </p>
-    ) : (
-      renderTable(newsTable, posts)
     ),
-  );
-
-export const adminNewsNewPage = contentNewPage(LIST, "news", newsPostForm);
+  },
+  renderFields: formFields(() => newsPostForm),
+  resource: "news",
+});
 
 /** The Edit tab's panel: the pre-filled fields form (name, the editable slug
  * with its public link, SEO meta, snippet, markdown body) posting to the update

@@ -1,38 +1,39 @@
 /**
- * Resource-level admin page factory: one config object becomes a list page, a
- * create page, and a type-the-name delete confirmation page.
+ * Resource-level admin page factory: one config object becomes a list page and
+ * a create page. A resource declares only the pages it has. The delete pages
+ * come from `DELETE_PAGES` in `delete-page.tsx`.
  *
  * Fields come from a `renderFields` callback and not a `Field[]`, so a form
  * that is not a field list — the attendee-status checkboxes — still fits.
  */
 
 import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { isSubNavLink } from "#shared/admin-pages.ts";
+import type {
+  AdminPathParams,
+  AdminRecordDestinationId,
+} from "#shared/admin-surface/ids.ts";
+import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { isReadOnly } from "#shared/env.ts";
 import type {
   AdminRecord,
   FullRowOf,
+  ListRowOf,
   RecordShape,
 } from "#shared/rest/record.ts";
-import type {
-  ReorderColumnOptions,
-  TableColumn,
-} from "#shared/tables/column.ts";
+import type { TableColumn } from "#shared/tables/column.ts";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
 import {
-  type FlashPageRenderer,
+  type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import {
-  type RecordDeleteRoute,
-  type RecordDeleteSpec,
-  recordDeletePage,
-  recordDeleteRoute,
-} from "#templates/admin/delete-page.tsx";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
-import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
+import {
+  ActionButton,
+  guideFooterFor,
+} from "#templates/components/actions.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   translatedTableColumn,
@@ -40,130 +41,71 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
-/** A resource's page labels. */
-export type ResourceLabels = {
-  listTitle: string;
-  addTitle: string;
-  addHeading: string;
-  addSubmit: string;
-};
+/** The catalog key of each list and create page label. The resource key
+ *  supplies every key: `<resource>.add.heading`, `<resource>.add.submit`,
+ *  `<resource>.add.title`, and the shared noun `terms.<resource>`. The delete
+ *  pages read their labels from `DELETE_PAGES`. */
+const LABEL_KEYS = {
+  addHeading: (resource) => `${resource}.add.heading`,
+  addSubmit: (resource) => `${resource}.add.submit`,
+  addTitle: (resource) => `${resource}.add.title`,
+  listTitle: (resource) => `terms.${resource}`,
+} satisfies Record<string, (resource: string) => string>;
 
-/** One resource's list and create labels. The catalog keys follow one scheme,
- *  so the resource key supplies every label: `<resource>.add.heading`,
- *  `<resource>.add.submit`, `<resource>.add.title`, and the shared noun
- *  `terms.<resource>`. `recordDeletePage` reads the delete labels. */
-export const pageLabels = (resource: string): ResourceLabels => ({
-  addHeading: t(`${resource}.add.heading`),
-  addSubmit: t(`${resource}.add.submit`),
-  addTitle: t(`${resource}.add.title`),
-  listTitle: t(`terms.${resource}`),
-});
+/** The name of one page label. */
+type PageLabel = keyof typeof LABEL_KEYS;
 
-/** The list-page facet of a resource: its table columns, empty-state markup,
- *  and optional intro/action-row content. Omitted entirely by resources whose
- *  list page is hand-rolled (logistics), which never call `listPage`. */
-export type ResourceList<TEntity> = {
-  columns: readonly TableColumn<TEntity>[];
-  /** Optional move controls, hidden with their column in read-only mode. */
-  reorder?: ReorderColumnOptions<TEntity>;
+/** One page label. Each page reads only its own labels, so a resource
+ *  without a create page needs no create keys. */
+const pageLabel = (resource: string, label: PageLabel): string =>
+  t(LABEL_KEYS[label](resource));
+
+/** One catalog sentence as a paragraph: the usual intro or empty note. */
+export const catalogParagraph = (key: string): JSX.Element => <p>{t(key)}</p>;
+
+/** The create fields of a resource whose form draws itself with no values. */
+export const formFields =
+  (getForm: () => { render: () => string }) => (): JSX.Element => (
+    <Raw html={getForm().render()} />
+  );
+
+/** A list part without its rows, its context, its empty note, and its guide
+ *  footer, kept apart for each shape of the list. */
+type ListPartFacet<TRow, Part = AdminPageListPart<TRow>> = Part extends unknown
+  ? Omit<Part, "context" | "empty" | "guideFooter" | "items">
+  : never;
+
+/** The list-page facet of a resource: the spec's list part without its rows,
+ *  plus the Add button and the guide link. */
+export type ResourceList<TRow> = ListPartFacet<TRow> & {
+  /** The catalog key of the Add button, which opens the create page. A
+   *  resource whose section sub-nav links the create page has none. */
+  add?: string;
   /** Empty-state markup when the list has no rows (nothing when omitted). */
   empty?: Child;
-  /** Optional intro markup rendered before the table (e.g. a prose heading). */
-  intro?: Child;
-  /** Action-row contents (e.g. an "Add" button). */
-  actions: JSX.Element;
-  /** Optional guide link rendered at the very bottom of the list body. */
-  guideFooter?: Child;
+  /** The guide section that the footer links. The link text is
+   *  `<resource>.guide_link`. Only staff see the link, because the guide
+   *  refuses the other roles. */
+  guide?: string;
 };
 
-/** The list facet of a record that an Add button creates. It holds the
- *  button, the table, the note for no rows, and the guide link. */
-export const listWithAddButton = <TEntity,>(config: {
-  add: { label: string; route: AdminDestinationId };
-  columns: readonly TableColumn<TEntity>[];
-  empty: string;
-  guide: { anchor: string; label: string };
-  intro?: Child;
-}): ResourceList<TEntity> => ({
-  actions: (
-    <ActionButton href={adminPattern(config.add.route)} icon="plus">
-      {config.add.label}
-    </ActionButton>
-  ),
-  columns: config.columns,
-  empty: <p>{config.empty}</p>,
-  guideFooter: (
-    <GuideFooter href={`${adminPattern("guide")}#${config.guide.anchor}`}>
-      {config.guide.label}
-    </GuideFooter>
-  ),
-  ...(config.intro === undefined ? {} : { intro: config.intro }),
-});
-
-/** The list page of a record resource: the Add button, the table, the note
- *  for no rows, the guide link, and optional intro. `pageLabels` names the
- *  other pages from the same resource key. */
-export type ResourceListConfig<TEntity> = {
-  addLabelKey: string;
-  columns: readonly TableColumn<TEntity>[];
-  emptyKey: string;
-  guideAnchor: string;
-  intro?: Child;
-  introKey?: string;
-  resource: string;
-  route: AdminDestinationId;
-};
-
-export const resourceListWithAddButton = <TEntity,>(
-  config: ResourceListConfig<TEntity>,
-): ResourceList<TEntity> =>
-  listWithAddButton({
-    add: { label: t(config.addLabelKey), route: config.route },
-    columns: config.columns,
-    empty: t(config.emptyKey),
-    guide: {
-      anchor: config.guideAnchor,
-      label: t(`${config.resource}.guide_link`),
-    },
-    ...(config.intro !== undefined
-      ? { intro: config.intro }
-      : config.introKey === undefined
-        ? {}
-        : { intro: <p>{t(config.introKey)}</p> }),
-  });
-
-export const recordPageConfig = <TEntity extends { id: number }>(
-  resource: string,
-  columns: readonly TableColumn<TEntity>[],
-  list: Omit<ResourceListConfig<TEntity>, "columns">,
-  deleteSpec: RecordDeleteSpec<TEntity>,
-  renderFields: (entity: TEntity | undefined) => Child,
-): RecordPagesConfig<TEntity> => ({
-  delete: deleteSpec,
-  labels: pageLabels(resource),
-  list: resourceListWithAddButton({ ...list, columns }),
-  renderFields,
-});
-
-export type AdminResourcePagesConfig<TEntity extends { id: number }> = {
+/** A resource's pages: each facet it declares becomes one page. */
+export type AdminResourcePagesConfig<
+  TEntity extends { id: number },
+  TRow = TEntity,
+> = {
   /** The nav `active` key (e.g. "/admin/settings"). */
   active: NavActive;
   /** Base collection path (e.g. "/admin/holidays"). */
   basePath: string;
-  labels: ResourceLabels;
-  /** The list-page facet (columns + empty state + optional intro/actions).
-   *  Omitted by resources whose list page is hand-rolled (logistics). */
-  list?: ResourceList<TEntity>;
-  /** Render the create form fields. */
-  renderFields: (entity: TEntity | undefined) => Child;
-  delete: RecordDeleteSpec<TEntity> & { route: RecordDeleteRoute };
+  /** The catalog key that names every page label (see `LABEL_KEYS`). */
+  resource: string;
+  /** The list page. */
+  list?: ResourceList<TRow>;
+  /** The create page's fields. The page draws the heading and the submit
+   *  button around them. */
+  renderFields?: () => Child;
 };
-
-/** What a record declares for its pages. The record gives the paths. */
-export type RecordPagesConfig<TEntity extends { id: number }> = Omit<
-  AdminResourcePagesConfig<TEntity>,
-  "active" | "basePath" | "delete"
-> & { delete: RecordDeleteSpec<TEntity> };
 
 /** A "Name" column whose text links to the row's edit page (shown as plain
  *  text when the page is read-only). `editHref` and `name` both read the row. */
@@ -178,6 +120,24 @@ export const writableNameColumn = <TEntity,>(
   key: "name",
 });
 
+/** A "Name" column whose text links to the row's edit page at `route`. The
+ *  edit page refuses read-only mode, so that mode shows bare text. */
+export const editNameColumn = <
+  Id extends AdminRecordDestinationId,
+  TEntity extends { id: number; name: string },
+>(
+  route: Id,
+): TableColumn<TEntity> =>
+  translatedTableColumn("name", "common.name", (entity) =>
+    isReadOnly() ? (
+      entity.name
+    ) : (
+      <a href={adminPath(route, { id: entity.id } as AdminPathParams<Id>)}>
+        {entity.name}
+      </a>
+    ),
+  );
+
 /** The Actions column whose link opens the row's delete page. */
 export const deleteLinkColumn = <TEntity,>(
   href: (entity: TEntity) => string,
@@ -186,79 +146,129 @@ export const deleteLinkColumn = <TEntity,>(
     <WritableLink href={href(entity)}>{t("common.delete")}</WritableLink>
   ));
 
-/** The shape every resource list page shares: the rows to show, then the same
- *  session + optional error/success flashes every flash-carrying admin page
- *  takes. */
+/** The rows, the session, and the notices of a resource list page, in the
+ *  order that the record list route passes them. */
 export type AdminListPage<TEntity> = (
   entities: TEntity[],
-  ...args: Parameters<FlashPageRenderer>
+  session: AdminSession,
+  success?: string,
+  error?: string,
 ) => string;
 
-export interface AdminResourcePages<TEntity extends { id: number }> {
-  deletePage: (
-    entity: TEntity,
-    session: AdminSession,
-    error?: string,
-  ) => string;
-  listPage: AdminListPage<TEntity>;
+export interface AdminResourcePages<
+  TEntity extends { id: number },
+  TRow = TEntity,
+> {
+  listPage: AdminListPage<TRow>;
   newPage: (session: AdminSession, error?: string) => string;
 }
 
-/** Build the standard pages from a record's declaration. The page path, the
- *  nav key, and the delete route come from the record's list destination. */
-export const defineRecordPages = <Shape extends RecordShape>(
+/** The page that each facet builds. */
+type FacetPage = {
+  list: "listPage";
+  renderFields: "newPage";
+};
+
+/** The pages of a config: one page for each facet that it declares. */
+export type ResourcePagesOf<
+  Config,
+  TEntity extends { id: number },
+  TRow,
+> = Pick<
+  AdminResourcePages<TEntity, TRow>,
+  FacetPage[keyof Config & keyof FacetPage]
+>;
+
+/** The paths that a record's list destination supplies. */
+type RecordPaths = Pick<AdminResourcePagesConfig<never>, "active" | "basePath">;
+
+/** Build the pages from a record's declaration. The page path and the nav key
+ *  come from the record's list destination. */
+export const defineRecordPages = <
+  Shape extends RecordShape,
+  Config extends Omit<
+    AdminResourcePagesConfig<FullRowOf<Shape>, ListRowOf<Shape>>,
+    keyof RecordPaths
+  >,
+>(
   record: AdminRecord<Shape>,
-  config: RecordPagesConfig<FullRowOf<Shape>>,
-): AdminResourcePages<FullRowOf<Shape>> =>
-  defineAdminResourcePages({
+  config: Config,
+): ResourcePagesOf<Config & RecordPaths, FullRowOf<Shape>, ListRowOf<Shape>> =>
+  defineAdminResourcePages<
+    FullRowOf<Shape>,
+    ListRowOf<Shape>,
+    Config & RecordPaths
+  >({
     active: adminPattern(record.list),
     basePath: adminPattern(record.list),
     ...config,
-    delete: { ...config.delete, route: recordDeleteRoute(record.list) },
   });
 
-/** Build the standard list/new/delete pages for a resource. */
-export const defineAdminResourcePages = <TEntity extends { id: number }>(
-  config: AdminResourcePagesConfig<TEntity>,
-): AdminResourcePages<TEntity> => {
-  const listPage: AdminListPage<TEntity> = (
-    entities,
-    session,
-    error,
-    success,
-  ) => {
-    // listPage is only called by resources that declare a `list` facet.
-    const list = config.list as ResourceList<TEntity>;
+/** The Add button of a list page, hidden in read-only mode. */
+const addButton = (href: string, labelKey: string): JSX.Element => (
+  <WritableOnly>
+    <ActionButton href={href} icon="plus">
+      {t(labelKey)}
+    </ActionButton>
+  </WritableOnly>
+);
+
+/** Build the pages that a resource's facets declare. A page reads its facet
+ *  only when the config declares it, so each cast below holds. */
+export const defineAdminResourcePages = <
+  TEntity extends { id: number },
+  TRow,
+  Config extends AdminResourcePagesConfig<TEntity, TRow>,
+>(
+  config: Config,
+): ResourcePagesOf<Config, TEntity, TRow> => {
+  const label = (name: PageLabel): string => pageLabel(config.resource, name);
+  const newPath = `${config.basePath}/new`;
+  const listPage: AdminListPage<TRow> = (rows, session, success, error) => {
+    const { add, empty, guide, ...list } = config.list as ResourceList<TRow>;
     return renderAdminPageSpec({
-      actions: <WritableOnly>{list.actions}</WritableOnly>,
+      ...(add === undefined ? {} : { actions: addButton(newPath, add) }),
       active: config.active,
       flash: { error, success },
       list: {
-        columns: list.columns,
-        empty: list.empty,
-        guideFooter: list.guideFooter,
-        intro: list.intro,
-        items: entities,
-        reorder: list.reorder,
+        ...list,
+        empty,
+        guideFooter:
+          guide === undefined
+            ? undefined
+            : guideFooterFor(
+                `${adminPattern("guide")}#${guide}`,
+                `${config.resource}.guide_link`,
+                session.adminLevel,
+              ),
+        items: rows,
       },
       session,
-      title: config.labels.listTitle,
+      title: label("listTitle"),
     });
   };
 
+  // The create page marks the create link in the nav when a section's
+  // sub-nav holds one.
   const newPage = (session: AdminSession, error?: string): string =>
-    errorAdminPage(config.labels.addTitle, config.active)(session, error)(
+    errorAdminPage(
+      label("addTitle"),
+      isSubNavLink(newPath) ? newPath : config.active,
+    )(
+      session,
+      error,
+    )(
       <SaveForm
         action={config.basePath}
         submitIcon="plus"
-        submitLabel={config.labels.addSubmit}
+        submitLabel={label("addSubmit")}
       >
-        <h1>{config.labels.addHeading}</h1>
-        {config.renderFields(undefined)}
+        <h1>{label("addHeading")}</h1>
+        {(config.renderFields as () => Child)()}
       </SaveForm>,
     );
-  const { route, ...deleteSpec } = config.delete;
-  const deletePage = recordDeletePage(route, deleteSpec);
-
-  return { deletePage, listPage, newPage };
+  return {
+    ...(config.list === undefined ? {} : { listPage }),
+    ...(config.renderFields === undefined ? {} : { newPage }),
+  } as ResourcePagesOf<Config, TEntity, TRow>;
 };

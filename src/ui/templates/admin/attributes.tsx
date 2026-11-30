@@ -3,6 +3,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttributeListingRow } from "#routes/admin/attribute-page-data.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -38,12 +39,9 @@ import {
 } from "./listing-panel-frame.tsx";
 import { WritableDangerLink, WritableOnly } from "./writable-only.tsx";
 
-export const attributeNameFlat = (name: string): string =>
-  name.replace(/\r?\n/g, " / ");
-
 /** An attribute's name on one line: the name its pages show. */
 const attributeName = (attribute: AttributeWithOptions): string =>
-  attributeNameFlat(attribute.name);
+  flatText(attribute.name);
 
 /** A listing an attribute belongs to. A listing nobody can book is dimmed. */
 const attributeListingLink = linkCell(
@@ -140,7 +138,7 @@ export const adminAttributePage = (
 ): string =>
   errorAdminPage(
     t("attributes.detail_title", {
-      name: attributeNameFlat(attribute.name),
+      name: flatText(attribute.name),
     }),
     adminPattern("attributes"),
   )(
@@ -148,7 +146,7 @@ export const adminAttributePage = (
     error,
   )(
     <>
-      <h1>{attributeNameFlat(attribute.name)}</h1>
+      <h1>{flatText(attribute.name)}</h1>
 
       <WritableOnly>
         <SaveForm
@@ -215,7 +213,7 @@ export const adminAttributeOptionEditPage = (
     backHref: adminPath("attribute", { id: attribute.id }),
     backLabel: t("attributes.edit_option.back_to_attribute"),
     context: t("attributes.edit_option.attribute_context", {
-      name: attributeNameFlat(attribute.name),
+      name: flatText(attribute.name),
     }),
     formAction: optionPath("attributeOptionEdit", attribute.id, option.id),
     heading: t("attributes.edit_option.heading"),

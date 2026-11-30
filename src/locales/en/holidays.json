@@ -8,7 +8,6 @@
   "holidays.add.title": "Add holiday",
   "holidays.add.heading": "Add holiday",
   "holidays.add.submit": "Create holiday",
-  "holidays.edit.title": "Edit holiday",
   "holidays.delete.heading": "Delete holiday",
   "holidays.delete.confirm": "Are you sure you want to delete the holiday <strong>{name}</strong> ({start} to {end})?",
   "holidays.delete.prompt": "Type the holiday name \"{name}\" to confirm:",

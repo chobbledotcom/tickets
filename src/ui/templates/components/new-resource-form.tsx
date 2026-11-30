@@ -5,8 +5,7 @@ import { saveFormComponent } from "#templates/components/save-form.tsx";
 /** The shared body of an admin "create resource" new-page: a {@link SaveForm}
  *  wrapping `<h1>{title}</h1>` and the rendered fields, with the submit
  *  icon/label from `submitIcon`/`submitLabel`. Built from {@link saveFormComponent}
- *  so the form scaffold lives in one place. Several admin new-resource pages
- *  (groups, built-sites) pass exactly this shape to {@link errorAdminPage}.
+ *  so the form scaffold lives in one place. The user invite page uses it.
  *  Extra `children` (for example, an agent selector) render between the fields and the
  *  submit button when given. */
 export const NewResourceForm = saveFormComponent<{

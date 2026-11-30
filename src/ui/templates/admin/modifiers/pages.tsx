@@ -1,29 +1,24 @@
 import type { ModifierRow } from "#db/modifiers.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { modifierRecord } from "#shared/records/modifiers.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import {
-  editPanel,
-  flashFormPage,
-  successListPage,
-} from "#templates/admin/admin-page.tsx";
+import { editPanel } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   type AccountLedgerData,
   EmbeddedAccountStatementSection,
 } from "#templates/admin/ledger/statement.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import {
-  SaveForm,
-  saveFormComponent,
-} from "#templates/components/save-form.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+  catalogParagraph,
+  defineRecordPages,
+  editNameColumn,
+} from "#templates/admin/resource-pages.tsx";
+import { saveFormComponent } from "#templates/components/save-form.tsx";
 import { getModifierForm } from "#templates/fields/modifier.ts";
-import type { AdminSession, Modifier } from "#types";
+import type { Modifier } from "#types";
 import {
   ModifierRunningTotalsSection,
   type ModifierSectionProps,
@@ -99,20 +94,9 @@ const ModifierFieldsForm = saveFormComponent<
   submitLabel: t("common.save_changes"),
 }));
 
-const modifierColumns: readonly TableColumn<Modifier, AdminSession>[] = [
-  translatedTableColumn("name", "common.name", (modifier, session) =>
-    adminDestinationAllowed(
-      "modifierEdit",
-      session.adminLevel,
-      isReadOnly(),
-    ) ? (
-      <a href={adminPath("modifierEdit", { id: modifier.id })}>
-        {modifier.name}
-      </a>
-    ) : (
-      modifier.name
-    ),
-  ),
+const modifierColumns: readonly TableColumn<Modifier>[] = [
+  // Every role that reaches the list can open the edit page.
+  editNameColumn("modifierEdit"),
   {
     cell: ruleSummary,
     header: () => t("modifiers.rule_column"),
@@ -138,38 +122,17 @@ const modifierColumns: readonly TableColumn<Modifier, AdminSession>[] = [
   },
 ];
 
-export const adminModifiersPage = successListPage<Modifier, AdminSession>(
-  "terms.modifiers",
-  "/admin/modifiers",
-  (modifiers, session) => ({
+/** The modifiers list and create pages. The section sub-nav holds the Add
+ *  link, so the list has no Add button. */
+export const modifierPages = defineRecordPages(modifierRecord, {
+  list: {
     columns: modifierColumns,
-    context: session,
-    empty: <p>{t("modifiers.no_modifiers")}</p>,
-    guideFooter: guideFooterFor(
-      "/admin/guide#modifiers",
-      "modifiers.guide_link",
-    ),
-    items: modifiers,
-  }),
-);
-
-export const adminModifierNewPage = flashFormPage(
-  "modifiers.add.heading",
-  "/admin/modifiers/new",
-  () => (
-    <>
-      <SaveForm
-        action="/admin/modifiers"
-        submitIcon="plus"
-        submitLabel={t("modifiers.add.submit")}
-      >
-        <h1>{t("modifiers.add.heading")}</h1>
-        <Raw html={renderModifierFormFields()} />
-      </SaveForm>
-      {guideFooterFor("/admin/guide#modifiers", "modifiers.guide_link")}
-    </>
-  ),
-);
+    empty: catalogParagraph("modifiers.no_modifiers"),
+    guide: "modifiers",
+  },
+  renderFields: () => <Raw html={renderModifierFormFields()} />,
+  resource: "modifiers",
+});
 
 export const ModifierEditPanel = ({
   answerLinks,

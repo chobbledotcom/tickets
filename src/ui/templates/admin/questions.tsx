@@ -15,6 +15,7 @@ import {
   questionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { flatText } from "#shared/flat-text.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
@@ -45,17 +46,9 @@ import {
   listingChoicePanel,
 } from "./listing-panel-frame.tsx";
 
-/** Render question text flat for admin display: line breaks are replaced with
- * " / " so the text fits on one line in tables, headings, and confirmation
- * prompts. The raw markdown is shown (not rendered) so operators can see
- * exactly what they typed. HTML escaping is left to the JSX/attribute context
- * that consumes the result. */
-export const questionTextFlat = (text: string): string =>
-  text.replace(/\r?\n/g, " / ");
-
 /** A question's text on one line: the name its pages show. */
 const questionName = (question: QuestionWithAnswers): string =>
-  questionTextFlat(question.text);
+  flatText(question.text);
 
 /** Listings cell for a question row: a count whose title attribute spells out
  * the assigned listing names (comma + space separated), or "All" when the
@@ -207,7 +200,7 @@ export const adminAnswerEditPage = (
     backHref: adminPath("question", { id: question.id }),
     backLabel: t("questions.edit_answer.back_to_question"),
     context: t("questions.edit_answer.question_context", {
-      text: questionTextFlat(question.text),
+      text: flatText(question.text),
     }),
     formAction: answerPath("answerEdit", question.id, answer.id),
     heading: t("questions.edit_answer.heading"),
@@ -330,7 +323,7 @@ export const ListingQuestionsPanel = (
           <IdCheckboxLabel
             checkedIds={assignedIds}
             id={q.id}
-            label={` ${questionTextFlat(q.text)}`}
+            label={` ${flatText(q.text)}`}
             name="questionIds"
           >
             <small>

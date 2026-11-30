@@ -236,8 +236,12 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   needs.
 - **Keep a pull request under 1,000 changed `src/` lines**: A pull request
   changes fewer than 1,000 lines in `src/`, unless the owner asks for more.
-  Count the added and deleted lines that `git diff <base>...HEAD -- src`
-  reports. Split a larger change into stacked pull requests (see
+  Count them with `deno task diff-code-lines`, and read its `src` line total.
+  It counts the added and deleted code lines since the branch left
+  `origin/main`. Comments, blank lines, imports and re-exports do not count.
+  The same task also counts the changed code tokens, which a change of layout
+  does not move. Put both counts in the pull request description. Split a
+  larger change into stacked pull requests (see
   [Stacked Pull Requests](#stacked-pull-requests)).
 - **Keep the admin guide up to date**: When a change adds or changes a feature
   that an operator uses, update `/admin/guide` in the same pull request. The
@@ -506,18 +510,23 @@ a key that no source file references. When you delete the code that reads a
 key, delete the key in the same change. `scripts/check-i18n/unused.ts` says
 what counts as a reference.
 
-A record page names its six labels from its resource key. `pageLabels` in
-`src/ui/templates/admin/resource-pages.tsx` builds them from one noun and five
-keys:
+A record page names its labels from its resource key. `LABEL_KEYS` in
+`src/ui/templates/admin/resource-pages.tsx` gives the list and create labels:
 
 - `<resource>.add.heading` and `<resource>.add.title`: the create page.
 - `<resource>.add.submit`: the create button.
-- `<resource>.delete.heading`: the delete page heading and browser title.
-- `<resource>.delete.submit`: the delete button.
 - `terms.<resource>`: the list page title.
 
-Add the noun to `src/locales/en/nouns.json` and the five keys. The helper
-supplies all six labels, so a new record page needs no key list.
+The delete page reads its labels from its entry in `DELETE_PAGES` in
+`src/ui/templates/admin/delete-page.tsx`:
+
+- `<resource>.delete.heading`: the delete page heading and browser title.
+- `<resource>.delete.submit`: the delete button.
+- `<resource>.delete.confirm_label`: the label of the name box.
+- `<resource>.delete.<paragraph>`: each paragraph that the entry names.
+
+Add the noun to `src/locales/en/nouns.json` and the keys. The helpers supply
+every label, so a new record page needs no key list.
 
 ## Simplified Technical English — How We Write Documentation
 
@@ -727,6 +736,12 @@ automatic.
   failing. Warn and info findings are left to the strict `lint:ci` gate
 - `deno task lint:ci` — the strict read-only lint that precommit runs
 - `deno task build:edge` — build for Bunny Edge deployment
+- `deno task diff-code-lines [base]` — count the changed lines of the branch
+  by area (`src`, `test`, other) and by kind, then the changed code tokens.
+  Its `src` line total is the count for the 1,000-line limit: comments, blank
+  lines, imports and re-exports do not count. The token count diffs each
+  changed file token by token, so a formatter that wraps a call over several
+  lines adds nothing
 - `deno task check:file-lengths` — the 500-line limit over every source tree,
   against the accepted list that only shrinks. Pass `--update` after a split.
   The update refuses a rise. The 400-line aim is policy, not a gate: a file
