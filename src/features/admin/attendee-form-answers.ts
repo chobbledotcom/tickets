@@ -18,8 +18,8 @@ import {
 import {
   heldFieldName,
   lineAnswerLengthError,
+  lineOfFieldOrNull,
   storedLineSlotOf,
-  ticketOfFieldOrNull,
   unitsAsked,
 } from "#db/questions/line-answers.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
@@ -100,7 +100,7 @@ export const loadEditLineAnswerFields = async (
 type EditedAnswerField = {
   questionId: number;
   text: string;
-  ticket: LineTicket & AnswerRowDate;
+  line: LineTicket & AnswerRowDate;
 };
 
 type AnswerFields = {
@@ -111,10 +111,10 @@ type AnswerFields = {
 
 /** Validate changed text against the question and the row after the edit. */
 const resolveEditedAnswer = async (
-  { questionId, text, ticket }: EditedAnswerField,
+  { line, questionId, text }: EditedAnswerField,
   { questionsById, questionListingMap, slotsByField }: AnswerFields,
 ): Promise<Result<{ answer: AttendeeLineAnswerWrite; label: string }>> => {
-  const slots = slotsByField.get(rowKey(ticket));
+  const slots = slotsByField.get(rowKey(line));
   const slot = slots?.length === 1 ? slots[0]?.target : undefined;
   const question = questionsById.get(questionId);
   if (question === undefined) {
@@ -122,20 +122,20 @@ const resolveEditedAnswer = async (
   }
   const label = question.text;
   if (
-    ticket.startAt === undefined ||
+    line.startAt === undefined ||
     !slot ||
     !asksOnSlot(question, slot, questionListingMap) ||
     (question.answerLevel !== "quantity" &&
-      !slotAsksUnit(slot, question, ticket.unit))
+      !slotAsksUnit(slot, question, line.unit))
   ) {
     return errorResult(
       t("attendee_form.line_answer_not_asked", { name: label }),
     );
   }
-  if (!slotAsksUnit(slot, question, ticket.unit)) {
+  if (!slotAsksUnit(slot, question, line.unit)) {
     const name = datedTicketAnswerName(
       question,
-      { slot, startAt: slot.startAt, unit: ticket.unit },
+      { slot, startAt: slot.startAt, unit: line.unit },
       await loadAnswerLineNames([slot]),
     );
     return errorResult(t("attendee_form.dropped_ticket_answer", { name }));
@@ -144,7 +144,7 @@ const resolveEditedAnswer = async (
   if (lengthError !== null) return errorResult(lengthError);
   const { quantity: _quantity, ...row } = slot;
   return okResult({
-    answer: { ...row, bookedOnly: true, questionId, text, unit: ticket.unit },
+    answer: { ...row, bookedOnly: true, questionId, text, unit: line.unit },
     label,
   });
 };
@@ -158,7 +158,7 @@ export const parseEditLineAnswers = async (
   existingByKey: ReadonlyMap<string, ListingAttendeeRow>,
 ): Promise<Result<AttendeeLineAnswerWrite[]>> => {
   const edited = [...form].flatMap(([name, raw]) => {
-    const field = ticketOfFieldOrNull(name);
+    const field = lineOfFieldOrNull(name);
     const text = raw.trim();
     return field ? [{ ...field, name, text }] : [];
   });

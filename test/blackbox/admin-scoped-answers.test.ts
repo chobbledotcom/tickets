@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
+  type AnswerLevel,
   addGlowPack,
   addPartyPack,
   addQuestion,
@@ -66,6 +67,13 @@ const freeTextAnswer = (
   unit = 0,
 ) => ({ freeText, line: { listing_id: listingId, ticket: unit }, questionId });
 
+/** The orders that book a folded child's answer: the level the question asks
+ * at, and how many places each line books. */
+const FOLDED_CHILD_ORDERS: [AnswerLevel, number][] = [
+  ["listing", 1],
+  ["quantity", 2],
+];
+
 describeWithEnv(
   "admin writes of scoped free text",
   { db: true, triggers: true },
@@ -105,8 +113,7 @@ describeWithEnv(
       expect(await textareaValue(owner, id, aField)).toBe("Updated A text");
     });
 
-    for (const quantity of [1, 2]) {
-      const level = quantity === 1 ? "listing" : "quantity";
+    for (const [level, quantity] of FOLDED_CHILD_ORDERS) {
       test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
         const shop = await openDiscos();
         const { api, discoA, discoB, owner } = shop;

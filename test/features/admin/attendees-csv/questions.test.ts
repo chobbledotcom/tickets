@@ -1,7 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
+import type {
+  LineTextAnswer,
+  QuestionWithAnswers,
+} from "#db/question-types.ts";
 import { generateAttendeesCsv } from "#routes/admin/attendees-csv.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { Attendee } from "#types";
@@ -63,18 +66,26 @@ const freeTextCsv = (answer: string): string[] =>
     textAnswerMap: new Map([[1, new Map([[3, answer]])]]),
   }).split("\n");
 
-/** A free-text question that asks for each line or each ticket. */
+/** A free-text question that asks once for each booking row, or once for
+ * each ticket of a row. */
 const lineQuestion = (
   id: number,
   text: string,
-  answerLevel: "listing" | "quantity",
+  answerLevel: "listing" | "quantity" = "listing",
 ): QuestionWithAnswers => ({ ...NOTES_Q, answerLevel, id, text });
 
-const PUPIL_Q = lineQuestion(4, "Pupil name", "quantity");
-const GLOW_Q = lineQuestion(5, "Glow name", "listing");
+const PUPIL_Q = lineQuestion(4, "Pupil name");
+const GLOW_Q = lineQuestion(5, "Glow name");
+const TICKET_Q = lineQuestion(4, "Pupil name", "quantity");
 
-/** One stored answer for a ticket of a line of quantity `quantity`. */
-const ticketAnswer = (
+type CsvLineAnswer = LineTextAnswer & {
+  bookingPackageGroupId: number;
+  quantity: number;
+  startAt: string | null;
+};
+
+/** One stored answer for a ticket of a booking row. */
+const lineAnswer = (
   questionId: number,
   text: string,
   {
@@ -84,7 +95,7 @@ const ticketAnswer = (
     startAt = null as string | null,
     unit = 0,
   } = {},
-) => ({
+): CsvLineAnswer => ({
   bookingPackageGroupId: packageGroupId,
   listingId: 1,
   packageGroupId: parentListingId === 0 ? packageGroupId : 0,
@@ -100,7 +111,7 @@ const ticketAnswer = (
 const lineAnswerCsv = (
   questions: QuestionWithAnswers[],
   aliceQuantity: number,
-  answers: [number, ReturnType<typeof ticketAnswer>[]][],
+  answers: [number, CsvLineAnswer[]][],
 ): string[] =>
   generateAttendeesCsv(
     [
@@ -256,46 +267,54 @@ describe("CSV with custom questions", () => {
     string,
     QuestionWithAnswers,
     number,
-    [number, ReturnType<typeof ticketAnswer>[]][],
+    [number, CsvLineAnswer[]][],
     string,
     [string, string],
   ][] = [
     [
+      "a question for each line takes one column regardless of quantity",
+      GLOW_Q,
+      4,
+      [[1, [lineAnswer(5, "Kit", { quantity: 4 })]]],
+      ",Glow name",
+      [",Kit", ","],
+    ],
+    [
+      "keeps a listing answer out of the export if that row is no longer booked",
+      GLOW_Q,
+      4,
+      [[1, [lineAnswer(5, "Kit", { quantity: 0 })]]],
+      ",Glow name",
+      [",", ","],
+    ],
+    [
       "ticket columns follow the largest booking without shifting answers into gaps",
-      PUPIL_Q,
+      TICKET_Q,
       4,
       [
         [
           1,
           [
-            ticketAnswer(4, "Ava", { quantity: 4 }),
-            ticketAnswer(4, "Amy", { quantity: 4, unit: 2 }),
+            lineAnswer(4, "Ava", { quantity: 4 }),
+            lineAnswer(4, "Amy", { quantity: 4, unit: 2 }),
           ],
         ],
-        [2, [ticketAnswer(4, "Ben"), ticketAnswer(4, "Bea", { unit: 2 })]],
+        [2, [lineAnswer(4, "Ben"), lineAnswer(4, "Bea", { unit: 2 })]],
       ],
       ",Pupil name (ticket 1),Pupil name (ticket 2),Pupil name (ticket 3),Pupil name (ticket 4)",
       [",Ava,,Amy,", ",Ben,,,"],
     ],
     [
-      "a question for each line takes one column",
-      GLOW_Q,
-      1,
-      [[1, [ticketAnswer(5, "Kit")]]],
-      ",Glow name",
-      [",Kit", ","],
-    ],
-    [
       "an answer for a ticket that is no longer booked stays out of the ticket columns",
-      PUPIL_Q,
+      TICKET_Q,
       1,
-      [[1, [ticketAnswer(4, "Ava"), ticketAnswer(4, "Amy", { unit: 1 })]]],
+      [[1, [lineAnswer(4, "Ava"), lineAnswer(4, "Amy", { unit: 1 })]]],
       ",Pupil name (ticket 1)",
       [",Ava", ","],
     ],
     [
       "a question for each ticket has a column for each booked ticket even with no answers",
-      PUPIL_Q,
+      TICKET_Q,
       2,
       [],
       ",Pupil name (ticket 1),Pupil name (ticket 2)",
@@ -328,14 +347,14 @@ describe("CSV with custom questions", () => {
     string,
     QuestionWithAnswers,
     Partial<Attendee>[],
-    ReturnType<typeof ticketAnswer>[],
+    CsvLineAnswer[],
     string[],
   ][] = [
     [
       "a standalone row and a package row",
       PUPIL_Q,
       [{ package_group_id: 0 }, { package_group_id: 9 }],
-      [ticketAnswer(4, "Ann"), ticketAnswer(4, "Ben", { packageGroupId: 9 })],
+      [lineAnswer(4, "Ann"), lineAnswer(4, "Ben", { packageGroupId: 9 })],
       [",Ann", ",Ben"],
     ],
     [
@@ -343,8 +362,8 @@ describe("CSV with custom questions", () => {
       GLOW_Q,
       [{ parent_listing_id: 3 }, { parent_listing_id: 4 }],
       [
-        ticketAnswer(5, "Kit", { parentListingId: 3 }),
-        ticketAnswer(5, "Kim", { parentListingId: 4 }),
+        lineAnswer(5, "Kit", { parentListingId: 3 }),
+        lineAnswer(5, "Kim", { parentListingId: 4 }),
       ],
       [",Kit", ",Kim"],
     ],
@@ -356,8 +375,8 @@ describe("CSV with custom questions", () => {
         { package_group_id: 9, parent_listing_id: 4 },
       ],
       [
-        ticketAnswer(5, "Kit", { packageGroupId: 9, parentListingId: 3 }),
-        ticketAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 4 }),
+        lineAnswer(5, "Kit", { packageGroupId: 9, parentListingId: 3 }),
+        lineAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 4 }),
       ],
       [",Kit", ",Kim"],
     ],
@@ -366,8 +385,8 @@ describe("CSV with custom questions", () => {
       GLOW_Q,
       [{ parent_listing_id: 3 }, { package_group_id: 9, parent_listing_id: 3 }],
       [
-        ticketAnswer(5, "Kit", { parentListingId: 3 }),
-        ticketAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 3 }),
+        lineAnswer(5, "Kit", { parentListingId: 3 }),
+        lineAnswer(5, "Kim", { packageGroupId: 9, parentListingId: 3 }),
       ],
       [",Kit", ",Kim"],
     ],
@@ -376,8 +395,8 @@ describe("CSV with custom questions", () => {
       PUPIL_Q,
       [{ date: "2026-06-01" }, { date: "2026-06-08" }],
       [
-        ticketAnswer(4, "Ann", { startAt: "2026-06-01T00:00:00Z" }),
-        ticketAnswer(4, "Ben", { startAt: "2026-06-08T00:00:00Z" }),
+        lineAnswer(4, "Ann", { startAt: "2026-06-01T00:00:00Z" }),
+        lineAnswer(4, "Ben", { startAt: "2026-06-08T00:00:00Z" }),
       ],
       [",Ann", ",Ben"],
     ],

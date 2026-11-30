@@ -17,10 +17,10 @@ import {
 import type { LineSlot, QuestionWithAnswers } from "#db/question-types.ts";
 import {
   inHiddenPackage,
+  lineFieldName,
   lineKey,
   lineLabel,
   pageLineNames,
-  ticketFieldName,
   unitsAsked,
 } from "#db/questions/line-answers.ts";
 import { requiredMapValue, sum } from "#fp";
@@ -195,7 +195,7 @@ const ticketField = (
   unit: number,
   blank = false,
 ): JSX.Element => {
-  const name = ticketFieldName(question.id, { ...line, unit });
+  const name = lineFieldName(question.id, { ...line, unit });
   return (
     <label
       class="custom-question"

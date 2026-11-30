@@ -14,6 +14,7 @@ import {
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type {
+  AnswerBookingColumns,
   BookedAnswer,
   LineTicket,
   QuestionAnswerLevel,
@@ -378,16 +379,13 @@ export type BookedLineAnswer = BookedAnswer &
     startAt: string | null;
   };
 
-type ComparedLineRow = ComparedTextRow & {
-  answer_level: QuestionAnswerLevel;
-  line_removed: number;
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
-  quantity: number;
-  start_at: string | null;
-  unit_index: number;
-};
+type ComparedLineRow = ComparedTextRow &
+  AnswerBookingColumns & {
+    answer_level: QuestionAnswerLevel;
+    line_removed: number;
+    quantity: number;
+    unit_index: number;
+  };
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 

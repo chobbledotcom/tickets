@@ -10,7 +10,11 @@ import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { queryAll, queryAllPrimary } from "#db/client.ts";
 import type { ListsByIds } from "#db/query.ts";
-import type { LineTicket, QuestionWithAnswers } from "#db/question-types.ts";
+import type {
+  AnswerBookingColumns,
+  LineTicket,
+  QuestionWithAnswers,
+} from "#db/question-types.ts";
 import { attendeesWithChangedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type OwnerKeyReader,
@@ -275,14 +279,10 @@ export type LineAnswer = LineTicket & {
   text: string;
 };
 
-type LineAnswerRow = {
+type LineAnswerRow = AnswerBookingColumns & {
   encrypted_text: OwnerKeyEncrypted;
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
   quantity: number;
   question_id: number;
-  start_at: string | null;
   unit_index: number;
 };
 

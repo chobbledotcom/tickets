@@ -2,7 +2,8 @@
  * The bookings that answered a question: the read side of the
  * `attendee_answers` link. One row per stored answer, newest booking first. A
  * booking answer gives one row for the booking. A line question gives one row
- * for each line or ticket that it asks, and the row names its line. A choice
+ * for each line or ticket that it asks, and the row names its line. An answer
+ * for a ticket that the line no longer books is left out. A choice
  * answer names its answer row. A free-text answer carries the decrypted words
  * the buyer typed.
  */
@@ -12,6 +13,7 @@ import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
+import type { AnswerBookingColumns } from "#db/question-types.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -28,13 +30,7 @@ type BookingAnswerFields = {
 };
 
 /** The booking line that holds a line answer, and which ticket of it. */
-type AnswerLine = {
-  listing_id: number;
-  package_group_id: number;
-  parent_listing_id: number;
-  start_at: string | null;
-  ticket: number;
-};
+type AnswerLine = AnswerBookingColumns & { ticket: number };
 
 /** One stored answer row, joined onto its booking and its answer text. The
  *  line columns are null for an answer that belongs to the booking. */
@@ -110,6 +106,7 @@ export const getQuestionBookings = async (
        LEFT JOIN listing_attendees AS line
          ON line.id = attendee_answer.booking_row_id
       WHERE attendee_answer.question_id = ${questionId}
+        AND (line.id IS NULL OR attendee_answer.unit_index < line.quantity)
       ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC,
         line.id, attendee_answer.unit_index`,
     ),

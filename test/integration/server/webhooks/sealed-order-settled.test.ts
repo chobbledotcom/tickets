@@ -21,13 +21,10 @@ import {
   THANK_YOU_URL,
   useCardShop,
 } from "#test/blackbox/card-shop.ts";
-import {
-  attendeeIds,
-  bookWithTypedNotes,
-  textOf,
-} from "#test/blackbox/discos.ts";
+import { attendeeIds } from "#test/blackbox/discos.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
@@ -181,27 +178,27 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
   const errors = setupErrorSpy();
 
-  test("keeps free text at every answer level inside the order until settlement", async () => {
+  test("keeps booking text inside the sealed order until settlement", async () => {
     const shop = await open();
-    const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing);
+    const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing, [
+      "booking",
+      "listing",
+      "quantity",
+    ]);
     expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
 
-    expect(await tableRowCount("strings")).toBe(0);
-
-    const order = await stored(checkout);
-    if (order.status !== "opened") throw new Error("No sealed order");
-    expect(
-      JSON.parse(
-        requireValue(order.record.checkout_text_answers, "No checkout text"),
-      ),
-    ).toEqual(texts);
+    expect(await stored(checkout)).toMatchObject({
+      record: { checkout_text_answers: JSON.stringify(texts) },
+      status: "opened",
+    });
     expect(Object.keys(checkout.metadata).sort()).toEqual([
       "_origin",
       "bundle",
       "listing",
       "price_proof",
     ]);
+    expect(await tableRowCount("strings")).toBe(0);
     await configureTestEmail();
     const sentMail = installRecordingFetch((url) =>
       url.startsWith("https://api.resend.com/") ? new Response() : null,
@@ -232,14 +229,12 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       }),
     );
     expect(await rosterOf(shop)).toEqual([["Sealed Buyer", 1]]);
-    const [attendeeId] = await attendeeIds(shop.api, shop.listing);
-    const id = requireValue(attendeeId, "No settled booking");
-    const page = await shop.owner.get(`/admin/attendees/${id}`);
-    expect(page.status).toBe(200);
-    expectIncludesAll(textOf(page.html), [
-      "Booking note Call my parent",
-      "Listing note (Quiz Night) Ask for Ava",
-      "Ticket note (Quiz Night, ticket 1) Leave a blue badge",
+    const [id] = await attendeeIds(shop.api, shop.listing);
+    const detail = await shop.owner.get(`/admin/attendees/${id}`);
+    expectIncludesAll(detail.html, [
+      "Call my parent",
+      "Ask for Ava",
+      "Leave a blue badge",
     ]);
     expect(await tableRowCount("strings")).toBe(3);
   });

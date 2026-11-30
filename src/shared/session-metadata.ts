@@ -20,7 +20,6 @@ const PACKED_KEYS = [
   "day_count",
   "reservation_amount",
   "tax_policy",
-  "text_answer_ids",
   "balance_attendee_id",
   "site_token_index",
 ] as const;

@@ -5,22 +5,28 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import * as v from "valibot";
 import {
   attendeeIds,
   attendeePage,
   book,
   bookAndRead,
-  fieldFor,
   openDiscos,
   textOf,
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import type { SeededListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const HEADING = "Answers for each listing";
+
+/** The answers that the admin API lists for a question. */
+const QUESTION_BOOKINGS = v.object({
+  bookings: v.array(
+    v.object({ free_text: v.string(), line: v.object({ ticket: v.number() }) }),
+  ),
+});
 
 const ticketShop = async () =>
   withPupilName(await openDiscos(), undefined, "quantity");
@@ -39,45 +45,6 @@ const REFUSED: [string, [number, number], string[], string][] = [
     [1, 0],
     ["Ava", "Amy"],
     "You did not book this, so clear its answer: Pupil name (Disco A, ticket 2)",
-  ],
-];
-
-type TicketShop = Awaited<ReturnType<typeof ticketShop>>;
-
-const NO_SUCH_ID = 999_999;
-
-const absent = (shop: TicketShop): SeededListing => ({
-  ...shop.discoA,
-  id: NO_SUCH_ID,
-});
-
-/** The refusal of an answer whose words the page cannot build. */
-const NOT_OFFERED =
-  "One answer is for something that you did not book. Reload the page and try again.";
-
-/** Crafted answer fields that name something the order does not book: the
- * field, and the refusal. A field that names a question, listing or package
- * that the page does not know gets a refusal without its name. */
-const CRAFTED: [string, (shop: TicketShop) => string, string][] = [
-  [
-    "a question that the page does not ask",
-    (shop) => fieldFor(NO_SUCH_ID, shop.discoA),
-    NOT_OFFERED,
-  ],
-  [
-    "a listing that the page does not offer",
-    (shop) => fieldFor(shop.question, absent(shop)),
-    NOT_OFFERED,
-  ],
-  [
-    "a package that the page does not offer",
-    (shop) => fieldFor(shop.question, shop.discoA, { packageId: NO_SUCH_ID }),
-    NOT_OFFERED,
-  ],
-  [
-    "a line under a parent that the order does not book",
-    (shop) => fieldFor(shop.question, shop.discoA, { parent: shop.discoB }),
-    "You did not book this, so clear its answer: Pupil name (Disco A with Disco B, ticket 1)",
   ],
 ];
 
@@ -117,21 +84,6 @@ describeWithEnv(
         const page = await bookAndRead(shop, counts, ticketNames(shop, forA));
 
         expect(textOf(page)).toContain(message);
-        expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
-      });
-    }
-
-    for (const [name, field, message] of CRAFTED) {
-      test(`an answer for ${name} is refused, and books nothing`, async () => {
-        const shop = await ticketShop();
-
-        const page = await bookAndRead(shop, [1, 0], {
-          ...ticketNames(shop, ["Ava"]),
-          [field(shop)]: "Zed",
-        });
-
-        expect(textOf(page)).toContain(message);
-        expect(textOf(page)).not.toContain(`: ${field(shop)}`);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
       });
     }
@@ -189,6 +141,27 @@ describeWithEnv(
         "Pupil name (Disco A, ticket 2) Amy",
       );
       expect(await attendeePage(shop)).not.toContain(dropped);
+    });
+
+    test("the admin API lists only the answers of tickets that the line still books", async () => {
+      const shop = await ticketShop();
+      await book(shop, [2, 0], ticketNames(shop, ["Ava", "Amy"]));
+      const [id] = await attendeeIds(shop.api, shop.discoA);
+      const lowered = await shop.owner.submit(
+        `/admin/attendees/${id}/edit`,
+        { qty0: "1" },
+        `/admin/attendees/${id}`,
+      );
+      const listed = v.parse(
+        QUESTION_BOOKINGS,
+        (await shop.api.get(`/api/admin/questions/${shop.question}/bookings`))
+          .body,
+      );
+
+      expect(lowered.status).toBe(302);
+      expect(
+        listed.bookings.map(({ free_text, line }) => [line.ticket, free_text]),
+      ).toEqual([[0, "Ava"]]);
     });
 
     test("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {

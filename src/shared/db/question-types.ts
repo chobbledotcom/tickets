@@ -8,6 +8,7 @@
  */
 
 import * as v from "valibot";
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
@@ -110,6 +111,12 @@ export type LineSlot = {
   packageGroupId: number;
   parentListingId: number;
 };
+
+/** Columns that identify the stored booking row of an answer. */
+export type AnswerBookingColumns = Pick<
+  ListingAttendeeRow,
+  "listing_id" | "package_group_id" | "parent_listing_id" | "start_at"
+>;
 
 /** One ticket of one booking line. The first ticket is unit 0. A question for
  *  each line asks unit 0 only. */

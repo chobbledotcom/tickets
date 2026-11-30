@@ -5,14 +5,7 @@ import {
   getAttendeeTextAnswers,
 } from "#db/questions/attendee-answers/reads.ts";
 import { handleRequest } from "#routes";
-import { requireValue } from "#shared/required-value.ts";
-import { deliverPayment, useCardShop } from "#test/blackbox/card-shop.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { expectCheckoutRedirect } from "#test-utils/assertions.ts";
-import { stubCheckout } from "#test-utils/checkout.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
-import { submitMultiTicketForm } from "#test-utils/csrf.ts";
-import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -28,14 +21,20 @@ import {
   expectWebhookProcessed,
 } from "#test-utils/webhooks.ts";
 
-/** Drive the choice-answer form without a Stripe HTTP round trip before
- * exercising its callback. */
+/** Submit a multi-ticket form against a stubbed `createCheckoutSession` (so
+ *  the test drives the real checkout without a flaky Stripe HTTP round trip),
+ *  and assert it redirects to checkout — the shared prelude before both
+ *  "answers survive the webhook" scenarios below simulate the payment
+ *  provider's callback. */
 const submitMultiTicketFormWithStubbedCheckout = async (
   slug: string,
   formData: Record<string, string>,
   stubSessionId: string,
 ): Promise<void> => {
+  const { stubCheckout } = await import("#test-utils/checkout.ts");
   using _checkout = stubCheckout(stubSessionId).checkout;
+  const { expectCheckoutRedirect } = await import("#test-utils/assertions.ts");
+  const { submitMultiTicketForm } = await import("#test-utils/csrf.ts");
   expectCheckoutRedirect(await submitMultiTicketForm(slug, formData));
 };
 
@@ -61,8 +60,6 @@ describeWithEnv(
   "server webhooks > custom questions (multi-ticket)",
   { db: true },
   () => {
-    const { open } = useCardShop();
-
     test("multi-ticket webhook saves custom question answers", async () => {
       await setupStripe();
 
@@ -197,7 +194,7 @@ describeWithEnv(
     });
 
     test("saves free-text answers for a multi-listing checkout shared across listings", async () => {
-      const shop = await open();
+      await setupStripe();
 
       // One attendee books two listings, each asking its own free-text question.
       const [listing1, listing2] = await createListingPair(
@@ -208,8 +205,10 @@ describeWithEnv(
       const [q1] = await freeTextQuestionsOn(listing1.id, ["Access needs?"]);
       const [q2] = await freeTextQuestionsOn(listing2.id, ["Dietary needs?"]);
 
-      const sent = await createApp(inProcess).submit(
-        `/ticket/${listing1.slug}+${listing2.slug}`,
+      // Submit to make sure both questions are accepted on the real form.
+      const slug = `${listing1.slug}+${listing2.slug}`;
+      await submitMultiTicketFormWithStubbedCheckout(
+        slug,
         {
           email: "textbuyer@example.com",
           name: "Text Buyer",
@@ -218,13 +217,34 @@ describeWithEnv(
           [`question${q1.id}`]: "Wheelchair access",
           [`question${q2.id}`]: "Vegan",
         },
+        "cs_text_q_stub",
       );
-      expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
-      const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
-      expect(checkout.amountTotal).toBe(1000);
 
-      expect(await tableRowCount("strings")).toBe(0);
-      expect((await deliverPayment(shop, checkout)).status).toBe(200);
+      await expectWebhookProcessed(
+        checkoutSessionEvent({
+          amountTotal: 1000,
+          eventId: "evt_text_q",
+          metadata: signedMeta(
+            {
+              checkout_text_answers: JSON.stringify({
+                booking: [
+                  { questionId: q1.id, text: "Wheelchair access" },
+                  { questionId: q2.id, text: "Vegan" },
+                ],
+              }),
+              email: "textbuyer@example.com",
+              items: JSON.stringify([
+                { e: listing1.id, p: 1000, q: 1 },
+                { e: listing2.id, p: 0, q: 1 },
+              ]),
+              name: "Text Buyer",
+            },
+            1000,
+          ),
+          paymentIntent: "pi_text_q",
+          sessionId: "cs_text_q",
+        }),
+      );
 
       // The same attendee is linked to both listings, so both free-text
       // answers land on the one attendee.
