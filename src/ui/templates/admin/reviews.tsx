@@ -8,9 +8,9 @@ import { reviewRecord } from "#shared/records/reviews.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { recordName } from "#templates/admin/delete-page.tsx";
 import {
   type AdminResourcePages,
-  confirmDeleteSpec,
   defineRecordPages,
   deleteLinkColumn,
   recordPageConfig,
@@ -123,11 +123,7 @@ export const getReviewPages = (listIntro?: Child): AdminResourcePages<Review> =>
       listIntro === undefined
         ? reviewList
         : { ...reviewList, intro: listIntro },
-      confirmDeleteSpec<Review>({
-        label: t("reviews.delete.confirm_label"),
-        name: (review) => review.name,
-        resource: "reviews",
-      }),
+      { name: recordName },
       renderFields,
     ),
   );

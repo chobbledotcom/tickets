@@ -25,9 +25,11 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import {
-  entityDeletePage,
-  type TCall,
-} from "#templates/admin/confirm-page.tsx";
+  type RecordDeleteRoute,
+  type RecordDeleteSpec,
+  recordDeletePage,
+  recordDeleteRoute,
+} from "#templates/admin/delete-page.tsx";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
@@ -38,77 +40,22 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
-/** The type-the-name fields of a delete spec: the label above the input and
- * the prompt paragraph, both naming the entity. */
-export const confirmByName = (labelKey: string, promptKey: string) => ({
-  label: t(labelKey),
-  name: (entity: { name: string }) => entity.name,
-  prompt: (entity: { name: string }) => ({
-    args: { name: entity.name },
-    key: promptKey,
-  }),
-});
-
-/** A delete confirmation spec, parameterised by the entity. */
-export type DeleteSpec<TEntity> = {
-  /** The name the operator must type to confirm (also the ConfirmForm target). */
-  name: (entity: TEntity) => string;
-  /** ConfirmForm label ("type X to confirm"). */
-  label: string;
-  /** A `<Raw html={t(...)}/>` "this will delete X" warning paragraph. */
-  confirm?: (entity: TEntity) => TCall;
-  /** A plain-text confirm prompt paragraph. */
-  prompt?: (entity: TEntity) => TCall;
-  /** Extra body inside the ConfirmForm (e.g. a `<p>{t(…, {name})}</p>`). */
-  children?: (entity: TEntity) => Child;
-  /** Whether to style the form as dangerous. */
-  danger: boolean;
-};
-
-/** The usual delete spec: type the entity's name, with the resource's two
- *  catalog keys. `confirmName` can differ when the warning shows escaped HTML. */
-export const confirmDeleteSpec = <TEntity,>(config: {
-  confirmName?: (entity: TEntity) => string;
-  label: string;
-  name: (entity: TEntity) => string;
-  resource: string;
-}): DeleteSpec<TEntity> => {
-  const confirmName = config.confirmName ?? config.name;
-  return {
-    confirm: (entity) => ({
-      args: { name: confirmName(entity) },
-      key: `${config.resource}.delete.confirm`,
-    }),
-    danger: true,
-    label: config.label,
-    name: config.name,
-    prompt: (entity) => ({
-      args: { name: config.name(entity) },
-      key: `${config.resource}.delete.confirm_prompt`,
-    }),
-  };
-};
-
 /** A resource's page labels. */
 export type ResourceLabels = {
   listTitle: string;
   addTitle: string;
   addHeading: string;
   addSubmit: string;
-  deleteTitle: string;
-  deleteButton: string;
 };
 
-/** One resource's page labels. The six catalog keys follow one scheme, so the
- *  resource key supplies every label: `<resource>.add.heading`,
- *  `<resource>.add.submit`, `<resource>.add.title`, `<resource>.delete.heading`,
- *  `<resource>.delete.submit`, and the shared noun `terms.<resource>`. */
+/** One resource's list and create labels. The catalog keys follow one scheme,
+ *  so the resource key supplies every label: `<resource>.add.heading`,
+ *  `<resource>.add.submit`, `<resource>.add.title`, and the shared noun
+ *  `terms.<resource>`. `recordDeletePage` reads the delete labels. */
 export const pageLabels = (resource: string): ResourceLabels => ({
   addHeading: t(`${resource}.add.heading`),
   addSubmit: t(`${resource}.add.submit`),
   addTitle: t(`${resource}.add.title`),
-  deleteButton: t(`${resource}.delete.submit`),
-  deleteTitle: t(`${resource}.delete.heading`),
   listTitle: t(`terms.${resource}`),
 });
 
@@ -189,12 +136,9 @@ export const recordPageConfig = <TEntity extends { id: number }>(
   resource: string,
   columns: readonly TableColumn<TEntity>[],
   list: Omit<ResourceListConfig<TEntity>, "columns">,
-  deleteSpec: DeleteSpec<TEntity>,
+  deleteSpec: RecordDeleteSpec<TEntity>,
   renderFields: (entity: TEntity | undefined) => Child,
-): Pick<
-  AdminResourcePagesConfig<TEntity>,
-  "delete" | "labels" | "list" | "renderFields"
-> => ({
+): RecordPagesConfig<TEntity> => ({
   delete: deleteSpec,
   labels: pageLabels(resource),
   list: resourceListWithAddButton({ ...list, columns }),
@@ -212,9 +156,14 @@ export type AdminResourcePagesConfig<TEntity extends { id: number }> = {
   list?: ResourceList<TEntity>;
   /** Render the create form fields. */
   renderFields: (entity: TEntity | undefined) => Child;
-  /** Delete confirmation spec. */
-  delete: DeleteSpec<TEntity>;
+  delete: RecordDeleteSpec<TEntity> & { route: RecordDeleteRoute };
 };
+
+/** What a record declares for its pages. The record gives the paths. */
+export type RecordPagesConfig<TEntity extends { id: number }> = Omit<
+  AdminResourcePagesConfig<TEntity>,
+  "active" | "basePath" | "delete"
+> & { delete: RecordDeleteSpec<TEntity> };
 
 /** A "Name" column whose text links to the row's edit page (shown as plain
  *  text when the page is read-only). `editHref` and `name` both read the row. */
@@ -255,19 +204,17 @@ export interface AdminResourcePages<TEntity extends { id: number }> {
   newPage: (session: AdminSession, error?: string) => string;
 }
 
-/** Build the standard pages from a record's declaration. The page path and the
- *  nav key come from the record's list destination. */
+/** Build the standard pages from a record's declaration. The page path, the
+ *  nav key, and the delete route come from the record's list destination. */
 export const defineRecordPages = <Shape extends RecordShape>(
   record: AdminRecord<Shape>,
-  config: Omit<
-    AdminResourcePagesConfig<FullRowOf<Shape>>,
-    "active" | "basePath"
-  >,
+  config: RecordPagesConfig<FullRowOf<Shape>>,
 ): AdminResourcePages<FullRowOf<Shape>> =>
   defineAdminResourcePages({
     active: adminPattern(record.list),
     basePath: adminPattern(record.list),
     ...config,
+    delete: { ...config.delete, route: recordDeleteRoute(record.list) },
   });
 
 /** Build the standard list/new/delete pages for a resource. */
@@ -310,25 +257,8 @@ export const defineAdminResourcePages = <TEntity extends { id: number }>(
         {config.renderFields(undefined)}
       </SaveForm>,
     );
-  const del = config.delete;
-  const deletePage = entityDeletePage((entity: TEntity) => {
-    const confirm = del.confirm?.(entity);
-    const prompt = del.prompt?.(entity);
-    const children = del.children?.(entity);
-    return {
-      action: `${config.basePath}/${entity.id}/delete`,
-      active: config.active,
-      buttonText: config.labels.deleteButton,
-      danger: del.danger,
-      heading: config.labels.deleteTitle,
-      label: del.label,
-      name: del.name(entity),
-      title: config.labels.deleteTitle,
-      ...(confirm !== undefined ? { confirm } : {}),
-      ...(prompt !== undefined ? { prompt } : {}),
-      ...(children !== undefined ? { children } : {}),
-    };
-  });
+  const { route, ...deleteSpec } = config.delete;
+  const deletePage = recordDeletePage(route, deleteSpec);
 
   return { deletePage, listPage, newPage };
 };

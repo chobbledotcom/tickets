@@ -234,8 +234,7 @@ const handleDeleteOptionGet = attributeOptionHandlers.get(
   ({ attribute, option }, session) =>
     htmlResponse(
       adminAttributeOptionDeletePage(
-        attribute,
-        option,
+        { parent: attribute, row: option },
         session,
         getFlash().error,
       ),

@@ -17,7 +17,11 @@ import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
-import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
+import {
+  type RecordDeleteSpec,
+  recordDeletePage,
+  recordName,
+} from "#templates/admin/delete-page.tsx";
 import {
   defineRecordPages,
   pageLabels,
@@ -30,8 +34,6 @@ import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
-
-const LIST_PATH = adminPattern("statuses");
 
 /** Render one row's flag badges. */
 const statusBadges = (s: AttendeeStatus): JSX.Element => (
@@ -79,9 +81,11 @@ const statusFields = (
   <Raw html={getStatusForm().render(statusFormValues(status, values))} />
 );
 
-/** The status page labels. The stock status pages and the retire page both read
- *  them, so one vocabulary names both. */
-const STATUS_LABELS = pageLabels("statuses");
+/** What the status delete pages read from a status. The stock delete page
+ *  and the retire page both start from it. */
+const STATUS_DELETE: RecordDeleteSpec<AttendeeStatus> = {
+  name: recordName,
+};
 
 /** What the delete page offers beneath the heading: the reassign choice for a
  *  status attendees hold (the count and the statuses they can move to), the
@@ -92,6 +96,32 @@ const STATUS_LABELS = pageLabels("statuses");
 export type StatusRetire =
   | { blocked: string }
   | { count: number; others: readonly AttendeeStatus[] };
+
+/** The parts of the delete page that the retire state adds. */
+const retireParts = (
+  retire: StatusRetire | null,
+): Partial<RecordDeleteSpec<AttendeeStatus>> => {
+  if (retire === null) return {};
+  if ("blocked" in retire) return { children: () => <p>{retire.blocked}</p> };
+  return {
+    args: () => ({ count: retire.count }),
+    children: () => (
+      <label>
+        {t("statuses.delete_reassign_label")}
+        <SelectField
+          name="reassignStatusId"
+          options={[
+            { label: t("statuses.delete_reassign_prompt"), value: "" },
+            ...idOptions(retire.others, (other) => other.name),
+          ]}
+          required
+          value=""
+        />
+      </label>
+    ),
+    paragraphs: ["warning", "confirm", "prompt"],
+  };
+};
 
 /** The status delete page: the usual type-the-name confirmation, plus — when
  *  attendees hold this status — the count, a warning, and a required picker
@@ -104,50 +134,11 @@ export const retireStatusDeletePage = (
   retire: StatusRetire | null,
   session: AdminSession,
   error?: string,
-): string => {
-  const choice = retire !== null && "count" in retire ? retire : undefined;
-  const blocked = retire !== null && "blocked" in retire ? retire : undefined;
-  return ConfirmPage({
-    action: `/admin/settings/statuses/${status.id}/delete`,
-    active: LIST_PATH,
-    buttonText: STATUS_LABELS.deleteButton,
-    confirm: {
-      args: { name: status.name },
-      key: "statuses.delete_confirm",
-    },
-    danger: false,
-    error,
-    heading: STATUS_LABELS.deleteTitle,
-    label: t("common.name"),
-    name: status.name,
-    session,
-    title: STATUS_LABELS.deleteTitle,
-    ...(choice !== undefined
-      ? {
-          children: (
-            <label>
-              {t("statuses.delete_reassign_label")}
-              <SelectField
-                name="reassignStatusId"
-                options={[
-                  { label: t("statuses.delete_reassign_prompt"), value: "" },
-                  ...idOptions(choice.others, (other) => other.name),
-                ]}
-                required
-                value=""
-              />
-            </label>
-          ),
-          prompt: {
-            args: { count: choice.count },
-            key: "statuses.delete_in_use",
-          },
-          warning: <p>{t("statuses.delete_reassign_warning")}</p>,
-        }
-      : {}),
-    ...(blocked !== undefined ? { children: <p>{blocked.blocked}</p> } : {}),
-  });
-};
+): string =>
+  recordDeletePage("statusDelete", {
+    ...STATUS_DELETE,
+    ...retireParts(retire),
+  })(status, session, error);
 
 /** The entity page's Edit tab, including rejected submitted values. */
 export const AttendeeStatusEditPanel = ({
@@ -165,18 +156,9 @@ export const AttendeeStatusEditPanel = ({
     statusFields(status, values),
   );
 
-const deleteChildren = (status: AttendeeStatus): JSX.Element => (
-  <p>{t("statuses.delete_confirm", { name: status.name })}</p>
-);
-
 export const statusPages = defineRecordPages(statusRecord, {
-  delete: {
-    children: deleteChildren,
-    danger: false,
-    label: t("common.name"),
-    name: (status) => status.name,
-  },
-  labels: STATUS_LABELS,
+  delete: STATUS_DELETE,
+  labels: pageLabels("statuses"),
   list: {
     actions: (
       <ActionButton href={adminPattern("statusNew")} icon="plus">

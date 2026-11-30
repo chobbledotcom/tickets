@@ -252,8 +252,7 @@ describe("attribute delete pages", () => {
 
   test("option delete page marks the nav active and posts to delete", () => {
     const html = adminAttributeOptionDeletePage(
-      ATTRIBUTE,
-      OPTION,
+      { parent: ATTRIBUTE, row: OPTION },
       OWNER_SESSION,
     );
     expectIncludesAll(html, [

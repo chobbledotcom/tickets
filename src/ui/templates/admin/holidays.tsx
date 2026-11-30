@@ -9,7 +9,6 @@
 
 import type { Holiday } from "#db/holidays.ts";
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
@@ -19,10 +18,10 @@ import { holidayRecord } from "#shared/records/holidays.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
+import { recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
   type AdminResourcePages,
-  confirmByName,
   defineRecordPages,
   recordPageConfig,
 } from "#templates/admin/resource-pages.tsx";
@@ -94,19 +93,8 @@ export const getHolidayPages = (): AdminResourcePages<Holiday> =>
       holidayColumns(),
       holidayList,
       {
-        confirm: (holiday) => ({
-          args: {
-            end: holiday.endDate,
-            name: escapeHtml(holiday.name),
-            start: holiday.startDate,
-          },
-          key: "holidays.delete.confirm",
-        }),
-        danger: false,
-        ...confirmByName(
-          "holidays.delete.confirm_label",
-          "holidays.delete.confirm_prompt",
-        ),
+        args: (holiday) => ({ end: holiday.endDate, start: holiday.startDate }),
+        name: recordName,
       },
       () => <Raw html={getHolidayForm().render()} />,
     ),

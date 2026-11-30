@@ -12,7 +12,6 @@
  */
 
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
@@ -23,9 +22,9 @@ import {
   recordEditPanel,
   successListPage,
 } from "#templates/admin/admin-page.tsx";
+import { recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
-  confirmByName,
   defineRecordPages,
   pageLabels,
 } from "#templates/admin/resource-pages.tsx";
@@ -131,14 +130,7 @@ const AgentUsersSelector = ({
 );
 
 export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
-  delete: {
-    confirm: (agent) => ({
-      args: { name: escapeHtml(agent.name) },
-      key: "logistics.delete_confirm",
-    }),
-    danger: false,
-    ...confirmByName("logistics.agent_name", "logistics.type_name_to_confirm"),
-  },
+  delete: { name: recordName },
   labels: pageLabels("logistics"),
   renderFields: () => <Raw html={getLogisticsAgentForm().render()} />,
 });

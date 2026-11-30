@@ -14,8 +14,8 @@ import {
 } from "#routes/admin/news-form.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { prefixedDeletePage } from "#templates/admin/confirm-page.tsx";
 import { rowDeleteLink } from "#templates/admin/delete-link.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   collectionPage,
   contentEntityEditPanel,
@@ -76,4 +76,9 @@ export const newsEditPanel = contentEntityEditPanel(
   (post: NewsPost) => newsPostToValues(post),
 );
 
-export const adminNewsDeletePage = prefixedDeletePage("news", LIST);
+export const adminNewsDeletePage = recordDeletePage<{
+  id: number;
+  name: string;
+}>("newsDelete", {
+  name: recordName,
+});

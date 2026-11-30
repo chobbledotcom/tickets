@@ -4,8 +4,6 @@
  */
 
 import type { Redirect } from "#db/redirects.ts";
-import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
@@ -14,7 +12,6 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
   type AdminResourcePages,
-  confirmDeleteSpec,
   defineRecordPages,
   deleteLinkColumn,
   recordPageConfig,
@@ -46,12 +43,7 @@ export const getRedirectPages = (): AdminResourcePages<Redirect> =>
       "redirects",
       redirectColumns(),
       redirectList,
-      confirmDeleteSpec<Redirect>({
-        confirmName: (redirect) => escapeHtml(redirect.fromPath),
-        label: t("redirects.delete.confirm_label"),
-        name: (redirect) => redirect.fromPath,
-        resource: "redirects",
-      }),
+      { name: (redirect) => redirect.fromPath },
       () => <Raw html={getRedirectForm().render()} />,
     ),
   );
