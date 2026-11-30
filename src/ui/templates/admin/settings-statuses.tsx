@@ -23,7 +23,6 @@ import {
   pageLabels,
   writableNameColumn,
 } from "#templates/admin/resource-pages.tsx";
-import { ActionButton } from "#templates/components/actions.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
@@ -176,17 +175,13 @@ export const statusPages = defineRecordPages(statusRecord, {
     label: t("common.name"),
     name: (status) => status.name,
   },
-  labels: STATUS_LABELS,
   list: {
-    actions: (
-      <ActionButton href={adminPattern("statusNew")} icon="plus">
-        {t("statuses.add_status_button")}
-      </ActionButton>
-    ),
+    add: "statuses.add_status_button",
     columns: statusColumns,
     guide: "attendee-statuses",
     intro: <ProseIntro html={t("statuses.attendee_statuses_description")} />,
     reorder: ORDERED_LISTS.status.column(),
   },
-  renderFields: statusFields,
+  renderFields: () => statusFields(undefined),
+  resource: "statuses",
 });

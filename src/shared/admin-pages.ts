@@ -94,6 +94,12 @@ export const entityReturnPath = (sectionPath: string, id: number): string => {
   return section?.detail ? adminPath(section.detail, { id }) : sectionPath;
 };
 
+/** Whether the sub-nav of a section links this path. */
+export const isSubNavLink = (path: string): boolean =>
+  ADMIN_SURFACE.sections.some((section) =>
+    section.nav.some((entry) => adminDestination(entry.id).pattern === path),
+  );
+
 /** The patterns of the routes that match one predicate, in declaration order. */
 const routePatterns = (
   keep: (route: AdminDestinationDef) => boolean,

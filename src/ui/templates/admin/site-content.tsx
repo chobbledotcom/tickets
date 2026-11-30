@@ -1,77 +1,17 @@
 /**
  * Shared template blocks for the Site tab's content editors (Pages, News):
- * the list-page opener and the pre-filled edit form.
+ * the pre-filled edit form.
  */
 
 import { t } from "#i18n";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { editPanel } from "#templates/admin/admin-page.tsx";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import {
   type RenderedFieldsSaveForm,
   renderedFieldsSaveForm,
 } from "#templates/components/save-form.tsx";
-import type { AdminSession } from "#types";
-
-/** Curried list page for a Site-tab collection at `base`. It wraps the
- * AdminPage shell with its success flash and Add button (the page's own flash
- * + actions row), and the caller supplies just the collection body. `messages`
- * is the i18n prefix carrying `.title` and `.add`. The page title lives on the
- * browser tab and the nav, so the body carries no redundant `<h1>`. */
-export const collectionPage =
-  (messages: string, base: string) =>
-  (
-    session: AdminSession,
-    successMessage: string | undefined,
-    body: Child,
-  ): string =>
-    renderAdminPageSpec({
-      actions: (
-        <WritableOnly>
-          <ActionButton href={`${base}/new`} icon="plus">
-            {t(`${messages}.add`)}
-          </ActionButton>
-        </WritableOnly>
-      ),
-      active: base,
-      body,
-      flash: { success: successMessage },
-      session,
-      title: t(`${messages}.title`),
-    });
-
-/** The "add one" page of a Site-tab collection: the collection's fields form
- * and its create button, on the collection's declared list path. `messages`
- * is the i18n prefix carrying `.new_title` and `.create_submit`. */
-export const contentNewPage =
-  (
-    base: string,
-    messages: string,
-    form: { render: () => string },
-  ): ((session: AdminSession, error?: string) => string) =>
-  (session, error) =>
-    renderAdminPageSpec({
-      active: base,
-      form: {
-        action: base,
-        fields: (
-          <>
-            <Raw html={form.render()} />
-            <SubmitButton icon="plus">
-              {t(`${messages}.create_submit`)}
-            </SubmitButton>
-          </>
-        ),
-        flash: { error },
-      },
-      session,
-      title: t(`${messages}.new_title`),
-    });
 
 /** The Edit-tab panel for a Site content editor (Pages, News): a CsrfForm
  * carrying the pre-filled fields and a save button. It draws no heading of its

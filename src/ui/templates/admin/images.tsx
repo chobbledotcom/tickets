@@ -12,22 +12,25 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp-records.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
+import { imageRecord } from "#shared/records/images.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import {
-  errorAdminPage,
-  flashFormPage,
-  successListPage,
-} from "#templates/admin/admin-page.tsx";
+import { errorAdminPage, flashFormPage } from "#templates/admin/admin-page.tsx";
 import { entityDeletePage } from "#templates/admin/confirm-page.tsx";
 import {
   imageFields,
   imageUploadFields,
 } from "#templates/admin/image-picker.tsx";
+import {
+  type AdminResourcePages,
+  catalogParagraph,
+  defineRecordPages,
+  editNameColumn,
+} from "#templates/admin/resource-pages.tsx";
 import {
   ActionButton,
   type IconName,
@@ -118,13 +121,7 @@ const imageColumns: readonly TableColumn<Image>[] = [
     "images.column.thumbnail",
     (image, _context, position) => thumbnail(image, position),
   ),
-  translatedTableColumn("name", "common.name", (image) =>
-    isReadOnly() ? (
-      image.name
-    ) : (
-      <a href={adminPath("imageEdit", { id: image.id })}>{image.name}</a>
-    ),
-  ),
+  editNameColumn("imageEdit"),
   translatedTableColumn(
     "alt_text",
     "images.field.alt_text",
@@ -204,17 +201,18 @@ const imageUploadForm = (
   </SaveForm>
 );
 
-export const adminImagesPage = successListPage<Image>(
-  "terms.images",
-  "/admin/images",
-  "images",
-  (images) => ({
-    empty: <p>{t("images.empty")}</p>,
-    items: images,
-    render: imageGrid,
-    ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
-  }),
-);
+/** The image library list. The section sub-nav holds the Add link. Build it
+ *  for each render, because file storage can be off. */
+export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
+  defineRecordPages(imageRecord, {
+    list: {
+      empty: catalogParagraph("images.empty"),
+      guide: "images",
+      render: imageGrid,
+      ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
+    },
+    resource: "images",
+  });
 
 export const adminImageNewPage = flashFormPage(
   "images.new.heading",

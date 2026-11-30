@@ -1,8 +1,15 @@
-import { t } from "#i18n";
+/** The groups list and create pages. The section sub-nav holds the Add
+ *  link, so the list has no Add button. */
+
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
+import { groupRecord } from "#shared/records/groups.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import { successListPage } from "#templates/admin/admin-page.tsx";
+import { groupCreateFields } from "#templates/admin/groups/form.tsx";
+import {
+  catalogParagraph,
+  defineRecordPages,
+} from "#templates/admin/resource-pages.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { Group } from "#types";
 
@@ -15,14 +22,12 @@ const groupColumns: readonly TableColumn<Group>[] = [
   translatedTableColumn("slug", "common.slug", (group) => group.slug),
 ];
 
-/** Admin groups list page. */
-export const adminGroupsPage = successListPage<Group>(
-  "terms.groups",
-  adminPattern("groups"),
-  "packages",
-  (groups) => ({
+export const groupPages = defineRecordPages(groupRecord, {
+  list: {
     columns: groupColumns,
-    empty: <p>{t("groups.no_groups")}</p>,
-    items: groups,
-  }),
-);
+    empty: catalogParagraph("groups.no_groups"),
+    guide: "packages",
+  },
+  renderFields: groupCreateFields,
+  resource: "groups",
+});

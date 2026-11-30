@@ -10,7 +10,6 @@ import {
   errorAdminPage,
   flashFormPage,
   flashOptsPage,
-  successListPage,
 } from "#templates/admin/admin-page.tsx";
 import {
   OWNER_SESSION,
@@ -60,13 +59,6 @@ describe("the single-form page", () => {
 describe("the other opener families", () => {
   beforeAll(setupAdminPageTest);
 
-  const seedsListPage = successListPage(
-    "admin.seeds.title",
-    "/admin/settings",
-    "packages",
-    () => ({ columns: [], empty: <p>Body</p>, items: [] }),
-  );
-
   test("the opts-bag page shows the bag's notices in their channels", () => {
     const html = flashOptsPage(
       "admin.seeds.title",
@@ -105,18 +97,12 @@ describe("the other opener families", () => {
     assertStringIncludes(html, 'href="/admin/guide#questions"');
   });
 
-  test("the list page shows only a write's success notice", () => {
-    const html = seedsListPage([], OWNER_SESSION, "Invited");
-
-    expectIncludesAll(html, [
-      '<div class="success" role="alert">Invited</div>',
-      'href="/admin/guide#packages"',
-    ]);
-    assert(!html.includes('class="error"'));
-  });
-
   test("a family with no notices renders none", () => {
-    const html = seedsListPage([], OWNER_SESSION);
+    const html = flashOptsPage(
+      "admin.seeds.title",
+      "/admin/settings",
+      "user-classes",
+    )(OWNER_SESSION, {}, <p>Body</p>);
 
     assert(!html.includes('role="alert"'));
   });

@@ -18,12 +18,12 @@ import {
   PLAINTEXT_KEY_SET,
 } from "#db/settings/accessors.ts";
 import {
-  type BoolSettingKey,
   data,
   type SettingsData,
   setSnapshotField,
 } from "#db/settings/snapshot.ts";
 import { DEFAULT_COUNTRY, getCountry } from "#shared/countries.ts";
+import { bindFirst } from "#shared/fp-bind.ts";
 import {
   DEFAULT_ORPHAN_RETENTION,
   isOrphanRetentionValue,
@@ -34,6 +34,10 @@ import {
   PLAINTEXT_KEYS,
   type StringSettingKey,
 } from "#shared/settings/registry.ts";
+import {
+  type ValueSettingDefinition,
+  valueSettingTable,
+} from "#shared/settings/values.ts";
 import {
   type EmailTemplateFormat,
   type EmailTemplateType,
@@ -59,33 +63,47 @@ const applyCountryDerived = (info: CountryInfo): void => {
   data.phone_prefix = info.phonePrefix;
 };
 
-/** The snapshot fields whose value is one choice out of a fixed set. */
-type ChoiceField =
-  | "calendar_feeds_group_by"
-  | "dashboard_type"
-  | "listing_mode"
-  | "theme";
+type Applier = (raw: string | undefined) => void;
 
-/** Write one snapshot field from the raw stored value. */
-const fieldApply =
-  (
-    field: BoolSettingKey | ChoiceField,
-    read: (raw: string | undefined) => unknown,
-  ) =>
-  (raw: string | undefined): void => {
-    (data as Record<BoolSettingKey | ChoiceField, unknown>)[field] = read(raw);
-  };
+/** A switch reads as its default unless the row holds the other word exactly.
+ *  An absent or garbled row never flips it. */
+const storedSwitch = (fallback: boolean, raw: string | undefined): boolean => {
+  if (raw === String(!fallback)) return !fallback;
+  return fallback;
+};
 
-/** A boolean field's applier: on ⇔ the raw value is exactly "true" (an
- *  absent/garbled value reads as off), mirroring how {@link boolUpdate} writes
- *  the flag. */
-const boolApply = (field: BoolSettingKey) =>
-  fieldApply(field, (raw) => raw === "true");
+/** A choice reads as the stored value when the setting knows it, and as its
+ *  default otherwise. */
+const storedChoice = (
+  options: readonly string[],
+  fallback: string,
+  raw: string | undefined,
+): string => {
+  if (raw !== undefined && options.includes(raw)) return raw;
+  return fallback;
+};
 
-/** A choice field's applier: the allowed value, or the fallback when the row
- *  is absent or carries something the setting does not know. */
-const choiceApply = (field: ChoiceField, allowed: string, fallback: string) =>
-  fieldApply(field, (raw) => (raw === allowed ? allowed : fallback));
+/** Write one switch or choice into the snapshot from its raw stored value. */
+const applyValue = (
+  definition: ValueSettingDefinition,
+  raw: string | undefined,
+): void => {
+  const snapshot = data as Record<ValueSettingDefinition["key"], unknown>;
+  if (definition.kind === "bool") {
+    snapshot[definition.key] = storedSwitch(definition.default, raw);
+    return;
+  }
+  snapshot[definition.key] = storedChoice(
+    definition.options,
+    definition.default,
+    raw,
+  );
+};
+
+const valueApplier = bindFirst(applyValue);
+
+/** One applier for each switch and choice, from its registry entry. */
+const VALUE_APPLIERS: Record<string, Applier> = valueSettingTable(valueApplier);
 
 /**
  * Per-key resolvers for the non-string snapshot fields. A config key may drive
@@ -93,34 +111,12 @@ const choiceApply = (field: ChoiceField, allowed: string, fallback: string) =>
  * PAYMENT_PROVIDER → provider + setting). `raw` is undefined when the key is
  * absent from the DB, in which case the default is applied.
  */
-const SPECIAL_APPLIERS: Record<string, (raw: string | undefined) => void> = {
+const SNAPSHOT_APPLIERS: Record<string, Applier> = {
+  ...VALUE_APPLIERS,
   [CONFIG_KEYS.COUNTRY]: (raw) => {
     const country = raw || DEFAULT_COUNTRY;
     data.country = country;
     applyCountryDerived(getCountry(country));
-  },
-  [CONFIG_KEYS.THEME]: choiceApply("theme", "dark", "light"),
-  [CONFIG_KEYS.UNDERLINE_LINKS]: boolApply("underline_links"),
-  [CONFIG_KEYS.SHOW_PUBLIC_API]: boolApply("show_public_api"),
-  [CONFIG_KEYS.EXTERNAL_ORDER_ENABLED]: boolApply("external_order_enabled"),
-  [CONFIG_KEYS.CALENDAR_FEEDS_ENABLED]: boolApply("calendar_feeds_enabled"),
-  [CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY]: choiceApply(
-    "calendar_feeds_group_by",
-    "listings",
-    "attendees",
-  ),
-  [CONFIG_KEYS.LISTING_MODE]: choiceApply("listing_mode", "image", "text"),
-  [CONFIG_KEYS.DASHBOARD_TYPE]: choiceApply(
-    "dashboard_type",
-    "groups",
-    "listings",
-  ),
-  [CONFIG_KEYS.CONTACT_FORM_ENABLED]: boolApply("contact_form_enabled"),
-  [CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS]: boolApply("custom_css_bunny_fonts"),
-  [CONFIG_KEYS.ORDER_ENABLED]: boolApply("order_enabled"),
-  // Defaults ON: only an explicit "false" disables automatic orphan purging.
-  [CONFIG_KEYS.AUTO_PURGE_ORPHANS]: (raw) => {
-    data.auto_purge_orphans = raw !== "false";
   },
   // Coerce an absent/garbled value back to the default age, so a bad row can
   // never widen the purge window.
@@ -136,14 +132,11 @@ const SPECIAL_APPLIERS: Record<string, (raw: string | undefined) => void> = {
   [CONFIG_KEYS.BOOKING_FEE]: (raw) => {
     data.booking_fee = raw ?? "0";
   },
-  [CONFIG_KEYS.SQUARE_SANDBOX]: boolApply("square_sandbox"),
-  [CONFIG_KEYS.WELCOME_ENABLED]: boolApply("welcome_enabled"),
 };
 
 /** Every config key that maps to a snapshot field, in load order. */
 export const SNAPSHOT_KEYS: readonly string[] = [
-  ...Object.keys(SPECIAL_APPLIERS),
-  CONFIG_KEYS.REVIEWS_ENABLED,
+  ...Object.keys(SNAPSHOT_APPLIERS),
   ...PLAINTEXT_KEYS,
   ...ENCRYPTED_KEYS,
 ];
@@ -168,14 +161,8 @@ export const applyKey = async (
   key: string,
   values: Map<string, string>,
 ): Promise<void> => {
-  const special = SPECIAL_APPLIERS[key];
-  if (special) return special(values.get(key));
-  // The reviews switch drives the public nav on every public page, so it
-  // reads through the same snapshot as the other page switches.
-  if (key === CONFIG_KEYS.REVIEWS_ENABLED) {
-    setSnapshotField("reviews_enabled", values.get(key) === "true");
-    return;
-  }
+  const applier = SNAPSHOT_APPLIERS[key];
+  if (applier) return applier(values.get(key));
   if (ENCRYPTED_KEY_SET.has(key)) {
     const v = values.get(key);
     // Raw settings row for a key the registry declares encrypted — the

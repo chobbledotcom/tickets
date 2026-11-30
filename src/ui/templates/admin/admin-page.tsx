@@ -14,7 +14,6 @@ import { adminPath } from "#shared/admin-surface.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
-  type AdminPageListPart,
   type FlashPageRenderer,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
@@ -140,34 +139,6 @@ export const flashOptsPage =
     body: Child,
   ): string =>
     openWithNotices(active, title, body, session, opts, guide);
-
-/** Bind a list page to its title, nav link, guide section, and the spec's
- *  list part; the renderer builds the table-or-empty body and carries a
- *  write's success notice — the exact signature the list-page routes call
- *  with. */
-export const successListPage =
-  <TItem, TContext = undefined>(
-    titleKey: string,
-    active: NavActive,
-    guide: GuideSectionId,
-    list: (
-      items: TItem[],
-      session: AdminSession,
-    ) => AdminPageListPart<TItem, TContext>,
-  ): ((
-    items: TItem[],
-    session: AdminSession,
-    successMessage?: string,
-  ) => string) =>
-  (items, session, successMessage) =>
-    renderAdminPageSpec({
-      active,
-      flash: { success: successMessage },
-      guide,
-      list: list(items, session),
-      session,
-      title: t(titleKey),
-    });
 
 /** Bind a single-form page to its title, nav highlight, and any guide section
  *  once; the renderer takes the viewer's session plus the error and success
