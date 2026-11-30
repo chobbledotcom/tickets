@@ -11,15 +11,18 @@
  * never persisted in cleartext.
  */
 
+import * as v from "valibot";
 import { settings } from "#db/settings.ts";
-import { defineApiClient } from "#shared/api-client.ts";
+import { type BodyFault, defineApiClient } from "#shared/api-client.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
+import { type Result, requireSuccess } from "#shared/result.ts";
 import { fetchTextFollowingSafeRedirects } from "#shared/safe-fetch.ts";
 import { DEFAULT_PBKDF2_ITERATIONS, encryptField } from "#shared/sms/e2e.ts";
 import {
   isSafeServerFetchUrl,
   validateSafeServerFetchUrl,
 } from "#shared/url-safety.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 /** Default base URL of the free public cloud relay. */
 export const DEFAULT_SMS_BASE_URL = "https://api.sms-gate.app";
@@ -93,24 +96,22 @@ export const buildMessagePayload = async (
 const basicAuthHeader = (username: string, password: string): string =>
   `Basic ${btoa(`${username}:${password}`)}`;
 
-/** Parse the gateway response, returning the cloud message id or throwing. */
-const parseMessageId = (result: FetchResult): string => {
-  if (!result.ok) {
-    throw new Error(
-      `SMS gateway returned ${result.status}: ${result.text.slice(0, 200)}`,
-    );
-  }
-  let id: unknown;
-  try {
-    id = (JSON.parse(result.text) as { id?: unknown }).id;
-  } catch {
-    throw new Error("SMS gateway returned a non-JSON response");
-  }
-  if (typeof id !== "string" || id === "") {
-    throw new Error("SMS gateway response missing message id");
-  }
-  return id;
+/** The gateway's answer to a send: the cloud message id. */
+const SentMessageSchema = v.object({ id: NonEmptyTextSchema });
+
+/** The error each unreadable answer throws. */
+const UNREADABLE_ANSWER: Record<BodyFault, string> = {
+  schema: "SMS gateway response missing message id",
+  torn: "SMS gateway returned a non-JSON response",
 };
+
+/** The error a refused send throws: the status and the start of the body. */
+const refusedSendError = (response: FetchResult): string =>
+  `SMS gateway returned ${response.status}: ${response.text.slice(0, 200)}`;
+
+/** Answer the cloud message id, or throw the gateway's failure. */
+const parseMessageId = (sent: Result<{ id: string }>): string =>
+  requireSuccess(sent).id;
 
 /**
  * POST an already-encrypted payload to the gateway. Returns the cloud message
@@ -137,10 +138,14 @@ export const sendEncryptedMessage = async (
       authorization: basicAuthHeader(config.username, config.password),
       "content-type": "application/json",
     }),
+    parseError: refusedSendError,
+    unreadableError: (_label, fault) => UNREADABLE_ANSWER[fault],
   });
-  const result = await client.raw(MESSAGES_PATH, {
-    body: JSON.stringify(payload),
-    method: "POST",
-  });
-  return { providerId: parseMessageId(result) };
+  const sent = await client.request(
+    MESSAGES_PATH,
+    { body: JSON.stringify(payload), method: "POST" },
+    SentMessageSchema,
+    "Send SMS",
+  );
+  return { providerId: parseMessageId(sent) };
 };

@@ -25,6 +25,7 @@ import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import { entityFormById } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import { flatText } from "#shared/flat-text.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { questionRecord } from "#shared/records/questions.ts";
@@ -32,7 +33,6 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminQuestionDeletePage,
   adminQuestionsPage,
-  questionTextFlat,
 } from "#templates/admin/questions.tsx";
 import type { AdminSession } from "#types";
 import { createListingChoicePost } from "./listing-choice-post.ts";
@@ -71,7 +71,7 @@ const renderList = async (
 const pages = recordPages(questionRecord, {
   createErrorPath: "/admin/questions",
   form: questionTextForm,
-  identifier: (question) => questionTextFlat(question.text),
+  identifier: (question) => flatText(question.text),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
   renderList,

@@ -8,38 +8,32 @@ import {
   type BunnyApiResult,
   bunnyClient,
   bunnyGetJson,
-  bunnyRequest,
-  okOrError,
+  bunnyInit,
+  bunnySend,
 } from "#shared/bunny-api.ts";
 import { getBunnyScriptId } from "#shared/config.ts";
-import type { FetchResult } from "#shared/fetch.ts";
 
-/** POST/PUT to a compute script endpoint with JSON body and AccessKey auth. */
-const computeScriptRequest = (
-  path: string,
-  method: string,
-  body: string,
-): Promise<FetchResult> => bunnyRequest(path, method, body);
-
-/** POST/PUT to /compute/script/{id}/{action} */
+/** POST/PUT to /compute/script/{id}/{action} with a JSON body. */
 const scriptAction = (
   scriptId: number | string,
   action: string,
   method: string,
   body: string,
-): Promise<FetchResult> =>
-  computeScriptRequest(
+  label: string,
+): Promise<BunnyApiResult> =>
+  bunnySend(
     `/compute/script/${encodeURIComponent(scriptId)}/${action}`,
     method,
+    label,
     body,
   );
 
 /** Publish a Bunny edge script by ID. */
-const publishScript = async (
+const publishScript = (
   scriptId: number | string,
   label: string,
 ): Promise<BunnyApiResult> =>
-  okOrError(await scriptAction(scriptId, "publish", "POST", "{}"), label);
+  scriptAction(scriptId, "publish", "POST", "{}", label);
 
 interface CreateEdgeScriptResult {
   defaultHostname: string;
@@ -67,16 +61,15 @@ export const createEdgeScriptImpl = async (
 ): Promise<CreateEdgeScriptResult | { ok: false; error: string }> => {
   const result = await bunnyClient.request(
     "/compute/script",
-    {
-      body: JSON.stringify({
+    bunnyInit(
+      "POST",
+      JSON.stringify({
         Code: code,
         CreateLinkedPullZone: true,
         Name: name,
         ScriptType: 1,
       }),
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    },
+    ),
     CreateEdgeScriptResponseSchema,
     "Create edge script",
   );
@@ -98,18 +91,16 @@ export const createEdgeScriptImpl = async (
 };
 
 /** Set a secret on a Bunny edge script. */
-export const setEdgeScriptSecretImpl = async (
+export const setEdgeScriptSecretImpl = (
   scriptId: number,
   name: string,
   value: string,
 ): Promise<BunnyApiResult> =>
-  okOrError(
-    await scriptAction(
-      scriptId,
-      "secrets",
-      "PUT",
-      JSON.stringify({ Name: name, Secret: value }),
-    ),
+  scriptAction(
+    scriptId,
+    "secrets",
+    "PUT",
+    JSON.stringify({ Name: name, Secret: value }),
     `Set secret ${name}`,
   );
 
@@ -167,10 +158,9 @@ export const deployScriptCodeImpl = async (
     "code",
     "POST",
     JSON.stringify({ Code: code }),
+    "Upload script code",
   );
-  if (!upload.ok) {
-    return okOrError(upload, "Upload script code");
-  }
+  if (!upload.ok) return upload;
 
   return publishScript(scriptId, "Publish script");
 };

@@ -170,8 +170,8 @@ export const pageIsOfferedAMoveUp = pageUpArrow.offersMoveUp;
 export const ownerTakesPageDown: TakesOneThingDown = takesDownFromList(
   linkIntoPage,
   {
-    deleteLinkKey: "site.pages.delete_title",
-    submitKey: "site.pages.delete_submit",
+    deleteLinkKey: "site.pages.delete.heading",
+    submitKey: "site.pages.delete.submit",
   },
 );
 
