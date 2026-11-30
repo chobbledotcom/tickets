@@ -18,7 +18,7 @@ import type {
 import { attendeesWithChangedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type OwnerKeyReader,
-  ownerAnswerText,
+  readOwnerAnswers,
 } from "#db/questions/attendee-answers/owner-text.ts";
 import { asksEachLine, storedLineSlotOf } from "#db/questions/line-answers.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
@@ -291,8 +291,8 @@ type LineAnswerRow = AnswerBookingColumns & {
 const readLineAnswers = async (
   where: SqlStatement,
   privateKey: OwnerKeyReader,
-): Promise<(LineAnswer & { attendeeId: number })[]> => {
-  const rows = await queryAll<LineAnswerRow & { attendee_id: number }>(
+): Promise<(LineAnswer & { attendeeId: number })[]> =>
+  readOwnerAnswers(
     sql`SELECT attendee_answer.attendee_id, line.listing_id,
          line.parent_listing_id, line.package_group_id, line.quantity,
          line.start_at, attendee_answer.question_id, attendee_answer.unit_index,
@@ -305,16 +305,15 @@ const readLineAnswers = async (
       WHERE ${where}
       ORDER BY question.id IS NULL, question.sort_order,
         attendee_answer.question_id, line.id, attendee_answer.unit_index`,
+    privateKey,
+    async (row: LineAnswerRow & { attendee_id: number }, readFreeText) => ({
+      attendeeId: row.attendee_id,
+      ...storedLineSlotOf(row),
+      questionId: row.question_id,
+      text: await readFreeText(row.encrypted_text),
+      unit: row.unit_index,
+    }),
   );
-  const readFreeText = ownerAnswerText(privateKey);
-  return mapParallel(async (row: LineAnswerRow & { attendee_id: number }) => ({
-    attendeeId: row.attendee_id,
-    ...storedLineSlotOf(row),
-    questionId: row.question_id,
-    text: await readFreeText(row.encrypted_text),
-    unit: row.unit_index,
-  }))(rows);
-};
 
 /** The attendee's answers for each line and ticket, decrypted for the owner,
  * in the owner's question order, then by line, then by ticket. */
