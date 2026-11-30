@@ -13,7 +13,12 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const en = await allEnglishMessages(["settings", "address-lookup", "sms"]);
+const en = await allEnglishMessages([
+  "settings",
+  "address-lookup",
+  "sms",
+  "tickets",
+]);
 
 type FormName = keyof typeof SETTINGS_FORMS;
 type Page = "main" | "advanced";
@@ -219,6 +224,46 @@ const EXPECTED_FORM_ROWS = [
     "External order buttons",
     "externalOrderEnabled",
   ),
+  multi(
+    "googleWallet",
+    "advanced",
+    "/admin/settings/google-wallet",
+    "settings-google-wallet",
+    [
+      "googleWalletIssuerId",
+      "googleWalletServiceAccountEmail",
+      "googleWalletServiceAccountKey",
+    ],
+    "Google Wallet",
+  ),
+  multi(
+    "appleWallet",
+    "advanced",
+    "/admin/settings/apple-wallet",
+    "settings-apple-wallet",
+    [
+      "appleWalletPassTypeId",
+      "appleWalletTeamId",
+      "appleWalletSigningCert",
+      "appleWalletSigningKey",
+      "appleWalletWwdrCert",
+    ],
+    "Apple Wallet",
+  ),
+  multi(
+    "smsGateway",
+    "advanced",
+    "/admin/settings/sms-gateway",
+    "settings-sms-gateway",
+    [
+      "smsGatewayUsername",
+      "smsGatewayPassword",
+      "smsGatewayPassphrase",
+      "smsGatewayBaseUrl",
+      "smsGatewayWebhookSecret",
+    ],
+    "SMS gateway",
+  ),
 ];
 
 /** Where a definition posts, and the page and form id its endpoint gives. */
@@ -358,6 +403,17 @@ describe("settings form schema", () => {
     expect(() =>
       settingsFormFieldAttributes("businessEmail", "not_a_field"),
     ).toThrow("Settings field does not exist: not_a_field");
+  });
+
+  test("names the host-config state each wallet form reads", () => {
+    expect(SETTINGS_FORMS.appleWallet.hostOverride).toEqual({
+      configuredStateField: "appleWalletConfigured",
+      labelStateField: "hostAppleWalletLabel",
+    });
+    expect(SETTINGS_FORMS.googleWallet.hostOverride).toEqual({
+      configuredStateField: "googleWalletConfigured",
+      labelStateField: "hostGoogleWalletLabel",
+    });
   });
 
   test("spells out the tags a column order can use", () => {
