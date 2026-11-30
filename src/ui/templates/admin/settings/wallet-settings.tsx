@@ -3,13 +3,14 @@
  *
  * The two wallet forms are structural twins. Each is a {@link SettingsSection}
  * with a host-config-override hint, a set of plain text inputs, and a set of
- * masked secret textareas. They differ only in their action, copy, and field
- * lists. {@link WalletSettingsForm} renders that scaffold from a field-list
+ * masked secret textareas. They differ only in their endpoint, copy, and
+ * field lists. {@link WalletSettingsForm} renders that scaffold from a field-list
  * config so a wallet form is one declaration, not another hand-authored
  * component.
  */
 
 import { t } from "#i18n";
+import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { MaskedTextarea } from "#templates/components/masked-textarea.tsx";
 import {
@@ -46,21 +47,21 @@ type WalletSecretField = {
 };
 
 export const WalletSettingsForm = (
-  config: SettingsSectionDetails & {
+  endpoint: SettingsEndpointName,
+  config: Omit<SettingsSectionDetails, "endpoint"> & {
     /** Whether the site has its own credentials saved (masks the secrets). */
     configured: boolean;
-    formId: string;
     textFields: readonly WalletTextField[];
     secretFields: readonly WalletSecretField[];
   },
 ): JSX.Element =>
   settingsSectionWith(
-    config,
+    { ...config, endpoint },
     <>
       <TextFields
         fields={config.textFields.map((field) => ({
           ...field,
-          ...settingsFormFieldAttributes(config.formId, field.name),
+          ...settingsFormFieldAttributes(endpoint, field.name),
           label: t(field.labelKey),
         }))}
       />
@@ -68,7 +69,7 @@ export const WalletSettingsForm = (
         <MaskedTextarea
           configured={config.configured}
           labelKey={field.labelKey}
-          {...settingsFormFieldAttributes(config.formId, field.name)}
+          {...settingsFormFieldAttributes(endpoint, field.name)}
           placeholder={field.placeholder}
         />
       ))}

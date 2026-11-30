@@ -10,16 +10,16 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 describe("contentEntityEditPanel", () => {
   setupAdminPageTest();
 
+  /** A form with one name box that echoes the values it draws. */
+  const nameForm = (draw: (values: Record<string, unknown>) => string) => ({
+    fields: [{ label: "Name", name: "name", type: "text" }] as const,
+    render: draw,
+  });
+
   test("renders one entity's edit form posting to its update route", () => {
-    type Post = { id: number; name: string };
-    const editForm = {
-      render: (values: Record<string, string>) =>
-        `<input name="name" value="${values.name}">`,
-    };
-    const panel = contentEntityEditPanel<Post, { name: string }>(
+    const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
-      editForm,
-      (post) => ({ name: post.name }),
+      nameForm((values) => `<input name="name" value="${values.name}">`),
     );
 
     const html = String(panel({ id: 17, name: "Launch &amp; Learn" }));
@@ -30,11 +30,21 @@ describe("contentEntityEditPanel", () => {
     ]);
   });
 
-  test("a rejected edit shows the message over the submitted values", () => {
-    const panel = contentEntityEditPanel(
+  test("pre-fills only the boxes the form draws", () => {
+    const panel = contentEntityEditPanel<{ id: number; name: string }>(
       "/admin/site/news",
-      { render: (values: Record<string, string>) => `<i>${values.name}</i>` },
-      (post: { id: number; name: string }) => ({ name: post.name }),
+      nameForm((values) => `<pre>${JSON.stringify(values)}</pre>`),
+    );
+
+    expect(String(panel({ id: 17, name: "Stored" }))).toContain(
+      '<pre>{"name":"Stored"}</pre>',
+    );
+  });
+
+  test("a rejected edit shows the message over the submitted values", () => {
+    const panel = contentEntityEditPanel<{ id: number; name: string }>(
+      "/admin/site/news",
+      nameForm((values) => `<i>${values.name}</i>`),
     );
 
     const html = String(
