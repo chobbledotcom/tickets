@@ -9,7 +9,7 @@ import {
   updateReview,
 } from "#db/reviews.ts";
 import { t } from "#i18n";
-import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
+import { CAPPED_REVIEW_FIELDS } from "#shared/records/review-form-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import { logNameActivity, type RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -66,7 +66,7 @@ export const reviewRecord = defineNamedRowRecord<
   RecordShapeOf<Review, ReviewInput>
 >()({
   activityName: "Review",
-  fields: REVIEW_FIELDS,
+  fields: CAPPED_REVIEW_FIELDS,
   getAll: getAllReviews,
   load: getReviewById,
   nameLabel: "reviews.field.name",
