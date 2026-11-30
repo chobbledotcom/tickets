@@ -48,6 +48,7 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
+import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
@@ -83,12 +84,11 @@ export const requiredExternalId = (
   body: Record<string, unknown>,
 ): Result<string> => {
   const externalId = requireEntityField(body, "external_id", null);
-  if (externalId.ok && externalId.value.length > MAX_INPUT_LENGTH) {
-    return errorResult(
-      `external_id must be ${MAX_INPUT_LENGTH} characters or fewer`,
-    );
-  }
-  return externalId;
+  if (!externalId.ok) return externalId;
+  return withinCaps(
+    [{ label: "external_id", max: MAX_INPUT_LENGTH, text: externalId.value }],
+    externalId.value,
+  );
 };
 
 /** One link write: the record's kind, which one, and its id at the source. An

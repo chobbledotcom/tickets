@@ -15,6 +15,7 @@ import {
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -27,11 +28,11 @@ import { validatorFor } from "#shared/validation/parse.ts";
 const sourceRule = (
   input: ExternalSourceInput,
 ): Result<ExternalSourceInput> => {
-  if (input.urlPattern.length > MAX_INPUT_LENGTH) {
-    return errorResult(
-      `url_pattern must be ${MAX_INPUT_LENGTH} characters or fewer`,
-    );
-  }
+  const capped = withinCaps(
+    [{ label: "url_pattern", max: MAX_INPUT_LENGTH, text: input.urlPattern }],
+    input,
+  );
+  if (!capped.ok) return capped;
   const invalidPattern = validatorFor(ExternalUrlPatternSchema)(
     input.urlPattern,
   );

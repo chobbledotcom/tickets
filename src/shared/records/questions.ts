@@ -16,39 +16,32 @@ import {
 } from "#db/questions/queries.ts";
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
-import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
+import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 
-/** The form's length refusal for one question text. */
-const questionTextCap = (text: string): Result<string> =>
-  text.length > MAX_TEXTAREA_LENGTH
-    ? errorResult(
-        t("fields.validation.max_length", {
-          label: t("questions.name_label"),
-          max: MAX_TEXTAREA_LENGTH,
-        }),
-      )
-    : okResult(text);
+/** The question fields, with the cap of the text's form box. The pure list
+ *  cannot hold the cap, because the environment sets it. */
+const CAPPED_QUESTION_FIELDS: FieldSpecs = QUESTION_FIELDS.map((field) =>
+  field.key === "text" ? { ...field, max: MAX_TEXTAREA_LENGTH } : field,
+);
 
-/** The one question rule: a text the form can hold, and no display-type
- *  conversion that can orphan the stored answers. A free-text question
- *  stays free-text. A choice question switches only between radio and
- *  select. */
+/** The one question rule: no display-type conversion that can orphan the
+ *  stored answers. A free-text question stays free-text. A choice question
+ *  switches only between radio and select. */
 export const questionRule = (
   input: QuestionInput,
   stored: Question | null,
 ): Result<QuestionInput> => {
-  const capped = questionTextCap(input.text);
-  if (!capped.ok) return capped;
-  if (stored === null) return okResult({ ...input, text: capped.value });
+  if (stored === null) return okResult(input);
   const displayType =
     stored.displayType === "free_text" || input.displayType === "free_text"
       ? stored.displayType
       : requireQuestionDisplayType(input.displayType);
-  return okResult({ ...input, displayType, text: capped.value });
+  return okResult({ ...input, displayType });
 };
 
 export const questionRecord = defineRecord<
@@ -56,6 +49,7 @@ export const questionRecord = defineRecord<
 >()({
   activityName: "Question",
   api: ADMIN_API_RESOURCES.questions,
+  fields: CAPPED_QUESTION_FIELDS,
   logName: (input) => input.text,
   nameField: "text",
   nameLabel: "questions.name_label",

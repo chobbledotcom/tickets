@@ -21,8 +21,8 @@ import {
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import { type CamelCased, camelCaseKeys } from "#shared/column-names.ts";
-import type { Field } from "#shared/forms/field.ts";
-import { tooLongErrorOrNull } from "#shared/forms/validation.ts";
+import { cappedBoxText, type Field } from "#shared/forms/field.ts";
+import { withinCaps } from "#shared/forms/text-cap.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import {
   parseApiBody,
@@ -58,13 +58,8 @@ const PAGE_BOXES: ReadonlyMap<string, Field> = new Map(
 const withinCap = (
   boxName: (typeof sitePageEditForm.fields)[number]["name"],
   text: string,
-): Result<string> => {
-  const refusal = tooLongErrorOrNull(
-    requiredMapValue(PAGE_BOXES, boxName),
-    text,
-  );
-  return refusal === null ? okResult(text) : errorResult(refusal);
-};
+): Result<string> =>
+  withinCaps(cappedBoxText(requiredMapValue(PAGE_BOXES, boxName), text), text);
 
 /** The page's text fields, in the order a write checks them. */
 const TEXT_FIELDS = ["content", "metaDescription", "metaTitle"] as const;

@@ -5,13 +5,13 @@
  * simple id + name list with add / edit / remove). Logistics listings surface
  * start and end agent selectors on their attendees.
  *
- * The list, create, and delete pages go through {@link defineRecordPages}.
- * The agents article on the list page frames the table and the inline add
- * form. The edit form is a panel in the logistics-agent entity page.
+ * The list and create pages go through {@link defineRecordPages}, and the
+ * delete page through {@link recordDeletePage}. The agents article on the list
+ * page frames the table and the inline add form. The edit form is a panel in
+ * the logistics-agent entity page.
  */
 
 import { t } from "#i18n";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
@@ -19,10 +19,10 @@ import { entityToFieldValues } from "#shared/forms/values.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
+import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
 import {
   catalogParagraph,
-  confirmByName,
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
@@ -109,14 +109,6 @@ const AgentUsersSelector = ({
 );
 
 export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
-  delete: {
-    confirm: (agent) => ({
-      args: { name: escapeHtml(agent.name) },
-      key: "logistics.delete_confirm",
-    }),
-    danger: false,
-    ...confirmByName("logistics.agent_name", "logistics.type_name_to_confirm"),
-  },
   list: {
     columns: fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
       adminPath("logisticsAgent", { id: agent.id }),
@@ -128,6 +120,11 @@ export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
   renderFields: formFields(getLogisticsAgentForm),
   resource: "logistics",
 });
+
+export const logisticsAgentDeletePage = recordDeletePage<LogisticsAgent>(
+  "logisticsDelete",
+  { name: recordName },
+);
 
 type LogisticsAgentRenderValues = FormRenderValuesFor<
   ReturnType<typeof getLogisticsAgentForm>["fields"]
