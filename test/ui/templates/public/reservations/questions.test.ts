@@ -42,6 +42,25 @@ describe("renderQuestions", () => {
     expect(renderQuestions([]).toString()).toBe("");
   });
 
+  test("never builds the page lines when no question asks once for each listing", () => {
+    const html = renderQuestions(colourQuestion(), undefined, () => {
+      throw new Error("The page lines were built");
+    }).toString();
+
+    assertStringIncludes(html, "Favourite colour?");
+  });
+
+  test("shows no field for a question that asks once for each listing when the page has no lines", () => {
+    const perListing = testQuestion({
+      answerLevel: "listing",
+      displayType: "free_text",
+      id: 1,
+      text: "Pupil name",
+    });
+
+    expect(renderQuestions([perListing]).toString()).toBe("");
+  });
+
   test("renders radio buttons for each answer", () => {
     const html = renderQuestions(colourQuestion()).toString();
 

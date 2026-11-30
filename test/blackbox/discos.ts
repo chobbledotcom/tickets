@@ -1,13 +1,19 @@
 /**
  * A shop with two discos that a parent can book together, for black-box
  * tests of the questions that ask once for each listing. The owner adds a
- * question on the questions page.
+ * question on the questions page, and a parent books through the booking form.
  */
 
 import { expect } from "@std/expect";
 import * as v from "valibot";
+import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
-import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  type App,
+  createApp,
+  type Fields,
+  inProcess,
+} from "#test/blackbox/driver.ts";
 import {
   addListing,
   openApi,
@@ -30,7 +36,7 @@ const addDisco = (api: Api, name: string, unitPrice: number) =>
   });
 
 /** Two discos that a parent can book together. */
-const addDiscos = async (owner: App, api: Api, unitPrice = 0) => ({
+export const addDiscos = async (owner: App, api: Api, unitPrice = 0) => ({
   api,
   discoA: await addDisco(api, "Disco A", unitPrice),
   discoB: await addDisco(api, "Disco B", unitPrice),
@@ -87,6 +93,63 @@ export const withPupilName = async (
   ...discos,
   question: await addQuestion(discos.owner, "Pupil name", level, askedOn),
 });
+
+/** Where a booking line comes from: the parent it is booked under, or the
+ * package it is booked in. A line with neither is the listing on its own. */
+export type LinePath = {
+  readonly parent?: SeededListing | undefined;
+  readonly packageId?: number;
+};
+
+/** The field of the booking form that answers a question for one booking line. */
+export const fieldFor = (
+  question: number,
+  listing: SeededListing,
+  { packageId = 0, parent }: LinePath = {},
+): string =>
+  `question${question}_line${listing.id}_${parent?.id ?? 0}_${packageId}`;
+
+/** The pupil names for disco A and disco B. A `null` name leaves that field
+ * out of the post. */
+export const pupilNames = (
+  { discoA, discoB, question }: PupilShop,
+  forA: string | null,
+  forB: string | null,
+): Fields => ({
+  [fieldFor(question, discoA)]: forA,
+  [fieldFor(question, discoB)]: forB,
+});
+
+/** A parent books places on both discos through the booking form. */
+export const book = (
+  { discoA, discoB }: Discos,
+  counts: [number, number],
+  answers: Fields,
+  buyer: App = createApp(inProcess),
+) =>
+  buyer.submit(`/ticket/${discoA.slug}+${discoB.slug}`, {
+    email: "pta@example.com",
+    name: "PTA Parent",
+    [`quantity${discoA.id}`]: String(counts[0]),
+    [`quantity${discoB.id}`]: String(counts[1]),
+    ...answers,
+  });
+
+/** A parent books with these answers, and reads the page that the form sends
+ * them to. */
+export const bookAndRead = async (
+  shop: Discos,
+  counts: [number, number],
+  answers: Fields,
+): Promise<string> => {
+  const buyer = createApp(inProcess);
+  const sent = await book(shop, counts, answers, buyer);
+  const page = await buyer.get(
+    requireValue(sent.location, "The booking form sent the parent nowhere"),
+  );
+  return page.html;
+};
+
 const Bookings = v.object({
   attendees: v.array(v.looseObject({ id: v.number() })),
 });
@@ -103,6 +166,19 @@ export const attendeeIds = async (api: Api, listing: SeededListing) =>
 /** The text of an admin page with its tags taken out. */
 export const textOf = (html: string): string =>
   html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+const StoredTexts = v.object({
+  bookings: v.array(v.object({ free_text: v.nullable(v.string()) })),
+});
+
+/** The typed answers that a question holds, as the admin API reads them. */
+export const storedTexts = async (api: Api, question: number) =>
+  v
+    .parse(
+      StoredTexts,
+      (await api.get(`/api/admin/questions/${question}/bookings`)).body,
+    )
+    .bookings.map(({ free_text }) => free_text);
 
 /** A free "Glow Pack" listing that a buyer can add under each of `parents`. */
 export const addGlowPack = async (
@@ -121,4 +197,44 @@ export const addGlowPack = async (
     });
   }
   return child;
+};
+
+const CreatedGroup = v.object({
+  group: v.object({ id: v.number(), slug: v.string() }),
+});
+
+/** A free "Party Pack" package of `members`, each `quantity` times in one
+ * pack. A hidden pack shows the buyer only its own name. */
+export const addPartyPack = async (
+  { api }: Discos,
+  members: readonly SeededListing[],
+  {
+    hidden = false,
+    quantity = 1,
+  }: { hidden?: boolean; quantity?: number } = {},
+): Promise<SeededListing> => {
+  const { group } = v.parse(
+    CreatedGroup,
+    (
+      await api.post("/api/admin/groups", {
+        hide_package_listings: hidden,
+        is_package: true,
+        max_attendees: 10,
+        name: "Party Pack",
+      })
+    ).body,
+  );
+  for (const member of members) {
+    await api.put(`/api/admin/listings/${member.id}`, {
+      group_ids: [group.id],
+    });
+  }
+  await api.put(`/api/admin/groups/${group.id}`, {
+    package_members: members.map((member) => ({
+      listing_id: member.id,
+      price: 0,
+      quantity,
+    })),
+  });
+  return group;
 };

@@ -266,4 +266,5 @@ src/shared/db/codecs/fields.ts::KIND_CODECS.optionalDatetime.encode~1f02l1u  ??�
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
 
 # questions/line-answers.ts: the parent of a line is a number or undefined.
-src/shared/db/questions/line-answers.ts::lineSlotOf.parentListingId~0mh8ima  ?? → || audited:125jrgo # the parent is a number or undefined; its only falsy number is 0, which meets the same 0 fallback
+src/shared/db/questions/line-answers.ts::lineSlotOf.parentListingId~0mh8ima  ?? → || audited:0cgwohl # the parent is a number or undefined; its only falsy number is 0, which meets the same 0 fallback
+src/shared/db/questions/line-answers.ts::readOwedAnswer.text~14a1gsa  ?? → || audited:0cgwohl # form.get answers a string or null, and null and the empty string both become "" under either operator

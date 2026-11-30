@@ -8,10 +8,14 @@
  */
 
 import * as v from "valibot";
+import type { LineSlot, TextAnswer } from "#db/question-types.ts";
 import { parseReservationAmount } from "#shared/reservation-amount.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { optionalStringThat } from "#shared/validation/string.ts";
+import {
+  NonEmptyTextSchema,
+  optionalStringThat,
+} from "#shared/validation/string.ts";
 
 /** A positive integer (≥ 1): a listing id or a group id. */
 const positiveInt = integerAtLeast(1);
@@ -49,17 +53,29 @@ export type BookingItem = v.InferOutput<typeof BookingItemSchema>;
 const ModifierRefSchema = v.strictObject({ i: positiveInt, q: positiveInt });
 export type ModifierRef = v.InferOutput<typeof ModifierRefSchema>;
 
-/** Typed answers carried only in the provider-sealed checkout order. */
-const CheckoutTextAnswersSchema = v.strictObject({
-  booking: v.array(
-    v.strictObject({ questionId: positiveInt, text: v.string() }),
-  ),
+const TextAnswerSchema = v.strictObject({
+  questionId: positiveInt,
+  text: NonEmptyTextSchema,
 });
 
-export type CheckoutTextAnswers = v.InferOutput<
-  typeof CheckoutTextAnswersSchema
->;
+const LineTextAnswerSchema = v.strictObject({
+  ...TextAnswerSchema.entries,
+  listingId: positiveInt,
+  packageGroupId: integerAtLeast(0),
+  parentListingId: integerAtLeast(0),
+});
 
+/** The text that stays in the sealed order until the booking commits. */
+export type CheckoutTextAnswers = {
+  booking: TextAnswer[];
+  lines?: (TextAnswer & LineSlot)[] | undefined;
+};
+
+const CheckoutTextAnswersSchema: v.GenericSchema<unknown, CheckoutTextAnswers> =
+  v.strictObject({
+    booking: v.array(TextAnswerSchema),
+    lines: v.optional(v.array(LineTextAnswerSchema)),
+  });
 /**
  * Answers are filed under the listing they belong to, written the way a
  * listing id is written. A key in any other shape can never match a listing,

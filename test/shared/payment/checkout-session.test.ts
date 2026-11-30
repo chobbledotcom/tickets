@@ -7,7 +7,6 @@ import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
-import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import type { CreatePaymentLinkInput } from "#shared/square/client.ts";
@@ -19,7 +18,9 @@ import {
   withSquareClient,
 } from "#test-utils/square/fixtures.ts";
 
-const intent = (textAnswers?: CheckoutTextAnswers): CheckoutIntent => ({
+const intent = (
+  textAnswers?: CheckoutIntent["textAnswers"],
+): CheckoutIntent => ({
   address: "",
   date: null,
   email: "buyer@example.com",

@@ -21,9 +21,11 @@ import {
   THANK_YOU_URL,
   useCardShop,
 } from "#test/blackbox/card-shop.ts";
+import { storedTexts } from "#test/blackbox/discos.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
+import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -178,7 +180,10 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
 
   test("keeps booking text inside the sealed order until settlement", async () => {
     const shop = await open();
-    const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing);
+    const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing, [
+      "booking",
+      "listing",
+    ]);
     expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
 
@@ -192,6 +197,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       "listing",
       "price_proof",
     ]);
+    expect(await tableRowCount("strings")).toBe(0);
     await configureTestEmail();
     const sentMail = installRecordingFetch((url) =>
       url.startsWith("https://api.resend.com/") ? new Response() : null,
@@ -220,6 +226,11 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       }),
     );
     expect(await rosterOf(shop)).toEqual([["Sealed Buyer", 1]]);
+    const line = requireValue(texts.lines?.[0], "No listing note");
+    expect(await storedTexts(shop.api, line.questionId)).toEqual([
+      "Ask for Ava",
+    ]);
+    expect(await tableRowCount("strings")).toBe(2);
   });
 
   test("removes the email text after returning a malformed charge", async () => {
@@ -236,6 +247,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       (await deliverPayment(shop, checkout, { currency: null })).status,
     ).toBe(200);
     expect(await stored(checkout)).toEqual(holding(redacted));
+    expect(await tableRowCount("strings")).toBe(0);
     expect(
       (await deliverPayment(shop, checkout, { currency: null })).status,
     ).toBe(200);

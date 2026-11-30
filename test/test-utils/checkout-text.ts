@@ -1,31 +1,56 @@
-import { expect } from "@std/expect";
+import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
+import {
+  type AnswerLevel,
+  addQuestion,
+  fieldFor,
+} from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import type { SeededListing } from "#test/blackbox/seed.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
 
+/** The question and the typed answer of each level, as `bookWithTypedNotes`
+ * adds and answers them. */
+const TYPED_NOTES: Record<AnswerLevel, { question: string; text: string }> = {
+  booking: { question: "Booking note", text: "Call my parent" },
+  listing: { question: "Listing note", text: "Ask for Ava" },
+};
+
+/** Book one place with a typed answer to a new question at each of `levels`.
+ * Gives back the response and the typed text as the sealed order holds it. */
 export const bookWithTypedNotes = async (
   owner: App,
   listing: SeededListing,
+  levels: readonly AnswerLevel[] = ["booking"],
 ) => {
-  const added = await owner.submit("/admin/questions", {
-    displayType: "free_text",
-    text: "Booking note",
-  });
-  const questionId = Number(
-    added.location?.match(/\/admin\/questions\/(\d+)/)?.[1],
-  );
-  expect(questionId).toBeGreaterThan(0);
-  const page = `/admin/questions/${questionId}`;
-  await owner.submit(page, { assignAll: "on" }, `${page}/listings`);
-  const text = "Call my parent";
+  const slot = {
+    listingId: listing.id,
+    packageGroupId: 0,
+    parentListingId: 0,
+  };
+  const booking: CheckoutTextAnswers["booking"] = [];
+  const lines: NonNullable<CheckoutTextAnswers["lines"]> = [];
+  const fields: Record<string, string> = {};
+  for (const level of levels) {
+    const { question, text } = TYPED_NOTES[level];
+    const questionId = await addQuestion(owner, question, level);
+    if (level === "booking") {
+      booking.push({ questionId, text });
+      fields[`question${questionId}`] = text;
+    } else {
+      lines.push({ ...slot, questionId, text });
+      fields[fieldFor(questionId, listing)] = text;
+    }
+  }
   const sent = await createApp(inProcess).submit(`/ticket/${listing.slug}`, {
+    ...fields,
     email: "buyer@example.com",
     name: "Sealed Buyer",
     [`quantity${listing.id}`]: "1",
-    [`question${questionId}`]: text,
   });
-  return { sent, texts: { booking: [{ questionId, text }] } };
+  const texts: CheckoutTextAnswers =
+    lines.length === 0 ? { booking } : { booking, lines };
+  return { sent, texts };
 };
 
 /** The signed metadata of a checkout that the released build made: one

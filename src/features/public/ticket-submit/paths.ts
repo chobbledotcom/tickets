@@ -60,8 +60,9 @@ export const handlePaidPath = async (
   if (!available) {
     return ticketFormErrorResponse(ctx)(TICKETS_UNAVAILABLE_MESSAGE);
   }
-  if (info.textAnswers.length > 0) {
-    intent.textAnswers = { booking: info.textAnswers };
+  const { lineTextAnswers: lines, textAnswers: booking } = info;
+  if (booking.length > 0 || lines.length > 0) {
+    intent.textAnswers = { booking, ...(lines.length > 0 ? { lines } : {}) };
   }
   return handlePaymentFlow(request, intent, ctx);
 };

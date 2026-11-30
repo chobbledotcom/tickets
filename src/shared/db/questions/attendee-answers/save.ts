@@ -452,3 +452,18 @@ export const groupListingAnswerSets = (
   }
   return answersByAttendee;
 };
+
+/** Adds an order's line answers to the set of its one attendee. */
+export const withLineAnswers = (
+  sets: Map<number, AttendeeAnswerSet>,
+  attendeeId: number,
+  lineAnswers: LineTextAnswer[],
+): Map<number, AttendeeAnswerSet> => {
+  if (lineAnswers.length === 0) return sets;
+  const saved = sets.get(attendeeId);
+  sets.set(attendeeId, {
+    ...(saved === undefined ? { answerIds: [] } : saved),
+    lineAnswers,
+  });
+  return sets;
+};

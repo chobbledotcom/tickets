@@ -27,7 +27,6 @@ import {
   getOptionalAddOns,
   hasPromoCodeModifiers,
 } from "#db/modifier-resolve.ts";
-import { asksEachLine } from "#db/questions/line-answers.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settings } from "#db/settings.ts";
 import { requiredMapValue } from "#fp";
@@ -416,10 +415,6 @@ export const getTicketContext = async (
     promoCodesEnabled,
     terms,
     ...questionsResult,
-    // The booking form asks only the questions for the whole booking.
-    questions: questionsResult.questions.filter(
-      (question) => !asksEachLine(question),
-    ),
     ...(group && {
       groupDescription: group.description,
       groupImage: groupImage!,

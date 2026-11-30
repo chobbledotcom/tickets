@@ -123,6 +123,7 @@ export const paidBookingTail = async ({
           answerIds: listings.flatMap(
             ({ id }) => listingAnswerIds?.[String(id)] ?? [],
           ),
+          lineAnswers: textAnswers?.lines ?? [],
           textAnswers: bookingText ?? [],
         },
       ],
