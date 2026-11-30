@@ -2,9 +2,14 @@
  *  filters and sorts the entries. This module only reads the directory. */
 
 import * as v from "valibot";
-import { defineApiClient, jsonBodyOrUndefined } from "#shared/api-client.ts";
-import { readFetchResult } from "#shared/fetch.ts";
+import { defineApiClient, faultNamingError } from "#shared/api-client.ts";
+import { type FetchResult, readFetchResult } from "#shared/fetch.ts";
+import { requireSuccess } from "#shared/result.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
+
+/** A refused listing: the place it named and the bare HTTP status. */
+const refusedListingError = (response: FetchResult, where: string): string =>
+  `${where} failed: HTTP ${response.status}`;
 
 /** The Bunny CDN listing client: the base URL, the AccessKey header, and the
  * labeled subrequest count. */
@@ -16,6 +21,8 @@ const bunnyListingClient = (zoneName: string, zoneKey: string) =>
       return readFetchResult(await fetch(url, buildInit()));
     },
     headers: () => ({ AccessKey: zoneKey }),
+    parseError: refusedListingError,
+    unreadableError: faultNamingError,
   });
 
 /** One listing entry: an object per stored file or folder. The caller reads
@@ -31,19 +38,13 @@ export const listBunnyDir = async (
   zoneKey: string,
   dir: string,
   label: string,
-): Promise<Record<string, unknown>[]> => {
-  const where = `Storage listing for ${label || "the zone root"}`;
-  const response = await bunnyListingClient(zoneName, zoneKey).raw(`/${dir}`);
-  if (response.status === 404) return [];
-  if (!response.ok) {
-    throw new Error(`${where} failed: HTTP ${response.status}`);
-  }
-  const parsed = jsonBodyOrUndefined(response.text);
-  if (parsed === undefined) {
-    throw new Error(`${where} returned invalid JSON`);
-  }
-  if (!v.is(ListingEntriesSchema, parsed)) {
-    throw new Error(`${where} returned an invalid response`);
-  }
-  return parsed;
-};
+): Promise<Record<string, unknown>[]> =>
+  requireSuccess(
+    await bunnyListingClient(zoneName, zoneKey).request(
+      `/${dir}`,
+      {},
+      ListingEntriesSchema,
+      `Storage listing for ${label || "the zone root"}`,
+      { notFound: [] },
+    ),
+  );
