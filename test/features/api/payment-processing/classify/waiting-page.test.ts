@@ -1,8 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { validatePaidSession } from "#routes/api/payment-processing/classify.ts";
-import type { SessionValidation } from "#routes/api/webhook-types.ts";
+import { handleRequest } from "#routes";
 import {
   expectBuyerRefusalWithoutStaffPanel,
   expectIncludesAll,
@@ -31,19 +30,14 @@ const visitReturn = (wait?: string): Request =>
     }`,
   );
 
-/** The waiting page of a refused check, as a narrow answer. */
-const waitingPageOf = async (result: SessionValidation): Promise<string> => {
-  expect(result.ok).toBe(false);
-  if (result.ok) throw new Error("Expected the waiting page");
-  expect(result.response.status).toBe(200);
-  return await result.response.text();
-};
+/** The page the success redirect answers with. */
+const redirectAnswer = (request: Request): Promise<Response> =>
+  withRequestContext(() => handleRequest(request));
 
-/** The refusal response of a waiting check, narrowed to the same answer. */
-const waitingResponseOf = (result: SessionValidation): Response => {
-  expect(result.ok).toBe(false);
-  if (result.ok) throw new Error("Expected the waiting page");
-  return result.response;
+/** The waiting page, as a narrow answer. */
+const waitingPageOf = async (response: Response): Promise<string> => {
+  expect(response.status).toBe(200);
+  return await response.text();
 };
 
 describeWithEnv(
@@ -66,9 +60,7 @@ describeWithEnv(
       await setupStripe();
       using _provider = await unpaidProvider();
 
-      const result = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn()),
-      );
+      const result = await redirectAnswer(visitReturn());
 
       const page = await waitingPageOf(result);
       expectIncludesAll(page, [
@@ -87,25 +79,16 @@ describeWithEnv(
       await setupStripe();
       using _provider = await unpaidProvider();
 
-      // No request at all — the webhook-free call the page renders, at its
-      // first visit, so the reload window opens at zero.
-      const bare = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid"),
-      );
-      const eighth = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn("8")),
-      );
-      const ninth = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn("9")),
-      );
-      const atTheLimit = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn("10")),
-      );
+      // The first visit carries no count, so the reload window opens at zero.
+      const first = await redirectAnswer(visitReturn());
+      const eighth = await redirectAnswer(visitReturn("8"));
+      const ninth = await redirectAnswer(visitReturn("9"));
+      const atTheLimit = await redirectAnswer(visitReturn("10"));
 
       // Each reload carries one count up, so a tab left open stops itself.
       // The URL lives in an HTML attribute, so its & reads as &amp;.
       assertStringIncludes(
-        await waitingPageOf(bare),
+        await waitingPageOf(first),
         "url=/payment/success?session_id=cs_unpaid&amp;wait=1",
       );
       assertStringIncludes(await waitingPageOf(eighth), "&amp;wait=9");
@@ -120,15 +103,9 @@ describeWithEnv(
       await setupStripe();
       using _provider = await unpaidProvider();
 
-      const forged = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn("banana")),
-      );
-      const negative = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn("-3")),
-      );
-      const huge = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn("9999")),
-      );
+      const forged = await redirectAnswer(visitReturn("banana"));
+      const negative = await redirectAnswer(visitReturn("-3"));
+      const huge = await redirectAnswer(visitReturn("9999"));
 
       // Every unreadable value, including a negative one, opens a fresh
       // window of one reload.
@@ -145,9 +122,7 @@ describeWithEnv(
         await getTestSession(),
       );
 
-      const result = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", request),
-      );
+      const result = await redirectAnswer(request);
 
       const page = await waitingPageOf(result);
       expectIncludesAll(page, [
@@ -164,12 +139,10 @@ describeWithEnv(
       await setupStripe();
       using _provider = await unpaidProvider();
 
-      const result = await withRequestContext(() =>
-        validatePaidSession("cs_unpaid", visitReturn()),
-      );
+      const result = await redirectAnswer(visitReturn());
 
       await expectBuyerRefusalWithoutStaffPanel(
-        waitingResponseOf(result),
+        result,
         "We have not received your payment yet",
       );
     });
@@ -179,17 +152,14 @@ describeWithEnv(
       using _provider = await unpaidProvider();
       const editorCookie = (await createTestEditorSession()).cookie;
 
-      const result = await withRequestContext(() =>
-        validatePaidSession(
-          "cs_unpaid",
-          new Request("http://localhost/payment/success", {
-            headers: { cookie: editorCookie },
-          }),
-        ),
+      const result = await redirectAnswer(
+        new Request("http://localhost/payment/success?session_id=cs_unpaid", {
+          headers: { cookie: editorCookie },
+        }),
       );
 
       await expectBuyerRefusalWithoutStaffPanel(
-        waitingResponseOf(result),
+        result,
         "We have not received your payment yet",
       );
     });

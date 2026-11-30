@@ -154,9 +154,6 @@ const paidSession = async (receipt: boolean) => {
   } as const satisfies ValidatedPaymentSession;
 };
 
-const callback = (session: ValidatedPaymentSession) =>
-  settlePaymentCallback(session, "Webhook");
-
 type ReplayStep = Pick<ReplayFact, "answer" | "pass"> &
   (
     | { scenario: "delete_attendee" }
@@ -214,7 +211,7 @@ const replayAfterDelete = (): Promise<ReplayFact> =>
     const session = await paidSession(true);
     await ROW_SETUPS.finalized(session.id);
     await deleteAttendee(1);
-    const answer = await callback(session);
+    const answer = await settlePaymentCallback(session);
     return observeReplay(session, checkoutStart(), {
       answer: answer.kind,
       pass: 1,
@@ -242,7 +239,8 @@ const replayRefund = (): Promise<ReplayFact[]> =>
         probe.cancelRefused = pass <= 2;
         probe.readRefused = probe.cancelRefused;
         const answer = await outcomeOf(
-          async (): Promise<string> => (await callback(session)).kind,
+          async (): Promise<string> =>
+            (await settlePaymentCallback(session)).kind,
           [
             [
               (error) =>
@@ -275,7 +273,7 @@ const replayRow = (row: ReplayedRow): Promise<Kind> =>
   withSubscriptionDb(async () => {
     const session = await paidSession(false);
     await ROW_SETUPS[row](session.id);
-    return (await callback(session)).kind;
+    return (await settlePaymentCallback(session)).kind;
   });
 
 const observeRowReplays = async (): Promise<Record<ReplayedRow, Kind>> => ({
