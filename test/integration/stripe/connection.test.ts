@@ -221,7 +221,12 @@ describeStripe("stripe", () => {
 
       // Signature should be verifiable with the same secret (stored in DB)
       await activateStripe(secret, "we_test_construction");
-      const result = await verifyWebhookSignature(payload, signature);
+      const result = await verifyWebhookSignature(
+        payload,
+        signature,
+        "",
+        new Uint8Array(),
+      );
       expect(result.valid).toBe(true);
     });
   });
