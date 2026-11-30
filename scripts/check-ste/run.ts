@@ -1,13 +1,15 @@
 /** Compare repository prose with its accepted findings. Each allowance can only fall. */
 
 import { join } from "@std/path";
-import { type CheckOutput, reportCheck } from "#scripts/check-report.ts";
+import * as v from "valibot";
+import { staleEntryLines } from "#scripts/check-runner.ts";
+import { readJsonOrThrow } from "#scripts/read-json.ts";
 import {
-  compareCounts,
-  type Registry,
-  staleEntryLines,
-} from "#scripts/check-runner.ts";
-import { countBy } from "#scripts/count-by.ts";
+  type KeyedCheck,
+  keyedRatchet,
+  type ScannedFile,
+} from "#scripts/registry-ratchet/keyed.ts";
+import type { Ratchet } from "#scripts/registry-ratchet/run.ts";
 import { collectFiles, directoryEntries } from "#scripts/walk-files.ts";
 import { findIssues, type SteIssue } from "./rules.ts";
 
@@ -27,8 +29,11 @@ export interface DocumentFile {
   path: string;
 }
 
+/** The records list, from the repository root. */
+const RECORDS_PATH = "scripts/check-ste/records.json";
+
 /** The trees whose Markdown the check also reads, under the root files. */
-export const MARKDOWN_ROOTS = ["docs", "scripts", "cli", "e2e-payments"];
+const MARKDOWN_ROOTS = ["docs", "scripts", "cli", "e2e-payments"];
 
 /** The Markdown files directly inside `directory`, sorted, joined to it. */
 export const markdownFilesIn = async (directory: string): Promise<string[]> =>
@@ -75,89 +80,66 @@ export const readDocuments = async (
 export const identityOf = (issue: SteIssue): string =>
   `${issue.rule} ${issue.problem} in ${issue.context}`;
 
-/** Count one document's findings by identity. */
-const countsByIdentity = countBy(identityOf);
-
-/** The baseline entry one document holds today. Rules that find nothing
- * stay out of the record. */
-export const freshEntry = (content: string): Record<string, number> =>
-  countsByIdentity(findIssues(content));
-
-/** The baseline every non-record document holds today. */
-export const freshBaseline = async (
-  documents: readonly DocumentFile[],
-  records: Records,
-): Promise<Registry> =>
-  Object.fromEntries(
-    documents
-      .filter((file) => records[file.path] === undefined)
-      .map((file) => [file.path, freshEntry(file.content)]),
-  );
+/** One count per finding identity in each document, placed at the finding's
+ * line and column. */
+const SPEC: Pick<KeyedCheck<SteIssue>, "keyOf" | "name" | "whereOf"> = {
+  keyOf: identityOf,
+  name: "ste",
+  whereOf: (file, issue) => `${file}:${issue.line}:${issue.column}`,
+};
 
 /** Sorts documents the way a reader meets them: by path. Paths are unique,
  * so the comparison never holds equal. */
 const byPath = (left: DocumentFile, right: DocumentFile): number =>
   left.path < right.path ? -1 : 1;
 
-/**
- * Compare every document against its baseline, finding by finding. An
- * identity above its recorded count reports that finding. An entry that now
- * counts fewer asks for the baseline to record the step, so an improvement
- * lands together with its ratchet step. A records entry or a baseline entry
- * whose document no longer exists fails, because both lists only shrink.
- * Findings report in the order a reader reads the document. Logs a line per
- * finding (or a success line) and returns the process exit code.
- */
-export const runSteCheck = (
-  files: readonly DocumentFile[],
-  records: Records,
-  baseline: Registry,
-  output: CheckOutput,
-): number => {
-  const paths = files.map((file) => file.path);
-  const found = [
-    ...[...files]
+/** One document and the findings its prose holds. */
+const scanned = (file: DocumentFile): ScannedFile<SteIssue> => ({
+  file: file.path,
+  findings: findIssues(file.content),
+});
 
-      .sort(byPath)
-      .flatMap((file) => findingsFor(file, records, baseline)),
-    ...staleEntryLines(
+/**
+ * The Markdown check over `documents`, finding by finding. An identity above
+ * its recorded count reports that finding. An entry that now counts fewer
+ * asks for the baseline to be lowered. A records entry or a baseline entry
+ * whose document no longer exists fails, because both lists only shrink. A
+ * record document is history: no rule and no baseline apply to it. Findings
+ * report in the order a reader reads the documents.
+ */
+export const steRatchet = (
+  documents: readonly DocumentFile[],
+  records: Records,
+): Ratchet<"keyed"> => {
+  const paths = documents.map((file) => file.path);
+  const files = [...documents]
+    .filter((file) => records[file.path] === undefined)
+    .sort(byPath)
+    .map(scanned);
+  return keyedRatchet({
+    ...SPEC,
+    extra: staleEntryLines(
       paths,
       Object.keys(records),
-      "records.json",
+      RECORDS_PATH,
       "delete the entry",
     ),
-    ...staleEntryLines(
-      paths,
-      Object.keys(baseline),
-      "baseline.json",
-      "delete the entry",
+    files,
+    read: paths,
+    recorded: files,
+  });
+};
+
+/** The Markdown check over the documents under `root`, with the records list
+ * that `root` holds. */
+export const steRatchetAt = async (root: string): Promise<Ratchet<"keyed">> =>
+  steRatchet(
+    await readDocuments(
+      root,
+      MARKDOWN_ROOTS.map((tree) => join(root, tree)),
     ),
-  ];
-  return reportCheck({
-    ...output,
-    found,
-    guide: 'the "Simplified Technical English" section of AGENTS.md',
-    noun: "technical-english",
-    success:
-      "Every policy document passes the simplified-technical-english checks.",
-  });
-};
-/** One document's findings against its baseline entry, or the prompt that
- * asks for the entry to be lowered. */
-const findingsFor = (
-  file: DocumentFile,
-  records: Records,
-  baseline: Registry,
-): string[] => {
-  if (records[file.path] !== undefined) return [];
-  const issues = findIssues(file.content);
-  return compareCounts({
-    current: countsByIdentity(issues),
-    file: file.path,
-    findings: issues,
-    keyOf: identityOf,
-    recorded: baseline[file.path] ?? {},
-    updateCommand: "deno task check:ste --update",
-    whereOf: (issue) => `${file.path}:${issue.line}:${issue.column}`,
-  });
-};
+    await readJsonOrThrow(
+      join(root, RECORDS_PATH),
+      v.record(v.string(), v.string()),
+    ),
+  );

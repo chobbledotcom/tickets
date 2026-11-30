@@ -241,6 +241,19 @@ describeWithEnv("the reviews page", { db: true }, () => {
       );
     }));
 
+  test("saves a review text longer than a one-line box holds", () =>
+    withReviews(async (app) => {
+      const saved = await follow(
+        app,
+        await app.submit(
+          "/admin/site/reviews/new",
+          fields("A long reviewer", "", "Good. ".repeat(60)),
+          "/admin/site/reviews",
+        ),
+      );
+      expect(saved.html).toContain("Review created");
+    }));
+
   test("refuses an edit that takes another review's URL", () =>
     withReviews(async (app) => {
       await addReview(

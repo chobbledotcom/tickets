@@ -19,7 +19,7 @@ import {
   requireEntityField,
   requireStrings,
   withApiEntity,
-  writeEntityName,
+  writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
 import { okResult } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -311,20 +311,20 @@ test("dateField names a missing date", () => {
   });
 });
 
-test("writeEntityName reads the supplied or stored name", () => {
-  expect(writeEntityName(" New ", "Stored")).toEqual({
+test("writeRequiredText reads the supplied or stored text", () => {
+  expect(writeRequiredText("name", " New ", "Stored")).toEqual({
     ok: true,
     value: "New",
   });
-  expect(writeEntityName(undefined, "Stored")).toEqual({
+  expect(writeRequiredText("name", undefined, "Stored")).toEqual({
     ok: true,
     value: "Stored",
   });
-  expect(writeEntityName("  ", "Stored")).toEqual({
+  expect(writeRequiredText("name", "  ", "Stored")).toEqual({
     error: "name cannot be empty",
     ok: false,
   });
-  expect(writeEntityName(undefined, null)).toEqual({
+  expect(writeRequiredText("name", undefined, null)).toEqual({
     error: "name cannot be empty",
     ok: false,
   });

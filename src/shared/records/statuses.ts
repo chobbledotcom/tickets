@@ -20,12 +20,11 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { validateReservationAmount } from "#shared/reservation-amount.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
+import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import {
-  logNameActivity,
-  type RecordShapeOf,
-  type WriteVerdict,
-} from "#shared/rest/record.ts";
-import { commitCommand, updateIfPresent } from "#shared/rest/record-command.ts";
+  removeRowOrRefuse,
+  resultWrites,
+} from "#shared/rest/record-command.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 /** The one status rule: a paid default that is never a reservation, and a
@@ -42,64 +41,6 @@ export const statusRule = (
   return amountError === null ? okResult(input) : errorResult(amountError);
 };
 
-const logStatus = logNameActivity("Attendee status");
-
-/** Save one status with its activity line. The rule runs first. */
-const saveStatus = (
-  id: number | null,
-  input: AttendeeStatusWriteInput,
-  verb: "created" | "updated",
-): Promise<WriteVerdict<AttendeeStatus>> =>
-  commitCommand<
-    AttendeeStatus,
-    AttendeeStatusWriteInput,
-    AttendeeStatusSaveError
-  >({
-    input,
-    log: (status) => logStatus(status.name, verb),
-    message: attendeeStatusSaveMessage,
-    rule: statusRule,
-    stored: null,
-    write: (value) => attendeeStatusWrites.save(id, value),
-  });
-
-/** The status one delete works on, or the verdict a missing one answers. */
-const statusOrNotFound = (status: AttendeeStatus | null) =>
-  status === null ? { kind: "not-found" as const } : status;
-
-const statusWrites = {
-  create: (input: AttendeeStatusWriteInput) =>
-    saveStatus(null, input, "created"),
-  remove: async (
-    id: number,
-    input?: unknown,
-  ): Promise<
-    | { kind: "deleted" }
-    | { kind: "refused"; message: string }
-    | { kind: "not-found" }
-  > => {
-    const status = statusOrNotFound(await getAttendeeStatus(id));
-    if ("kind" in status) return status;
-    const reassignTo = typeof input === "number" ? input : undefined;
-    const deleted = await attendeeStatusWrites.delete(id, reassignTo);
-    if (!deleted.ok) {
-      return {
-        kind: "refused",
-        message: attendeeStatusDeleteMessage(deleted.error),
-      };
-    }
-    await logStatus(status.name, "deleted");
-    return { kind: "deleted" };
-  },
-  update: (id: number, input: AttendeeStatusWriteInput) =>
-    updateIfPresent(
-      getAttendeeStatus,
-      () => saveStatus(id, input, "updated"),
-      id,
-      input,
-    ),
-} as const;
-
 export const statusRecord = defineNamedRowRecord<
   RecordShapeOf<AttendeeStatus, AttendeeStatusWriteInput>
 >()({
@@ -112,5 +53,24 @@ export const statusRecord = defineNamedRowRecord<
   rule: statusRule,
   surface: "settingsStatuses",
   table: tables.attendee_statuses,
-  write: statusWrites,
+  write: resultWrites<
+    AttendeeStatus,
+    AttendeeStatusWriteInput,
+    AttendeeStatusSaveError,
+    DeleteVerdict
+  >({
+    create: (input) => attendeeStatusWrites.save(null, input),
+    message: attendeeStatusSaveMessage,
+    // The delete page sends the status that takes the held attendees.
+    remove: removeRowOrRefuse({
+      destroy: (status, input) =>
+        attendeeStatusWrites.delete(
+          status.id,
+          typeof input === "number" ? input : undefined,
+        ),
+      message: attendeeStatusDeleteMessage,
+    }),
+    transaction: "own",
+    update: (id, input) => attendeeStatusWrites.save(id, input),
+  }),
 });

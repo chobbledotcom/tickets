@@ -10,8 +10,7 @@ import {
   mapProviderReader,
   type ProviderRead,
 } from "#payment/provider-read.ts";
-import { refundWithOneReread } from "#payment/refund-attempt.ts";
-import { requireProviderRefundAuthorization } from "#payment/refund-provider-authorization.ts";
+import { keyedRefund } from "#payment/refund-provider-authorization.ts";
 import { type ChargeMoney, chargeMoneyRead } from "#payment/resources.ts";
 import { validatedPaymentSession } from "#payment/validated-session.ts";
 import { logDebug } from "#shared/logger.ts";
@@ -27,7 +26,6 @@ import type {
   SessionMetadata,
   WebhookEvent,
   WebhookSessionResult,
-  WebhookSetupResult,
 } from "#shared/payments.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { squareLinkEndsAt } from "#shared/square/checkout.ts";
@@ -263,17 +261,13 @@ const createSquareCheckoutSession = makeCreateCheckoutSession(
 
 /** Square payment provider implementation */
 export const squarePaymentProvider: PaymentProvider = {
-  checkoutCompletedEventTypes: ["payment.updated"],
-
   createCheckoutSession: createSquareCheckoutSession,
 
   readCharge: readSquareCharge,
 
-  refundCharge: refundWithOneReread(
-    (request) => {
-      requireProviderRefundAuthorization(request, "square");
-      return squareApi.refundCharge(request);
-    },
+  refundCharge: keyedRefund(
+    "square",
+    (request) => squareApi.refundCharge(request),
     (reference) => squarePaymentProvider.readCharge(reference),
   ),
 
@@ -346,24 +340,7 @@ export const squarePaymentProvider: PaymentProvider = {
     });
   },
 
-  setupWebhookEndpoint(
-    _secretKey: string,
-    _webhookUrl: string,
-    _existingEndpointId?: string | null,
-  ): Promise<WebhookSetupResult> {
-    // Square webhook setup is manual - user creates subscription in dashboard
-    // and provides the signature key. This method is a no-op for Square.
-    return Promise.resolve({
-      error:
-        "Square webhooks must be configured manually in the Square Developer Dashboard",
-      success: false,
-    });
-  },
   type: "square",
 
-  verifyWebhookSignature(
-    ...args: Parameters<PaymentProvider["verifyWebhookSignature"]>
-  ) {
-    return verifySquareWebhookSignature(...args);
-  },
+  verifyWebhookSignature: verifySquareWebhookSignature,
 };

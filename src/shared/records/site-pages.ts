@@ -15,13 +15,11 @@ import {
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import { logNameActivity, type RecordShapeOf } from "#shared/rest/record.ts";
-import { contentCommands } from "#shared/rest/record-command.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
+import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { isReservedSlug } from "#shared/site-pages/core.ts";
 import type { SitePage, SitePageNavRow } from "#types";
-
-const logPage = logNameActivity("Page");
 
 /** The one site-page rule: the public site reserves some slugs, so a page
  *  cannot take one. Both doors answer the same refusal. */
@@ -41,19 +39,12 @@ export const sitePageRecord = defineNamedRowRecord<
   nameLabel: "site.pages.name_label",
   rule: sitePageRule,
   surface: "sitePages",
-  write: contentCommands<
-    SitePage,
-    SitePageWriteInput,
-    "notFound" | "slugTaken"
-  >({
+  write: resultWrites<SitePage, SitePageWriteInput, "notFound" | "slugTaken">({
     create: createSitePage,
-    load: records.site_pages.find,
-    log: logPage,
     message: () => t("site.pages.error.slug_taken"),
     notFound: "notFound",
-    remove: (page) => deleteSitePageWithEdges(page.id),
-    rule: sitePageRule,
+    remove: removeRow((page) => deleteSitePageWithEdges(page.id)),
+    transaction: "shared",
     update: updateSitePage,
-    updateInput: (input) => input,
   }),
 });

@@ -1,17 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import {
-  findingsPastRecord,
-  type RecordWords,
-  updateMode,
-} from "#scripts/check-runner.ts";
+import { findingsPastRecord, type RecordWords } from "#scripts/check-runner.ts";
+import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
 
 const words: RecordWords = {
   clean: "holds nothing",
   fewer: (count, recorded) =>
     `holds ${count}, fewer than the recorded ${recorded}`,
-  registry: "reg.json",
-  updateCommand: "deno task check:x --update",
+  name: "double-casts",
 };
 
 const past = (item: { line: number }) => ({
@@ -61,7 +57,11 @@ describe("findingsPastRecord", () => {
 
   test("asks for the entry of an empty file to go", () => {
     expect(findings(0, 2)).toEqual([
-      finding("stale-entry", "delete the entry in reg.json", "holds nothing"),
+      finding(
+        "stale-entry",
+        `delete the entry in ${REGISTRIES["double-casts"].file}`,
+        "holds nothing",
+      ),
     ]);
   });
 
@@ -69,23 +69,9 @@ describe("findingsPastRecord", () => {
     expect(findings(1, 3)).toEqual([
       finding(
         "improved",
-        "run `deno task check:x --update` to record the count",
+        "run `deno task check:double-casts --update` to record the count",
         "holds 1, fewer than the recorded 3",
       ),
     ]);
-  });
-});
-
-describe("updateMode", () => {
-  test("refuses the retired --seed flag and says what to do instead", () => {
-    expect(() => updateMode(["--seed"])).toThrow(
-      "The --seed flag is gone. A registry only falls. Use --update after a fix, " +
-        "or change the registry in a reviewed commit.",
-    );
-  });
-
-  test("reads --update", () => {
-    expect(updateMode(["--update"])).toEqual({ update: true });
-    expect(updateMode([])).toEqual({ update: false });
   });
 });
