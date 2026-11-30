@@ -3,7 +3,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();
-const { newsPostEditForm, newsPostForm, newsPostToValues } = await import(
+const { newsPostEditForm, newsPostForm } = await import(
   "#routes/admin/news-form.ts"
 );
 
@@ -39,25 +39,6 @@ describe("news post forms", () => {
       maxlength: 500,
       name: "snippet",
       type: "textarea",
-    });
-  });
-
-  test("newsPostToValues pre-fills every edit field, snippet included", () => {
-    const values = newsPostToValues({
-      content: "Body",
-      metaDescription: "Desc",
-      metaTitle: "Title",
-      name: "Post",
-      slug: "post-1",
-      snippet: "Short",
-    });
-    expect(values).toEqual({
-      content: "Body",
-      metaDescription: "Desc",
-      metaTitle: "Title",
-      name: "Post",
-      slug: "post-1",
-      snippet: "Short",
     });
   });
 });

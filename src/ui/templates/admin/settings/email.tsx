@@ -4,26 +4,25 @@
 
 import { t } from "#i18n";
 import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
+import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
-import type { AdvancedSettingsPageState } from "#templates/admin/settings-advanced.tsx";
+import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 
-export const EmailNotificationsForm = (
-  s: AdvancedSettingsPageState,
-): JSX.Element => (
+export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
   <>
     <SettingsSection
-      action="/admin/settings/email"
       description={
         <p>
           {t("settings.advanced.email_notifications_hint")}{" "}
           <a href="/admin/guide#email">Setup guide</a>.
         </p>
       }
+      endpoint="email"
       submitLabel={t("settings.advanced.save_email_settings")}
       title={t("settings.advanced.email_notifications")}
     >
@@ -47,12 +46,12 @@ export const EmailNotificationsForm = (
       <MaskedInput
         configured={s.emailApiKeyConfigured}
         label={t("settings.advanced.api_key")}
-        {...settingsFormFieldAttributes("settings-email", "emailApiKey")}
+        {...settingsFormFieldAttributes("email", "emailApiKey")}
         placeholder={t("settings.advanced.api_key_placeholder")}
       />
       <TextField
         label={t("settings.advanced.from_address")}
-        {...settingsFormFieldAttributes("settings-email", "emailFromAddress")}
+        {...settingsFormFieldAttributes("email", "emailFromAddress")}
         placeholder={s.businessEmail || "tickets@yourdomain.com"}
         type="email"
         value={s.emailFromAddress}
@@ -60,8 +59,7 @@ export const EmailNotificationsForm = (
     </SettingsSection>
     {s.emailProvider && (
       <SaveForm
-        action="/admin/settings/email/test"
-        id="settings-email-test"
+        {...settingsFormTarget("emailTest")}
         submitClass="secondary"
         submitIcon="arrow-right"
         submitLabel={t("settings.advanced.send_test_email")}
