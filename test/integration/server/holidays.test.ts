@@ -5,7 +5,6 @@ import {
   expectFlash,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -18,8 +17,6 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin holidays)", { db: true }, () => {
   describe("GET /admin/holidays", () => {
-    testRequiresAuth("/admin/holidays");
-
     test("shows empty holidays list", async () => {
       const response = await adminGet("/admin/holidays");
       await expectHtmlResponse(
@@ -50,8 +47,6 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/new", () => {
-    testRequiresAuth("/admin/holidays/new");
-
     test("shows create holiday form", async () => {
       const response = await adminGet("/admin/holidays/new");
       await expectHtmlResponse(
@@ -86,15 +81,6 @@ describeWithEnv("server (admin holidays)", { db: true }, () => {
   });
 
   describe("POST /admin/holidays", () => {
-    testRequiresAuth("/admin/holidays", {
-      body: {
-        endDate: "2026-12-25",
-        name: "Test",
-        startDate: "2026-12-25",
-      },
-      method: "POST",
-    });
-
     for (const [testName, name, startDate, endDate] of [
       ["creates holiday and redirects", "New Year", "2027-01-01", "2027-01-01"],
       ["creates multi-day holiday", "Easter", "2026-04-03", "2026-04-06"],

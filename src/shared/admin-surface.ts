@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin surface every consumer reads: each route by id, and the segments
  * each area serves. Both derive from the one declaration in

@@ -5,7 +5,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
@@ -18,12 +17,6 @@ import { createData, lastModifier } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
   describe("GET /admin/modifiers/:id/edit", () => {
-    testRequiresAuth("/admin/modifiers/1/edit", {
-      setup: async () => {
-        await adminFormPost("/admin/modifiers", createData());
-      },
-    });
-
     test("shows the edit form with current values", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Editable" }));
       const { id } = await lastModifier();

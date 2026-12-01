@@ -1,4 +1,4 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
@@ -28,7 +28,7 @@ import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
 import { mockFormRequest, withMocks } from "#test-utils/mocks.ts";
-import { adminFormPost, testCookie } from "#test-utils/session.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 
 const SUPERUSER_ROUTE = "/admin/settings/superuser";
 
@@ -106,19 +106,6 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     );
     // A POST is not navigable after login, so it carries no return target.
     expect(response.headers.get("location")).toBe("/admin");
-  });
-
-  test("POST /admin/settings/superuser requires CSRF token", async () => {
-    const cookie = await testCookie();
-    const response = await handleRequest(
-      mockFormRequest(
-        SUPERUSER_ROUTE,
-        { superuserChoice: "self-managed" },
-        cookie,
-      ),
-    );
-    assertStringIncludes(await response.text(), "Invalid CSRF token");
-    expect(response.status).toBe(403);
   });
 
   // ---------------------------------------------------------------------------

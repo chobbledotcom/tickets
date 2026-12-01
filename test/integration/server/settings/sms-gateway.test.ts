@@ -4,7 +4,7 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { getSmsGatewayConfig } from "#shared/sms/gateway.ts";
-import { expectFlash, testRequiresAuth } from "#test-utils/assertions.ts";
+import { expectFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -13,11 +13,6 @@ const post = (data: Record<string, string>) =>
 
 describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
   describe("POST /admin/settings/sms-gateway", () => {
-    testRequiresAuth("/admin/settings/sms-gateway", {
-      body: { smsGatewayUsername: "u" },
-      method: "POST",
-    });
-
     test("saves credentials, passphrase and base URL", async () => {
       const { response } = await post({
         smsGatewayBaseUrl: "https://sms.example.com",

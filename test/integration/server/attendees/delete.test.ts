@@ -14,7 +14,6 @@ import {
   expectFlash,
   expectFlashRedirect,
   expectHtmlResponse,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -64,12 +63,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   const deleteAction = adminAttendeeAction("delete");
 
   describe("GET /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
-    testRequiresAuth("/admin/attendees/1/delete", {
-      setup: async () => {
-        await setupDeleteListingAndAttendee();
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const response = await adminGet("/admin/attendees/1/delete");
       expect(response.status).toBe(404);
@@ -154,16 +147,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
-    testRequiresAuth("/admin/attendees/1/delete", {
-      body: {
-        confirmIdentifier: "John Doe",
-      },
-      method: "POST",
-      setup: async () => {
-        await setupDeleteListingAndAttendee();
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const { response } = await adminFormPost("/admin/attendees/1/delete", {
         confirmIdentifier: "John Doe",
@@ -181,14 +164,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
         confirmIdentifier: "John Doe",
       });
       expect(response.status).toBe(404);
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const { response } = await deleteAction({
-        confirmIdentifier: "John Doe",
-        csrfToken: "invalid-token",
-      })();
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
     test("rejects mismatched attendee name", async () => {

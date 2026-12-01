@@ -183,7 +183,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
    * logout, and the JSON scanner APIs. Asking `POST /admin/logout` as a role
    * it admits succeeds, and every later request in that walk is then signed
    * out. Logging out is proved by
-   * `test/features/admin/auth/logout.test.ts`. */
+   * `test/blackbox/logout.test.ts`. */
   const insiderWritableRoutes = (): AdminDestinationDef[] =>
     writableRoutes().filter(
       (one) => one.id !== "logout" && !JSON_API_WRITE_IDS.has(one.id),

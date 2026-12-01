@@ -6,7 +6,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
@@ -14,12 +13,6 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions/:id/delete", () => {
-    testRequiresAuth("/admin/questions/1/delete", {
-      setup: async () => {
-        await createQuestion("Delete me");
-      },
-    });
-
     test("returns 404 for non-existent question", async () => {
       const response = await adminGet("/admin/questions/999/delete");
       expectStatus(404)(response);
@@ -38,16 +31,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/delete", () => {
-    testRequiresAuth("/admin/questions/1/delete", {
-      body: {
-        confirmIdentifier: "Auth delete",
-      },
-      method: "POST",
-      setup: async () => {
-        await createQuestion("Auth delete");
-      },
-    });
-
     test("deletes question with correct text confirmation", async () => {
       const id = await createQuestion("Confirm Delete");
       const { response } = await adminFormPost(

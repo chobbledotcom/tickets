@@ -13,7 +13,6 @@ import {
   expectHtmlResponse,
   expectStatus,
   followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
@@ -229,12 +228,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("modifier aggregate recalculation routes", () => {
-    testRequiresAuth("/admin/modifiers/recalculate/1", {
-      setup: async () => {
-        await adminFormPost("/admin/modifiers", createData());
-      },
-    });
-
     test("shows current and usage-derived modifier totals", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Usage" }));
       const { id } = await lastModifier();

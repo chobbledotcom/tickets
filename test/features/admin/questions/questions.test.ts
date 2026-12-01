@@ -10,7 +10,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -24,8 +23,6 @@ import {
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions", () => {
-    testRequiresAuth("/admin/questions");
-
     test("shows empty questions list", async () => {
       const response = await adminGet("/admin/questions");
       await expectHtmlResponse(response, 200, "Questions");
@@ -50,11 +47,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions", () => {
-    testRequiresAuth("/admin/questions", {
-      body: { displayType: "radio" as const, text: "Test?" },
-      method: "POST",
-    });
-
     test("creates question and redirects", async () => {
       const id = await createQuestion("What size?");
       expect(id).toBeGreaterThan(0);
@@ -227,12 +219,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("GET /admin/questions/:id", () => {
-    testRequiresAuth("/admin/questions/1", {
-      setup: async () => {
-        await createQuestion("Detail question?");
-      },
-    });
-
     test("returns 404 for non-existent question", async () => {
       const response = await adminGet("/admin/questions/999");
       expectStatus(404)(response);
@@ -259,14 +245,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/edit", () => {
-    testRequiresAuth("/admin/questions/1/edit", {
-      body: { displayType: "radio" as const, text: "Edited" },
-      method: "POST",
-      setup: async () => {
-        await createQuestion("Edit me");
-      },
-    });
-
     test("updates question text", async () => {
       const id = await createQuestion("Before edit");
       const { response } = await adminFormPost(`/admin/questions/${id}/edit`, {

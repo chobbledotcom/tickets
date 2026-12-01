@@ -1,11 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import {
-  assertAdminHtml,
-  cachedAdminPage,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml, cachedAdminPage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -13,8 +9,6 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
   const page = cachedAdminPage("/admin/schema");
 
   describe("GET /admin/schema", () => {
-    testRequiresAuth("/admin/schema");
-
     test("renders every machine section with its diagram data", async () => {
       await page(
         "<h1>System map</h1>",

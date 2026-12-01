@@ -8,7 +8,6 @@ import { DEMO_NAMES } from "#shared/demo/samples.ts";
 import {
   assertAdminHtml,
   expectFlashRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
@@ -20,8 +19,6 @@ import { testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin seeds)", { db: true }, () => {
   describe("GET /admin/seeds", () => {
-    testRequiresAuth("/admin/seeds");
-
     test("renders seeds page when authenticated", async () => {
       await assertAdminHtml("/admin/seeds", "Example data");
     });
@@ -41,14 +38,6 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
   });
 
   describe("POST /admin/seeds", () => {
-    testRequiresAuth("/admin/seeds", {
-      body: {
-        attendeesPerListing: "0",
-        listingCount: "1",
-      },
-      method: "POST",
-    });
-
     test("creates seed listings with attendees including paid and free", async () => {
       const response = await postSeeds({
         attendeesPerListing: "3",
@@ -97,22 +86,6 @@ describeWithEnv("server (admin seeds)", { db: true }, () => {
       assertArrayIncludes(DEMO_NAMES as readonly string[], [
         decrypted[0]!.name,
       ]);
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/seeds",
-          {
-            attendeesPerListing: "0",
-            csrfToken: "invalid",
-            listingCount: "1",
-          },
-          await testCookie(),
-        ),
-      );
-
-      expect(response.status).toBe(403);
     });
 
     test("created listings are active", async () => {

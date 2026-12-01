@@ -19,7 +19,6 @@ import {
   expectFlashRedirect,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -56,12 +55,6 @@ const refundStateOf = async (id: number, label: string) => {
 };
 
 describeWithEnv("server (provider refund recovery)", { db: true }, () => {
-  testRequiresAuth(MISSING_CASE_PATH);
-  testRequiresAuth(MISSING_CASE_PATH, {
-    body: { choice: "provider_confirmed_returned", revision: "1" },
-    method: "POST",
-  });
-
   test("returns 403 when a manager submits a copied owner decision", async () => {
     const cookie = await createTestManagerSession(
       "refund-case-manager-post",

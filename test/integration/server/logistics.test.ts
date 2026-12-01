@@ -13,7 +13,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingWithAttendeeAndLogistics } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -53,8 +52,6 @@ const createBookingWithAgent = async (
 
 describeWithEnv("server (admin logistics)", { db: true }, () => {
   describe("GET /admin/logistics", () => {
-    testRequiresAuth("/admin/logistics");
-
     test("shows logistics agent management", async () => {
       const response = await adminGet("/admin/logistics");
       await expectHtmlResponse(response, 200, "Logistics", "Logistics agents");

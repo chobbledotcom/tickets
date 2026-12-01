@@ -18,7 +18,6 @@ import {
   cachedAdminPage,
   expectFlashRedirect,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -80,8 +79,6 @@ const flashInfo = (response: Response): string | undefined => {
 
 describeWithEnv("server (admin privacy)", { db: true }, () => {
   describe("GET /admin/privacy", () => {
-    testRequiresAuth("/admin/privacy");
-
     // Assertions about the page's default state share one render.
     const expectPrivacyPageSays = cachedAdminPage("/admin/privacy");
 
@@ -291,11 +288,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
   });
 
   describe("POST /admin/privacy/orphans", () => {
-    testRequiresAuth("/admin/privacy/orphans", {
-      body: { retention: "182" },
-      method: "POST",
-    });
-
     // A year-old orphan is the point: auto-purge is on by default and the
     // orphan prune is due on a fresh database, so a save that let the scheduler
     // run would reap this record under the previous 182-day retention. The
@@ -364,11 +356,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
   });
 
   describe("POST /admin/privacy/erase", () => {
-    testRequiresAuth("/admin/privacy/erase", {
-      body: { contactType: "email", identifier: "x@example.com" },
-      method: "POST",
-    });
-
     // These three are the only direct cover of this handler's three arms. The
     // story "The organiser keeps only the personal details the site still
     // needs" tells the same journeys in the organiser's own words, and a

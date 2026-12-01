@@ -5,7 +5,6 @@ import {
   expectFlash,
   expectIncludesAll,
   expectRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -36,8 +35,6 @@ const sendAcceptedSentryTest = async (
 };
 
 describeWithEnv("server (admin Sentry test)", { db: true }, () => {
-  testRequiresAuth("/admin/debug/sentry", { method: "POST" });
-
   test("shows an inline test form when Sentry is configured", async () => {
     using _env = withEnv({ SENTRY_URL: SENTRY_DSN });
     const response = await adminGet("/admin/debug");

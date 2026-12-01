@@ -8,7 +8,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -23,8 +22,6 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   describe("GET /admin/backup", () => {
-    testRequiresAuth("/admin/backup");
-
     test("shows backup details and console restore instructions", async () => {
       const response = await adminGet("/admin/backup");
       await expectHtmlResponse(
@@ -91,11 +88,6 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   });
 
   describe("POST /admin/backup/create", () => {
-    testRequiresAuth("/admin/backup/create", {
-      body: {},
-      method: "POST",
-    });
-
     test("creates a backup", async () => {
       await createTestListing({ name: "Backup Test" });
       const { response } = await adminFormPost("/admin/backup/create");
@@ -165,8 +157,6 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   });
 
   describe("GET /admin/backup/download/:filename", () => {
-    testRequiresAuth("/admin/backup/download/backup-local-test.zip");
-
     test("rejects an invalid filename", async () => {
       const response = await adminGet(
         "/admin/backup/download/not-a-backup.txt",

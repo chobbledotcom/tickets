@@ -9,7 +9,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -45,8 +44,6 @@ const postRepeatedOptions = async (
 
 describeWithEnv("server (admin attributes)", { db: true }, () => {
   describe("GET /admin/attributes", () => {
-    testRequiresAuth("/admin/attributes");
-
     test("shows the empty state", async () => {
       await expectHtmlResponse(
         await adminGet("/admin/attributes"),
@@ -71,20 +68,6 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
 
   describe("listing attributes tab", () => {
     beforeEach(() => enableFeature("attributes"));
-
-    testRequiresAuth("/admin/listing/1/attributes", {
-      setup: async () => {
-        await createTestListing({ name: "Auth listing" });
-      },
-    });
-
-    testRequiresAuth("/admin/listing/1/attributes", {
-      body: { optionIds: "1" },
-      method: "POST",
-      setup: async () => {
-        await createTestListing({ name: "Auth listing post" });
-      },
-    });
 
     test("returns 404 for a missing listing", async () => {
       expectStatus(404)(await adminGet("/admin/listing/999999/attributes"));

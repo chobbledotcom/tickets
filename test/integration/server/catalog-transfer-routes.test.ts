@@ -12,7 +12,6 @@ import {
   expectFlashRedirect,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -58,8 +57,6 @@ const expectLogged = async (text: string): Promise<void> => {
 
 describeWithEnv("server (catalog transfer)", { db: true }, () => {
   describe("GET export", () => {
-    testRequiresAuth("/admin/listing/1/export.json");
-
     test("downloads a listing as a JSON attachment", async () => {
       const listing = await createTestListing({ name: "Exportable" });
       const response = await adminGet(
@@ -132,8 +129,6 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
   });
 
   describe("import page", () => {
-    testRequiresAuth("/admin/catalog/import");
-
     test("renders the upload form", async () => {
       const response = await adminGet("/admin/catalog/import");
       expectStatus(200)(response);
@@ -143,11 +138,6 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
   });
 
   describe("POST import", () => {
-    testRequiresAuth("/admin/catalog/import", {
-      body: {},
-      method: "POST",
-    });
-
     test("is disabled in demo mode", async () => {
       const { setDemoModeForTest } = await import("#shared/demo/mode.ts");
       setDemoModeForTest(true);

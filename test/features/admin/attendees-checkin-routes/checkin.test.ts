@@ -16,7 +16,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import {
   brunoOnTwoListings,
@@ -66,21 +65,6 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
   };
 
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/checkin", () => {
-    testRequiresAuth("/admin/listing/1/attendee/1/checkin", {
-      body: {},
-      method: "POST",
-      setup: async () => {
-        await setupCheckinListingAndAttendee();
-      },
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const { response } = await checkinAction({
-        csrfToken: "invalid-token",
-      })();
-      expect(response.status).toBe(403);
-    });
-
     test("returns 404 for non-existent attendee", async () => {
       await setupCheckinListingAndAttendee();
 

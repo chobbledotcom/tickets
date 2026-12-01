@@ -10,7 +10,6 @@ import {
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -18,8 +17,6 @@ import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv("server bulk email > compose", { db: true }, () => {
   describe("GET /admin/emails", () => {
-    testRequiresAuth("/admin/emails");
-
     test("renders the compose page for an owner", async () => {
       expectHtmlResponse(
         await adminGet("/admin/emails"),

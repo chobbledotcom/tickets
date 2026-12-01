@@ -8,16 +8,13 @@ import {
   ledgerPageHtml,
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
-import { expectIncludesAll, testRequiresAuth } from "#test-utils/assertions.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin ledger list views)", { db: true }, () => {
-  testRequiresAuth("/admin/ledger");
-  testRequiresAuth("/admin/ledger/attendee/1");
-
   test("renders recent transfers with the listing name resolved as a link", async () => {
     await seededSale("Summer Concert", 2500);
     const html = await ledgerPageHtml("/admin/ledger?view=dual");
