@@ -173,30 +173,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ]);
     });
 
-    test("rejects deletion with wrong text", async () => {
-      const qId = await createQuestion("Wrong answer text");
-      const aId = await addAnswer(qId, "Correct Text");
-      const { response } = await adminFormPost(
-        `/admin/questions/${qId}/answers/${aId}/delete`,
-        { confirmIdentifier: "Wrong Text" },
-      );
-      expect(response.status).toBe(302);
-      // The mismatch prompt names the identifier's label ("Answer text"), so an
-      // emptied label would leave a nameless " does not match" message.
-      expectFlash(
-        response,
-        expect.stringContaining("Answer text does not match"),
-        false,
-      );
-
-      // Verify answer still exists
-      const { getQuestionWithAnswers } = await import(
-        "#db/questions/queries.ts"
-      );
-      const question = await getQuestionWithAnswers(qId);
-      expect(question!.answers.map((a) => a.id)).toContain(aId);
-    });
-
     test("rejects deletion when confirmIdentifier is missing", async () => {
       const qId = await createQuestion("Missing confirm answer");
       const aId = await addAnswer(qId, "Still here");

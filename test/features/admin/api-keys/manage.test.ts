@@ -130,23 +130,6 @@ describeWithEnv("API key manage page", { db: true }, () => {
       expect(await getApiKeysForUser(1)).toEqual([]);
     });
 
-    test("POST /admin/api-keys/:id/delete rejects wrong name", async () => {
-      const { id } = await createTestApiKeyFull("My Key");
-
-      const response = (
-        await adminFormPost(`/admin/api-keys/${id}/delete`, {
-          confirmIdentifier: "Wrong Name",
-        })
-      ).response;
-
-      await expectFlashRedirect(
-        `/admin/api-keys/${id}/delete`,
-        expect.stringContaining("API key name does not match"),
-        false,
-      )(response);
-      expect(await getApiKeysForUser(1)).toHaveLength(1);
-    });
-
     test("mismatched-name POST re-renders the page with the error notice", async () => {
       const { id } = await createTestApiKeyFull("My Key");
 

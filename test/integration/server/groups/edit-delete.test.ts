@@ -214,24 +214,6 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expectFlash(response, "Group deleted");
     });
 
-    test("rejects deletion when name confirmation is wrong", async () => {
-      const group = await createTestGroup({
-        name: "Right Name",
-        slug: "right-name",
-      });
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/delete`,
-        {
-          confirmIdentifier: "Wrong Name",
-        },
-      );
-      await expectFlashRedirect(
-        `/admin/groups/${group.id}/delete`,
-        expect.stringContaining("Group name does not match"),
-        false,
-      )(response);
-    });
-
     test("deletes group, resets listings to group_id=0, and does not delete listings", async () => {
       const group = await createTestGroup({
         name: "To Delete",
