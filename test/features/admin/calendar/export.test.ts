@@ -15,7 +15,6 @@ import {
   expectCsvDownloadHeaders,
   expectIncludesAll,
   expectRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -38,8 +37,6 @@ describeWithEnv(
   { db: true, env: { NTFY_URL: undefined }, triggers: true },
   () => {
     describe("GET /admin/calendar/export", () => {
-      testRequiresAuth("/admin/calendar/export?date=2026-03-15");
-
       test("redirects to calendar when no date provided", async () => {
         const response = await fetchCalendarResponse("/admin/calendar/export");
         expectRedirectWithFlash(

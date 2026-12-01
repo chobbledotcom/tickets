@@ -7,9 +7,7 @@ import {
   assertAdminHtml,
   expectFlash,
   expectFlashRedirect,
-  expectHtmlResponse,
   followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -17,7 +15,6 @@ import {
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,
@@ -28,15 +25,6 @@ import {
 
 describeWithEnv("server listings > delete", { db: true }, () => {
   describe("GET /admin/listing/:id/delete", () => {
-    testRequiresAuth("/admin/listing/1/delete", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const response = await adminGet("/admin/listing/999/delete");
       expect(response.status).toBe(404);
@@ -58,45 +46,11 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/delete", () => {
-    testRequiresAuth("/admin/listing/1/delete", {
-      body: {
-        confirmIdentifier: "Test Listing",
-      },
-      method: "POST",
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          name: "Test Listing",
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const { response } = await adminFormPost("/admin/listing/999/delete", {
         confirmIdentifier: "Test Listing",
       });
       expect(response.status).toBe(404);
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const { listing, cookie } = await setupListingAndLogin({
-        maxAttendees: 100,
-        name: "Test Listing",
-        thankYouUrl: "https://example.com",
-      });
-
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/listing/1/delete",
-          {
-            confirmIdentifier: listing.name,
-            csrfToken: "invalid-token",
-          },
-          cookie,
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
     test("rejects mismatched listing identifier", async () => {

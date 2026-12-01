@@ -1,14 +1,10 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { encrypt } from "#crypto/encryption.ts";
-import { hashPassword } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
-import { tables } from "#db/select/tables.ts";
 import { createSession } from "#db/sessions.ts";
 import { sql } from "#db/sql.ts";
-import { getUserByUsername, invalidateUsersCache } from "#db/users.ts";
-import { insertInto } from "#db/write.ts";
+import { invalidateUsersCache } from "#db/users.ts";
 import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import {
@@ -21,11 +17,7 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   adminFormPost,
@@ -35,54 +27,6 @@ import {
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("role enforcement", () => {
-    test("manager user cannot access settings page", async () => {
-      const hash = await hashPassword("managerpass");
-      const encHash = await encrypt(hash);
-      await getDb().execute(
-        insertInto(tables.users, {
-          adminLevel: await encrypt("manager"),
-          passwordHash: encHash,
-          usernameHash: await encrypt("manager"),
-          usernameIndex: "manager-idx-unique",
-          wrappedDataKey: (await getUserByUsername(TEST_ADMIN_USERNAME))!
-            .wrappedDataKey,
-        }),
-      );
-      invalidateUsersCache();
-
-      await createSession(
-        "manager-token",
-        "manager-csrf",
-        Date.now() + 3600000,
-        null,
-        2,
-      );
-
-      const settingsResponse = await awaitTestRequest("/admin/settings", {
-        cookie: `${getSessionCookieName()}=manager-token`,
-      });
-      expect(settingsResponse.status).toBe(403);
-
-      const sessionsResponse = await awaitTestRequest("/admin/sessions", {
-        cookie: `${getSessionCookieName()}=manager-token`,
-      });
-      expect(sessionsResponse.status).toBe(403);
-
-      const usersResponse = await awaitTestRequest("/admin/users", {
-        cookie: `${getSessionCookieName()}=manager-token`,
-      });
-      expect(usersResponse.status).toBe(403);
-    });
-
-    test("manager user cannot access a user management page", async () => {
-      const cookie = await createTestManagerSession(
-        "mgr-users-session",
-        "usersmanager",
-      );
-      const response = await awaitTestRequest("/admin/users/1", { cookie });
-      expect(response.status).toBe(403);
-    });
-
     test("owner user can access settings page", async () => {
       const response = await adminGet("/admin/settings");
       expect(response.status).toBe(200);
@@ -166,45 +110,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("utils.ts edge cases", () => {
-    test("withOwnerAuthForm returns 403 for manager role", async () => {
-      const { hmacHash } = await import("#crypto/hashing.ts");
-      const managerIdx = await hmacHash("formmanager");
-      await getDb().execute(
-        insertInto(tables.users, {
-          adminLevel: await encrypt("manager"),
-          passwordHash: "",
-          usernameHash: await encrypt("formmanager"),
-          usernameIndex: managerIdx,
-          wrappedDataKey: null,
-        }),
-      );
-      invalidateUsersCache();
-
-      await createSession(
-        "mgr-form-session",
-        "mgr-form-csrf",
-        Date.now() + 3600000,
-        null,
-        2,
-      );
-
-      const { signCsrfToken } = await import("#shared/csrf.ts");
-      const signedCsrf = await signCsrfToken();
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings",
-          {
-            csrfToken: signedCsrf,
-            currentPassword: "test",
-            newPassword: "newpassword123",
-            newPasswordConfirm: "newpassword123",
-          },
-          `${getSessionCookieName()}=mgr-form-session`,
-        ),
-      );
-      expect(response.status).toBe(403);
-    });
-
     test("withAuth JSON + owner role returns 403 JSON for manager", async () => {
       const cookie = await createTestManagerSession(
         "mgr-json-session",

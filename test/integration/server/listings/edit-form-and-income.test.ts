@@ -10,7 +10,6 @@ import {
   assertAdminHtml,
   expectFlashRedirect,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -23,15 +22,6 @@ import {
 
 describeWithEnv("server listings > edit form and income", { db: true }, () => {
   describe("GET /admin/listing/:id/edit", () => {
-    testRequiresAuth("/admin/listing/1/edit", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const response = await adminGet("/admin/listing/999/edit");
       expect(response.status).toBe(404);

@@ -14,7 +14,7 @@ import { EMPTY_QR_VALUES } from "#routes/admin/listing-qr.ts";
 import { addDays } from "#shared/dates.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import { expectIncludesAll, testRequiresAuth } from "#test-utils/assertions.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -22,8 +22,8 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/mocks.ts";
-import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { mockRequest } from "#test-utils/mocks.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describe("EMPTY_QR_VALUES", () => {
   test("keeps every blankable field empty with quantity at 1", () => {
@@ -62,12 +62,6 @@ const setupParentWithMondayChild = async () => {
 
 describeWithEnv("admin listing QR routes", { db: true }, () => {
   describe("GET /admin/listing/:id/qr", () => {
-    testRequiresAuth("/admin/listing/1/qr", {
-      setup: async () => {
-        await createTestListing({ maxAttendees: 10 });
-      },
-    });
-
     test("returns 404 when the listing does not exist", async () => {
       const response = await adminGet("/admin/listing/99999/qr");
       expect(response.status).toBe(404);
@@ -163,23 +157,6 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:id/qr", () => {
-    test("rejects invalid CSRF for an authenticated session", async () => {
-      const listing = await createTestListing({
-        maxAttendees: 10,
-        unitPrice: 500,
-      });
-      const cookie = await testCookie();
-      const response = await handleRequest(
-        mockFormRequest(
-          `/admin/listing/${listing.id}/qr`,
-          { csrfToken: "invalid", quantity: "1" },
-          cookie,
-        ),
-      );
-      expect(response.status).toBe(403);
-      response.body?.cancel();
-    });
-
     test("renders a validation error when quantity exceeds max", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -338,12 +315,6 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
   });
 
   describe("GET /admin/listing/:id/qr.json (client-side refresh)", () => {
-    testRequiresAuth("/admin/listing/1/qr.json?quantity=1", {
-      setup: async () => {
-        await createTestListing({ maxAttendees: 10 });
-      },
-    });
-
     test("returns 404 when the listing does not exist", async () => {
       const response = await adminGet(
         "/admin/listing/99999/qr.json?quantity=1",

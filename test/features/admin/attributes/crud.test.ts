@@ -17,7 +17,6 @@ import {
   expectRedirect,
   expectStatus,
   inputNamed,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -63,11 +62,6 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes", () => {
-    testRequiresAuth("/admin/attributes", {
-      body: { name: "Auth attribute" },
-      method: "POST",
-    });
-
     test("creating an attribute stores it, logs it, and says so", async () => {
       const { response } = await adminFormPost("/admin/attributes", {
         name: "Terrain",

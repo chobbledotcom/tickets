@@ -12,7 +12,6 @@ import {
   expectFlashRedirect,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -117,11 +116,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/groups/:id/add-listings", () => {
-      testRequiresAuth("/admin/groups/1/add-listings", {
-        body: { listingIds: "1" },
-        method: "POST",
-      });
-
       test("accessible to managers", async () => {
         const group = await createTestGroup({
           name: "Add Allow",

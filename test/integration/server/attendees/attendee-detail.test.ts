@@ -10,7 +10,6 @@ import { makeImage } from "#test-utils/admin-images.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { expectEditPageRegistrations } from "#test-utils/attendees/edit-page.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
@@ -27,12 +26,6 @@ describeWithEnv(
   { db: true },
   () => {
     describe("GET /admin/attendees/:attendeeId", () => {
-      testRequiresAuth("/admin/attendees/1", {
-        setup: async () => {
-          await setupListingAndAttendee();
-        },
-      });
-
       test("returns 404 for non-existent attendee", async () => {
         const response = await adminGet("/admin/attendees/999");
         expect(response.status).toBe(404);

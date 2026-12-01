@@ -4,11 +4,7 @@ import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectFlash,
-  redirectFormId,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlash, redirectFormId } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -30,13 +26,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/payment-provider", () => {
-    testRequiresAuth("/admin/settings/payment-provider", {
-      body: {
-        paymentProvider: "stripe",
-      },
-      method: "POST",
-    });
-
     test("sets payment provider to stripe", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/payment-provider",

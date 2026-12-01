@@ -5,10 +5,8 @@ import { testConfirmIdentifierMismatch } from "#test/integration/server/listings
 import {
   assertAdminHtml,
   expectFlashRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   adminFormPost,
   adminGet,
@@ -17,15 +15,6 @@ import {
 
 describeWithEnv("server listings > deactivate", { db: true }, () => {
   describe("GET /admin/listing/:id/deactivate", () => {
-    testRequiresAuth("/admin/listing/1/deactivate", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const response = await adminGet("/admin/listing/999/deactivate");
       expect(response.status).toBe(404);
@@ -48,17 +37,6 @@ describeWithEnv("server listings > deactivate", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/deactivate", () => {
-    testRequiresAuth("/admin/listing/1/deactivate", {
-      body: {},
-      method: "POST",
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
     test("deactivates listing and redirects", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,

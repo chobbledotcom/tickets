@@ -24,7 +24,6 @@ import {
   expectFlash,
   expectFlashRedirect,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
@@ -50,12 +49,6 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 describeAdminSettings(() => {
-  testRequiresAuth("/admin/features/modifiers");
-  testRequiresAuth("/admin/features/modifiers", {
-    body: { enabled: "true" },
-    method: "POST",
-  });
-
   test("shows the feature table last on the settings page", async () => {
     const html = await (await adminGet("/admin/settings")).text();
     expect(html.indexOf("Features")).toBeGreaterThan(

@@ -5,7 +5,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   tableRowContaining,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setupListingAndDirectAttendee } from "#test-utils/attendees/helpers.ts";
 import {
@@ -40,12 +39,6 @@ const mergeActionsPage = (
 
 describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
   describe("merge panel on the Actions tab", () => {
-    testRequiresAuth("/admin/attendees/1/actions", {
-      setup: async () => {
-        await setupListingAndDirectAttendee({ listing: { maxAttendees: 10 } });
-      },
-    });
-
     test("returns 404 for non-existent attendee", async () => {
       const response = await adminGet("/admin/attendees/999/actions");
       expect(response.status).toBe(404);

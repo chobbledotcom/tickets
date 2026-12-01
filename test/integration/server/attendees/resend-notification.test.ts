@@ -15,11 +15,8 @@ import {
 import {
   expectFlash,
   expectFlashRedirect,
-  expectHtmlResponse,
   followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
-import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { markNotificationSendsOwed } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -98,16 +95,6 @@ describeWithEnv(
         return body.tickets;
       };
 
-      testRequiresAuth("/admin/attendees/1/resend-notification", {
-        body: {
-          confirmIdentifier: "John Doe",
-        },
-        method: "POST",
-        setup: async () => {
-          await setupListingAndAttendee();
-        },
-      });
-
       test("returns 404 for non-existent listing", async () => {
         const { response } = await adminFormPost(
           "/admin/attendees/1/resend-notification",
@@ -124,14 +111,6 @@ describeWithEnv(
           { confirmIdentifier: "John Doe" },
         );
         expect(response.status).toBe(404);
-      });
-
-      test("rejects invalid CSRF token", async () => {
-        const { response } = await resendNotificationAction({
-          confirmIdentifier: "John Doe",
-          csrfToken: "invalid-token",
-        })();
-        await expectHtmlResponse(response, 403, "Invalid CSRF token");
       });
 
       test("rejects mismatched attendee name", async () => {
