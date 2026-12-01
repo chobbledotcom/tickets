@@ -359,6 +359,7 @@ const apiProblems = async (
   shop: Shop,
   row: Doomed & { api: Delete },
 ): Promise<string[]> => {
+  // single-assignment-ignore: an API DELETE request, not a Map
   const answer = await shop.api.delete(row.api.path, {
     confirm_identifier: WRONG,
   });
@@ -373,6 +374,16 @@ const apiProblems = async (
   return [...said, ...(await keptProblems(shop, row))];
 };
 
+/** Every problem that `check` finds, one row after another. */
+const problemsInTurn = <Row>(
+  rows: Row[],
+  check: (row: Row) => Promise<string[]>,
+): Promise<string[]> =>
+  rows.reduce<Promise<string[]>>(
+    async (found, row) => [...(await found), ...(await check(row))],
+    Promise.resolve([]),
+  );
+
 const hasPage = (row: Doomed): row is Doomed & { page: Delete } =>
   row.page !== undefined;
 
@@ -382,19 +393,19 @@ const hasApi = (row: Doomed): row is Doomed & { api: Delete } =>
 describeWithEnv("a delete with the wrong name", { db: true }, () => {
   test("the delete page refuses it, says which name it wanted, and keeps the record", async () => {
     const shop = await seededShop();
-    const problems: string[] = [];
-    for (const row of shop.rows.filter(hasPage)) {
-      problems.push(...(await pageProblems(shop, row)));
-    }
-    expect(problems).toEqual([]);
+    expect(
+      await problemsInTurn(shop.rows.filter(hasPage), (row) =>
+        pageProblems(shop, row),
+      ),
+    ).toEqual([]);
   });
 
   test("the admin API refuses it, says which name it wanted, and keeps the record", async () => {
     const shop = await seededShop();
-    const problems: string[] = [];
-    for (const row of shop.rows.filter(hasApi)) {
-      problems.push(...(await apiProblems(shop, row)));
-    }
-    expect(problems).toEqual([]);
+    expect(
+      await problemsInTurn(shop.rows.filter(hasApi), (row) =>
+        apiProblems(shop, row),
+      ),
+    ).toEqual([]);
   });
 });
