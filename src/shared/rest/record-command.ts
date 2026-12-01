@@ -5,12 +5,15 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import type {
   DeleteCommand,
   Deleted,
+  DeleteVerdict,
   InputValidator,
   Missing,
+  RecordActor,
   RecordRule,
+  RecordWriteFacts,
+  RecordWrites,
   Refused,
-  UpdateCommand,
-  WriteCommand,
+  WritesFromRecord,
   WriteVerdict,
 } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -25,43 +28,6 @@ export const ruleFromValidator =
     const error = await validate(input, stored?.id);
     return error === null ? okResult(input) : errorResult(error);
   };
-
-/** The words every command write shares: its refusal message, its missing-row
- *  error, and its activity line. */
-type CommandWords<Error extends string, Log> = {
-  /** The operator-facing message for one domain error. */
-  message: (error: Error) => string;
-  /** One error that means the row is not there, rather than a refusal. */
-  notFound?: Error;
-  /** The activity line the write commits with the row. */
-  log: Log;
-};
-
-export type CommandWrite<Row, Error extends string = string> = CommandWords<
-  Error,
-  (row: Row) => Promise<unknown>
-> & {
-  /** The domain write: the saved row, or the error it refused with. */
-  write: () => Promise<Result<Row, Error>>;
-};
-
-/** The optional absent-row error, spread into a command config. */
-const notFoundField = <Error extends string>(notFound: Error | undefined) =>
-  notFound === undefined ? {} : { notFound };
-
-/** Run one command-record write and answer its verdict. */
-export const writeAndLog = async <Row, Error extends string = string>(
-  config: CommandWrite<Row, Error>,
-): Promise<WriteVerdict<Row>> => {
-  const saved = await config.write();
-  if (!saved.ok) {
-    return config.notFound === saved.error
-      ? { kind: "not-found" as const }
-      : { kind: "refused" as const, message: config.message(saved.error) };
-  }
-  await config.log(saved.value);
-  return { kind: "written", row: saved.value };
-};
 
 /** Run the record's one rule, then a command that answers its own verdict.
  * The answer is the command's own answers, or the rule's refusal. */
@@ -79,70 +45,6 @@ export const ruledCommand = async <
   return ruled.ok
     ? config.run(ruled.value)
     : { kind: "refused", message: ruled.error };
-};
-
-/** The facts one command write runs with. */
-type CommandRun<Row, Input, Error extends string = string> = {
-  input: Input;
-  stored: Row | null;
-  rule: RecordRule<Input, Row>;
-  write: (value: Input) => Promise<Result<Row, Error>>;
-  message: (error: Error) => string;
-  notFound?: Error;
-  log: (row: Row) => Promise<unknown>;
-};
-
-/** Run the record's one rule, then the command write. */
-export const commitCommand = async <Row, Input, Error extends string = string>(
-  config: CommandRun<Row, Input, Error>,
-): Promise<WriteVerdict<Row>> =>
-  ruledCommand({
-    input: config.input,
-    rule: config.rule,
-    run: (value) =>
-      writeAndLog({
-        log: config.log,
-        message: config.message,
-        write: () => config.write(value),
-        ...notFoundField(config.notFound),
-      }),
-    stored: config.stored,
-  });
-
-/** Run one command write inside a transaction, so its log line commits with
- *  the row it names. */
-export const transactCommand = async <
-  Row,
-  Input,
-  Error extends string = string,
->(
-  config: Omit<CommandRun<Row, Input, Error>, "stored" | "write" | "log"> & {
-    write: (tx: TxScope, value: Input) => Promise<Result<Row, Error>>;
-    log: (row: Row, tx: TxScope) => Promise<unknown>;
-  },
-): Promise<WriteVerdict<Row>> =>
-  withTransaction((tx) =>
-    commitCommand<Row, Input, Error>({
-      input: config.input,
-      log: (row) => config.log(row, tx),
-      message: config.message,
-      rule: config.rule,
-      stored: null,
-      write: (value) => config.write(tx, value),
-      ...notFoundField(config.notFound),
-    }),
-  );
-
-/** Load one command record's row, then save it. A missing row answers
- * not-found. */
-export const updateIfPresent = async <Row, Input>(
-  load: (id: number) => Promise<Row | null>,
-  save: (row: Row, input: Input) => Promise<WriteVerdict<Row>>,
-  id: number,
-  input: Input,
-): Promise<WriteVerdict<Row>> => {
-  const row = await load(id);
-  return row === null ? { kind: "not-found" } : save(row, input);
 };
 
 /** The steps one record delete runs. */
@@ -164,14 +66,6 @@ export const deleteIfPresent = async <Row>(
   return { kind: "deleted" };
 };
 
-/** Load one command record's row, delete it, and log the deletion. */
-export const deleteAndLog = <Row>(
-  id: number,
-  config: DeleteSteps<Row> & {
-    log: (row: Row) => Promise<unknown>;
-  },
-): Promise<Deleted | Missing> => deleteIfPresent(id, config);
-
 /** Build one record's delete command from its load, destroy, and log steps. */
 export const deleteCommand =
   <Row>(
@@ -180,64 +74,212 @@ export const deleteCommand =
     log: (row: Row) => Promise<unknown>,
   ) =>
   (id: number): Promise<Deleted | Missing> =>
-    deleteAndLog(id, { destroy, load, log });
+    deleteIfPresent(id, { destroy, load, log });
 
-/** The three writes of a content record with a slug: its domain create,
- *  update, and delete. It also carries the words its slug error and activity
- *  line use. */
-export const contentCommands = <
-  Row extends { id: number; name: string },
-  Input,
-  Error extends string = string,
->(config: {
-  load: (id: number) => Promise<Row | null>;
-  create: (input: Input, tx: TxScope) => Promise<Result<Row, Error>>;
-  update: (
-    id: number,
-    input: Input,
-    tx: TxScope,
-  ) => Promise<Result<Row, Error>>;
-  remove: (row: Row) => Promise<unknown>;
-  log: (name: string, verb: string, tx?: TxScope) => Promise<unknown>;
-  message: () => string;
-  notFound?: Error;
-  rule: RecordRule<Input, Row>;
-  /** An update carries the slug the create generated. */
-  updateInput: (input: Input) => Input;
-}): {
-  create: WriteCommand<Input, WriteVerdict<Row>>;
-  update: UpdateCommand<Input, WriteVerdict<Row>>;
-  remove: DeleteCommand;
-} => {
-  const words = (verb: string) => ({
-    log: (row: Row, tx: TxScope) => config.log(row.name, verb, tx),
-    message: () => config.message(),
-    rule: config.rule,
-  });
-  return {
-    create: (input) =>
-      transactCommand({
-        ...words("created"),
-        input,
-        write: (tx, value) => config.create(value, tx),
-      }),
-    remove: deleteCommand(config.load, config.remove, (row) =>
-      config.log(row.name, "deleted"),
-    ),
-    update: (id, input) =>
-      updateIfPresent(
-        config.load,
-        () =>
-          transactCommand<Row, Input, Error>({
-            ...words("updated"),
-            input: config.updateInput(input),
-            ...(config.notFound === undefined
-              ? {}
-              : { notFound: config.notFound }),
-            write: (tx, value) => config.update(id, value, tx),
-          }),
-        id,
-        input,
-      ),
-  };
+/** Where the activity line of a result write commits. With "shared", one
+ *  transaction holds the domain write and its line. With "own", the domain
+ *  write commits by itself, and the line follows it. */
+type WriteTransaction = "own" | "shared";
+
+const RUN_WRITE: Record<
+  WriteTransaction,
+  <Answer>(work: (tx?: TxScope) => Promise<Answer>) => Promise<Answer>
+> = {
+  own: (work) => work(),
+  shared: withTransaction,
 };
+
+/** The facts a delete reads from its record: the row and its activity line. */
+type RemoveFacts<Row> = Pick<RecordWriteFacts<never, Row>, "load" | "log">;
+
+/** One record delete, built from the record's facts. */
+type RemoveFromRecord<Row, Answer extends DeleteVerdict> = (
+  record: RemoveFacts<Row>,
+) => DeleteCommand<Answer>;
+
+/** A delete that always lands: load the row, delete it, and log it. */
+export const removeRow =
+  <Row>(
+    destroy: (row: Row) => Promise<unknown>,
+  ): RemoveFromRecord<Row, Deleted | Missing> =>
+  (record) =>
+  (id, _input, actor) =>
+    deleteIfPresent(id, {
+      destroy,
+      load: (key) => record.load(key, actor),
+      log: (row) => record.log(row, "deleted"),
+    });
+
+/** A delete that can refuse: it reads the input the door sent, and answers a
+ *  code for each refusal. */
+type RefusableDelete<Row, RemoveError extends string> = {
+  destroy: (row: Row, input: unknown) => Promise<Result<unknown, RemoveError>>;
+  message: (error: RemoveError) => string;
+};
+
+/** The door's arguments to one command on a stored row. */
+type RowCall<Input> = {
+  actor: RecordActor | undefined;
+  id: number;
+  input: Input;
+};
+
+/** Run one delete that can refuse, and log the row when it lands. */
+const removeOrRefuse = async <Row, RemoveError extends string>(
+  record: RemoveFacts<Row>,
+  step: RefusableDelete<Row, RemoveError>,
+  call: RowCall<unknown>,
+): Promise<DeleteVerdict> => {
+  const row = await record.load(call.id, call.actor);
+  if (row === null) return { kind: "not-found" };
+  const removed = await step.destroy(row, call.input);
+  if (!removed.ok) {
+    return { kind: "refused", message: step.message(removed.error) };
+  }
+  await record.log(row, "deleted");
+  return { kind: "deleted" };
+};
+
+/** A delete that can refuse with a code, built from the record's facts. */
+export const removeRowOrRefuse =
+  <Row, RemoveError extends string>(
+    step: RefusableDelete<Row, RemoveError>,
+  ): RemoveFromRecord<Row, DeleteVerdict> =>
+  (record) =>
+  (id, input, actor) =>
+    removeOrRefuse(record, step, { actor, id, input });
+
+/** One domain create or update: the saved row, or a code. A shared
+ *  transaction hands it the transaction it writes in. */
+type ResultWrite<Row, Args extends unknown[], Error extends string> = (
+  ...args: [...Args, tx?: TxScope]
+) => Promise<Result<Row, Error>>;
+
+/** How one save runs and the words its refusal uses. */
+type SaveWords<Error extends string> = {
+  readonly transaction: WriteTransaction;
+  /** The operator-facing message for one domain error. */
+  readonly message: (error: Error) => string;
+  /** One error that means the row is not there, rather than a refusal. */
+  readonly notFound?: Error;
+};
+
+/** The domain writes of a record whose create and update answer a result. */
+type ResultWritesConfig<
+  Row,
+  Input,
+  Error extends string,
+  Remove extends DeleteVerdict,
+> = SaveWords<Error> & {
+  readonly create: ResultWrite<Row, [input: Input], Error>;
+  /** The verb of the create line. It is "created" by default. */
+  readonly createVerb?: string;
+  /** A record that no form or API body edits declares none. */
+  readonly update?: ResultWrite<Row, [id: number, input: Input], Error>;
+  readonly remove: RemoveFromRecord<Row, Remove>;
+};
+
+/** What one save reads: the record's facts and its write words. */
+type SaveContext<Row, Input, Error extends string> = {
+  record: RecordWriteFacts<Input, Row>;
+  words: SaveWords<Error>;
+};
+
+/** One save: its activity verb, its input, the stored row, and its write. */
+type SaveStep<Row, Input, Error extends string> = {
+  input: Input;
+  stored: Row | null;
+  verb: string;
+  write: ResultWrite<Row, [input: Input], Error>;
+};
+
+/** Run one domain write and log its row, in the transaction the record
+ *  chose. A written row commits its line. A code answers not-found or the
+ *  refusal message. */
+const writeLogged = async <Row, Error extends string>(
+  words: SaveWords<Error>,
+  log: (row: Row, tx?: TxScope) => Promise<unknown>,
+  write: (tx?: TxScope) => Promise<Result<Row, Error>>,
+): Promise<WriteVerdict<Row>> =>
+  RUN_WRITE[words.transaction](async (tx) => {
+    const saved = await write(tx);
+    if (!saved.ok) {
+      return words.notFound === saved.error
+        ? { kind: "not-found" as const }
+        : { kind: "refused" as const, message: words.message(saved.error) };
+    }
+    await log(saved.value, tx);
+    return { kind: "written" as const, row: saved.value };
+  });
+
+/** Run the record's one rule, then the logged domain write. */
+const saveRow = <Row, Input, Error extends string>(
+  step: SaveStep<Row, Input, Error>,
+  { record, words }: SaveContext<Row, Input, Error>,
+): Promise<WriteVerdict<Row>> =>
+  ruledCommand({
+    input: step.input,
+    rule: record.rule,
+    run: (value) =>
+      writeLogged(
+        words,
+        (row, tx) => record.log(row, step.verb, tx),
+        (tx) => step.write(value, tx),
+      ),
+    stored: step.stored,
+  });
+
+/** Load the stored row, then save it. A missing row answers not-found. */
+const updateRow = async <Row, Input, Error extends string>(
+  update: ResultWrite<Row, [id: number, input: Input], Error>,
+  context: SaveContext<Row, Input, Error>,
+  call: RowCall<Input>,
+): Promise<WriteVerdict<Row>> => {
+  const stored = await context.record.load(call.id, call.actor);
+  if (stored === null) return { kind: "not-found" };
+  const step = {
+    input: call.input,
+    stored,
+    verb: "updated",
+    write: (value: Input, tx?: TxScope) => update(call.id, value, tx),
+  };
+  return saveRow(step, context);
+};
+
+/**
+ * The write commands of a record whose domain writes answer a result. The
+ * record supplies its load, its one rule, and its activity line, so each
+ * command reads them from the one declaration.
+ */
+export const resultWrites =
+  <
+    Row,
+    Input,
+    Error extends string = never,
+    Remove extends DeleteVerdict = Deleted | Missing,
+  >(
+    config: ResultWritesConfig<Row, Input, Error, Remove>,
+  ): WritesFromRecord<
+    Input,
+    Row,
+    RecordWrites<Input, Row, WriteVerdict<Row>, WriteVerdict<Row>, Remove>
+  > =>
+  (record) => {
+    const context = { record, words: config };
+    const update = config.update;
+    const create = {
+      stored: null,
+      verb: config.createVerb ?? "created",
+      write: config.create,
+    };
+    return {
+      create: (input) => saveRow({ ...create, input }, context),
+      remove: config.remove(record),
+      ...(update === undefined
+        ? {}
+        : {
+            update: (id: number, input: Input, actor?: RecordActor) =>
+              updateRow(update, context, { actor, id, input }),
+          }),
+    };
+  };

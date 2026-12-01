@@ -11,13 +11,9 @@ import {
 import { t } from "#i18n";
 import { CAPPED_REVIEW_FIELDS } from "#shared/records/review-form-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import { logNameActivity, type RecordShapeOf } from "#shared/rest/record.ts";
-import {
-  commitCommand,
-  deleteAndLog,
-  updateIfPresent,
-} from "#shared/rest/record-command.ts";
-import { errorResult, type Result } from "#shared/result.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
+import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
+import { errorResult } from "#shared/result.ts";
 import {
   type ReviewInput,
   type ReviewRuleError,
@@ -40,28 +36,6 @@ const rule = (input: ReviewInput) => {
   return result.ok ? result : errorResult(t(REVIEW_ERROR_KEYS[result.error]));
 };
 
-const logReview = logNameActivity("Review");
-
-const refused = (): string => t("reviews.error.url_taken");
-
-const commitReview =
-  (
-    action: "created" | "updated",
-    write: (input: ReviewInput) => Promise<Result<Review, "urlTaken">>,
-  ) =>
-  (input: ReviewInput) =>
-    commitCommand<Review, ReviewInput, "urlTaken">({
-      input,
-      log: (row) => logReview(row.name, action),
-      message: refused,
-      rule,
-      stored: null,
-      write,
-    });
-
-const saveReview = (id: number) =>
-  commitReview("updated", (input) => updateReview(id, input));
-
 export const reviewRecord = defineNamedRowRecord<
   RecordShapeOf<Review, ReviewInput>
 >()({
@@ -72,20 +46,11 @@ export const reviewRecord = defineNamedRowRecord<
   nameLabel: "reviews.field.name",
   rule,
   surface: { deleteDestination: "reviewDelete", list: "siteReviews" },
-  write: {
-    create: commitReview("created", createReview),
-    remove: (id) =>
-      deleteAndLog(id, {
-        destroy: () => deleteReview(id),
-        load: getReviewById,
-        log: (row) => logReview(row.name, "deleted"),
-      }),
-    update: (id, input) =>
-      updateIfPresent(
-        getReviewById,
-        (_row, value) => saveReview(id)(value),
-        id,
-        input,
-      ),
-  },
+  write: resultWrites<Review, ReviewInput, "urlTaken">({
+    create: createReview,
+    message: () => t("reviews.error.url_taken"),
+    remove: removeRow((review) => deleteReview(review.id)),
+    transaction: "own",
+    update: updateReview,
+  }),
 });

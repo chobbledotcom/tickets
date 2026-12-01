@@ -123,6 +123,21 @@ export type RecordWrites<
   readonly update?: UpdateCommand<Input, Update>;
 };
 
+/** The facts a record gives its built write commands: its read by key, its
+ *  one rule, and its activity line. */
+export type RecordWriteFacts<Input, FullRow> = {
+  readonly load: LoadCommand<FullRow>;
+  readonly log: (row: FullRow, verb: string, tx?: TxScope) => Promise<unknown>;
+  readonly rule: RecordRule<Input, FullRow>;
+};
+
+/** Write commands that a record builds from its own facts. */
+export type WritesFromRecord<
+  Input,
+  FullRow,
+  Writes extends RecordWrites<Input, FullRow> = RecordWrites<Input, FullRow>,
+> = (facts: RecordWriteFacts<Input, FullRow>) => Writes;
+
 /** The guard a JSON delete answers beyond the confirmation check. */
 export type DeleteRefusal = (
   id: number,
@@ -375,8 +390,11 @@ export interface RecordSpec<
   readonly table?: TableHandle<RecordTableOf<Shape>>;
   /** A record whose writes go through a domain boundary rather than its table
    * statement gives its three commands here. Each command applies `rule`
-   * itself, so the one rule still holds at both doors. */
-  readonly write?: RecordWrites<InputOf<Shape>, FullRowOf<Shape>>;
+   * itself, so the one rule still holds at both doors. Commands built from
+   * the record's facts get `rule` from the record. */
+  readonly write?:
+    | RecordWrites<InputOf<Shape>, FullRowOf<Shape>>
+    | WritesFromRecord<InputOf<Shape>, FullRowOf<Shape>>;
 }
 
 /** One admin record, with its write commands. `Answers` is what its
