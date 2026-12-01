@@ -11,7 +11,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
@@ -34,8 +33,6 @@ describeWithEnv("server (admin news)", { db: true }, () => {
   };
 
   describe("list + new", () => {
-    testRequiresAuth(BASE);
-
     test("empty state renders the no-posts message", async () => {
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
       assertStringIncludes(html, "No news posts yet");

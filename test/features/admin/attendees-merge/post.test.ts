@@ -9,7 +9,6 @@ import {
   expectFlash,
   expectFlashRedirect,
   expectHtmlResponse,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setupListingAndDirectAttendee } from "#test-utils/attendees/helpers.ts";
 import {
@@ -72,21 +71,6 @@ const expectMoneyDecisionMerge = async (
 
 describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
   describe("POST /admin/attendees/:attendeeId/merge", () => {
-    testRequiresAuth("/admin/attendees/1/merge", {
-      body: {
-        sourceToken: "some-token",
-      },
-      method: "POST",
-      setup: async () => {
-        const listing = await createTestListing({ maxAttendees: 10 });
-        await createTestAttendeeDirect(
-          listing.id,
-          "John Doe",
-          "john@example.com",
-        );
-      },
-    });
-
     test("returns 404 for non-existent target attendee", async () => {
       const { response } = await adminFormPost("/admin/attendees/999/merge", {
         sourceToken: "some-token",

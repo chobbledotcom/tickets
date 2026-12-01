@@ -10,7 +10,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -34,8 +33,6 @@ describeWithEnv(
     });
 
     describe("GET /admin/groups/:id — detail & sharing", () => {
-      testRequiresAuth("/admin/groups/1");
-
       test("accessible to managers", async () => {
         const group = await createTestGroup({
           name: "Detail Allow",

@@ -1,6 +1,7 @@
 // effects: pure
 /** The external source fields: the API bodies and the JSON body read derive
- *  from this one list. */
+ *  from this one list. The source rule enforces the URL pattern cap, because
+ *  the record does not use this list for its caps. */
 
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 

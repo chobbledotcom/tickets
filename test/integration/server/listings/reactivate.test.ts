@@ -5,26 +5,13 @@ import { testConfirmIdentifierMismatch } from "#test/integration/server/listings
 import {
   assertAdminHtml,
   expectFlashRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  createTestListing,
-  deactivateTestListing,
-} from "#test-utils/db-helpers/listings.ts";
+import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > reactivate", { db: true }, () => {
   describe("GET /admin/listing/:id/reactivate", () => {
-    testRequiresAuth("/admin/listing/1/reactivate", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
     test("shows reactivate confirmation page when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,

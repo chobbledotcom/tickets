@@ -7,7 +7,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -18,12 +17,6 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("holiday entity page", { db: true }, () => {
   describe("GET /admin/holidays/:id", () => {
-    testRequiresAuth("/admin/holidays/1", {
-      setup: async () => {
-        await createTestHoliday();
-      },
-    });
-
     test("shows the edit tab by default", async () => {
       const holiday = await createTestHoliday({
         endDate: "2026-12-26",
@@ -54,12 +47,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/:id/edit", () => {
-    testRequiresAuth("/admin/holidays/1/edit", {
-      setup: async () => {
-        await createTestHoliday();
-      },
-    });
-
     test("shows edit form with pre-filled values", async () => {
       const holiday = await createTestHoliday({
         endDate: "2026-12-26",
@@ -84,18 +71,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("POST /admin/holidays/:id/edit", () => {
-    testRequiresAuth("/admin/holidays/1/edit", {
-      body: {
-        endDate: "2026-12-25",
-        name: "Updated",
-        startDate: "2026-12-25",
-      },
-      method: "POST",
-      setup: async () => {
-        await createTestHoliday();
-      },
-    });
-
     test("updates holiday", async () => {
       const holiday = await createTestHoliday({ name: "Christmas" });
       const { response } = await adminFormPost(
@@ -178,12 +153,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("GET /admin/holidays/:id/delete", () => {
-    testRequiresAuth("/admin/holidays/1/delete", {
-      setup: async () => {
-        await createTestHoliday();
-      },
-    });
-
     test("shows delete confirmation page", async () => {
       const holiday = await createTestHoliday({ name: "Christmas" });
       const response = await adminGet(`/admin/holidays/${holiday.id}/delete`);
@@ -203,14 +172,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
   });
 
   describe("POST /admin/holidays/:id/delete", () => {
-    testRequiresAuth("/admin/holidays/1/delete", {
-      body: { confirmIdentifier: "Test Holiday" },
-      method: "POST",
-      setup: async () => {
-        await createTestHoliday();
-      },
-    });
-
     test("deletes holiday with correct name confirmation", async () => {
       const holiday = await createTestHoliday({ name: "To Delete" });
       await deleteTestHoliday(holiday.id);

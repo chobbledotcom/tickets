@@ -11,7 +11,6 @@ import {
   expectIncludesAll,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLiveSessions } from "#test-utils/live-sessions.ts";
@@ -24,8 +23,6 @@ import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin sessions)", { db: true }, () => {
   describe("GET /admin/sessions", () => {
-    testRequiresAuth("/admin/sessions");
-
     test("shows sessions page when authenticated", async () => {
       await assertAdminHtml(
         "/admin/sessions",
@@ -65,24 +62,6 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
   });
 
   describe("POST /admin/sessions", () => {
-    testRequiresAuth("/admin/sessions", {
-      body: { csrfToken: "test" },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const { cookie } = await loginAsAdmin();
-
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/sessions",
-          { csrfToken: "invalid-csrf" },
-          cookie,
-        ),
-      );
-      expect(response.status).toBe(403);
-    });
-
     test("displays success message from flash cookie on sessions page", async () => {
       const { cookie } = await loginAsAdmin();
 

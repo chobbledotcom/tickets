@@ -13,7 +13,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import {
   expectFlashPage,
@@ -158,14 +157,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/attendees/:attendeeId/refresh-payment", () => {
-      testRequiresAuth("/admin/attendees/1/refresh-payment", {
-        body: {},
-        method: "POST",
-        setup: async () => {
-          await setupListingAndAttendee();
-        },
-      });
-
       test("redirects to edit page when attendee has no payment", async () => {
         const { attendee } = await setupListingAndAttendee();
         const { response } = await adminFormPost(

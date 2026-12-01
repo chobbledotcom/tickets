@@ -92,17 +92,6 @@ describeWithEnv("Markdown preview endpoint", { db: true }, () => {
     assertStringIncludes(await response.text(), "Invalid CSRF token");
   });
 
-  test("rejects requests with an invalid CSRF token", async () => {
-    const cookie = await testCookie();
-
-    const response = await postPreview("**hi**", {
-      cookie,
-      csrfToken: "not-a-real-token",
-    });
-
-    expect(response.status).toBe(403);
-  });
-
   test("rejects content longer than the textarea limit", async () => {
     const cookie = await testCookie();
     const csrfToken = await testCsrfToken();

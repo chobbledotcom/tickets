@@ -12,12 +12,7 @@ import { assert, assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  mockMultipartRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
+import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
 import { expectIncludesAll } from "./assertions/html.ts";
 import { expectAdminRedirect } from "./assertions/redirect.ts";
 
@@ -221,33 +216,12 @@ export const rejectionMessage = async (
 export const matchGroup = (text: string, pattern: RegExp, group = 1): string =>
   text.match(pattern)![group]!;
 
-interface TestRequiresAuthOptions {
-  body?: Record<string, string>;
-  method?: "GET" | "POST";
-  multipart?: boolean;
-  /** Optional per-test preparation. Return a cleanup function to undo any
-   * state the setup switched (e.g. the restore from `withEnv`) — module
-   * state left switched leaks into every test that runs after this one. */
-  setup?: () => Promise<(() => void) | undefined> | Promise<void>;
-}
-
-export const testRequiresAuth = (
-  path: string,
-  options: TestRequiresAuthOptions = {},
-): void => {
+/** A visitor who is not logged in is sent to the login page. For an admin
+ * address that the admin surface does not declare: the black-box walk in
+ * `test/blackbox/admin-guards.test.ts` asks every declared one. */
+export const testRequiresAuth = (path: string): void => {
   it("redirects to login when not authenticated", async () => {
-    const cleanup = await options.setup?.();
-    try {
-      const request = options.multipart
-        ? mockMultipartRequest(path, options.body!)
-        : options.method === "POST"
-          ? mockFormRequest(path, options.body!)
-          : mockRequest(path);
-      const response = await handleRequest(request);
-      expectAdminRedirect(response);
-    } finally {
-      cleanup?.();
-    }
+    expectAdminRedirect(await handleRequest(mockRequest(path)));
   });
 };
 

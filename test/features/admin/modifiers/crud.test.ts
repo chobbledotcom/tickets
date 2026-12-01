@@ -10,7 +10,6 @@ import {
   expectHtmlResponse,
   expectStatus,
   followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
@@ -34,8 +33,6 @@ import {
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
   describe("GET /admin/modifiers", () => {
-    testRequiresAuth("/admin/modifiers");
-
     test("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/modifiers", {
         cookie: await createTestManagerSession(),
