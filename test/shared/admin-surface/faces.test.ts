@@ -44,8 +44,8 @@ const GUIDED = [
 
 describe("the face of each area", () => {
   test("names each area that the surface declares, and only those", () => {
-    expect(Object.keys(AREA_FACE).sort()).toEqual(
-      Object.keys(ADMIN_SURFACE.areas).sort(),
+    expect(Object.keys(AREA_FACE).toSorted()).toEqual(
+      Object.keys(ADMIN_SURFACE.areas).toSorted(),
     );
   });
 

@@ -8,6 +8,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import { mapParallel } from "#fp";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -66,14 +67,18 @@ const facesOf = async (
   app: App,
   pages: readonly [string, string][],
 ): Promise<Record<string, string>> => {
-  const faces: Record<string, string> = {};
-  for (const [key, path] of pages) {
-    const page = await app.get(path);
-    if (page.status === 200 && page.html.includes('id="main-nav"')) {
-      faces[key] = faceOf(page.html);
-    }
-  }
-  return faces;
+  const answers = await mapParallel(
+    async ([key, path]: readonly [string, string]) =>
+      [key, await app.get(path)] as const,
+  )(pages);
+  return Object.fromEntries(
+    answers
+      .filter(
+        ([, page]) =>
+          page.status === 200 && page.html.includes('id="main-nav"'),
+      )
+      .map(([key, page]) => [key, faceOf(page.html)]),
+  );
 };
 
 /* jscpd:ignore-start -- static data, not code */
