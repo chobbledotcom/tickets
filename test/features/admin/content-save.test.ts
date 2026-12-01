@@ -43,10 +43,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
     expect(await activityMessages()).toEqual([]);
   });
 
-  test("names the new page and the Edit tab under the record's list", () => {
-    expect(contentPagePaths(newsRecord).createErrorPath).toBe(
-      "/admin/site/news/new",
-    );
+  test("names the Edit tab under the record's list", () => {
     expect(contentPagePaths(newsRecord).savePath(4)).toBe(
       "/admin/site/news/4/edit",
     );

@@ -171,13 +171,10 @@ export const ADMIN_SURFACE = {
   sections: ADMIN_SECTIONS,
 } as const;
 
-/** The list path and the record page path a record area declares. */
+/** The record page path a record area declares. */
 export const recordAreaPatterns = <Area extends RecordAreaId>(
   area: Area,
-): RecordAreaPatterns<Area> => {
-  const ids = recordAreaIds(area);
-  return {
-    detail: adminDestination(ids.detail).pattern,
-    list: adminDestination(ids.list).pattern,
-  } as RecordAreaPatterns<Area>;
-};
+): RecordAreaPatterns<Area> =>
+  ({
+    detail: adminDestination(recordAreaIds(area).detail).pattern,
+  }) as RecordAreaPatterns<Area>;

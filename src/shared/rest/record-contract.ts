@@ -440,7 +440,9 @@ export const jsonAudienceFor = (
 
 /** The delete page's destination: the declared override, else the collection
  * path with `/:id/delete`. */
-const deleteDestinationFor = (spec: RecordSurface): AdminDestinationId => {
+export const deleteDestinationFor = (
+  spec: RecordSurface,
+): AdminDestinationId => {
   if (spec.deleteDestination) return spec.deleteDestination;
   return adminDestinationAt(`${adminDestination(spec.list).pattern}/:id/delete`)
     .id as AdminDestinationId;

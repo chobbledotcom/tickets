@@ -119,17 +119,11 @@ describe("the derived record area writes", () => {
     expect(recordAreaIds("settingsLogistics")).toEqual({
       detail: "logisticsAgent",
       list: "logistics",
-      newPage: true,
       remove: "logisticsDelete",
     });
-    const patterns: {
-      readonly detail: "/admin/site/news/:id";
-      readonly list: "/admin/site/news";
-    } = recordAreaPatterns("news");
-    expect(patterns).toEqual({
-      detail: "/admin/site/news/:id",
-      list: "/admin/site/news",
-    });
+    const patterns: { readonly detail: "/admin/site/news/:id" } =
+      recordAreaPatterns("news");
+    expect(patterns).toEqual({ detail: "/admin/site/news/:id" });
   });
 
   test("leave out each page a record area says its record lacks", () => {
@@ -160,7 +154,6 @@ describe("the derived record area writes", () => {
     expect(recordAreaIds("users")).toEqual({
       detail: "user",
       list: "users",
-      newPage: true,
       remove: "userDelete",
     });
   });
