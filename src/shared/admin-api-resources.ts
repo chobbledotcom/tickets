@@ -23,6 +23,15 @@ import {
   UpdateImageBodySchema,
 } from "#shared/admin-api-images.ts";
 import {
+  ItemLinkOptionSchema,
+  ItemLinksAnswerSchema,
+} from "#shared/admin-api-item-links.ts";
+import {
+  CreateReviewBodySchema,
+  ReviewRowSchema,
+  UpdateReviewBodySchema,
+} from "#shared/admin-api-reviews.ts";
+import {
   CreateSitePageBodySchema,
   FIXED_PAGE_ROUTES,
   SitePageRowSchema,
@@ -389,6 +398,13 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Image", "images", ImageRowSchema),
     updateBodySchema: UpdateImageBodySchema,
   },
+  "item-links": {
+    label: "Item link",
+    listSchema: ItemLinksAnswerSchema,
+    path: "item-links",
+    serves: { list: true },
+    singleSchema: v.looseObject({ itemLink: ItemLinkOptionSchema }),
+  },
   listings: {
     createBodySchema: CreateListingBodySchema,
     custom: {
@@ -436,6 +452,11 @@ export const ADMIN_API_RESOURCES = {
     // An operator adds and deletes a redirect. Nothing reads or edits one by
     // its id.
     serves: { create: true, delete: true, list: true },
+  },
+  reviews: {
+    createBodySchema: CreateReviewBodySchema,
+    ...resourceTableRow("Review", "reviews", ReviewRowSchema),
+    updateBodySchema: UpdateReviewBodySchema,
   },
   "site-pages": {
     createBodySchema: CreateSitePageBodySchema,

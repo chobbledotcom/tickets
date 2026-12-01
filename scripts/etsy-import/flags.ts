@@ -12,6 +12,7 @@ const DEFAULT_MAX_ITEMS = 40;
 const DEFAULT_END_PAGE = 2;
 const DEFAULT_COUNTRY = "GB";
 const DEFAULT_MIN_SCORE = 0.7;
+const DEFAULT_MAX_REVIEWS = 500;
 
 /** A bad command line. The entrypoint answers this with the usage text. */
 export class EtsyUsageError extends Error {}
@@ -46,7 +47,19 @@ export type PriceOptions = {
   readonly tokenFile: string | null;
 };
 
-export type EtsyOptions = ImportOptions | PriceOptions | ScrapeOptions;
+export type ReviewOptions = {
+  readonly command: "reviews";
+  readonly maxReviews: number;
+  readonly plan: boolean;
+  readonly shop: string;
+  readonly tokenFile: string | null;
+};
+
+export type EtsyOptions =
+  | ImportOptions
+  | PriceOptions
+  | ReviewOptions
+  | ScrapeOptions;
 
 /** The usage line each command answers. */
 export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
@@ -54,6 +67,8 @@ export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
     "Usage: deno task etsy:import [--snapshot <file>] [--plan] [--link <etsy-id>=<listing-id>] [--currency <code>] [--min-score <0..1>] [--no-fuzzy] [--images <count>]",
   prices:
     "Usage: deno task etsy:prices [--plan] [--currency <code>] [--country <code>] [--token-file <file>]",
+  reviews:
+    "Usage: deno task etsy:reviews --shop <url> [--max-reviews <count>] [--plan] [--token-file <file>]",
   scrape:
     "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count>] [--end-page <count>] [--country <code>] [--token-file <file>]",
 };
@@ -89,6 +104,15 @@ const positiveCount = (value: string, flag: string): number => {
   const count = wholeCount(value, flag);
   if (count < 1)
     throw new EtsyUsageError(`${flag} needs a number of 1 or more.`);
+  return count;
+};
+
+/** The review actor reads 20 to 10,000 reviews for each shop. */
+const reviewCount = (value: string): number => {
+  const count = wholeCount(value, "--max-reviews");
+  if (count < 20 || count > 10_000) {
+    throw new EtsyUsageError("--max-reviews needs a number from 20 to 10000.");
+  }
   return count;
 };
 
@@ -174,6 +198,23 @@ const planReader = (read: (value: boolean) => void): FlagReader =>
 /** The Apify token file. */
 const tokenFileReader = (read: (value: string) => void): FlagReader =>
   valueReader(read);
+
+/** The shop address both scraping commands require. */
+const shopReader = (state: { value: string | null }): FlagReader =>
+  valueReader((value) => {
+    state.value = value; // single-assignment-ignore: The flag parser records the shop once.
+  });
+
+const requiredShop = (state: { value: string | null }): string => {
+  const value = state.value;
+  if (value === null || value.trim() === "") {
+    throw new EtsyUsageError("--shop needs the Etsy shop address.");
+  }
+  return value;
+};
+
+/** A shop slot that no flag has filled yet. */
+const emptyShop = (): { value: string | null } => ({ value: null });
 
 type CommonOptions = { country: string; tokenFile: string | null };
 
@@ -262,7 +303,7 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
     country: DEFAULT_COUNTRY,
     tokenFile: null,
   };
-  const shop: { value: string | null } = { value: null };
+  const shop = emptyShop();
   readFlags(args, {
     ...commonReaders(common),
     "--end-page": positiveReader("--end-page", (value) => {
@@ -274,14 +315,9 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
     "--out": valueReader((value) => {
       out = value;
     }),
-    "--shop": valueReader((value) => {
-      shop.value = value; // single-assignment-ignore: The flag parser records the shop once.
-    }),
+    "--shop": shopReader(shop),
   });
-  const shopValue = shop.value;
-  if (shopValue === null || shopValue.trim() === "") {
-    throw new EtsyUsageError("--shop needs the Etsy shop address.");
-  }
+  const shopValue = requiredShop(shop);
   return {
     command: "scrape",
     country: common.country,
@@ -318,13 +354,42 @@ const readPrices = (args: readonly string[]): PriceOptions => {
   };
 };
 
+const readReviews = (args: readonly string[]): ReviewOptions => {
+  let maxReviews = DEFAULT_MAX_REVIEWS; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let plan = false; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let tokenFile: string | null = null; // single-assignment-ignore: The flag parser records each option as it reads it.
+  const shop: { value: string | null } = { value: null };
+  const enablePlan = () => {
+    plan = true;
+  };
+  readFlags(args, {
+    "--max-reviews": valueReader((value) => {
+      maxReviews = reviewCount(value);
+    }),
+    "--plan": switchReader(enablePlan),
+    "--shop": shopReader(shop),
+    "--token-file": tokenFileReader((value) => {
+      tokenFile = value;
+    }),
+  });
+  const shopValue = requiredShop(shop);
+  return {
+    command: "reviews",
+    maxReviews,
+    plan,
+    shop: shopValue,
+    tokenFile,
+  };
+};
+
 /** Read the command and its flags. */
 export const parseEtsyOptions = (args: readonly string[]): EtsyOptions => {
   const command = args[0];
   if (command === "import") return readImport(args);
   if (command === "prices") return readPrices(args);
+  if (command === "reviews") return readReviews(args);
   if (command === "scrape") return readScrape(args);
   throw new EtsyUsageError(
-    "The first argument must be import, prices, or scrape.",
+    "The first argument must be import, prices, reviews, or scrape.",
   );
 };

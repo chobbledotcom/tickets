@@ -81,6 +81,9 @@ export const apifyPost = (
     method: "POST",
   });
 
+/** The answer body of a run-sync dataset: one array of one item shape. */
+export const datasetSchema = <T>(item: v.GenericSchema<T>) => v.array(item);
+
 const parse = <T>(
   schema: v.GenericSchema<T>,
   value: unknown,

@@ -12,10 +12,8 @@ import {
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import type {
-  CreateImageBodySchema,
-  ImageItemSchema,
-} from "#shared/admin-api-images.ts";
+import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
@@ -43,7 +41,7 @@ export type SiteSource = {
 };
 export type SiteImage = {
   readonly id: number;
-  readonly items: readonly v.InferOutput<typeof ImageItemSchema>[];
+  readonly items: readonly v.InferOutput<typeof ItemRefSchema>[];
   readonly name: string;
 };
 export type SiteLink = {
@@ -70,7 +68,7 @@ export type SiteGateway = {
   readonly listSources: () => Promise<SiteSource[]>;
   readonly updateImageItems: (
     imageId: number,
-    items: readonly v.InferOutput<typeof ImageItemSchema>[],
+    items: readonly v.InferOutput<typeof ItemRefSchema>[],
   ) => Promise<void>;
   readonly updateListing: (
     listingId: number,

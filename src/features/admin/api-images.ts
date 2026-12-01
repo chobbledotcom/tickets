@@ -20,6 +20,7 @@ import type { AuthPolicy } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { UpdateImageBodySchema } from "#shared/admin-api-images.ts";
+import { wireItemRefs } from "#shared/admin-api-item-links.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
@@ -73,10 +74,11 @@ type ImageEntry = typeof ADMIN_API_RESOURCES.images;
 
 /** The links a row carries, as every image endpoint answers with them. */
 const imageItems = (uses: readonly ImageUse[]) =>
-  uses.map(({ itemId, itemType }) => ({
-    item_id: itemId,
-    item_type: itemType,
-  }));
+  wireItemRefs(
+    uses,
+    (use) => use.itemId,
+    (use) => use.itemType,
+  );
 
 /** The two proxy URLs a row carries. */
 const imageUrls = (image: Image) => ({

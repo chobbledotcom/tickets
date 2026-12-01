@@ -7,7 +7,7 @@
  */
 
 import * as v from "valibot";
-import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
+import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
 import {
   apiBodyPair,
   nonEmptyTextField,
@@ -16,26 +16,12 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
-/** One malformed link answers the same sentence, whichever field it names. */
-const ITEM_REFUSAL =
-  "Each link needs an item_type of listing, group, news, page, and a whole item_id";
-
-/** One record an image is linked to: the kind of record and its id. */
-const ImageItemRow = {
-  item_id: v.number(ITEM_REFUSAL),
-  item_type: v.picklist(ItemLinkTypeSchema.options, ITEM_REFUSAL),
-};
-
-/** One image link, on the answer side and the write side alike. */
-export const ImageItemSchema = v.object(ImageItemRow);
-
 /** One image as the admin API answers with it: the stored name and alt text,
  *  and the two URLs of its stored files. It also carries the records that
  *  show it. */
 export const ImageRowSchema = v.looseObject({
   ...stringFields("alt_text", "name", "thumb_url", "url"),
-  id: v.number(),
-  items: v.array(ImageItemSchema),
+  ...ItemRefsRow,
 });
 
 /** The body an image create carries. It holds the file bytes as base64 text,
@@ -55,7 +41,7 @@ const imageBodies = apiBodyPair(
       file: nonEmptyTextField("file", "file is required"),
     },
     updateOnly: {
-      items: v.array(ImageItemSchema, "items must be an array"),
+      items: v.array(ItemRefSchema, "items must be an array"),
     },
   },
 );

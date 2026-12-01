@@ -10,10 +10,14 @@ import {
   EtsyUsageError,
   type PriceOptions,
   parseEtsyOptions,
+  type ReviewOptions,
   type ScrapeOptions,
 } from "#scripts/etsy-import/flags.ts";
 import { runImport } from "#scripts/etsy-import/import.ts";
 import { fetchEtsyPrices } from "#scripts/etsy-import/prices.ts";
+import { reviewLinkTargets } from "#scripts/etsy-import/review-links.ts";
+import { createReviewSiteGateway } from "#scripts/etsy-import/review-site.ts";
+import { scrapeEtsyReviews } from "#scripts/etsy-import/reviews.ts";
 import {
   createSiteGateway,
   ETSY_SOURCE_NAME,
@@ -30,6 +34,7 @@ import {
 import { indexUnique } from "#scripts/etsy-import/unique.ts";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { errorMessage } from "#shared/error-message.ts";
+import type { ItemLinkOption } from "#shared/item-links/target.ts";
 
 /** The admin API transport. Fetch carries large image bodies without argv
  *  limits, unlike a command-line client. */
@@ -56,11 +61,15 @@ const fetchTransport =
     return { data, status: response.status };
   };
 
-/** The admin API gateway for this repository checkout. */
-const siteGateway = async (): Promise<SiteGateway> => {
+/** The admin API transport for this repository checkout. */
+const siteTransport = async (): Promise<AdminApiTransport> => {
   const config = await loadConfig(Deno.cwd());
-  return createSiteGateway(freshReads(fetchTransport(config)));
+  return freshReads(fetchTransport(config));
 };
+
+/** The admin API gateway for this repository checkout. */
+const siteGateway = async (): Promise<SiteGateway> =>
+  createSiteGateway(await siteTransport());
 
 const readToken = async (options: {
   readonly tokenFile: string | null;
@@ -244,6 +253,143 @@ const refreshPrices = async (options: PriceOptions): Promise<number> => {
   return missing > 0 ? 1 : 0;
 };
 
+const shopName = (shop: string): string => {
+  try {
+    const parts = new URL(shop).pathname.split("/").filter(Boolean);
+    return parts[parts.length - 1] ?? "shop";
+  } catch {
+    return shop.trim();
+  }
+};
+
+const reviewUrl = (shop: string, reviewId: string): string =>
+  `https://www.etsy.com/shop/${encodeURIComponent(shopName(shop))}/reviews#review-${encodeURIComponent(reviewId)}`;
+
+type ReviewRowReport = {
+  readonly error?: string;
+  readonly etsyId: string;
+  readonly reviewId?: number;
+  readonly status: "created" | "error" | "existing" | "would-create";
+};
+
+type ReviewBody = Parameters<
+  ReturnType<typeof createReviewSiteGateway>["createReview"]
+>[0];
+
+type ReviewContext = {
+  readonly existingUrls: ReadonlySet<string>;
+  readonly listingByEtsyId: ReadonlyMap<string, number>;
+  readonly listingGroups: ReadonlyMap<number, readonly number[]>;
+  readonly options: readonly ItemLinkOption[];
+};
+
+type ReviewDecision = {
+  readonly body?: ReviewBody;
+  readonly row: ReviewRowReport;
+};
+
+const reviewDecision = (
+  review: Awaited<ReturnType<typeof scrapeEtsyReviews>>[number],
+  context: ReviewContext,
+  options: ReviewOptions,
+): ReviewDecision => {
+  const text = review.text;
+  const name = review.reviewerName;
+  const date = review.reviewedAt;
+  if (text === null || name === null || date === null) {
+    return {
+      row: {
+        error: "The review has no text, name, or date.",
+        etsyId: review.reviewId,
+        status: "error",
+      },
+    };
+  }
+  const url = reviewUrl(options.shop, review.reviewId);
+  if (context.existingUrls.has(url)) {
+    return { row: { etsyId: review.reviewId, status: "existing" } };
+  }
+  const listingId =
+    review.listingId === null
+      ? null
+      : (context.listingByEtsyId.get(review.listingId) ?? null);
+  const groupIds =
+    listingId === null ? [] : (context.listingGroups.get(listingId) ?? []);
+  const targets = reviewLinkTargets({
+    groupIds,
+    listingId,
+    options: context.options,
+    text: `${text} ${review.listingTitle ?? ""}`,
+  });
+  return {
+    body: {
+      date,
+      items: targets.map((target) => ({
+        item_id: target.id,
+        item_type: target.kind,
+      })),
+      name,
+      rating: review.rating,
+      text,
+      url,
+    },
+    row: {
+      etsyId: review.reviewId,
+      status: options.plan ? "would-create" : "created",
+    },
+  };
+};
+
+const refreshReviews = async (options: ReviewOptions): Promise<number> => {
+  const transport = await siteTransport();
+  const gateway = createSiteGateway(transport);
+  const site = createReviewSiteGateway(transport);
+  const links = await etsyListingLinks(gateway);
+  const listingByEtsyId = new Map(
+    links.map((link) => [link.etsyId, link.listingId] as const),
+  );
+  const [listingGroups, optionsByTarget, existing] = await Promise.all([
+    site.listingGroups(),
+    site.linkOptions(),
+    site.listReviews(),
+  ]);
+  const context: ReviewContext = {
+    existingUrls: new Set(
+      existing.flatMap((review) => (review.url === null ? [] : [review.url])),
+    ),
+    listingByEtsyId,
+    listingGroups,
+    options: optionsByTarget,
+  };
+  const reviews = await scrapeEtsyReviews({
+    fetch,
+    maxReviews: options.maxReviews,
+    shop: options.shop,
+    token: await readToken(options),
+  });
+  const rows: ReviewRowReport[] = [];
+  for (const review of reviews) {
+    const decision = reviewDecision(review, context, options);
+    if (decision.body === undefined || options.plan) {
+      // single-assignment-ignore: The review report keeps every skipped row.
+      rows.push(decision.row);
+      continue;
+    }
+    const reviewId = await site.createReview(decision.body);
+    // single-assignment-ignore: The review report keeps every created row.
+    rows.push({ ...decision.row, reviewId });
+  }
+  const errors = rows.filter((row) => row.error !== undefined).length;
+  const summary = {
+    created: rows.filter((row) => row.status === "created").length,
+    errors,
+    existing: rows.filter((row) => row.status === "existing").length,
+    wouldCreate: rows.filter((row) => row.status === "would-create").length,
+  };
+  console.log(JSON.stringify({ rows, summary }, null, 2));
+  return errors > 0 ? 1 : 0;
+};
+
 /** Report a failed command and return its exit code. */
 const fail = (error: unknown): number => {
   console.error(errorMessage(error));
@@ -260,6 +406,7 @@ export const main = async (args: readonly string[]): Promise<number> => {
       console.error(error.message);
       console.error(ETSY_USAGE.import);
       console.error(ETSY_USAGE.prices);
+      console.error(ETSY_USAGE.reviews);
       console.error(ETSY_USAGE.scrape);
       return 2;
     }
@@ -268,6 +415,7 @@ export const main = async (args: readonly string[]): Promise<number> => {
   try {
     if (options.command === "scrape") return await scrape(options);
     if (options.command === "prices") return await refreshPrices(options);
+    if (options.command === "reviews") return await refreshReviews(options);
     return await importSnapshot(options);
   } catch (error) {
     return fail(error);

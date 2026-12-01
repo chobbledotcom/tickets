@@ -22,14 +22,17 @@ import { holidayApiRoutes } from "#routes/admin/api-holidays.ts";
 import { imageApiRoutes } from "#routes/admin/api-images.ts";
 import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
+import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
 import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
+import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
+import { itemLinkOptions } from "#shared/item-links/options.ts";
 import {
   performListingDelete,
   toggleListingActive,
@@ -61,6 +64,7 @@ import {
   prepareChildEdges,
   prepareListingJoins,
 } from "./api-listing-joins.ts";
+import { ADMIN_API_MOUNT } from "./api-mount.ts";
 
 // DELETE /api/admin/listings/:listingId takes the shared DeleteBody the
 // crud-parsers module exports.
@@ -232,8 +236,16 @@ const listingApiRoutes = recordApi<
   toUpdateInput: bodyToUpdateInput,
 });
 
+const handleItemLinks: RouteHandlerFn = (request) =>
+  withAuth(request, ADMIN_API_MOUNT, async (session) =>
+    jsonResponse({
+      "item-links": await itemLinkOptions(session.adminLevel),
+    }),
+  );
+
 export const adminApiRoutes = {
   ...attendeeStatusApiRoutes,
+  "GET /api/admin/item-links": handleItemLinks,
   "POST /api/admin/attendees": handleCreateAttendee,
   "PUT /api/admin/attendees/:attendeeId": handleUpdateAttendee,
   ...attributeApiRoutes,
@@ -244,5 +256,6 @@ export const adminApiRoutes = {
   ...questionApiRoutes,
   ...redirectApiRoutes,
   ...listingApiRoutes,
+  ...reviewApiRoutes,
   ...sitePageApiRoutes,
 };

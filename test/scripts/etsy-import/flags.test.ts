@@ -17,7 +17,7 @@ const refusal = (args: readonly string[]): string => {
 /* jscpd:ignore-start -- static data, not code */
 const REFUSALS: readonly (readonly [readonly string[], string])[] = [
   [["scrape"], "--shop"],
-  [["other"], "import, prices, or scrape"],
+  [["other"], "import, prices, reviews, or scrape"],
   [["import", "--shop"], "Unknown argument"],
   [["import", "--snapshot"], "needs a value"],
   [["import", "--link", "1=2", "--link", "1=3"], "more than once"],
@@ -30,6 +30,7 @@ const REFUSALS: readonly (readonly [readonly string[], string])[] = [
   [["import", "--currency", "EURO"], "three-letter"],
   [["scrape", "--shop", "shop", "--country", "USA"], "two-letter"],
   [["prices", "--country", "USA"], "two-letter"],
+  [["reviews", "--shop", "shop", "--max-reviews", "19"], "20 to 10000"],
 ];
 /* jscpd:ignore-end */
 
@@ -132,6 +133,26 @@ describe("etsy import flags", () => {
       country: "US",
       currency: "EUR",
       plan: true,
+      tokenFile: "token.txt",
+    });
+  });
+
+  test("reads the review defaults and flags", () => {
+    const options = parseEtsyOptions([
+      "reviews",
+      "--shop",
+      "https://www.etsy.com/shop/example",
+      "--max-reviews",
+      "20",
+      "--plan",
+      "--token-file",
+      "token.txt",
+    ]);
+    expect(options).toEqual({
+      command: "reviews",
+      maxReviews: 20,
+      plan: true,
+      shop: "https://www.etsy.com/shop/example",
       tokenFile: "token.txt",
     });
   });

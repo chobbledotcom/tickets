@@ -6,7 +6,8 @@
  */
 
 import * as v from "valibot";
-import { apifyPost } from "#scripts/etsy-import/apify.ts";
+import { actorIdOf } from "#scripts/etsy-import/actor-id.ts";
+import { apifyPost, datasetSchema } from "#scripts/etsy-import/apify.ts";
 import { minorUnits } from "#scripts/etsy-import/money.ts";
 
 /** The Apify actor that reads exact prices for known listings. */
@@ -26,10 +27,6 @@ const PriceItemSchema = v.object({
   price: v.number(),
   priceInclVat: v.optional(v.nullable(v.number())),
 });
-
-const PriceAnswerSchema = v.array(PriceItemSchema);
-
-const idOf = (value: string | number): string => String(value);
 
 /** Read the buyer-facing price for each listing. A listing the actor skips
  *  is absent from the map. */
@@ -51,7 +48,7 @@ export const fetchEtsyPrices = async (
       maxItems: ids.length,
     },
   );
-  const parsed = v.safeParse(PriceAnswerSchema, raw);
+  const parsed = v.safeParse(datasetSchema(PriceItemSchema), raw);
   if (!parsed.success) {
     throw new Error("The price actor did not return a list of prices.");
   }
@@ -59,12 +56,12 @@ export const fetchEtsyPrices = async (
   for (const item of parsed.output) {
     if (item.currency !== options.currency) {
       throw new Error(
-        `The price actor returned ${item.currency} for ${idOf(item.listingId)}, not ${options.currency}.`,
+        `The price actor returned ${item.currency} for ${actorIdOf(item.listingId)}, not ${options.currency}.`,
       );
     }
     const amount = item.priceInclVat ?? item.price;
     // single-assignment-ignore: The price map indexes each listing once.
-    prices.set(idOf(item.listingId), minorUnits(amount, options.currency));
+    prices.set(actorIdOf(item.listingId), minorUnits(amount, options.currency));
   }
   return prices;
 };
