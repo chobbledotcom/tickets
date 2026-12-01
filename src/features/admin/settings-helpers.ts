@@ -378,6 +378,8 @@ export type {
   ToggleConfig,
   ValidateFn,
 };
+/** The lower-level factories are exported as the unit seams for the
+ *  settings-handler tests. Production routes use the wrapped forms below. */
 export {
   advancedSettingsRoute,
   createSettingsHandler,
