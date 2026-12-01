@@ -134,9 +134,13 @@ describe("the reads of each field kind", () => {
       "2025-01-02T10:00",
       "2025-01-02T10:00:00.000Z",
     ],
+    [{ key: "url", kind: "optionalUrl" }, "", null],
+    [{ key: "url", kind: "optionalUrl" }, "https://x.co", "https://x.co"],
     [{ key: "cost", kind: "price" }, "12.50", 1250],
     [{ key: "cost", kind: "price" }, "0", 0],
     [{ default: 500, key: "cost", kind: "price" }, "", 500],
+    [{ key: "stars", kind: "rating" }, null, null],
+    [{ key: "stars", kind: "rating" }, 4, 4],
     [{ key: "on", kind: "switch" }, "1", true],
     [{ key: "on", kind: "switch" }, "", false],
     [{ default: "d", key: "note", kind: "text" }, "", ""],
@@ -168,6 +172,24 @@ describe("the reads of each field kind", () => {
     ).toEqual([
       { ok: true, value: { every: "" } },
       { ok: true, value: { every: "" } },
+    ]);
+  });
+
+  test("an update clears a rating and a web address that it sends as null", () => {
+    const fields = [
+      { key: "rating", kind: "rating" },
+      { key: "url", kind: "optionalUrl" },
+    ] as const;
+    const stored = { rating: 4, url: "https://x.co" };
+
+    expect([
+      readBody(fields, { rating: null, url: null }, stored, NONE),
+      readBody(fields, {}, stored, NONE),
+      readBody(fields, { rating: 6, url: "ftp://x.co" }, stored, NONE),
+    ]).toEqual([
+      { ok: true, value: { rating: null, url: null } },
+      { ok: true, value: stored },
+      { error: "rating has an invalid value", ok: false },
     ]);
   });
 

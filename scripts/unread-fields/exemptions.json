@@ -223,23 +223,11 @@
       "evidence": "imageRule and the API mapper read both fields through the Result value"
     }
   ],
-  "src/shared/records/email-templates.ts": [
-    {
-      "path": [{ "name": "EmailTemplateRow" }],
-      "kind": "schema-driven",
-      "evidence": "answerTemplateSave reads verdict.row.id, which the scan cannot follow through WriteVerdict"
-    }
-  ],
   "src/shared/rest/field-specs.ts": [
     {
       "path": [{ "name": "InputValue" }],
       "kind": "schema-driven",
       "evidence": "FieldsInput and the body reads take each kind's input value through indexed access"
-    },
-    {
-      "path": [{ "name": "StoredValue" }],
-      "kind": "schema-driven",
-      "evidence": "FieldsStored, the body reads, and the kind columns take each kind's stored value through indexed access"
     }
   ],
   "src/shared/rest/record-pages.ts": [

@@ -5,7 +5,7 @@ import { isNotNullish, reduce } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { objectEntries } from "#shared/rest/api-body-fields.ts";
+import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
 import type { InputValidator } from "#shared/rest/record.ts";
 import {
   type AsyncResult,
@@ -164,15 +164,17 @@ export const requireEntityField = <Field extends string>(
   return requiredTrimmedText(supplied.value, `${field} cannot be empty`);
 };
 
-/** Read the display name a create or an update stores: the supplied text, else
- *  the stored name, trimmed. A create and an update answer an empty name with
- *  their own message. */
-export const writeEntityName = (
+/** Read one required text that a create or an update stores: the supplied
+ *  text, else the stored text, cleaned. The clean trims by default. An empty
+ *  text answers the key's own message. */
+export const writeRequiredText = (
+  key: string,
   supplied: string | undefined,
   stored: string | null,
+  clean: (text: string) => string = trimText,
 ): Result<string> => {
-  const name = (supplied ?? stored ?? "").trim();
-  return name === "" ? errorResult("name cannot be empty") : okResult(name);
+  const text = clean(supplied ?? stored ?? "");
+  return text === "" ? errorResult(`${key} cannot be empty`) : okResult(text);
 };
 
 /**
