@@ -13,12 +13,7 @@ import {
   testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv("server bulk email > compose", { db: true }, () => {
@@ -124,12 +119,6 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
         const response = await adminGet(`/admin/emails?${query}`);
         expect(response.status).toBe(404);
       }
-    });
-
-    test("forbids non-owner admins", async () => {
-      const cookie = await createTestManagerSession();
-      const response = await awaitTestRequest("/admin/emails", { cookie });
-      expect(response.status).toBe(403);
     });
   });
 });

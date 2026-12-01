@@ -18,7 +18,6 @@ import {
   cachedAdminPage,
   expectFlashRedirect,
   expectIncludesAll,
-  expectStatus,
   testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
@@ -29,18 +28,13 @@ import {
   insertOrphanAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   CLAIM_MIRROR,
   freshClaimSlot,
   putRowState,
 } from "#test-utils/payment-claim.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const oldIso = (): string => new Date(nowMs() - 365 * DAY_MS).toISOString();
@@ -90,13 +84,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
 
     // Assertions about the page's default state share one render.
     const expectPrivacyPageSays = cachedAdminPage("/admin/privacy");
-
-    test("returns 403 for a non-owner", async () => {
-      const response = await awaitTestRequest("/admin/privacy", {
-        cookie: await createTestManagerSession(),
-      });
-      expectStatus(403)(response);
-    });
 
     test("says it is a ticketing system, not a CRM", async () => {
       await expectPrivacyPageSays("not a CRM");

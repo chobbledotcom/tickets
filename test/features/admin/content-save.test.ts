@@ -12,11 +12,7 @@ import { expectAreaRoutes } from "#test-utils/area-routes.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
-import {
-  adminFormPost,
-  createTestManagerSession,
-  postFormAs,
-} from "#test-utils/session.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 
 const saved = {
   flashMessage: "Saved it",
@@ -94,20 +90,5 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
       `/admin/site/news/${post.id}/images`,
       "Images updated",
     )(response);
-  });
-
-  test("keeps a manager out of a Site record's images", async () => {
-    const post = await createTestNewsPost("Guarded post");
-    const cookie = await createTestManagerSession();
-
-    const response = await postFormAs(
-      `/admin/site/news/${post.id}/images`,
-      cookie,
-      {
-        image_ids: [],
-      },
-    );
-
-    expect(response.status).toBe(403);
   });
 });

@@ -22,7 +22,6 @@ import {
   testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   chargeMoney,
   completedRefund,
@@ -61,15 +60,6 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
   testRequiresAuth(MISSING_CASE_PATH, {
     body: { choice: "provider_confirmed_returned", revision: "1" },
     method: "POST",
-  });
-
-  test("returns 403 when a manager opens a copied owner detail address", async () => {
-    const cookie = await createTestManagerSession(
-      "refund-case-manager-get",
-      "refund-case-manager-get",
-    );
-
-    expectStatus(403)(await awaitTestRequest(MISSING_CASE_PATH, { cookie }));
   });
 
   test("returns 403 when a manager submits a copied owner decision", async () => {

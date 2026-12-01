@@ -21,13 +21,12 @@ import { createAgentAssignedToFirstUser } from "#test-utils/db-helpers/logistics
 import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testRejectsEmptyField } from "#test-utils/form-refusals.ts";
-import { awaitTestRequest, withExpectedError } from "#test-utils/mocks.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,
   createTestAgentSession,
   createTestEditorSession,
-  createTestManagerSession,
 } from "#test-utils/session.ts";
 import { enableFeature, storedFeatureEnabled } from "#test-utils/settings.ts";
 
@@ -303,14 +302,6 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
 
       expectStatus(404)(await adminGet(`/admin/logistics/${id}`));
       expectStatus(404)(await adminGet(`/admin/logistics/${id}/actions`));
-    });
-
-    test("keeps the entity page owner-only", async () => {
-      const id = await createLogisticsAgent("Owner van");
-      const response = await awaitTestRequest(`/admin/logistics/${id}`, {
-        cookie: await createTestManagerSession("logistics-manager"),
-      });
-      expectStatus(403)(response);
     });
   });
 });

@@ -15,28 +15,15 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
 import {
-  awaitTestRequest,
   installUrlHandler,
   withFetchMock,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   describe("GET /admin/backup", () => {
     testRequiresAuth("/admin/backup");
-
-    test("returns 403 for manager users", async () => {
-      const managerCookie = await createTestManagerSession();
-      const response = await awaitTestRequest("/admin/backup", {
-        cookie: managerCookie,
-      });
-      expect(response.status).toBe(403);
-    });
 
     test("shows backup details and console restore instructions", async () => {
       const response = await adminGet("/admin/backup");

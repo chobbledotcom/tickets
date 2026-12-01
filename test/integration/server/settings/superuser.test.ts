@@ -27,16 +27,8 @@ import { validEmail } from "#test-utils/email.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import {
-  awaitTestRequest,
-  mockFormRequest,
-  withMocks,
-} from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  createTestManagerSession,
-  testCookie,
-} from "#test-utils/session.ts";
+import { mockFormRequest, withMocks } from "#test-utils/mocks.ts";
+import { adminFormPost, testCookie } from "#test-utils/session.ts";
 
 const SUPERUSER_ROUTE = "/admin/settings/superuser";
 
@@ -106,16 +98,6 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   afterEach(() => {
     clearAdminEmailEnv();
     hostEmail.setOverride(null);
-  });
-
-  test("POST /admin/settings/superuser returns 403 for non-owner session", async () => {
-    const managerCookie = await createTestManagerSession();
-    const response = await awaitTestRequest(SUPERUSER_ROUTE, {
-      cookie: managerCookie,
-      data: { superuserChoice: "self-managed" },
-      method: "POST",
-    });
-    expect(response.status).toBe(403);
   });
 
   test("POST /admin/settings/superuser redirects for unauthenticated request", async () => {

@@ -41,7 +41,7 @@ import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const FORBIDDEN = 403;
 const GONE = 404;
-const SERVED = 200;
+const REDIRECTED = 302;
 
 const declared = Object.values(ADMIN_SURFACE.destinations);
 
@@ -65,13 +65,15 @@ const recordPages = pages.filter((destination) =>
  * areas are absent for every role and refuse nobody in particular. */
 const FEATURE_OFF_AREAS = new Set(["builder", "builtSites"]);
 
-/** What a route answers a role it excludes: forbidden, or absent when the
- * page is switched off here. */
-const refusalFor = (
-  destination: AdminDestinationDef,
-  _adminLevel: AdminLevel,
-  _channel: "page" | "write",
-): number => (FEATURE_OFF_AREAS.has(destination.area) ? GONE : FORBIDDEN);
+/** The dashboard sends every role it keeps out to that role's own home. */
+const REDIRECTED_IDS = new Set(["home"]);
+
+/** What a route answers a role it excludes: forbidden, absent when the page is
+ * switched off here, or a redirect from the dashboard. */
+const refusalFor = (destination: AdminDestinationDef): number => {
+  if (FEATURE_OFF_AREAS.has(destination.area)) return GONE;
+  return REDIRECTED_IDS.has(destination.id) ? REDIRECTED : FORBIDDEN;
+};
 
 /** Every method the admin serves at each path, GET included. A write (a
  * settings sub-form, a reorder move, an image upload, a scan) is its own
@@ -155,7 +157,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     const wrong: string[] = [];
     for (const method of methodList) {
       for (const adminLevel of outsidersOf(destination)) {
-        const expected = refusalFor(destination, adminLevel, "write");
+        const expected = refusalFor(destination);
         const status = await askAs(path, adminLevel, method);
         if (status !== expected) {
           wrong.push(
@@ -244,20 +246,8 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(recordPages.length).toBe(32);
   });
 
-  test("never serves a page to a role it does not declare", async () => {
-    const served: string[] = [];
-    for (const destination of roleOnly) {
-      for (const adminLevel of ALL_ADMIN_LEVELS) {
-        if (destination.audience.includes(adminLevel)) continue;
-        const status = await askAs(destination.pattern, adminLevel);
-        if (status === SERVED) {
-          served.push(
-            `${destination.id} (${destination.pattern}) served ${adminLevel}`,
-          );
-        }
-      }
-    }
-    expect(served).toEqual([]);
+  test("refuses a page to a role it does not declare", async () => {
+    expect(await askOutsiders(roleOnly, ["GET"])).toEqual([]);
   });
 
   test("never forbids a role the page does declare", async () => {

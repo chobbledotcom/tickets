@@ -1,7 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
-import { getSessionCookieName } from "#shared/cookies.ts";
 import {
   expectActivityLogShows,
   expectFlash,
@@ -9,89 +7,18 @@ import {
   expectIncludesAll,
   testRequiresAuth,
 } from "#test-utils/assertions.ts";
-import { extractInputValue, requireJoinCsrfToken } from "#test-utils/csrf.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestHoliday,
   deleteTestHoliday,
   updateTestHoliday,
 } from "#test-utils/db-helpers/holidays.ts";
-import {
-  awaitTestRequest,
-  mockAdminLoginRequest,
-  mockFormRequest,
-  mockRequest,
-} from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  adminGet,
-  testCookie,
-  testCsrfToken,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin holidays)", { db: true }, () => {
   describe("GET /admin/holidays", () => {
     testRequiresAuth("/admin/holidays");
-
-    test("returns 403 for non-owner", async () => {
-      // Create a manager user and login
-      // Create a manager invite
-      const inviteResponse = await handleRequest(
-        mockFormRequest(
-          "/admin/users",
-          {
-            adminLevel: "manager",
-            csrfToken: await testCsrfToken(),
-            username: "manager1",
-          },
-          await testCookie(),
-        ),
-      );
-      expect(inviteResponse.status).toBe(302);
-      const inviteUrl = inviteResponse.headers.get("location") ?? "";
-      const inviteMatch = inviteUrl.match(/invite=([^&]+)/);
-      expect(inviteMatch).not.toBeNull();
-      const inviteLink = decodeURIComponent(inviteMatch?.[1] as string);
-      // Extract token from invite link
-      const inviteToken = inviteLink.split("/join/")[1];
-
-      // Set password for manager
-      const joinPageResponse = await handleRequest(
-        mockRequest(`/join/${inviteToken}`),
-      );
-      expect(joinPageResponse.status).toBe(200);
-      const joinHtml = await joinPageResponse.text();
-      const joinCsrf = requireJoinCsrfToken(joinHtml);
-
-      const joinResponse = await handleRequest(
-        mockFormRequest(`/join/${inviteToken}`, {
-          csrfToken: joinCsrf,
-          password: "managerpass123",
-          passwordConfirm: "managerpass123",
-        }),
-      );
-      expect(joinResponse.status).toBe(302);
-
-      // Joining self-activates the manager — no separate admin activation step.
-
-      // Login as manager
-      const loginResponse = await handleRequest(
-        await mockAdminLoginRequest({
-          password: "managerpass123",
-          username: "manager1",
-        }),
-      );
-      const managerCookie =
-        loginResponse.headers
-          .getSetCookie()
-          .find((c) => c.startsWith(`${getSessionCookieName()}=`)) ?? "";
-
-      // Manager tries to access holidays
-      const response = await awaitTestRequest("/admin/holidays", {
-        cookie: managerCookie,
-      });
-      expect(response.status).toBe(403);
-    });
 
     test("shows empty holidays list", async () => {
       const response = await adminGet("/admin/holidays");

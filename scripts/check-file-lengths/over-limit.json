@@ -18,7 +18,6 @@
   "test/integration/db/attendees/create-attendee-atomic.test.ts": 628,
   "test/integration/server/parents-duplicate.test.ts": 556,
   "test/integration/server/settings/apple-wallet.test.ts": 629,
-  "test/integration/server/settings/superuser.test.ts": 506,
   "test/integration/server/setup.test.ts": 590,
   "test/scripts/code-quality/detectors.test.ts": 806,
   "test/scripts/code-quality/detectors.ts": 846,

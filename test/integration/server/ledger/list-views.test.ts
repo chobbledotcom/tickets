@@ -11,20 +11,12 @@ import {
 import { expectIncludesAll, testRequiresAuth } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
-import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
+import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin ledger list views)", { db: true }, () => {
   testRequiresAuth("/admin/ledger");
   testRequiresAuth("/admin/ledger/attendee/1");
-
-  test("is owner-only — a manager is forbidden", async () => {
-    const response = await awaitTestRequest("/admin/ledger", {
-      cookie: await createTestManagerSession(),
-    });
-    expect(response.status).toBe(403);
-  });
 
   test("renders recent transfers with the listing name resolved as a link", async () => {
     await seededSale("Summer Concert", 2500);
