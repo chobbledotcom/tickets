@@ -101,6 +101,16 @@ describe("payment provider registry", () => {
       sumup: ["CHECKOUT_STATUS_CHANGED"],
     } as const;
 
+    // Pinned literally, not read back from the registry: an extra event would
+    // settle a delivery that never reported a paid session.
+    for (const id of PAYMENT_PROVIDER_IDS) {
+      test(`${id} declares exactly its completion events`, () => {
+        expect(PAYMENT_PROVIDERS[id].checkoutCompletedEventTypes).toEqual(
+          COMPLETED[id],
+        );
+      });
+    }
+
     // Every provider's completion events, asked of every provider: only the
     // provider that sends an event reads it as a completed checkout.
     const askings = PAYMENT_PROVIDER_IDS.flatMap((asked) =>

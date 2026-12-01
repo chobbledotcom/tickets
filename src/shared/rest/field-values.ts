@@ -59,7 +59,7 @@ type TransferValue = Omit<StoredValue, "dayPrices"> & {
 };
 
 /** One transfer of the fields: a required field is always present. */
-export type TransferData<Fields extends FieldSpecs> = ByInputKey<
+type TransferData<Fields extends FieldSpecs> = ByInputKey<
   Extract<Fields[number], { required: true }>,
   TransferValue
 > &

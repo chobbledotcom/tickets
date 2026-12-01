@@ -23,8 +23,9 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { validatorFor } from "#shared/validation/parse.ts";
 
 /** The one source rule: the URL pattern fits its box and holds only the
- *  placeholders the source fills. The body read already trimmed both texts
- *  and refused an empty one. */
+ *  placeholders the source fills. The field table declares the same cap. The
+ *  record does not use that list for its caps, so this rule enforces it here.
+ *  The body read already trimmed both texts and refused an empty one. */
 const sourceRule = (
   input: ExternalSourceInput,
 ): Result<ExternalSourceInput> => {

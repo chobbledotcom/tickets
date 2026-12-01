@@ -68,7 +68,7 @@ const contactFieldsSchema = (message?: string) =>
     v.transform((parts) => parts.join(",")),
   );
 
-export const fieldsSchema = contactFieldsSchema();
+const fieldsSchema = contactFieldsSchema();
 
 /** The same rule for an update, where the caller can leave the column alone. */
 export const optionalFieldsSchema = v.optional(fieldsSchema);
