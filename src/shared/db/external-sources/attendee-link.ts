@@ -5,14 +5,14 @@
  * same external id finds the attendee that the first run stored.
  */
 
+import { unclaimedIndexCondition } from "#db/blind-index-writes.ts";
 import type { TxScope } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
 import { executeChangedRowIn } from "#db/guarded-writes.ts";
 import { readOneRow } from "#db/read.ts";
-import { valued } from "#db/select/expression.ts";
+import { wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { namedError } from "#shared/named-error.ts";
 import { nowIso } from "#shared/now.ts";
@@ -61,11 +61,11 @@ export const linkNewAttendee = async (
       sourceId,
     }),
     {
-      when: valued(sql`NOT EXISTS (
-        SELECT 1 FROM external_source_links AS takenLink
-         WHERE takenLink.source_id = ${sourceId}
-           AND takenLink.external_id_index = ${index}
-      )`),
+      when: wholeCondition(
+        unclaimedIndexCondition("external_id_index", index, [
+          { scope: { source_id: sourceId }, table: "external_source_links" },
+        ]),
+      ),
     },
   );
   if (!(await executeChangedRowIn(tx, statement))) throw new ExternalIdTaken();

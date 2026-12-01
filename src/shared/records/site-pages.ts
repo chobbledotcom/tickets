@@ -16,7 +16,7 @@ import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
+import { indexedResultWrites } from "#shared/rest/record-command.ts";
 import { errorResult, okResult } from "#shared/result.ts";
 import { isReservedSlug } from "#shared/site-pages/core.ts";
 import type { SitePage, SitePageNavRow } from "#types";
@@ -39,12 +39,12 @@ export const sitePageRecord = defineNamedRowRecord<
   nameLabel: "site.pages.name_label",
   rule: sitePageRule,
   surface: "sitePages",
-  write: resultWrites<SitePage, SitePageWriteInput, "notFound" | "slugTaken">({
-    create: createSitePage,
-    message: () => t("site.pages.error.slug_taken"),
-    notFound: "notFound",
-    remove: removeRow((page) => deleteSitePageWithEdges(page.id)),
-    transaction: "shared",
-    update: updateSitePage,
-  }),
+  write: indexedResultWrites(
+    { create: createSitePage, update: updateSitePage },
+    {
+      destroy: (page) => deleteSitePageWithEdges(page.id),
+      takenKey: "site.pages.error.slug_taken",
+      transaction: "shared",
+    },
+  ),
 });

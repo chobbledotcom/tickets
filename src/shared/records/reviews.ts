@@ -2,17 +2,16 @@
  *  the one write rule both admin doors share. */
 
 import {
-  createReview,
   deleteReview,
   getAllReviews,
   getReviewById,
-  updateReview,
+  reviewWrites,
 } from "#db/reviews.ts";
 import { t } from "#i18n";
 import { CAPPED_REVIEW_FIELDS } from "#shared/records/review-form-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
+import { indexedResultWrites } from "#shared/rest/record-command.ts";
 import { errorResult } from "#shared/result.ts";
 import {
   type ReviewInput,
@@ -46,11 +45,9 @@ export const reviewRecord = defineNamedRowRecord<
   nameLabel: "reviews.field.name",
   rule,
   surface: { deleteDestination: "reviewDelete", list: "siteReviews" },
-  write: resultWrites<Review, ReviewInput, "urlTaken">({
-    create: createReview,
-    message: () => t("reviews.error.url_taken"),
-    remove: removeRow((review) => deleteReview(review.id)),
+  write: indexedResultWrites(reviewWrites, {
+    destroy: (review) => deleteReview(review.id),
+    takenKey: "reviews.error.url_taken",
     transaction: "own",
-    update: updateReview,
   }),
 });
