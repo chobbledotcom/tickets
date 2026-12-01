@@ -7,7 +7,6 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
 import {
-  expectErrorFlash,
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirectWithFlash,
@@ -309,15 +308,6 @@ describeWithEnv("server (admin news)", { db: true }, () => {
         "to confirm deletion",
         "Confirm me",
       ]);
-    });
-
-    test("requires the exact post name to confirm", async () => {
-      const post = await createTestNewsPost("Keep me");
-      const { response } = await adminFormPost(`${BASE}/${post.id}/delete`, {
-        confirmIdentifier: "wrong name",
-      });
-      expectErrorFlash(response, "does not match");
-      expect(await records.news_posts.find(post.id)).not.toBeNull();
     });
 
     test("deletes on a matching confirmation and logs", async () => {

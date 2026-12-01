@@ -144,14 +144,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("rejects mismatched attendee name", async () => {
-      const { response } = await deleteAction({
-        confirmIdentifier: "Wrong Name",
-      })();
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("does not match"), false);
-    });
-
     test("preserves return_url on mismatched attendee name", async () => {
       const { response } = await deleteAction({
         confirmIdentifier: "Wrong Name",

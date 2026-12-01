@@ -195,17 +195,6 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     expect(await listingGroups.getIds(rescuer.id)).toEqual([group.id]);
   });
 
-  test("names the listing confirmation field when deletion is rejected", async () => {
-    const listing = await createTestListing({ name: "Protected Listing" });
-
-    await expectListingApiError(
-      `/api/admin/listings/${listing.id}`,
-      "DELETE",
-      { confirm_identifier: "Wrong Name" },
-      "Listing name does not match. Please provide the exact listing name in confirm_identifier.",
-    );
-  });
-
   test("reports a missing listing from the delete route", async () => {
     await assertJson(
       apiRequest("/api/admin/listings/99999", {

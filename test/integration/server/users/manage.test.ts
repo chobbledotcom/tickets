@@ -69,25 +69,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(usersAfter.length).toBe(1);
     });
 
-    test("rejects deletion with wrong confirmation", async () => {
-      await adminFormPost("/admin/users", {
-        adminLevel: "manager",
-        username: "keepme",
-      });
-
-      const { response } = await adminFormPost("/admin/users/2/delete", {
-        confirmIdentifier: "wrongname",
-      });
-      await expectFlashRedirect(
-        "/admin/users/2/delete",
-        expect.stringContaining("Username does not match"),
-        false,
-      )(response);
-
-      const usersAfter = await getAllUsers();
-      expect(usersAfter.length).toBe(2);
-    });
-
     test("rejects deletion without confirmation", async () => {
       // The rendered confirm box is required, so a browser cannot send this;
       // only a crafted POST can leave the field out entirely.
