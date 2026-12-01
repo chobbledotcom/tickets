@@ -152,6 +152,30 @@ const GROUP_DOCS = {
   updateBody: ADMIN_API_GROUP_UPDATE_BODY,
 };
 
+/* jscpd:ignore-start -- static data, not code */
+const REVIEW_DOCS = {
+  createBody: {
+    date: "2026-11-01",
+    items: [{ item_id: 1, item_type: "listing" }],
+    name: "Ada",
+    rating: 5,
+    text: "Lovely winter box.",
+    url: "https://example.com/reviews/ada",
+  },
+  deleteBody: { confirm_identifier: "Ada" },
+  example: {
+    date: "2026-11-01",
+    id: 1,
+    items: [{ item_id: 1, item_type: "listing" }],
+    name: "Ada",
+    rating: 5,
+    text: "Lovely winter box.",
+    url: "https://example.com/reviews/ada",
+  },
+  updateBody: { name: "Ada B" },
+};
+/* jscpd:ignore-end */
+
 // =============================================================================
 // Holiday examples (owner only)
 // =============================================================================
@@ -447,5 +471,17 @@ export const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       EXTERNAL_SOURCE_ENDPOINTS,
     ),
     ...IMAGE_ENDPOINTS,
+    ...recordDocs("reviews", "a review", REVIEW_DOCS),
+    {
+      description:
+        "List the records a review or an image can link to: listings, groups, news posts, and pages.",
+      method: "GET",
+      path: "/api/admin/item-links",
+      response: json({
+        "item-links": [
+          { active: true, id: 1, label: "Summer Workshop", type: "listing" },
+        ],
+      }),
+    },
   ];
 };
