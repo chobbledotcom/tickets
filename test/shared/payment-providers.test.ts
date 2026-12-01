@@ -2,6 +2,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
+  isCheckoutCompletedEvent,
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
   providerCheckoutFormOrigins,
@@ -88,6 +89,40 @@ describe("payment provider registry", () => {
 
   test("lists the providers in the order operators see them", () => {
     expect(PAYMENT_PROVIDER_IDS).toEqual(["square", "stripe", "sumup"]);
+  });
+
+  describe("isCheckoutCompletedEvent", () => {
+    const COMPLETED = {
+      square: ["payment.updated"],
+      stripe: [
+        "checkout.session.completed",
+        "checkout.session.async_payment_succeeded",
+      ],
+      sumup: ["CHECKOUT_STATUS_CHANGED"],
+    } as const;
+
+    // Pinned literally, not read back from the registry: an extra event would
+    // settle a delivery that never reported a paid session.
+    for (const id of PAYMENT_PROVIDER_IDS) {
+      test(`${id} declares exactly its completion events`, () => {
+        expect(PAYMENT_PROVIDERS[id].checkoutCompletedEventTypes).toEqual(
+          COMPLETED[id],
+        );
+      });
+    }
+
+    // Every provider's completion events, asked of every provider: only the
+    // provider that sends an event reads it as a completed checkout.
+    const askings = PAYMENT_PROVIDER_IDS.flatMap((asked) =>
+      PAYMENT_PROVIDER_IDS.flatMap((sender) =>
+        COMPLETED[sender].map((event) => ({ asked, event, sender })),
+      ),
+    );
+    for (const { asked, event, sender } of askings) {
+      test(`${asked} ${asked === sender ? "reads" : "ignores"} ${event}`, () => {
+        expect(isCheckoutCompletedEvent(asked, event)).toBe(asked === sender);
+      });
+    }
   });
 
   test("declares no webhook for SumUp, which sends none", () => {

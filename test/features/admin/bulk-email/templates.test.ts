@@ -1,12 +1,9 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import {
-  getAllRawEmailTemplates,
-  getRawEmailTemplate,
-  insertEmailTemplate,
-  updateEmailTemplate,
+  getTemplateSubjectOrNull,
+  getTemplateSubjects,
 } from "#db/email-templates.ts";
 import { records } from "#db/record-table.ts";
 import { emailTemplateRecord } from "#shared/records/email-templates.ts";
@@ -19,89 +16,44 @@ import {
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminGet } from "#test-utils/session.ts";
-
-/** Hand-crafted stand-in for an owner-key-encrypted stored value — the raw
- * storage round-trips it opaquely, so a plain marker string suffices (test
- * fixture cast). */
-const fakeSealed = (v: string): OwnerKeyEncrypted => v as OwnerKeyEncrypted;
+import { adminGet, withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("server bulk email > templates", { db: true }, () => {
-  describe("raw template storage", () => {
-    // The module stores opaque sealed TEXT (the routes encrypt before
-    // writing), so these direct tests can round-trip fixture strings.
-    test("insert then getRawEmailTemplate returns the stored row", async () => {
-      const id = await insertEmailTemplate(
-        fakeSealed("enc-subject"),
-        fakeSealed("enc-body"),
+  describe("template subject reads", () => {
+    test("getTemplateSubjectOrNull opens the subject of the template it names", async () => {
+      const id = await seedTemplate("Hello subject", "Hello body");
+      expect(await withTestSession(() => getTemplateSubjectOrNull(id))).toEqual(
+        { id, subject: "Hello subject" },
       );
-      expect(await getRawEmailTemplate(id)).toEqual({
-        body: "enc-body",
-        id,
-        subject: "enc-subject",
-      });
     });
 
-    test("getRawEmailTemplate returns null for an unknown id", async () => {
-      expect(await getRawEmailTemplate(9999)).toBeNull();
-    });
-
-    test("updateEmailTemplate persists the new subject and body for that row only", async () => {
-      const edited = await insertEmailTemplate(
-        fakeSealed("old-subject"),
-        fakeSealed("old-body"),
-      );
-      const untouched = await insertEmailTemplate(
-        fakeSealed("keep-subject"),
-        fakeSealed("keep-body"),
-      );
-
-      await updateEmailTemplate(
-        edited,
-        fakeSealed("new-subject"),
-        fakeSealed("new-body"),
-      );
-
-      expect(await getRawEmailTemplate(edited)).toEqual({
-        body: "new-body",
-        id: edited,
-        subject: "new-subject",
-      });
-      expect(await getRawEmailTemplate(untouched)).toEqual({
-        body: "keep-body",
-        id: untouched,
-        subject: "keep-subject",
-      });
+    test("getTemplateSubjectOrNull returns null for an unknown id", async () => {
+      expect(await getTemplateSubjectOrNull(9999)).toBeNull();
     });
 
     test("records.email_templates.delete removes the row", async () => {
-      const doomed = await insertEmailTemplate(
-        fakeSealed("bye-subject"),
-        fakeSealed("bye-body"),
-      );
-      const kept = await insertEmailTemplate(
-        fakeSealed("stay-subject"),
-        fakeSealed("stay-body"),
-      );
+      const doomed = await seedTemplate("bye-subject", "bye-body");
+      const kept = await seedTemplate("stay-subject", "stay-body");
 
       await records.email_templates.delete(doomed);
 
-      expect(await getRawEmailTemplate(doomed)).toBeNull();
-      expect((await getRawEmailTemplate(kept))?.subject).toBe("stay-subject");
+      expect(
+        await withTestSession(() =>
+          Promise.all([
+            getTemplateSubjectOrNull(doomed),
+            getTemplateSubjectOrNull(kept),
+          ]),
+        ),
+      ).toEqual([null, { id: kept, subject: "stay-subject" }]);
     });
 
-    test("getAllRawEmailTemplates lists every template newest-first", async () => {
-      const first = await insertEmailTemplate(
-        fakeSealed("first-subject"),
-        fakeSealed("first-body"),
-      );
-      const second = await insertEmailTemplate(
-        fakeSealed("second-subject"),
-        fakeSealed("second-body"),
-      );
-      expect(
-        (await getAllRawEmailTemplates()).map((template) => template.id),
-      ).toEqual([second, first]);
+    test("getTemplateSubjects lists every subject newest-first", async () => {
+      const first = await seedTemplate("first-subject", "first-body");
+      const second = await seedTemplate("second-subject", "second-body");
+      expect(await withTestSession(getTemplateSubjects)).toEqual([
+        { id: second, subject: "second-subject" },
+        { id: first, subject: "first-subject" },
+      ]);
     });
   });
 

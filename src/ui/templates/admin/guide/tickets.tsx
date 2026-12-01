@@ -4,6 +4,7 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -77,8 +78,7 @@ export const ticketsSections = (
       faq("what_if_someone_doesn_t_have_their"),
       faq("how_do_i_filter_attendees_by_check"),
     ],
-    id: "checkin",
-    titleKey: "check_in_and_qr_scanner",
+    ...sectionHeading("checkin"),
   },
   {
     entries: [
@@ -120,8 +120,7 @@ export const ticketsSections = (
       ),
       faq("wallet_passes_update"),
     ],
-    id: "apple-wallet",
-    titleKey: "apple_wallet",
+    ...sectionHeading("apple-wallet"),
   },
   {
     entries: [
@@ -159,7 +158,6 @@ export const ticketsSections = (
       ),
       faq("do_google_wallet_passes_update_automatically"),
     ],
-    id: "google-wallet",
-    titleKey: "google_wallet",
+    ...sectionHeading("google-wallet"),
   },
 ];

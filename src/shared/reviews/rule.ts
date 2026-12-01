@@ -3,19 +3,21 @@
  *  read the same decision without loading the database. */
 
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
+import type { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
+import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { isIsoDate } from "#shared/validation/date-string.ts";
+import { parseDateString } from "#shared/validation/date-string.ts";
+import { isRating } from "#shared/validation/rating.ts";
+import { isWebAddress } from "#shared/validation/web-address.ts";
 
-/** One review as a form and a write carry it. The URL index is computed by
- *  the table module, and the linked items are stored beside the row. */
-export type ReviewInput = {
-  date: string;
+/** One review as a write carries it. The table module computes the URL
+ *  index. */
+export type ReviewInput = FieldsInput<typeof REVIEW_FIELDS> & {
   items: readonly ItemLinkTarget[];
-  name: string;
-  rating: number | null;
-  text: string;
-  url: string | null;
 };
+
+/** One review before the rule checks its date. */
+type UncheckedReview = Omit<ReviewInput, "date"> & { date: string };
 
 export type ReviewRuleError =
   | "dateInvalid"
@@ -24,38 +26,24 @@ export type ReviewRuleError =
   | "textRequired"
   | "urlInvalid";
 
-const urlError = (url: string): ReviewRuleError | null => {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? null
-      : "urlInvalid";
-  } catch {
-    return "urlInvalid";
-  }
-};
-
-const validRating = (rating: number): boolean =>
-  Number.isInteger(rating) && rating >= 1 && rating <= 5;
-
 /** The one review rule. The form checks the same facts first. The record's
  *  fields cap the length of each text before the rule runs. */
 export const reviewRule = (
-  input: ReviewInput,
+  input: UncheckedReview,
 ): Result<ReviewInput, ReviewRuleError> => {
   const name = input.name.trim();
   if (name === "") return errorResult("nameRequired");
-  if (input.rating !== null && !validRating(input.rating)) {
+  if (input.rating !== null && !isRating(input.rating)) {
     return errorResult("ratingInvalid");
   }
-  if (!isIsoDate(input.date)) return errorResult("dateInvalid");
+  const date = parseDateString(input.date);
+  if (date === null) return errorResult("dateInvalid");
   const text = input.text.trim();
   if (text === "") return errorResult("textRequired");
   const url = input.url === null ? "" : input.url.trim();
-  const problem = url === "" ? null : urlError(url);
-  if (problem !== null) return errorResult(problem);
+  if (url !== "" && !isWebAddress(url)) return errorResult("urlInvalid");
   return okResult({
-    date: input.date,
+    date,
     items: input.items,
     name,
     rating: input.rating,

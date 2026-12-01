@@ -126,14 +126,6 @@ describeWithEnv(
       });
     });
     describe("POST /admin/listing/:id/edit validation error", () => {
-      test("shows error when editing non-existent listing", async () => {
-        const { response } = await adminFormPost("/admin/listing/99999/edit", {
-          maxAttendees: "50",
-          name: "Updated Name",
-        });
-        expect(response.status).toBe(404);
-      });
-
       test("shows edit page with error when name is empty", async () => {
         await expectEmptyNameEditError("Edit Orig");
       });

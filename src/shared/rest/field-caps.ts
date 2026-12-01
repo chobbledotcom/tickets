@@ -1,44 +1,19 @@
 /**
  * The length cap of each declared field, and the one check that refuses a
- * write past it. A name and a sealed text take the input limit from their
- * kind. Another text field declares its own `max`. Both doors of a record
- * run the check, and the form box reads the same cap.
+ * write past it. A name, a sealed text, and a web address take the input
+ * limit from their kind. A field can declare its own `max` in place of the
+ * cap of its kind. Both doors of a record run the check, and the form box reads the same cap.
  */
 
 import { t } from "#i18n";
 import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import type {
-  FieldKind,
-  FieldSpec,
-  FieldSpecs,
-} from "#shared/rest/field-specs.ts";
-
-/** The cap each kind gives a field. Null means the kind has no cap. */
-/* jscpd:ignore-start -- static data, not code */
-const KIND_CAPS: Record<FieldKind, number | null> = {
-  contactFields: null,
-  count: null,
-  date: null,
-  datetime: null,
-  dayPrices: null,
-  durationDays: null,
-  listingType: null,
-  name: MAX_INPUT_LENGTH,
-  optionalDatetime: null,
-  price: null,
-  privateText: null,
-  recurringInterval: null,
-  sealedText: MAX_INPUT_LENGTH,
-  switch: null,
-  text: null,
-  weekdays: null,
-};
-/* jscpd:ignore-end */
+import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
+import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /** The length cap of one field. Null means the field has no cap. */
 export const fieldCapOrNull = (field: FieldSpec): number | null =>
-  field.max ?? KIND_CAPS[field.kind];
+  field.max ?? (FIELD_KINDS[field.kind].capped ? MAX_INPUT_LENGTH : null);
 
 /** The name of a named record that declares no field list. */
 export const NAME_FIELD = {

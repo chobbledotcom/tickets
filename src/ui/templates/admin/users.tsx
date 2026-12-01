@@ -6,7 +6,6 @@ import { t } from "#i18n";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorAdminPage, flashOptsPage } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import {
   CheckboxFieldset,
   ItemCheckboxList,
@@ -112,7 +111,7 @@ export const adminUsersPage = (
   session: AdminSession,
   opts: UsersPageOpts,
 ): string =>
-  flashOptsPage(t("terms.users"), "/admin/users")(
+  flashOptsPage(t("terms.users"), "/admin/users", "user-classes")(
     session,
     opts,
     <>
@@ -127,10 +126,6 @@ export const adminUsersPage = (
       )}
 
       {renderTable(usersTable, users)}
-
-      <GuideFooter href="/admin/guide#user-classes">
-        {t("users.roles_link")}
-      </GuideFooter>
     </>,
   );
 

@@ -9,6 +9,7 @@
  * `/page/:slug` (or admin edit) view.
  */
 
+import type { UnclaimedIndex } from "#db/blind-index-writes.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
 import type { FillableRead } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
@@ -18,7 +19,6 @@ import { tables } from "#db/select/tables.ts";
 import {
   freshSlugIndexWrites,
   rowBySlugIndex,
-  type UnclaimedSlugCondition,
   unclaimedSiteSlugCondition,
 } from "#db/slug-registry.ts";
 import type { SluggedContentInput } from "#db/slugged-content-input.ts";
@@ -79,7 +79,7 @@ export type SitePageWriteInput = Required<SluggedContentInput> &
  * part of the INSERT, so a concurrent owner returns `slugTaken`. */
 /** The page's own unclaimed condition: every listing, group, and page slug
  * namespace, with this page's own row skipped on update. */
-const unclaimedPageSlug: UnclaimedSlugCondition = (slugIndex, id) =>
+const unclaimedPageSlug: UnclaimedIndex = (slugIndex, id) =>
   unclaimedSiteSlugCondition(
     slugIndex,
     id === undefined ? undefined : { id, table: "site_pages" },

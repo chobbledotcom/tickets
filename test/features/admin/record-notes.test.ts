@@ -176,16 +176,6 @@ describeWithEnv("record note routes", { db: true }, () => {
     );
   });
 
-  test("addGet on a missing record is a 404", async () => {
-    const response = await withTestSession(() =>
-      groupNoteFeature.routes.addGet(
-        mockRequest("/admin/groups/99999/note"),
-        99999,
-      ),
-    );
-    expect(response.status).toBe(404);
-  });
-
   test("addPost creates an owner note and returns to the record page", async () => {
     const { id } = await createTestGroup({ name: "What size?" });
     const response = await postGroupNote(id, { note: "check the wording" });

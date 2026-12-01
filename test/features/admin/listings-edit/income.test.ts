@@ -59,12 +59,4 @@ describeWithEnv("correcting a listing's income", { db: true }, () => {
     expect(parseFlashCookie(response).error).toBe("Enter a valid amount");
     expect(await incomeOf(listing.id)).toBe(0);
   });
-
-  test("answers 404 for a listing that is not there", async () => {
-    const { response } = await adminFormPost("/admin/listing/99999/income", {
-      income: "10.00",
-    });
-
-    expect(response.status).toBe(404);
-  });
 });

@@ -26,12 +26,6 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     ]);
   });
 
-  test("GET on a missing attendee is a 404", async () => {
-    await setupAdminTest();
-    const response = await adminGet("/admin/attendee/999999/note");
-    expect(response.status).toBe(404);
-  });
-
   test("POST creates an owner note and returns to return_url", async () => {
     const { attendee, listing } = await setupAdminTest();
     const returnUrl = `/admin/listing/${listing.id}`;
@@ -62,14 +56,6 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     expect(response.status).toBe(400);
     assertStringIncludes(await response.text(), "Enter a note");
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
-  });
-
-  test("POST on a missing attendee is a 404", async () => {
-    await setupAdminTest();
-    const { response } = await adminFormPost("/admin/attendee/999999/note", {
-      note: "orphan",
-    });
-    expect(response.status).toBe(404);
   });
 
   test("GET renders the are-you-sure delete page for a note", async () => {

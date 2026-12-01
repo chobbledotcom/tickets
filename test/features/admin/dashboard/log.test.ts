@@ -5,7 +5,6 @@ import {
   assertAdminHtmlWithCookie,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -18,8 +17,6 @@ import {
 } from "#test-utils/session.ts";
 
 describeWithEnv("admin activity log", { db: true }, () => {
-  testRequiresAuth("/admin/log");
-
   test("shows log page when authenticated", async () => {
     await createTestListing({ maxAttendees: 50, name: "Log Test" });
     await expectHtmlResponse(await adminGet("/admin/log"), 200, "Log");

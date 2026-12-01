@@ -19,7 +19,6 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import type { RunSheetDay } from "#templates/admin/deliveries/run-sheet.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type { AdminSession } from "#types";
 
@@ -113,16 +112,9 @@ export const agentDeliveriesPage = (
             </section>
           ))
         )}
-        {/* Agent-only drivers are not staff, so GuideFooter renders nothing for
-            them; owners and managers get the link to the logistics guide. */}
-        <GuideFooter
-          adminLevel={session.adminLevel}
-          href="/admin/guide#logistics"
-        >
-          {t("deliveries.guide_link")}
-        </GuideFooter>
       </>
     ),
+    guide: "logistics",
     session,
     staff: {},
     title: t("deliveries.title"),

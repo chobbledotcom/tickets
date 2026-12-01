@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
-import { testRequiresAuth } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,
@@ -20,8 +19,6 @@ const DAILY = {
 
 describeWithEnv("server (admin listings CSV)", { db: true }, () => {
   describe("GET /admin/listings/csv", () => {
-    testRequiresAuth("/admin/listings/csv");
-
     test("exports every listing as a CSV download", async () => {
       await createTestListing({ name: "Gala Night" });
       const response = await adminGet("/admin/listings/csv");

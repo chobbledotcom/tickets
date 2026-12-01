@@ -77,6 +77,13 @@ const STEPS = [
     cmd: ["task", "check:double-casts"],
     name: "check:double-casts",
   },
+  // A new unmarked `let`, in-place mutation, or property assignment fails, and
+  // the count of each source tree only falls (see "Assign once, mutate
+  // nothing" in AGENTS.md).
+  {
+    cmd: ["task", "check:single-assignment"],
+    name: "check:single-assignment",
+  },
   // Hold code and test files under the 500-line limit, against the accepted
   // list that only shrinks (see "Keep code and test files under ~400 lines"
   // in AGENTS.md).

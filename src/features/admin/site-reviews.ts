@@ -10,9 +10,12 @@ import { pageGuardAt } from "#routes/route-gates.ts";
 import type { RouteParams } from "#routes/router.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";
+import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
+import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   adminReviewEditPage,
@@ -22,10 +25,7 @@ import {
   reviewDeletePage,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
-import {
-  getReviewForm,
-  reviewInputFromForm,
-} from "#templates/fields/reviews.ts";
+import { getReviewForm } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
 
 /** The linked records a review form offers, and the ones it already holds. */
@@ -45,6 +45,8 @@ const linkContent = async (
   };
 };
 
+const reviewInput = formInput(REVIEW_FIELDS);
+
 const pages = recordPages(reviewRecord, {
   form: getReviewForm(),
   renderDelete: reviewDeletePage,
@@ -56,9 +58,11 @@ const pages = recordPages(reviewRecord, {
     ).listPage(rows, session, success),
   renderNew: async (session, error) =>
     adminReviewNewPage(session, await linkContent(session), error),
-  routes: { delete: "reviewDelete", edit: "reviewEdit" },
   savePath: () => "/admin/site/reviews",
-  toInput: (values, form) => reviewInputFromForm(values, form),
+  toInput: (values, form) => ({
+    ...reviewInput(values),
+    items: parseItemLinkTargets(form, "reviewItems"),
+  }),
   updateSavePath: () => "/admin/site/reviews",
 });
 
@@ -79,8 +83,8 @@ const handleReviewEditGet = entityPageById(
 /** Refuse a review route while the reviews flag is off, after its role guard. */
 type ReviewHandler = (
   request: Request,
-  params?: RouteParams,
-) => Promise<Response>;
+  params: RouteParams,
+) => Response | Promise<Response>;
 
 const withReviews =
   (route: string, handler: ReviewHandler): ReviewHandler =>
@@ -94,24 +98,27 @@ const NEW_PATH = `${LIST_PATH}/new`;
 const DELETE_PATH = adminPattern("reviewDelete");
 const EDIT_PATH = adminPattern("reviewEdit");
 
+/** The generated handler for one route. A missing route is a wiring bug. */
+const served = (route: string): ReviewHandler => {
+  const handler = pages[route];
+  if (handler === undefined) {
+    throw new Error(`The ${route} review route is not served`);
+  }
+  return handler;
+};
+
+const gated = (route: string): ReviewHandler =>
+  withReviews(route.slice(route.indexOf(" ") + 1), served(route));
+
+const editGet: ReviewHandler = (request, params) =>
+  handleReviewEditGet(request, { id: params?.id as number });
+
 export const adminHandlers = defineAdminRoutes({
-  "GET /admin/site/reviews": withReviews(LIST_PATH, pages.listGet),
-  "GET /admin/site/reviews/:id/delete": withReviews(
-    DELETE_PATH,
-    pages.deleteGet as ReviewHandler,
-  ),
-  "GET /admin/site/reviews/:id/edit": withReviews(
-    EDIT_PATH,
-    handleReviewEditGet as ReviewHandler,
-  ),
-  "GET /admin/site/reviews/new": withReviews(NEW_PATH, pages.newGet),
-  "POST /admin/site/reviews": withReviews(LIST_PATH, pages.createPost),
-  "POST /admin/site/reviews/:id/delete": withReviews(
-    DELETE_PATH,
-    pages.deletePost as ReviewHandler,
-  ),
-  "POST /admin/site/reviews/:id/edit": withReviews(
-    EDIT_PATH,
-    pages.editPost as ReviewHandler,
-  ),
+  [`GET ${LIST_PATH}`]: gated(`GET ${LIST_PATH}`),
+  [`GET ${NEW_PATH}`]: gated(`GET ${NEW_PATH}`),
+  [`POST ${LIST_PATH}`]: gated(`POST ${LIST_PATH}`),
+  [`GET ${DELETE_PATH}`]: gated(`GET ${DELETE_PATH}`),
+  [`POST ${DELETE_PATH}`]: gated(`POST ${DELETE_PATH}`),
+  [`POST ${EDIT_PATH}`]: gated(`POST ${EDIT_PATH}`),
+  [`GET ${EDIT_PATH}`]: withReviews(EDIT_PATH, editGet),
 });

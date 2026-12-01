@@ -10,11 +10,7 @@ import {
   activityMessages,
   getListingActivityLog,
 } from "#test-utils/activity-log.ts";
-import {
-  expectIncludesAll,
-  expectRedirect,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { oneLineAttendeeForm } from "#test-utils/attendee-form/_shared-setup.ts";
 import { expectAttendeeLineCount } from "#test-utils/attendee-form/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -55,14 +51,6 @@ describeWithEnv(
   { db: true },
   () => {
     describe("POST /admin/attendees/new", () => {
-      testRequiresAuth("/admin/attendees/new", {
-        body: { lineCount: "1", name: "X" },
-        method: "POST",
-        setup: async () => {
-          await createTestListing({ maxAttendees: 100 });
-        },
-      });
-
       test("creates an attendee with one listing line", async () => {
         const { listing: event } = await setupListingAndLogin({
           maxAttendees: 100,

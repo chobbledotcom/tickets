@@ -21,7 +21,6 @@ import {
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { ExampleCode } from "#templates/admin/guide/components.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
 import { linkCell } from "#templates/components/link-cell.tsx";
@@ -120,11 +119,8 @@ export const adminApiKeysPage = (
           <Raw html={apiKeyForm.render()} />
         </SaveForm>
       </WritableOnly>
-
-      <GuideFooter href="/admin/guide#api">
-        {t("api_keys.guide_link")}
-      </GuideFooter>
     </>,
+    "api",
   );
 
 /**

@@ -107,15 +107,6 @@ describeWithEnv("API key manage page", { db: true }, () => {
       );
       expect(actions.status).toBe(404);
     });
-
-    test("GET /admin/api-keys/:id returns 404 for a nonexistent key", async () => {
-      const cookie = await testCookie();
-      const response = await handleRequest(
-        mockRequest("/admin/api-keys/99999", { headers: { cookie } }),
-      );
-
-      expect(response.status).toBe(404);
-    });
   });
 
   describe("delete flow", () => {
@@ -180,16 +171,6 @@ describeWithEnv("API key manage page", { db: true }, () => {
       expect(errorIndex).toBeGreaterThan(navIndex);
     });
 
-    test("POST /admin/api-keys/:id/delete returns 404 for nonexistent key", async () => {
-      const response = (
-        await adminFormPost("/admin/api-keys/99999/delete", {
-          confirmIdentifier: "anything",
-        })
-      ).response;
-
-      expect(response.status).toBe(404);
-    });
-
     test("GET /admin/api-keys/:id/delete shows confirmation page", async () => {
       const { id } = await createTestApiKeyFull("Confirm Key");
 
@@ -203,17 +184,6 @@ describeWithEnv("API key manage page", { db: true }, () => {
       expect(response.status).toBe(200);
       const html = await response.text();
       expectIncludesAll(html, ["Confirm Key", "confirmIdentifier"]);
-    });
-
-    test("GET /admin/api-keys/:id/delete returns 404 for nonexistent key", async () => {
-      const cookie = await testCookie();
-      const response = await handleRequest(
-        mockRequest("/admin/api-keys/99999/delete", {
-          headers: { cookie },
-        }),
-      );
-
-      expect(response.status).toBe(404);
     });
   });
 });

@@ -25,7 +25,6 @@ import {
 import { buildSharedDetailRows } from "#templates/admin/detail-rows.tsx";
 import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type {
@@ -173,9 +172,9 @@ export const adminCalendarPage = (
             </div>
           )}
         </article>
-        <GuideFooter href="/admin/guide#calendar">Calendar guide</GuideFooter>
       </>
     ),
+    guide: "calendar",
     session,
     title: t("admin.calendar.title"),
   });

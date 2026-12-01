@@ -219,12 +219,12 @@ describe("the spec's list facet", () => {
   ): string =>
     renderAdminPageSpec({
       active: "/admin/groups",
+      guide: "packages",
       list: {
         columns: [
           { cell: (name) => <p>{name}</p>, header: () => "Name", key: "name" },
         ],
         empty: <p>Nothing yet</p>,
-        guideFooter: <a href="/admin/guide">Guide</a>,
         intro: <h2>Groups</h2>,
         items,
         ...(reorder !== undefined ? { reorder } : {}),
@@ -239,16 +239,16 @@ describe("the spec's list facet", () => {
     expectIncludesAll(full, [
       "<h2>Groups</h2>",
       "<p>one</p>",
-      '<a href="/admin/guide">Guide</a>',
+      'href="/admin/guide#packages"',
     ]);
     assert(!full.includes("Nothing yet"));
+    expect(full.indexOf("<p>two</p>")).toBeLessThan(
+      full.indexOf('href="/admin/guide#packages"'),
+    );
 
     const empty = listSpec([]);
 
-    expectIncludesAll(empty, [
-      "Nothing yet",
-      '<a href="/admin/guide">Guide</a>',
-    ]);
+    expectIncludesAll(empty, ["Nothing yet", 'href="/admin/guide#packages"']);
   });
 
   test("renders the table for a single item, not the empty note", () => {
@@ -290,6 +290,66 @@ describe("the spec's list facet", () => {
     assert(!html.includes("▲"));
     assert(!html.includes("▼"));
     assertStringIncludes(html, "<p>one</p>");
+  });
+});
+
+describe("the spec's guide link", () => {
+  beforeAll(setupAdminPageTest);
+
+  const guidePage = (session: AdminSession, staff?: boolean): string =>
+    renderAdminPageSpec({
+      active: "/admin/calendar",
+      body: BODY,
+      guide: "data-privacy",
+      session,
+      title: "Calendar",
+      ...(staff === true ? { staff: {} } : {}),
+    });
+
+  const FOOTER = `<p class="guide-footer"><a class="guide-link" href="/admin/guide#data-privacy">`;
+
+  test("links the section under the body, labelled with the section heading", () => {
+    const html = guidePage(OWNER_SESSION);
+    const label = t("guide.footer_link", {
+      section: t("guide.sections.data_and_privacy"),
+    });
+
+    expect(label).toBe("Data & privacy guide");
+    expectIncludesAll(html, [FOOTER, "<span>Data &amp; privacy guide</span>"]);
+    expect(html.indexOf("<p>Opener body</p>")).toBeLessThan(
+      html.indexOf(FOOTER),
+    );
+  });
+
+  test("shows the link to every role the guide route lets in", () => {
+    assertStringIncludes(guidePage({ adminLevel: "manager" }), FOOTER);
+  });
+
+  test("hides the link from a role that the guide route refuses", () => {
+    const html = guidePage({ adminLevel: "editor" });
+
+    assertStringIncludes(html, "<p>Opener body</p>");
+    assert(!html.includes("guide-footer"));
+  });
+
+  test("puts the link under the body of a staff page too", () => {
+    const html = guidePage(OWNER_SESSION, true);
+
+    expect(html.indexOf("<p>Opener body</p>")).toBeLessThan(
+      html.indexOf(FOOTER),
+    );
+    assert(!guidePage({ adminLevel: "agent" }, true).includes("guide-footer"));
+  });
+
+  test("renders no link when the page names no section", () => {
+    const html = renderAdminPageSpec({
+      active: "/admin/calendar",
+      body: BODY,
+      session: OWNER_SESSION,
+      title: "Calendar",
+    });
+
+    assert(!html.includes("guide-footer"));
   });
 });
 

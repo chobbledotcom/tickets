@@ -7,26 +7,18 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import type { BlindIndex } from "#crypto/sealed.ts";
 import {
-  executeBatch,
-  resultRows,
-  type TxScope,
-  withTransaction,
-} from "#db/client.ts";
+  indexedWrites,
+  unclaimedIndexCondition,
+} from "#db/blind-index-writes.ts";
+import { executeBatch, type TxScope, withTransaction } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
 import type { FillableRead } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
 import { readRows } from "#db/read.ts";
-import { newRecordOf, records } from "#db/record-table.ts";
-import {
-  among,
-  desc,
-  type Expr,
-  equal,
-  valued,
-} from "#db/select/expression.ts";
+import { records } from "#db/record-table.ts";
+import { among, desc, type Expr, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -36,7 +28,7 @@ import {
   type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, type Result } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 
@@ -112,22 +104,6 @@ export const reviewsExistenceRead: FillableRead = reviewExistence.read;
 /** Does at least one review exist? Drives the public nav and sitemap link. */
 export const hasReviews = reviewExistence.exists;
 
-/** The URL index the unique constraint and this module both use. */
-const urlIndexFor = (url: string | null): Promise<BlindIndex | null> =>
-  url === null ? Promise.resolve(null) : hmacHash(url);
-
-/** The table holds no review with this URL, except the row being updated. */
-const urlIsFree = (urlIndex: string | null, excludeId?: number) =>
-  valued<boolean>(
-    urlIndex === null
-      ? sql`1`
-      : sql`NOT EXISTS (
-      SELECT 1 FROM reviews AS existing
-      WHERE existing.url_index = ${urlIndex}
-      ${excludeId === undefined ? sql`` : sql`AND existing.id <> ${excludeId}`}
-    )`,
-  );
-
 /** The review link table's insert, clear, and replace steps. */
 export const reviewLinks = defineItemLinkTable(
   tables.review_uses,
@@ -138,75 +114,51 @@ export const reviewLinks = defineItemLinkTable(
  *  transaction so the row write and its links commit together. */
 export const setItemsForReview = reviewLinks.replace;
 
-/** Store one row and its links in one transaction. A link that names no stored
- *  record refuses the whole write, so the review keeps its row and its links.
- */
-const writeReview = async (
-  url: string | null,
-  items: readonly ItemLinkTarget[],
-  write: (urlIndex: BlindIndex | null, tx: TxScope) => Promise<Review | null>,
-): Promise<Result<Review, ReviewWriteError>> => {
-  const urlIndex = await urlIndexFor(url);
-  const outcome = await withTransaction(async (tx) => {
-    if ((await missingItemLinkTargets(tx, items)).length > 0) {
-      return "itemsMissing" as const;
+/** The indexed writes of a review. A review without a URL has no URL index. */
+const indexedReviewWrites = indexedWrites({
+  columns: ({ items: _items, ...values }) => values,
+  index: {
+    field: "urlIndex",
+    of: (input: ReviewInput) =>
+      input.url === null ? Promise.resolve(null) : hmacHash(input.url),
+    taken: "urlTaken",
+    unclaimed: (urlIndex, id) =>
+      unclaimedIndexCondition("url_index", urlIndex, [
+        { ...(id === undefined ? {} : { excludeId: id }), table: "reviews" },
+      ]),
+  },
+  table: tables.reviews,
+});
+
+/** Run one indexed write and replace that review's links in its transaction. */
+const withReviewLinks = async <Refusal extends string>(
+  input: ReviewInput,
+  write: (tx: TxScope) => Promise<Result<Review, Refusal>>,
+): Promise<Result<Review, Refusal | "itemsMissing">> =>
+  withTransaction(async (tx) => {
+    if ((await missingItemLinkTargets(tx, input.items)).length > 0) {
+      return errorResult("itemsMissing");
     }
-    const row = await write(urlIndex, tx);
-    if (row === null) return null;
-    await reviewLinks.replace(row.id, items, tx);
-    return row;
+    const saved = await write(tx);
+    if (!saved.ok) return saved;
+    await reviewLinks.replace(saved.value.id, input.items, tx);
+    return saved;
   });
-  if (outcome === "itemsMissing") return errorResult(outcome);
-  return outcome === null ? errorResult("urlTaken") : okResult(outcome);
-};
 
-type ReviewWrite = (
-  input: ReviewInput,
-) => Promise<Result<Review, ReviewWriteError>>;
-
-type ReviewUpdate = (
-  id: number,
-  input: ReviewInput,
-) => Promise<Result<Review, ReviewWriteError>>;
-
-/** Run one row statement in the write's transaction. */
-const writeRow = async (
-  statement: Promise<SqlStatement>,
-  tx: TxScope,
-): Promise<Review | null> => {
-  const [row] = resultRows<Review>(await tx.execute(await statement));
-  return row ?? null;
-};
-
-/** Store one review row and its links from one statement builder. */
-const writeReviewRow = (
-  input: ReviewInput,
-  statement: (urlIndex: BlindIndex | null) => Promise<SqlStatement>,
-): Promise<Result<Review, ReviewWriteError>> =>
-  writeReview(input.url, input.items, (urlIndex, tx) =>
-    writeRow(statement(urlIndex), tx),
-  );
-
-/** Add one review. An existing URL answers `urlTaken`. A link to a record that
- *  is gone answers `itemsMissing`. */
-export const createReview: ReviewWrite = (input) =>
-  writeReviewRow(input, (urlIndex) =>
-    records.reviews.insertStatement(
-      { ...newRecordOf(tables.reviews)(input), urlIndex },
-      { when: urlIsFree(urlIndex) },
+/** Add or change one review. A URL another review holds answers `urlTaken`,
+ *  an update of a review that is gone answers `notFound`, and a link to a
+ *  record that is gone answers `itemsMissing`. */
+export const reviewWrites = {
+  create: (input: ReviewInput): Promise<Result<Review, ReviewWriteError>> =>
+    withReviewLinks(input, (tx) =>
+      indexedReviewWrites.create(input, undefined, tx),
     ),
-  );
-
-/** Change one review. A URL another review holds answers `urlTaken`. A link to
- *  a record that is gone answers `itemsMissing`. */
-export const updateReview: ReviewUpdate = (id, input) =>
-  writeReviewRow(input, (urlIndex) =>
-    records.reviews.updateStatement(
-      id,
-      { ...newRecordOf(tables.reviews)(input), urlIndex },
-      () => urlIsFree(urlIndex, id),
-    ),
-  );
+  update: (
+    id: number,
+    input: ReviewInput,
+  ): Promise<Result<Review, ReviewWriteError | "notFound">> =>
+    withReviewLinks(input, (tx) => indexedReviewWrites.update(id, input, tx)),
+};
 
 /** Remove one review and its item links. */
 export const deleteReview = (id: number): Promise<void> =>

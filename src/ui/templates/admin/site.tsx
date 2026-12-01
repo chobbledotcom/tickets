@@ -6,7 +6,6 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { flashOptsPage } from "#templates/admin/admin-page.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import {
   renderedFieldsSaveForm,
@@ -17,25 +16,11 @@ import {
   type SitePageName,
   siteHomeForm,
 } from "#templates/fields/site.ts";
-import type { AdminLevel, AdminSession } from "#types";
-
-/** The public-site guide footer shared by the home, contact and order editors
- * (all three map to the guide's `#public-site` section). The site editors are
- * owner+editor, but `/admin/guide` is staff-only, so it's role-gated: editors
- * see no footer rather than a link that 403s. */
-const SiteGuideFooter = ({
-  adminLevel,
-}: {
-  adminLevel: AdminLevel;
-}): JSX.Element => (
-  <GuideFooter adminLevel={adminLevel} href="/admin/guide#public-site">
-    {t("site.guide_link")}
-  </GuideFooter>
-);
+import type { AdminSession } from "#types";
 
 /** Open a site editor page: pass the title and nav path, then the session and
- * any flash messages, then the page body. The public-site guide footer is
- * always appended after the body. */
+ * any flash messages, then the page body. Every site editor links the
+ * public-site guide section. */
 const siteEditorPage =
   (title: string, active: string) =>
   (
@@ -44,13 +29,10 @@ const siteEditorPage =
     success: string | undefined,
     body: Child,
   ): string =>
-    flashOptsPage(title, active)(
+    flashOptsPage(title, active, "public-site")(
       session,
       { error, success },
-      <>
-        {body}
-        <SiteGuideFooter adminLevel={session.adminLevel} />
-      </>,
+      body,
     );
 
 /** Bind a site editor page to its title, nav path, and a body built from the

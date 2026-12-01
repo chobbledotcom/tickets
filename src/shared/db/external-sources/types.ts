@@ -10,6 +10,8 @@
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
+import type { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
+import type { FieldsInput } from "#shared/rest/field-specs.ts";
 
 /** The kinds of record a link can point at. */
 export const ExternalLinkKindSchema = v.picklist([
@@ -60,10 +62,7 @@ export const ExternalUrlPatternSchema = v.pipe(
 export type ExternalSource = DecodedRowOf<"external_sources">;
 
 /** The fields a source write carries. */
-export type ExternalSourceInput = {
-  name: string;
-  urlPattern: string;
-};
+export type ExternalSourceInput = FieldsInput<typeof EXTERNAL_SOURCE_FIELDS>;
 
 /** A stored link, opened for an admin. `externalIdIndex` is the blind index
  *  that finds the row without decrypting, so it never reaches a response. A

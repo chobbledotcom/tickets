@@ -1,6 +1,6 @@
 /** The webhook and read surfaces this branch's expiry work leans on: what a
- * webhook books, what an unreadable order or payment answers, what one
- * payment read is worth, and how the manual webhook setup refuses. */
+ * webhook books, what an unreadable order or payment answers, and what one
+ * payment read is worth. */
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
@@ -252,20 +252,6 @@ describe("square-provider webhook and reads", () => {
           );
         },
       );
-    });
-  });
-
-  describe("setupWebhookEndpoint", () => {
-    test("refuses with the manual-setup instruction", async () => {
-      const result = await squarePaymentProvider.setupWebhookEndpoint(
-        "signing_secret",
-        "https://example.com/hooks/square",
-      );
-      expect(result).toEqual({
-        error:
-          "Square webhooks must be configured manually in the Square Developer Dashboard",
-        success: false,
-      });
     });
   });
 

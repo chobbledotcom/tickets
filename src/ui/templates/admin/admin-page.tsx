@@ -11,11 +11,13 @@ import type {
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
   type FlashPageRenderer,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -37,7 +39,8 @@ export const renderAdminPage = (
   session: AdminSession,
   title: string,
   children: Child,
-): string => openWithNotices(active, title, children, session);
+  guide?: GuideSectionId,
+): string => openWithNotices(active, title, children, session, {}, guide);
 
 /** The one notice-carrying page render the openers share: the spec's flash
  *  bag carries whatever the route passed back, and an empty bag renders no
@@ -47,13 +50,14 @@ const openWithNotices = (
   title: string,
   body: Child,
   session: AdminSession,
-  error?: string | undefined,
-  success?: string | undefined,
+  flash: FlashFields,
+  guide?: GuideSectionId,
 ): string =>
   renderAdminPageSpec({
     active,
     body,
-    flash: { error, success },
+    flash,
+    guide,
     session,
     title,
   });
@@ -91,20 +95,21 @@ export const recordEditPanel =
     );
 
 /** The detail, edit, and guard pages: one error notice over a bespoke body.
- *  Binds the title and nav link once; the renderer takes the viewer and the
- *  rejection notice, then the body. */
+ *  Binds the title, nav link, and any guide section once; the renderer takes
+ *  the viewer and the rejection notice, then the body. */
 export const errorAdminPage =
-  (title: string, active: NavActive) =>
+  (title: string, active: NavActive, guide?: GuideSectionId) =>
   (session: AdminSession, error: string | undefined) =>
   (body: Child): string =>
-    openWithNotices(active, title, body, session, error);
+    openWithNotices(active, title, body, session, { error }, guide);
 
-/** Bind a dashboard page to its title, nav link, and a body built from the
- *  loaded data; the renderer carries the notices its route passes back — the
- *  shape the backup and update dashboards share. */
+/** Bind a dashboard page to its title, nav link, guide section, and a body
+ *  built from the loaded data; the renderer carries the notices its route
+ *  passes back — the shape the backup and update dashboards share. */
 export function flashDataPage<Data>(
   titleKey: string,
   active: string | undefined,
+  guide: GuideSectionId,
   renderBody: (data: Data) => Child,
 ): (
   session: AdminSession,
@@ -118,30 +123,33 @@ export function flashDataPage<Data>(
       t(titleKey),
       renderBody(data),
       session,
-      error,
-      success,
+      { error, success },
+      guide,
     );
 }
 
 /** The pages that carry their error/success notices in one opts bag (the
- *  users list, the site tab). Binds the title and nav highlight once. */
+ *  users list, the site tab). Binds the title, nav highlight, and guide
+ *  section once. */
 export const flashOptsPage =
-  (title: string, active: string) =>
+  (title: string, active: string, guide: GuideSectionId) =>
   (
     session: AdminSession,
     opts: { error?: string | undefined; success?: string | undefined },
     body: Child,
   ): string =>
-    openWithNotices(active, title, body, session, opts.error, opts.success);
+    openWithNotices(active, title, body, session, opts, guide);
 
-/** Bind a single-form page to its title and nav highlight once; the renderer
- *  takes the viewer's session plus the error and success notices its route
- *  passes back — the shape the seeds and catalog-import pages share. */
+/** Bind a single-form page to its title, nav highlight, and any guide section
+ *  once; the renderer takes the viewer's session plus the error and success
+ *  notices its route passes back — the shape the seeds and catalog-import
+ *  pages share. */
 export const flashFormPage =
   (
     titleKey: string,
     active: string,
     body: (session: AdminSession) => Child,
+    guide?: GuideSectionId,
   ): FlashPageRenderer =>
   (session, error, success) =>
     openWithNotices(
@@ -149,6 +157,6 @@ export const flashFormPage =
       t(titleKey),
       body(session),
       session,
-      error,
-      success,
+      { error, success },
+      guide,
     );

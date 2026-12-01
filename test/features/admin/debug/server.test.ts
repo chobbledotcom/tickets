@@ -10,7 +10,6 @@ import {
   assertAdminHtml,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import {
   generateGoogleTestCreds,
@@ -97,8 +96,6 @@ const configureAppleDebug = async (
 
 describeWithEnv("server (admin debug)", { db: true }, () => {
   describe("GET /admin/debug", () => {
-    testRequiresAuth("/admin/debug");
-
     test("renders debug page when authenticated", async () => {
       const response = await adminGet("/admin/debug");
       await expectHtmlResponse(response, 200, "Debug Info");

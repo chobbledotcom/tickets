@@ -5,20 +5,13 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
-import { type CrudHandlers, recordRoutes } from "#routes/admin/route-tables.ts";
+import type { EntityPage } from "#routes/admin/entity-pages.ts";
+import { type RouteTable, recordRoutes } from "#routes/admin/route-tables.ts";
 import { SITE_FORM, SITE_MULTIPART } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
-import {
-  adminDestination,
-  type RecordAreaId,
-  recordAreaPatterns,
-} from "#shared/admin-surface.ts";
+import { adminDestination, type RecordAreaId } from "#shared/admin-surface.ts";
 import type { RecordSurface } from "#shared/rest/record.ts";
-import {
-  createItemImageHandlers,
-  type ImagePanelRecord,
-  type ItemImageHandlers,
-} from "./item-images.ts";
+import { type ImagePanelRecord, imagePanelRoutes } from "./item-images.ts";
 
 type SavedContent = {
   flashMessage: string;
@@ -45,50 +38,23 @@ export const saveContent = async <T>(
     : redirect(saved.path, saved.flashMessage, true);
 };
 
-/** The save and refusal paths a Site content record shares. Its saves return
- *  to the record's Edit tab. Its refusals return to the new page or that
- *  tab. */
+/** The save path a Site content record shares: the record's Edit tab. */
 export const contentPagePaths = (record: RecordSurface) => {
   const path = adminDestination(record.list).pattern;
-  return {
-    createErrorPath: `${path}/new`,
-    savePath: (id: number) => `${path}/${id}/edit`,
-  };
+  return { savePath: (id: number) => `${path}/${id}/edit` };
 };
 
-/** The image panel handlers a Site content record shares: the site gates, the
- *  Edit tab as the disabled-storage target, and the record's image path. */
-export const contentImageHandlers = <T>(
-  config: {
-    record: RecordSurface;
-  } & ImagePanelRecord<T>,
-) => {
-  const path = adminDestination(config.record.list).pattern;
-  return createItemImageHandlers({
-    auth: { form: SITE_FORM, multipart: SITE_MULTIPART },
-    disabledPath: (id) => `${path}/${id}/edit`,
-    itemType: config.itemType,
-    load: config.load,
-    nameOf: config.nameOf,
-    path: (id) => `${path}/${id}/images`,
-  });
-};
-
-/** The ten standard route entries a Site content record binds. They are the
- *  list, the record page and tabs, the delete page, the new page, and the
- *  four writes. */
-export const contentRecordRoutes = <Area extends RecordAreaId>(
+/** The route entries a Site content record binds: its page routes, its
+ *  record page and tabs, and its image panel behind the site gates. */
+export const contentRecordRoutes = <Area extends RecordAreaId, T>(
   record: { readonly surface: Area },
-  handlers: CrudHandlers,
-  images: ItemImageHandlers,
-  entityPage: {
-    renderTab: (request: Request, id: number, tab: string) => Promise<Response>;
-  },
-) => {
-  const { list } = recordAreaPatterns(record.surface);
-  return {
-    ...recordRoutes(record, handlers, entityPage),
-    [`POST ${list}/:id/images`]: images.set,
-    [`POST ${list}/:id/images/upload`]: images.upload,
-  };
-};
+  pages: RouteTable,
+  entityPage: Pick<EntityPage<never>, "renderTab">,
+  images: ImagePanelRecord<T>,
+) => ({
+  ...recordRoutes(record, pages, entityPage),
+  ...imagePanelRoutes({
+    auth: { form: SITE_FORM, multipart: SITE_MULTIPART },
+    ...images,
+  }),
+});

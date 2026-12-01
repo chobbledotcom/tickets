@@ -40,7 +40,7 @@ import { modifierRecord } from "#shared/records/modifiers.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
-import { adminModifierRecalculatePage } from "#templates/admin/modifiers/aggregates.tsx";
+import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import type {
   AnswerLinks,
   ScopeLinks,
@@ -50,7 +50,6 @@ import {
   ModifierEditPanel,
   modifierPages,
 } from "#templates/admin/modifiers/pages.tsx";
-import { guideFooterSlot } from "#templates/components/actions.tsx";
 import { getModifierAggregateFields } from "#templates/fields/aggregate.ts";
 import {
   getModifierForm,
@@ -183,10 +182,7 @@ const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),
-  guideFooter: guideFooterSlot(
-    "/admin/guide#modifiers",
-    "modifiers.guide_link",
-  ),
+  guide: "modifiers",
   navActive: { section: adminPattern("modifiers") },
 });
 
@@ -308,11 +304,11 @@ const handleRevenueAdjust: TypedRouteHandler<
 
 const renderModifierRecalculatePage = createRecalculatePageRenderer(
   getModifierAggregateRecalculation,
-  adminModifierRecalculatePage,
+  aggregateRecalculatePage("modifier"),
 );
 
 const modifierRecalculateHandlers = createRecalculateHandlers({
-  chooseMessage: t("modifiers.recalculate.choose"),
+  chooseMessage: t("aggregates.recalculate_choose"),
   entityId: (modifier) => modifier.id,
   fields: MODIFIER_AGGREGATE_FIELDS,
   log: (modifier) =>
