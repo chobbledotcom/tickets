@@ -7,17 +7,22 @@
 /** One node of a parsed program, read as a record. */
 export type ProgramNode = Record<string, unknown>;
 
+/** Every object node in `node`, depth-first, parents before children. */
+export function* nodesOf(node: unknown): Generator<ProgramNode> {
+  if (Array.isArray(node)) {
+    for (const child of node) yield* nodesOf(child);
+    return;
+  }
+  if (node === null || typeof node !== "object") return;
+  const record = node as ProgramNode;
+  yield record;
+  for (const value of Object.values(record)) yield* nodesOf(value);
+}
+
 /** Walk every node in `tree`, visiting each object node once. */
 export const walkNodes = (
   node: unknown,
   visit: (node: ProgramNode) => void,
 ): void => {
-  if (Array.isArray(node)) {
-    for (const child of node) walkNodes(child, visit);
-    return;
-  }
-  if (node === null || typeof node !== "object") return;
-  const record = node as ProgramNode;
-  visit(record);
-  for (const value of Object.values(record)) walkNodes(value, visit);
+  for (const child of nodesOf(node)) visit(child);
 };
