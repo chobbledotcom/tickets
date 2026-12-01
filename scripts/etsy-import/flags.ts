@@ -7,7 +7,6 @@
 /** The snapshot path both commands use when the operator gives none. */
 export const DEFAULT_SNAPSHOT = ".scratch/etsy-apify.json";
 
-const DEFAULT_CURRENCY = "GBP";
 const DEFAULT_IMAGE_LIMIT = 8;
 const DEFAULT_MAX_ITEMS = 40;
 const DEFAULT_END_PAGE = 2;
@@ -29,7 +28,8 @@ export type ScrapeOptions = {
 
 export type ImportOptions = {
   readonly command: "import";
-  readonly currency: string;
+  /** A snapshot currency to accept instead of the site's own. */
+  readonly currency: string | null;
   readonly fuzzy: boolean;
   readonly imageLimit: number;
   readonly links: ReadonlyMap<string, number>;
@@ -92,7 +92,8 @@ const score = (value: string): number => {
 };
 
 /** A currency code: three ASCII letters. The snapshot records the currency of
- *  each price separately, so this only says which code to import. */
+ *  each price separately. The import uses the site currency unless this
+ *  override names another code. */
 const currency = (value: string): string => {
   const code = value.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(code)) {
@@ -166,7 +167,7 @@ const readFlags = (
 const readImport = (args: readonly string[]): ImportOptions => {
   let snapshot = DEFAULT_SNAPSHOT;
   let plan = false;
-  let currencyCode = DEFAULT_CURRENCY;
+  let currencyCode: string | null = null;
   let minScore = DEFAULT_MIN_SCORE;
   let fuzzy = true;
   let imageLimit = DEFAULT_IMAGE_LIMIT;

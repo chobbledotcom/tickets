@@ -75,6 +75,21 @@ describe("Etsy site gateway", () => {
     await expect(gateway.listLinks(2)).rejects.toThrow(/answer is invalid/);
   });
 
+  test("leaves the currency null when the site does not name one", async () => {
+    const { transport } = transportOf(() => ({ listings: [] }));
+    const gateway = createSiteGateway(transport);
+    expect(await gateway.listListings()).toEqual({
+      currency: null,
+      listings: [],
+    });
+  });
+
+  test("refuses a listing answer with a broken currency", async () => {
+    const { transport } = transportOf(() => ({ currency: 7, listings: [] }));
+    const gateway = createSiteGateway(transport);
+    await expect(gateway.listListings()).rejects.toThrow(/has no currency/);
+  });
+
   test("reads and writes through the typed API", async () => {
     const { calls, transport } = transportOf((request) => {
       const key = `${request.method} ${request.path.split("?")[0]}`;
@@ -83,6 +98,7 @@ describe("Etsy site gateway", () => {
         "GET /api/admin/external-sources/2/links": { links: [link] },
         "GET /api/admin/images": { images: [image] },
         "GET /api/admin/listings": {
+          currency: "GBP",
           listings: [{ id: 1, name: "Organic Face Cream", slug: "cream" }],
         },
         "POST /api/admin/external-sources": { source },
@@ -98,9 +114,10 @@ describe("Etsy site gateway", () => {
       }[key];
     });
     const gateway = createSiteGateway(transport);
-    expect(await gateway.listListings()).toEqual([
-      { id: 1, name: "Organic Face Cream" },
-    ]);
+    expect(await gateway.listListings()).toEqual({
+      currency: "GBP",
+      listings: [{ id: 1, name: "Organic Face Cream" }],
+    });
     expect(await gateway.listSources()).toEqual([
       {
         id: 2,

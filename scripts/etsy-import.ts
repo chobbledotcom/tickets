@@ -71,9 +71,17 @@ const writeSnapshot = async (
 };
 
 const scrape = async (options: ScrapeOptions): Promise<number> => {
+  const config = await loadConfig(Deno.cwd());
+  const { currency } = await createSiteGateway(
+    freshReads(fetchTransport(config)),
+  ).listListings();
+  if (currency === null) {
+    throw new Error("The site did not name its currency.");
+  }
   const rows = normalizeActorRows(
     await scrapeEtsyShop({
       country: options.country,
+      currency,
       endPage: options.endPage,
       fetch,
       maxItems: options.maxItems,
@@ -82,7 +90,9 @@ const scrape = async (options: ScrapeOptions): Promise<number> => {
     }),
   );
   await writeSnapshot(options.out, rows);
-  console.log(JSON.stringify({ out: options.out, rows: rows.length }, null, 2));
+  console.log(
+    JSON.stringify({ currency, out: options.out, rows: rows.length }, null, 2),
+  );
   return 0;
 };
 

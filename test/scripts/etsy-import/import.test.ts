@@ -19,6 +19,7 @@ type State = {
   readonly calls: string[];
   readonly created: unknown[];
   readonly createdImages: ImageUpload[];
+  readonly currency: string;
   readonly images: SiteImage[];
   readonly links: Map<string, SiteLink[]>;
   readonly listings: SiteListing[];
@@ -36,6 +37,7 @@ const stateOf = (overrides: Partial<State> = {}): State => ({
   calls: [],
   created: [],
   createdImages: [],
+  currency: "GBP",
   images: [],
   links: new Map(),
   listings: [],
@@ -125,7 +127,11 @@ const gatewayOf = (state: State): SiteGateway => {
     listImages: () => answered(state, "listImages", state.images),
     listLinks: () =>
       answered(state, "listLinks", [...state.links.values()].flat()),
-    listListings: () => answered(state, "listListings", state.listings),
+    listListings: () =>
+      answered(state, "listListings", {
+        currency: state.currency,
+        listings: state.listings,
+      }),
     listSources: () => answered(state, "listSources", state.sources),
     updateImageItems: (imageId, items) => {
       state.calls.push(`imageItems:${imageId}`);
@@ -446,7 +452,10 @@ describe("Etsy import", () => {
         return Promise.resolve({ data: { error: "no library" }, status });
       }
       if (path.endsWith("/listings")) {
-        return Promise.resolve({ data: { listings: [] }, status: 200 });
+        return Promise.resolve({
+          data: { currency: "GBP", listings: [] },
+          status: 200,
+        });
       }
       return Promise.resolve({
         data: { "external-sources": [] },

@@ -31,15 +31,16 @@ deno task etsy:scrape --shop https://www.etsy.com/shop/example
 The default snapshot is `.scratch/etsy-apify.json`. Use `--out` to write
 another path. The scrape writes the whole snapshot, or no snapshot.
 
-The command reads the `epctex/etsy-scraper` actor with a residential proxy.
-Use `--country` to set the proxy country. Use `--max-items` and `--end-page` to
-bound the run.
+The command reads the `epctex/etsy-scraper` actor with a residential proxy. It
+reads the site currency and asks Etsy for prices in that currency. The actor has
+no currency input, so the shop URL carries `?currency=<code>`. Use `--country`
+to set the proxy country. Use `--max-items` and `--end-page` to bound the run.
 
 ## Import
 
 ```sh
-deno task etsy:import --snapshot .scratch/etsy-apify.json --currency GBP --plan
-deno task etsy:import --snapshot .scratch/etsy-apify.json --currency GBP
+deno task etsy:import --snapshot .scratch/etsy-apify.json --plan
+deno task etsy:import --snapshot .scratch/etsy-apify.json
 ```
 
 The `--plan` run writes nothing. It prints the decision for each Etsy listing.
@@ -56,12 +57,13 @@ The import uses these rules:
 Two equal matches stop the row. Use `--link` to name the listing.
 
 A new listing takes the first Etsy title segment as its name. It takes the Etsy
-description. It has price `0` when the snapshot has no price in the wanted
+description. It has price `0` when the snapshot has no price in the site
 currency.
 
-An existing listing takes the snapshot price only when its currency matches
-`--currency`. The default is `GBP`. A price in another currency leaves the
-stored price alone and the report says `price_pending`.
+An existing listing takes the snapshot price only when its currency matches the
+site currency. A price in another currency leaves the stored price alone and the
+report says `price_pending`. Use `--currency` only to override the site currency
+for a snapshot from another site.
 
 Images use the name `etsy-<etsy-id>-<position>`. A rerun reuses an image with
 that name. The import links the image to the listing and leaves its other

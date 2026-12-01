@@ -64,9 +64,13 @@ type ChoiceFault = Exclude<ListingChoice, ImportableChoice>;
 
 /** The price this run may write, or the reason it may not. A price in another
  *  currency is never converted: the site stores one currency. */
-const priceOf = (row: EtsySnapshotRow, wanted: string): PriceDecision => {
+const priceOf = (
+  row: EtsySnapshotRow,
+  wanted: string | null,
+): PriceDecision => {
   const price = row.price;
-  if (price === null || price.currency !== wanted) return { kind: "pending" };
+  if (price === null || wanted === null || price.currency !== wanted)
+    return { kind: "pending" };
   return { kind: "known", minor: minorUnits(price.amount, wanted) };
 };
 

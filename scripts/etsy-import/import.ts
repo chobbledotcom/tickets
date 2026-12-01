@@ -90,7 +90,14 @@ export const runImport = async ({
   options,
   rows,
 }: ImportDeps): Promise<ImportReport> => {
-  const listings = await gateway.listListings();
+  const catalog = await gateway.listListings();
+  const currency = options.currency ?? catalog.currency;
+  if (currency === null) {
+    throw new Error(
+      "The site did not name its currency. Pass --currency to set it.",
+    );
+  }
+  const siteOptions = { ...options, currency };
   const source = await etsySource(gateway, options.plan);
   const links = await sourceLinks(gateway, source);
   const loaded = await loadImages(gateway);
@@ -101,8 +108,8 @@ export const runImport = async ({
         gateway,
         images: loaded.images,
         links,
-        listings,
-        options,
+        listings: catalog.listings,
+        options: siteOptions,
         request: fetch,
         row,
         source,

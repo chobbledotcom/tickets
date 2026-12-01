@@ -14,8 +14,16 @@ const APIFY_API = "https://api.apify.com/v2";
 const REQUEST_TIMEOUT_MS = 20 * 60 * 1000;
 const POLL_INTERVAL_MS = 10 * 1000;
 
+/** The shop URL with Etsy's display currency set. */
+const shopUrl = (shop: string, currency: string): string => {
+  const url = new URL(shop);
+  url.searchParams.set("currency", currency);
+  return url.toString();
+};
+
 export type ScrapeOptions = {
   readonly country: string;
+  readonly currency: string;
   readonly endPage: number;
   readonly fetch: typeof fetch;
   readonly maxItems: number;
@@ -130,7 +138,7 @@ export const scrapeEtsyShop = async (
           apifyProxyGroups: ["RESIDENTIAL"],
           useApifyProxy: true,
         },
-        startUrls: [options.shop],
+        startUrls: [shopUrl(options.shop, options.currency)],
       }),
       headers: {
         Authorization: `Bearer ${options.token}`,

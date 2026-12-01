@@ -85,6 +85,7 @@ describeWithEnv("API key authentication", { db: true }, () => {
         (body) => {
           expect(body.listings.length).toBeGreaterThan(0);
           expect(body.admin_level).toBe("owner");
+          expect(body.currency).toBe("GBP");
         },
       );
 

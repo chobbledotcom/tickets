@@ -31,7 +31,7 @@ const gatewayOf = (overrides: Partial<SiteGateway> = {}): SiteGateway => ({
     }),
   listImages: empty,
   listLinks: empty,
-  listListings: empty,
+  listListings: () => Promise.resolve({ currency: "GBP", listings: [] }),
   listSources: empty,
   updateImageItems: noop,
   updateListing: noop,

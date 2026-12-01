@@ -13,10 +13,11 @@ const optionsOf = (
   overrides: Partial<ScrapeOptions> = {},
 ): ScrapeOptions => ({
   country: "GB",
+  currency: "GBP",
   endPage: 1,
   fetch: fetchFn,
   maxItems: 1,
-  shop: "shop",
+  shop: "https://www.etsy.com/shop/example",
   token: "secret",
   ...overrides,
 });
@@ -86,7 +87,7 @@ describe("Etsy Apify scrape", () => {
         apifyProxyGroups: ["RESIDENTIAL"],
         useApifyProxy: true,
       },
-      startUrls: ["https://www.etsy.com/shop/example"],
+      startUrls: ["https://www.etsy.com/shop/example?currency=GBP"],
     });
     expect(fake.calls[4]?.url).toBe(
       "https://api.apify.com/v2/datasets/dataset-1/items?clean=true",

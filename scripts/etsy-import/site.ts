@@ -30,6 +30,12 @@ export const ETSY_SOURCE_NAME = "Etsy";
 export const ETSY_URL_PATTERN = "https://www.etsy.com/listing/{external_id}";
 
 export type SiteListing = { readonly id: number; readonly name: string };
+/** The site's listings and the one currency the site stores prices in. The
+ *  currency is null on a site that does not answer with it. */
+export type SiteListings = {
+  readonly currency: string | null;
+  readonly listings: readonly SiteListing[];
+};
 export type SiteSource = {
   readonly id: number;
   readonly name: string;
@@ -60,7 +66,7 @@ export type SiteGateway = {
   readonly createSource: () => Promise<SiteSource>;
   readonly listImages: () => Promise<SiteImage[]>;
   readonly listLinks: (sourceId: number) => Promise<SiteLink[]>;
-  readonly listListings: () => Promise<SiteListing[]>;
+  readonly listListings: () => Promise<SiteListings>;
   readonly listSources: () => Promise<SiteSource[]>;
   readonly updateImageItems: (
     imageId: number,
@@ -97,6 +103,9 @@ const SourceLinksSchema = v.object({
     }),
   ),
 });
+
+/** The listings answer carries the site currency beside the rows. */
+const SiteListingsSchema = v.object({ currency: v.optional(v.string()) });
 
 const imageRef = (image: SiteImage): SiteImage => ({
   id: image.id,
@@ -179,7 +188,14 @@ export const createSiteGateway = (
         transport,
         ADMIN_API_RESOURCES.listings,
       );
-      return listed.listings.map(listingRef);
+      const parsed = v.safeParse(SiteListingsSchema, listed);
+      if (!parsed.success) {
+        throw new Error("The site's listing answer has no currency.");
+      }
+      return {
+        currency: parsed.output.currency ?? null,
+        listings: listed.listings.map(listingRef),
+      };
     },
     listSources: async () => {
       const listed = await adminApiList(

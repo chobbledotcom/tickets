@@ -37,7 +37,7 @@ describe("etsy import flags", () => {
     const options = parseEtsyOptions(["import"]);
     expect(options).toEqual({
       command: "import",
-      currency: "GBP",
+      currency: null,
       fuzzy: true,
       imageLimit: 8,
       links: new Map(),
