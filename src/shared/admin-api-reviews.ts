@@ -16,6 +16,7 @@ import {
 } from "#shared/rest/api-body-fields.ts";
 import { reviewRule } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
+import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
 
 /** One review as the admin API answers with it: the decrypted row, its links,
  *  and the server-owned id. */
@@ -28,9 +29,12 @@ export const ReviewRowSchema = v.looseObject({
   url: NullableString,
 });
 
+const optionalNullableNumber = (message: string) =>
+  v.optional(v.nullable(v.number(message)));
+
 const ratingField = {
-  create: v.optional(v.nullable(v.number("rating must be a number"))),
-  update: v.optional(v.nullable(v.number("rating must be a number"))),
+  create: optionalNullableNumber("rating must be a number"),
+  update: optionalNullableNumber("rating must be a number"),
 };
 
 const itemsField = {
@@ -45,8 +49,8 @@ const reviewBodies = apiBodyPair({
   rating: ratingField,
   text: textField("text", "Review text is required"),
   url: {
-    create: v.optional(v.nullable(v.string("url must be a string"))),
-    update: v.optional(v.nullable(v.string("url must be a string"))),
+    create: OptionalNullableStringSchema,
+    update: OptionalNullableStringSchema,
   },
 });
 
