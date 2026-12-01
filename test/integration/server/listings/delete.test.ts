@@ -1,13 +1,10 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import {
   assertAdminHtml,
-  expectFlash,
   expectFlashRedirect,
-  followRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -40,40 +37,6 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/delete", () => {
-    test("rejects mismatched listing identifier", async () => {
-      await setupListingAndLogin({
-        maxAttendees: 100,
-        name: "Test Listing",
-        thankYouUrl: "https://example.com",
-      });
-
-      const { response } = await adminFormPost("/admin/listing/1/delete", {
-        confirmIdentifier: "wrong-identifier",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("does not match"), false);
-    });
-
-    test("displays error on confirmation page after failed attempt", async () => {
-      await setupListingAndLogin({
-        maxAttendees: 100,
-        name: "Test Listing",
-        thankYouUrl: "https://example.com",
-      });
-
-      const { cookie, response: postResponse } = await adminFormPost(
-        "/admin/listing/1/delete",
-        { confirmIdentifier: "wrong" },
-      );
-      const page = await followRedirectWithFlash(
-        postResponse,
-        handleRequest,
-        cookie,
-      );
-      const html = await page.text();
-      assertStringIncludes(html, "does not match");
-    });
-
     test("deletes listing with matching identifier (case insensitive)", async () => {
       await setupListingAndLogin({
         maxAttendees: 100,

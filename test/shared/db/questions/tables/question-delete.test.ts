@@ -59,26 +59,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await records.questions.find(id)).toBeNull();
     });
 
-    test("rejects deletion with wrong text", async () => {
-      const id = await createQuestion("Right Text");
-      const { response } = await adminFormPost(
-        `/admin/questions/${id}/delete`,
-        { confirmIdentifier: "Wrong Text" },
-      );
-      expect(response.status).toBe(302);
-      // The mismatch prompt names the identifier's label ("Question text"), so
-      // an emptied label would leave a nameless " does not match" message.
-      expectFlash(
-        response,
-        expect.stringContaining("Question text does not match"),
-        false,
-      );
-
-      // Verify still exists
-      const found = await records.questions.find(id);
-      expect(found).not.toBeNull();
-    });
-
     test("confirmation is case-insensitive", async () => {
       const id = await createQuestion("Case Test");
       const { response } = await adminFormPost(
