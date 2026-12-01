@@ -217,7 +217,14 @@ describe("documented admin CRUD endpoints", () => {
     )
       // A null date is "no date set" (an attendee row of a date-less booking),
       // not a malformed datetime, so the timezone rule has nothing to check.
-      .filter(({ field, value }) => field === "date" && value !== null)
+      // A review date is a calendar day, not an instant, so the datetime
+      // rule has nothing to check there.
+      .filter(
+        ({ field, value, where }) =>
+          field === "date" &&
+          value !== null &&
+          !where.startsWith("/api/admin/reviews"),
+      )
       .map(({ value }) => String(value));
 
     expect(dates.length).toBeGreaterThan(0);
@@ -291,6 +298,7 @@ describe("documented admin CRUD endpoints", () => {
       ["source"],
       ["links"],
       ["image"],
+      ["review"],
     ]);
   });
 
@@ -310,13 +318,13 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The thirteen confirmed content deletes answer with a plain ok. The three
+    // The fourteen confirmed content deletes answer with a plain ok. The three
     // fixed-page deletes are refusals, because a fixed page cannot be
     // deleted.
     const okDeletes = deletes.filter(
       (endpoint) => "status" in JSON.parse(endpoint.response),
     );
-    expect(okDeletes.length).toBe(13);
+    expect(okDeletes.length).toBe(14);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }
