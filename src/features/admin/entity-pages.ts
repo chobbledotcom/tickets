@@ -30,14 +30,13 @@ import {
   tabPath,
 } from "#shared/entity-pages/core.ts";
 import { isReadOnly } from "#shared/env.ts";
+import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
   type LoadedSection,
   type ResolvedAction,
   type SummaryRow,
 } from "#templates/admin/entity-pages.tsx";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import type { IconName } from "#templates/components/actions.tsx";
 import { type AdminLevel, isOwnerRole } from "#types";
 
@@ -169,15 +168,14 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
    * and its GET auth floor — the weakest role that can see any tab. Neither
    * is written here a second time. */
   destination: AdminDestinationId;
-  /** The guide section that the link under the body opens. */
-  guide?: GuideSectionId;
+  /** The guide link under the body. */
+  guide?: AdminPageSpec["guide"];
   load: (id: Id, session: AuthSession) => Promise<E | null>;
-  /** What the admin nav marks active. A single-item entity page passes
-   * `{ section }` so the section's top link highlights without re-opening its
-   * "Add" sub-nav. A page that IS a real section route passes a plain route
-   * string. For example, the Site content editors' route is itself a sub-nav
-   * item. */
-  navActive: NavActive;
+  /** The route that the nav marks. It defaults to the page's own route, which
+   * puts a single-item page within its section: the top link lights, and the
+   * "Add" sub-nav stays shut. A page under a route that the nav links, such
+   * as a Site content editor, names that route to keep the sub-nav open. */
+  navRoute?: AdminDestinationId;
   /** Extra content rendered inside the prose block beside the page `<h1>`
    *  (for example, the attendee page's "Add a note" link). */
   proseExtra?: SlotLoader<E>;
@@ -396,8 +394,8 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       entityPageView({
         banner,
         guide: def.guide,
-        navActive: def.navActive,
         proseExtra,
+        route: def.navRoute ?? def.destination,
         sections,
         session,
         tabs: tabLinks(tab.states, basePath(id), tab.activeSlug),

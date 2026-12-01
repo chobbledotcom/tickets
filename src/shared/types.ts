@@ -453,18 +453,6 @@ export type GroupListing = DecodedRowOf<"group_listings"> & {
   packagePrice: number | null;
 };
 
-/** Schema for the kind of item an image can be attached to. */
-export const ImageUseItemTypeSchema = v.picklist([
-  "listing",
-  "group",
-  "news",
-  "page",
-]);
-
-export type ImageUseItemType = v.InferOutput<typeof ImageUseItemTypeSchema>;
-
-export const isImageUseItemType = guardFor(ImageUseItemTypeSchema);
-
 export type ImageUse = DecodedRowOf<"image_uses">;
 
 /** Schema for the kind of thing a {@link SitePageItem} points at. */

@@ -9,8 +9,9 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { isSubNavLink } from "#shared/admin-pages.ts";
+import { navEntryAtOrNull } from "#shared/admin-surface/faces.ts";
 import type {
+  AdminDestinationId,
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
@@ -29,7 +30,6 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -82,7 +82,7 @@ export type ResourceList<TRow> = ListPartFacet<TRow> & {
   /** Empty-state markup when the list has no rows (nothing when omitted). */
   empty?: Child;
   /** The guide section that the link under the list opens. */
-  guide?: GuideSectionId;
+  guide?: GuideSectionId | true;
 };
 
 /** A resource's pages: each facet it declares becomes one page. */
@@ -90,8 +90,8 @@ export type AdminResourcePagesConfig<
   TEntity extends { id: number },
   TRow = TEntity,
 > = {
-  /** The nav `active` key (e.g. "/admin/settings"). */
-  active: NavActive;
+  /** The list route that the nav marks for the pages. */
+  route: AdminDestinationId;
   /** Base collection path (e.g. "/admin/holidays"). */
   basePath: string;
   /** The catalog key that names every page label (see `LABEL_KEYS`). */
@@ -176,7 +176,7 @@ export type ResourcePagesOf<
 >;
 
 /** The paths that a record's list destination supplies. */
-type RecordPaths = Pick<AdminResourcePagesConfig<never>, "active" | "basePath">;
+type RecordPaths = Pick<AdminResourcePagesConfig<never>, "basePath" | "route">;
 
 /** Build the pages from a record's declaration. The page path and the nav key
  *  come from the record's list destination. */
@@ -195,8 +195,8 @@ export const defineRecordPages = <
     ListRowOf<Shape>,
     Config & RecordPaths
   >({
-    active: adminPattern(record.list),
     basePath: adminPattern(record.list),
+    route: record.list,
     ...config,
   });
 
@@ -224,10 +224,10 @@ export const defineAdminResourcePages = <
     const { add, empty, guide, ...list } = config.list as ResourceList<TRow>;
     return renderAdminPageSpec({
       ...(add === undefined ? {} : { actions: addButton(newPath, add) }),
-      active: config.active,
       flash: { error, success },
       guide,
       list: { ...list, empty, items: rows },
+      route: config.route,
       session,
       title: label("listTitle"),
     });
@@ -238,7 +238,7 @@ export const defineAdminResourcePages = <
   const newPage = (session: AdminSession, error?: string): string =>
     errorAdminPage(
       label("addTitle"),
-      isSubNavLink(newPath) ? newPath : config.active,
+      navEntryAtOrNull(newPath) ?? config.route,
     )(
       session,
       error,

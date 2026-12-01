@@ -28,9 +28,9 @@ describe("the spec's flash bag", () => {
 
   test("shows the error it was given", () => {
     const html = renderAdminPageSpec({
-      active: "/admin/settings",
       body: BODY,
       flash: { error: "Name is taken" },
+      route: "settings",
       session: OWNER_SESSION,
       title: "Holiday",
     });
@@ -40,15 +40,15 @@ describe("the spec's flash bag", () => {
 
   test("shows the success notice only when there is one", () => {
     const withNotice = renderAdminPageSpec({
-      active: "/admin/settings",
       body: BODY,
       flash: { success: "Holiday saved" },
+      route: "settings",
       session: OWNER_SESSION,
       title: "Holidays",
     });
     const without = renderAdminPageSpec({
-      active: "/admin/settings",
       body: BODY,
+      route: "settings",
       session: OWNER_SESSION,
       title: "Holidays",
     });
@@ -60,9 +60,9 @@ describe("the spec's flash bag", () => {
   test("shows either notice, or neither", () => {
     const spec = (flash: { error?: string; success?: string }): string =>
       renderAdminPageSpec({
-        active: "/admin/settings",
         body: BODY,
         flash,
+        route: "settings",
         session: OWNER_SESSION,
         title: "Update",
       });
@@ -90,8 +90,8 @@ describe("the spec's shell", () => {
 
   test("lights the nav link it names and places the body inside", () => {
     const html = renderAdminPageSpec({
-      active: "/admin/users",
       body: BODY,
+      route: "users",
       session: OWNER_SESSION,
       title: "Holidays",
     });
@@ -105,8 +105,8 @@ describe("the spec's shell", () => {
   test("renders the action row it is handed", () => {
     const html = renderAdminPageSpec({
       actions: <a href="/admin/holidays/new">Add</a>,
-      active: "/admin/settings",
       body: BODY,
+      route: "settings",
       session: OWNER_SESSION,
       title: "Holidays",
     });
@@ -119,8 +119,8 @@ describe("the spec's shell", () => {
 
   test("previews the theme it is given", () => {
     const html = renderAdminPageSpec({
-      active: "/admin/settings",
       body: BODY,
+      route: "settings",
       session: OWNER_SESSION,
       theme: "dark",
       title: "Advanced",
@@ -131,10 +131,10 @@ describe("the spec's shell", () => {
 
   test("forwards custom shell and body classes", () => {
     const html = renderAdminPageSpec({
-      active: "/admin/settings",
       body: BODY,
       bodyClass: "custom-body",
       contentClassName: "custom-shell",
+      route: "settings",
       session: OWNER_SESSION,
       title: "Advanced",
     });
@@ -156,12 +156,12 @@ describe("the spec's form facet", () => {
     success?: string;
   }): string =>
     renderAdminPageSpec({
-      active: "/admin/settings",
       form: {
         action: "/admin/recalculate",
         fields: BODY,
         ...(flash !== undefined ? { flash } : {}),
       },
+      route: "settings",
       session: OWNER_SESSION,
       title: "Recalculate",
     });
@@ -218,7 +218,6 @@ describe("the spec's list facet", () => {
     reorder?: AdminPageListPart<string>["reorder"],
   ): string =>
     renderAdminPageSpec({
-      active: "/admin/groups",
       guide: "packages",
       list: {
         columns: [
@@ -229,6 +228,7 @@ describe("the spec's list facet", () => {
         items,
         ...(reorder !== undefined ? { reorder } : {}),
       },
+      route: "groups",
       session: OWNER_SESSION,
       title: "Groups",
     });
@@ -298,9 +298,9 @@ describe("the spec's guide link", () => {
 
   const guidePage = (session: AdminSession, staff?: boolean): string =>
     renderAdminPageSpec({
-      active: "/admin/calendar",
       body: BODY,
       guide: "data-privacy",
+      route: "calendar",
       session,
       title: "Calendar",
       ...(staff === true ? { staff: {} } : {}),
@@ -343,8 +343,8 @@ describe("the spec's guide link", () => {
 
   test("renders no link when the page names no section", () => {
     const html = renderAdminPageSpec({
-      active: "/admin/calendar",
       body: BODY,
+      route: "calendar",
       session: OWNER_SESSION,
       title: "Calendar",
     });
@@ -365,9 +365,9 @@ describe("pages built on the spec", () => {
     success?: string,
   ): string =>
     renderAdminPageSpec({
-      active: "/admin/backup",
       body: <p>{rows.join(", ")}</p>,
       flash: { error, success },
+      route: "backup",
       session,
       title: t("backup.page_title"),
     });
@@ -397,9 +397,9 @@ describe("pages built on the spec", () => {
     opts: { error?: string; success?: string },
   ): string =>
     renderAdminPageSpec({
-      active: "/admin/users",
       body: BODY,
       flash: { error: opts.error, success: opts.success },
+      route: "users",
       session,
       title: "Users",
     });
@@ -427,13 +427,13 @@ describe("pages built on the spec", () => {
     successMessage?: string,
   ): string =>
     renderAdminPageSpec({
-      active: "/admin/groups",
       body: (
         <p>
           {items.length} for {session.adminLevel}
         </p>
       ),
       flash: { success: successMessage },
+      route: "groups",
       session,
       title: t("terms.groups"),
     });
@@ -463,9 +463,9 @@ describe("pages built on the spec", () => {
     success?: string,
   ): string =>
     renderAdminPageSpec({
-      active: "/admin/settings",
       body: <p>{session.adminLevel}</p>,
       flash: { error, success },
+      route: "settings",
       session,
       title: t("admin.seeds.title"),
     });

@@ -3,7 +3,9 @@
  */
 
 import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { renderField } from "#shared/forms/rendering.tsx";
 import { flashOptsPage } from "#templates/admin/admin-page.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -22,25 +24,25 @@ import type { AdminSession } from "#types";
  * any flash messages, then the page body. Every site editor links the
  * public-site guide section. */
 const siteEditorPage =
-  (title: string, active: string) =>
+  (title: string, route: AdminDestinationId) =>
   (
     session: AdminSession,
     error: string | undefined,
     success: string | undefined,
     body: Child,
   ): string =>
-    flashOptsPage(title, active, "public-site")(
-      session,
-      { error, success },
-      body,
-    );
+    flashOptsPage(title, route, true)(session, { error, success }, body);
 
 /** Bind a site editor page to its title, nav path, and a body built from the
  *  page's two stored values, giving back a `(session, a, b, error?, success?)
  *  => string` page. The three site editors differ only in their title/path and
  *  how they render their values — never in this wrapper. */
 const siteDataPage =
-  <A, B>(title: string, active: string, renderBody: (a: A, b: B) => Child) =>
+  <A, B>(
+    title: string,
+    route: AdminDestinationId,
+    renderBody: (a: A, b: B) => Child,
+  ) =>
   (
     session: AdminSession,
     a: A,
@@ -48,7 +50,7 @@ const siteDataPage =
     error?: string,
     success?: string,
   ): string =>
-    siteEditorPage(title, active)(
+    siteEditorPage(title, route)(
       session,
       error ?? undefined,
       success ?? undefined,
@@ -57,12 +59,17 @@ const siteDataPage =
 
 const siteTextForm = renderedFieldsSaveForm(t("common.save"));
 
-/** One Site editor page's Markdown text box form, filled with the saved text. */
+/** One Site editor page's Markdown text box form, filled with the saved text.
+ *  A page whose feature is off draws the box disabled, with no save button. */
 export const sitePageTextForm = (
   name: SitePageName,
   value: string,
+  disabled = false,
 ): JSX.Element => {
-  const { action, field, form } = SITE_PAGE_FORMS[name].text;
+  const { action, box, field, form } = SITE_PAGE_FORMS[name].text;
+  if (disabled) {
+    return <Raw html={renderField({ ...box, disabled: true }, value)} />;
+  }
   return siteTextForm(action, form.render({ [field]: value }));
 };
 
@@ -82,12 +89,19 @@ export const sitePageToggle = (
 };
 
 /**
- * Homepage editor - website title + homepage text
+ * Homepage editor - website title + homepage text.
  */
-export const adminSiteHomePage = siteDataPage<string, string>(
-  t("site.home_title"),
-  "/admin/site",
-  (websiteTitle, homepageText) => (
+export const adminSiteHomePage = (
+  session: AdminSession,
+  websiteTitle: string,
+  homepageText: string,
+  error?: string,
+  success?: string,
+): string =>
+  siteEditorPage(t("site.home_title"), "site")(
+    session,
+    error,
+    success,
     <>
       <h2>{t("site.home.heading")}</h2>
 
@@ -98,9 +112,8 @@ export const adminSiteHomePage = siteDataPage<string, string>(
           websiteTitle,
         }),
       )}
-    </>
-  ),
-);
+    </>,
+  );
 
 /** State of the optional public contact form feature */
 interface ContactFormState {
@@ -161,7 +174,7 @@ const ContactFormIntro = ({
  */
 export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
   t("site.contact_title"),
-  SITE_PAGE_FORMS.contact.page,
+  "siteContact",
   (contactPageText, contactForm) => (
     <>
       <h2>{t("site.contact.heading")}</h2>
@@ -212,7 +225,7 @@ const OrderListingsNote = ({
  */
 export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
   t("site.order_title"),
-  SITE_PAGE_FORMS.order.page,
+  "siteOrder",
   (introText, state) => (
     <>
       <div class="prose">
@@ -227,7 +240,7 @@ export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
 
       {sitePageToggle("order", state.enabled)}
 
-      {sitePageTextForm("order", introText)}
+      {sitePageTextForm("order", introText, !state.enabled)}
     </>
   ),
 );

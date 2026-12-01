@@ -3,6 +3,7 @@
  */
 
 import { t, tWithHoles } from "#i18n";
+import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import { SCANNER_WORDS, type ScannerWords } from "#shared/scanner-words.ts";
@@ -73,7 +74,9 @@ const scannerShell = (
 ): string =>
   String(
     <Layout
-      beforeContent={<AdminNav active="/admin/" session={session} />}
+      beforeContent={
+        <AdminNav active={navActiveOf("home")} session={session} />
+      }
       family="admin"
       headExtra={opts.headExtra}
       title={opts.title}
@@ -231,7 +234,7 @@ export const adminScannerPage = (
           </SubmitButton>
         </form>
       </article>
-      {guideFooter("checkin", session.adminLevel)}
+      {guideFooter(guideOf("listingScanner"), session.adminLevel)}
     </>,
   );
 

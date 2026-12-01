@@ -10,6 +10,7 @@ import {
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import type { ItemLinkType } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { expectApiError, expectFlashRedirect } from "#test-utils/assertions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -18,7 +19,7 @@ import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { mockMultipartRequest, mockRequest } from "#test-utils/mocks.ts";
 import { apiRequest, testCookie } from "#test-utils/session.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
-import type { Image, ImageUseItemType } from "#types";
+import type { Image } from "#types";
 
 export const makeImage = (name: string): Promise<Image> =>
   records.images.insert({
@@ -180,7 +181,7 @@ export const postImageUpload = async (
   handleRequest(await imageUploadRequest(path, cookie, csrfToken, name));
 
 export const imageNamesForItem = async (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemId: number,
 ): Promise<string[]> =>
   (await getImagesForItem(itemType, itemId)).map((image) => image.name);

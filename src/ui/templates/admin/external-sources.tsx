@@ -111,17 +111,12 @@ const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
 
 export const adminExternalSourcesPage = flashDataPage<
   readonly ExternalSourceEntry[]
->(
-  "features.external_sources.name",
-  "/admin/external-sources",
-  "external-sources",
-  (entries) => (
-    <div class="prose">
-      {entries.length === 0 ? (
-        <p>{t("features.external_sources.empty")}</p>
-      ) : (
-        entries.map(sourceSection)
-      )}
-    </div>
-  ),
-);
+>("features.external_sources.name", "externalSources", true, (entries) => (
+  <div class="prose">
+    {entries.length === 0 ? (
+      <p>{t("features.external_sources.empty")}</p>
+    ) : (
+      entries.map(sourceSection)
+    )}
+  </div>
+));

@@ -111,7 +111,7 @@ export const adminUsersPage = (
   session: AdminSession,
   opts: UsersPageOpts,
 ): string =>
-  flashOptsPage(t("terms.users"), "/admin/users", "user-classes")(
+  flashOptsPage(t("terms.users"), "users", true)(
     session,
     opts,
     <>
@@ -145,7 +145,7 @@ export const adminUserNewPage = (
   agents: LogisticsAgent[],
   error?: string,
 ): string =>
-  errorAdminPage(t("users.invite.title"), "/admin/users/new")(session, error)(
+  errorAdminPage(t("users.invite.title"), "userNew")(session, error)(
     <NewResourceForm
       action="/admin/users"
       fieldsHtml={getInviteUserForm().render()}

@@ -9,6 +9,7 @@ import {
   expectHtmlResponse,
   expectRedirect,
   expectRedirectWithFlash,
+  inputNamed,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -61,6 +62,17 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       const response = await adminGet("/admin/site/order");
       const html = await response.text();
       assertStringIncludes(html, "Pick your items");
+    });
+
+    test("greys the intro text box until the order page is on", async () => {
+      const off = await (await adminGet("/admin/site/order")).text();
+      assertStringIncludes(inputNamed(off, "orderIntroText"), "disabled");
+      assert(!off.includes('action="/admin/site/order"'));
+
+      await settings.update.orderEnabled(true);
+      const on = await (await adminGet("/admin/site/order")).text();
+      assert(!inputNamed(on, "orderIntroText").includes("disabled"));
+      assertStringIncludes(on, 'action="/admin/site/order"');
     });
 
     test("reflects the enabled state in the checkbox", async () => {

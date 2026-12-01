@@ -18,8 +18,6 @@ import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { type AdminSession, type AttendeeTableRow, isOwnerRole } from "#types";
 
-const NAV_ACTIVE = "/admin/attendees";
-
 export type AttendeesListPageProps = {
   session: AdminSession;
   rows: AttendeeTableRow[];
@@ -40,7 +38,6 @@ export type AttendeesListPageProps = {
 /** Admin attendees browser page */
 export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
   renderAdminPageSpec({
-    active: NAV_ACTIVE,
     body: (
       <PageBlock>
         <AttendeeNotesSummary
@@ -65,7 +62,8 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
         />
       </PageBlock>
     ),
-    guide: "attendees",
+    guide: true,
+    route: "attendees",
     session: props.session,
     title: t("terms.attendees"),
   });

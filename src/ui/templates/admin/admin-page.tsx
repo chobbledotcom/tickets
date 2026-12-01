@@ -7,6 +7,7 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type {
+  AdminDestinationId,
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
@@ -18,10 +19,12 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import type { AdminSession } from "#types";
+
+/** The guide link of a page: the guide of the area of its route, or a section. */
+type Guide = GuideSectionId | true;
 
 /** A link to a listing's admin page showing its name. Owned here so the same
  *  admin listing link is not re-authored across the attendee form and the
@@ -35,29 +38,29 @@ export const adminListingLink = linkCell(
  *  the confirm pages, the bulk-email page, the Site-tab collection pages, and
  *  the API-keys pages share. */
 export const renderAdminPage = (
-  active: NavActive,
+  route: AdminDestinationId,
   session: AdminSession,
   title: string,
   children: Child,
-  guide?: GuideSectionId,
-): string => openWithNotices(active, title, children, session, {}, guide);
+  guide?: Guide,
+): string => openWithNotices(route, title, children, session, {}, guide);
 
 /** The one notice-carrying page render the openers share: the spec's flash
  *  bag carries whatever the route passed back, and an empty bag renders no
  *  notice at all. */
 const openWithNotices = (
-  active: NavActive,
+  route: AdminDestinationId,
   title: string,
   body: Child,
   session: AdminSession,
   flash: FlashFields,
-  guide?: GuideSectionId,
+  guide?: Guide,
 ): string =>
   renderAdminPageSpec({
-    active,
     body,
     flash,
     guide,
+    route,
     session,
     title,
   });
@@ -98,18 +101,18 @@ export const recordEditPanel =
  *  Binds the title, nav link, and any guide section once; the renderer takes
  *  the viewer and the rejection notice, then the body. */
 export const errorAdminPage =
-  (title: string, active: NavActive, guide?: GuideSectionId) =>
+  (title: string, route: AdminDestinationId, guide?: Guide) =>
   (session: AdminSession, error: string | undefined) =>
   (body: Child): string =>
-    openWithNotices(active, title, body, session, { error }, guide);
+    openWithNotices(route, title, body, session, { error }, guide);
 
 /** Bind a dashboard page to its title, nav link, guide section, and a body
  *  built from the loaded data; the renderer carries the notices its route
  *  passes back — the shape the backup and update dashboards share. */
 export function flashDataPage<Data>(
   titleKey: string,
-  active: string | undefined,
-  guide: GuideSectionId,
+  route: AdminDestinationId,
+  guide: Guide,
   renderBody: (data: Data) => Child,
 ): (
   session: AdminSession,
@@ -119,7 +122,7 @@ export function flashDataPage<Data>(
 ) => string {
   return (session, data, error, success) =>
     openWithNotices(
-      active ?? "/admin/settings",
+      route,
       t(titleKey),
       renderBody(data),
       session,
@@ -132,13 +135,13 @@ export function flashDataPage<Data>(
  *  users list, the site tab). Binds the title, nav highlight, and guide
  *  section once. */
 export const flashOptsPage =
-  (title: string, active: string, guide: GuideSectionId) =>
+  (title: string, route: AdminDestinationId, guide: Guide) =>
   (
     session: AdminSession,
     opts: { error?: string | undefined; success?: string | undefined },
     body: Child,
   ): string =>
-    openWithNotices(active, title, body, session, opts, guide);
+    openWithNotices(route, title, body, session, opts, guide);
 
 /** Bind a single-form page to its title, nav highlight, and any guide section
  *  once; the renderer takes the viewer's session plus the error and success
@@ -147,13 +150,13 @@ export const flashOptsPage =
 export const flashFormPage =
   (
     titleKey: string,
-    active: string,
+    route: AdminDestinationId,
     body: (session: AdminSession) => Child,
-    guide?: GuideSectionId,
+    guide?: Guide,
   ): FlashPageRenderer =>
   (session, error, success) =>
     openWithNotices(
-      active,
+      route,
       t(titleKey),
       body(session),
       session,

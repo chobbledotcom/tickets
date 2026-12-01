@@ -20,11 +20,9 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 describe("the single-form page", () => {
   beforeAll(setupAdminPageTest);
 
-  const page = flashFormPage(
-    "admin.seeds.title",
-    "/admin/settings",
-    (session) => <p>{session.adminLevel}</p>,
-  );
+  const page = flashFormPage("admin.seeds.title", "settings", (session) => (
+    <p>{session.adminLevel}</p>
+  ));
 
   test("hands the body the viewer and titles itself from the catalog", () => {
     const html = page(OWNER_SESSION);
@@ -39,7 +37,7 @@ describe("the single-form page", () => {
   test("links the guide section it names under the form", () => {
     const html = flashFormPage(
       "admin.seeds.title",
-      "/admin/settings",
+      "settings",
       () => <p>Form</p>,
       "import-export",
     )(OWNER_SESSION);
@@ -60,11 +58,11 @@ describe("the other opener families", () => {
   beforeAll(setupAdminPageTest);
 
   test("the opts-bag page shows the bag's notices in their channels", () => {
-    const html = flashOptsPage(
-      "admin.seeds.title",
-      "/admin/settings",
-      "user-classes",
-    )(OWNER_SESSION, { error: "Name is taken", success: "Saved" }, <p>Body</p>);
+    const html = flashOptsPage("admin.seeds.title", "settings", "user-classes")(
+      OWNER_SESSION,
+      { error: "Name is taken", success: "Saved" },
+      <p>Body</p>,
+    );
 
     expectIncludesAll(html, [
       '<div class="success" role="alert">Saved</div>',
@@ -75,7 +73,7 @@ describe("the other opener families", () => {
   });
 
   test("the error page shows its rejection over the body", () => {
-    const html = errorAdminPage("admin.seeds.title", "/admin/settings")(
+    const html = errorAdminPage("admin.seeds.title", "settings")(
       OWNER_SESSION,
       "Date clashes",
     )(<p>Body</p>);
@@ -87,7 +85,7 @@ describe("the other opener families", () => {
   test("the error page links the guide section it names", () => {
     const html = errorAdminPage(
       "admin.seeds.title",
-      "/admin/settings",
+      "settings",
       "questions",
     )(
       OWNER_SESSION,
@@ -98,11 +96,11 @@ describe("the other opener families", () => {
   });
 
   test("a family with no notices renders none", () => {
-    const html = flashOptsPage(
-      "admin.seeds.title",
-      "/admin/settings",
-      "user-classes",
-    )(OWNER_SESSION, {}, <p>Body</p>);
+    const html = flashOptsPage("admin.seeds.title", "settings", "user-classes")(
+      OWNER_SESSION,
+      {},
+      <p>Body</p>,
+    );
 
     assert(!html.includes('role="alert"'));
   });

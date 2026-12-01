@@ -1,10 +1,16 @@
 /**
  * The admin page spec and its renderer: the one typed schema every admin page
- * fills in, rendered through the AdminPage shell defined here. The legacy
- * openers in admin-page.tsx rewire to this module layer by layer.
+ * fills in, rendered through the AdminPage shell defined here. Every admin
+ * page opens through `renderAdminPageSpec`.
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
+import {
+  guideOf,
+  type NavActive,
+  navActiveOf,
+} from "#shared/admin-surface/faces.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash, flashNotice } from "#shared/forms/flash.tsx";
@@ -19,11 +25,7 @@ import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
-import {
-  AdminNav,
-  type NavActive,
-  StaffAdminNav,
-} from "#templates/admin/nav.tsx";
+import { AdminNav, StaffAdminNav } from "#templates/admin/nav.tsx";
 import {
   renderListPartTable,
   type TableContextOptions,
@@ -168,7 +170,10 @@ export type AdminPageFormPart = {
  *  notices stay inside the body. */
 export type AdminPageSpec<TItem = never, TContext = undefined> = {
   title: string;
-  active: NavActive;
+  /** The route that the nav marks for the page. The route's area gives the
+   *  section and the guide. A page that shows another route in the nav, such
+   *  as the list of its record, names that route. */
+  route: AdminDestinationId;
   session: AdminSession;
   /** Preview the site's saved theme (settings/debug) rather than the
    *  viewer's. */
@@ -182,8 +187,9 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
   headExtra?: string;
   /** Top action row contents. AdminPage renders the scaffold around them. */
   actions?: Child;
-  /** The guide section that the link under the body opens. */
-  guide?: GuideSectionId | undefined;
+  /** The guide link under the body: `true` for the guide section of the
+   *  route's area, or the section to open when it differs. */
+  guide?: GuideSectionId | true | undefined;
   list?: AdminPageListPart<TItem, TContext>;
   form?: AdminPageFormPart;
   body?: Child;
@@ -220,7 +226,10 @@ const pageGuideFooter = <TItem, TContext>(
   spec: AdminPageSpec<TItem, TContext>,
 ): JSX.Element | null => {
   if (spec.guide === undefined) return null;
-  return guideFooter(spec.guide, spec.session.adminLevel);
+  return guideFooter(
+    spec.guide === true ? guideOf(spec.route) : spec.guide,
+    spec.session.adminLevel,
+  );
 };
 
 /** The render function a flash-carrying admin page exposes: given the viewer's
@@ -241,7 +250,10 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     return String(
       <Layout
         beforeContent={
-          <StaffAdminNav active={spec.active} session={spec.session} />
+          <StaffAdminNav
+            active={navActiveOf(spec.route)}
+            session={spec.session}
+          />
         }
         family="admin"
         title={spec.title}
@@ -274,7 +286,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
     );
   return String(
     <AdminPage
-      active={spec.active}
+      active={navActiveOf(spec.route)}
       session={spec.session}
       title={spec.title}
       {...(spec.theme !== undefined ? { theme: spec.theme } : {})}
