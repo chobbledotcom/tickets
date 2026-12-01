@@ -86,7 +86,7 @@
     "rotate:db-key": "deno run --env-file --allow-env --allow-read --allow-write --allow-net --allow-sys --allow-ffi scripts/rotate-database-key.ts",
     "cli:api": "deno run --allow-env --allow-read --allow-run cli/api.ts",
     "etsy:scrape": "deno run --env-file --allow-env --allow-read --allow-write --allow-net scripts/etsy-import.ts scrape",
-    "etsy:import": "deno run --env-file --allow-env --allow-read --allow-net --allow-run=curl scripts/etsy-import.ts import",
+    "etsy:import": "deno run --env-file --allow-env --allow-read --allow-net scripts/etsy-import.ts import",
     "cli:import-frontmatter":
       "deno run --allow-env --allow-read --allow-write --allow-net --allow-run cli/import-frontmatter.ts",
     "test:quality-audit": "deno run --allow-read scripts/test-quality-audit.ts",

@@ -1,10 +1,9 @@
-#!/usr/bin/env -S deno run --env-file --allow-env --allow-read --allow-write --allow-net --allow-run=curl
+#!/usr/bin/env -S deno run --env-file --allow-env --allow-read --allow-write --allow-net
 
 /** Scrape an Etsy shop and import its listings into a Tickets site. */
 
 import { dirname } from "@std/path";
-import { loadConfig } from "#cli/config.ts";
-import { curlTransport } from "#cli/curl.ts";
+import { type CliConfig, loadConfig } from "#cli/config.ts";
 import { scrapeEtsyShop } from "#scripts/etsy-import/apify.ts";
 import {
   ETSY_USAGE,
@@ -19,7 +18,33 @@ import {
   parseSnapshotText,
   snapshotText,
 } from "#scripts/etsy-import/snapshot.ts";
+import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { errorMessage } from "#shared/error-message.ts";
+
+/** The admin API transport. Fetch carries large image bodies without argv
+ *  limits, unlike a command-line client. */
+const fetchTransport =
+  (config: CliConfig): AdminApiTransport =>
+  async ({ body, method, path }) => {
+    const headers = new Headers({
+      Accept: "application/json",
+      Authorization: `Bearer ${config.apiKey}`,
+    });
+    const init: RequestInit = { headers, method };
+    if (body !== undefined) {
+      headers.set("Content-Type", "application/json");
+      init.body = JSON.stringify(body);
+    }
+    const response = await fetch(`${config.apiHostname}${path}`, init);
+    const text = await response.text();
+    let data: unknown = text;
+    try {
+      data = JSON.parse(text) as unknown;
+    } catch {
+      // Keep the text. The API client names a malformed success body.
+    }
+    return { data, status: response.status };
+  };
 
 const readToken = async (options: ScrapeOptions): Promise<string> => {
   const token =
@@ -69,7 +94,7 @@ const importSnapshot = async (
   const config = await loadConfig(Deno.cwd());
   const report = await runImport({
     fetch,
-    gateway: createSiteGateway(freshReads(curlTransport(config))),
+    gateway: createSiteGateway(freshReads(fetchTransport(config))),
     options,
     rows,
   });

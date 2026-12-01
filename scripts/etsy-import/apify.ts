@@ -130,7 +130,7 @@ export const scrapeEtsyShop = async (
           apifyProxyGroups: ["RESIDENTIAL"],
           useApifyProxy: true,
         },
-        startUrls: [{ url: options.shop }],
+        startUrls: [options.shop],
       }),
       headers: {
         Authorization: `Bearer ${options.token}`,

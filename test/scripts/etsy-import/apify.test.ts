@@ -86,7 +86,7 @@ describe("Etsy Apify scrape", () => {
         apifyProxyGroups: ["RESIDENTIAL"],
         useApifyProxy: true,
       },
-      startUrls: [{ url: "https://www.etsy.com/shop/example" }],
+      startUrls: ["https://www.etsy.com/shop/example"],
     });
     expect(fake.calls[4]?.url).toBe(
       "https://api.apify.com/v2/datasets/dataset-1/items?clean=true",
