@@ -7,14 +7,15 @@
  */
 
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
 import type { AdminSession } from "#types";
 
 export type ChildEditFrame = {
-  /** The nav item to mark active, for example "/admin/questions". */
-  active: string;
+  /** The route that the nav marks, for example the question list. */
+  route: AdminDestinationId;
   /** Link back to the parent record's page. */
   backHref: string;
   backLabel: string;
@@ -34,7 +35,7 @@ export const childEditPage =
     formContent: Child,
     after: Child,
   ): string =>
-    errorAdminPage(frame.title, frame.active)(session, error)(
+    errorAdminPage(frame.title, frame.route)(session, error)(
       <>
         <p>
           <BackButton href={frame.backHref}>{frame.backLabel}</BackButton>

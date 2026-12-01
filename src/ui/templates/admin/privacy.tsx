@@ -179,7 +179,7 @@ export const adminPrivacyPage = (
   data: PrivacyPageData,
 ): string =>
   renderAdminPage(
-    "/admin/privacy",
+    "privacy",
     session,
     t("privacy.title"),
     <>
@@ -198,5 +198,5 @@ export const adminPrivacyPage = (
 
       <EraseForm />
     </>,
-    "data-privacy",
+    true,
   );

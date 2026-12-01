@@ -729,8 +729,8 @@
     "semicolon": 1
   },
   "src/shared/db/news-posts.ts": {
-    "long-sentence": 4,
-    "wordy": 1
+    "wordy": 1,
+    "long-sentence": 4
   },
   "src/shared/db/notes/queries.ts": {
     "long-sentence": 5,
@@ -1663,7 +1663,7 @@
     "contraction": 1
   },
   "src/ui/templates/admin/nav.tsx": {
-    "long-sentence": 13,
+    "long-sentence": 12,
     "semicolon": 1,
     "banned-modal": 2,
     "contraction": 3,
@@ -1686,7 +1686,7 @@
     "long-sentence": 3
   },
   "src/ui/templates/admin/resource-pages.tsx": {
-    "wordy": 2
+    "wordy": 1
   },
   "src/ui/templates/admin/schema-atlas.tsx": {
     "long-sentence": 1,

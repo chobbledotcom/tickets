@@ -107,7 +107,7 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
   load: async (id, session) =>
     (await apiKeyRecord.getAll({ session })).find((key) => key.id === id) ??
     null,
-  navActive: adminPattern("apiKeys"),
+  navRoute: "apiKeys",
   recordId: (apiKey) => apiKey.id,
   tabs: [
     overviewTab([

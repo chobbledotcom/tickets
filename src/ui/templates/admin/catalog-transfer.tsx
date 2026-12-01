@@ -11,7 +11,7 @@ import { SaveForm } from "#templates/components/save-form.tsx";
 
 export const adminCatalogImportPage = flashFormPage(
   "catalog_transfer.page_title",
-  "/admin/listings",
+  "catalogImport",
   () => (
     <>
       <ProseHeading heading={t("catalog_transfer.heading")}>
@@ -35,5 +35,5 @@ export const adminCatalogImportPage = flashFormPage(
       </SaveForm>
     </>
   ),
-  "import-export",
+  true,
 );

@@ -8,14 +8,12 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  */
 
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { bindNoteRoutes, recordNoteFeature } from "./record-notes.ts";
 
 /** The attendee's note routes and its page banner wiring. Attendee pages are
  * staff-visible, and the note routes declare the same staff floor. */
 export const attendeeNoteFeature = recordNoteFeature({
-  activeSection: adminPattern("attendees"),
   entityKind: "attendee",
   loadRecord: async (attendeeId) =>
     getAttendeeOrNull(attendeeId, await requireRequestPrivateKey()),
@@ -23,6 +21,7 @@ export const attendeeNoteFeature = recordNoteFeature({
   noteBasePath: (attendeeId) => `/admin/attendee/${attendeeId}/note`,
   notePattern: "/admin/attendee/:attendeeId/note",
   recordPagePath: (attendeeId) => `/admin/attendees/${attendeeId}`,
+  route: "attendeeNote",
 });
 
 export const adminHandlers = defineAdminRoutes({

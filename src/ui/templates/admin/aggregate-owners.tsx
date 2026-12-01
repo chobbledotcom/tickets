@@ -1,6 +1,6 @@
 /**
  * The records that keep trigger-maintained running totals, declared once.
- * Each owner names its fields, its recalculate route, its nav section, and
+ * Each owner names its fields, its recalculate route, its nav route, and
  * the catalog prefix of its own copy. The running-totals section, the drift
  * notice, and the recalculate page are one function each over this table.
  */
@@ -11,11 +11,8 @@ import type { ModifierAggregateField } from "#db/modifiers.ts";
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import type { AnswerAggregateField } from "#db/questions/aggregates.ts";
 import { t } from "#i18n";
-import {
-  adminPath,
-  adminPattern,
-  adminRecordPath,
-} from "#shared/admin-surface.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {
@@ -24,7 +21,6 @@ import {
   ExpectedActualNotice,
   ExpectedActualTableRow,
 } from "#templates/admin/expected-actual.tsx";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import { adminRecalculatePage } from "#templates/admin/recalculate.tsx";
 import { recalculateRowsFor } from "#templates/admin/recalculate-rows.ts";
 import {
@@ -59,7 +55,7 @@ type AggregateSnapshot<Owner extends AggregateOwner> = AggregateRecalculation<
 >;
 
 type AggregateOwnerSpec<Owned> = {
-  active: NavActive;
+  route: AdminDestinationId;
   className?: string;
   /** The catalog prefix of the owner's own copy: the legend, the note, the
    *  drift-notice text, and the recalculate page description. */
@@ -73,29 +69,29 @@ const AGGREGATE_OWNERS: {
   [Owner in AggregateOwner]: AggregateOwnerSpec<AggregateRecords[Owner]>;
 } = {
   answer: {
-    active: adminPattern("questions"),
     copyPrefix: "questions.edit_answer",
     fields: getAnswerAggregateFields,
     name: ({ answer }) => answer.text,
     recalculatePath: ({ answer, question }) =>
       adminPath("answerRecalculate", { answerId: answer.id, id: question.id }),
+    route: "questions",
   },
   listing: {
-    active: "/admin/",
     className: "listing-section",
     copyPrefix: "listings_table",
     fields: getListingAggregateFields,
     name: (listing) => listing.name,
     recalculatePath: (listing) =>
       adminRecordPath("listingRecalculate", listing.id),
+    route: "home",
   },
   modifier: {
-    active: { section: adminPattern("modifiers") },
     copyPrefix: "modifiers",
     fields: getModifierAggregateFields,
     name: (modifier) => modifier.name,
     recalculatePath: (modifier) =>
       adminRecordPath("modifierRecalculate", modifier.id),
+    route: "modifierRecalculate",
   },
 };
 
@@ -218,11 +214,11 @@ export const aggregateRecalculatePage =
     const spec = ownerSpec(owner);
     return adminRecalculatePage({
       action: spec.recalculatePath(record),
-      active: spec.active,
       currentLabel: t("aggregates.recalculate_current"),
       description: t(`${spec.copyPrefix}.recalculate_description`),
       error,
       recalculatedLabel: t("aggregates.recalculate_from_attendees"),
+      route: spec.route,
       rows: ownerRows(owner, snapshot),
       session,
       submitLabel: t("aggregates.recalculate_save"),

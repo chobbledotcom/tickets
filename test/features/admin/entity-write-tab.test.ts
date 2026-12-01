@@ -42,7 +42,7 @@ const editPage = defineEditEntityPage<Widget>({
     ),
   ],
   load: (id) => Promise.resolve(id === 404 ? null : WIDGET),
-  navActive: "/admin/holidays",
+  navRoute: "holidays",
   recordId: (widget) => widget.id,
 });
 

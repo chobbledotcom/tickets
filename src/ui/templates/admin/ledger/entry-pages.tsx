@@ -51,8 +51,7 @@ const ledgerEntryPage = (
   session: AdminSession,
   error: string | undefined,
   child: Child,
-): string =>
-  errorAdminPage(t(headingKey), "/admin/ledger")(session, error)(child);
+): string => errorAdminPage(t(headingKey), "ledger")(session, error)(child);
 
 const LedgerEntryForm = ({
   action,

@@ -240,7 +240,6 @@ const userActionsTab: TabDef<DisplayUser> = {
 const userPage: EntityPage<DisplayUser> = defineEntityPage({
   destination: "user",
   load: (id) => loadDisplayUser(id),
-  navActive: { section: adminPattern("users") },
   recordId: (user) => user.id,
   tabs: [
     userOverviewTab,

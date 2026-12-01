@@ -40,7 +40,8 @@ export interface SiteContentPageDef<E extends { id: number; name: string }> {
   /** The image-use type for this entity's Images tab. */
   itemType: ItemLinkType;
   load: (id: number) => Promise<E | null>;
-  navActive: string;
+  /** The list route that the nav marks. */
+  navRoute: AdminDestinationId;
 }
 
 export const defineSiteContentPage = <E extends { id: number; name: string }>(
@@ -64,9 +65,9 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
     edit: (entity, _ctx, rejected) =>
       Promise.resolve(def.editPanel(entity, submittedValueProps(rejected))),
     extraTabs: [...(def.extraTabs ?? []), imagesTab],
-    guide: "public-site",
+    guide: true,
     load: def.load,
-    navActive: def.navActive,
+    navRoute: def.navRoute,
     recordId: (entity) => entity.id,
   });
 };

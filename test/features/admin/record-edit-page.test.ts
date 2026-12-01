@@ -9,6 +9,7 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { recordEditPage } from "#routes/admin/record-edit-page.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { holidayRecord } from "#shared/records/holidays.ts";
 import {
   expectHtmlResponse,
@@ -18,33 +19,33 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
 import { getTestAuthSession } from "#test-utils/session.ts";
 
-const holidayPageWith = (navActive?: string) =>
+const holidayPageWith = (navRoute?: AdminDestinationId) =>
   recordEditPage(holidayRecord, {
     deleteLabelKey: "holidays.delete.submit",
     edit: (holiday) =>
       Promise.resolve(Raw({ html: `<p>Editing ${holiday.name}</p>` })),
-    ...(navActive === undefined ? {} : { navActive }),
+    ...(navRoute === undefined ? {} : { navRoute }),
   });
 
 /** Renders the page's `tab` for record `id` as the owner. */
 const renderHolidayPage = async (
   id: number,
   tab: string,
-  navActive?: string,
+  navRoute?: AdminDestinationId,
 ): Promise<Response> =>
-  holidayPageWith(navActive).renderPage(await getTestAuthSession(), id, tab);
+  holidayPageWith(navRoute).renderPage(await getTestAuthSession(), id, tab);
 
 /** Stores a holiday called `name`, then renders the page's `tab` for it and
  * checks that the page loads. */
 const holidayPage = async (
   name: string,
   tab: string,
-  navActive?: string,
+  navRoute?: AdminDestinationId,
 ): Promise<{ id: number; html: string }> => {
   const { id } = await createTestHoliday({ name });
   return {
     html: await expectHtmlResponse(
-      await renderHolidayPage(id, tab, navActive),
+      await renderHolidayPage(id, tab, navRoute),
       200,
     ),
     id,
@@ -69,21 +70,21 @@ describeWithEnv("a record edit page", { db: true }, () => {
     assertStringIncludes(html, `href="/admin/holidays/${id}/delete"`);
   });
 
-  test("marks the record's list in the nav when no section is given", async () => {
+  test("marks the record's list in the nav when no route is given", async () => {
     const { html } = await holidayPage("Easter", "");
 
     assertStringIncludes(html, '<a class="active" href="/admin/holidays">');
   });
 
-  test("marks the given nav section in place of the record's list", async () => {
-    const { html } = await holidayPage("Whitsun", "", "/admin/settings");
+  test("marks the given route in place of the record's list", async () => {
+    const { html } = await holidayPage("Whitsun", "", "settings");
 
     assertStringIncludes(html, '<a href="/admin/holidays">');
     expect(html).not.toContain('<a class="active" href="/admin/holidays">');
   });
 
-  test("marks no nav section when the given section is empty", async () => {
-    const { html } = await holidayPage("Lammas", "", "");
+  test("marks nothing when the given route is in no nav section", async () => {
+    const { html } = await holidayPage("Lammas", "", "redirects");
 
     expect(html).not.toContain('<a class="active" href="/admin/');
   });

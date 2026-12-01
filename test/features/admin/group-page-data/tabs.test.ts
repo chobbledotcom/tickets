@@ -52,7 +52,7 @@ describeWithEnv(
           `href="/admin/groups/${group.id}/attendees"`,
           `href="/admin/groups/${group.id}/edit"`,
           `href="/admin/groups/${group.id}/actions"`,
-          // The admin nav highlights the Groups section (navActive).
+          // The admin nav highlights the Groups section (the page's route).
           'class="active" href="/admin/groups"',
         ]);
       });

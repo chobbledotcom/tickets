@@ -55,14 +55,13 @@ const listPage = (items: Item[], error?: string): string =>
   reorderableListPage({
     addFormHtml: '<label>Name<input name="name"></label>',
     addLabel: "Add thing",
-    basePath: "/things",
     columns: COLUMNS,
     emptyText: "Nothing here",
     error,
-    guide: "questions",
     items,
     newFormId: "new-thing",
     reorder: REORDER,
+    route: "questions",
     session: OWNER_SESSION,
     title: "Things",
   });
@@ -128,7 +127,7 @@ describe("reorder list components", () => {
 
     expectIncludesAll(html, [
       "Name is required",
-      '<form action="/things" autocomplete="off" method="POST" id="new-thing">',
+      '<form action="/admin/questions" autocomplete="off" method="POST" id="new-thing">',
       '<label>Name<input name="name"></label>',
       "Add thing",
       "<p><em>Nothing here</em></p>",
