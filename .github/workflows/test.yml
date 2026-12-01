@@ -121,6 +121,9 @@ jobs:
       - name: Check for double casts
         run: deno task check:double-casts
 
+      - name: Check single assignment
+        run: deno task check:single-assignment
+
       - name: Check file line counts
         run: deno task check:file-lengths
 

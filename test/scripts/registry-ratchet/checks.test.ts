@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { commentSteRatchet } from "#scripts/check-comments/ste-run.ts";
 import { doubleCastsRatchet } from "#scripts/check-double-casts/run.ts";
 import { fileLengthRatchet } from "#scripts/check-file-lengths/run.ts";
+import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
 import { steRatchetAt } from "#scripts/check-ste/run.ts";
 import { testInternalsRatchet } from "#scripts/check-test-internals/run.ts";
 import {
@@ -13,7 +14,14 @@ import {
 import { type AnyRatchet, ratchetExit } from "#scripts/registry-ratchet/run.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
-import { mergeBaseHolding } from "#test-utils/git-stub.ts";
+import { mergeBaseHolding, stubRun } from "#test-utils/git-stub.ts";
+
+/** A git that finds a merge base and reports that the branch changed no file. */
+const noBranchChanges = stubRun({
+  "git diff --name-status -M base": { code: 0, stdout: "" },
+  "git ls-files --others --exclude-standard": { code: 0, stdout: "" },
+  "git merge-base HEAD origin/main": { code: 0, stdout: "base" },
+});
 
 const F = "test/scripts/check-test-internals/fixtures";
 
@@ -78,6 +86,17 @@ const CASES: Record<RegistryName, CheckCase> = {
       return Promise.resolve(fileLengthRatchet([root]));
     },
     rule: "[over-limit]",
+  },
+  "single-assignment": {
+    clean: (root, write) => {
+      write("src/a.ts", "export const x = 1;\n");
+      return Promise.resolve(singleAssignmentRatchet([root], noBranchChanges));
+    },
+    dirty: (root, write) => {
+      write("src/a.ts", "export let x = 1;\n");
+      return Promise.resolve(singleAssignmentRatchet([root], noBranchChanges));
+    },
+    rule: "[raised]",
   },
   ste: {
     clean: (root, write) => {
