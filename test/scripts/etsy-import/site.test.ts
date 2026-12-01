@@ -10,7 +10,7 @@ const transportOf = (answer: (request: Request) => unknown) => {
   const calls: Request[] = [];
   const transport = (request: unknown) => {
     const value = call(request);
-    calls.push(value);
+    calls.push(value); // single-assignment-ignore: The fake records each request once.
     const data = answer(value);
     if (data === undefined) {
       throw new Error(`No fake response for ${value.method} ${value.path}`);

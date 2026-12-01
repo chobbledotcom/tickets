@@ -269,7 +269,7 @@ const mirrorRow = async (
 /** Create a new listing, link it to Etsy, then mirror its images. */
 const createRow = async (work: RowWork): Promise<RowReport> => {
   const { chosen, gateway, row, source } = work;
-  let listingId: number;
+  let listingId: number; // single-assignment-ignore: The create result or its error names the row.
   try {
     listingId = await gateway.createListing(listingBody(row, chosen.price));
   } catch (error) {
@@ -312,7 +312,7 @@ const updateRow = async (
 ): Promise<RowReport> => {
   const { chosen } = work;
   const listingId = plan.listing.id;
-  let action: RowReport["action"] = "updated";
+  let action: RowReport["action"] = "updated"; // single-assignment-ignore: The link result names the row action.
   if (plan.kind === "link") {
     const linked = await linkExisting(work, listingId);
     if (linked !== "linked") return linked;

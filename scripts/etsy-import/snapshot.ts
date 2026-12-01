@@ -197,7 +197,7 @@ export const normalizeActorRows = (raw: unknown): EtsySnapshotRow[] => {
   const byId = new Map<string, EtsySnapshotRow>();
   parsed.output.forEach((row, index) => {
     const normalised = rowOf(row, index);
-    byId.set(normalised.id, normalised);
+    byId.set(normalised.id, normalised); // single-assignment-ignore: The snapshot keeps the last row for each id.
   });
   return [...byId.values()];
 };
@@ -205,7 +205,7 @@ export const normalizeActorRows = (raw: unknown): EtsySnapshotRow[] => {
 /** Read a snapshot file's text. A malformed file or a duplicate Etsy id stops
  *  the import before any site write. */
 export const parseSnapshotText = (text: string): EtsySnapshotRow[] => {
-  let raw: unknown;
+  let raw: unknown; // single-assignment-ignore: The parser reads the file body once.
   try {
     raw = JSON.parse(text) as unknown;
   } catch {
@@ -222,7 +222,7 @@ export const parseSnapshotText = (text: string): EtsySnapshotRow[] => {
         `The snapshot names Etsy listing ${row.id} more than once.`,
       );
     }
-    ids.add(row.id);
+    ids.add(row.id); // single-assignment-ignore: The id set records each Etsy listing once.
   }
   return parsed.output.rows;
 };

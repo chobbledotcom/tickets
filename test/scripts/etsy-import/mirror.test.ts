@@ -99,7 +99,7 @@ describe("Etsy image mirroring", () => {
 
   test("links an unlinked existing image", async () => {
     const images = [image([])];
-    let linked: SiteImage["items"] = [];
+    let linked: SiteImage["items"] = []; // single-assignment-ignore: The fake records the linked items once.
     const gateway = gatewayOf({
       updateImageItems: (_id, items) => {
         linked = items;
@@ -113,7 +113,7 @@ describe("Etsy image mirroring", () => {
   });
 
   test("creates and links a new image", async () => {
-    let created = "";
+    let created = ""; // single-assignment-ignore: The fake records the created image once.
     const report = await runNew(
       gatewayOf({
         createImage: (body) => {

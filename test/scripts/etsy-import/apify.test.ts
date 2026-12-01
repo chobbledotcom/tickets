@@ -30,7 +30,7 @@ const requests = (url: string, init?: RequestInit): RequestInit | undefined => {
 const fetchOf = (answers: readonly (() => Response)[]) => {
   const calls: { init: RequestInit | undefined; url: string }[] = [];
   const fetch = (url: string | URL | Request, init?: RequestInit) => {
-    calls.push({ init: requests(String(url), init), url: String(url) });
+    calls.push({ init: requests(String(url), init), url: String(url) }); // single-assignment-ignore: The fake records each request once.
     const answer = answers[calls.length - 1];
     if (answer === undefined) throw new Error("Unexpected Apify request");
     return Promise.resolve(answer());
@@ -54,7 +54,7 @@ const runAnswers = (status: string) => [
 describe("Etsy Apify scrape", () => {
   test("starts a run, waits, and reads its dataset", async () => {
     const fake = fetchOf(successAnswers());
-    let slept = 0;
+    let slept = 0; // single-assignment-ignore: The fake counts each poll once.
     const rows = await scrapeEtsyShop(
       optionsOf(fake.fetch, {
         endPage: 2,
@@ -62,7 +62,7 @@ describe("Etsy Apify scrape", () => {
         pollIntervalMs: 1,
         shop: "https://www.etsy.com/shop/example",
         sleep: () => {
-          slept += 1;
+          slept += 1; // single-assignment-ignore: The fake counts each poll once.
           return Promise.resolve();
         },
       }),

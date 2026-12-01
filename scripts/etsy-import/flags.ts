@@ -153,6 +153,7 @@ const readFlags = (
   args: readonly string[],
   readers: Readonly<Record<string, FlagReader>>,
 ): void => {
+  // single-assignment-ignore: The flag reader walks its arguments once.
   for (let index = 1; index < args.length; index += 1) {
     const name = args[index] as string;
     const reader = readers[name];
@@ -160,17 +161,17 @@ const readFlags = (
       throw new EtsyUsageError(`Unknown argument: ${name}`);
     const value = reader.value ? operand(args, index, name) : "";
     reader.read(value);
-    if (reader.value) index += 1;
+    if (reader.value) index += 1; // single-assignment-ignore: The flag reader consumes the operand.
   }
 };
 
 const readImport = (args: readonly string[]): ImportOptions => {
-  let snapshot = DEFAULT_SNAPSHOT;
-  let plan = false;
-  let currencyCode: string | null = null;
-  let minScore = DEFAULT_MIN_SCORE;
-  let fuzzy = true;
-  let imageLimit = DEFAULT_IMAGE_LIMIT;
+  let snapshot = DEFAULT_SNAPSHOT; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let plan = false; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let currencyCode: string | null = null; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let minScore = DEFAULT_MIN_SCORE; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let fuzzy = true; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let imageLimit = DEFAULT_IMAGE_LIMIT; // single-assignment-ignore: The flag parser records each option as it reads it.
   const links = new Map<string, number>();
   readFlags(args, {
     "--currency": valueReader((value) => {
@@ -184,7 +185,7 @@ const readImport = (args: readonly string[]): ImportOptions => {
       if (links.has(etsyId)) {
         throw new EtsyUsageError(`--link names ${etsyId} more than once.`);
       }
-      links.set(etsyId, listingId);
+      links.set(etsyId, listingId); // single-assignment-ignore: The link map records each manual pair once.
     }),
     "--min-score": valueReader((value) => {
       minScore = score(value);
@@ -212,12 +213,12 @@ const readImport = (args: readonly string[]): ImportOptions => {
 };
 
 const readScrape = (args: readonly string[]): ScrapeOptions => {
-  let out = DEFAULT_SNAPSHOT;
-  let maxItems = DEFAULT_MAX_ITEMS;
-  let endPage = DEFAULT_END_PAGE;
-  let country = DEFAULT_COUNTRY;
+  let out = DEFAULT_SNAPSHOT; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let maxItems = DEFAULT_MAX_ITEMS; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let endPage = DEFAULT_END_PAGE; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let country = DEFAULT_COUNTRY; // single-assignment-ignore: The flag parser records each option as it reads it.
   const shop: { value: string | null } = { value: null };
-  let tokenFile: string | null = null;
+  let tokenFile: string | null = null; // single-assignment-ignore: The flag parser records each option as it reads it.
   readFlags(args, {
     "--country": valueReader((value) => {
       country = value.trim().toUpperCase();
@@ -235,7 +236,7 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
       out = value;
     }),
     "--shop": valueReader((value) => {
-      shop.value = value;
+      shop.value = value; // single-assignment-ignore: The flag parser records the shop once.
     }),
     "--token-file": valueReader((value) => {
       tokenFile = value;

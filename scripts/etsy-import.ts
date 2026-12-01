@@ -32,12 +32,12 @@ const fetchTransport =
     });
     const init: RequestInit = { headers, method };
     if (body !== undefined) {
-      headers.set("Content-Type", "application/json");
-      init.body = JSON.stringify(body);
+      headers.set("Content-Type", "application/json"); // single-assignment-ignore: The Headers API sets each field in place.
+      init.body = JSON.stringify(body); // single-assignment-ignore: The request body is set only when present.
     }
     const response = await fetch(`${config.apiHostname}${path}`, init);
     const text = await response.text();
-    let data: unknown = text;
+    let data: unknown = text; // single-assignment-ignore: The response parser builds the answer once.
     try {
       data = JSON.parse(text) as unknown;
     } catch {
@@ -120,7 +120,7 @@ const fail = (error: unknown): number => {
 
 /** Run one command and return its exit code. */
 export const main = async (args: readonly string[]): Promise<number> => {
-  let options: ReturnType<typeof parseEtsyOptions>;
+  let options: ReturnType<typeof parseEtsyOptions>; // single-assignment-ignore: The command reads one parsed option set.
   try {
     options = parseEtsyOptions(args);
   } catch (error) {

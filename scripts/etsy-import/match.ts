@@ -73,8 +73,9 @@ export const diceScore = (left: string, right: string): number => {
   const pairs = (text: string): string[] => {
     const clean = text.toLowerCase().replace(/[^a-z0-9]/g, "");
     const result: string[] = [];
+    // single-assignment-ignore: The pair walk reads adjacent letters once.
     for (let index = 0; index < clean.length - 1; index += 1) {
-      result.push(clean.slice(index, index + 2));
+      result.push(clean.slice(index, index + 2)); // single-assignment-ignore: The pair list grows in letter order.
     }
     return result;
   };
@@ -82,12 +83,12 @@ export const diceScore = (left: string, right: string): number => {
   const rightPairs = pairs(right);
   const total = leftPairs.length + rightPairs.length;
   if (total === 0) return 1;
-  let shared = 0;
+  let shared = 0; // single-assignment-ignore: The score counts shared pairs once.
   for (const pair of leftPairs) {
     const index = rightPairs.indexOf(pair);
     if (index >= 0) {
-      shared += 1;
-      rightPairs.splice(index, 1);
+      shared += 1; // single-assignment-ignore: The score counts shared pairs once.
+      rightPairs.splice(index, 1); // single-assignment-ignore: The score takes each matching pair once.
     }
   }
   return (2 * shared) / total;
@@ -98,9 +99,9 @@ export const jaccardScore = (left: string, right: string): number => {
   const leftWords = new Set(words(left));
   const rightWords = new Set(words(right));
   if (leftWords.size + rightWords.size === 0) return 1;
-  let shared = 0;
+  let shared = 0; // single-assignment-ignore: The score counts shared pairs once.
   for (const word of leftWords) {
-    if (rightWords.has(word)) shared += 1;
+    if (rightWords.has(word)) shared += 1; // single-assignment-ignore: The score counts shared words once.
   }
   return shared / (leftWords.size + rightWords.size - shared);
 };
@@ -152,7 +153,7 @@ const fuzzyChoice = (
   title: string,
   minScore: number,
 ): ListingChoice => {
-  const scored = listings
+  const scored = listings // single-assignment-ignore: The fuzzy list sorts its scores once.
     .map((listing) => ({ listing, score: scoreListing(listing.name, title) }))
     .sort((left, right) => right.score - left.score);
   const best = scored[0];

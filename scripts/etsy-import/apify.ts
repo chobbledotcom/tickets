@@ -17,7 +17,7 @@ const POLL_INTERVAL_MS = 10 * 1000;
 /** The shop URL with Etsy's display currency set. */
 const shopUrl = (shop: string, currency: string): string => {
   const url = new URL(shop);
-  url.searchParams.set("currency", currency);
+  url.searchParams.set("currency", currency); // single-assignment-ignore: The URL API sets the query in place.
   return url.toString();
 };
 

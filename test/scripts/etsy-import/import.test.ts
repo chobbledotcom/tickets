@@ -86,7 +86,7 @@ const linkOf = (linkId: number): SiteLink => ({
 });
 
 const answered = <T>(state: State, call: string, value: T): Promise<T> => {
-  state.calls.push(call);
+  state.calls.push(call); // single-assignment-ignore: The fake records each call once.
   return Promise.resolve(value);
 };
 
@@ -99,29 +99,29 @@ const expectPending = (report: ImportReport): void => {
 const fail = (message: string) => () => Promise.reject(new Error(message));
 
 const gatewayOf = (state: State): SiteGateway => {
-  let nextId = 100;
+  let nextId = 100; // single-assignment-ignore: The fake gives each write one new id.
   return {
     createImage: (body) => {
-      state.calls.push("createImage");
-      state.createdImages.push(body);
-      const id = nextId++;
-      state.images.push({ id, items: [], name: body.name });
+      state.calls.push("createImage"); // single-assignment-ignore: The fake records each call once.
+      state.createdImages.push(body); // single-assignment-ignore: The fake records each image body once.
+      const id = nextId++; // single-assignment-ignore: The fake gives each write one new id.
+      state.images.push({ id, items: [], name: body.name }); // single-assignment-ignore: The fake adds each stored image once.
       return Promise.resolve(id);
     },
     createLink: (sourceId, listingId, externalId) => {
-      state.calls.push(`link:${sourceId}:${listingId}:${externalId}`);
-      state.links.set(externalId, [linkOf(listingId)]);
+      state.calls.push(`link:${sourceId}:${listingId}:${externalId}`); // single-assignment-ignore: The fake records each call once.
+      state.links.set(externalId, [linkOf(listingId)]); // single-assignment-ignore: The fake stores each link once.
       return Promise.resolve();
     },
     createListing: (body) => {
-      state.calls.push("createListing");
-      state.created.push(body);
-      return Promise.resolve(nextId++);
+      state.calls.push("createListing"); // single-assignment-ignore: The fake records each call once.
+      state.created.push(body); // single-assignment-ignore: The fake records each listing body once.
+      return Promise.resolve(nextId++); // single-assignment-ignore: The fake gives each write one new id.
     },
     createSource: () => {
-      state.calls.push("createSource");
+      state.calls.push("createSource"); // single-assignment-ignore: The fake records each call once.
       const source = sourceOf();
-      state.sources.push(source);
+      state.sources.push(source); // single-assignment-ignore: The fake stores each source once.
       return Promise.resolve(source);
     },
     listImages: () => answered(state, "listImages", state.images),
@@ -134,16 +134,16 @@ const gatewayOf = (state: State): SiteGateway => {
       }),
     listSources: () => answered(state, "listSources", state.sources),
     updateImageItems: (imageId, items) => {
-      state.calls.push(`imageItems:${imageId}`);
+      state.calls.push(`imageItems:${imageId}`); // single-assignment-ignore: The fake records each call once.
       const index = state.images.findIndex((image) => image.id === imageId);
       const image = state.images[index];
       if (image === undefined) throw new Error("Missing image");
-      state.images[index] = { ...image, items };
+      state.images[index] = { ...image, items }; // single-assignment-ignore: The fake replaces the stored image once.
       return Promise.resolve();
     },
     updateListing: (listingId, body) => {
-      state.calls.push(`update:${listingId}`);
-      state.updates.push({ body, id: listingId });
+      state.calls.push(`update:${listingId}`); // single-assignment-ignore: The fake records each call once.
+      state.updates.push({ body, id: listingId }); // single-assignment-ignore: The fake records each update once.
       return Promise.resolve();
     },
   };

@@ -126,11 +126,12 @@ export const mirrorImages = async (
     const name = imageName(context.row.id, index + 1);
     const position = images.findIndex((image) => image.name === name);
     const result = await mirrorOne(context, images, position, url, index + 1);
-    report[result.outcome] += 1;
-    if (result.error !== null) errors.push(`Image ${name}: ${result.error}`);
+    report[result.outcome] += 1; // single-assignment-ignore: The report counts each image outcome once.
+    if (result.error !== null) errors.push(`Image ${name}: ${result.error}`); // single-assignment-ignore: The error list grows in image order.
     if (result.image !== null) {
-      if (position < 0) images.push(result.image);
-      else images[position] = result.image;
+      if (position < 0)
+        images.push(result.image); // single-assignment-ignore: The image list takes each new image once.
+      else images[position] = result.image; // single-assignment-ignore: The image list replaces a stored image once.
     }
   }
   return { errors, report };

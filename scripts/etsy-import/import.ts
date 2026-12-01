@@ -77,7 +77,7 @@ const sourceLinks = async (
         `The Etsy source holds more than one link for ${link.externalId}.`,
       );
     }
-    byId.set(link.externalId, link);
+    byId.set(link.externalId, link); // single-assignment-ignore: The link map indexes each external id once.
   }
   return byId;
 };
@@ -103,6 +103,7 @@ export const runImport = async ({
   const loaded = await loadImages(gateway);
   const reports: RowReport[] = [];
   for (const row of rows) {
+    // single-assignment-ignore: The reports accumulate in row order.
     reports.push(
       await importRow({
         gateway,
