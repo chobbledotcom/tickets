@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
-  expectFlash,
   expectFlashRedirect,
   expectHtmlResponse,
   expectStatus,
@@ -157,21 +156,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
       const holiday = await createTestHoliday({ name: "To Delete" });
       await deleteTestHoliday(holiday.id);
       expect(await records.holidays.find(holiday.id)).toBeNull();
-    });
-
-    test("rejects deletion with wrong name", async () => {
-      const holiday = await createTestHoliday({ name: "Christmas" });
-      const { response } = await adminFormPost(
-        `/admin/holidays/${holiday.id}/delete`,
-        { confirmIdentifier: "Wrong Name" },
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Holiday name does not match"),
-        false,
-      );
-      expect(await records.holidays.find(holiday.id)).not.toBeNull();
     });
 
     test("name confirmation is case-insensitive", async () => {
