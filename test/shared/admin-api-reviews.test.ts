@@ -54,4 +54,44 @@ describe("review API input", () => {
       },
     });
   });
+
+  test("keeps every stored field for an empty update", () => {
+    const input = updateReviewInput({}, existing, []);
+    expect(input).toEqual({
+      ok: true,
+      value: {
+        date: "2026-11-01",
+        items: [],
+        name: "Ada",
+        rating: 5,
+        text: "Lovely",
+        url: null,
+      },
+    });
+  });
+
+  test("takes every field a full update supplies", () => {
+    const input = updateReviewInput(
+      {
+        date: "2026-11-03",
+        name: "Grace",
+        rating: 4,
+        text: "Better",
+        url: "https://example.com/grace",
+      },
+      existing,
+      [listing],
+    );
+    expect(input).toEqual({
+      ok: true,
+      value: {
+        date: "2026-11-03",
+        items: [listing],
+        name: "Grace",
+        rating: 4,
+        text: "Better",
+        url: "https://example.com/grace",
+      },
+    });
+  });
 });

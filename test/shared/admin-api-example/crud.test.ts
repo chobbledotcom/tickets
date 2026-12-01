@@ -285,20 +285,20 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "GET" && e.path.includes(":"),
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
 
-    expect(singleResponses).toEqual([
-      ["attribute"],
-      ["listing"],
-      ["attendees"],
-      ["group"],
-      ["holiday"],
-      ["status"],
-      ["question"],
-      ["bookings"],
-      ["page"],
-      ["source"],
-      ["links"],
-      ["image"],
-      ["review"],
+    expect(singleResponses.map((keys) => keys.join(","))).toEqual([
+      "attribute",
+      "listing",
+      "attendees",
+      "group",
+      "holiday",
+      "status",
+      "question",
+      "bookings",
+      "page",
+      "source",
+      "links",
+      "image",
+      "review",
     ]);
   });
 

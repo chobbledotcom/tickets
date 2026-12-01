@@ -66,6 +66,19 @@ describeWithEnv("review admin API", { db: true }, () => {
       name: "Ada B",
       text: "Lovely winter box.",
     });
+
+    const relinked = await api.put(`/api/admin/reviews/${review.id}`, {
+      items: [],
+      rating: 4,
+      url: "https://example.com/reviews/ada-b",
+    });
+    expect(relinked.status).toBe(200);
+    expect(reviewFrom(relinked.body)).toMatchObject({
+      items: [],
+      name: "Ada B",
+      rating: 4,
+      url: "https://example.com/reviews/ada-b",
+    });
   });
 
   test("accepts omitted optional review fields", async () => {
