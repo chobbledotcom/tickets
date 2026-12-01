@@ -29,6 +29,7 @@ import type { ExternalLinkKind } from "#db/external-sources/types.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { InvoiceStatus } from "#shared/invoices/status.ts";
+import type { ItemLinkType } from "#shared/item-links/target.ts";
 import type {
   CalcKind,
   ModifierDirection,
@@ -50,7 +51,7 @@ import type {
 } from "#shared/subscriptions/plan.ts";
 import { TaxAssessmentSchema } from "#shared/tax/types.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
-import type { ImageUseItemType, SitePageItemType } from "#types";
+import type { SitePageItemType } from "#types";
 
 /** Text that an admin typed, sealed under the owner key. Only an admin
  *  request can read it. The sealing helpers read the settings, which read
@@ -124,7 +125,7 @@ export const CODECS = {
     slug_index: typed<BlindIndex>(),
   },
   holidays: fieldCodecs("holidays", HOLIDAY_FIELDS),
-  image_uses: { item_type: typed<ImageUseItemType>() },
+  image_uses: { item_type: typed<ItemLinkType>() },
   images: {
     alt_text: blankAsItself(sealed),
     filename: imageFilename("filename"),
@@ -172,6 +173,7 @@ export const CODECS = {
     from_index: typed<BlindIndex>(),
     to_index: typed<BlindIndex | null>(),
   },
+  review_uses: { item_type: typed<ItemLinkType>() },
   reviews: {
     ...fieldCodecs("reviews", REVIEW_FIELDS),
     url_index: typed<BlindIndex | null>(),

@@ -6,11 +6,11 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import { isItemLinkType } from "#shared/item-links/target.ts";
 import { checkBothArms } from "#test-utils/picklist-guard.ts";
 import {
   CONTACT_FIELDS,
   isContactField,
-  isImageUseItemType,
   isListingType,
   isPaymentProvider,
   isPaymentProviderSetting,
@@ -51,9 +51,9 @@ describe("SuperuserChoice picklist", () => {
   );
 });
 
-describe("ImageUseItemType picklist", () => {
+describe("ItemLinkType picklist", () => {
   checkBothArms(
-    isImageUseItemType,
+    isItemLinkType,
     ["listing", "group", "news", "page"],
     ["", "Listing", "attendee", "pages", "news-post"],
   );

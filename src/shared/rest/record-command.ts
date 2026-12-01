@@ -303,13 +303,14 @@ export const indexedResultWrites = <Row, Input, Taken extends string>(
   writes: IndexedPair<Row, Input, Taken>,
   words: {
     readonly destroy: (row: Row) => Promise<unknown>;
+    readonly message?: (error: Taken | "notFound") => string;
     readonly takenKey: string;
     readonly transaction: WriteTransaction;
   },
 ) =>
   resultWrites<Row, Input, Taken | "notFound">({
     create: writes.create,
-    message: () => t(words.takenKey),
+    message: words.message ?? (() => t(words.takenKey)),
     notFound: "notFound",
     remove: removeRow(words.destroy),
     transaction: words.transaction,

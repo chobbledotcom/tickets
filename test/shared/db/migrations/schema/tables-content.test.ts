@@ -10,7 +10,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 test("keeps the complete content schema declaration exact", async () => {
   await expectSchemaDeclarationExact(
     contentTables,
-    "b1b41c33da47029827fe9a77ca567017be5267bc195409ae4d5364a6798f3dd4",
+    "4cd43e5ae74662a2b0116d0a9e265ef64393fd578e345c68656ecb2246cfdecf",
   );
 });
 
@@ -23,5 +23,23 @@ test("declares the refund-order link on every transfer and indexes it", () => {
   expect(sqlText(transfers.indexes)).toContainEqual({
     columns: ["reverses_group"],
     name: "idx_transfers_reverses_group",
+  });
+});
+
+test("links a review to a record without an order column", () => {
+  const uses = schemaTableNamed(contentTables, "review_uses");
+  expect(sqlText(uses.columns)).toEqual([
+    ["review_id", "INTEGER NOT NULL"],
+    ["item_type", "TEXT NOT NULL"],
+    ["item_id", "INTEGER NOT NULL"],
+  ]);
+  expect(sqlText(uses.indexes)).toContainEqual({
+    columns: ["review_id", "item_type", "item_id"],
+    name: "idx_review_uses_unique",
+    unique: true,
+  });
+  expect(sqlText(uses.indexes)).toContainEqual({
+    columns: ["item_type", "item_id"],
+    name: "idx_review_uses_item",
   });
 });

@@ -11,7 +11,7 @@
   "src/shared/payment-helpers.ts": 612,
   "src/shared/payment/refund-machine-spec.ts": 534,
   "src/shared/storage.ts": 527,
-  "src/shared/types.ts": 606,
+  "src/shared/types.ts": 594,
   "test/features/admin/debug/server.test.ts": 628,
   "test/fp/collections.test.ts": 511,
   "test/integration/bunny-cdn/domain.test.ts": 584,

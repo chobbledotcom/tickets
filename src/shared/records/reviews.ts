@@ -47,6 +47,10 @@ export const reviewRecord = defineNamedRowRecord<
   surface: { deleteDestination: "reviewDelete", list: "siteReviews" },
   write: indexedResultWrites(reviewWrites, {
     destroy: (review) => deleteReview(review.id),
+    message: (error) =>
+      error === "itemsMissing"
+        ? t("reviews.error.items_missing")
+        : t("reviews.error.url_taken"),
     takenKey: "reviews.error.url_taken",
     transaction: "own",
   }),
