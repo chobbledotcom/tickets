@@ -38,12 +38,22 @@ export type ImportOptions = {
   readonly snapshot: string;
 };
 
-export type EtsyOptions = ImportOptions | ScrapeOptions;
+export type PriceOptions = {
+  readonly command: "prices";
+  readonly country: string;
+  readonly currency: string | null;
+  readonly plan: boolean;
+  readonly tokenFile: string | null;
+};
+
+export type EtsyOptions = ImportOptions | PriceOptions | ScrapeOptions;
 
 /** The usage line each command answers. */
 export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
   import:
     "Usage: deno task etsy:import [--snapshot <file>] [--plan] [--link <etsy-id>=<listing-id>] [--currency <code>] [--min-score <0..1>] [--no-fuzzy] [--images <count>]",
+  prices:
+    "Usage: deno task etsy:prices [--plan] [--currency <code>] [--country <code>] [--token-file <file>]",
   scrape:
     "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count>] [--end-page <count>] [--country <code>] [--token-file <file>]",
 };
@@ -147,6 +157,38 @@ const switchReader = (read: () => void): FlagReader => ({
   value: false,
 });
 
+/** One country code, read and checked once. */
+const countryReader = (read: (value: string) => void): FlagReader =>
+  valueReader((value) => {
+    const code = value.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) {
+      throw new EtsyUsageError("--country needs a two-letter country code.");
+    }
+    read(code);
+  });
+
+/** The plan switch, which writes nothing. */
+const planReader = (read: (value: boolean) => void): FlagReader =>
+  switchReader(() => read(true));
+
+/** The Apify token file. */
+const tokenFileReader = (read: (value: string) => void): FlagReader =>
+  valueReader(read);
+
+type CommonOptions = { country: string; tokenFile: string | null };
+
+/** The two flags that scrape and price refresh both read. */
+const commonReaders = (
+  state: CommonOptions,
+): Pick<Record<string, FlagReader>, "--country" | "--token-file"> => ({
+  "--country": countryReader((value) => {
+    state.country = value; // single-assignment-ignore: The flag parser records the country once.
+  }),
+  "--token-file": tokenFileReader((value) => {
+    state.tokenFile = value; // single-assignment-ignore: The flag parser records the token file once.
+  }),
+});
+
 /** Read a flag table in order. A flag that takes a value consumes the next
  *  argument. A flag that takes none reads its table entry alone. */
 const readFlags = (
@@ -193,8 +235,8 @@ const readImport = (args: readonly string[]): ImportOptions => {
     "--no-fuzzy": switchReader(() => {
       fuzzy = false;
     }),
-    "--plan": switchReader(() => {
-      plan = true;
+    "--plan": planReader((value) => {
+      plan = value;
     }),
     "--snapshot": valueReader((value) => {
       snapshot = value;
@@ -216,16 +258,13 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
   let out = DEFAULT_SNAPSHOT; // single-assignment-ignore: The flag parser records each option as it reads it.
   let maxItems = DEFAULT_MAX_ITEMS; // single-assignment-ignore: The flag parser records each option as it reads it.
   let endPage = DEFAULT_END_PAGE; // single-assignment-ignore: The flag parser records each option as it reads it.
-  let country = DEFAULT_COUNTRY; // single-assignment-ignore: The flag parser records each option as it reads it.
+  const common: CommonOptions = {
+    country: DEFAULT_COUNTRY,
+    tokenFile: null,
+  };
   const shop: { value: string | null } = { value: null };
-  let tokenFile: string | null = null; // single-assignment-ignore: The flag parser records each option as it reads it.
   readFlags(args, {
-    "--country": valueReader((value) => {
-      country = value.trim().toUpperCase();
-      if (!/^[A-Z]{2}$/.test(country)) {
-        throw new EtsyUsageError("--country needs a two-letter country code.");
-      }
-    }),
+    ...commonReaders(common),
     "--end-page": positiveReader("--end-page", (value) => {
       endPage = value;
     }),
@@ -238,9 +277,6 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
     "--shop": valueReader((value) => {
       shop.value = value; // single-assignment-ignore: The flag parser records the shop once.
     }),
-    "--token-file": valueReader((value) => {
-      tokenFile = value;
-    }),
   });
   const shopValue = shop.value;
   if (shopValue === null || shopValue.trim() === "") {
@@ -248,12 +284,37 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
   }
   return {
     command: "scrape",
-    country,
+    country: common.country,
     endPage,
     maxItems,
     out,
     shop: shopValue,
-    tokenFile,
+    tokenFile: common.tokenFile,
+  };
+};
+
+const readPrices = (args: readonly string[]): PriceOptions => {
+  let currencyCode: string | null = null; // single-assignment-ignore: The flag parser records each option as it reads it.
+  let plan = false; // single-assignment-ignore: The flag parser records each option as it reads it.
+  const common: CommonOptions = {
+    country: DEFAULT_COUNTRY,
+    tokenFile: null,
+  };
+  readFlags(args, {
+    ...commonReaders(common),
+    "--currency": valueReader((value) => {
+      currencyCode = currency(value);
+    }),
+    "--plan": switchReader(() => {
+      plan = true;
+    }),
+  });
+  return {
+    command: "prices",
+    country: common.country,
+    currency: currencyCode,
+    plan,
+    tokenFile: common.tokenFile,
   };
 };
 
@@ -261,6 +322,9 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
 export const parseEtsyOptions = (args: readonly string[]): EtsyOptions => {
   const command = args[0];
   if (command === "import") return readImport(args);
+  if (command === "prices") return readPrices(args);
   if (command === "scrape") return readScrape(args);
-  throw new EtsyUsageError("The first argument must be import or scrape.");
+  throw new EtsyUsageError(
+    "The first argument must be import, prices, or scrape.",
+  );
 };

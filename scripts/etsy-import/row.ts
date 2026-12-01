@@ -13,6 +13,7 @@ import {
   type ListingRef,
 } from "#scripts/etsy-import/match.ts";
 import { mirrorImages } from "#scripts/etsy-import/mirror.ts";
+import { minorUnits } from "#scripts/etsy-import/money.ts";
 import {
   emptyImageReport,
   type RowImageReport,
@@ -31,17 +32,6 @@ import type { CreateListingBody } from "#shared/records/listing-body.ts";
 type PriceDecision =
   | { readonly kind: "known"; readonly minor: number }
   | { readonly kind: "pending" };
-
-/** The decimal places one currency uses, from the platform locale data. */
-const minorUnits = (amount: number, currency: string): number => {
-  const places = Number(
-    new Intl.NumberFormat("en", {
-      currency,
-      style: "currency",
-    }).resolvedOptions().minimumFractionDigits,
-  );
-  return Math.round(amount * 10 ** places);
-};
 
 type RowPlan =
   | { readonly kind: "create" }

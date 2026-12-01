@@ -95,8 +95,8 @@ another path. The scrape writes the whole snapshot, or no snapshot.
 ### Check and import
 
 ```sh
-deno task etsy:import --snapshot .scratch/etsy-apify.json --currency GBP --plan
-deno task etsy:import --snapshot .scratch/etsy-apify.json --currency GBP
+deno task etsy:import --snapshot .scratch/etsy-apify.json --plan
+deno task etsy:import --snapshot .scratch/etsy-apify.json
 ```
 
 `--plan` writes nothing. It prints the decision for each Etsy listing. Read the
@@ -114,9 +114,21 @@ The importer uses these rules:
 Two equal matches stop the row. Use `--link` to name the listing.
 
 A new listing uses the first Etsy title segment as its name. It uses the Etsy
-description. The price is `0` when the snapshot has no price in the wanted
-currency. An existing price changes only when its currency matches
-`--currency`. The default currency is `GBP`.
+description. The price is `0` when the snapshot has no price in the site
+currency. An existing price changes only when its currency matches the site
+currency. Use `--currency` to override the site currency. Run `etsy:prices`
+after the import to set exact prices.
+
+### Refresh prices
+
+```sh
+deno task etsy:prices --plan
+deno task etsy:prices
+```
+
+The price refresh asks `parsebird/etsy-scraper` for the buyer-facing price of
+every linked listing. The default currency is the site currency. The default
+country is `GB`.
 
 ### Images
 

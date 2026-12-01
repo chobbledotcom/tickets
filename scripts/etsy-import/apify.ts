@@ -10,7 +10,7 @@ import { delay } from "#shared/now.ts";
 /** The Apify actor that reads an Etsy shop. */
 export const ETSY_ACTOR_ID = "MiEVd9O3R4Td5AbV9";
 
-const APIFY_API = "https://api.apify.com/v2";
+export const APIFY_API = "https://api.apify.com/v2";
 const REQUEST_TIMEOUT_MS = 20 * 60 * 1000;
 const POLL_INTERVAL_MS = 10 * 1000;
 
@@ -43,7 +43,7 @@ const DatasetSchema = IdDataSchema;
 
 /** The answer body of one Apify request, or a refusal. The token rides in the
  *  Authorization header, so no URL or error carries it. */
-const requestJson = async (
+export const requestJson = async (
   request: typeof fetch,
   url: string,
   init: RequestInit,
@@ -64,6 +64,22 @@ const requestJson = async (
     throw new Error("Apify answered with text that is not JSON.");
   }
 };
+
+/** One authenticated POST to an actor, with a JSON body. */
+export const apifyPost = (
+  request: typeof fetch,
+  path: string,
+  token: string,
+  body: unknown,
+): Promise<unknown> =>
+  requestJson(request, `${APIFY_API}${path}`, {
+    body: JSON.stringify(body),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  });
 
 const parse = <T>(
   schema: v.GenericSchema<T>,
@@ -124,27 +140,21 @@ export const scrapeEtsyShop = async (
   if (options.token.trim() === "") {
     throw new Error("Set APIFY_TOKEN or APIFY_API_TOKEN to scrape Etsy.");
   }
-  const raw = await requestJson(
+  const raw = await apifyPost(
     options.fetch,
-    `${APIFY_API}/acts/${ETSY_ACTOR_ID}/runs`,
+    `/acts/${ETSY_ACTOR_ID}/runs`,
+    options.token,
     {
-      body: JSON.stringify({
-        endPage: options.endPage,
-        includeDescription: true,
-        includeVariationPrices: true,
-        maxItems: options.maxItems,
-        proxy: {
-          apifyProxyCountry: options.country,
-          apifyProxyGroups: ["RESIDENTIAL"],
-          useApifyProxy: true,
-        },
-        startUrls: [shopUrl(options.shop, options.currency)],
-      }),
-      headers: {
-        Authorization: `Bearer ${options.token}`,
-        "Content-Type": "application/json",
+      endPage: options.endPage,
+      includeDescription: true,
+      includeVariationPrices: true,
+      maxItems: options.maxItems,
+      proxy: {
+        apifyProxyCountry: options.country,
+        apifyProxyGroups: ["RESIDENTIAL"],
+        useApifyProxy: true,
       },
-      method: "POST",
+      startUrls: [shopUrl(options.shop, options.currency)],
     },
   );
   const runId = parse(RunStartSchema, raw, "run start").data.id;

@@ -15,6 +15,7 @@ import {
   type SiteSource,
 } from "#scripts/etsy-import/site.ts";
 import type { EtsySnapshotRow } from "#scripts/etsy-import/snapshot.ts";
+import { indexUnique } from "#scripts/etsy-import/unique.ts";
 import { AdminApiError } from "#shared/admin-api-client.ts";
 
 /** The site and network handles one import uses. */
@@ -69,17 +70,16 @@ const sourceLinks = async (
   source: SiteSource | null,
 ): Promise<ReadonlyMap<string, SiteLink>> => {
   const links = source === null ? [] : await gateway.listLinks(source.id);
-  const byId = new Map<string, SiteLink>();
-  for (const link of links) {
-    if (link.externalId === null) continue;
-    if (byId.has(link.externalId)) {
-      throw new Error(
-        `The Etsy source holds more than one link for ${link.externalId}.`,
-      );
-    }
-    byId.set(link.externalId, link); // single-assignment-ignore: The link map indexes each external id once.
-  }
-  return byId;
+  const linked = links.filter(
+    (link): link is SiteLink & { externalId: string } =>
+      link.externalId !== null,
+  );
+  return indexUnique(
+    linked,
+    (link) => link.externalId,
+    (_previous, next) =>
+      `The Etsy source holds more than one link for ${next.externalId}.`,
+  );
 };
 
 /** Run one import over the whole snapshot. A preflight fault stops every

@@ -32,9 +32,10 @@ The default snapshot is `.scratch/etsy-apify.json`. Use `--out` to write
 another path. The scrape writes the whole snapshot, or no snapshot.
 
 The command reads the `epctex/etsy-scraper` actor with a residential proxy. It
-reads the site currency and asks Etsy for prices in that currency. The actor has
-no currency input, so the shop URL carries `?currency=<code>`. Use `--country`
-to set the proxy country. Use `--max-items` and `--end-page` to bound the run.
+reads the site currency and adds `?currency=<code>` to the shop URL. The actor
+has no currency input, so its prices can still use another currency. The
+`etsy:prices` command replaces those prices. Use `--country` to set the proxy
+country. Use `--max-items` and `--end-page` to bound the run.
 
 ## Import
 
@@ -68,6 +69,24 @@ for a snapshot from another site.
 Images use the name `etsy-<etsy-id>-<position>`. A rerun reuses an image with
 that name. The import links the image to the listing and leaves its other
 links in place. A new image takes the next place in the listing image order.
+
+## Prices
+
+```sh
+deno task etsy:prices --plan
+deno task etsy:prices
+```
+
+Run this after the import. It reads every listing linked to the Etsy source and
+asks the `parsebird/etsy-scraper` actor for the buyer-facing price. The default
+currency is the site currency and the default country is `GB`. Use
+`--currency` and `--country` to override them.
+
+The command writes the VAT-inclusive amount that Etsy shows a buyer in that
+country. It updates every linked listing in one run. `--plan` writes nothing.
+The actor charges for each listing it reads.
+
+The discovery snapshot is not the authority for prices. `etsy:prices` is.
 
 ## Report
 
