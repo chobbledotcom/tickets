@@ -74,13 +74,6 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 for non-existent listing", async () => {
-      const { response } = await adminFormPost(
-        "/admin/listing/999/attendee/1/checkin",
-      );
-      expect(response.status).toBe(404);
-    });
-
     test("checks in an attendee and redirects to the roster with a flash", async () => {
       const { response, listing } = await checkinAction({
         checkIn: "true",

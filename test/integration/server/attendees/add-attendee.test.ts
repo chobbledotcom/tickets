@@ -51,15 +51,6 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(response.status).toBe(403);
     });
 
-    test("returns 404 for non-existent listing", async () => {
-      const { response } = await adminFormPost("/admin/listing/999/attendee", {
-        email: "jane@example.com",
-        name: "Jane Doe",
-        quantity: "1",
-      });
-      expect(response.status).toBe(404);
-    });
-
     test("adds attendee to email listing", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "email",

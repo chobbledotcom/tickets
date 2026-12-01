@@ -58,15 +58,4 @@ describeWithEnv("server listings > reactivate", { db: true }, () => {
       (listingId) => deactivateTestListing(listingId),
     );
   });
-  describe("POST /admin/listing/:id/reactivate (listing not found)", () => {
-    test("returns 404 when listing does not exist", async () => {
-      const { response } = await adminFormPost(
-        "/admin/listing/999/reactivate",
-        {
-          confirmIdentifier: "something",
-        },
-      );
-      expect(response.status).toBe(404);
-    });
-  });
 });

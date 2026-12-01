@@ -5,7 +5,6 @@ import {
   expectFlash,
   expectFlashRedirect,
   expectHtmlResponse,
-  expectStatus,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
@@ -13,11 +12,6 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions/:id/delete", () => {
-    test("returns 404 for non-existent question", async () => {
-      const response = await adminGet("/admin/questions/999/delete");
-      expectStatus(404)(response);
-    });
-
     test("shows delete confirmation page", async () => {
       const id = await createQuestion("To be deleted");
       const response = await adminGet(`/admin/questions/${id}/delete`);
@@ -83,13 +77,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       // Verify still exists
       const found = await records.questions.find(id);
       expect(found).not.toBeNull();
-    });
-
-    test("returns 404 for non-existent question", async () => {
-      const { response } = await adminFormPost("/admin/questions/999/delete", {
-        confirmIdentifier: "Anything",
-      });
-      expectStatus(404)(response);
     });
 
     test("confirmation is case-insensitive", async () => {

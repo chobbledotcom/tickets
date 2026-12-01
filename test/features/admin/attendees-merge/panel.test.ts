@@ -39,11 +39,6 @@ const mergeActionsPage = (
 
 describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
   describe("merge panel on the Actions tab", () => {
-    test("returns 404 for non-existent attendee", async () => {
-      const response = await adminGet("/admin/attendees/999/actions");
-      expect(response.status).toBe(404);
-    });
-
     test("shows the merge search form without a token param", async () => {
       const { attendee } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },

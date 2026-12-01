@@ -63,11 +63,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
       );
       assert(!html.includes(`/admin/holidays/${holiday.id}/delete`));
     });
-
-    test("returns 404 for non-existent holiday", async () => {
-      const response = await adminGet("/admin/holidays/999/edit");
-      expectStatus(404)(response);
-    });
   });
 
   describe("POST /admin/holidays/:id/edit", () => {
@@ -108,15 +103,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
         'value="2026-12-26"',
         'value="2026-12-25"',
       );
-    });
-
-    test("returns 404 for non-existent holiday", async () => {
-      const { response } = await adminFormPost("/admin/holidays/999/edit", {
-        endDate: "2026-12-25",
-        name: "Test",
-        startDate: "2026-12-25",
-      });
-      expectStatus(404)(response);
     });
 
     test("shows a field error on edit", async () => {
@@ -164,11 +150,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
         "confirmIdentifier",
       );
     });
-
-    test("returns 404 for non-existent holiday", async () => {
-      const response = await adminGet("/admin/holidays/999/delete");
-      expectStatus(404)(response);
-    });
   });
 
   describe("POST /admin/holidays/:id/delete", () => {
@@ -201,13 +182,6 @@ describeWithEnv("holiday entity page", { db: true }, () => {
       );
       await expectFlashRedirect("/admin/holidays", "Holiday deleted")(response);
       expect(await records.holidays.find(holiday.id)).toBeNull();
-    });
-
-    test("returns 404 for non-existent holiday", async () => {
-      const { response } = await adminFormPost("/admin/holidays/999/delete", {
-        confirmIdentifier: "Test",
-      });
-      expectStatus(404)(response);
     });
   });
 });

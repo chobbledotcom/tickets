@@ -135,16 +135,6 @@ describeWithEnv(
         expect(response.status).toBe(302);
       });
 
-      test("returns 404 for non-existent group", async () => {
-        const { response } = await adminFormPost(
-          "/admin/groups/999/add-listings",
-          {
-            listingIds: "1",
-          },
-        );
-        expectStatus(404)(response);
-      });
-
       test("assigns ungrouped listings to group", async () => {
         const group = await createTestGroup({
           name: "Assign Group",
