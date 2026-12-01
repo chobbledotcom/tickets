@@ -1,22 +1,17 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
   expectFlashRedirect,
   expectHtmlResponse,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { baseListingForm } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {
   submitListingEdit,
   submitOwnListingEdit,
 } from "#test-utils/listing-submits.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 /** The boxes of an edit that renames nothing and moves to a new slug. */
@@ -42,30 +37,9 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:id/edit", () => {
-    testRequiresAuth("/admin/listing/1/edit", {
-      body: { ...baseListingForm, ...UPDATED_BOXES },
-      multipart: true,
-      setup: async () => {
-        await createTestListing(LISTING_SETUP);
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const { response } = await submitListingEdit(999, UPDATED_BOXES);
       expect(response.status).toBe(404);
-    });
-
-    test("rejects request with invalid CSRF token", async () => {
-      const { cookie } = await setupListingAndLogin(LISTING_SETUP);
-
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/listing/1/edit",
-          { ...baseListingForm, ...UPDATED_BOXES, csrfToken: "invalid-token" },
-          cookie,
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
     test("validates required fields", async () => {

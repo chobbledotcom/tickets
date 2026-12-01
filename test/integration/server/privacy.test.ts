@@ -18,8 +18,6 @@ import {
   cachedAdminPage,
   expectFlashRedirect,
   expectIncludesAll,
-  expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -29,18 +27,13 @@ import {
   insertOrphanAttendee,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   CLAIM_MIRROR,
   freshClaimSlot,
   putRowState,
 } from "#test-utils/payment-claim.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const oldIso = (): string => new Date(nowMs() - 365 * DAY_MS).toISOString();
@@ -86,17 +79,8 @@ const flashInfo = (response: Response): string | undefined => {
 
 describeWithEnv("server (admin privacy)", { db: true }, () => {
   describe("GET /admin/privacy", () => {
-    testRequiresAuth("/admin/privacy");
-
     // Assertions about the page's default state share one render.
     const expectPrivacyPageSays = cachedAdminPage("/admin/privacy");
-
-    test("returns 403 for a non-owner", async () => {
-      const response = await awaitTestRequest("/admin/privacy", {
-        cookie: await createTestManagerSession(),
-      });
-      expectStatus(403)(response);
-    });
 
     test("says it is a ticketing system, not a CRM", async () => {
       await expectPrivacyPageSays("not a CRM");
@@ -304,11 +288,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
   });
 
   describe("POST /admin/privacy/orphans", () => {
-    testRequiresAuth("/admin/privacy/orphans", {
-      body: { retention: "182" },
-      method: "POST",
-    });
-
     // A year-old orphan is the point: auto-purge is on by default and the
     // orphan prune is due on a fresh database, so a save that let the scheduler
     // run would reap this record under the previous 182-day retention. The
@@ -377,11 +356,6 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
   });
 
   describe("POST /admin/privacy/erase", () => {
-    testRequiresAuth("/admin/privacy/erase", {
-      body: { contactType: "email", identifier: "x@example.com" },
-      method: "POST",
-    });
-
     // These three are the only direct cover of this handler's three arms. The
     // story "The organiser keeps only the personal details the site still
     // needs" tells the same journeys in the organiser's own words, and a

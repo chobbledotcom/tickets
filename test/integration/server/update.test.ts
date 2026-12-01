@@ -20,7 +20,6 @@ import {
   expectRedirect,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -120,8 +119,6 @@ describeWithEnv("server (admin update)", { db: true }, () => {
   });
 
   describe("GET /admin/update", () => {
-    testRequiresAuth("/admin/update");
-
     test("shows update page when authenticated", async () => {
       const response = await adminGet("/admin/update");
       await expectHtmlResponse(

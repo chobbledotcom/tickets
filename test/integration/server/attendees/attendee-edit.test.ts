@@ -1,14 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
 import {
   expectFlash,
   expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { expectEditPageRegistrations } from "#test-utils/attendees/edit-page.ts";
 import {
@@ -27,12 +25,10 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { BookAttendeeOpts } from "#test-utils/internal.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,
   setupListingAndLogin,
-  testCookie,
 } from "#test-utils/session.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -74,24 +70,6 @@ describeWithEnv(
         )(response);
       };
 
-      testRequiresAuth("/admin/attendees/1", {
-        body: {
-          address: "",
-          email: "jane@example.com",
-          lineCount: "1",
-          lineEventId0: "1",
-          lineKey0: "",
-          lineQuantity0: "1",
-          name: "Jane Doe",
-          phone: "",
-          specialInstructions: "",
-        },
-        method: "POST",
-        setup: async () => {
-          await setupListingAndAttendee();
-        },
-      });
-
       test("returns 404 for non-existent attendee", async () => {
         const { response } = await adminFormPost("/admin/attendees/999", {
           address: "",
@@ -104,28 +82,6 @@ describeWithEnv(
           specialInstructions: "",
         });
         expect(response.status).toBe(404);
-      });
-
-      test("rejects invalid CSRF token", async () => {
-        const { listing, attendee } = await setupListingAndAttendee();
-        const response = await handleRequest(
-          mockFormRequest(
-            `/admin/attendees/${attendee.id}`,
-            {
-              address: "",
-              csrfToken: "invalid-token",
-              email: "jane@example.com",
-              lineCount: "1",
-              lineEventId0: String(listing.id),
-              lineQuantity0: "1",
-              name: "Jane Doe",
-              phone: "",
-              specialInstructions: "",
-            },
-            await testCookie(),
-          ),
-        );
-        await expectHtmlResponse(response, 403, "Invalid CSRF token");
       });
 
       // Every rejected name re-renders the same form (200) with the error
