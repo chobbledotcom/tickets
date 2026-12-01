@@ -3,7 +3,8 @@
  */
 
 import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { renderField } from "#shared/forms/rendering.tsx";
 import { flashOptsPage } from "#templates/admin/admin-page.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -57,12 +58,17 @@ const siteDataPage =
 
 const siteTextForm = renderedFieldsSaveForm(t("common.save"));
 
-/** One Site editor page's Markdown text box form, filled with the saved text. */
+/** One Site editor page's Markdown text box form, filled with the saved text.
+ *  A page whose feature is off draws the box disabled, with no save button. */
 export const sitePageTextForm = (
   name: SitePageName,
   value: string,
+  disabled = false,
 ): JSX.Element => {
-  const { action, field, form } = SITE_PAGE_FORMS[name].text;
+  const { action, box, field, form } = SITE_PAGE_FORMS[name].text;
+  if (disabled) {
+    return <Raw html={renderField({ ...box, disabled: true }, value)} />;
+  }
   return siteTextForm(action, form.render({ [field]: value }));
 };
 
@@ -82,13 +88,12 @@ export const sitePageToggle = (
 };
 
 /**
- * Homepage editor - website title + homepage text, and the reviews flag.
+ * Homepage editor - website title + homepage text.
  */
 export const adminSiteHomePage = (
   session: AdminSession,
   websiteTitle: string,
   homepageText: string,
-  reviewsEnabled: boolean,
   error?: string,
   success?: string,
 ): string =>
@@ -106,12 +111,6 @@ export const adminSiteHomePage = (
           websiteTitle,
         }),
       )}
-
-      <div class="prose">
-        <h2>{t("site.reviews_page_heading")}</h2>
-        <p>{t("site.reviews_toggle_hint")}</p>
-      </div>
-      {sitePageToggle("reviews", reviewsEnabled)}
     </>,
   );
 
@@ -240,7 +239,7 @@ export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
 
       {sitePageToggle("order", state.enabled)}
 
-      {sitePageTextForm("order", introText)}
+      {sitePageTextForm("order", introText, !state.enabled)}
     </>
   ),
 );

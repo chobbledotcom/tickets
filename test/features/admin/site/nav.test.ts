@@ -4,10 +4,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminGet, testCookie } from "#test-utils/session.ts";
-import {
-  enablePublicSite,
-  setReviewsPageEnabled,
-} from "#test-utils/settings.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin site nav)", { db: true }, () => {
   describe("site subnav", () => {
@@ -49,13 +46,10 @@ describeWithEnv("server (admin site nav)", { db: true }, () => {
       assertStringIncludes(html, 'href="/admin/site"');
     });
 
-    test("shows the reviews editor only when reviews are on", async () => {
+    test("shows the reviews editor while reviews are off", async () => {
       await enablePublicSite();
-      const hidden = await (await adminGet("/admin/site")).text();
-      assert(!hidden.includes('href="/admin/site/reviews"'));
-      await setReviewsPageEnabled(true);
-      const shown = await (await adminGet("/admin/site")).text();
-      expectIncludesAll(shown, ['href="/admin/site/reviews"', ">Reviews<"]);
+      const html = await (await adminGet("/admin/site")).text();
+      expectIncludesAll(html, ['href="/admin/site/reviews"', ">Reviews<"]);
     });
 
     test("hides Site link when public site is disabled", async () => {

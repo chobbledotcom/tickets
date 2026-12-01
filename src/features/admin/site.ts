@@ -67,7 +67,6 @@ const renderHomePage: PageRenderer = (session, error, success) =>
     session,
     settings.websiteTitle,
     settings.homepageText,
-    settings.reviewsEnabled,
     error,
     success,
   );

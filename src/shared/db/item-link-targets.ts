@@ -16,13 +16,18 @@ export const missingItemLinkTargets = async (
   tx: TxScope,
   targets: readonly ItemLinkTarget[],
 ): Promise<ItemLinkTarget[]> => {
-  const found = new Map<string, Set<number>>();
-  for (const kind of unique(targets.map((target) => target.kind))) {
-    const ids = targets
-      .filter((target) => target.kind === kind)
-      .map((target) => target.id);
-    found.set(kind, await txIdSetInTable(itemLinkTables[kind])(tx, ids));
-  }
+  const kinds = unique(targets.map((target) => target.kind));
+  const found = new Map(
+    await Promise.all(
+      kinds.map(async (kind) => {
+        const ids = targets
+          .filter((target) => target.kind === kind)
+          .map((target) => target.id);
+        const present = await txIdSetInTable(itemLinkTables[kind])(tx, ids);
+        return [kind, present] as const;
+      }),
+    ),
+  );
   return targets.filter(
     (target) => !requiredMapValue(found, target.kind).has(target.id),
   );

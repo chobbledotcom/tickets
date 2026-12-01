@@ -79,6 +79,9 @@ interface FieldBase<
   /** The value the box draws when nothing else fills it. It is never a
    *  value for a blank submission: mark the box `required` to refuse one. */
   defaultValue?: string;
+  /** Draw the box greyed out and inert. It still shows its value, but it
+   *  sends nothing. */
+  disabled?: boolean;
   /** The either/or pair this control belongs to, rendered as the
    *  `data-exclusive-*` attributes the client script reads. */
   exclusive?: ExclusivePair | undefined;

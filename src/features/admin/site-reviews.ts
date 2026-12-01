@@ -5,9 +5,7 @@ import { getItemTargetsForReview } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { entityPageById } from "#routes/entity.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
-import type { RouteParams } from "#routes/router.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
@@ -53,6 +51,7 @@ const pages = recordPages(reviewRecord, {
   renderList: (rows, session, success) =>
     getReviewPages(
       reviewListIntro({
+        enabled: settings.reviewsEnabled,
         introText: settings.reviewsIntroText,
       }),
     ).listPage(rows, session, success),
@@ -80,45 +79,7 @@ const handleReviewEditGet = entityPageById(
     ),
 );
 
-/** Refuse a review route while the reviews flag is off, after its role guard. */
-type ReviewHandler = (
-  request: Request,
-  params: RouteParams,
-) => Response | Promise<Response>;
-
-const withReviews =
-  (route: string, handler: ReviewHandler): ReviewHandler =>
-  (request, params) =>
-    pageGuardAt(route)(request, () =>
-      settings.reviewsEnabled ? handler(request, params) : notFoundResponse(),
-    );
-
-const LIST_PATH = adminPattern("siteReviews");
-const NEW_PATH = `${LIST_PATH}/new`;
-const DELETE_PATH = adminPattern("reviewDelete");
-const EDIT_PATH = adminPattern("reviewEdit");
-
-/** The generated handler for one route. A missing route is a wiring bug. */
-const served = (route: string): ReviewHandler => {
-  const handler = pages[route];
-  if (handler === undefined) {
-    throw new Error(`The ${route} review route is not served`);
-  }
-  return handler;
-};
-
-const gated = (route: string): ReviewHandler =>
-  withReviews(route.slice(route.indexOf(" ") + 1), served(route));
-
-const editGet: ReviewHandler = (request, params) =>
-  handleReviewEditGet(request, { id: params?.id as number });
-
 export const adminHandlers = defineAdminRoutes({
-  [`GET ${LIST_PATH}`]: gated(`GET ${LIST_PATH}`),
-  [`GET ${NEW_PATH}`]: gated(`GET ${NEW_PATH}`),
-  [`POST ${LIST_PATH}`]: gated(`POST ${LIST_PATH}`),
-  [`GET ${DELETE_PATH}`]: gated(`GET ${DELETE_PATH}`),
-  [`POST ${DELETE_PATH}`]: gated(`POST ${DELETE_PATH}`),
-  [`POST ${EDIT_PATH}`]: gated(`POST ${EDIT_PATH}`),
-  [`GET ${EDIT_PATH}`]: withReviews(EDIT_PATH, editGet),
+  ...pages,
+  "GET /admin/site/reviews/:id/edit": handleReviewEditGet,
 });

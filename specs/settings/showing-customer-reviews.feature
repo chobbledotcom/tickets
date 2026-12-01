@@ -4,14 +4,16 @@
 @edition:managed @edition:self-hosted
 Feature: The owner shows customer reviews
   A site can publish customer reviews. Reviews are off until the owner turns
-  them on. While they are off, there is no reviews page, no menu link, no review
-  section on item pages, and no Reviews admin page.
+  them on. While they are off, there is no reviews page, no menu link, and no
+  review section on item pages. The Reviews admin page stays open, so the owner
+  can turn them on.
 
   @rule:settings.reviews-are-hidden-until-the-owner-turns-them-on
   @surface:public
   Rule: Reviews are hidden until the owner turns them on
     While reviews are off, the page is not found, the public menu has no link to
-    it, item pages show no review section, and the admin has no Reviews page.
+    it, and item pages show no review section. The Reviews admin page stays
+    open.
 
     @case:reviews.off-by-default
     Scenario: A new site has no reviews page

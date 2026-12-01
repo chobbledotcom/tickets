@@ -42,7 +42,7 @@ describe("renderField", () => {
         '<A&B">',
       ),
     ).toBe(
-      '<label>Name<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span><input autocomplete="name" autofocus id="name-id" inputmode="text" max="9" maxlength="8" min="1" minlength="2" name="name" pattern="[A-Z]+" placeholder="Enter name" required title="Uppercase letters" type="text" value="&lt;A&amp;B&quot;&gt;"><small>Plain hint</small><small><b>Trusted hint</b></small></label>',
+      '<label>Name<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span><input autocomplete="name" id="name-id" maxlength="8" name="name" placeholder="Enter name" required autofocus inputmode="text" max="9" min="1" minlength="2" pattern="[A-Z]+" title="Uppercase letters" type="text" value="&lt;A&amp;B&quot;&gt;"><small>Plain hint</small><small><b>Trusted hint</b></small></label>',
     );
   });
 
@@ -68,7 +68,7 @@ describe("renderField", () => {
     {
       description: "markdown textarea attributes and an escaped value",
       expected:
-        '<label>Bio<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span><textarea autocomplete="off" data-markdown-preview id="bio-id" maxlength="10" name="bio" placeholder="Write" required>A &lt; B</textarea></label>',
+        '<label>Bio<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span><textarea autocomplete="off" id="bio-id" maxlength="10" name="bio" placeholder="Write" required data-markdown-preview>A &lt; B</textarea></label>',
       field: field({
         autocomplete: "off",
         id: "bio-id",

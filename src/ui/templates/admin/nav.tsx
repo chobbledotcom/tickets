@@ -145,7 +145,6 @@ const navCtx = (
   builder: isBuilderEnabled(),
   enabledFeatures: settings.features,
   isReadOnly: isReadOnly(),
-  reviewsEnabled: settings.reviewsEnabled,
   storage: isStorageEnabled(),
   support: isSupportEnabled(),
 });

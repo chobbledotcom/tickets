@@ -18,7 +18,6 @@ export interface AdminSurfaceContext {
   readonly builder: boolean;
   readonly enabledFeatures: EnabledFeatures;
   readonly isReadOnly: boolean;
-  readonly reviewsEnabled: boolean;
   readonly storage: boolean;
   readonly support: boolean;
 }

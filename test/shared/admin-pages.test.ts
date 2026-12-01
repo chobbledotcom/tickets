@@ -26,7 +26,6 @@ const baseContext = {
   builder: false,
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
   isReadOnly: false,
-  reviewsEnabled: false,
   storage: false,
   support: false,
 };

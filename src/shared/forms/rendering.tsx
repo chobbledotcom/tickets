@@ -52,6 +52,7 @@ const renderCheckboxGroup = (
   options: readonly { value: string; label: string }[],
   selectedValues: Set<string>,
   dataAttrs: string,
+  disabled: boolean,
 ): string =>
   `<div class="checkboxes">${options
     .map(
@@ -60,13 +61,14 @@ const renderCheckboxGroup = (
           option.value,
         )}"${
           selectedValues.has(option.value) ? " checked" : ""
-        }${dataAttrs}> ${escapeHtml(option.label)}</label>`,
+        }${disabled ? " disabled" : ""}${dataAttrs}> ${escapeHtml(option.label)}</label>`,
     )
     .join("")}</div>`;
 
 const renderDatetimeInputs = (
   name: string,
   { date, time }: { date: string; time: string },
+  disabled: boolean,
 ): string => {
   const parts = datetimePartNames(name);
   return (
@@ -74,12 +76,12 @@ const renderDatetimeInputs = (
       parts.date,
     )}" placeholder="Date" aria-label="Date"${
       date ? ` value="${escapeHtml(date)}"` : ""
-    }>` +
+    }${disabled ? " disabled" : ""}>` +
     `<input type="time" name="${escapeHtml(
       parts.time,
     )}" placeholder="Time" aria-label="Time"${
       time ? ` value="${escapeHtml(time)}"` : ""
-    }>`
+    }${disabled ? " disabled" : ""}>`
   );
 };
 
@@ -91,18 +93,24 @@ const splitDatetime = (value: string): { date: string; time: string } => {
 
 const rawField = (html: string): JSX.Element => <Raw html={html} />;
 
+/** The attributes a single-line box and a text area both take. */
+const sharedBoxAttributes = (field: InputField | TextareaField) => ({
+  autocomplete: field.autocomplete,
+  disabled: field.disabled,
+  id: field.id,
+  maxlength: effectiveMaxLength(field),
+  name: field.name,
+  placeholder: field.placeholder,
+  required: field.required,
+});
+
 const renderTextareaInput = (
   field: TextareaField,
   value: string,
 ): JSX.Element => (
   <textarea
-    autocomplete={field.autocomplete}
+    {...sharedBoxAttributes(field)}
     data-markdown-preview={field.markdown || undefined}
-    id={field.id}
-    maxlength={effectiveMaxLength(field)}
-    name={field.name}
-    placeholder={field.placeholder}
-    required={field.required}
   >
     <Raw html={escapeHtml(value)} />
   </textarea>
@@ -116,7 +124,9 @@ const renderChoiceFieldInput = (
     return rawField(
       `<select name="${escapeHtml(field.name)}" id="${escapeHtml(
         field.id ?? field.name,
-      )}"${field.required ? " required" : ""}>${renderSelectOptions(
+      )}"${field.required ? " required" : ""}${
+        field.disabled ? " disabled" : ""
+      }>${renderSelectOptions(
         field.options.map((option) => ({
           ...option,
           selected: option.value === value,
@@ -131,6 +141,7 @@ const renderChoiceFieldInput = (
       field.options,
       new Set(commaParts(value)),
       dataAttributeString(field),
+      field.disabled === true,
     ),
   );
 };
@@ -141,11 +152,18 @@ const renderSpecialFieldInput = (
 ): JSX.Element | null => {
   if (field.type === "datetime") {
     return (
-      <Raw html={renderDatetimeInputs(field.name, splitDatetime(value))} />
+      <Raw
+        html={renderDatetimeInputs(
+          field.name,
+          splitDatetime(value),
+          field.disabled === true,
+        )}
+      />
     );
   }
   if (field.type === "money") {
     return PriceInput({
+      ...(field.disabled ? { disabled: true } : {}),
       name: field.name,
       ...(field.id ? { id: field.id } : {}),
       ...(field.min === undefined ? {} : { min: field.min }),
@@ -165,6 +183,7 @@ const renderFieldInput = (field: Field, value: string): JSX.Element => {
     return (
       <input
         accept={field.accept}
+        disabled={field.disabled}
         id={field.id}
         name={field.name}
         required={field.required}
@@ -176,18 +195,13 @@ const renderFieldInput = (field: Field, value: string): JSX.Element => {
   if (special) return special;
   return (
     <input
-      autocomplete={field.autocomplete}
+      {...sharedBoxAttributes(field)}
       autofocus={field.autofocus}
-      id={field.id}
       inputmode={field.inputmode}
       max={field.max}
-      maxlength={effectiveMaxLength(field)}
       min={field.min}
       minlength={field.minlength}
-      name={field.name}
       pattern={field.pattern}
-      placeholder={field.placeholder}
-      required={field.required}
       title={field.title}
       type={field.type}
       value={value || undefined}

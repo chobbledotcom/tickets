@@ -52,14 +52,17 @@ export const PriceInput = ({
   value,
   min,
   required,
+  disabled,
 }: {
   id?: string;
   name: string;
   value?: string | number;
   min?: string | number;
   required?: boolean;
+  disabled?: boolean;
 }): SafeHtml => (
   <input
+    disabled={disabled}
     id={id}
     inputmode="decimal"
     min={min === undefined ? undefined : String(min)}
