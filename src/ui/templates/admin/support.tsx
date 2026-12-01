@@ -14,6 +14,7 @@ import { MessageFields } from "#shared/forms/message-fields.tsx";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
+import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import type { AdminSession } from "#types";
 
 /** Message form delivering to the platform host (no Botpoison). Just a message
@@ -50,21 +51,21 @@ export const adminSupportPage = (opts: {
   error?: string | undefined;
 }): string =>
   renderAdminPageSpec({
-    active: "/admin/support",
     body: (
       <>
-        <div class="prose">
+        <ProsePanel>
           {opts.supportText ? (
             <Raw html={renderMarkdown(opts.supportText)} />
           ) : (
             <RawParagraph html={t("support.missing_text")} />
           )}
-        </div>
+        </ProsePanel>
         {opts.formActive && <SupportForm nagLabel={opts.nagLabel} />}
       </>
     ),
     flash: { error: opts.error, success: opts.success },
-    guide: "support",
+    guide: true,
+    route: "support",
     session: opts.session,
     title: t("support.page_title"),
   });

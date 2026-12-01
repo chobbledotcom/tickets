@@ -29,9 +29,9 @@ const listingConfirmPageFrom = (
   buildOptions: (listing: ListingWithCount) => ListingConfirmOptions,
 ): ListingConfirmPage =>
   entityDeletePage((listing: ListingWithCount) => ({
-    active: "/admin/",
     label: t("listings_table.delete.confirm_label"),
     name: listing.name,
+    route: "home",
     ...buildOptions(listing),
   }));
 

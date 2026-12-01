@@ -132,7 +132,7 @@ export const modifierPages = defineRecordPages(modifierRecord, {
   list: {
     columns: modifierColumns,
     empty: catalogParagraph("modifiers.no_modifiers"),
-    guide: "modifiers",
+    guide: true,
   },
   renderFields: () => <Raw html={renderModifierFormFields()} />,
   resource: "modifiers",

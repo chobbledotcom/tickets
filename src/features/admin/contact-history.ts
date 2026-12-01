@@ -27,7 +27,6 @@ import {
 import { withAuth } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
 import { formPolicyAt } from "#routes/route-gates.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -97,7 +96,6 @@ const contactHistoryEntityPage: EntityPage<ContactHistoryEntity, string> =
   defineEntityPage({
     destination: "contactHistory",
     load: (hmac) => loadContactHistoryEntity(hmac),
-    navActive: { section: adminPattern("attendees") },
     proseExtra: (entity) => Promise.resolve(entityProse(entity)),
     tabs: [
       {

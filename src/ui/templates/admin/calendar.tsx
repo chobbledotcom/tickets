@@ -127,7 +127,6 @@ export const adminCalendarPage = (
       : [];
 
   return renderAdminPageSpec({
-    active: "/admin/calendar",
     body: (
       <>
         <article id="attendees">
@@ -174,7 +173,8 @@ export const adminCalendarPage = (
         </article>
       </>
     ),
-    guide: "calendar",
+    guide: true,
+    route: "calendar",
     session,
     title: t("admin.calendar.title"),
   });

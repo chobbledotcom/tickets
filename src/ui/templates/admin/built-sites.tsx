@@ -35,7 +35,6 @@ export const adminBuiltSitesPage = (
 
   return renderAdminPageSpec({
     actions: <BuiltSitesListActions />,
-    active: "/admin/built-sites",
     body: (
       <BuiltSitesListBody
         hostingIds={hostingIds}
@@ -45,7 +44,8 @@ export const adminBuiltSitesPage = (
       />
     ),
     flash: { success: successMessage },
-    guide: "built-sites",
+    guide: true,
+    route: "builtSites",
     session,
     title: t("built_sites.list_title"),
   });

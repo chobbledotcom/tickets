@@ -75,7 +75,7 @@ export const attendeeCheckinQuantityPage = ({
       : "admin.checkin_quantity.title_out";
   const action = `/admin/listing/${attendee.listing_id}/attendee/${attendee.id}/checkin`;
   return renderAdminPage(
-    "/admin/",
+    "home",
     session,
     t(headingKey),
     <>

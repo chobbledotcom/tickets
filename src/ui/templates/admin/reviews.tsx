@@ -87,7 +87,7 @@ export const getReviewPages = (listIntro?: Child): AdminResourcePages<Review> =>
       add: "reviews.add.submit",
       columns: reviewColumns(),
       empty: catalogParagraph("reviews.list.empty"),
-      guide: "settings",
+      guide: true,
       intro: listIntro ?? catalogParagraph("reviews.list.intro"),
     },
     renderFields,
@@ -105,7 +105,6 @@ export const adminReviewEditPage = (
   error?: string | undefined,
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/site/reviews",
     body: (
       <SaveForm
         action={`/admin/site/reviews/${review.id}/edit`}
@@ -116,6 +115,7 @@ export const adminReviewEditPage = (
       </SaveForm>
     ),
     flash: { error },
+    route: "siteReviews",
     session,
     title: t("reviews.edit.title"),
   });

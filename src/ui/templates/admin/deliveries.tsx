@@ -78,7 +78,6 @@ export const agentDeliveriesPage = (
   dateNav: DeliveriesDateNav | null,
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/deliveries",
     body: (
       <>
         <Flash {...flashProps(opts.error, opts.success)} />
@@ -114,7 +113,8 @@ export const agentDeliveriesPage = (
         )}
       </>
     ),
-    guide: "logistics",
+    guide: true,
+    route: "deliveries",
     session,
     staff: {},
     title: t("deliveries.title"),

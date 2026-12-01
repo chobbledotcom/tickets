@@ -204,7 +204,6 @@ export const adminListingDefaultsPage = (
     <DefaultControl defaults={defaults} field={field} />
   );
   return renderAdminPageSpec({
-    active: "/admin/listing-defaults",
     body: (
       <SaveForm
         action="/admin/listing-defaults"
@@ -220,6 +219,7 @@ export const adminListingDefaultsPage = (
     ),
     flash: { error, success },
     guide: "listings",
+    route: "listingDefaults",
     session,
     title: t("listing_defaults.title"),
   });

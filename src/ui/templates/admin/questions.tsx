@@ -79,7 +79,6 @@ export const adminQuestionsPage = (
   reorderableListPage({
     addFormHtml: questionTextForm.render(),
     addLabel: t("questions.add_submit"),
-    basePath: adminPattern("questions"),
     columns: [
       {
         cell: linkCell(
@@ -110,10 +109,10 @@ export const adminQuestionsPage = (
     ],
     emptyText: t("questions.no_questions"),
     error,
-    guide: "questions",
     items: questions,
     newFormId: "new-question",
     reorder: ORDERED_LISTS.question.column(),
+    route: "questions",
     session,
     title: t("questions.title"),
   });
@@ -132,7 +131,6 @@ export const adminAnswerEditPage = (
   modifierId: number | null,
 ): string =>
   childEditPage({
-    active: adminPattern("questions"),
     backHref: adminPath("question", { id: question.id }),
     backLabel: t("questions.edit_answer.back_to_question"),
     context: t("questions.edit_answer.question_context", {
@@ -140,6 +138,7 @@ export const adminAnswerEditPage = (
     }),
     formAction: answerPath("answerEdit", question.id, answer.id),
     heading: t("questions.edit_answer.heading"),
+    route: "questions",
     title: t("questions.edit_answer.title"),
   })(
     session,
