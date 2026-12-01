@@ -9,19 +9,47 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
+/** What each section of the page shows on a new site. */
+/* jscpd:ignore-start -- static data, not code */
+const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
+  [
+    "renders every machine section with its diagram data",
+    [
+      "<h1>System map</h1>",
+      'data-schema-atlas-machine="refund"',
+      'data-schema-atlas-machine="review"',
+      'data-schema-atlas-machine="row"',
+      'id="schema-atlas-data"',
+    ],
+  ],
+  [
+    "renders the live check with a clean answer",
+    [
+      'id="schema-check"',
+      "Live check",
+      "All stored records fit the system rules.",
+    ],
+  ],
+  [
+    "answers clean when no SumUp money is unanswered",
+    [
+      'id="schema-unanswered"',
+      "Money nobody has answered for",
+      "No SumUp checkout needs your attention.",
+    ],
+  ],
+];
+/* jscpd:ignore-end */
+
 describeWithEnv("server (admin schema map)", { db: true }, () => {
   const page = cachedAdminPage("/admin/schema");
 
   describe("GET /admin/schema", () => {
-    test("renders every machine section with its diagram data", async () => {
-      expectIncludesAll(await page(), [
-        "<h1>System map</h1>",
-        'data-schema-atlas-machine="refund"',
-        'data-schema-atlas-machine="review"',
-        'data-schema-atlas-machine="row"',
-        'id="schema-atlas-data"',
-      ]);
-    });
+    for (const [name, fragments] of SECTIONS) {
+      test(name, async () => {
+        expectIncludesAll(await page(), [...fragments]);
+      });
+    }
 
     test("answers the map question in the static list", async () => {
       const html = await page("Your decision needed: some money is back");
@@ -34,14 +62,6 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
       expect(html).not.toMatch(/\/admin\/privacy\/refunds\/\d+/);
     });
 
-    test("renders the live check with a clean answer", async () => {
-      expectIncludesAll(await page(), [
-        'id="schema-check"',
-        "Live check",
-        "All stored records fit the system rules.",
-      ]);
-    });
-
     test("lists an unknown SumUp state with its record id", async () => {
       await plantSumupRecoveryRow("co_atlas_unknown", "abandoned", null);
 
@@ -51,14 +71,6 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
         "<code>idx_co_atlas_unknown</code>",
         "<code>abandoned</code>",
       );
-    });
-
-    test("answers clean when no SumUp money is unanswered", async () => {
-      expectIncludesAll(await page(), [
-        'id="schema-unanswered"',
-        "Money nobody has answered for",
-        "No SumUp checkout needs your attention.",
-      ]);
     });
 
     test("counts and lists a SumUp row that still owes money", async () => {
