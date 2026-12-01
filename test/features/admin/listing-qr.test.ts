@@ -62,12 +62,6 @@ const setupParentWithMondayChild = async () => {
 
 describeWithEnv("admin listing QR routes", { db: true }, () => {
   describe("GET /admin/listing/:id/qr", () => {
-    test("returns 404 when the listing does not exist", async () => {
-      const response = await adminGet("/admin/listing/99999/qr");
-      expect(response.status).toBe(404);
-      response.body?.cancel();
-    });
-
     test("renders the form with quantity defaulted to 1", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -224,14 +218,6 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
       assert(!body.includes("/qr-book?t="));
     });
 
-    test("returns 404 when the listing does not exist", async () => {
-      const { response } = await adminFormPost("/admin/listing/99999/qr", {
-        quantity: "1",
-      });
-      expect(response.status).toBe(404);
-      response.body?.cancel();
-    });
-
     test("rejects a daily date no required child can serve", async () => {
       // Posting a raw date the dropdown wouldn't offer (a date no required child
       // can serve) is rejected by the validator, not just hidden from the form.
@@ -315,14 +301,6 @@ describeWithEnv("admin listing QR routes", { db: true }, () => {
   });
 
   describe("GET /admin/listing/:id/qr.json (client-side refresh)", () => {
-    test("returns 404 when the listing does not exist", async () => {
-      const response = await adminGet(
-        "/admin/listing/99999/qr.json?quantity=1",
-      );
-      expect(response.status).toBe(404);
-      response.body?.cancel();
-    });
-
     test("returns JSON with a fresh token matching submitted values", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,

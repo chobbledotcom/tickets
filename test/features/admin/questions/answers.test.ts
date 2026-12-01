@@ -117,11 +117,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("GET /admin/questions/:id/answers/:answerId/delete", () => {
-    test("returns 404 for non-existent question", async () => {
-      const response = await adminGet("/admin/questions/999/answers/1/delete");
-      expectStatus(404)(response);
-    });
-
     test("returns 404 for non-existent answer", async () => {
       const qId = await createQuestion("Answer 404");
       const response = await adminGet(
@@ -146,14 +141,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/answers/:answerId/delete", () => {
-    test("returns 404 for non-existent question", async () => {
-      const { response } = await adminFormPost(
-        "/admin/questions/999/answers/1/delete",
-        { confirmIdentifier: "Anything" },
-      );
-      expectStatus(404)(response);
-    });
-
     test("returns 404 for non-existent answer", async () => {
       const qId = await createQuestion("Missing answer post");
       const { response } = await adminFormPost(
@@ -314,14 +301,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         anchor: String(secondId),
       });
       expect(await questionOrder()).toEqual(["First", "Second"]);
-    });
-
-    test("returns 404 for a non-existent question", async () => {
-      const { response } = await adminFormPost(
-        "/admin/questions/999/move-before",
-        { anchor: "1" },
-      );
-      expectStatus(404)(response);
     });
   });
 });

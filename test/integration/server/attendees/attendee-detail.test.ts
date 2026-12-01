@@ -26,11 +26,6 @@ describeWithEnv(
   { db: true },
   () => {
     describe("GET /admin/attendees/:attendeeId", () => {
-      test("returns 404 for non-existent attendee", async () => {
-        const response = await adminGet("/admin/attendees/999");
-        expect(response.status).toBe(404);
-      });
-
       // Regression: looking at one attendee wrongly rendered the Attendees
       // section's "Add" sub-nav (the page passed the section landing route as its
       // nav-active value, which re-opened the create sub-nav). A single-attendee

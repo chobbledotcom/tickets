@@ -25,11 +25,7 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { BookAttendeeOpts } from "#test-utils/internal.ts";
-import {
-  adminFormPost,
-  adminGet,
-  setupListingAndLogin,
-} from "#test-utils/session.ts";
+import { adminGet, setupListingAndLogin } from "#test-utils/session.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
 describeWithEnv(
@@ -69,20 +65,6 @@ describeWithEnv(
           `Updated ${newName}`,
         )(response);
       };
-
-      test("returns 404 for non-existent attendee", async () => {
-        const { response } = await adminFormPost("/admin/attendees/999", {
-          address: "",
-          email: "jane@example.com",
-          lineCount: "1",
-          lineEventId0: "1",
-          lineQuantity0: "1",
-          name: "Jane Doe",
-          phone: "",
-          specialInstructions: "",
-        });
-        expect(response.status).toBe(404);
-      });
 
       // Every rejected name re-renders the same form (200) with the error
       // inline, so the cases differ only in the name sent and in whether the

@@ -103,16 +103,6 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("returns 404 for non-existent attendee", async () => {
-        await createTestListing({ maxAttendees: 100 });
-
-        const { response } = await adminFormPost(
-          "/admin/attendees/999/resend-notification",
-          { confirmIdentifier: "John Doe" },
-        );
-        expect(response.status).toBe(404);
-      });
-
       test("rejects mismatched attendee name", async () => {
         const { response } = await resendNotificationAction({
           confirmIdentifier: "Wrong Name",

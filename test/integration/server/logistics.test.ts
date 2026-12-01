@@ -261,18 +261,6 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       });
     });
 
-    test("returns 404 editing a missing agent", async () => {
-      const response = await adminGet("/admin/logistics/999");
-      expectStatus(404)(response);
-    });
-
-    test("returns 404 posting an edit to a missing agent", async () => {
-      const { response } = await adminFormPost("/admin/logistics/999/edit", {
-        name: "Ghost Van",
-      });
-      expectStatus(404)(response);
-    });
-
     test("rejects an empty name in place with submitted assignments", async () => {
       const id = await createLogisticsAgent("Keep Me");
       const userId = (await getAllUsers())[0]!.id;

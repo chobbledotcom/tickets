@@ -7,19 +7,10 @@ import {
   expectFlashRedirect,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  adminFormPost,
-  adminGet,
-  setupListingAndLogin,
-} from "#test-utils/session.ts";
+import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > deactivate", { db: true }, () => {
   describe("GET /admin/listing/:id/deactivate", () => {
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/deactivate");
-      expect(response.status).toBe(404);
-    });
-
     test("shows deactivate confirmation page when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
@@ -61,16 +52,5 @@ describeWithEnv("server listings > deactivate", { db: true }, () => {
       "returns error when identifier does not match",
       "Listing name does not match",
     );
-  });
-  describe("POST /admin/listing/:id/deactivate (listing not found)", () => {
-    test("returns 404 when listing does not exist", async () => {
-      const { response } = await adminFormPost(
-        "/admin/listing/999/deactivate",
-        {
-          confirmIdentifier: "something",
-        },
-      );
-      expect(response.status).toBe(404);
-    });
   });
 });

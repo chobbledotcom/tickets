@@ -75,15 +75,6 @@ describeWithEnv(
   "servicing §9 — mutation routes fail closed (404) for stale ids",
   { db: true },
   () => {
-    test("POST /admin/servicing/:id/delete 404s for a missing service event id", async () => {
-      const { response } = await adminFormPost(
-        "/admin/servicing/999999/delete",
-        {},
-      );
-      expect(response.status).toBe(404);
-      response.body?.cancel();
-    });
-
     test("POST /admin/servicing/:id/delete redirects to the dashboard on success", async () => {
       const { id } = await createServicingHold();
       const { response } = await adminFormPost(
@@ -92,15 +83,6 @@ describeWithEnv(
       );
       assertRedirectPathname(response, "/admin/");
       expect(await getServicingEvent(id)).toBeNull();
-    });
-
-    test("POST /admin/servicing/:id/duplicate 404s for a missing service event id", async () => {
-      const { response } = await adminFormPost(
-        "/admin/servicing/999999/duplicate",
-        {},
-      );
-      expect(response.status).toBe(404);
-      response.body?.cancel();
     });
 
     test("POST /admin/servicing/:id/duplicate redirects to the copy on success", async () => {

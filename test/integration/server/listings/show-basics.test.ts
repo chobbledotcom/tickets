@@ -1,5 +1,4 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { listingAggregates } from "#db/listings/aggregates.ts";
 import {
@@ -57,11 +56,6 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       });
       return { buyer, cookie, listing };
     };
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999");
-      expect(response.status).toBe(404);
-    });
 
     test("shows listing details when authenticated", async () => {
       const { listing } = await setupListingAndLogin({

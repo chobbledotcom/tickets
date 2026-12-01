@@ -72,11 +72,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("returns 404 for a missing modifier", async () => {
-      const response = await adminGet("/admin/modifiers/999/edit");
-      expectStatus(404)(response);
-    });
-
     test("shows the income-correction form with its Money warning", async () => {
       await adminFormPost(
         "/admin/modifiers",

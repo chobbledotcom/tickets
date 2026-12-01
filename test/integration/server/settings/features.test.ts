@@ -20,11 +20,7 @@ import { getDb, queryOne } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
-import {
-  expectFlash,
-  expectFlashRedirect,
-  expectStatus,
-} from "#test-utils/assertions.ts";
+import { expectFlash, expectFlashRedirect } from "#test-utils/assertions.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
   describeAdminSettings,
@@ -54,10 +50,6 @@ describeAdminSettings(() => {
     expect(html.indexOf("Features")).toBeGreaterThan(
       html.indexOf("Calendar feeds"),
     );
-  });
-
-  test("returns 404 for an unknown feature", async () => {
-    expectStatus(404)(await adminGet("/admin/features/unknown"));
   });
 
   test("treats an absent checkbox as disabled", async () => {

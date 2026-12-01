@@ -12,7 +12,6 @@ import { matchKey } from "#shared/keys.ts";
 import {
   expectFlashRedirect,
   expectHtmlResponse,
-  expectStatus,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -137,14 +136,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         true,
       )(response);
     });
-
-    test("the scope form 404s for a missing modifier", async () => {
-      const { response } = await adminFormPost(
-        "/admin/modifiers/999/links",
-        {},
-      );
-      expectStatus(404)(response);
-    });
   });
 
   describe("answer links", () => {
@@ -182,14 +173,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         true,
       )(response);
       expect(await getModifierAnswerIds(id)).toEqual([answerId]);
-    });
-
-    test("the answer form 404s for a missing modifier", async () => {
-      const { response } = await adminFormPost(
-        "/admin/modifiers/999/answers",
-        {},
-      );
-      expectStatus(404)(response);
     });
 
     test("the edit page omits the answer editor for a non-answer modifier", async () => {

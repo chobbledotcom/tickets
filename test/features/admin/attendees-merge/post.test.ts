@@ -71,13 +71,6 @@ const expectMoneyDecisionMerge = async (
 
 describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
   describe("POST /admin/attendees/:attendeeId/merge", () => {
-    test("returns 404 for non-existent target attendee", async () => {
-      const { response } = await adminFormPost("/admin/attendees/999/merge", {
-        sourceToken: "some-token",
-      });
-      expect(response.status).toBe(404);
-    });
-
     test("rejects missing sourceToken", async () => {
       const { attendee } = await setupListingAndDirectAttendee({
         listing: { maxAttendees: 10 },

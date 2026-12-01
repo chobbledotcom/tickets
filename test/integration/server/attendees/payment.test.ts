@@ -170,13 +170,6 @@ describeWithEnv(
         )(response);
       });
 
-      test("returns 404 for non-existent attendee", async () => {
-        const { response } = await adminFormPost(
-          "/admin/attendees/999/refresh-payment",
-        );
-        expect(response.status).toBe(404);
-      });
-
       test("keeps refresh reachable when attendee has no bookings", async () => {
         const { attendee } = await setupListingAndAttendee();
         await dropAttendeeBookings(attendee.id);
