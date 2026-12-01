@@ -117,7 +117,7 @@ src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:
 # column stores 0 (none), 1 (online booking), or 2 (admin add).
 src/shared/db/attendees/notification-flags.ts::emailBadgePendingOrNull.pending~0k4aii0  ?? → || audited:04kq784 # attendee.email_pending is number | undefined and PENDING_NOTIFICATION.none is 0, so for every domain value (undefined, 0, 1, 2) `?? 0` and `|| 0` return the same number — no input distinguishes the mutant
 
-src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:1ro3uz4 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
+src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 
 src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:1938nnu # logActivities returns one row per activity it was given, so the single-activity call always has its row and requireValue never raises this message
 

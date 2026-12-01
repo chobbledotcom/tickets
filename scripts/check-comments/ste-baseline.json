@@ -729,8 +729,8 @@
     "semicolon": 1
   },
   "src/shared/db/news-posts.ts": {
-    "long-sentence": 4,
-    "wordy": 1
+    "wordy": 1,
+    "long-sentence": 4
   },
   "src/shared/db/notes/queries.ts": {
     "long-sentence": 5,

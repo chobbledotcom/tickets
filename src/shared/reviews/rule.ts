@@ -2,6 +2,7 @@
 /** The review write rule, kept pure so both the form path and a direct test
  *  read the same decision without loading the database. */
 
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import type { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -11,7 +12,9 @@ import { isWebAddress } from "#shared/validation/web-address.ts";
 
 /** One review as a write carries it. The table module computes the URL
  *  index. */
-export type ReviewInput = FieldsInput<typeof REVIEW_FIELDS>;
+export type ReviewInput = FieldsInput<typeof REVIEW_FIELDS> & {
+  items: readonly ItemLinkTarget[];
+};
 
 /** One review before the rule checks its date. */
 type UncheckedReview = Omit<ReviewInput, "date"> & { date: string };
@@ -41,6 +44,7 @@ export const reviewRule = (
   if (url !== "" && !isWebAddress(url)) return errorResult("urlInvalid");
   return okResult({
     date,
+    items: input.items,
     name,
     rating: input.rating,
     text,

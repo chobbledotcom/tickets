@@ -75,6 +75,7 @@ export const REFERENCES = {
   payment_sessions: { attendee_id: "attendees" },
   processed_payments: { attendee_id: "attendees" },
   refund_confirmations: { attendee_id: "attendees" },
+  review_uses: { review_id: "reviews" },
   service_costs: {
     listing_id: "listings",
     servicing_attendee_id: "attendees",

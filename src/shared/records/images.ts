@@ -9,13 +9,14 @@ import {
   deleteImageRecord,
   getAllImages,
   type ImageInput,
-  type ImageUseTarget,
-  imageUseTargets,
   insertImageRecord,
-  missingImageUseTargets,
   setItemsForImage,
   updateImageRecord,
 } from "#db/images.ts";
+import {
+  missingItemLinkTargets,
+  missingItemLinkTargetsMessage,
+} from "#db/item-link-targets.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
@@ -27,6 +28,7 @@ import {
   FULL_IMAGE_TARGET,
   THUMB_IMAGE_TARGET,
 } from "#shared/images/targets.ts";
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
@@ -146,7 +148,7 @@ export const insertUploadedImage = async (
  *  create. The page's boxes can name a record deleted after the page loaded,
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
-  items?: ImageUseTarget[] | null;
+  items?: ItemLinkTarget[] | null;
   skipMissingItems?: true;
 };
 
@@ -180,13 +182,9 @@ const updateInTransaction = async (
 ): Promise<Result<Image, "notFound">> => {
   const missing = input.skipMissingItems
     ? []
-    : await missingImageUseTargets(tx, input.items ?? []);
+    : await missingItemLinkTargets(tx, input.items ?? []);
   refuseTheWriteOn(
-    missing.length === 0
-      ? null
-      : `items must name existing records: ${missing
-          .map(imageUseTargets.key)
-          .join(", ")}`,
+    missing.length === 0 ? null : missingItemLinkTargetsMessage(missing),
   );
   const row = await updateImageRecord(
     id,

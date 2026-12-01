@@ -3,8 +3,9 @@
  */
 
 import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { renderField } from "#shared/forms/rendering.tsx";
 import { flashOptsPage } from "#templates/admin/admin-page.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -58,12 +59,17 @@ const siteDataPage =
 
 const siteTextForm = renderedFieldsSaveForm(t("common.save"));
 
-/** One Site editor page's Markdown text box form, filled with the saved text. */
+/** One Site editor page's Markdown text box form, filled with the saved text.
+ *  A page whose feature is off draws the box disabled, with no save button. */
 export const sitePageTextForm = (
   name: SitePageName,
   value: string,
+  disabled = false,
 ): JSX.Element => {
-  const { action, field, form } = SITE_PAGE_FORMS[name].text;
+  const { action, box, field, form } = SITE_PAGE_FORMS[name].text;
+  if (disabled) {
+    return <Raw html={renderField({ ...box, disabled: true }, value)} />;
+  }
   return siteTextForm(action, form.render({ [field]: value }));
 };
 
@@ -83,12 +89,19 @@ export const sitePageToggle = (
 };
 
 /**
- * Homepage editor - website title + homepage text
+ * Homepage editor - website title + homepage text.
  */
-export const adminSiteHomePage = siteDataPage<string, string>(
-  t("site.home_title"),
-  "site",
-  (websiteTitle, homepageText) => (
+export const adminSiteHomePage = (
+  session: AdminSession,
+  websiteTitle: string,
+  homepageText: string,
+  error?: string,
+  success?: string,
+): string =>
+  siteEditorPage(t("site.home_title"), "site")(
+    session,
+    error,
+    success,
     <>
       <h2>{t("site.home.heading")}</h2>
 
@@ -99,9 +112,8 @@ export const adminSiteHomePage = siteDataPage<string, string>(
           websiteTitle,
         }),
       )}
-    </>
-  ),
-);
+    </>,
+  );
 
 /** State of the optional public contact form feature */
 interface ContactFormState {
@@ -228,7 +240,7 @@ export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
 
       {sitePageToggle("order", state.enabled)}
 
-      {sitePageTextForm("order", introText)}
+      {sitePageTextForm("order", introText, !state.enabled)}
     </>
   ),
 );

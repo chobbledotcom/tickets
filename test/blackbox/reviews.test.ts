@@ -2,75 +2,37 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import {
-  type App,
-  createApp,
-  inProcess,
-  type Page,
-} from "#test/blackbox/driver.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
+import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   disablePublicSite,
   enablePublicSite,
   setReviewsPageEnabled,
 } from "#test-utils/settings.ts";
+import {
+  addReview,
+  deleteReview,
+  fields,
+  follow,
+  saveRedirect,
+  withReviews,
+} from "./reviews-support.ts";
 import { loggedIn } from "./settings.ts";
 
-const fields = (name: string, url: string, text = "A new review.") => ({
-  date: "2026-11-24",
-  name,
-  rating: "5",
-  text,
-  url,
-});
-
-const follow = async (app: App, page: Page): Promise<Page> => {
-  expect(page.status).toBe(302);
-  if (page.location === null) throw new Error("The save named no address.");
-  return app.get(page.location);
-};
-
-const addReview = async (app: App, name: string, url: string): Promise<Page> =>
-  follow(
-    app,
-    await app.submit(
-      "/admin/site/reviews/new",
-      fields(name, url),
-      "/admin/site/reviews",
-    ),
-  );
-
-const enableReviews = async (): Promise<void> => {
-  await enablePublicSite();
-  await setReviewsPageEnabled(true);
-};
-
-const cleanUp = async (): Promise<void> => {
-  await setReviewsPageEnabled(false);
-  await disablePublicSite();
-};
-
-const withReviews = async (
-  body: (app: App) => Promise<void>,
-): Promise<void> => {
-  await enableReviews();
-  try {
-    await body(await loggedIn());
-  } finally {
-    await cleanUp();
-  }
-};
-
-const deleteReview = async (app: App, name: string): Promise<Page> =>
-  follow(
-    app,
-    await app.submit("/admin/site/reviews/1/delete", {
-      confirmIdentifier: name,
-    }),
-  );
-
 describeWithEnv("the reviews page", { db: true }, () => {
+  test("refuses a save with no redirect address", () => {
+    const page: Page = {
+      headers: new Headers(),
+      html: "",
+      location: null,
+      status: 302,
+    };
+    expect(() => follow(createApp(inProcess), page)).toThrow(
+      "The save named no address.",
+    );
+  });
+
   test("starts with no reviews", () =>
     withReviews(async (app) => {
       const list = await app.get("/admin/site/reviews");
@@ -78,17 +40,39 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect((await app.get("/reviews")).status).toBe(404);
     }));
 
-  test("saves the page intro and switch", async () => {
+  test("saves the page intro and switch from the reviews page", async () => {
     await enablePublicSite();
     try {
       const app = await loggedIn();
-      const list = await app.get("/admin/site/reviews");
-      expectIncludesAll(list.html, [
+      const home = await app.get("/admin/site");
+      expect(home.html).not.toContain('action="/admin/site/reviews/toggle"');
+
+      const off = await app.get("/admin/site/reviews");
+      expect(off.status).toBe(200);
+      expectIncludesAll(off.html, [
+        "Show reviews",
+        "Show the reviews page, review sections on item pages, and the Reviews admin page.",
+        'action="/admin/site/reviews/toggle"',
+        'name="reviewsIntroText"',
+      ]);
+      expect(inputNamed(off.html, "reviewsIntroText")).toContain("disabled");
+      expect(off.html).not.toContain('action="/admin/site/reviews/intro"');
+      expect((await app.get("/reviews")).status).toBe(404);
+
+      await saveRedirect(
+        app,
+        "/admin/site/reviews",
+        { reviewsEnabled: "true" },
+        "/admin/site/reviews/toggle",
+      );
+
+      const on = await app.get("/admin/site/reviews");
+      expectIncludesAll(on.html, [
         "Reviews page",
-        "Enable reviews page",
         "Reviews page intro",
         'action="/admin/site/reviews/intro"',
       ]);
+      expect(inputNamed(on.html, "reviewsIntroText")).not.toContain("disabled");
 
       const created = await addReview(
         app,
@@ -96,21 +80,14 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "https://example.com/reviews/intro",
       );
       expect(created.html).toContain("Review created");
-      expect((await app.get("/reviews")).status).toBe(404);
+      expect((await app.get("/reviews")).status).toBe(200);
 
-      const intro = await app.submit(
+      await saveRedirect(
+        app,
         "/admin/site/reviews",
         { reviewsIntroText: "Read **our reviews**." },
         "/admin/site/reviews/intro",
       );
-      expect(intro.status).toBe(302);
-
-      const enabled = await app.submit(
-        "/admin/site/reviews",
-        { reviewsEnabled: "true" },
-        "/admin/site/reviews/toggle",
-      );
-      expect(enabled.status).toBe(302);
       expectIncludesAll((await app.get("/reviews")).html, [
         "Read <strong>our reviews</strong>.",
         "An intro reviewer",
@@ -306,6 +283,21 @@ describeWithEnv("the reviews page", { db: true }, () => {
       expect((await createApp(inProcess).get("/")).html).not.toContain(
         'href="/reviews"',
       );
+    } finally {
+      await disablePublicSite();
+    }
+  });
+
+  test("keeps the reviews editor while reviews are off", async () => {
+    await enablePublicSite();
+    try {
+      const app = await loggedIn();
+      const site = await app.get("/admin/site");
+      expect(site.html).toContain('href="/admin/site/reviews"');
+      const list = await app.get("/admin/site/reviews");
+      expect(list.status).toBe(200);
+      expect(list.html).toContain("Show reviews");
+      expect((await app.get("/reviews")).status).toBe(404);
     } finally {
       await disablePublicSite();
     }
