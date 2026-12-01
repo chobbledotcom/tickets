@@ -11,7 +11,6 @@ import {
   getUserDisplayFields,
 } from "#db/users.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import {
@@ -57,5 +56,5 @@ export const logisticsAgentPage: EditEntityPage<LogisticsAgent> =
       });
     },
     editSlug: "",
-    navActive: { section: adminPattern("logistics") },
+    navRoute: "logisticsAgent",
   });

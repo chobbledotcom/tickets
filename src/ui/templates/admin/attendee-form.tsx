@@ -437,10 +437,10 @@ export const attendeeFormPage = (
   session: AdminSession,
 ): string =>
   renderAdminPageSpec({
+    body: <AttendeeFormPanel data={data} />,
     // The title lives inside the form (see AttendeeEditForm), so the page shell
     // carries no prose heading of its own — just the <title> for the tab.
-    active: "/admin/attendees/new",
-    body: <AttendeeFormPanel data={data} />,
+    route: "attendeeNew",
     session,
     title: t("attendee_form.title_create"),
   });

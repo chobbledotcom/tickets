@@ -111,7 +111,7 @@ const renderBody = (state: UpdatePageState): JSX.Element => (
 /** Admin update page. */
 export const adminUpdatePage = flashDataPage<UpdatePageState>(
   "update.page_title",
-  "/admin/update",
-  "software-updates",
+  "update",
+  true,
   renderBody,
 );

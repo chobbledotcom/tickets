@@ -15,13 +15,15 @@ import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlankingNav, TabLink } from "#shared/entity-pages/core.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
-import type { NavActive } from "#templates/admin/nav.tsx";
+import {
+  type AdminPageSpec,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton, type IconName } from "#templates/components/actions.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import {
@@ -215,12 +217,13 @@ const TabStrip = ({ tabs }: { tabs: TabLink[] }): JSX.Element => (
 /** Everything the page shell needs, all IO already done. */
 export interface EntityPageView {
   banner: JSX.Element | null;
-  /** The guide section that the link under the body opens. */
-  guide?: GuideSectionId | undefined;
-  navActive: NavActive;
+  /** The guide link under the body. */
+  guide?: AdminPageSpec["guide"];
   /** Optional extra content rendered inside the prose block, right after the
    *  `<h1>` (e.g. the attendee page's "Add a note" link). */
   proseExtra?: JSX.Element | null;
+  /** The route that the nav marks for the page. */
+  route: AdminDestinationId;
   sections: LoadedSection[];
   session: AdminSession;
   tabs: TabLink[];
@@ -236,7 +239,6 @@ export interface EntityPageView {
  * heading, table, and actions together as one block. Empty sections disappear. */
 export const entityPageView = (view: EntityPageView): string =>
   renderAdminPageSpec({
-    active: view.navActive,
     body: (
       <>
         {getFlashFormId() === undefined && requestFlash()}
@@ -263,6 +265,7 @@ export const entityPageView = (view: EntityPageView): string =>
     ),
     contentClassName: "entity-page",
     guide: view.guide,
+    route: view.route,
     session: view.session,
     title: view.title,
   });

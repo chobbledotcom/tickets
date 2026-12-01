@@ -43,7 +43,6 @@ export const adminSessionsPage = (
   ).length;
 
   return renderAdminPageSpec({
-    active: "/admin/sessions",
     body: (
       <>
         {renderTable(sessionsTable, sessions, {
@@ -69,7 +68,8 @@ export const adminSessionsPage = (
       </>
     ),
     flash: { success },
-    guide: "login",
+    guide: true,
+    route: "sessions",
     session: adminSession,
     title: t("sessions.title"),
   });

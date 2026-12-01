@@ -32,7 +32,7 @@ const page = defineSiteContentPage<Leaflet>({
   ],
   itemType: "page",
   load: (id) => Promise.resolve(id === 404 ? null : LEAFLET),
-  navActive: "/admin/site/pages",
+  navRoute: "sitePages",
 });
 
 describeWithEnv("a site content page", { db: true }, () => {

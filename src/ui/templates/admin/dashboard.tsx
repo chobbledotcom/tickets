@@ -253,10 +253,10 @@ export const renderDashboard = (
   session: AdminSession,
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/",
     body,
     flash,
     guide: "dashboard",
+    route: "home",
     session,
     title: t("terms.listings"),
   });
@@ -411,7 +411,6 @@ export const adminListingsPage = (
   );
 
   return renderAdminPageSpec({
-    active: "/admin/listings",
     body: (
       <>
         <ListingsTableBlock
@@ -443,6 +442,7 @@ export const adminListingsPage = (
       </>
     ),
     guide: "listings",
+    route: "listings",
     session,
     title: t("terms.listings"),
   });

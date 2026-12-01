@@ -161,7 +161,7 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
   defineRecordPages(imageRecord, {
     list: {
       empty: catalogParagraph("images.empty"),
-      guide: "images",
+      guide: true,
       render: imageGrid,
       ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
     },
@@ -170,7 +170,7 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
 
 export const adminImageNewPage = flashFormPage(
   "images.new.heading",
-  "/admin/images",
+  "images",
   () =>
     isStorageEnabled()
       ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
@@ -237,7 +237,7 @@ export const adminImageEditPage = ({
 }: ImageEditPageProps): string =>
   errorAdminPage(
     t("images.edit.heading", { name: content.image.name }),
-    "/admin/images",
+    "images",
   )(
     session,
     error,

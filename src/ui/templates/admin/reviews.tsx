@@ -105,7 +105,7 @@ export const getReviewPages = (
       add: "reviews.add.submit",
       columns: reviewColumns(),
       empty: catalogParagraph("reviews.list.empty"),
-      guide: "settings",
+      guide: true,
       intro: listIntro,
     },
     resource: "reviews",
@@ -123,9 +123,9 @@ const reviewPage = (
   error?: string | undefined,
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/site/reviews",
     body,
     flash: { error },
+    route: "siteReviews",
     session,
     title,
   });

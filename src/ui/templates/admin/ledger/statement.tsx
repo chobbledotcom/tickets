@@ -180,7 +180,7 @@ export const adminAccountStatementPage = (
   session: AdminSession,
 ): string =>
   renderAdminPage(
-    "/admin/ledger",
+    "ledger",
     session,
     t("admin.ledger.statement_heading"),
     <AccountStatementSection

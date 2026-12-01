@@ -37,7 +37,6 @@ const secondEntity: SyntheticResource = {
 };
 
 const config = {
-  active: "/admin/settings",
   basePath: "/admin/widgets",
   list: {
     add: "statuses.add_status_button",
@@ -64,6 +63,7 @@ const config = {
     <input name="widgetName" type="text" value="new widget" />
   ),
   resource: "statuses",
+  route: "settings",
 } satisfies AdminResourcePagesConfig<SyntheticResource>;
 
 const pages = defineAdminResourcePages<

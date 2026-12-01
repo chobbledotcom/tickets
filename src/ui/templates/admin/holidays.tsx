@@ -81,7 +81,7 @@ export const getHolidayPages = (): AdminResourcePages<Holiday> =>
       add: "holidays.add_holiday",
       columns: holidayColumns(),
       empty: catalogParagraph("holidays.no_holidays"),
-      guide: "holidays",
+      guide: true,
     },
     renderFields: formFields(getHolidayForm),
     resource: "holidays",

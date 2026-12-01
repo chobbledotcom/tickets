@@ -353,7 +353,7 @@ export const adminLedgerPage = (
   session: AdminSession,
 ): string =>
   renderAdminPage(
-    "/admin/ledger",
+    "ledger",
     session,
     t("admin.ledger.heading"),
     <>
@@ -370,5 +370,5 @@ export const adminLedgerPage = (
         {data.truncated && <p>{t("admin.ledger.recent")}</p>}
       </PageBlock>
     </>,
-    "ledger",
+    true,
   );

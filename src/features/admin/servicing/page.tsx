@@ -14,6 +14,7 @@ import {
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
@@ -266,7 +267,7 @@ export const renderServicingPage = ({
     : "/admin/servicing/new";
   return String(
     <AdminPage
-      active={event ? { section: "/admin/servicing" } : "/admin/servicing/new"}
+      active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
       session={session}
       title={title}
     >
@@ -355,7 +356,6 @@ export const renderServicingList = (
   listings: ListingWithCount[],
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/servicing",
     body: renderTable(servicingEventsTable, events, {
       context: fieldById("name")(listings),
       empty: t("servicing.empty"),
@@ -364,7 +364,8 @@ export const renderServicingList = (
         "data-servicing": "true",
       }),
     }),
-    guide: "servicing",
+    guide: true,
+    route: "servicing",
     session,
     title: t("servicing.title"),
   });

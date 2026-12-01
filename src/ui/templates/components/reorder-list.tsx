@@ -5,6 +5,8 @@
  */
 
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/env.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type {
@@ -13,7 +15,6 @@ import type {
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
-import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -88,27 +89,19 @@ export const reorderCountTable = <T,>(
 export const reorderableListPage = <T,>(
   opts: ReorderRows<T> & {
     title: string;
-    basePath: string;
+    route: AdminDestinationId;
     session: AdminSession;
     error: string | undefined;
     newFormId: string;
     addFormHtml: string;
     addLabel: string;
     columns: readonly TableColumn<T>[];
-    guide: GuideSectionId;
   },
 ): string =>
-  errorAdminPage(
-    opts.title,
-    opts.basePath,
-    opts.guide,
-  )(
-    opts.session,
-    opts.error,
-  )(
+  errorAdminPage(opts.title, opts.route, true)(opts.session, opts.error)(
     <>
       <WritableOnly>
-        <CsrfForm action={opts.basePath} id={opts.newFormId}>
+        <CsrfForm action={adminPattern(opts.route)} id={opts.newFormId}>
           <Raw html={opts.addFormHtml} />
           <SubmitButton icon="plus">{opts.addLabel}</SubmitButton>
         </CsrfForm>

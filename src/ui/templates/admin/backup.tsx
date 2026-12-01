@@ -184,7 +184,7 @@ const renderBody = (state: BackupPageState): JSX.Element => (
 /** Admin backup/restore page. */
 export const adminBackupPage = flashDataPage<BackupPageState>(
   "backup.page_title",
-  "/admin/backup",
-  "backups",
+  "backup",
+  true,
   renderBody,
 );

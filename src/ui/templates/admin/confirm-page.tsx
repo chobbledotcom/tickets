@@ -9,9 +9,9 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderAdminPage } from "#templates/admin/admin-page.tsx";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import { ConfirmForm } from "#templates/components/save-form.tsx";
 import type { AdminSession } from "#types";
 
@@ -20,7 +20,8 @@ export type TCall = { key: string; args?: Record<string, unknown> };
 
 export type ConfirmPageProps = {
   title: string;
-  active: NavActive;
+  /** The route that the nav marks for the page. */
+  route: AdminDestinationId;
   session: AdminSession;
   error?: string | undefined;
   /** Optional content rendered between AdminPage's header and the Flash/error
@@ -76,7 +77,7 @@ export const entityDeletePage =
 
 export const ConfirmPage = ({
   title,
-  active,
+  route,
   session,
   error,
   prefix,
@@ -97,7 +98,7 @@ export const ConfirmPage = ({
   children,
 }: ConfirmPageProps): string =>
   renderAdminPage(
-    active,
+    route,
     session,
     title,
     <>

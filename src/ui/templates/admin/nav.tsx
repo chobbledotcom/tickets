@@ -19,6 +19,7 @@ import {
   visibleTopLevel,
 } from "#shared/admin-pages.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
 import {
   getReadOnlyCutoffIso,
@@ -38,18 +39,6 @@ import {
   nodeLis,
 } from "#templates/components/nav.tsx";
 import type { AdminLevel, AdminSession } from "#types";
-
-/**
- * What the admin nav marks active for the current page. A plain route string
- * means the page IS that route, and the nav opens the section's sub-nav when
- * the route is a landing route or a sub-nav item. `{ section }` means the page
- * only lives WITHIN a section.
- *
- * `{ section }` is the only way to highlight a section without also surfacing
- * its sub-nav. A detail page is not the section's landing page, so a named
- * section does not trigger the "Add" link that the landing route opens.
- */
-export type NavActive = string | { readonly section: string };
 
 /** The route to resolve highlighting from, for either `NavActive` shape. */
 const activeRoute = (active: NavActive): string =>

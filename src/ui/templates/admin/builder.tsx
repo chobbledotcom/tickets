@@ -93,10 +93,12 @@ export const adminBuilderPage = (
   success?: string,
 ): string =>
   renderAdminPageSpec<BuiltSiteDisplay[]>({
-    active: "/admin/settings",
     body: renderBody(sites),
     flash: { error, success },
+    // The builder is a Settings page that the sub-nav does not link. It marks
+    // the Settings landing.
     guide: "built-sites",
+    route: "settings",
     session,
     title: t("builder.site_builder_title"),
   });

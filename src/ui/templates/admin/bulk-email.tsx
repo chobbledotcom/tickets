@@ -26,8 +26,6 @@ import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import type { AdminSession } from "#types";
 
-const NAV_ACTIVE = "/admin/emails";
-
 /** Deep link to the Email Notifications form on the advanced settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings-advanced#settings-email";
 
@@ -40,14 +38,14 @@ const bulkEmailPage = (
   body: Child,
 ): string =>
   renderAdminPage(
-    NAV_ACTIVE,
+    "emails",
     session,
     title,
     <>
       <ProseHeading heading={title} />
       {body}
     </>,
-    "bulk-email",
+    true,
   );
 
 /** The email-provider-setup deep link inside a sending-unavailable notice. */
