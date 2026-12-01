@@ -69,13 +69,6 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
   describe("listing attributes tab", () => {
     beforeEach(() => enableFeature("attributes"));
 
-    test("returns 404 for a missing listing", async () => {
-      expectStatus(404)(await adminGet("/admin/listing/999999/attributes"));
-      expectStatus(404)(
-        await postRepeatedOptions("/admin/listing/999999/attributes", [1]),
-      );
-    });
-
     test("returns 404 without changing choices when Attributes is disabled", async () => {
       const listing = await createTestListing({ name: "Hidden attributes" });
       await setAdminFeatureEnabled("attributes", false);

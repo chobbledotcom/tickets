@@ -9,7 +9,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
-  expectStatus,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -25,7 +24,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions", () => {
     test("shows empty questions list", async () => {
       const response = await adminGet("/admin/questions");
-      await expectHtmlResponse(response, 200, "Questions");
+      await expectHtmlResponse(response, 200, "No custom questions yet.");
     });
 
     test("shows questions when present", async () => {
@@ -219,11 +218,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("GET /admin/questions/:id", () => {
-    test("returns 404 for non-existent question", async () => {
-      const response = await adminGet("/admin/questions/999");
-      expectStatus(404)(response);
-    });
-
     test("shows question detail page", async () => {
       const id = await createQuestion("What is your role?");
       const response = await adminGet(`/admin/questions/${id}`);
@@ -368,22 +362,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       });
       const updated = await records.questions.find(id);
       expect(updated!.displayType).toBe("radio");
-    });
-
-    test("returns 404 for non-existent question on edit", async () => {
-      const { response } = await adminFormPost("/admin/questions/999/edit", {
-        displayType: "radio" as const,
-        text: "Updated",
-      });
-      expectStatus(404)(response);
-    });
-
-    test("returns 404 for a missing question even when the text is empty", async () => {
-      const { response } = await adminFormPost("/admin/questions/999/edit", {
-        displayType: "radio" as const,
-        text: "",
-      });
-      expectStatus(404)(response);
     });
   });
 

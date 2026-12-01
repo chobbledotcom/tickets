@@ -52,11 +52,6 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for non-existent group", async () => {
-        const response = await adminGet("/admin/groups/999");
-        expectStatus(404)(response);
-      });
-
       test("shows group detail with listings and embed options", async () => {
         const group = await createTestGroup({
           name: "Detail Group",

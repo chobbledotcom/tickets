@@ -6,6 +6,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -30,8 +31,7 @@ export const operationsSections = (): GuideSection[] => [
       faq("record_servicing_costs"),
       faq("servicing_and_profit"),
     ],
-    id: "servicing",
-    titleKey: "servicing",
+    ...sectionHeading("servicing"),
   },
   {
     entries: [
@@ -42,8 +42,7 @@ export const operationsSections = (): GuideSection[] => [
       faq("delivery_address_lookup"),
       faq("delivery_run_sheet"),
     ],
-    id: "logistics",
-    titleKey: "logistics",
+    ...sectionHeading("logistics"),
   },
   {
     entries: [
@@ -62,8 +61,7 @@ export const operationsSections = (): GuideSection[] => [
       faq("link_image_to_listing"),
       faq("delete_library_image"),
     ],
-    id: "images",
-    titleKey: "images",
+    ...sectionHeading("images"),
   },
   {
     entries: [
@@ -72,8 +70,7 @@ export const operationsSections = (): GuideSection[] => [
       faq("reservation_amount"),
       faq("assign_change_status"),
     ],
-    id: "attendee-statuses",
-    titleKey: "attendee_statuses",
+    ...sectionHeading("attendee-statuses"),
   },
   {
     entries: [
@@ -81,8 +78,7 @@ export const operationsSections = (): GuideSection[] => [
       faq("export_attendees_csv"),
       faq("where_are_attendee_actions"),
     ],
-    id: "attendees",
-    titleKey: "attendees",
+    ...sectionHeading("attendees"),
   },
   {
     entries: [
@@ -93,13 +89,11 @@ export const operationsSections = (): GuideSection[] => [
       faq("what_is_the_encryption_key_shown_on"),
       faq("do_backups_require_any_special_configuration"),
     ],
-    id: "backups",
-    titleKey: "backups",
+    ...sectionHeading("backups"),
   },
   {
     entries: [faq("why_does_my_site_say_it_s")],
-    id: "read-only-mode",
-    titleKey: "read_only_mode",
+    ...sectionHeading("read-only-mode"),
   },
   {
     entries: [
@@ -108,8 +102,7 @@ export const operationsSections = (): GuideSection[] => [
       faq("how_do_i_install_an_update"),
       faq("where_can_i_read_the_release_notes"),
     ],
-    id: "software-updates",
-    titleKey: "software_updates",
+    ...sectionHeading("software-updates"),
   },
   {
     entries: [
@@ -140,7 +133,6 @@ export const operationsSections = (): GuideSection[] => [
       ),
       faq("column_format_filters"),
     ],
-    id: "column-order",
-    titleKey: "column_order",
+    ...sectionHeading("column-order"),
   },
 ];

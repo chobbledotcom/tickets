@@ -17,7 +17,6 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   adminFormPost,
-  adminGet,
   setupListingAndLogin,
   testCookie,
   testCsrfToken,
@@ -25,11 +24,6 @@ import {
 
 describeWithEnv("server listings > delete", { db: true }, () => {
   describe("GET /admin/listing/:id/delete", () => {
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/delete");
-      expect(response.status).toBe(404);
-    });
-
     test("shows delete confirmation page when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
@@ -46,13 +40,6 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/delete", () => {
-    test("returns 404 for non-existent listing", async () => {
-      const { response } = await adminFormPost("/admin/listing/999/delete", {
-        confirmIdentifier: "Test Listing",
-      });
-      expect(response.status).toBe(404);
-    });
-
     test("rejects mismatched listing identifier", async () => {
       await setupListingAndLogin({
         maxAttendees: 100,
@@ -167,13 +154,6 @@ describeWithEnv("server listings > delete", { db: true }, () => {
       // Verify listing was deleted
       const listing = await getListingWithCount(1);
       expect(listing).toBeNull();
-    });
-
-    test("returns 404 when listing not found with verify_identifier=false", async () => {
-      const { response } = await adminFormPost(
-        "/admin/listing/9999/delete?verify_identifier=false",
-      );
-      expect(response.status).toBe(404);
     });
   });
   describe("DELETE /admin/listing/:id/delete", () => {

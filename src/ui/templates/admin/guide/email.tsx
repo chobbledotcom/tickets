@@ -3,6 +3,7 @@
  */
 
 import { t } from "#i18n";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -69,8 +70,7 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
       faq("confirmation_email_content"),
       faq("admin_notification_email_content"),
     ],
-    id: "email",
-    titleKey: "email_notifications",
+    ...sectionHeading("email"),
   },
   {
     entries: [
@@ -115,8 +115,7 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
       ),
       faq("template_error"),
     ],
-    id: "email-templates",
-    titleKey: "email_templates",
+    ...sectionHeading("email-templates"),
   },
   {
     entries: [
@@ -128,7 +127,6 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
       faq("what_is_the_bcc_email_app_option"),
       faq("can_i_see_how_often_i_ve"),
     ],
-    id: "bulk-email",
-    titleKey: "bulk_email",
+    ...sectionHeading("bulk-email"),
   },
 ];

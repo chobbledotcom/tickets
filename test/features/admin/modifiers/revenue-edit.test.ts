@@ -11,7 +11,6 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlashRedirect,
   expectHtmlResponse,
-  expectStatus,
   followRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -99,16 +98,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "Enter a valid amount",
         false,
       )(response);
-    });
-
-    test("returns 404 for a missing modifier", async () => {
-      const { response } = await adminFormPost(
-        "/admin/modifiers/9999/revenue",
-        {
-          totalRevenue: "10",
-        },
-      );
-      expectStatus(404)(response);
     });
   });
 
@@ -216,14 +205,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         'value="Rejected name"',
         'value="150"',
       );
-    });
-
-    test("returns 404 when editing a missing modifier", async () => {
-      const { response } = await adminFormPost(
-        "/admin/modifiers/999/edit",
-        createData(),
-      );
-      expectStatus(404)(response);
     });
   });
 

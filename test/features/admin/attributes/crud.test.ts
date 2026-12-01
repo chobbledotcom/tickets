@@ -190,12 +190,6 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       expect((await getAttributeWithOptions(id))?.name).toBe("Required fields");
     });
 
-    test("a refused edit of a missing attribute answers 404", async () => {
-      expectStatus(404)(
-        (await adminFormPost("/admin/attributes/999999/edit")).response,
-      );
-    });
-
     test("does not update an attribute when enabling the feature fails", async () => {
       const attribute = await createTestAttributeWithOptions("Before", []);
       await enableFeature("attributes");

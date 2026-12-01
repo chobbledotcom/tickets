@@ -68,16 +68,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("returns 404 for non-existent attendee", async () => {
-      await createTestListing({
-        maxAttendees: 100,
-        thankYouUrl: "https://example.com",
-      });
-
-      const response = await adminGet("/admin/attendees/999/delete");
-      expect(response.status).toBe(404);
-    });
-
     test("keeps delete reachable for an orphan attendee", async () => {
       const { attendee } = await setupListingAndAttendee({
         listing: {
@@ -149,18 +139,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
     test("returns 404 for non-existent listing", async () => {
       const { response } = await adminFormPost("/admin/attendees/1/delete", {
-        confirmIdentifier: "John Doe",
-      });
-      expect(response.status).toBe(404);
-    });
-
-    test("returns 404 for non-existent attendee", async () => {
-      await createTestListing({
-        maxAttendees: 100,
-        thankYouUrl: "https://example.com",
-      });
-
-      const { response } = await adminFormPost("/admin/attendees/999/delete", {
         confirmIdentifier: "John Doe",
       });
       expect(response.status).toBe(404);

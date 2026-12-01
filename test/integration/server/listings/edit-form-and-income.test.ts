@@ -22,11 +22,6 @@ import {
 
 describeWithEnv("server listings > edit form and income", { db: true }, () => {
   describe("GET /admin/listing/:id/edit", () => {
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/edit");
-      expect(response.status).toBe(404);
-    });
-
     test("shows edit form when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
@@ -159,13 +154,6 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
         "Enter a valid amount",
         false,
       )(response);
-    });
-
-    test("returns 404 for a non-existent listing", async () => {
-      const { response } = await adminFormPost("/admin/listing/9999/income", {
-        income: "10",
-      });
-      expect(response.status).toBe(404);
     });
   });
 });

@@ -7,6 +7,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -22,8 +23,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
         faq("how_do_i_register_a_subdomain"),
         faq("can_i_use_both_a_subdomain_and"),
       ],
-      id: "host-subdomain",
-      titleKey: "host_subdomain",
+      ...sectionHeading("host-subdomain"),
     },
     {
       entries: [
@@ -34,8 +34,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
         faq("what_if_validation_fails"),
         faq("which_domain_is_used_for_ticket_links"),
       ],
-      id: "custom-domain",
-      titleKey: "custom_domain",
+      ...sectionHeading("custom-domain"),
     },
     {
       entries: [
@@ -70,8 +69,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
         faq("what_is_debug_page"),
         faq("what_is_the_debug_footer"),
       ],
-      id: "settings",
-      titleKey: "settings_overview",
+      ...sectionHeading("settings"),
     },
 
     hostConfig?.builderEnabled
@@ -83,8 +81,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
             faq("can_i_add_a_site_record_without"),
             faq("what_happens_when_a_site_plan"),
           ],
-          id: "built-sites",
-          titleKey: "built_sites",
+          ...sectionHeading("built-sites"),
         }
       : null,
   ]);

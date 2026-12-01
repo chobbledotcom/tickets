@@ -16,6 +16,7 @@ import {
   providerCurrencyBlock,
 } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
+import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { SettingsPageState } from "#templates/admin/settings.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
@@ -161,7 +162,7 @@ export const ProviderCredentialsForm = (
       {configured && <ModeNotice mode={mode} provider={provider} />}
       <p>
         <small>
-          <a href="/admin/guide#payment-setup">
+          <a href={guideHref("payment-setup")}>
             {t("settings.provider.guide_link")}
           </a>
         </small>
@@ -209,7 +210,7 @@ export const SquareWebhookForm = (s: SettingsPageState): JSX.Element | null => {
       <div class="prose">
         <h2>{t("settings.square.webhook_heading")}</h2>
         <p>
-          <a href="/admin/guide#payment-setup">
+          <a href={guideHref("payment-setup")}>
             {t("settings.square.webhook_guide_link")}
           </a>
         </p>

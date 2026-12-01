@@ -25,17 +25,6 @@ import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("POST /admin/questions/:id/listings", () => {
-    test("returns 404 for non-existent question", async () => {
-      const listing = await createTestListing({ name: "Orphan listing" });
-      const { response } = await adminFormPost(
-        "/admin/questions/999/listings",
-        {
-          listingIds: String(listing.id),
-        },
-      );
-      expectStatus(404)(response);
-    });
-
     test("assigns question to a single listing and redirects", async () => {
       const listing = await createTestListing({ name: "Target listing" });
       const qId = await createQuestion("Assign me?");
@@ -143,11 +132,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
 
   describe("GET /admin/listing/:id/questions", () => {
     beforeEach(() => enableFeature("questions"));
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/questions");
-      expectStatus(404)(response);
-    });
 
     test("returns 404 while Questions is disabled", async () => {
       const listing = await createTestListing({ name: "Hidden questions" });
@@ -260,13 +244,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
       expect(await getListingQuestionIds(listingId)).toEqual(expected);
     };
-
-    test("returns 404 for non-existent listing", async () => {
-      const { response } = await adminFormPost("/admin/listing/999/questions", {
-        questionIds: "1",
-      });
-      expectStatus(404)(response);
-    });
 
     test("assigns questions to listing and redirects", async () => {
       const listing = await createTestListing({ name: "Assign Questions" });

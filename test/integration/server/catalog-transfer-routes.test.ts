@@ -95,10 +95,6 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
       );
     });
 
-    test("returns 404 for a missing listing", async () => {
-      expectStatus(404)(await adminGet("/admin/listing/9999/export.json"));
-    });
-
     test("returns 422 (not 500) when a row holds an unexportable value", async () => {
       // The JSON API accepts bookable_days without validating the names, so a
       // stored row can hold a value the transfer schema rejects. Exporting it

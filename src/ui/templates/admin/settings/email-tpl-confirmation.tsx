@@ -3,6 +3,7 @@
  */
 
 import { t } from "#i18n";
+import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { emailTemplateFields } from "#templates/components/email-template-fields.tsx";
 import {
@@ -19,7 +20,7 @@ export const ConfirmationEmailTemplateForm: AdvancedSettingsSection = (s) => (
     description={
       <p>
         Customise the registration confirmation email sent to attendees (
-        <a href="/admin/guide#email-templates">template guide</a>). Uses{" "}
+        <a href={guideHref("email-templates")}>template guide</a>). Uses{" "}
         <a href="https://liquidjs.com/" rel="noopener" target="_blank">
           Liquid
         </a>{" "}
