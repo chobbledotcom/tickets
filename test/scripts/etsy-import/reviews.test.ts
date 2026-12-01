@@ -76,6 +76,18 @@ describe("Etsy review scrape", () => {
     });
   });
 
+  test("refuses a review row without its required fields", async () => {
+    const fetchFn = () => Promise.resolve(answer([{}]));
+    await expect(
+      scrapeEtsyReviews({
+        fetch: fetchFn as typeof fetch,
+        maxReviews: 20,
+        shop: "shop",
+        token: "secret",
+      }),
+    ).rejects.toThrow(/invalid review/);
+  });
+
   test("refuses an answer that is not a review list", async () => {
     const fetchFn = () => Promise.resolve(answer({ reviews: [] }));
     await expect(

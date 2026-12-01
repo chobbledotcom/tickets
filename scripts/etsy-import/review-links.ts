@@ -48,8 +48,9 @@ export const reviewLinkTargets = ({
     ...groupIds.map((id) => ({ id, kind: "group" as const })),
     ...namedContent(options, text),
   ];
-  const keys = targets.map((target) => `${target.kind}:${target.id}`);
-  return targets.filter(
-    (_target, index) => keys.indexOf(keys[index] ?? "") === index,
-  );
+  return [
+    ...new Map(
+      targets.map((target) => [`${target.kind}:${target.id}`, target]),
+    ).values(),
+  ];
 };
