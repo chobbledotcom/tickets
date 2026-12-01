@@ -8,13 +8,11 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import type { Api } from "#test/blackbox/api.ts";
-import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import type { App } from "#test/blackbox/driver.ts";
 import {
-  addBooking,
-  addGroup,
-  addListing,
+  addShopRecords,
+  loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -132,18 +130,12 @@ const both = (
 });
 
 const seededShop = async (): Promise<Shop> => {
-  const app = createApp(inProcess);
-  await app.logIn();
-  for (const { slug } of ADMIN_FEATURES) {
-    await app.submit(`/admin/features/${slug}`, { enabled: "true" });
-  }
+  const app = await loggedInWithFeatures();
   const keyId = await addedThrough(app, "/admin/api-keys", () =>
     openApi(app, "Robot key"),
   );
   const api = await openApi(app);
-  const listing = await addListing(api, { max_attendees: 5, name: "Big Show" });
-  const groupId = await addGroup(api, "Summer Club");
-  const attendeeId = await addBooking(api, listing, { name: "Ann Lee" });
+  const { attendeeId, groupId, listing } = await addShopRecords(api);
   const attributeId = await createdId(
     api,
     "/api/admin/attributes",

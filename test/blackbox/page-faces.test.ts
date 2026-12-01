@@ -9,13 +9,11 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { mapParallel } from "#fp";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
-import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import type { App } from "#test/blackbox/driver.ts";
 import {
-  addBooking,
-  addGroup,
-  addListing,
+  addShopRecords,
+  loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -36,16 +34,6 @@ const faceOf = (html: string): string => {
     html.includes("admin-subnav") ? "sub-nav" : "no sub-nav",
     guide?.[1] ?? "-",
   ].join(" | ");
-};
-
-/** Open every feature, so that each section shows. */
-const loggedInWithFeatures = async (): Promise<App> => {
-  const app = createApp(inProcess);
-  await app.logIn();
-  for (const { slug } of ADMIN_FEATURES) {
-    await app.submit(`/admin/features/${slug}`, { enabled: "true" });
-  }
-  return app;
 };
 
 /** Routes that answer a file or a fragment, not a page. */
@@ -190,13 +178,11 @@ describeWithEnv("the face of each admin page", { db: true }, () => {
   test("the pages of a listing, a group, and a booking", async () => {
     const app = await loggedInWithFeatures();
     const api = await openApi(app);
-    const listing = await addListing(api, { max_attendees: 5, name: "Walk" });
-    const group = await addGroup(api, "Tour");
-    const booking = await addBooking(api, listing, { name: "Alice" });
+    const { attendeeId, groupId, listing } = await addShopRecords(api);
     const records = [
       ["/admin/listing/", listing.id],
-      ["/admin/groups/", group],
-      ["/admin/attendee", booking],
+      ["/admin/groups/", groupId],
+      ["/admin/attendee", attendeeId],
     ] as const;
     const pages = Object.keys(PAGES_OF_RECORDS).map(
       (pattern): [string, string] => {
