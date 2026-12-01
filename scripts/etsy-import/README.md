@@ -1,0 +1,74 @@
+# Etsy listing import
+
+Scrape an Etsy shop through Apify and import its listings into a Tickets site.
+The site keeps each Etsy listing id in an External Source named `Etsy`.
+
+The tool writes only listings, listing prices, images, and External Source
+links. It never changes an existing listing name, description, visibility, or
+attribute links.
+
+## Setup
+
+Set these values in the repository `.env` file:
+
+- `API_HOSTNAME` or `BASE_URL`: the Tickets site address.
+- `API_KEY`: the site admin API key.
+- `APIFY_TOKEN` or `APIFY_API_TOKEN`: the Apify token.
+
+The site must have the External sources feature on. If the feature is off, the
+command stops before it writes.
+
+## Scrape
+
+```sh
+deno task etsy:scrape --shop https://www.etsy.com/shop/example
+```
+
+The default snapshot is `.scratch/etsy-apify.json`. Use `--out` to write
+another path. The scrape writes the whole snapshot, or no snapshot.
+
+The command reads the `epctex/etsy-scraper` actor with a residential proxy.
+Use `--country` to set the proxy country. Use `--max-items` and `--end-page` to
+bound the run.
+
+## Import
+
+```sh
+deno task etsy:import --snapshot .scratch/etsy-apify.json --currency GBP --plan
+deno task etsy:import --snapshot .scratch/etsy-apify.json --currency GBP
+```
+
+The `--plan` run writes nothing. It prints the decision for each Etsy listing.
+
+The import uses these rules:
+
+1. An existing Etsy link names the listing.
+2. `--link <etsy-id>=<listing-id>` names the listing by hand.
+3. One exact folded name match links the listing.
+4. One fuzzy match at or above `--min-score` links the listing. The default
+   score is `0.7`. Use `--no-fuzzy` to turn this rule off.
+5. No match creates a hidden listing.
+
+Two equal matches stop the row. Use `--link` to name the listing.
+
+A new listing takes the first Etsy title segment as its name. It takes the Etsy
+description. It has price `0` when the snapshot has no price in the wanted
+currency.
+
+An existing listing takes the snapshot price only when its currency matches
+`--currency`. The default is `GBP`. A price in another currency leaves the
+stored price alone and the report says `price_pending`.
+
+Images use the name `etsy-<etsy-id>-<position>`. A rerun reuses an image with
+that name. An image linked to another record is a row fault.
+
+## Report
+
+The import prints one JSON report. The report holds every row result and a
+summary. A row fault does not stop the other rows. The command exits `1` when a
+row has a fault.
+
+## Limits
+
+This tool does not port the Southport catalogue extractor, the payload builder,
+the page and review content, or the Southport `Range` attribute rule.
