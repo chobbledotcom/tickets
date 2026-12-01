@@ -143,7 +143,7 @@ describeWithEnv(
       assert(!html.includes('name="hasLogistics"'));
       expectIncludesAll(html, [
         'href="/admin/guide#logistics"',
-        "Logistics guide",
+        "Logistics &amp; deliveries guide",
         "Logistics agents",
         'href="/admin/logistics/7"',
       ]);

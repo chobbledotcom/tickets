@@ -17,7 +17,7 @@ describe("settingsPage", () => {
       "<title>Site settings</title>",
       "Page body line",
       'href="/admin/guide#settings"',
-      "Settings guide",
+      "Settings overview guide",
     ]);
   });
 

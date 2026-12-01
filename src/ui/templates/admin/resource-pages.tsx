@@ -28,12 +28,10 @@ import {
   type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
-import {
-  ActionButton,
-  guideFooterFor,
-} from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   translatedTableColumn,
@@ -69,10 +67,10 @@ export const formFields =
     <Raw html={getForm().render()} />
   );
 
-/** A list part without its rows, its context, its empty note, and its guide
- *  footer, kept apart for each shape of the list. */
+/** A list part without its rows, its context, and its empty note, kept apart
+ *  for each shape of the list. */
 type ListPartFacet<TRow, Part = AdminPageListPart<TRow>> = Part extends unknown
-  ? Omit<Part, "context" | "empty" | "guideFooter" | "items">
+  ? Omit<Part, "context" | "empty" | "items">
   : never;
 
 /** The list-page facet of a resource: the spec's list part without its rows,
@@ -83,10 +81,8 @@ export type ResourceList<TRow> = ListPartFacet<TRow> & {
   add?: string;
   /** Empty-state markup when the list has no rows (nothing when omitted). */
   empty?: Child;
-  /** The guide section that the footer links. The link text is
-   *  `<resource>.guide_link`. Only staff see the link, because the guide
-   *  refuses the other roles. */
-  guide?: string;
+  /** The guide section that the link under the list opens. */
+  guide?: GuideSectionId;
 };
 
 /** A resource's pages: each facet it declares becomes one page. */
@@ -230,19 +226,8 @@ export const defineAdminResourcePages = <
       ...(add === undefined ? {} : { actions: addButton(newPath, add) }),
       active: config.active,
       flash: { error, success },
-      list: {
-        ...list,
-        empty,
-        guideFooter:
-          guide === undefined
-            ? undefined
-            : guideFooterFor(
-                `${adminPattern("guide")}#${guide}`,
-                `${config.resource}.guide_link`,
-                session.adminLevel,
-              ),
-        items: rows,
-      },
+      guide,
+      list: { ...list, empty, items: rows },
       session,
       title: label("listTitle"),
     });

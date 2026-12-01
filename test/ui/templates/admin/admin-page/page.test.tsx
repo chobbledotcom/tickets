@@ -30,9 +30,12 @@ describe("the data-page opener the backup and update dashboards share", () => {
   beforeAll(setupAdminPageTest);
 
   const opener = (active: string | undefined) =>
-    flashDataPage<{ note: string }>("backup.page_title", active, ({ note }) => (
-      <p>{note}</p>
-    ));
+    flashDataPage<{ note: string }>(
+      "backup.page_title",
+      active,
+      "backups",
+      ({ note }) => <p>{note}</p>,
+    );
 
   test("marks the nav section the caller names, and renders the body and notices", () => {
     const html = opener("/admin/backup")(
@@ -51,6 +54,9 @@ describe("the data-page opener the backup and update dashboards share", () => {
     ]);
     expect(html.indexOf("Restore failed")).toBeLessThan(
       html.indexOf("<p>Snapshot</p>"),
+    );
+    expect(html.indexOf("<p>Snapshot</p>")).toBeLessThan(
+      html.indexOf('href="/admin/guide#backups"'),
     );
   });
 

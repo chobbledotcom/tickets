@@ -19,7 +19,6 @@ import {
 } from "#shared/listing-defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ListingSectionFieldset } from "#templates/admin/money-summary.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
@@ -207,25 +206,20 @@ export const adminListingDefaultsPage = (
   return renderAdminPageSpec({
     active: "/admin/listing-defaults",
     body: (
-      <>
-        <SaveForm
-          action="/admin/listing-defaults"
-          id="listing-defaults"
-          submitLabel={t("listing_defaults.save")}
-        >
-          <div class="prose">
-            <h2>{t("listing_defaults.title")}</h2>
-            <p>{t("listing_defaults.intro")}</p>
-          </div>
-          {fields.map(renderField)}
-        </SaveForm>
-
-        <GuideFooter href="/admin/guide#listings">
-          {t("listing_defaults.guide_link")}
-        </GuideFooter>
-      </>
+      <SaveForm
+        action="/admin/listing-defaults"
+        id="listing-defaults"
+        submitLabel={t("listing_defaults.save")}
+      >
+        <div class="prose">
+          <h2>{t("listing_defaults.title")}</h2>
+          <p>{t("listing_defaults.intro")}</p>
+        </div>
+        {fields.map(renderField)}
+      </SaveForm>
     ),
     flash: { error, success },
+    guide: "listings",
     session,
     title: t("listing_defaults.title"),
   });

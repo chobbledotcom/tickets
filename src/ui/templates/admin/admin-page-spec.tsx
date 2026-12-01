@@ -14,6 +14,8 @@ import type {
   TableColumn,
 } from "#shared/tables/column.ts";
 import { AgentHeader } from "#templates/admin/agent-header.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
+import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
 import { MarkdownPreviewTemplate } from "#templates/admin/markdown-preview.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
@@ -137,12 +139,11 @@ type AdminPageListFields<TItem, TContext> = TableContextOptions<TContext> & {
   frame?: (section: Child) => Child;
   /** Optional move controls, hidden with their column in read-only mode. */
   reorder?: ReorderColumnOptions<TItem> | undefined;
-  guideFooter?: Child;
 };
 
-/** The standard list body: intro, then the list or its empty note, then the
- *  guide footer. The list is the table its columns describe, or the page's
- *  own `render` over the items — never both. */
+/** The standard list body: intro, then the list or its empty note. The list
+ *  is the table its columns describe, or the page's own `render` over the
+ *  items — never both. */
 export type AdminPageListPart<TItem, TContext = undefined> =
   | (AdminPageListFields<TItem, TContext> & {
       columns: readonly TableColumn<TItem, TContext>[];
@@ -181,13 +182,15 @@ export type AdminPageSpec<TItem = never, TContext = undefined> = {
   headExtra?: string;
   /** Top action row contents. AdminPage renders the scaffold around them. */
   actions?: Child;
+  /** The guide section that the link under the body opens. */
+  guide?: GuideSectionId | undefined;
   list?: AdminPageListPart<TItem, TContext>;
   form?: AdminPageFormPart;
   body?: Child;
   staff?: { heading?: Child };
 };
 
-/** The standard list body: intro, list-or-empty, guide footer. */
+/** The standard list body: intro, then list-or-empty. */
 const listBody = <TItem, TContext>(
   list: AdminPageListPart<TItem, TContext>,
 ): JSX.Element => {
@@ -208,9 +211,16 @@ const listBody = <TItem, TContext>(
     <>
       {list.intro}
       {list.frame !== undefined ? list.frame(section) : section}
-      {list.guideFooter}
     </>
   );
+};
+
+/** The guide link under a page body, when the page names a section. */
+const pageGuideFooter = <TItem, TContext>(
+  spec: AdminPageSpec<TItem, TContext>,
+): JSX.Element | null => {
+  if (spec.guide === undefined) return null;
+  return guideFooter(spec.guide, spec.session.adminLevel);
 };
 
 /** The render function a flash-carrying admin page exposes: given the viewer's
@@ -242,6 +252,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
           spec.staff.heading
         )}
         {spec.body}
+        {pageGuideFooter(spec)}
       </Layout>,
     );
   }
@@ -276,6 +287,7 @@ export const renderAdminPageSpec = <TItem, TContext = undefined>(
       {...(spec.actions !== undefined ? { actions: spec.actions } : {})}
     >
       {body}
+      {pageGuideFooter(spec)}
     </AdminPage>,
   );
 };

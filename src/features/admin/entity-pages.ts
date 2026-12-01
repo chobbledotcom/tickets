@@ -36,6 +36,7 @@ import {
   type ResolvedAction,
   type SummaryRow,
 } from "#templates/admin/entity-pages.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import type { IconName } from "#templates/components/actions.tsx";
 import { type AdminLevel, isOwnerRole } from "#types";
@@ -168,9 +169,8 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
    * and its GET auth floor — the weakest role that can see any tab. Neither
    * is written here a second time. */
   destination: AdminDestinationId;
-  /** A guide link rendered at the very bottom of the body via `GuideFooter`,
-   *  matching every other admin page (for example, the Site content editors). */
-  guideFooter?: SlotLoader<E>;
+  /** The guide section that the link under the body opens. */
+  guide?: GuideSectionId;
   load: (id: Id, session: AuthSession) => Promise<E | null>;
   /** What the admin nav marks active. A single-item entity page passes
    * `{ section }` so the section's top link highlights without re-opening its
@@ -387,16 +387,15 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       opts.panel,
       def.recordId,
     );
-    const [banner, guideFooter, proseExtra, titleNav] = await Promise.all([
+    const [banner, proseExtra, titleNav] = await Promise.all([
       resolveSlot(def.banner, entity, ctx),
-      resolveSlot(def.guideFooter, entity, ctx),
       resolveSlot(def.proseExtra, entity, ctx),
       def.titleNav?.(entity, ctx) ?? null,
     ]);
     return htmlResponse(
       entityPageView({
         banner,
-        guideFooter,
+        guide: def.guide,
         navActive: def.navActive,
         proseExtra,
         sections,

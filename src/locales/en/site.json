@@ -1,5 +1,4 @@
 {
-  "site.guide_link": "Public site guide",
   "site.home.heading": "Home page",
   "site.home.title_label": "Website title",
   "site.home.title_hint": "Displayed as the main heading on all public pages (max {max} characters).",

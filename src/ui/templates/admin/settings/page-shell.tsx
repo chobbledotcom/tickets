@@ -7,7 +7,6 @@
 
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { NavActive } from "#templates/admin/nav.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import type { AdminSession, Theme } from "#types";
 
 /** Open a settings page: pass the title (and optional nav path), then the
@@ -20,12 +19,8 @@ export const settingsPage =
   (body: JSX.Element): string =>
     renderAdminPageSpec({
       active: active ?? "/admin/settings",
-      body: (
-        <>
-          {body}
-          {guideFooterFor("/admin/guide#settings", "settings.guide_link")}
-        </>
-      ),
+      body,
+      guide: "settings",
       session,
       theme,
       title,

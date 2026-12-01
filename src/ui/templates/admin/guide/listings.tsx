@@ -5,6 +5,7 @@
 import { formatCurrency } from "#shared/currency.ts";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -23,8 +24,7 @@ export const textFormattingSection: GuideSection = {
     faq("insert_image_in_text"),
     faq("preview_text_in_a_window"),
   ],
-  id: "text-formatting",
-  titleKey: "text_formatting",
+  ...sectionHeading("text-formatting"),
 };
 
 export const listingsSections = (): GuideSection[] => [
@@ -89,8 +89,7 @@ export const listingsSections = (): GuideSection[] => [
       faq("how_do_i_resend_a_confirmation_email"),
       faq("add_terms_and_conditions"),
     ],
-    id: "listings",
-    titleKey: "listings",
+    ...sectionHeading("listings"),
   },
   {
     entries: [
@@ -99,8 +98,7 @@ export const listingsSections = (): GuideSection[] => [
       faq("sell_now_for_a_later_season"),
       faq("adult_and_child_prices"),
     ],
-    id: "time-slots",
-    titleKey: "time_slots",
+    ...sectionHeading("time-slots"),
   },
   {
     entries: [
@@ -110,8 +108,7 @@ export const listingsSections = (): GuideSection[] => [
       faq("hide_package_listings"),
       faq("package_capacity"),
     ],
-    id: "packages",
-    titleKey: "packages",
+    ...sectionHeading("packages"),
   },
   {
     entries: [
@@ -119,8 +116,7 @@ export const listingsSections = (): GuideSection[] => [
       faq("how_modifier_values_work"),
       faq("modifier_value_precision"),
     ],
-    id: "modifiers",
-    titleKey: "modifiers",
+    ...sectionHeading("modifiers"),
   },
   {
     entries: [
@@ -131,8 +127,7 @@ export const listingsSections = (): GuideSection[] => [
       faq("share_questions_between_listings"),
       faq("where_to_see_answers"),
     ],
-    id: "questions",
-    titleKey: "booking_questions",
+    ...sectionHeading("questions"),
   },
   {
     entries: [faq("combine_multiple_listings"), faq("facebook_403_error")],
@@ -147,8 +142,7 @@ export const listingsSections = (): GuideSection[] => [
       faq("build_site_page"),
       faq("news_posts"),
     ],
-    id: "public-site",
-    titleKey: "public_site",
+    ...sectionHeading("public-site"),
   },
   textFormattingSection,
 ];

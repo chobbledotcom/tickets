@@ -6,6 +6,7 @@ import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import { durationWords } from "#shared/format-units.ts";
 import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -71,8 +72,7 @@ export const paymentsSections = (): GuideSection[] => [
       faq("stripe_test_vs_live_keys"),
       faq("test_or_live_credentials"),
     ],
-    id: "payment-setup",
-    titleKey: "payment_setup",
+    ...sectionHeading("payment-setup"),
   },
   {
     entries: [
@@ -86,8 +86,7 @@ export const paymentsSections = (): GuideSection[] => [
       faq("refund_fails"),
       faq("refund_same_attendee_twice"),
     ],
-    id: "refunds",
-    titleKey: "refunds",
+    ...sectionHeading("refunds"),
   },
   {
     entries: [
@@ -96,8 +95,7 @@ export const paymentsSections = (): GuideSection[] => [
       faq("ledger_entry_kinds"),
       faq("ledger_manual_entries"),
     ],
-    id: "ledger",
-    titleKey: "ledger",
+    ...sectionHeading("ledger"),
   },
   {
     entries: [
@@ -105,19 +103,14 @@ export const paymentsSections = (): GuideSection[] => [
       faq("invoices_turning_on"),
       faq("invoices_without_email"),
     ],
-    id: "invoices",
-    titleKey: "invoices",
+    ...sectionHeading("invoices"),
   },
-  faqSection(
-    "subscriptions",
-    [
-      "subscriptions_selling",
-      "subscriptions_page",
-      "subscriptions_cancelling",
-      "subscriptions_still_charging",
-    ],
-    "subscriptions",
-  ),
+  faqSection("subscriptions", [
+    "subscriptions_selling",
+    "subscriptions_page",
+    "subscriptions_cancelling",
+    "subscriptions_still_charging",
+  ]),
   {
     entries: [
       faq("how_daily_listings_work"),
@@ -149,7 +142,6 @@ export const paymentsSections = (): GuideSection[] => [
       ),
       faq("what_are_holidays"),
     ],
-    id: "holidays",
-    titleKey: "daily_listings_and_holidays",
+    ...sectionHeading("holidays"),
   },
 ];

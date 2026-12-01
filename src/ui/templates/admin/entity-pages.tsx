@@ -20,6 +20,7 @@ import { getFlashFormId } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
 import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import type { NavActive } from "#templates/admin/nav.tsx";
 import { ActionButton, type IconName } from "#templates/components/actions.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
@@ -214,10 +215,8 @@ const TabStrip = ({ tabs }: { tabs: TabLink[] }): JSX.Element => (
 /** Everything the page shell needs, all IO already done. */
 export interface EntityPageView {
   banner: JSX.Element | null;
-  /** Optional guide link rendered at the very bottom of the body, matching the
-   *  `GuideFooter` every other admin page uses (e.g. the Site content editors'
-   *  "Guide: pages, news & images" link). */
-  guideFooter?: JSX.Element | null;
+  /** The guide section that the link under the body opens. */
+  guide?: GuideSectionId | undefined;
   navActive: NavActive;
   /** Optional extra content rendered inside the prose block, right after the
    *  `<h1>` (e.g. the attendee page's "Add a note" link). */
@@ -260,10 +259,10 @@ export const entityPageView = (view: EntityPageView): string =>
             <PageBlock>{section}</PageBlock>
           ))}
         </PageRegions>
-        {view.guideFooter}
       </>
     ),
     contentClassName: "entity-page",
+    guide: view.guide,
     session: view.session,
     title: view.title,
   });

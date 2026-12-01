@@ -6,6 +6,7 @@ import { t } from "#i18n";
 import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
+import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -19,7 +20,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
       description={
         <p>
           {t("settings.advanced.email_notifications_hint")}{" "}
-          <a href="/admin/guide#email">Setup guide</a>.
+          <a href={guideHref("email")}>Setup guide</a>.
         </p>
       }
       endpoint="email"

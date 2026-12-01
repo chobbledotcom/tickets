@@ -33,6 +33,18 @@ describe("the single-form page", () => {
       "<p>owner</p>",
       `<title>${t("admin.seeds.title")}</title>`,
     ]);
+    assert(!html.includes("guide-footer"));
+  });
+
+  test("links the guide section it names under the form", () => {
+    const html = flashFormPage(
+      "admin.seeds.title",
+      "/admin/settings",
+      () => <p>Form</p>,
+      "import-export",
+    )(OWNER_SESSION);
+
+    assertStringIncludes(html, 'href="/admin/guide#import-export"');
   });
 
   test("shows the notices its route passes back", () => {
@@ -48,16 +60,17 @@ describe("the other opener families", () => {
   beforeAll(setupAdminPageTest);
 
   test("the opts-bag page shows the bag's notices in their channels", () => {
-    const html = flashOptsPage("admin.seeds.title", "/admin/settings")(
-      OWNER_SESSION,
-      { error: "Name is taken", success: "Saved" },
-      <p>Body</p>,
-    );
+    const html = flashOptsPage(
+      "admin.seeds.title",
+      "/admin/settings",
+      "user-classes",
+    )(OWNER_SESSION, { error: "Name is taken", success: "Saved" }, <p>Body</p>);
 
     expectIncludesAll(html, [
       '<div class="success" role="alert">Saved</div>',
       'class="error"',
       "Name is taken",
+      'href="/admin/guide#user-classes"',
     ]);
   });
 
@@ -68,14 +81,28 @@ describe("the other opener families", () => {
     )(<p>Body</p>);
 
     expectIncludesAll(html, ['class="error"', "Date clashes", "<p>Body</p>"]);
+    assert(!html.includes("guide-footer"));
+  });
+
+  test("the error page links the guide section it names", () => {
+    const html = errorAdminPage(
+      "admin.seeds.title",
+      "/admin/settings",
+      "questions",
+    )(
+      OWNER_SESSION,
+      undefined,
+    )(<p>Body</p>);
+
+    assertStringIncludes(html, 'href="/admin/guide#questions"');
   });
 
   test("a family with no notices renders none", () => {
-    const html = flashOptsPage("admin.seeds.title", "/admin/settings")(
-      OWNER_SESSION,
-      {},
-      <p>Body</p>,
-    );
+    const html = flashOptsPage(
+      "admin.seeds.title",
+      "/admin/settings",
+      "user-classes",
+    )(OWNER_SESSION, {}, <p>Body</p>);
 
     assert(!html.includes('role="alert"'));
   });

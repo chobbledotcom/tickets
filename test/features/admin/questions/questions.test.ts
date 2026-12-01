@@ -24,7 +24,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions", () => {
     test("shows empty questions list", async () => {
       const response = await adminGet("/admin/questions");
-      await expectHtmlResponse(response, 200, "Questions");
+      await expectHtmlResponse(response, 200, "No custom questions yet.");
     });
 
     test("shows questions when present", async () => {

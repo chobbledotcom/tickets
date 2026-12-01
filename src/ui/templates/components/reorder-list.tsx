@@ -13,8 +13,9 @@ import type {
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { GuideFooter, SubmitButton } from "#templates/components/actions.tsx";
+import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
 
@@ -94,11 +95,17 @@ export const reorderableListPage = <T,>(
     addFormHtml: string;
     addLabel: string;
     columns: readonly TableColumn<T>[];
-    guideHref: string;
-    guideLabel: Child;
+    guide: GuideSectionId;
   },
 ): string =>
-  errorAdminPage(opts.title, opts.basePath)(opts.session, opts.error)(
+  errorAdminPage(
+    opts.title,
+    opts.basePath,
+    opts.guide,
+  )(
+    opts.session,
+    opts.error,
+  )(
     <>
       <WritableOnly>
         <CsrfForm action={opts.basePath} id={opts.newFormId}>
@@ -113,7 +120,5 @@ export const reorderableListPage = <T,>(
         opts.reorder,
         opts.columns,
       )}
-
-      <GuideFooter href={opts.guideHref}>{opts.guideLabel}</GuideFooter>
     </>,
   );

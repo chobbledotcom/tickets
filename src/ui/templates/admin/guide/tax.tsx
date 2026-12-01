@@ -22,4 +22,4 @@ const TAX_ENTRY_IDS = [
 ] as const;
 /* jscpd:ignore-end */
 
-export const taxSection: GuideSection = faqSection("tax", TAX_ENTRY_IDS, "tax");
+export const taxSection: GuideSection = faqSection("tax", TAX_ENTRY_IDS);
