@@ -1,7 +1,11 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { assertAdminHtml, cachedAdminPage } from "#test-utils/assertions.ts";
+import {
+  assertAdminHtml,
+  cachedAdminPage,
+  expectIncludesAll,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -10,13 +14,13 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
 
   describe("GET /admin/schema", () => {
     test("renders every machine section with its diagram data", async () => {
-      await page(
+      expectIncludesAll(await page(), [
         "<h1>System map</h1>",
         'data-schema-atlas-machine="refund"',
         'data-schema-atlas-machine="review"',
         'data-schema-atlas-machine="row"',
         'id="schema-atlas-data"',
-      );
+      ]);
     });
 
     test("answers the map question in the static list", async () => {
@@ -31,11 +35,11 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
     });
 
     test("renders the live check with a clean answer", async () => {
-      await page(
+      expectIncludesAll(await page(), [
         'id="schema-check"',
         "Live check",
         "All stored records fit the system rules.",
-      );
+      ]);
     });
 
     test("lists an unknown SumUp state with its record id", async () => {
@@ -50,11 +54,11 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
     });
 
     test("answers clean when no SumUp money is unanswered", async () => {
-      await page(
+      expectIncludesAll(await page(), [
         'id="schema-unanswered"',
         "Money nobody has answered for",
         "No SumUp checkout needs your attention.",
-      );
+      ]);
     });
 
     test("counts and lists a SumUp row that still owes money", async () => {
