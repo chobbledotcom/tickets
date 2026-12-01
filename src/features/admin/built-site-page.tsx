@@ -11,7 +11,6 @@ import {
   panelTab,
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import {
   type FlankingNav,
   wrapAroundNeighbours,
@@ -178,8 +177,7 @@ export const builtSitePage: EditEntityPage<BuiltSite> = recordEditPage(
       updateTab,
       supportMessageTab,
     ],
-    guide: "built-sites",
-    navActive: adminPattern("builtSites"),
+    guide: true,
     titleNav: builtSitePagerNav,
   },
 );

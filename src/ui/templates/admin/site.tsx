@@ -4,6 +4,7 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { flashOptsPage } from "#templates/admin/admin-page.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
@@ -23,25 +24,25 @@ import type { AdminSession } from "#types";
  * any flash messages, then the page body. Every site editor links the
  * public-site guide section. */
 const siteEditorPage =
-  (title: string, active: string) =>
+  (title: string, route: AdminDestinationId) =>
   (
     session: AdminSession,
     error: string | undefined,
     success: string | undefined,
     body: Child,
   ): string =>
-    flashOptsPage(title, active, "public-site")(
-      session,
-      { error, success },
-      body,
-    );
+    flashOptsPage(title, route, true)(session, { error, success }, body);
 
 /** Bind a site editor page to its title, nav path, and a body built from the
  *  page's two stored values, giving back a `(session, a, b, error?, success?)
  *  => string` page. The three site editors differ only in their title/path and
  *  how they render their values — never in this wrapper. */
 const siteDataPage =
-  <A, B>(title: string, active: string, renderBody: (a: A, b: B) => Child) =>
+  <A, B>(
+    title: string,
+    route: AdminDestinationId,
+    renderBody: (a: A, b: B) => Child,
+  ) =>
   (
     session: AdminSession,
     a: A,
@@ -49,7 +50,7 @@ const siteDataPage =
     error?: string,
     success?: string,
   ): string =>
-    siteEditorPage(title, active)(
+    siteEditorPage(title, route)(
       session,
       error ?? undefined,
       success ?? undefined,
@@ -97,7 +98,7 @@ export const adminSiteHomePage = (
   error?: string,
   success?: string,
 ): string =>
-  siteEditorPage(t("site.home_title"), "/admin/site")(
+  siteEditorPage(t("site.home_title"), "site")(
     session,
     error,
     success,
@@ -173,7 +174,7 @@ const ContactFormIntro = ({
  */
 export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
   t("site.contact_title"),
-  SITE_PAGE_FORMS.contact.page,
+  "siteContact",
   (contactPageText, contactForm) => (
     <>
       <h2>{t("site.contact.heading")}</h2>
@@ -224,7 +225,7 @@ const OrderListingsNote = ({
  */
 export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
   t("site.order_title"),
-  SITE_PAGE_FORMS.order.page,
+  "siteOrder",
   (introText, state) => (
     <>
       <div class="prose">

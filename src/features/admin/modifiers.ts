@@ -30,7 +30,6 @@ import { type AuthSession, withAuth } from "#routes/auth.ts";
 import { adminRedirect, notFoundResponse } from "#routes/response.ts";
 import { formPolicyAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
@@ -182,8 +181,8 @@ const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),
-  guide: "modifiers",
-  navActive: { section: adminPattern("modifiers") },
+  guide: true,
+  navRoute: "modifier",
 });
 
 // The list and edit pages load the ledger-projected Modifier. The delete

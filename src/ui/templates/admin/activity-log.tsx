@@ -25,9 +25,9 @@ const activityLogPage =
   (session: AdminSession) =>
   (body: Child): string =>
     renderAdminPageSpec({
-      active: "/admin/log",
       body,
       guide: "activity-log",
+      route: "log",
       session,
       title,
     });

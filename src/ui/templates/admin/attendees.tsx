@@ -109,7 +109,6 @@ const attendeeConfirmPage = (
 ): string =>
   ConfirmPage({
     action: config.action,
-    active: "/admin/",
     buttonText: config.buttonText,
     children: (
       <AttendeeDetails
@@ -129,6 +128,7 @@ const attendeeConfirmPage = (
     label: t("admin.attendees.delete_label"),
     name: attendee.name,
     returnUrl,
+    route: "home",
     session,
     title: `${config.titleAction}: ${attendee.name}`,
     warning: (
@@ -290,7 +290,6 @@ export const adminRefundAllAttendeesPage = (
   );
   return ConfirmPage({
     action: `/admin/listing/${listing.id}/refund-all`,
-    active: "/admin/",
     buttonText: t("admin.attendees.refund_all_submit"),
     children:
       state.kind === "unavailable" ? (
@@ -306,6 +305,7 @@ export const adminRefundAllAttendeesPage = (
     error: state.flash,
     label: t("admin.attendees.refund_all_label"),
     name: listing.name,
+    route: "home",
     session,
     title: `Refund All: ${listing.name}`,
     warning,

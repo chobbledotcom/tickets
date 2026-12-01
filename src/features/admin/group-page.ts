@@ -14,7 +14,6 @@ import {
 } from "#routes/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -111,9 +110,6 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
     banner: groupNoteFeature.page.banner,
     destination: "group",
     load: (id) => loadGroupForPage(id),
-    // A single group is a page *within* the Groups section — highlight the top
-    // link, no "Add" sub-nav (see attendee-page.ts).
-    navActive: { section: adminPattern("groups") },
     proseExtra: groupNoteFeature.page.proseExtra,
     recordId: (group) => group.id,
     tabs: [

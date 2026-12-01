@@ -81,7 +81,7 @@ export const adminApiKeysPage = (
   },
 ): string =>
   renderAdminPage(
-    "/admin/api-keys",
+    "apiKeys",
     adminSession,
     t("api_keys.title"),
     <>
@@ -120,7 +120,7 @@ export const adminApiKeysPage = (
         </SaveForm>
       </WritableOnly>
     </>,
-    "api",
+    true,
   );
 
 /**
@@ -204,7 +204,7 @@ export const adminApiDocsPage = (
   adminEndpoints: EndpointDoc[],
 ): string =>
   renderAdminPage(
-    "/admin/api-keys",
+    "apiKeys",
     session,
     t("api_keys.docs_title"),
     <>

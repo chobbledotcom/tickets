@@ -400,7 +400,7 @@ export const adminDebugPage = (
   session: AdminSession,
   s: DebugPageState,
 ): string =>
-  settingsPage(t("debug.title"), "/admin/debug")(session, s.theme)(
+  settingsPage(t("debug.title"), "debug")(session, s.theme)(
     <>
       <div class="prose">
         <h1>{t("debug.heading")}</h1>

@@ -72,7 +72,7 @@ export const adminFeaturePage = ({
   success?: string | undefined;
   theme: Theme;
 }): string =>
-  settingsPage(t(feature.labelKey), "/admin/settings")(session, theme)(
+  settingsPage(t(feature.labelKey), "settings")(session, theme)(
     <>
       <p>
         <BackButton href="/admin/settings">

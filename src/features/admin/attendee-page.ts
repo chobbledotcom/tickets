@@ -54,7 +54,7 @@ import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { loadPreviousBookings } from "#routes/admin/previous-bookings.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPattern, adminRecordPath } from "#shared/admin-surface.ts";
+import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
@@ -361,9 +361,6 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
   },
   destination: "attendee",
   load: (id) => loadAttendeePageEntity(id),
-  // A single attendee is a page *within* the Attendees section: highlight the
-  // top-level link, but never re-open the section's "Add" sub-nav beside it.
-  navActive: { section: adminPattern("attendees") },
   proseExtra: ({ attendee }, ctx) =>
     attendeeNoteFeature.page.proseExtra(attendee, ctx),
   recordId: ({ attendee }) => attendee.id,

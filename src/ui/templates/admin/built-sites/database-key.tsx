@@ -62,7 +62,6 @@ export const DatabaseKeyRotationPage = ({
   site: BuiltSite;
 }): string =>
   renderAdminPageSpec({
-    active: "/admin/built-sites",
     body: (
       <div class="prose">
         <h1>{t("built_sites.database_key_rotating_title")}</h1>
@@ -75,6 +74,7 @@ export const DatabaseKeyRotationPage = ({
     headExtra: `<meta http-equiv="refresh" content="${DATABASE_KEY_PAUSE_SECONDS};url=${escapeHtml(
       finishUrl,
     )}">`,
+    route: "builtSites",
     session,
     title: t("built_sites.database_key_rotating_title"),
   });
