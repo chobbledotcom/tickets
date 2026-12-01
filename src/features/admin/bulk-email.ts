@@ -29,7 +29,7 @@ import {
 } from "#routes/admin/bulk-email-form.ts";
 import {
   handleTemplateSavePost,
-  templateDelete,
+  templateDeleteRoutes,
 } from "#routes/admin/bulk-email-templates.ts";
 import {
   errorRedirect,
@@ -361,9 +361,8 @@ const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
 export const adminHandlers = defineAdminRoutes({
   ...composeGetRoute,
   ...previewGetRoute,
-  "GET /admin/emails/templates/:id/delete": templateDelete.get,
+  ...templateDeleteRoutes,
   "POST /admin/emails/preview": handlePreviewPost,
   "POST /admin/emails/send": handleSendPost,
   "POST /admin/emails/templates": handleTemplateSavePost,
-  "POST /admin/emails/templates/:id/delete": templateDelete.post,
 });
