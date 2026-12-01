@@ -7,6 +7,10 @@ The tool writes only listings, listing prices, images, and External Source
 links. It never changes an existing listing name, description, visibility, or
 attribute links.
 
+Before the first write, the import reads every link in the Etsy source. An
+incoming Etsy id with a link updates its listing. It never creates a second
+copy for an id that the site already holds.
+
 ## Setup
 
 Set these values in the repository `.env` file:
@@ -60,7 +64,8 @@ An existing listing takes the snapshot price only when its currency matches
 stored price alone and the report says `price_pending`.
 
 Images use the name `etsy-<etsy-id>-<position>`. A rerun reuses an image with
-that name. An image linked to another record is a row fault.
+that name. The import links the image to the listing and leaves its other
+links in place. A new image takes the next place in the listing image order.
 
 ## Report
 

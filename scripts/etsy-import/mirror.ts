@@ -71,11 +71,8 @@ const mirrorExisting = (
   image: SiteImage,
 ): Promise<ImageResult> | ImageResult => {
   if (hasListing(image, context.listingId)) return done(image, "skipped");
-  if (image.items.length > 0) {
-    return failed("The image is already linked to another record.");
-  }
   return withImage(async () => {
-    const items = [listingItem(context.listingId)];
+    const items = [...image.items, listingItem(context.listingId)];
     await context.gateway.updateImageItems(image.id, items);
     return { ...image, items };
   }, "linked");

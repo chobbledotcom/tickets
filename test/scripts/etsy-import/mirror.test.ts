@@ -30,9 +30,9 @@ const gatewayOf = (overrides: Partial<SiteGateway> = {}): SiteGateway => ({
       urlPattern: "https://www.etsy.com/listing/{external_id}",
     }),
   listImages: empty,
+  listLinks: empty,
   listListings: empty,
   listSources: empty,
-  lookupLinks: empty,
   updateImageItems: noop,
   updateListing: noop,
   ...overrides,
@@ -69,33 +69,32 @@ const runMirror = (
 const runNew = (gateway: SiteGateway, request: typeof fetch, limit = 1) =>
   runMirror(gateway, [], rowOf([URL_ONE]), request, limit);
 
+const existingReport = async (items: SiteImage["items"]) => {
+  const images = [image(items)];
+  const report = await runMirror(gatewayOf(), images, rowOf([""]));
+  return { images, report };
+};
+
 const fail = (message: string) => () => Promise.reject(new Error(message));
 
 describe("Etsy image mirroring", () => {
-  test("handles existing images by their link state", async () => {
-    const cases = [
-      {
-        error: null,
-        items: image([{ item_id: 9, item_type: "listing" }]),
-        outcome: "skipped" as const,
-      },
-      {
-        error: "another record",
-        items: image([{ item_id: 8, item_type: "listing" }]),
-        outcome: "failed" as const,
-      },
-    ];
-    for (const testCase of cases) {
-      const report = await runMirror(
-        gatewayOf(),
-        [testCase.items],
-        rowOf([""]),
-      );
-      expect(report.report[testCase.outcome]).toBe(1);
-      if (testCase.error !== null) {
-        expect(report.errors[0]).toContain(testCase.error);
-      }
-    }
+  test("skips an image already linked to the listing", async () => {
+    const { report } = await existingReport([
+      { item_id: 9, item_type: "listing" },
+    ]);
+    expect(report.report.skipped).toBe(1);
+    expect(report.errors).toEqual([]);
+  });
+
+  test("links an image and keeps its other links", async () => {
+    const { images, report } = await existingReport([
+      { item_id: 8, item_type: "group" },
+    ]);
+    expect(report.report.linked).toBe(1);
+    expect(images[0]?.items).toEqual([
+      { item_id: 8, item_type: "group" },
+      { item_id: 9, item_type: "listing" },
+    ]);
   });
 
   test("links an unlinked existing image", async () => {

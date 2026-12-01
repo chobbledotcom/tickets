@@ -11,6 +11,7 @@ import {
   ETSY_SOURCE_NAME,
   type SiteGateway,
   type SiteImage,
+  type SiteLink,
   type SiteSource,
 } from "#scripts/etsy-import/site.ts";
 import type { EtsySnapshotRow } from "#scripts/etsy-import/snapshot.ts";
@@ -61,6 +62,26 @@ const etsySource = async (
   return matches[0] ?? (plan ? null : await gateway.createSource());
 };
 
+/** The Etsy links keyed by their external id. More than one link for one id
+ *  is a conflict for the operator. */
+const sourceLinks = async (
+  gateway: SiteGateway,
+  source: SiteSource | null,
+): Promise<ReadonlyMap<string, SiteLink>> => {
+  const links = source === null ? [] : await gateway.listLinks(source.id);
+  const byId = new Map<string, SiteLink>();
+  for (const link of links) {
+    if (link.externalId === null) continue;
+    if (byId.has(link.externalId)) {
+      throw new Error(
+        `The Etsy source holds more than one link for ${link.externalId}.`,
+      );
+    }
+    byId.set(link.externalId, link);
+  }
+  return byId;
+};
+
 /** Run one import over the whole snapshot. A preflight fault stops every
  *  write. A row fault is recorded and the other rows continue. */
 export const runImport = async ({
@@ -71,6 +92,7 @@ export const runImport = async ({
 }: ImportDeps): Promise<ImportReport> => {
   const listings = await gateway.listListings();
   const source = await etsySource(gateway, options.plan);
+  const links = await sourceLinks(gateway, source);
   const loaded = await loadImages(gateway);
   const reports: RowReport[] = [];
   for (const row of rows) {
@@ -78,6 +100,7 @@ export const runImport = async ({
       await importRow({
         gateway,
         images: loaded.images,
+        links,
         listings,
         options,
         request: fetch,

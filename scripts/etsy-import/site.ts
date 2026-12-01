@@ -59,9 +59,9 @@ export type SiteGateway = {
   readonly createListing: (body: CreateListingBody) => Promise<number>;
   readonly createSource: () => Promise<SiteSource>;
   readonly listImages: () => Promise<SiteImage[]>;
+  readonly listLinks: (sourceId: number) => Promise<SiteLink[]>;
   readonly listListings: () => Promise<SiteListing[]>;
   readonly listSources: () => Promise<SiteSource[]>;
-  readonly lookupLinks: (externalId: string) => Promise<SiteLink[]>;
   readonly updateImageItems: (
     imageId: number,
     items: readonly v.InferOutput<typeof ImageItemSchema>[],
@@ -88,13 +88,12 @@ export const freshReads =
     });
   };
 
-const LinkLookupSchema = v.object({
+const SourceLinksSchema = v.object({
   links: v.array(
     v.object({
       external_id: v.nullable(v.string()),
       link_id: v.number(),
       link_type: v.string(),
-      source_name: v.string(),
     }),
   ),
 });
@@ -157,6 +156,24 @@ export const createSiteGateway = (
       const listed = await adminApiList(transport, ADMIN_API_RESOURCES.images);
       return listed.images.map(imageRef);
     },
+    listLinks: async (sourceId) => {
+      const raw = await adminApiCustomRoute(
+        transport,
+        ADMIN_API_RESOURCES["external-sources"],
+        "links",
+        sourceId,
+      );
+      const parsed = v.safeParse(SourceLinksSchema, raw);
+      if (!parsed.success) {
+        throw new Error("The site's external link answer is invalid.");
+      }
+      return parsed.output.links.map((link) => ({
+        externalId: link.external_id,
+        linkId: link.link_id,
+        linkType: link.link_type,
+        sourceName: ETSY_SOURCE_NAME,
+      }));
+    },
     listListings: async () => {
       const listed = await adminApiList(
         transport,
@@ -170,25 +187,6 @@ export const createSiteGateway = (
         ADMIN_API_RESOURCES["external-sources"],
       );
       return listed["external-sources"].map(sourceRef);
-    },
-    lookupLinks: async (externalId) => {
-      const raw = await adminApiCustomRoute(
-        transport,
-        ADMIN_API_RESOURCES["external-sources"],
-        "linkLookup",
-        undefined,
-        { external_id: externalId },
-      );
-      const parsed = v.safeParse(LinkLookupSchema, raw);
-      if (!parsed.success) {
-        throw new Error("The site's external link answer is invalid.");
-      }
-      return parsed.output.links.map((link) => ({
-        externalId: link.external_id,
-        linkId: link.link_id,
-        linkType: link.link_type,
-        sourceName: link.source_name,
-      }));
     },
     updateImageItems: async (imageId, items) => {
       await adminApiWrite(

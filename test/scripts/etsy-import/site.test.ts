@@ -69,12 +69,10 @@ describe("Etsy site gateway", () => {
     expect(calls[0]?.path).toMatch(/^\/api\/admin\/images\?_=[0-9a-f-]+$/);
   });
 
-  test("refuses an invalid link lookup answer", async () => {
+  test("refuses an invalid source link answer", async () => {
     const { transport } = transportOf(() => ({}));
     const gateway = createSiteGateway(transport);
-    await expect(gateway.lookupLinks("111")).rejects.toThrow(
-      /answer is invalid/,
-    );
+    await expect(gateway.listLinks(2)).rejects.toThrow(/answer is invalid/);
   });
 
   test("reads and writes through the typed API", async () => {
@@ -82,9 +80,7 @@ describe("Etsy site gateway", () => {
       const key = `${request.method} ${request.path.split("?")[0]}`;
       return {
         "GET /api/admin/external-sources": { "external-sources": [source] },
-        "GET /api/admin/external-sources/lookup": {
-          links: [{ ...link, source_name: "Etsy" }],
-        },
+        "GET /api/admin/external-sources/2/links": { links: [link] },
         "GET /api/admin/images": { images: [image] },
         "GET /api/admin/listings": {
           listings: [{ id: 1, name: "Organic Face Cream", slug: "cream" }],
@@ -115,7 +111,7 @@ describe("Etsy site gateway", () => {
     expect(await gateway.listImages()).toEqual([
       { id: 3, items: [], name: "etsy-1-1" },
     ]);
-    expect(await gateway.lookupLinks("111")).toEqual([
+    expect(await gateway.listLinks(2)).toEqual([
       {
         externalId: "111",
         linkId: 1,
@@ -155,7 +151,7 @@ describe("Etsy site gateway", () => {
       "GET /api/admin/listings",
       "GET /api/admin/external-sources",
       "GET /api/admin/images",
-      "GET /api/admin/external-sources/lookup?external_id=111",
+      "GET /api/admin/external-sources/2/links",
       "POST /api/admin/external-sources",
       "POST /api/admin/external-sources/2/links",
       "POST /api/admin/listings",

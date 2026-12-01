@@ -18,11 +18,11 @@ import {
   type RowImageReport,
   type RowReport,
 } from "#scripts/etsy-import/report.ts";
-import {
-  ETSY_SOURCE_NAME,
-  type SiteGateway,
-  type SiteImage,
-  type SiteSource,
+import type {
+  SiteGateway,
+  SiteImage,
+  SiteLink,
+  SiteSource,
 } from "#scripts/etsy-import/site.ts";
 import type { EtsySnapshotRow } from "#scripts/etsy-import/snapshot.ts";
 import { errorMessage } from "#shared/error-message.ts";
@@ -127,28 +127,6 @@ const resultRow = ({
   title: row.title,
   via: chosen.via,
 });
-
-/** The one Etsy link for a row, or null. More than one link, or a link to
- *  another record kind, is a conflict for the operator. */
-const etsyLinkFor = async (
-  gateway: SiteGateway,
-  etsyId: string,
-): Promise<number | null> => {
-  const links = (await gateway.lookupLinks(etsyId)).filter(
-    (link) => link.sourceName === ETSY_SOURCE_NAME,
-  );
-  if (links.length > 1) {
-    throw new Error(`The site has more than one Etsy link for ${etsyId}.`);
-  }
-  const link = links[0];
-  if (link === undefined) return null;
-  if (link.linkType !== "listing") {
-    throw new Error(
-      `The Etsy link for ${etsyId} points at a ${link.linkType}.`,
-    );
-  }
-  return link.linkId;
-};
 
 const isImportable = (choice: ListingChoice): choice is ImportableChoice =>
   choice.kind !== "ambiguous" &&
@@ -357,20 +335,22 @@ const updateRow = async (
 };
 
 export type RowInput = Omit<RowWork, "chosen"> & {
+  readonly links: ReadonlyMap<string, SiteLink>;
   readonly listings: readonly ListingRef[];
 };
 
 /** Import one snapshot row. */
 export const importRow = async (input: RowInput): Promise<RowReport> => {
-  let linkId: number | null;
-  try {
-    linkId = await etsyLinkFor(input.gateway, input.row.id);
-  } catch (error) {
-    return errorRow(input.row, errorMessage(error));
+  const link = input.links.get(input.row.id);
+  if (link !== undefined && link.linkType !== "listing") {
+    return errorRow(
+      input.row,
+      `The Etsy link for ${input.row.id} points at a ${link.linkType}.`,
+    );
   }
   const choice = chooseListing({
     fuzzy: input.options.fuzzy,
-    linkedId: linkId,
+    linkedId: link?.linkId ?? null,
     listings: input.listings,
     manualId: input.options.links.get(input.row.id) ?? null,
     minScore: input.options.minScore,

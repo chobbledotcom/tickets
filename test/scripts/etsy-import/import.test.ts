@@ -123,12 +123,10 @@ const gatewayOf = (state: State): SiteGateway => {
       return Promise.resolve(source);
     },
     listImages: () => answered(state, "listImages", state.images),
+    listLinks: () =>
+      answered(state, "listLinks", [...state.links.values()].flat()),
     listListings: () => answered(state, "listListings", state.listings),
     listSources: () => answered(state, "listSources", state.sources),
-    lookupLinks: (externalId) => {
-      state.calls.push(`lookup:${externalId}`);
-      return Promise.resolve(state.links.get(externalId) ?? []);
-    },
     updateImageItems: (imageId, items) => {
       state.calls.push(`imageItems:${imageId}`);
       const index = state.images.findIndex((image) => image.id === imageId);
@@ -193,12 +191,7 @@ describe("Etsy import", () => {
       price: "updated",
       via: "create",
     });
-    expect(state.calls).toEqual([
-      "listListings",
-      "listSources",
-      "listImages",
-      "lookup:111",
-    ]);
+    expect(state.calls).toEqual(["listListings", "listSources", "listImages"]);
     expect(report.summary.wouldCreate).toBe(1);
   });
 
@@ -355,11 +348,11 @@ describe("Etsy import", () => {
     expect(onlyRow(pending).price).toBe("pending");
   });
 
-  test("reports link lookup conflicts", async () => {
+  test("reports external link conflicts", async () => {
     const two = existingState({
       links: new Map([["111", [linkOf(9), linkOf(10)]]]),
     });
-    expect(onlyRow(await run(two)).errors[0]).toContain("more than one");
+    await expect(run(two)).rejects.toThrow(/more than one link/);
 
     const wrong = existingState({
       links: new Map([["111", [{ ...linkOf(9), linkType: "group" }]]]),
@@ -367,10 +360,19 @@ describe("Etsy import", () => {
     expect(onlyRow(await run(wrong)).errors[0]).toContain("points at a group");
 
     const lookup = existingState();
-    const failed = await run(lookup, optionsOf(), [rowOf()], noFetch, {
-      lookupLinks: fail("lookup failed"),
+    await expect(
+      run(lookup, optionsOf(), [rowOf()], noFetch, {
+        listLinks: fail("lookup failed"),
+      }),
+    ).rejects.toThrow(/lookup failed/);
+  });
+
+  test("ignores a link without an external id", async () => {
+    const state = existingState({
+      links: new Map([["111", [{ ...linkOf(9), externalId: null }]]]),
     });
-    expect(onlyRow(failed).errors[0]).toContain("lookup failed");
+    const report = await run(state, optionsOf({ plan: true }), []);
+    expect(report.rows).toEqual([]);
   });
 
   test("reports a manual miss and a row without a title", async () => {
@@ -427,6 +429,7 @@ describe("Etsy import", () => {
     const report = await importRow({
       gateway: gatewayOf(stateOf()),
       images: [],
+      links: new Map(),
       listings: [],
       options: optionsOf(),
       request: noFetch,
