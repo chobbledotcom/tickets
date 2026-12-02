@@ -14,6 +14,7 @@ import { groupNotesByTargetId } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { isReadOnly } from "#shared/env.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
@@ -27,6 +28,7 @@ import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
+import { PageHeading, Prose } from "#templates/components/prose-heading.tsx";
 import { type AdminSession, isOwnerRole } from "#types";
 
 /** Fields shared by the note page templates: the operator's session, where to
@@ -252,27 +254,26 @@ export const AttendeeNotesSummary = ({
   });
 
 /** The operator add-note page. `noteAction` is the record kind's POST target
- * (for example `/admin/questions/7/note`), and `activeSection` the nav section
- * the note pages belong to. */
+ * (for example `/admin/questions/7/note`), and `route` the add-note route of the
+ * record kind, whose section the note pages mark. */
 export const adminNoteNewPage = ({
   recordName,
   session,
   returnUrl,
   error,
   noteAction,
-  activeSection,
+  route,
 }: {
   recordName: string;
   noteAction: string;
-  activeSection: string;
+  route: AdminDestinationId;
 } & NotePageProps): string =>
   renderAdminPageSpec({
-    active: { section: activeSection },
     body: (
       <>
-        <div class="prose">
-          <h1>{t("notes.add_heading", { name: recordName })}</h1>
-        </div>
+        <Prose>
+          <PageHeading heading={t("notes.add_heading", { name: recordName })} />
+        </Prose>
         <CsrfForm action={noteAction}>
           {hiddenInputs([["returnUrl", returnUrl]])}
           <Raw
@@ -295,6 +296,7 @@ export const adminNoteNewPage = ({
       </>
     ),
     flash: { error },
+    route,
     session,
     title: t("notes.add_title"),
   });
@@ -312,15 +314,14 @@ export const adminNoteDeletePage = ({
   returnUrl,
   error,
   noteAction,
-  activeSection,
+  route,
 }: {
   note: SystemNote;
   noteAction: (note: SystemNote) => string;
-  activeSection: string;
+  route: AdminDestinationId;
 } & NotePageProps): string =>
   ConfirmPage({
     action: noteAction(note),
-    active: { section: activeSection },
     buttonText: t("notes.delete_submit"),
     children: (
       <>
@@ -345,6 +346,7 @@ export const adminNoteDeletePage = ({
       </div>
     ),
     returnUrl,
+    route,
     session,
     title: t("notes.delete_title"),
   });

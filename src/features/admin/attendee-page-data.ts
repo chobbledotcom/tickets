@@ -457,6 +457,24 @@ const assembleTemplateData = (
   };
 };
 
+/** The parts of the page that only a stored booking has. */
+const storedParts = async (
+  attendee: Attendee,
+  parsed: ParsedAttendeeForm,
+  opts: BuildTemplateDataOpts,
+) => {
+  const rows = parsed.lines.flatMap(({ existingBooking }) =>
+    existingBooking === null ? [] : [existingBooking],
+  );
+  const [taxPlan, lineAnswerFields, answeredListings] = await Promise.all([
+    buildTaxSavePlan(attendee.id),
+    loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
+    answeredListingIds(attendee.id, rows),
+  ]);
+  const holdsLineAnswers = answeredListings.length > 0;
+  return { holdsLineAnswers, lineAnswerFields, taxPreview: taxPlan.preview };
+};
+
 /** Build the form template data: everything the editable form itself renders
  * (statuses, balance notice, warnings, logistics). It includes nothing the
  * other tabs own (log, ledger, notes, contact history). The question texts
@@ -468,23 +486,14 @@ export const buildTemplateData = async (
   attendee: Attendee | null,
   opts: BuildTemplateDataOpts = {},
 ): Promise<AttendeeFormTemplateData> => {
-  const data = assembleTemplateData(
+  const assembled = assembleTemplateData(
     { attendee, mode, opts, parsed },
     await loadTemplateParts(parsed, attendee),
   );
-  if (attendee !== null) {
-    const rows = parsed.lines.flatMap(({ existingBooking }) =>
-      existingBooking === null ? [] : [existingBooking],
-    );
-    const [taxPlan, lineAnswerFields, answeredListings] = await Promise.all([
-      buildTaxSavePlan(attendee.id),
-      loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
-      answeredListingIds(attendee.id, rows),
-    ]);
-    data.taxPreview = taxPlan.preview;
-    data.lineAnswerFields = lineAnswerFields;
-    data.holdsLineAnswers = answeredListings.length > 0;
-  }
+  const data =
+    attendee === null
+      ? assembled
+      : { ...assembled, ...(await storedParts(attendee, parsed, opts)) };
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };

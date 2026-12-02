@@ -1,9 +1,11 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import * as v from "valibot";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { processParentApiBooking } from "#routes/api/folded-booking.ts";
+import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
 import { processBooking } from "#shared/booking.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -74,12 +76,12 @@ const bookParentThroughApi = async (unitPrice: number) => {
       method: "POST",
     }),
     await withMonthlyPlan(parent),
-    {
+    v.parse(ListingBookingBodySchema, {
       children: [{ quantity: 1, slug: child.slug }],
       email: CONTACT.email,
       name: CONTACT.name,
       quantity: 1,
-    },
+    }),
     1,
     null,
   );

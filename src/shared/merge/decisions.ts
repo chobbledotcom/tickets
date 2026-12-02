@@ -19,42 +19,32 @@ export const piiFieldsTakenFromSource = (
     .filter((field) => decision.pii[field.field] === "source")
     .map((field) => field.field);
 
-/** Take the source answer, and count it as taken. */
-const takeSourceAnswer = (
-  finalAnswers: Map<number, number>,
-  qid: number,
-  sourceAnswerId: number,
-): { kept: number; taken: number; cleared: number } => {
-  finalAnswers.set(qid, sourceAnswerId);
-  return { cleared: 0, kept: 0, taken: 1 };
-};
+/** What one answer decision does to the target answer. */
+type AnswerChoice =
+  | { kind: "cleared" }
+  | { kind: "kept" }
+  | { answerId: number; kind: "taken" };
 
 /** The answer decision that keeps the target answer. An explicit "target"
  * choice, the default choice, or no conflict all reach it. */
-const KEEP_TARGET_ANSWER = { cleared: 0, kept: 1, taken: 0 } as const;
+const KEEP_TARGET_ANSWER: AnswerChoice = { kind: "kept" };
 
-const applyAnswerDecision = (
+const answerChoice = (
   item: AttendeeMergeDiffAnswerItem,
   decision: AttendeeMergeDecisionInput,
-  finalAnswers: Map<number, number>,
-): { kept: number; taken: number; cleared: number } => {
-  const qid = item.questionId;
-  const choice = decision.answers[String(qid)];
+): AnswerChoice => {
+  const choice = decision.answers[String(item.questionId)];
 
   if (item.conflict) {
     if (choice === "source" && item.sourceAnswerId !== null) {
-      return takeSourceAnswer(finalAnswers, qid, item.sourceAnswerId);
-    }
-    if (choice === "clear") {
-      finalAnswers.delete(qid);
-      return { cleared: 1, kept: 0, taken: 0 };
+      return { answerId: item.sourceAnswerId, kind: "taken" };
     }
     // "target" or default — keep target
-    return KEEP_TARGET_ANSWER;
+    return choice === "clear" ? { kind: "cleared" } : KEEP_TARGET_ANSWER;
   }
   if (item.sourceAnswerId !== null && item.targetAnswerId === null) {
     // Only the source has an answer, so the target adopts it.
-    return takeSourceAnswer(finalAnswers, qid, item.sourceAnswerId);
+    return { answerId: item.sourceAnswerId, kind: "taken" };
   }
   // Target has an answer (diff items require at least one side non-null and
   // the conflict/source-only branches are exhausted).
@@ -73,23 +63,32 @@ export const applyAnswerDecisions = async (
   answersCleared: number;
 }> => {
   const targetAnswers = await getAttendeeAnswersByQuestion(targetId);
+  const choices = diff.answerItems.map(
+    (item) => [item.questionId, answerChoice(item, decision)] as const,
+  );
+  const kinds = choices.map(([, choice]) => choice.kind);
+  const cleared = new Set(
+    choices
+      .filter(([, choice]) => choice.kind === "cleared")
+      .map(([qid]) => qid),
+  );
+  // The target's answers are the base. A taken answer replaces the target
+  // answer of its question.
+  const finalAnswers = new Map(
+    [
+      ...[...targetAnswers].map(
+        ([qid, { answerId }]) => [qid, answerId] as const,
+      ),
+      ...choices.flatMap(([qid, choice]) =>
+        choice.kind === "taken" ? [[qid, choice.answerId] as const] : [],
+      ),
+    ].filter(([qid]) => !cleared.has(qid)),
+  );
 
-  // Start with target's answers as the base
-  const finalAnswers = new Map<number, number>();
-  for (const [qid, { answerId }] of targetAnswers) {
-    finalAnswers.set(qid, answerId);
-  }
-
-  let answersKept = 0;
-  let answersTakenFromSource = 0;
-  let answersCleared = 0;
-
-  for (const item of diff.answerItems) {
-    const delta = applyAnswerDecision(item, decision, finalAnswers);
-    answersKept += delta.kept;
-    answersTakenFromSource += delta.taken;
-    answersCleared += delta.cleared;
-  }
-
-  return { answersCleared, answersKept, answersTakenFromSource, finalAnswers };
+  return {
+    answersCleared: kinds.filter((kind) => kind === "cleared").length,
+    answersKept: kinds.filter((kind) => kind === "kept").length,
+    answersTakenFromSource: kinds.filter((kind) => kind === "taken").length,
+    finalAnswers,
+  };
 };

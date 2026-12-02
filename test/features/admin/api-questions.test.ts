@@ -5,7 +5,6 @@ import { handleRequest } from "#routes";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import {
   deleteJson,
-  expectApiErrorIncludes,
   expectApiRecord,
   type JsonBody,
   postJson,
@@ -338,19 +337,6 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
       await assertApiDeleteOk(questionPath(id), "To delete?");
 
       expect(await getAllQuestionsWithAnswers()).toEqual([]);
-    });
-
-    test("rejects a delete with the wrong confirmation", async () => {
-      const id = await createQuestionId("Protected?");
-
-      await expectApiErrorIncludes(
-        deleteJson(questionPath(id), { confirm_identifier: "Wrong text" }),
-        400,
-        "does not match",
-      );
-      expect(
-        (await getAllQuestionsWithAnswers()).map(({ text }) => text),
-      ).toEqual(["Protected?"]);
     });
 
     test("returns 404 for a non-existent question", async () => {

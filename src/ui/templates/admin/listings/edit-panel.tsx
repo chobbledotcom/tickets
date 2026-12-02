@@ -1,28 +1,20 @@
 import { map } from "#fp";
 import { t } from "#i18n";
-import { adminPath } from "#shared/admin-surface.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { inferTemplate } from "#shared/listing-templates.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
+import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   CheckboxForm,
   CheckboxLabel,
-  type RunningTotalsConfig,
-  RunningTotalsFieldset,
   StackDetails,
 } from "#templates/components/aggregate-sections.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
-import { getListingAggregateFields } from "#templates/fields/aggregate.ts";
 import type { ListingWithCount } from "#types";
-import {
-  ListingAggregateMismatchNotice,
-  listingAggregateToFieldValues,
-} from "./aggregates.tsx";
 import { AssignUndatedDayCard } from "./assign-day-card.tsx";
 import {
   advancedSectionHasValues,
@@ -31,18 +23,6 @@ import {
 } from "./form-sections.tsx";
 import { listingFormClassAttr, listingToFieldValues } from "./form-values.tsx";
 import type { ChildCandidate, ListingEditPanelOptions } from "./types.ts";
-
-const listingRunningTotalsConfig = (
-  listing: ListingWithCount,
-): RunningTotalsConfig => ({
-  className: "listing-section",
-  fields: getListingAggregateFields(),
-  legend: t("listings_table.running_totals"),
-  note: t("listings_table.running_totals_note"),
-  recalculateHref: adminPath("listingRecalculate", { listingId: listing.id }),
-  recalculateLabel: t("listings_table.recalculate_totals"),
-  values: listingAggregateToFieldValues(listing),
-});
 
 const ChildCandidateLabel = ({
   candidate,
@@ -176,16 +156,15 @@ export const ListingEditPanel = ({
             : listingToFieldValues(listing),
         })}
         {showFinancials && (
-          <RunningTotalsFieldset config={listingRunningTotalsConfig(listing)}>
-            <ListingAggregateMismatchNotice
-              actionHref={
-                isReadOnly()
-                  ? undefined
-                  : adminPath("listingRecalculate", { listingId: listing.id })
-              }
-              aggregateRecalculation={aggregateRecalculation}
-            />
-          </RunningTotalsFieldset>
+          <RunningTotalsSection
+            owner="listing"
+            record={listing}
+            snapshot={aggregateRecalculation}
+            values={{
+              bookedQuantity: listing.attendeeCount,
+              ticketsCount: listing.ticketsCount,
+            }}
+          />
         )}
         <SubmitButton icon="save" id="listing-edit-submit">
           {t("common.save_changes")}

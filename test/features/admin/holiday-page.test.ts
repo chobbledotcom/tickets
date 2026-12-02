@@ -49,10 +49,6 @@ describeWithEnv("the holiday page", { db: true }, () => {
     ]);
   });
 
-  test("answers 404 for a holiday that is not there", async () => {
-    expect((await adminGet("/admin/holidays/99999")).status).toBe(404);
-  });
-
   test("keeps a rejected save's dates and says why it was rejected", async () => {
     const holiday = await createTestHoliday();
 

@@ -12,12 +12,15 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
+import { getReviewsForItem } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
+import { getIframeMode } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import type { Review } from "#shared/reviews/types.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import { sitePagePage } from "#templates/public/site-page.tsx";
 import { publicNavProps } from "./site-nav.ts";
@@ -29,15 +32,17 @@ type ContentPageRender<T> = (
   images: Awaited<ReturnType<typeof getImagesForItem>>,
   nav: Awaited<ReturnType<typeof publicNavProps>>,
   websiteTitle: string,
+  reviews: readonly Review[],
 ) => string;
 
 /**
- * 404 when the item was not found. Otherwise load its images and the public
- * nav together, write the image-url table its markdown needs, and render the
- * page with the site title. Shared by the single content page and the single
- * news post, which differ only in the image kind, the nav anchor, and the
- * template. `noindexWhen` marks the rendered response with the shared noindex
- * header, the mechanism hidden listings use. The news post passes none.
+ * 404 when the item was not found. Otherwise load its images, its linked
+ * reviews, and the public nav together. Then write the image-url table its
+ * markdown needs and render the page with the site title. Shared by the single
+ * content page and the single news post, which differ only in the image kind,
+ * the nav anchor, and the template. `noindexWhen` marks the rendered response
+ * with the shared noindex header, the mechanism hidden listings use. The news
+ * post passes none.
  */
 export const renderContentPage = async <
   T extends { id: number; content: string | null },
@@ -49,13 +54,16 @@ export const renderContentPage = async <
   noindexWhen?: (item: T) => boolean,
 ): Promise<Response> => {
   if (!item) return notFoundResponse();
-  const [images, nav] = await Promise.all([
+  const [images, nav, , reviews] = await Promise.all([
     getImagesForItem(imageKind, item.id),
     publicNavProps(navTargetFor(item)),
     addPageImageUrls([item.content, settings.siteFooter]),
+    settings.reviewsEnabled && !getIframeMode()
+      ? getReviewsForItem(imageKind, item.id)
+      : Promise.resolve([]),
   ]);
   const response = htmlResponse(
-    render(item, images, nav, settings.websiteTitle),
+    render(item, images, nav, settings.websiteTitle, reviews),
   );
   return noindexWhen?.(item) ? applyNoindex(response) : response;
 };

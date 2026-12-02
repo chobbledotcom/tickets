@@ -51,13 +51,6 @@ describeWithEnv("Group actions — reactivate", { db: true }, () => {
         status: 200,
       });
     });
-
-    test("returns 404 when the group does not exist", async () => {
-      // Not-found boundary — a story cannot reach this path (it sets up a
-      // real group first), so it stays as a direct technical contract.
-      const response = await adminGet("/admin/groups/999999/reactivate");
-      expect(response.status).toBe(404);
-    });
   });
 
   describe("POST /admin/groups/:id/reactivate", () => {

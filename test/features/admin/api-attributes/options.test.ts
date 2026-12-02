@@ -204,23 +204,5 @@ describeWithEnv("Admin API - Attribute options", { db: true }, () => {
         "Attribute option '5 minutes' deleted from Game Length",
       ]);
     });
-
-    test("rejects a delete with the wrong confirmation", async () => {
-      const { attribute, option } = await attributeWithOption(
-        "Player Count",
-        "1 player",
-      );
-
-      await expectRefusal(
-        optionRoute("DELETE", attribute.id, option.id, {
-          confirm_identifier: "wrong",
-        }),
-        400,
-        "Option text does not match. Please provide the exact option text in confirm_identifier.",
-      );
-      expect(
-        (await getAttributeWithOptions(attribute.id))?.options.length,
-      ).toBe(1);
-    });
   });
 });

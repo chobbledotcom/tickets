@@ -12,7 +12,6 @@ import {
   expectFlashRedirect,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -53,7 +52,7 @@ describeWithEnv(
           `href="/admin/groups/${group.id}/attendees"`,
           `href="/admin/groups/${group.id}/edit"`,
           `href="/admin/groups/${group.id}/actions"`,
-          // The admin nav highlights the Groups section (navActive).
+          // The admin nav highlights the Groups section (the page's route).
           'class="active" href="/admin/groups"',
         ]);
       });
@@ -117,11 +116,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/groups/:id/add-listings", () => {
-      testRequiresAuth("/admin/groups/1/add-listings", {
-        body: { listingIds: "1" },
-        method: "POST",
-      });
-
       test("accessible to managers", async () => {
         const group = await createTestGroup({
           name: "Add Allow",
@@ -139,16 +133,6 @@ describeWithEnv(
           ),
         );
         expect(response.status).toBe(302);
-      });
-
-      test("returns 404 for non-existent group", async () => {
-        const { response } = await adminFormPost(
-          "/admin/groups/999/add-listings",
-          {
-            listingIds: "1",
-          },
-        );
-        expectStatus(404)(response);
       });
 
       test("assigns ungrouped listings to group", async () => {

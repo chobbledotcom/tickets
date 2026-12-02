@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withExternalLinkWriteFault } from "#test-utils/db-fault.ts";
+import {
+  withExternalLinkClaimedElsewhere,
+  withExternalLinkWriteFault,
+} from "#test-utils/db-fault.ts";
 import {
   createBooking,
   rosterAttendeeIds,
@@ -20,6 +23,30 @@ import {
   useSetting,
   withSetting,
 } from "#test-utils/settings.ts";
+
+/** The two ways that the link write of a create can fail. The first refuses
+ * the write. The second skips it, as a racing create that stored the id first
+ * would, so the guarded insert changes no row. */
+/* jscpd:ignore-start -- static data, not code */
+const LINK_WRITE_FAULTS = [
+  {
+    externalId: "INV-4",
+    fair: "Fault Fair",
+    fault: withExternalLinkWriteFault,
+    name: "a create whose link write fails",
+    refusal: {
+      message: expect.stringContaining("external link write refused"),
+    },
+  },
+  {
+    externalId: "INV-5",
+    fair: "Lost Fair",
+    fault: withExternalLinkClaimedElsewhere,
+    name: "a create that loses the guarded link write",
+    refusal: { name: "ExternalIdTaken" },
+  },
+] as const;
+/* jscpd:ignore-end */
 
 /** One listing and one source, the two things a linked create needs. */
 const setup = async (name: string, sourceName = SOURCE_BODY.name) => ({
@@ -127,23 +154,29 @@ describeWithEnv(
       expect(b.attendee.id).not.toBe(a.attendee.id);
     });
 
-    test("a create whose link write fails stores no attendee, and a retry succeeds", async () => {
-      const { listingId, sourceId } = await setup("Fault Fair");
-      await expect(
-        withExternalLinkWriteFault(() =>
-          bookLinked(listingId, sourceId, "INV-4"),
-        ),
-      ).rejects.toThrow("external link write refused");
-      expect(await rosterAttendeeIds(listingId)).toEqual([]);
-      expect(await linksFor(sourceId, "INV-4")).toEqual([]);
+    for (const {
+      externalId,
+      fair,
+      fault,
+      name,
+      refusal,
+    } of LINK_WRITE_FAULTS) {
+      test(`${name} stores no attendee, and a retry succeeds`, async () => {
+        const { listingId, sourceId } = await setup(fair);
+        await expect(
+          fault(() => bookLinked(listingId, sourceId, externalId)),
+        ).rejects.toMatchObject(refusal);
+        expect(await rosterAttendeeIds(listingId)).toEqual([]);
+        expect(await linksFor(sourceId, externalId)).toEqual([]);
 
-      const retry = await assertJson(
-        bookLinked(listingId, sourceId, "INV-4"),
-        201,
-      );
-      expect(await rosterAttendeeIds(listingId)).toEqual([retry.attendee.id]);
-      expect(await linksFor(sourceId, "INV-4")).toHaveLength(1);
-    });
+        const retry = await assertJson(
+          bookLinked(listingId, sourceId, externalId),
+          201,
+        );
+        expect(await rosterAttendeeIds(listingId)).toEqual([retry.attendee.id]);
+        expect(await linksFor(sourceId, externalId)).toHaveLength(1);
+      });
+    }
 
     test("an external id that a listing already holds is refused with a 409", async () => {
       const { listingId, sourceId } = await setup("Held Fair");

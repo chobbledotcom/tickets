@@ -87,15 +87,8 @@ export const handleTemplateSavePost = validatedEmailPost(
  * The template delete routes, bound from the template record's declaration.
  * The confirmation page decrypts the subject with the owner's private key.
  */
-const pages = recordPages(emailTemplateRecord, {
+export const templateDeleteRoutes = recordPages(emailTemplateRecord, {
   deleteSuccessMessage: "Template deleted.",
   deleteSuccessPath: `${COMPOSE_PATH}?audience=active`,
   renderDelete: bulkEmailTemplateDeletePage,
-  routes: { delete: "emailTemplateDelete" },
-  skip: ["new", "edit"],
 });
-
-export const templateDelete = {
-  get: pages.deleteGet,
-  post: pages.deletePost,
-};

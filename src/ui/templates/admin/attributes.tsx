@@ -74,7 +74,6 @@ export const adminAttributesPage = (
   reorderableListPage({
     addFormHtml: attributeNameForm.render(),
     addLabel: t("attributes.add_submit"),
-    basePath: adminPattern("attributes"),
     columns: [
       {
         cell: linkCell(
@@ -94,11 +93,10 @@ export const adminAttributesPage = (
     ],
     emptyText: t("attributes.none"),
     error,
-    guideHref: `${adminPattern("guide")}#listings`,
-    guideLabel: t("attributes.guide_link"),
     items: attributes,
     newFormId: "new-attribute",
     reorder: ORDERED_LISTS.attribute.column(),
+    route: "attributes",
     session,
     title: t("attributes.title"),
   });
@@ -140,7 +138,7 @@ export const adminAttributePage = (
     t("attributes.detail_title", {
       name: flatText(attribute.name),
     }),
-    adminPattern("attributes"),
+    "attributes",
   )(
     session,
     error,
@@ -209,7 +207,6 @@ export const adminAttributeOptionEditPage = (
   listings: AttributeListingRow[],
 ): string =>
   childEditPage({
-    active: adminPattern("attributes"),
     backHref: adminPath("attribute", { id: attribute.id }),
     backLabel: t("attributes.edit_option.back_to_attribute"),
     context: t("attributes.edit_option.attribute_context", {
@@ -217,6 +214,7 @@ export const adminAttributeOptionEditPage = (
     }),
     formAction: optionPath("attributeOptionEdit", attribute.id, option.id),
     heading: t("attributes.edit_option.heading"),
+    route: "attributes",
     title: t("attributes.edit_option.title"),
   })(
     session,

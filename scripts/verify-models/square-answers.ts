@@ -13,7 +13,11 @@ import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { insertInto } from "#db/write.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
-import { withModelClock } from "#scripts/verify-models/subscriptions/environment.ts";
+import {
+  moveClockTo,
+  observeInOrder,
+  withModelClock,
+} from "#scripts/verify-models/subscriptions/environment.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { DAY_MS } from "#shared/now.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -68,7 +72,7 @@ export const observePaidAnswerCleanup = (
     });
     const token = await sealCheckoutBundle({ checkout_text_answers: answers });
     // Seal before the provider creates the link.
-    clock.now += DAY_MS;
+    clock.tick(DAY_MS);
     const linkedAt = clock.now;
     const linkedIso = new Date(linkedAt).toISOString();
     const linkEndsAt = squareLinkEndsAt(linkedIso);
@@ -77,26 +81,28 @@ export const observePaidAnswerCleanup = (
     await linkCheckoutBundleToSession(token, session);
 
     using _provider = stub(squareApi, "endLink", () => Promise.resolve(reply));
-    clock.now = Date.parse(linkEndsAt);
+    moveClockTo(clock, Date.parse(linkEndsAt));
     await runSquareLinkExpiry();
 
     const index = await hmacHash(session);
     const handle = await queryOne(
       sql`SELECT 1 FROM square_link_ends WHERE session_index = ${index}`,
     );
-    const facts: AnswerFact[] = [];
-    for (const { ageState, milliseconds } of ages) {
-      clock.now = linkedAt + milliseconds;
+    const factAt = async ({
+      ageState,
+      milliseconds,
+    }: SampleAge): Promise<AnswerFact> => {
+      moveClockTo(clock, linkedAt + milliseconds);
       await runDatabasePruning();
       const bundle = await openCheckoutBundle(token);
-      facts.push({
+      return {
         ageState,
         answersKept:
           bundle.status === "opened" &&
           bundle.record.checkout_text_answers === answers &&
           (await releasedTextKept(index)),
         handleGone: handle === null,
-      });
-    }
-    return facts;
+      };
+    };
+    return await observeInOrder(ages, factAt);
   });

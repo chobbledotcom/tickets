@@ -47,12 +47,15 @@ export const makeSumupClient = (p: FakeSumupParts): SumupClient =>
     refundTransaction: p.refund,
   }) as unknown as SumupClient;
 
-/** Run `body` with the SumUp client replaced by `client` (or made absent). */
-export const withSumupClient = (
+/** Run `body` with the SumUp client replaced by `client` (or made absent).
+ * Gives back what `body` gives back. */
+export const withSumupClient = async <T>(
   client: SumupClient | null,
-  body: () => Promise<void>,
-): Promise<void> =>
-  withMocks(() => stub(sumupApi, "getSumupClient", () => client), body);
+  body: () => Promise<T>,
+): Promise<T> => {
+  using _client = stub(sumupApi, "getSumupClient", () => client);
+  return await body();
+};
 
 /** Booking metadata as buildItemsMetadata would write it. */
 export const SUMUP_META = {

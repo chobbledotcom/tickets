@@ -24,11 +24,16 @@ describeWithEnv(
     test("is reported with its subscription, and the note says that a refund does not stop it", async () => {
       await setupStripe();
       const listingId = await checkoutListingId();
-      const started = startedCheckout(listingId);
-      started.session.metadata = signedMeta(
-        { bundle: "no_such_token", listing: String(listingId), name: "Member" },
-        2000,
-      );
+      const started = startedCheckout(listingId, {
+        metadata: signedMeta(
+          {
+            bundle: "no_such_token",
+            listing: String(listingId),
+            name: "Member",
+          },
+          2000,
+        ),
+      });
 
       await withSubscriptionStarted(started, async () => {
         expect((await deliver()).status).toBe(503);

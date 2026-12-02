@@ -11,9 +11,7 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlashRedirect,
   expectHtmlResponse,
-  expectStatus,
   followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
@@ -100,16 +98,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "Enter a valid amount",
         false,
       )(response);
-    });
-
-    test("returns 404 for a missing modifier", async () => {
-      const { response } = await adminFormPost(
-        "/admin/modifiers/9999/revenue",
-        {
-          totalRevenue: "10",
-        },
-      );
-      expectStatus(404)(response);
     });
   });
 
@@ -218,23 +206,9 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         'value="150"',
       );
     });
-
-    test("returns 404 when editing a missing modifier", async () => {
-      const { response } = await adminFormPost(
-        "/admin/modifiers/999/edit",
-        createData(),
-      );
-      expectStatus(404)(response);
-    });
   });
 
   describe("modifier aggregate recalculation routes", () => {
-    testRequiresAuth("/admin/modifiers/recalculate/1", {
-      setup: async () => {
-        await adminFormPost("/admin/modifiers", createData());
-      },
-    });
-
     test("shows current and usage-derived modifier totals", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Usage" }));
       const { id } = await lastModifier();

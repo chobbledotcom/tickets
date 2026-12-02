@@ -12,10 +12,12 @@ import { textareaBody } from "#templates/components/textarea.tsx";
 
 export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
   const fields = data.lineAnswerFields;
-  const listings = new Map(data.parentNamesById);
-  for (const line of data.parsed.lines) {
-    if (line.listing) listings.set(line.listing.id, line.listing.name);
-  }
+  const listings = new Map([
+    ...data.parentNamesById,
+    ...data.parsed.lines.flatMap(({ listing }) =>
+      listing ? [[listing.id, listing.name] as const] : [],
+    ),
+  ]);
   const names = {
     listings: namesWithMissing(
       listings,

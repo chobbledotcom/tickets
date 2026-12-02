@@ -8,7 +8,6 @@ import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
@@ -44,7 +43,6 @@ export const adminSessionsPage = (
   ).length;
 
   return renderAdminPageSpec({
-    active: "/admin/sessions",
     body: (
       <>
         {renderTable(sessionsTable, sessions, {
@@ -67,11 +65,11 @@ export const adminSessionsPage = (
             />
           </>
         )}
-
-        <GuideFooter href="/admin/guide#login">Sessions guide</GuideFooter>
       </>
     ),
     flash: { success },
+    guide: true,
+    route: "sessions",
     session: adminSession,
     title: t("sessions.title"),
   });

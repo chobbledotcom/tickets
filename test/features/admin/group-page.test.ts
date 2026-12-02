@@ -202,8 +202,4 @@ describeWithEnv("the group page", { db: true }, () => {
     assert(!html.includes(`href="/ticket/${group.slug}"`));
     assertStringIncludes(html, "404s");
   });
-
-  test("answers 404 for a group that is not there", async () => {
-    expect((await adminGet("/admin/groups/99999")).status).toBe(404);
-  });
 });

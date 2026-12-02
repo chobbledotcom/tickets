@@ -6,10 +6,6 @@
 import type { InValue } from "@libsql/client";
 import { executeBatch } from "#db/client.ts";
 import {
-  clearExternalLinksStatement,
-  externalLinkTargets,
-} from "#db/external-sources/target.ts";
-import {
   type PackageFlags,
   readPackageFlagsTxOrNull,
   writePackageMembersTx,
@@ -23,11 +19,10 @@ import {
   packageMembersError,
   resetGroupListings,
 } from "#db/groups.ts";
-import { clearImageUsesForItemStatement, imageUseTargets } from "#db/images.ts";
+import { clearItemReferencesStatements } from "#db/item-references.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
 import { tables } from "#db/select/tables.ts";
-import { clearItemEdgesStatement } from "#db/site-page-items.ts";
 import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { t } from "#i18n";
@@ -36,7 +31,6 @@ import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
-import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type { Group } from "#types";
 
 /** Shared shape of the group validators: an error message, or null when valid.
@@ -112,9 +106,7 @@ export const deleteGroup = async (id: InValue) => {
   const groupId = Number(id);
   await resetGroupListings(groupId);
   await executeBatch([
-    clearItemEdgesStatement(sitePageItemTargets.of("group")(groupId)),
-    clearImageUsesForItemStatement(imageUseTargets.of("group")(groupId)),
-    clearExternalLinksStatement(externalLinkTargets.of("group")(groupId)),
+    ...clearItemReferencesStatements("group", groupId),
     noteDeleteStatement("group", sql`${groupId}`),
     deleteFrom(tables.groups).where({ id: groupId }),
   ]);

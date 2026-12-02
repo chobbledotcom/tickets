@@ -8,9 +8,8 @@
  */
 
 import { t } from "#i18n";
-import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import type { Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import { ICONS_PATH } from "#shared/asset-paths.ts";
-import { type AdminLevel, isStaffRole } from "#types";
 
 /**
  * Icon ids for the listing type picker cards (the sprite symbols the picker
@@ -262,54 +261,3 @@ export const GuideVideoLink = ({
     <Icon name="video" />
   </a>
 );
-
-/**
- * A page's guide link, placed at the very bottom of the body. Every admin page
- * that maps to a guide section renders one of these as its last element, so the
- * "…guide" affordance sits consistently in the same spot instead of competing
- * with the page's primary actions at the top.
- *
- * `/admin/guide` is staff-only (owner/manager), so on pages an editor or agent
- * can also reach (the listings/groups indexes, the site editors) pass
- * `adminLevel` — the footer then renders nothing for non-staff rather than a
- * link that would 403. Staff-only pages can omit it and always render the link.
- */
-export const GuideFooter = ({
-  href,
-  adminLevel,
-  children,
-}: {
-  href: string;
-  adminLevel?: AdminLevel;
-  children?: Child;
-}): SafeHtml =>
-  adminLevel !== undefined && !isStaffRole(adminLevel) ? (
-    new SafeHtml("")
-  ) : (
-    <p class="guide-footer">
-      <GuideLink href={href}>{children}</GuideLink>
-    </p>
-  );
-
-/** A footer that links one Guide section, labelled from the catalog. The
- *  staff-only pages it serves may always render the link. A page that an
- *  editor or agent can also reach passes the viewer's admin level, so the
- *  footer hides the link from non-staff. */
-export const guideFooterFor = (
-  href: string,
-  labelKey: string,
-  adminLevel?: AdminLevel,
-): SafeHtml => (
-  <GuideFooter
-    href={href}
-    {...(adminLevel !== undefined ? { adminLevel } : {})}
-  >
-    {t(labelKey)}
-  </GuideFooter>
-);
-
-/** The same footer as the loader an entity page spec holds, so the page
- *  renders it when it renders the page. */
-export const guideFooterSlot =
-  (href: string, labelKey: string) => (): Promise<SafeHtml> =>
-    Promise.resolve(guideFooterFor(href, labelKey));

@@ -268,18 +268,25 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     };
     const refused = "Ask the site owner for help.";
 
-    const refusals = [];
-    for (const [role, visitor] of await rolesBelowStaff()) {
-      const opened = await visitor.get(path);
-      const sent = await postConfirmation(visitor, path, confirmation);
-      refusals.push([
-        role,
-        opened.status,
-        opened.html.includes(refused),
-        sent.status,
-        sent.body.includes(refused),
-      ]);
-    }
+    // Each role asks in turn, after the role before it has its answers.
+    const refusals = await (await rolesBelowStaff()).reduce(
+      async (done, [role, visitor]) => {
+        const before = await done;
+        const opened = await visitor.get(path);
+        const sent = await postConfirmation(visitor, path, confirmation);
+        return [
+          ...before,
+          [
+            role,
+            opened.status,
+            opened.html.includes(refused),
+            sent.status,
+            sent.body.includes(refused),
+          ],
+        ];
+      },
+      Promise.resolve<unknown[][]>([]),
+    );
 
     expect(refusals).toEqual([
       ["editor", 403, true, 403, true],

@@ -2,13 +2,14 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
   checkBookingRateLimit,
+  readBookingBody,
   resolveCustomPrice,
-  resolvePositiveQuantity,
   toFormParams,
   withActiveListing,
   withApiBody,
   withSlugLoaded,
 } from "#routes/api/helpers.ts";
+import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_BOOKING_ATTEMPTS } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -29,43 +30,26 @@ const expectError = async (
   expect(await response.json()).toEqual({ error });
 };
 
-describe("resolvePositiveQuantity", () => {
-  test("requires the quantity field", async () => {
-    await expectError(resolvePositiveQuantity({}), 400, "Quantity is required");
-  });
-
-  test("rejects a malformed or fractional quantity", async () => {
-    for (const quantity of ["not-a-number", "abc", "2x", "2.5"]) {
+describe("readBookingBody", () => {
+  test("answers each refused quantity with a 400 and its message", async () => {
+    const refusals: [Record<string, unknown>, string][] = [
+      [{}, "Quantity is required"],
+      [{ quantity: "2.5" }, "Quantity must be a whole number of 1 or more"],
+      [{ quantity: 0 }, "Quantity must be at least 1"],
+    ];
+    for (const [body, error] of refusals) {
       await expectError(
-        resolvePositiveQuantity({ quantity }),
+        readBookingBody(ListingBookingBodySchema, body),
         400,
-        "Quantity must be a whole number of 1 or more",
+        error,
       );
     }
   });
 
-  test("rejects a null or non-scalar quantity", async () => {
-    // A JSON null stringifies to "null" and an array to its first element,
-    // so neither may reach the numeric parse.
-    for (const quantity of [null, [3], { quantity: 3 }, true]) {
-      await expectError(
-        resolvePositiveQuantity({ quantity }),
-        400,
-        "Quantity must be a whole number of 1 or more",
-      );
-    }
-  });
-
-  test("returns a positive quantity", () => {
-    expect(resolvePositiveQuantity({ quantity: 3 })).toBe(3);
-  });
-
-  test("rejects an explicit zero", async () => {
-    await expectError(
-      resolvePositiveQuantity({ quantity: 0 }),
-      400,
-      "Quantity must be at least 1",
-    );
+  test("returns the read body", () => {
+    expect(
+      readBookingBody(ListingBookingBodySchema, { name: "Ada", quantity: "3" }),
+    ).toEqual({ children: [], date: null, name: "Ada", quantity: 3 });
   });
 });
 

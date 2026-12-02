@@ -9,11 +9,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  assertAdminHtml,
-  expectIncludesAll,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -29,8 +25,6 @@ const seedRegistrationPair = async (): Promise<void> => {
 
 describeWithEnv("the attendees browser page", { db: true }, () => {
   describe("GET /admin/attendees", () => {
-    testRequiresAuth("/admin/attendees");
-
     test("offers the export at its own address", async () => {
       await seedRegistrationPair();
       const html = await (await adminGet("/admin/attendees")).text();

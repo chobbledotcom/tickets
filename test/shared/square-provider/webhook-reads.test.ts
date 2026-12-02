@@ -1,6 +1,6 @@
 /** The webhook and read surfaces this branch's expiry work leans on: what a
- * webhook books, what an unreadable order or payment answers, what one
- * payment read is worth, and how the manual webhook setup refuses. */
+ * webhook books, what an unreadable order or payment answers, and what one
+ * payment read is worth. */
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";

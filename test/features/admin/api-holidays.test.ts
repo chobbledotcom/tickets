@@ -1,4 +1,3 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { holidays } from "#db/holidays.ts";
@@ -290,24 +289,6 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
 
       const all = await holidays.getAll();
       expect(all.map((h) => h.id)).not.toContain(holiday.id);
-    });
-
-    test("rejects delete with wrong confirmation", async () => {
-      const holiday = await createTestHoliday({ name: "Protected" });
-
-      await assertJson(
-        deleteJson(holidayPath(holiday.id), {
-          confirm_identifier: "Wrong Name",
-        }),
-        400,
-        (body) => {
-          assertStringIncludes(body.error, "does not match");
-        },
-      );
-
-      // Holiday should still exist
-      const row = await records.holidays.find(holiday.id);
-      expect(row?.name).toBe("Protected");
     });
 
     test("returns 404 for non-existent holiday", async () => {

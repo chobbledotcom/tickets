@@ -12,7 +12,10 @@ import {
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { type ApiBody, apiBodyPair } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
-import { positiveIntegerSchema } from "#shared/validation/number.ts";
+import {
+  numberWhere,
+  positiveIntegerSchema,
+} from "#shared/validation/number.ts";
 
 const MEMBER_DAY_PRICES_MESSAGE =
   "package_members day_prices must be an object";
@@ -45,22 +48,15 @@ const MemberDayPricesSchema = v.pipe(
   ),
 );
 
-/** A number that the member parser's own rule accepts, with one message for
- *  both a wrong type and a refused value. */
-const memberNumberSchema = (
-  valid: (value: number) => boolean,
-  message: string,
-) => v.pipe(v.number(message), v.check(valid, message));
-
 /** `null` uses the listing price. `0` makes the member free. A positive whole
  *  minor-unit amount overrides it. */
-const MemberPriceSchema = memberNumberSchema(
+const MemberPriceSchema = numberWhere(
   isValidMemberPrice,
   "package_members price must be a non-negative integer or null",
 );
 
 /** The units one package grants of this member. A missing value is one. */
-const MemberQuantitySchema = memberNumberSchema(
+const MemberQuantitySchema = numberWhere(
   isValidMemberQuantity,
   "package_members quantity must be a positive integer",
 );

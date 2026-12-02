@@ -19,7 +19,7 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import type { FillableRead } from "#db/fill-together.ts";
-import { clearImageUsesForItemStatement, imageUseTargets } from "#db/images.ts";
+import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { type Condition, whereTail } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
@@ -226,6 +226,6 @@ export const deleteSitePageWithEdges = (pageId: number): Promise<void> =>
   executeBatch([
     deleteFrom(tables.site_page_items).where({ pageId }),
     clearItemEdgesStatement(sitePageItemTargets.of("page")(pageId)),
-    clearImageUsesForItemStatement(imageUseTargets.of("page")(pageId)),
+    ...clearItemLinkStatements("page", pageId),
     deleteFrom(tables.site_pages).where({ id: pageId }),
   ]);

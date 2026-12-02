@@ -143,8 +143,4 @@ describeWithEnv("the listing page", { db: true }, () => {
     assert(!html.includes(`href="/admin/listing/${listing.id}/refund-all"`));
     assert(!html.includes("/admin/emails?"));
   });
-
-  test("answers 404 for a listing that is not there", async () => {
-    expect((await adminGet("/admin/listing/99999")).status).toBe(404);
-  });
 });

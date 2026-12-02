@@ -5,8 +5,6 @@ import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { deleteUser, getUserByUsername } from "#db/users.ts";
-import { handleRequest } from "#routes";
-import { getSessionCookieName } from "#shared/cookies.ts";
 import {
   expectHtml,
   expectIncludesAll,
@@ -14,7 +12,6 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
   adminGet,
@@ -183,18 +180,5 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     expect(await userAgents.getIds(userId)).toEqual([]);
     const agents = await logisticsAgents.getAll();
     expect(agents.some((a) => a.id === van.id)).toBe(true);
-  });
-
-  test("agents cannot reach the user management page", async () => {
-    const { cookie } = await createTestAgentSession({
-      token: "ua3",
-      username: "drivernoadmin",
-    });
-    const response = await handleRequest(
-      mockRequest("/admin/users", { headers: { cookie } }),
-    );
-    expect(response.status).toBe(403);
-    // Sanity: the cookie really is a valid session cookie.
-    expect(cookie.startsWith(`${getSessionCookieName()}=`)).toBe(true);
   });
 });

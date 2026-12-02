@@ -98,7 +98,7 @@ describe("guide schema", () => {
   test("section anchor ids are unique", () => {
     const ids = allSections()
       .map((section) => section.id)
-      .filter((id): id is string => id !== undefined);
+      .filter((id) => id !== undefined);
 
     expect(ids).toEqual(unique(ids));
   });
@@ -109,7 +109,7 @@ describe("guide schema", () => {
     const ids = allSections()
       .flatMap((section) => section.entries)
       .map((entry) => ("faq" in entry ? entry.faq : undefined))
-      .filter((id): id is string => id !== undefined);
+      .filter((id) => id !== undefined);
 
     expect(ids).toEqual(unique(ids));
   });

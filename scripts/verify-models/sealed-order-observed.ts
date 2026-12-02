@@ -14,6 +14,7 @@ import {
   reserveSession,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
+import { once } from "#fp";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
@@ -33,6 +34,8 @@ import {
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import {
   MODEL_TIME,
+  moveClockTo,
+  observeInOrder,
   outcomeOf,
   seedBooking,
   withModelClock,
@@ -95,27 +98,26 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
         deadline + 1,
         PRUNE_PAYMENTS_RETENTION_MS + 1,
       ]),
-    ].sort((left, right) => left - right);
+    ].toSorted((left, right) => left - right);
     const token = await sealCheckoutBundle({});
     if (provider === "square") {
       // Seal before the provider creates the link.
-      clock.now += DAY_MS;
+      clock.tick(DAY_MS);
       await linkCheckoutBundleToSession(token, CHECKOUT_SESSION);
     }
     const start = clock.now;
-    const facts: RetentionFact[] = [];
-    for (const age of ages) {
-      clock.now = start + age;
+    const factAt = async (age: number): Promise<RetentionFact> => {
+      moveClockTo(clock, start + age);
       await runDatabasePruning();
-      facts.push({
+      return {
         age,
         deadline,
         mayPrunePaymentRow: age > PRUNE_PAYMENTS_RETENTION_MS,
         provider,
         removed: (await openCheckoutBundle(token)).status === "missing",
-      });
-    }
-    return facts;
+      };
+    };
+    return await observeInOrder(ages, factAt);
   });
 
 export const replayFields = {
@@ -228,15 +230,16 @@ const replayRefund = (): Promise<ReplayFact[]> =>
     const start = checkoutStart();
     const session = { ...(await paidSession(false)), subscription: start };
     await deleteListing(1);
-    clock.now += 2 * DAY_MS;
+    clock.tick(2 * DAY_MS);
     return withCheckoutProvider(start, "none", async (probe) => {
-      const facts: ReplayFact[] = [];
-      for (const pass of [1, 2, 3, 4]) {
+      const factOf = async (pass: number): Promise<ReplayFact> => {
         if (pass === 2) {
-          clock.now = createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1;
+          moveClockTo(clock, createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1);
           await runDatabasePruning();
         }
+        // single-assignment-ignore: the fake provider reads its refusal switches
         probe.cancelRefused = pass <= 2;
+        // single-assignment-ignore: the fake provider reads its refusal switches
         probe.readRefused = probe.cancelRefused;
         const answer = await outcomeOf(
           async (): Promise<string> =>
@@ -251,15 +254,14 @@ const replayRefund = (): Promise<ReplayFact[]> =>
             ],
           ],
         );
-        const fact = await observeReplay(session, start, {
+        return await observeReplay(session, start, {
           answer,
           pass,
           providerRefunds: probe.refunds,
           scenario: "refund",
         });
-        facts.push(fact);
-      }
-      return facts;
+      };
+      return await observeInOrder([1, 2, 3, 4], factOf);
     });
   });
 
@@ -288,13 +290,16 @@ const observeReservationClaims = (): Promise<boolean[]> =>
   withModelClock(async (clock) => {
     await reserveSession(CHECKOUT_SESSION);
     const start = clock.now;
-    const claims: boolean[] = [];
-    for (const age of [0, STALE_RESERVATION_MS, STALE_RESERVATION_MS + 1]) {
-      clock.now = start + age;
-      const standing = await sessionStanding(CHECKOUT_SESSION, false);
-      claims.push(standing.kind === "reserved");
-    }
-    return claims;
+    const claimAt = async (age: number): Promise<boolean> => {
+      moveClockTo(clock, start + age);
+      return (
+        (await sessionStanding(CHECKOUT_SESSION, false)).kind === "reserved"
+      );
+    };
+    return await observeInOrder(
+      [0, STALE_RESERVATION_MS, STALE_RESERVATION_MS + 1],
+      claimAt,
+    );
   });
 
 type Observations = {
@@ -303,8 +308,6 @@ type Observations = {
   reservationClaims: readonly boolean[];
   retention: readonly RetentionFact[];
 };
-
-let observed: Promise<Observations> | undefined;
 
 const observe = async (): Promise<Observations> => {
   const stripe = await retentionFor("stripe");
@@ -319,4 +322,4 @@ const observe = async (): Promise<Observations> => {
   };
 };
 
-export const observeSealedOrder = () => (observed ??= observe());
+export const observeSealedOrder = once(observe);

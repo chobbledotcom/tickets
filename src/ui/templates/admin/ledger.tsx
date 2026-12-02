@@ -47,7 +47,6 @@ import {
   humanDescription,
   transferEventLabel,
 } from "#templates/admin/ledger/formatting.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -354,7 +353,7 @@ export const adminLedgerPage = (
   session: AdminSession,
 ): string =>
   renderAdminPage(
-    "/admin/ledger",
+    "ledger",
     session,
     t("admin.ledger.heading"),
     <>
@@ -370,8 +369,6 @@ export const adminLedgerPage = (
         })}
         {data.truncated && <p>{t("admin.ledger.recent")}</p>}
       </PageBlock>
-      <GuideFooter href="/admin/guide#ledger">
-        {t("admin.ledger.guide")}
-      </GuideFooter>
     </>,
+    true,
   );

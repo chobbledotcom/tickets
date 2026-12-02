@@ -24,14 +24,12 @@ export type HiddenLineAnswerRow = LineAnswerRow & {
 };
 
 /** A removed line already shows its original as the answer, not as a change. */
-const lineAnswerNotes = (answer: BookedLineAnswer): string[] => {
-  const notes =
-    answer.lineRemoved && answer.question !== null
-      ? []
-      : noteLines(answerNote(answer));
-  if (answer.lineRemoved) notes.push(t("attendee_detail.no_longer_booked"));
-  return notes;
-};
+const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
+  ...(answer.lineRemoved && answer.question !== null
+    ? []
+    : noteLines(answerNote(answer))),
+  ...(answer.lineRemoved ? [t("attendee_detail.no_longer_booked")] : []),
+];
 
 const loadAnswerRows = async (
   attendeeId: number,
