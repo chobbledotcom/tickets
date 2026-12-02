@@ -282,6 +282,25 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     await expectBooking(id, [1000], 14300, 0, 2200);
   });
 
+  test("editing one taxed charge keeps the booking's other taxed charges", async () => {
+    const id = await bookedId(
+      added,
+      10000,
+      [delivery(1000), delivery(500)],
+      13800,
+    );
+    await changeFromFirstPage((await chargeLeg(id, 500)).id, "edit", {
+      amount: "7.00",
+    });
+    // (100.00 + 10.00 + 7.00) plus 20% tax is 140.40.
+    expect(await bookingState(id)).toEqual({
+      charges: [{ gross: 1000 }, { gross: 700 }],
+      owed: 14040,
+      revision: 1,
+      vat: 2340,
+    });
+  });
+
   test("a page from before a tax change saves nothing", async () => {
     const id = await bookTaxedAndUntaxed();
     const taxed = await chargeLeg(id, 1000);
