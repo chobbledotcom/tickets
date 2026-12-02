@@ -6,13 +6,16 @@ import {
   addPartyPack,
   addQuestion,
   attendeeIds,
+  BookedLine,
   fieldFor,
+  linesOnDates,
+  openChildNote,
+  openDailyFair,
   openDiscos,
   textOf,
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
-import { addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -27,13 +30,7 @@ const QUESTION_BOOKINGS = v.object({
   bookings: v.array(
     v.object({
       free_text: v.string(),
-      line: v.object({
-        listing_id: v.number(),
-        package_group_id: v.number(),
-        parent_listing_id: v.number(),
-        start_at: v.nullable(v.string()),
-        ticket: v.number(),
-      }),
+      line: BookedLine,
     }),
   ),
 });
@@ -114,10 +111,8 @@ describeWithEnv(
 
     for (const [level, quantity] of FOLDED_CHILD_ORDERS) {
       test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
-        const shop = await openDiscos();
-        const { api, discoA, discoB, owner } = shop;
-        const child = await addGlowPack(shop, [discoA]);
-        const question = await addQuestion(owner, "Child note", level, child);
+        const { api, child, discoA, discoB, owner, question } =
+          await openChildNote(level);
         const answer = freeTextAnswer(
           question,
           child.id,
@@ -288,19 +283,14 @@ describeWithEnv(
     });
 
     test("uses each dated row's own field and requires a date for an ambiguous slot", async () => {
-      const { api, owner } = await openDiscos();
-      const listing = await addListing(api, {
-        listing_type: "daily",
-        max_attendees: 10,
-        name: "Daily Fair",
-      });
-      const line = await addQuestion(owner, "Listing note", "listing", listing);
+      const {
+        api,
+        fair: listing,
+        owner,
+        question: line,
+      } = await openDailyFair("Listing note", "listing");
       const dates = ["2027-01-02", "2027-01-04"] as const;
-      const lines = dates.map((date) => ({
-        date,
-        listingId: listing.id,
-        quantity: 1,
-      }));
+      const lines = linesOnDates(listing, dates);
       const answerFor = (text: string) =>
         freeTextAnswer(line, listing.id, text);
       const startAt = (date: string) => `${date}T00:00:00Z`;
