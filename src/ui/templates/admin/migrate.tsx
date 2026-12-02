@@ -16,9 +16,8 @@ import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
 } from "#shared/payment-providers.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
-import type { AdminSession } from "#types";
 
 export type RebuildPaymentsPageData = {
   /** The rows the next run would rewrite. */
@@ -99,14 +98,10 @@ const RebuildForm = ({
   );
 };
 
-export const adminMigrateRebuildPaymentsPage = (
-  session: AdminSession,
-  data: RebuildPaymentsPageData,
-): string =>
-  renderAdminPage(
-    "migrateRebuildPayments",
-    session,
-    t("migrate.rebuild.heading"),
+export const adminMigrateRebuildPaymentsPage = dataPageRenderer(
+  "migrateRebuildPayments",
+  "migrate.rebuild.heading",
+  (data: RebuildPaymentsPageData) => (
     <>
       <ProseHtml html={t("migrate.rebuild.intro_html")}>
         <p>{t("migrate.rebuild.records_waiting", { count: data.remaining })}</p>
@@ -114,5 +109,6 @@ export const adminMigrateRebuildPaymentsPage = (
       </ProseHtml>
       <Flash {...data} />
       {data.remaining > 0 && <RebuildForm page={data.page} />}
-    </>,
-  );
+    </>
+  ),
+);
