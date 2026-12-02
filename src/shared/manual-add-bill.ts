@@ -22,21 +22,18 @@ export type BillRow = {
   usualPrice: number;
 };
 
-/** What a row bills, or null when it bills nothing. A booked row bills its
- * quantity at the agreed price, or else at its usual price. */
-export const billedUnitsOrNull = (
-  row: BillRow,
-): { quantity: number; unitPrice: number } | null =>
-  row.quantity >= 1
-    ? { quantity: row.quantity, unitPrice: row.agreedPrice ?? row.usualPrice }
-    : null;
+/** The per-unit price a row bills: the agreed price, or else the usual
+ * price. */
+export const billedUnitPrice = (
+  row: Pick<BillRow, "agreedPrice" | "usualPrice">,
+): number => row.agreedPrice ?? row.usualPrice;
 
-const grossOrNull = (row: BillRow): ListingGross | null => {
-  const billed = billedUnitsOrNull(row);
-  return billed === null
-    ? null
-    : { gross: billed.quantity * billed.unitPrice, listingId: row.listingId };
-};
+/** What a row adds to its listing's gross. A row books nothing below a
+ * quantity of 1. */
+const grossOrNull = (row: BillRow): ListingGross | null =>
+  row.quantity >= 1
+    ? { gross: row.quantity * billedUnitPrice(row), listingId: row.listingId }
+    : null;
 
 /** The tax assessment of the rows, which holds the total the attendee owes. */
 export const assessBillRows = (

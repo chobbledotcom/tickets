@@ -99,6 +99,14 @@ describe("attendee total", () => {
     expect(shown().text).toBe("£10");
   });
 
+  test("counts a quantity that is not a whole number yet as none", () => {
+    const { field, shown, type } = setup();
+    type("qty0", "2");
+    type("qty0", "1.5");
+    expect(shown().text).toBe("£0");
+    expect(field("price0").hidden).toBe(true);
+  });
+
   test("a ticked No quantity box books nothing and hides the price box", () => {
     const { field, shown, tick, type } = setup();
     type("qty0", "2");

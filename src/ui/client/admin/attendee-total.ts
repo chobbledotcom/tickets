@@ -15,9 +15,13 @@
 import * as v from "valibot";
 import { formatMinorUnits } from "#shared/currency-format.ts";
 import { assessBillRows, type BillRow } from "#shared/manual-add-bill.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { TaxPolicySchema } from "#shared/tax/types.ts";
 import { nonNegativeMinorUnitsOr } from "#shared/validation/money-schema.ts";
-import { parseNonNegativeInt } from "#shared/validation/number.ts";
+import {
+  integerAtLeast,
+  parseNonNegativeInt,
+} from "#shared/validation/number.ts";
 import { requiredAttribute, requiredChild } from "#src/ui/client/dom.ts";
 
 /** The controls of one listing row that the total reads. */
@@ -30,11 +34,8 @@ type RowControls = {
 };
 
 /** A whole number the server wrote into a row attribute. */
-const numberAttribute = (row: Element, name: string): number => {
-  const value = parseNonNegativeInt(requiredAttribute(row, name));
-  if (value === null) throw new Error(`Not a whole number: ${name}`);
-  return value;
-};
+const numberAttribute = (row: Element, name: string): number =>
+  v.parse(integerAtLeast(0), Number(requiredAttribute(row, name)));
 
 const rowControls = (row: HTMLTableRowElement): RowControls => ({
   listingId: numberAttribute(row, "data-listing-id"),
@@ -72,8 +73,7 @@ const syncRow =
 export const initAttendeeTotal = (): void => {
   const total = document.querySelector<HTMLElement>("[data-attendee-total]");
   if (!total) return;
-  const form = total.closest("form");
-  if (!form) throw new Error("The attendee total is outside its form");
+  const form = requireValue(total.closest("form"), "attendee total form");
   const currency = requiredAttribute(total, "data-currency");
   const policy = v.parse(
     TaxPolicySchema,

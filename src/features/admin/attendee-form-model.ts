@@ -29,7 +29,7 @@ import {
   pickContactInfo,
 } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { type BillRow, billedUnitsOrNull } from "#shared/manual-add-bill.ts";
+import { billedUnitPrice } from "#shared/manual-add-bill.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import {
@@ -223,28 +223,25 @@ export const toCreateInput = (
   statusId: parsed.statusId,
 });
 
-/** A booked line as the manual-add bill reads it. Validation has already
- * refused a malformed agreed price, so a blank is the only null. */
-const billRowOf = (line: AttendeeFormLine): BillRow => ({
-  agreedPrice: parseOptionalMinorUnits(line.priceRaw),
-  listingId: line.listingId,
-  quantity: line.quantity ?? 0,
-  usualPrice: line.packagePrice ?? line.listing!.unitPrice,
-});
-
 /**
  * Build the gross priced order for a manual add's ledger legs: one line for
- * each row that bills something (see {@link billedUnitsOrNull}). The add form
+ * each booked row, at the price that {@link billedUnitPrice} picks. The add form
  * captures no amount paid and no booking fee, so this carries no extras and a
  * zero total. `owedOrderForLedger`/`bookingFactsFromOrder` then recognise each
  * line's gross as a `sale` leg (income) with no `payment`/`fee` leg.
  */
 export const toLedgerOrder = (parsed: ParsedAttendeeForm): PricedOrder =>
   listPriceOrder(
-    parsed.lines.filter(isBookedLine).flatMap((line) => {
-      const billed = billedUnitsOrNull(billRowOf(line));
-      return billed === null ? [] : [{ listing: line.listing!, ...billed }];
-    }),
+    parsed.lines.filter(isBookedLine).map((line) => ({
+      listing: line.listing!,
+      quantity: line.quantity!,
+      // Validation has already refused a malformed agreed price, so a blank
+      // is the only null.
+      unitPrice: billedUnitPrice({
+        agreedPrice: parseOptionalMinorUnits(line.priceRaw),
+        usualPrice: line.packagePrice ?? line.listing!.unitPrice,
+      }),
+    })),
     settings.tax,
   );
 
