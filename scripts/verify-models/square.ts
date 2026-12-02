@@ -20,9 +20,10 @@ import {
 } from "#scripts/verify-models/data.ts";
 import {
   type AnswerFault,
-  answerFields,
   corruptAnswerFact,
   observePaidAnswerCleanup,
+  orderFields,
+  releasedTextFields,
 } from "#scripts/verify-models/square-answers.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
@@ -106,13 +107,21 @@ const replyWitnesses: readonly ReplyWitness[] = [
 ];
 const declared = movesIn(LINK_END_MOVES);
 
-type SquareFault = "none" | "lost_handle" | "lost_answers" | "kept_answers";
+type SquareFault =
+  | "none"
+  | "lost_handle"
+  | "lost_answers"
+  | "kept_answers"
+  | "lost_text"
+  | "kept_text";
 
 /* jscpd:ignore-start -- static data, not code */
 const ANSWER_FAULTS: Record<SquareFault, AnswerFault | null> = {
-  kept_answers: ["margin_after", true],
-  lost_answers: ["margin_at", false],
+  kept_answers: ["orders", "margin_after", true],
+  kept_text: ["texts", "hold_after", true],
+  lost_answers: ["orders", "margin_at", false],
   lost_handle: null,
+  lost_text: ["texts", "retry_at", false],
   none: null,
 };
 /* jscpd:ignore-end */
@@ -194,6 +203,8 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
     answerAges,
   );
   const answerFault = ANSWER_FAULTS[fault];
+  const { orders, texts } =
+    answerFault === null ? answers : corruptAnswerFact(answers, answerFault);
   return tlaModule("SquareLinkEndData", [
     `LinkStates == ${tlaSet(map((node: (typeof LINK_END_NODES)[number]) => node.id)(LINK_END_NODES))}`,
     `HandleStates == ${tlaSet(SquareLinkEndStateSchema.options)}`,
@@ -223,20 +234,25 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
     'AgeStart == "zero"',
     tlaRecords("AgeFacts", ageFields, ageFacts),
     tlaRecords("AgeMoves", ageMoveFields, ageMoves),
-    tlaRecords(
-      "PaidAnswerFacts",
-      answerFields,
-      answerFault === null ? answers : corruptAnswerFact(answers, answerFault),
-    ),
+    tlaRecords("PaidOrderFacts", orderFields, orders),
+    tlaRecords("ReleasedTextFacts", releasedTextFields, texts),
   ]);
 };
 
-export const squareModelData = bindFirst(squareDataFor)("none");
+const dataWith = bindFirst(squareDataFor);
+
+export const squareModelData = dataWith("none");
 
 /** A payable link loses its cancellation handle without conclusive evidence. */
-export const corruptSquareData = bindFirst(squareDataFor)("lost_handle");
+export const corruptSquareData = dataWith("lost_handle");
 
-export const earlyAnswerPruneData = bindFirst(squareDataFor)("lost_answers");
+export const earlyAnswerPruneData = dataWith("lost_answers");
 
 /** Cleanup keeps paid answers past the Square retry deadline. */
-export const lateAnswerPruneData = bindFirst(squareDataFor)("kept_answers");
+export const lateAnswerPruneData = dataWith("kept_answers");
+
+/** Cleanup loses released text inside the retries after the observed end. */
+export const earlyTextPruneData = dataWith("lost_text");
+
+/** Cleanup keeps released text after its retries and payments retention. */
+export const lateTextPruneData = dataWith("kept_text");

@@ -49,8 +49,12 @@ EXTENDS Apalache, ModelRules, SquareLinkEndData
 \* Native lifetime, retry margin and truthful provider evidence are assumptions.
 \* Handle age facts reconstruct cutoffs. Answer facts run the expiry task and
 \* prune SQL after Square reports payment but before the site settles it.
-\* The answer check has two bounds. Cleanup keeps the answers through the retry
-\* margin. As a privacy rule, cleanup removes them after the margin.
+\* A current checkout keeps its answers in the sealed order. Cleanup keeps it
+\* through the retry margin from the link bind and, as a privacy rule, removes
+\* it after. A checkout from the released build keeps them beside the session.
+\* The expiry task writes the end that it saw. Cleanup keeps the text through
+\* the retries after that end, and removes it after them and the payments
+\* retention. Each kind has its own sample table.
 \* Init and one-step induction establish abstract safety for supplied facts at
 \* any finite run length. SQL races and eventual settlement are outside scope.
 \*
@@ -261,10 +265,13 @@ PayableLinkKeepsHandle(created, ended, targetState) ==
   THEN targetState \in HandleStates
   ELSE TRUE
 
-\* Include the last payable instant and both sides of the strict retry cutoff.
+\* Order samples include the last payable instant and both sides of the strict
+\* retry cutoff. Text samples include the last instant of the retries after the
+\* observed end, and the first instant after that and the payments retention.
 AnswerSampleCoverage ==
-  {sample.ageState : sample \in PaidAnswerFacts} =
-    {"native_before", "margin_at", "margin_after"}
+  /\ {fact.at : fact \in PaidOrderFacts} =
+       {"native_before", "margin_at", "margin_after"}
+  /\ {fact.at : fact \in ReleasedTextFacts} = {"retry_at", "hold_after"}
 
 \* Safety combines input coverage, age laws, permanent verdicts and handle
 \* retention. Every retained handle must also remain in the task's checkable set.
@@ -359,37 +366,66 @@ Prune ==
                  replyHistorySafe, removalHistorySafe, awaitingSettlement, answerHistorySafe>>
 
 \* A paid reply can remove the handle while the checkout awaits local
-\* settlement. The answers live in the sealed order and in the text that a
-\* released checkout staged. The callback can still arrive inside the retry
-\* margin, so cleanup must keep both copies until the margin ends.
-\* @type: ($paidAnswerFactsFact) => Bool;
-AnswersKeptInMargin(sample) ==
-  ~RequiredMargin(sample.ageState) => sample.answersKept
+\* settlement. A current checkout keeps its answers in the sealed order. The
+\* callback can still arrive inside the retry margin, so cleanup must keep
+\* the order until the margin ends.
+\* @type: ($paidOrderFactsFact) => Bool;
+AnswersKeptInMargin(fact) ==
+  ~RequiredMargin(fact.at) => fact.kept
 
 \* Privacy rule: after the margin no payment or retry can arrive, so cleanup
-\* must remove the answers. docs/scheduled-maintenance.md states this limit.
+\* must remove the order. docs/scheduled-maintenance.md states this limit.
 \* A longer retention breaks this rule on purpose.
-\* @type: ($paidAnswerFactsFact) => Bool;
-AnswersGoneAfterMargin(sample) ==
-  RequiredMargin(sample.ageState) => ~sample.answersKept
+\* @type: ($paidOrderFactsFact) => Bool;
+AnswersGoneAfterMargin(fact) ==
+  RequiredMargin(fact.at) => ~fact.kept
 
-\* Read the cleanup sample at the current age. A false verdict stays false.
+\* A checkout from the released build keeps its answers beside the session.
+\* A paid reply means that the payment came before the end that the task saw,
+\* so its webhook retries stop within the retry window after that end.
+\* Cleanup must keep the text through that window.
+\* @type: ($releasedTextFactsFact) => Bool;
+TextKeptInRetries(fact) ==
+  ~fact.endRetryElapsed => fact.kept
+
+\* Privacy rule: after that window and the payments retention, cleanup must
+\* remove the text. docs/scheduled-maintenance.md states this limit.
+\* @type: ($releasedTextFactsFact) => Bool;
+TextGoneAfterHold(fact) ==
+  fact.endRetryElapsed /\ fact.paymentsRetentionElapsed => ~fact.kept
+
+\* Read the sealed order sample at the current age. A false verdict stays
+\* false.
 ObserveAnswerCleanup ==
   /\ handleState = "gone"
   /\ awaitingSettlement
-  /\ \E sample \in PaidAnswerFacts :
-       /\ sample.ageState = sampledAge
+  /\ \E fact \in PaidOrderFacts :
+       /\ fact.at = sampledAge
        /\ answerHistorySafe' :=
             ChecksStillPass(answerHistorySafe,
-              /\ sample.handleGone
-              /\ AnswersKeptInMargin(sample)
-              /\ AnswersGoneAfterMargin(sample))
+              /\ fact.handleGone
+              /\ AnswersKeptInMargin(fact)
+              /\ AnswersGoneAfterMargin(fact))
+  /\ UNCHANGED CheckoutState
+
+\* Read any released text sample. Its clock starts at the end that the task
+\* saw, which the abstract age does not record, so the sample carries its own
+\* elapsed flags. \E permits any matching sample, not only the first.
+ObserveReleasedText ==
+  /\ handleState = "gone"
+  /\ awaitingSettlement
+  /\ \E fact \in ReleasedTextFacts :
+       answerHistorySafe' :=
+         ChecksStillPass(answerHistorySafe,
+           /\ fact.handleGone
+           /\ TextKeptInRetries(fact)
+           /\ TextGoneAfterHold(fact))
   /\ UNCHANGED CheckoutState
 
 \* Next permits a local event, reply, age, cleanup or pause. UNCHANGED means
 \* all listed values stay equal. No rule forces a task or reply to occur.
 \* The pause is also called a stutter step.
 Next == LocalStep \/ ReplyStep \/ Age \/ Prune \/ ObserveAnswerCleanup \/
-        UNCHANGED <<CheckoutState, answerHistorySafe>>
+        ObserveReleasedText \/ UNCHANGED <<CheckoutState, answerHistorySafe>>
 
 =============================================================================
