@@ -76,6 +76,18 @@ describe("ListingEditor", () => {
       html,
       'class="line-qty" max="5" min="0" name="qty0" type="number" value="0"',
     );
+    // A path with no booking has nothing checked in.
+    expect(html).not.toContain("Checked in");
+  });
+
+  test("renders the running total only on the create form", () => {
+    const lines = [attendeeFormLine()];
+    const total =
+      '<p class="attendee-total" data-attendee-total data-currency="GBP" data-tax-policy="{&quot;mode&quot;:&quot;none&quot;}" hidden>Total so far: <output></output></p>';
+    assertStringIncludes(String(ListingEditor({ data: data(lines) })), total);
+    expect(
+      String(ListingEditor({ data: data(lines, { mode: "edit" }) })),
+    ).not.toContain("data-attendee-total");
   });
 
   test("shows the Dates column only when a daily listing is in play", () => {

@@ -22,12 +22,11 @@ export type BillRow = {
   usualPrice: number;
 };
 
-/** The units and per-unit price that a row bills. */
-export type BilledUnits = { quantity: number; unitPrice: number };
-
 /** What a row bills, or null when it bills nothing. A booked row bills its
  * quantity at the agreed price, or else at its usual price. */
-export const billedUnitsOrNull = (row: BillRow): BilledUnits | null =>
+export const billedUnitsOrNull = (
+  row: BillRow,
+): { quantity: number; unitPrice: number } | null =>
   row.quantity >= 1
     ? { quantity: row.quantity, unitPrice: row.agreedPrice ?? row.usualPrice }
     : null;
