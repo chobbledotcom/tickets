@@ -40,7 +40,7 @@ import {
 } from "#routes/api/payment-processing/rejected-money.ts";
 import { withRejectedSession } from "#routes/api/payment-processing/rejected-session.ts";
 import { settleRejectedSubscription } from "#routes/api/payment-processing/rejected-subscription.ts";
-import { redactRejectedOrderAnswers } from "#routes/api/payment-processing/settled-order.ts";
+import { keepRejectedOrderReceipt } from "#routes/api/payment-processing/settled-order.ts";
 import { staffPaymentDiagnostics } from "#routes/api/payment-processing/staff-diagnostics.ts";
 import {
   datelessGhostBookings,
@@ -91,7 +91,7 @@ const refundAndRecordRejectedCharge: RejectionHandler = async (rejection) => {
 export const settleRejectedCharge: RejectionHandler = async (rejection) => {
   const outcome = await refundAndRecordRejectedCharge(rejection);
   if (outcome.refunded && outcome.settled) {
-    await redactRejectedOrderAnswers(rejection);
+    await keepRejectedOrderReceipt(rejection);
   }
   return outcome;
 };
