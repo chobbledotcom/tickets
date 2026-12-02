@@ -8,6 +8,7 @@ import {
 } from "#scripts/verify-models/data.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import {
+  REVISED_CHARGE_GROSS,
   TAX_EVENTS,
   TAX_NODES,
   type TaxMachineEvent,
@@ -19,17 +20,37 @@ import type { TaxAssessment } from "#shared/tax/types.ts";
 const equal = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left) === JSON.stringify(right);
 
-/** One independent oracle sum: lines at their gross, modifiers at their delta. */
+/** One independent oracle sum: lines and charges at their gross, modifiers at
+ * their delta. */
 const sumMinor = (
   lines: readonly { gross: number }[],
+  charges: readonly { gross: number }[],
   modifiers: readonly { delta: number }[],
 ): number =>
   lines.reduce((sum, line) => sum + line.gross, 0) +
+  charges.reduce((sum, charge) => sum + charge.gross, 0) +
   modifiers.reduce((sum, item) => sum + item.delta, 0);
+
+/** Each allocated gross is a safe whole amount from zero up to the gross at
+ * the same place in its basis. */
+const withinBasis = (
+  allocated: readonly { gross: number }[],
+  basis: readonly { gross: number }[],
+): boolean =>
+  allocated.every(
+    (item, index) =>
+      Number.isSafeInteger(item.gross) &&
+      item.gross >= 0 &&
+      item.gross <= basis[index]!.gross,
+  );
 
 /** Independent arithmetic oracle only for these small integer representatives. */
 export const validVatAssessment = (value: TaxAssessment): boolean => {
-  const listed = sumMinor(value.basis.lines, value.basis.modifiers);
+  const listed = sumMinor(
+    value.basis.lines,
+    value.basis.charges,
+    value.basis.modifiers,
+  );
   const policy = value.policy;
   const tax =
     policy.mode === "none"
@@ -40,20 +61,19 @@ export const validVatAssessment = (value: TaxAssessment): boolean => {
               ? 10000
               : 10000 + policy.rateBasisPoints),
         );
-  const income = sumMinor(value.lines, value.modifiers);
+  const income = sumMinor(value.lines, value.charges, value.modifiers);
   return (
     value.taxableTotal === listed &&
     value.taxAmount === tax &&
     value.total === listed + (policy.mode === "add_to_total" ? tax : 0) &&
     income + tax === value.total &&
     value.lines.length === value.basis.lines.length &&
+    value.charges.length === value.basis.charges.length &&
     value.modifiers.length === value.basis.modifiers.length &&
+    withinBasis(value.charges, value.basis.charges) &&
+    withinBasis(value.lines, value.basis.lines) &&
     value.lines.every(
-      (line, index) =>
-        line.listingId === value.basis.lines[index]!.listingId &&
-        Number.isSafeInteger(line.gross) &&
-        line.gross >= 0 &&
-        line.gross <= value.basis.lines[index]!.gross,
+      (line, index) => line.listingId === value.basis.lines[index]!.listingId,
     ) &&
     value.modifiers.every((item, index) => {
       const original = value.basis.modifiers[index]!;
@@ -73,7 +93,7 @@ const fields = {
   accepted: "Bool",
   arithmetic: "Bool",
   assessmentCorrect: "Bool",
-  basisKept: "Bool",
+  basisCorrect: "Bool",
   noProviderCall: "Bool",
   refusalCorrect: "Bool",
   revisionCorrect: "Bool",
@@ -85,39 +105,71 @@ export type VatAttempt = TlaFact<typeof fields> & {
   readonly sampleTag: string;
 };
 
+/** The basis an accepted event leaves: the charge event sets the first charge,
+ * and every other event keeps the basis. */
+const expectedBasis = (
+  basis: TaxAssessment["basis"],
+  event: TaxMachineEvent,
+): TaxAssessment["basis"] =>
+  event.action === "charge"
+    ? {
+        ...basis,
+        charges: basis.charges.map((charge, index) =>
+          index === 0 ? { gross: REVISED_CHARGE_GROSS } : charge,
+        ),
+      }
+    : basis;
+
+/** True when an accepted event must add a revision: a refund, or a save or a
+ * charge change that alters an active sale. */
+const addsRevision = (before: TaxMachineState, event: TaxMachineEvent) => {
+  const held = before.booking.assessment;
+  const changes: Record<TaxMachineEvent["action"], boolean> = {
+    charge: held.basis.charges[0]!.gross !== REVISED_CHARGE_GROSS,
+    refund: true,
+    save: !equal(held.policy, before.setting),
+    setting: false,
+  };
+  return before.booking.kind === "active" && changes[event.action];
+};
+
+/** The assessment an accepted event leaves. A refunded sale keeps its own. */
+const acceptedAssessment = (
+  before: TaxMachineState,
+  event: TaxMachineEvent,
+): TaxAssessment => {
+  const held = before.booking.assessment;
+  if (before.booking.kind !== "active") return held;
+  if (event.action === "save") return assessTax(held.basis, before.setting);
+  if (event.action === "charge")
+    return assessTax(expectedBasis(held.basis, event), held.policy);
+  return held;
+};
+
 const laws = (
   before: TaxMachineState,
   after: TaxMachineState,
   event: TaxMachineEvent,
   accepted: boolean,
 ) => {
-  const changedPolicy = !equal(
-    before.booking.assessment.policy,
-    before.setting,
-  );
-  const changes =
-    before.booking.kind === "active" &&
-    (event.action === "refund" || (event.action === "save" && changedPolicy));
-  const expectedAssessment =
-    event.action === "save" && before.booking.kind === "active"
-      ? assessTax(before.booking.assessment.basis, before.setting)
-      : before.booking.assessment;
+  const held = before.booking.assessment;
+  const basis = accepted ? expectedBasis(held.basis, event) : held.basis;
+  // A stale event refuses. A charge change on a refunded booking refuses too.
+  const refuses =
+    event.stale ||
+    (event.action === "charge" && before.booking.kind !== "active");
   return {
     arithmetic: validVatAssessment(after.booking.assessment),
     assessmentCorrect: equal(
       after.booking.assessment,
-      accepted ? expectedAssessment : before.booking.assessment,
+      accepted ? acceptedAssessment(before, event) : held,
     ),
-    basisKept: equal(
-      before.booking.assessment.basis,
-      after.booking.assessment.basis,
-    ),
+    basisCorrect: equal(after.booking.assessment.basis, basis),
     noProviderCall: !event.movesMoney,
-    refusalCorrect:
-      accepted === !event.stale && (accepted || equal(before, after)),
+    refusalCorrect: accepted === !refuses && (accepted || equal(before, after)),
     revisionCorrect:
       after.booking.revision ===
-      before.booking.revision + Number(accepted && changes),
+      before.booking.revision + Number(accepted && addsRevision(before, event)),
     settingCorrect: equal(
       after.setting,
       event.action === "setting" ? event.policy : before.setting,
@@ -183,18 +235,41 @@ export const vatModelData = async (model = vatModel()): Promise<string> =>
     ),
   ]);
 
-/** A settings change rewrites the recorded assessment of a past booking. */
-export const corruptVatData = async (): Promise<string> => {
+/** The model facts with every attempt that `isVictim` names corrupted. */
+const corruptedVatData = async (
+  isVictim: (attempt: VatAttempt) => boolean,
+  missingMessage: string,
+  corrupt: (attempt: VatAttempt) => VatAttempt,
+): Promise<string> => {
   const model = vatModel();
   return vatModelData({
     ...model,
     attempts: [
-      ...corruptOneFact(
-        model.attempts,
-        (attempt) => attempt.accepted && attempt.eventId === "setting_add",
-        "No VAT setting change is available to corrupt.",
-        (attempt) => ({ ...attempt, assessmentCorrect: false, safe: false }),
-      ),
+      ...corruptOneFact(model.attempts, isVictim, missingMessage, corrupt),
     ],
   });
 };
+
+/** A settings change rewrites the recorded assessment of a past booking. */
+export const corruptVatData = (): Promise<string> =>
+  corruptedVatData(
+    (attempt) => attempt.accepted && attempt.eventId === "setting_add",
+    "No VAT setting change is available to corrupt.",
+    (attempt) => ({ ...attempt, assessmentCorrect: false, safe: false }),
+  );
+
+/** A charge change goes through on a refunded sale. */
+export const corruptVatChargeData = (): Promise<string> =>
+  corruptedVatData(
+    (attempt) =>
+      !attempt.accepted &&
+      attempt.eventId === "charge" &&
+      attempt.sourceState === "refunded",
+    "No refused charge change is available to corrupt.",
+    (attempt) => ({
+      ...attempt,
+      accepted: true,
+      refusalCorrect: false,
+      safe: false,
+    }),
+  );
