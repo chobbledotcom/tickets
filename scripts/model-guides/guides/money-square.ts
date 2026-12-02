@@ -46,7 +46,7 @@ export const squareLinkEnd: ModelGuide = {
   ],
   module: "SquareLinkEnd",
   safety:
-    "A payable link with no end evidence keeps its handle. A deleted handle never returns. Cleanup keeps answers through the retry margin if the site still has to settle payment, and removes them after it.",
+    "A payable link with no end evidence keeps its handle. A deleted handle never returns. Cleanup keeps answers while a callback for a paid link can still arrive, and removes them after.",
   steps: [
     {
       code: [
@@ -273,14 +273,41 @@ export const squareLinkEnd: ModelGuide = {
         },
         {
           name: "margin_at",
-          value: "Cleanup still keeps the answers at the exact deadline.",
+          value: "Cleanup still keeps the order at the exact deadline.",
         },
         {
           name: "margin_after",
-          value: "Cleanup has removed the answers.",
+          value: "Cleanup has removed the order.",
         },
       ],
-      what: "The order is sealed before the link exists. The age starts when the link binds to the order. A checkout from the released build staged its text beside the session when it made the link, so the sample stages that text too. The task receives a paid refusal and deletes the handle. Cleanup keeps the order and the staged text through the retry margin. After the deadline, cleanup must remove both. This second rule keeps the privacy promise: a longer retention also fails the check.",
+      what: "A current checkout keeps its answers in the sealed order. The order is sealed before the link exists. The age starts when the link binds to the order. The task receives a paid refusal and deletes the handle. Cleanup keeps the order through the retry margin. After the deadline, cleanup must remove it. This second rule keeps the privacy promise: a longer retention also fails the check.",
+    },
+    {
+      code: [
+        {
+          path: "src/shared/db/square-link-ends.ts",
+          symbol: "applySquareLinkEndEvent",
+        },
+        {
+          path: "src/shared/db/checkout-pending-answers.ts",
+          symbol: "stagedLinkEndStatement",
+        },
+      ],
+      rules: ["TextKeptInRetries", "TextGoneAfterHold", "ObserveReleasedText"],
+      title: "Text from the released build waits for the retries after the end",
+      values: [
+        {
+          name: "retry_at",
+          value:
+            "The last instant of the retries after the end. The text stays.",
+        },
+        {
+          name: "hold_after",
+          value:
+            "After the retries and the payments retention. The text is gone.",
+        },
+      ],
+      what: "A checkout from the released build staged its text beside the session when it made the link. When the task deletes the handle, the same batch writes the end that the task saw. A paid reply means that the payment came before that end, so its webhook retries stop within the retry window after it. Cleanup keeps the text through that window. After the window and the payments retention, cleanup must remove it. The abstract age counts from the bind, so each text sample carries its own flags for these two limits.",
     },
   ],
   title:
