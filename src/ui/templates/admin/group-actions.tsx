@@ -19,7 +19,7 @@ import {
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { errorAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { DeactivationEffects } from "#templates/components/deactivation-effects.tsx";
 import { JsonScript } from "#templates/components/json-script.tsx";
@@ -155,97 +155,97 @@ export const adminDuplicateGroupPage: GroupActionPage = (
     name: e.name,
   }));
 
-  return errorAdminPage(
-    t("group_actions.title_duplicate", { name: group.name }),
-    "groups",
-  )(
-    session,
-    error,
-  )(
-    <>
-      <BackToGroupLink group={group} />
-      <div class="prose">
-        <h1>{t("group_actions.duplicate_form_title")}</h1>
-        <p>
-          {t("group_actions.duplicate_form_description", {
-            groupName: group.name,
-          })}
-        </p>
-      </div>
-
-      <SaveForm
-        action={adminPath("groupDuplicate", { id: group.id })}
-        data-duplicate-preview
-        data-timezone={tz}
-        id="duplicate-group-form"
-        submitIcon="plus"
-        submitLabel={t("group_actions.submit_duplicate")}
-      >
-        <TextField
-          autofocus
-          duplicate
-          label={t("group_actions.form_new_group_name")}
-          name="newName"
-          required
-          type="text"
-          value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
-        />
-        <TextFields
-          duplicate
-          fields={[
-            {
-              label: t("group_actions.form_find_in_names"),
-              name: "nameFind",
-              placeholder: t("group_actions.form_find_placeholder"),
-              type: "text",
-              value: restored.nameFind,
-            },
-            {
-              label: t("group_actions.form_replace_with"),
-              name: "nameReplace",
-              type: "text",
-              value: restored.nameReplace,
-            },
-          ]}
-        />
-        <p>
-          <small>{t("group_actions.form_date_shift_help")}</small>
-        </p>
-        <TextFields
-          duplicate
-          fields={[
-            {
-              label: t("group_actions.form_reference_date"),
-              name: "dateFind",
-              type: "date",
-              value: restored.dateFind,
-            },
-            {
-              label: t("group_actions.form_target_date"),
-              name: "dateReplace",
-              type: "date",
-              value: restored.dateReplace,
-            },
-          ]}
-        />
-
-        <h2>{t("group_actions.preview_heading")}</h2>
-        {listings.length === 0 ? (
+  return renderAdminPageSpec({
+    body: (
+      <>
+        <BackToGroupLink group={group} />
+        <div class="prose">
+          <h1>{t("group_actions.duplicate_form_title")}</h1>
           <p>
-            <em>{t("group_actions.preview_empty")}</em>
+            {t("group_actions.duplicate_form_description", {
+              groupName: group.name,
+            })}
           </p>
-        ) : (
-          renderTable(duplicatePreviewTable, initialRows, {
-            bodyAttrs: { "data-duplicate-preview-rows": "" },
-            context: tz,
-            rowAttrs: (row) => ({ "data-listing-id": String(row.id) }),
-          })
-        )}
+        </div>
 
-        <JsonScript id="duplicate-preview-listings" value={listingsData} />
-      </SaveForm>
-    </>,
-  );
+        <SaveForm
+          action={adminPath("groupDuplicate", { id: group.id })}
+          data-duplicate-preview
+          data-timezone={tz}
+          id="duplicate-group-form"
+          submitIcon="plus"
+          submitLabel={t("group_actions.submit_duplicate")}
+        >
+          <TextField
+            autofocus
+            duplicate
+            label={t("group_actions.form_new_group_name")}
+            name="newName"
+            required
+            type="text"
+            value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
+          />
+          <TextFields
+            duplicate
+            fields={[
+              {
+                label: t("group_actions.form_find_in_names"),
+                name: "nameFind",
+                placeholder: t("group_actions.form_find_placeholder"),
+                type: "text",
+                value: restored.nameFind,
+              },
+              {
+                label: t("group_actions.form_replace_with"),
+                name: "nameReplace",
+                type: "text",
+                value: restored.nameReplace,
+              },
+            ]}
+          />
+          <p>
+            <small>{t("group_actions.form_date_shift_help")}</small>
+          </p>
+          <TextFields
+            duplicate
+            fields={[
+              {
+                label: t("group_actions.form_reference_date"),
+                name: "dateFind",
+                type: "date",
+                value: restored.dateFind,
+              },
+              {
+                label: t("group_actions.form_target_date"),
+                name: "dateReplace",
+                type: "date",
+                value: restored.dateReplace,
+              },
+            ]}
+          />
+
+          <h2>{t("group_actions.preview_heading")}</h2>
+          {listings.length === 0 ? (
+            <p>
+              <em>{t("group_actions.preview_empty")}</em>
+            </p>
+          ) : (
+            renderTable(duplicatePreviewTable, initialRows, {
+              bodyAttrs: { "data-duplicate-preview-rows": "" },
+              context: tz,
+              rowAttrs: (row) => ({ "data-listing-id": String(row.id) }),
+            })
+          )}
+
+          <JsonScript id="duplicate-preview-listings" value={listingsData} />
+        </SaveForm>
+      </>
+    ),
+    flash: { error },
+    route: "groups",
+    session,
+    title: t("group_actions.title_duplicate", { name: group.name }),
+  });
 };
 
 /** Config object passed to {@link groupConfirmPage} (and built by

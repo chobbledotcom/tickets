@@ -14,7 +14,7 @@ import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -37,16 +37,18 @@ const bulkEmailPage = (
   title: string,
   body: Child,
 ): string =>
-  renderAdminPage(
-    "emails",
+  renderAdminPageSpec({
+    body: (
+      <>
+        <ProseHeading heading={title} />
+        {body}
+      </>
+    ),
+    guide: true,
+    route: "emails",
     session,
     title,
-    <>
-      <ProseHeading heading={title} />
-      {body}
-    </>,
-    true,
-  );
+  });
 
 /** The email-provider-setup deep link inside a sending-unavailable notice. */
 const SetupEmailProviderLink = (): JSX.Element => (

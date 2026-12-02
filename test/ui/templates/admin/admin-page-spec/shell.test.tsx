@@ -10,6 +10,7 @@ import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
   AdminPage,
+  dataPageRenderer,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import {
@@ -174,5 +175,126 @@ describe("the guide link of a route's area", () => {
         title: "Home",
       }),
     ).toThrow('Admin route "home" is in an area that has no guide section');
+  });
+});
+
+describe("the guide link a page names", () => {
+  beforeAll(setupAdminPageTest);
+
+  const guidePage = (guide?: "import-export"): string =>
+    renderAdminPageSpec({
+      body: <p>Body</p>,
+      guide,
+      route: "settings",
+      session: OWNER_SESSION,
+      title: "Settings",
+    });
+
+  test("links the section it names under the body", () => {
+    const html = guidePage("import-export");
+
+    assertStringIncludes(html, 'href="/admin/guide#import-export"');
+    expect(html.indexOf("<p>Body</p>")).toBeLessThan(
+      html.indexOf('href="/admin/guide#import-export"'),
+    );
+  });
+
+  test("shows no guide footer when it names none", () => {
+    assert(!guidePage().includes("guide-footer"));
+  });
+});
+
+describe("the notices of a page", () => {
+  beforeAll(setupAdminPageTest);
+
+  const noticePage = (
+    flash?: { error?: string; success?: string },
+    route: "backup" | "update" = "backup",
+  ): string =>
+    renderAdminPageSpec({
+      body: <p>Snapshot</p>,
+      ...(flash === undefined ? {} : { flash }),
+      guide: true,
+      route,
+      session: OWNER_SESSION,
+      title: "Database backup",
+    });
+
+  test("shows an error and a success in their own channels", () => {
+    const html = noticePage({ error: "Restore failed", success: "Saved" });
+
+    expectIncludesAll(html, [
+      '<div class="success" role="alert">Saved</div>',
+      'class="error"',
+      "Restore failed",
+    ]);
+  });
+
+  test("puts the notices before the body and the body before the guide link", () => {
+    const html = noticePage({ error: "Restore failed" });
+
+    expect(html.indexOf("Restore failed")).toBeLessThan(
+      html.indexOf("<p>Snapshot</p>"),
+    );
+    expect(html.indexOf("<p>Snapshot</p>")).toBeLessThan(
+      html.indexOf('href="/admin/guide#backups"'),
+    );
+  });
+
+  test("an empty bag renders no notice", () => {
+    assert(!noticePage({}).includes('role="alert"'));
+    assert(!noticePage().includes('role="alert"'));
+  });
+
+  test("a route that the nav does not link marks nothing", () => {
+    const html = noticePage(undefined, "update");
+
+    assert(!html.includes('class="active"'));
+    assertStringIncludes(html, "<p>Snapshot</p>");
+  });
+});
+
+describe("the page that shows loaded data", () => {
+  beforeAll(setupAdminPageTest);
+
+  const dataPage = dataPageRenderer(
+    "backup",
+    "backup.page_title",
+    ({ note }: { note: string }) => <p>{note}</p>,
+    true,
+  );
+
+  test("titles itself from the catalog and builds the body from the data", () => {
+    const html = dataPage(OWNER_SESSION, { note: "Snapshot" });
+
+    expectIncludesAll(html, [
+      "<title>Database backup</title>",
+      '<a class="active" href="/admin/backup">',
+      "<p>Snapshot</p>",
+      'href="/admin/guide#backups"',
+    ]);
+    assert(!html.includes('role="alert"'));
+  });
+
+  test("shows the notices its route passes back", () => {
+    const html = dataPage(
+      OWNER_SESSION,
+      { note: "Snapshot" },
+      "Restore failed",
+      "Backup saved",
+    );
+
+    expectIncludesAll(html, [
+      "Restore failed",
+      '<div class="success" role="alert">Backup saved</div>',
+    ]);
+  });
+
+  test("links no guide when the page asks for none", () => {
+    const html = dataPageRenderer("backup", "backup.page_title", () => (
+      <p>Plain</p>
+    ))(OWNER_SESSION, undefined);
+
+    assert(!html.includes("guide-footer"));
   });
 });
