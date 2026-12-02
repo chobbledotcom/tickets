@@ -459,14 +459,8 @@ const assembleTemplateData = (
   };
 };
 
-/** The parts that only a stored booking has: the tax preview, and whether a
- * booking row holds answers. */
-const storedBookingParts = async (
-  attendee: Attendee,
-  parsed: ParsedAttendeeForm,
-): Promise<
-  Pick<AttendeeFormTemplateData, "holdsLineAnswers" | "taxPreview">
-> => {
+/** The tax preview of a stored booking, and whether a row holds answers. */
+const storedParts = async (attendee: Attendee, parsed: ParsedAttendeeForm) => {
   const rows = mapNotNullish((line: AttendeeFormLine) => line.existingBooking)(
     parsed.lines,
   );
@@ -498,7 +492,7 @@ export const buildTemplateData = async (
   const data =
     attendee === null
       ? assembled
-      : { ...assembled, ...(await storedBookingParts(attendee, parsed)) };
+      : { ...assembled, ...(await storedParts(attendee, parsed)) };
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };
