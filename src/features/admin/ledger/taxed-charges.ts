@@ -27,6 +27,12 @@ const REFUSAL_KEYS: Record<TaxedChargeRefusal, string> = {
 export const taxedChargeRefusalMessage = (refusal: TaxedChargeRefusal) =>
   t(REFUSAL_KEYS[refusal]);
 
+/** Wait for the work, then answer null: nothing refused it. */
+export const nothingRefused = async (work: Promise<unknown>): Promise<null> => {
+  await work;
+  return null;
+};
+
 /** Set a taxed charge to `gross` through a new tax revision, with the `extra`
  * writes in the same batch. The answer is null when the change saved, or the
  * reason it did not. */
@@ -52,10 +58,7 @@ export const saveTaxedCharge = async (
 const savedOrChanged = (
   statements: SqlStatement[],
 ): Promise<"changed" | null> =>
-  onTaxConflict(
-    executeBatch(statements).then(() => null),
-    "changed" as const,
-  );
+  onTaxConflict(nothingRefused(executeBatch(statements)), "changed" as const);
 
 /** Add a taxed charge of `gross` to the order that the form chose from
  * `orders`. The answer is null when it saved, or "changed" when that order is

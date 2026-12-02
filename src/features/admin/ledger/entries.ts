@@ -27,6 +27,7 @@ import {
 import { accountFromRoute } from "#routes/admin/ledger/statements.ts";
 import {
   addTaxedCharge,
+  nothingRefused,
   saveTaxedCharge,
   TAX_ORDER_FIELD,
   taxedChargeRefusalMessage,
@@ -319,7 +320,7 @@ const changeEntry = async (
 ): Promise<Response> => {
   const refusal =
     charge === null
-      ? await change.plain().then(() => null)
+      ? await nothingRefused(change.plain())
       : await saveTaxedCharge(
           charge,
           change.taxedGross,
