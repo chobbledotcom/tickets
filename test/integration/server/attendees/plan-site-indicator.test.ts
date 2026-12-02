@@ -62,12 +62,7 @@ const readsOfPage = async (
 ): Promise<{ reads: number; text: string }> => {
   const seen: string[] = [];
   const restore = recordQueries(seen);
-  let text: string;
-  try {
-    text = await (await adminGet(path)).text();
-  } finally {
-    restore();
-  }
+  const text = await pageText(path).finally(restore);
   return { reads: seen.filter(matches).length, text };
 };
 
