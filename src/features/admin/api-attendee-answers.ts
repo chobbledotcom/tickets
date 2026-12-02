@@ -173,21 +173,25 @@ const parseAnswer = (
   return parseBookingAnswer(entry, question, kind.value, at);
 };
 
+/** The key that two answers to the same thing share. A scoped answer names
+ * its booking row. */
+const duplicateKey = (answer: ApiAnswer): string =>
+  "listingId" in answer
+    ? lineAnswerWriteKey(answer)
+    : String(answer.questionId);
+
 /** The array cannot name the same booking question or scoped answer twice. */
 const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
-  const seen = new Set<string>();
-  for (const [index, answer] of answers.entries()) {
-    const scoped = "listingId" in answer;
-    const key = scoped ? lineAnswerWriteKey(answer) : String(answer.questionId);
-    if (seen.has(key)) {
-      const target = scoped ? " for the same booking row" : "";
-      return errorResult(
-        `answers[${index}] answers question ${answer.questionId} twice${target}`,
-      );
-    }
-    seen.add(key);
-  }
-  return okResult(undefined);
+  const keys = answers.map(duplicateKey);
+  const repeat = [...answers.entries()].find(
+    ([index, answer]) => keys.indexOf(duplicateKey(answer)) < index,
+  );
+  if (repeat === undefined) return okResult(undefined);
+  const [index, answer] = repeat;
+  const target = "listingId" in answer ? " for the same booking row" : "";
+  return errorResult(
+    `answers[${index}] answers question ${answer.questionId} twice${target}`,
+  );
 };
 
 const answerSetFor = (
@@ -196,15 +200,20 @@ const answerSetFor = (
 ): Result<AttendeeAnswerSet> => {
   const checked = rejectDuplicateAnswers(answers);
   if (!checked.ok) return checked;
-  const answerIds: number[] = [];
-  const textAnswers: TextAnswer[] = [];
-  const lineAnswers: AttendeeLineAnswerWrite[] = [];
-  for (const answer of answers) {
-    if ("listingId" in answer) lineAnswers.push(answer);
-    else if ("answerId" in answer) answerIds.push(answer.answerId);
-    // The replace clears a blank booking answer.
-    else if (answer.text !== "") textAnswers.push(answer);
-  }
+  const lineAnswers = answers.flatMap((answer) =>
+    "listingId" in answer ? [answer] : [],
+  );
+  const bookingAnswers = answers.flatMap((answer) =>
+    "listingId" in answer ? [] : [answer],
+  );
+  const answerIds = bookingAnswers.flatMap((answer) =>
+    "answerId" in answer ? [answer.answerId] : [],
+  );
+  // The replace clears a blank booking answer.
+  const textAnswers = bookingAnswers.filter(
+    (answer): answer is TextAnswer =>
+      !("answerId" in answer) && answer.text !== "",
+  );
   const replaceBooking =
     answers.length === 0 || lineAnswers.length < answers.length;
   const replaceBookingAnswers = replaceBooking
