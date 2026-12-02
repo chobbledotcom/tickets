@@ -180,6 +180,39 @@ export const attendeePage = async (
   return textOf(page.html);
 };
 
+const StoredTexts = v.object({
+  bookings: v.array(v.object({ free_text: v.nullable(v.string()) })),
+});
+
+/** The typed answers that a question holds, as the admin API reads them. */
+export const storedTexts = async (api: Api, question: number) =>
+  v
+    .parse(
+      StoredTexts,
+      (await api.get(`/api/admin/questions/${question}/bookings`)).body,
+    )
+    .bookings.map(({ free_text }) => free_text);
+
+/** A shop with a daily listing, Daily Fair, of up to five places, and a
+ * question asked on it. */
+export const openDailyFair = async (text: string, level: AnswerLevel) => {
+  const shop = await openDiscos();
+  const fair = await addListing(shop.api, {
+    listing_type: "daily",
+    max_attendees: 10,
+    max_quantity: 5,
+    name: "Daily Fair",
+  });
+  const question = await addQuestion(shop.owner, text, level, fair);
+  return { ...shop, fair, question };
+};
+
+/** One booking line of one place on `listing` for each of `dates`. */
+export const linesOnDates = (
+  listing: SeededListing,
+  dates: readonly string[],
+) => dates.map((date) => ({ date, listingId: listing.id, quantity: 1 }));
+
 /** A free "Glow Pack" listing that a buyer can add under each of `parents`. */
 export const addGlowPack = async (
   { api }: Discos,
@@ -197,6 +230,15 @@ export const addGlowPack = async (
     });
   }
   return child;
+};
+
+/** A shop with a free Glow Pack under Disco A, and a "Child note" question
+ * asked on the Glow Pack. */
+export const openChildNote = async (level: AnswerLevel) => {
+  const shop = await openDiscos();
+  const child = await addGlowPack(shop, [shop.discoA]);
+  const question = await addQuestion(shop.owner, "Child note", level, child);
+  return { ...shop, child, question };
 };
 
 const CreatedGroup = v.object({

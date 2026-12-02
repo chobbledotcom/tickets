@@ -7,11 +7,13 @@ import {
   addQuestion,
   attendeeIds,
   fieldFor,
+  linesOnDates,
+  openChildNote,
+  openDailyFair,
   openDiscos,
   textOf,
 } from "#test/blackbox/discos.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
-import { addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -108,10 +110,8 @@ describeWithEnv(
 
     for (const [level, quantity] of FOLDED_CHILD_ORDERS) {
       test(`creates a folded child's ${level} answer with an inferred or explicit parent`, async () => {
-        const shop = await openDiscos();
-        const { api, discoA, discoB, owner } = shop;
-        const child = await addGlowPack(shop, [discoA]);
-        const question = await addQuestion(owner, "Child note", level, child);
+        const { api, child, discoA, discoB, owner, question } =
+          await openChildNote(level);
         const answer = freeTextAnswer(question, child.id, "Kept child text");
         const lines = [discoA, discoB, child].map(({ id: listingId }) => ({
           listingId,
@@ -275,19 +275,14 @@ describeWithEnv(
     });
 
     test("uses each dated row's own field and requires a date for an ambiguous slot", async () => {
-      const { api, owner } = await openDiscos();
-      const listing = await addListing(api, {
-        listing_type: "daily",
-        max_attendees: 10,
-        name: "Daily Fair",
-      });
-      const line = await addQuestion(owner, "Listing note", "listing", listing);
+      const {
+        api,
+        fair: listing,
+        owner,
+        question: line,
+      } = await openDailyFair("Listing note", "listing");
       const dates = ["2027-01-02", "2027-01-04"] as const;
-      const lines = dates.map((date) => ({
-        date,
-        listingId: listing.id,
-        quantity: 1,
-      }));
+      const lines = linesOnDates(listing, dates);
       const answerFor = (text: string) =>
         freeTextAnswer(line, listing.id, text);
       const startAt = (date: string) => `${date}T00:00:00Z`;

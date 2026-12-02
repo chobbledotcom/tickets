@@ -18,6 +18,8 @@ import {
   attendeePage,
   book,
   fieldFor,
+  linesOnDates,
+  openDailyFair,
   openDiscos,
   type PupilShop,
   pupilNames,
@@ -25,7 +27,7 @@ import {
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
-import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import { addBooking } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const HEADING = t("attendee_detail.line_answers");
@@ -155,18 +157,8 @@ describeWithEnv(
     }
 
     test("an API booking keeps a different original for each date on the same listing", async () => {
-      const shop = await openDiscos();
-      const listing = await addListing(shop.api, {
-        listing_type: "daily",
-        max_attendees: 10,
-        name: "Daily Fair",
-      });
-      const questionId = await addQuestion(
-        shop.owner,
-        "Listing note",
-        "listing",
-        listing,
-      );
+      const shop = await openDailyFair("Listing note", "listing");
+      const { fair: listing, question: questionId } = shop;
       const dates = ["2027-01-02", "2027-01-04"];
       const answerOn = (date: string, freeText: string) => ({
         freeText,
@@ -175,11 +167,7 @@ describeWithEnv(
       });
       const created = await shop.api.post("/api/admin/attendees", {
         answers: dates.map((date, i) => answerOn(date, `Day ${i + 1}`)),
-        lines: dates.map((date) => ({
-          date,
-          listingId: listing.id,
-          quantity: 1,
-        })),
+        lines: linesOnDates(listing, dates),
         name: "Dated Buyer",
       });
       expect(created.status).toBe(201);

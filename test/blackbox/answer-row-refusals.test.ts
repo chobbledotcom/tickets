@@ -4,11 +4,13 @@ import * as v from "valibot";
 import {
   addQuestion,
   fieldFor,
+  linesOnDates,
+  openDailyFair,
   openDiscos,
   textOf,
 } from "#test/blackbox/discos.ts";
 import type { App } from "#test/blackbox/driver.ts";
-import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import { addBooking } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const CREATED = v.object({ attendee: v.object({ id: v.number() }) });
@@ -120,13 +122,12 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
   });
 
   test("refuses two changed answers for dated rows that a new date puts on one row", async () => {
-    const { api, owner } = await openDiscos();
-    const listing = await addListing(api, {
-      listing_type: "daily",
-      max_attendees: 10,
-      name: "Daily Fair",
-    });
-    const line = await addQuestion(owner, "Listing note", "listing", listing);
+    const {
+      api,
+      fair: listing,
+      owner,
+      question: line,
+    } = await openDailyFair("Listing note", "listing");
     const startAt = (date: string) => `${date}T00:00:00Z`;
     const dates = ["2027-01-02", "2027-01-04"];
     const created = await api.post("/api/admin/attendees", {
@@ -135,11 +136,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
         line: { listing_id: listing.id, start_at: startAt(date) },
         questionId: line,
       })),
-      lines: dates.map((date) => ({
-        date,
-        listingId: listing.id,
-        quantity: 1,
-      })),
+      lines: linesOnDates(listing, dates),
       name: "Dated Buyer",
     });
     const id = v.parse(CREATED, created.body).attendee.id;
