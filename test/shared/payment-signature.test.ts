@@ -60,10 +60,14 @@ const excludedKeys: [string, Record<string, string>][] = [
 ];
 
 /** Tiny deterministic PRNG so the fuzz loop is repeatable. */
-const lcg = (seed: number) => () => {
-  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-  // Divide by 2^31 (not 2^31-1) so the result stays in [0, 1).
-  return seed / 0x80000000;
+const lcg = (seed: number) => {
+  // single-assignment-ignore: a seeded generator must keep its state between calls
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    // Divide by 2^31 (not 2^31-1) so the result stays in [0, 1).
+    return state / 0x80000000;
+  };
 };
 
 /** Proof strings and the total/signature split each must produce, or null when
