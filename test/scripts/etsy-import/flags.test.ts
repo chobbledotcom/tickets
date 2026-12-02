@@ -91,8 +91,6 @@ describe("etsy import flags", () => {
       "out.json",
       "--max-items",
       "20",
-      "--end-page",
-      "3",
       "--country",
       "us",
       "--token-file",
@@ -101,7 +99,6 @@ describe("etsy import flags", () => {
     expect(options).toEqual({
       command: "scrape",
       country: "US",
-      endPage: 3,
       maxItems: 20,
       out: "out.json",
       shop: "https://www.etsy.com/shop/example",

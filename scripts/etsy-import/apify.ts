@@ -8,23 +8,47 @@ import * as v from "valibot";
 import { delay } from "#shared/now.ts";
 
 /** The Apify actor that reads an Etsy shop. */
-export const ETSY_ACTOR_ID = "MiEVd9O3R4Td5AbV9";
+export const ETSY_ACTOR_ID = "unfenced-group~etsy-scraper";
 
 export const APIFY_API = "https://api.apify.com/v2";
 const REQUEST_TIMEOUT_MS = 20 * 60 * 1000;
 const POLL_INTERVAL_MS = 10 * 1000;
 
-/** The shop URL with Etsy's display currency set. */
-const shopUrl = (shop: string, currency: string): string => {
-  const url = new URL(shop);
-  url.searchParams.set("currency", currency); // single-assignment-ignore: The URL API sets the query in place.
-  return url.toString();
+/** The marketplace code the actor accepts for a country. The actor names the
+ *  United Kingdom as `uk`, not `gb`. */
+/* jscpd:ignore-start -- static data, not code */
+const MARKETPLACE_BY_COUNTRY: Readonly<Record<string, string>> = {
+  AT: "at",
+  AU: "au",
+  BE: "be",
+  CA: "ca",
+  CH: "ch",
+  DE: "de",
+  DK: "dk",
+  ES: "es",
+  FI: "fi",
+  FR: "fr",
+  GB: "uk",
+  IE: "ie",
+  IN: "in",
+  IT: "it",
+  NL: "nl",
+  NO: "no",
+  NZ: "nz",
+  PL: "pl",
+  PT: "pt",
+  SE: "se",
+  SG: "sg",
+  US: "us",
 };
+/* jscpd:ignore-end */
+
+/** The shop URL for the actor. The actor rejects a query string and a locale
+ *  path in `startUrls`; the marketplace field sets the country. */
+const shopUrl = (shop: string): string => shop.trim();
 
 export type ScrapeOptions = {
   readonly country: string;
-  readonly currency: string;
-  readonly endPage: number;
   readonly fetch: typeof fetch;
   readonly maxItems: number;
   readonly pollIntervalMs?: number;
@@ -148,16 +172,10 @@ export const scrapeEtsyShop = async (
     `/acts/${ETSY_ACTOR_ID}/runs`,
     options.token,
     {
-      endPage: options.endPage,
-      includeDescription: true,
-      includeVariationPrices: true,
+      fetchDetails: true,
+      marketplace: MARKETPLACE_BY_COUNTRY[options.country.trim().toUpperCase()],
       maxItems: options.maxItems,
-      proxy: {
-        apifyProxyCountry: options.country,
-        apifyProxyGroups: ["RESIDENTIAL"],
-        useApifyProxy: true,
-      },
-      startUrls: [shopUrl(options.shop, options.currency)],
+      startUrls: [{ url: shopUrl(options.shop) }],
     },
   );
   const runId = parse(RunStartSchema, raw, "run start").data.id;

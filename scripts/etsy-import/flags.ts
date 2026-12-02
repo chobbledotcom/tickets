@@ -9,7 +9,6 @@ export const DEFAULT_SNAPSHOT = ".scratch/etsy-apify.json";
 
 const DEFAULT_IMAGE_LIMIT = 8;
 const DEFAULT_MAX_ITEMS = 40;
-const DEFAULT_END_PAGE = 2;
 const DEFAULT_COUNTRY = "GB";
 const DEFAULT_MIN_SCORE = 0.7;
 const DEFAULT_MAX_REVIEWS = 500;
@@ -20,7 +19,6 @@ export class EtsyUsageError extends Error {}
 export type ScrapeOptions = {
   readonly command: "scrape";
   readonly country: string;
-  readonly endPage: number;
   readonly maxItems: number;
   readonly out: string;
   readonly shop: string;
@@ -70,7 +68,7 @@ export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
   reviews:
     "Usage: deno task etsy:reviews --shop <url> [--max-reviews <count>] [--plan] [--token-file <file>]",
   scrape:
-    "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count>] [--end-page <count>] [--country <code>] [--token-file <file>]",
+    "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count>] [--country <code>] [--token-file <file>]",
 };
 
 /** Read the operand of a flag that needs one. A flag after the name means the
@@ -298,7 +296,6 @@ const readImport = (args: readonly string[]): ImportOptions => {
 const readScrape = (args: readonly string[]): ScrapeOptions => {
   let out = DEFAULT_SNAPSHOT; // single-assignment-ignore: The flag parser records each option as it reads it.
   let maxItems = DEFAULT_MAX_ITEMS; // single-assignment-ignore: The flag parser records each option as it reads it.
-  let endPage = DEFAULT_END_PAGE; // single-assignment-ignore: The flag parser records each option as it reads it.
   const common: CommonOptions = {
     country: DEFAULT_COUNTRY,
     tokenFile: null,
@@ -306,9 +303,6 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
   const shop = emptyShop();
   readFlags(args, {
     ...commonReaders(common),
-    "--end-page": positiveReader("--end-page", (value) => {
-      endPage = value;
-    }),
     "--max-items": positiveReader("--max-items", (value) => {
       maxItems = value;
     }),
@@ -321,7 +315,6 @@ const readScrape = (args: readonly string[]): ScrapeOptions => {
   return {
     command: "scrape",
     country: common.country,
-    endPage,
     maxItems,
     out,
     shop: shopValue,

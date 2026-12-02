@@ -13,8 +13,6 @@ const optionsOf = (
   overrides: Partial<ScrapeOptions> = {},
 ): ScrapeOptions => ({
   country: "GB",
-  currency: "GBP",
-  endPage: 1,
   fetch: fetchFn,
   maxItems: 1,
   shop: "https://www.etsy.com/shop/example",
@@ -57,7 +55,6 @@ describe("Etsy Apify scrape", () => {
     let slept = 0; // single-assignment-ignore: The fake counts each poll once.
     const rows = await scrapeEtsyShop(
       optionsOf(fake.fetch, {
-        endPage: 2,
         maxItems: 40,
         pollIntervalMs: 1,
         shop: "https://www.etsy.com/shop/example",
@@ -71,23 +68,17 @@ describe("Etsy Apify scrape", () => {
     expect(slept).toBe(1);
     expect(fake.calls).toHaveLength(5);
     expect(fake.calls[0]?.url).toBe(
-      "https://api.apify.com/v2/acts/MiEVd9O3R4Td5AbV9/runs",
+      "https://api.apify.com/v2/acts/unfenced-group~etsy-scraper/runs",
     );
     expect(fake.calls[0]?.init?.headers).toEqual({
       Authorization: "Bearer secret",
       "Content-Type": "application/json",
     });
     expect(JSON.parse(String(fake.calls[0]?.init?.body))).toEqual({
-      endPage: 2,
-      includeDescription: true,
-      includeVariationPrices: true,
+      fetchDetails: true,
+      marketplace: "uk",
       maxItems: 40,
-      proxy: {
-        apifyProxyCountry: "GB",
-        apifyProxyGroups: ["RESIDENTIAL"],
-        useApifyProxy: true,
-      },
-      startUrls: ["https://www.etsy.com/shop/example?currency=GBP"],
+      startUrls: [{ url: "https://www.etsy.com/shop/example" }],
     });
     expect(fake.calls[4]?.url).toBe(
       "https://api.apify.com/v2/datasets/dataset-1/items?clean=true",

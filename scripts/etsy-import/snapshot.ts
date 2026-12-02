@@ -60,15 +60,18 @@ const optionalText = v.optional(v.nullable(v.string()));
 /** The fields the Etsy actor answers with that this tool reads. Other fields
  *  stay in the raw row and are ignored. */
 const ActorRowSchema = v.looseObject({
-  description: optionalText,
+  currency: optionalText,
   descriptionHTML: optionalText,
+  descriptionHtml: optionalText,
+  descriptionMarkdown: optionalText,
+  descriptionText: optionalText,
   id: v.union([v.string(), v.number()]),
   images: v.optional(v.nullable(v.array(v.string()))),
-  listedOn: optionalText,
-  name: optionalText,
-  numberOfReviews: v.optional(v.unknown()),
-  "Original Price": v.optional(v.unknown()),
-  Price: v.optional(v.unknown()),
+  lastListedDate: optionalText,
+  originalPrice: v.optional(v.unknown()),
+  price: v.optional(v.unknown()),
+  reviewCount: v.optional(v.unknown()),
+  title: optionalText,
   url: optionalText,
 });
 
@@ -98,6 +101,37 @@ export const htmlToText = (html: string): string =>
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+/** A description with each line break kept as a paragraph break. Etsy
+ *  descriptions are plain text, so a single line break is the seller's
+ *  formatting and Markdown would otherwise collapse it into a space. */
+const paragraphs = (text: string): string =>
+  text.replace(/\r\n?/g, "\n").trim().replace(/\n+/g, "\n\n");
+
+/** The one description the listing stores. The actor's Markdown keeps the
+ *  seller's paragraph breaks; the text fields are the fallback. */
+const descriptionOf = (row: v.InferOutput<typeof ActorRowSchema>): string => {
+  const markdown = textOf(row.descriptionMarkdown);
+  if (markdown !== "") return paragraphs(markdown);
+  const html = textOf(row.descriptionHtml) || textOf(row.descriptionHTML);
+  if (html !== "") return htmlToText(html);
+  return paragraphs(textOf(row.descriptionText));
+};
+
+/** A three-letter currency code, or null when the actor gives none. */
+const currencyOf = (value: string | null | undefined): string | null => {
+  const code = textOf(value).toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : null;
+};
+
+/** An actor price with the actor's currency when the amount has no currency
+ *  of its own. */
+const priceOf = (value: unknown, currency: string | null): EtsyPrice | null => {
+  const price = parsePrice(value);
+  return price === null
+    ? null
+    : { ...price, currency: price.currency ?? currency };
+};
 
 /** The currency symbol table. Longer entries come first so "C$" is not read
  *  as a bare dollar. */
@@ -171,18 +205,16 @@ const rowOf = (raw: unknown, index: number): EtsySnapshotRow => {
   }
   const row = parsed.output;
   const id = idOf(row, index);
-  const description = htmlToText(
-    textOf(row.descriptionHTML) || textOf(row.description),
-  );
+  const currency = currencyOf(row.currency);
   return {
-    description,
+    description: descriptionOf(row),
     id,
     images: row.images ?? [],
-    listedOn: textOf(row.listedOn) || null,
-    price: parsePrice(row["Original Price"]) ?? parsePrice(row.Price),
-    reviewCount: countOf(row.numberOfReviews),
-    salePrice: parsePrice(row.Price),
-    title: textOf(row.name),
+    listedOn: textOf(row.lastListedDate) || null,
+    price: priceOf(row.originalPrice, currency) ?? priceOf(row.price, currency),
+    reviewCount: countOf(row.reviewCount),
+    salePrice: priceOf(row.price, currency),
+    title: textOf(row.title),
     url: textOf(row.url) || null,
   };
 };

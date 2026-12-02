@@ -156,7 +156,9 @@ const onlyRow = (report: ImportReport) => {
 };
 
 const expectPriceUpdate = (state: State): void => {
-  expect(state.updates).toEqual([{ body: { unit_price: 1250 }, id: 9 }]);
+  expect(state.updates).toEqual([
+    { body: { description: "A calm box", unit_price: 1250 }, id: 9 },
+  ]);
 };
 
 const noFetch = (() => {
@@ -263,11 +265,27 @@ describe("Etsy import", () => {
     expectPriceUpdate(state);
   });
 
-  test("leaves a price in another currency alone", async () => {
+  test("leaves a price in another currency alone and updates the description", async () => {
     const { report, state } = await manualRun([usdRow()]);
     expectPending(report);
-    expect(state.updates).toEqual([]);
+    expect(state.updates).toEqual([
+      { body: { description: "A calm box" }, id: 9 },
+    ]);
     expect(report.summary.pricePending).toBe(1);
+  });
+
+  test("updates a price without writing an empty description", async () => {
+    const { report, state } = await manualRun([rowOf({ description: "" })]);
+    expect(state.updates).toEqual([{ body: { unit_price: 1250 }, id: 9 }]);
+    expect(onlyRow(report).price).toBe("updated");
+  });
+
+  test("skips an empty description and a price in another currency", async () => {
+    const { report, state } = await manualRun([
+      rowOf({ description: "", price: { amount: 12.5, currency: "USD" } }),
+    ]);
+    expect(state.updates).toEqual([]);
+    expectPending(report);
   });
 
   test("reports a broken link and an ambiguous name", async () => {

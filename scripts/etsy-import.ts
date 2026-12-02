@@ -106,8 +106,6 @@ const scrape = async (options: ScrapeOptions): Promise<number> => {
   const rows = normalizeActorRows(
     await scrapeEtsyShop({
       country: options.country,
-      currency,
-      endPage: options.endPage,
       fetch,
       maxItems: options.maxItems,
       shop: options.shop,

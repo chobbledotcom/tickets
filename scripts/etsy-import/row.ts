@@ -1,8 +1,8 @@
 /** One Etsy snapshot row to one Tickets listing.
  *
  *  A row either links to a listing the site already has or creates a hidden
- *  one. The Etsy id is the durable link. An existing listing keeps its name,
- *  description, visibility and links; the import writes its price and images.
+ *  one. The Etsy id is the durable link. An existing listing takes its price
+ *  and description; it keeps its name, visibility and links.
  */
 
 import type { ImportOptions } from "#scripts/etsy-import/flags.ts";
@@ -27,7 +27,10 @@ import type {
 } from "#scripts/etsy-import/site.ts";
 import type { EtsySnapshotRow } from "#scripts/etsy-import/snapshot.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import type { CreateListingBody } from "#shared/records/listing-body.ts";
+import type {
+  CreateListingBody,
+  UpdateListingBody,
+} from "#shared/records/listing-body.ts";
 
 type PriceDecision =
   | { readonly kind: "known"; readonly minor: number }
@@ -206,17 +209,24 @@ const linkRow = (
     await gateway.createLink(sourceIdOf(source), listingId, etsyId);
   });
 
-/** Write the price of an existing listing, when the snapshot has one. */
-const updatePrice = (
+/** Write the price and description of an existing listing. An omitted price
+ *  leaves the stored price alone; a row with no description does not erase
+ *  the stored words. */
+const updateDetails = (
   gateway: SiteGateway,
   listingId: number,
+  row: EtsySnapshotRow,
   price: PriceDecision,
-): Promise<string | null> =>
-  price.kind === "known"
-    ? guarded(() =>
-        gateway.updateListing(listingId, { unit_price: price.minor }),
-      )
-    : Promise.resolve(null);
+): Promise<string | null> => {
+  const body: UpdateListingBody = {
+    ...(row.description === "" ? {} : { description: row.description }),
+    ...(price.kind === "known" ? { unit_price: price.minor } : {}),
+  };
+  if (body.description === undefined && body.unit_price === undefined) {
+    return Promise.resolve(null);
+  }
+  return guarded(() => gateway.updateListing(listingId, body));
+};
 
 type RowWork = {
   readonly chosen: Chosen;
@@ -308,12 +318,17 @@ const updateRow = async (
     if (linked !== "linked") return linked;
     action = "linked";
   }
-  const priceError = await updatePrice(work.gateway, listingId, chosen.price);
-  if (priceError !== null) {
+  const detailsError = await updateDetails(
+    work.gateway,
+    listingId,
+    work.row,
+    chosen.price,
+  );
+  if (detailsError !== null) {
     return resultRow({
       action: "error",
       chosen,
-      errors: [priceError],
+      errors: [detailsError],
       images: emptyImageReport(),
       listingId,
       price: "pending",

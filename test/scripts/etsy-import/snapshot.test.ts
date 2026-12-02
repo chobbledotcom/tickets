@@ -10,14 +10,17 @@ import {
 } from "#scripts/etsy-import/snapshot.ts";
 
 const actorRow = (overrides: Record<string, unknown> = {}) => ({
-  descriptionHTML: "<p>Soft skin</p><p>Calm mind</p>",
+  currency: "GBP",
+  descriptionHtml: null,
+  descriptionMarkdown: "Soft skin\n\nCalm mind",
+  descriptionText: "Soft skin\n\nCalm mind",
   id: "4593816336",
   images: ["https://i.etsystatic.com/1.jpg"],
-  listedOn: "Nov 4, 2026",
-  name: "Winter Calm Spa Box | Handmade Bath Salts",
-  numberOfReviews: 1171,
-  "Original Price": "Now£61.65",
-  Price: "£50.00",
+  lastListedDate: "Nov 4, 2026",
+  originalPrice: 61.65,
+  price: 50,
+  reviewCount: 1171,
+  title: "Winter Calm Spa Box | Handmade Bath Salts",
   url: "https://www.etsy.com/listing/4593816336",
   ...overrides,
 });
@@ -56,15 +59,15 @@ describe("Etsy snapshot", () => {
 
   test("keeps the last copy of a repeated Etsy id", () => {
     const rows = normalizeActorRows([
-      actorRow({ name: "First" }),
-      actorRow({ name: "Second" }),
+      actorRow({ title: "First" }),
+      actorRow({ title: "Second" }),
     ]);
     expect(rows.map((row) => row.title)).toEqual(["Second"]);
   });
 
   test("refuses a row without a whole listing id", () => {
-    expect(refusesRows([{ name: "No id" }])).toContain("invalid");
-    expect(refusesRows([{ id: "abc", name: "Bad id" }])).toContain(
+    expect(refusesRows([{ title: "No id" }])).toContain("invalid");
+    expect(refusesRows([{ id: "abc", title: "Bad id" }])).toContain(
       "whole listing id",
     );
   });
@@ -81,20 +84,25 @@ describe("Etsy snapshot", () => {
 
   test("reads a numeric id and drops a bad review count", () => {
     expect(
-      normalizeActorRows([actorRow({ id: 123, numberOfReviews: -1 })])[0],
+      normalizeActorRows([actorRow({ id: 123, reviewCount: -1 })])[0],
     ).toMatchObject({ id: "123", reviewCount: null });
     expect(
-      normalizeActorRows([actorRow({ numberOfReviews: "many" })])[0],
+      normalizeActorRows([actorRow({ reviewCount: "many" })])[0],
     ).toMatchObject({ reviewCount: null });
     expect(
-      normalizeActorRows([actorRow({ numberOfReviews: 1.5 })])[0],
+      normalizeActorRows([actorRow({ reviewCount: 1.5 })])[0],
     ).toMatchObject({ reviewCount: null });
   });
 
   test("uses plain description and defaults for missing fields", () => {
     expect(
       normalizeActorRows([
-        { description: "Plain words", id: "1", Price: "£5.00" },
+        {
+          currency: "GBP",
+          descriptionText: "Plain words",
+          id: "1",
+          price: 5,
+        },
       ])[0],
     ).toMatchObject({
       description: "Plain words",
@@ -104,6 +112,25 @@ describe("Etsy snapshot", () => {
       title: "",
       url: null,
     });
+  });
+
+  test("uses the actor's formatted description", () => {
+    expect(
+      normalizeActorRows([
+        {
+          descriptionText: "First line\nSecond line\n\nThird line",
+          id: "1",
+        },
+      ])[0]?.description,
+    ).toBe("First line\n\nSecond line\n\nThird line");
+    expect(
+      normalizeActorRows([
+        {
+          descriptionHtml: "<p>Soft skin</p><p>Calm mind</p>",
+          id: "1",
+        },
+      ])[0]?.description,
+    ).toBe("Soft skin\n\nCalm mind");
   });
 
   test("reads a price and drops a bad one", () => {
