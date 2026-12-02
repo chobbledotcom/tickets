@@ -16,12 +16,10 @@ import { formData } from "./fixtures.ts";
 
 const parsed = (lines: AttendeeFormLine[]): ParsedAttendeeForm => ({
   address: "",
-  adjustments: [null, null, null],
   dayCount: 1,
   email: "",
   lines,
   name: "Test",
-  payments: [null, null, null],
   phone: "",
   returnUrl: "",
   special_instructions: "",
@@ -69,15 +67,28 @@ describe("ListingEditor", () => {
       "via deleted package #11",
       "add-on under Main tour",
       "add-on under 1",
-      '<tr class="attendee-line attendee-line-package-blank">',
-      '<tr class="attendee-line attendee-line-empty">',
-      '<span class="muted small">Fixed date</span>',
+      '<tr class="attendee-line attendee-line-package-blank" data-listing-id="2" data-usual-price="0">',
+      '<tr class="attendee-line attendee-line-empty" data-listing-id="1" data-usual-price="0">',
       'name="linePackage1"',
     ]);
     expect(html.match(/name="linePackage\d+"/g)).toHaveLength(3);
-    expectIncludesAll(html, [
+    assertStringIncludes(
+      html,
       'class="line-qty" max="5" min="0" name="qty0" type="number" value="0"',
-      "Fixed date",
+    );
+  });
+
+  test("shows the Dates column only when a daily listing is in play", () => {
+    const lines = [attendeeFormLine()];
+    const fixed = String(ListingEditor({ data: data(lines) }));
+    expect(fixed).not.toContain("<th>Dates</th>");
+    expect(fixed).not.toContain("Fixed date");
+    const mixed = String(
+      ListingEditor({ data: data(lines, { hasDailyListings: true }) }),
+    );
+    expectIncludesAll(mixed, [
+      "<th>Dates</th>",
+      '<span class="muted small">Fixed date</span>',
     ]);
   });
 
@@ -97,7 +108,7 @@ describe("ListingEditor", () => {
     expectIncludesAll(html, [
       'class="package-paths-toggle"',
       "via Day pass",
-      '<tr class="attendee-line attendee-line-package-blank">',
+      '<tr class="attendee-line attendee-line-package-blank" data-listing-id="2"',
       '<input name="linePackage0" type="hidden" value="1">',
     ]);
   });
@@ -115,7 +126,7 @@ describe("ListingEditor", () => {
       'class="listing-editor"',
       'class="show-all-toggle"',
       '<label class="show-all">',
-      '<tr class="attendee-line">',
+      '<tr class="attendee-line" data-listing-id="1" data-usual-price="0">',
     ]);
     assert(!html.includes("attendee-line-empty"));
     assert(!html.includes("attendee-line-package-blank"));
@@ -129,7 +140,7 @@ describe("ListingEditor", () => {
     );
     expectIncludesAll(html, [
       "<th>Agreed price</th>",
-      '<td class="attendee-line-price"><input aria-label="Agreed price for Test Listing" class="line-price" min="0" name="price0" placeholder="0" title="Optional, in pence or cents. Blank uses this row\'s usual price." type="number" value=""></td>',
+      '<td class="attendee-line-price"><input aria-label="Agreed price for Test Listing" class="line-price" inputmode="decimal" min="0" name="price0" placeholder="0.00" step="0.01" title="Optional. Blank uses this row\'s usual price." type="number" value=""></td>',
     ]);
   });
 
@@ -146,8 +157,9 @@ describe("ListingEditor", () => {
         ]),
       }),
     );
-    assertStringIncludes(html, 'placeholder="0"');
-    assert(!html.includes('placeholder="900"'));
+    assertStringIncludes(html, 'placeholder="0.00"');
+    assertStringIncludes(html, 'data-usual-price="0"');
+    assert(!html.includes('placeholder="9.00"'));
   });
 
   test("edit mode has no agreed-price box", () => {
@@ -198,6 +210,7 @@ describe("ListingEditor", () => {
             }),
           ],
           {
+            hasDailyListings: true,
             lineWarnings: new Map([[1, ["This booking is over capacity."]]]),
           },
         ),

@@ -25,7 +25,11 @@ import {
   allocateReservationDeposit,
   computeReservationDeposit,
 } from "#shared/reservation-amount.ts";
-import { assessTax, taxBasisLines } from "#shared/tax/assessment.ts";
+import {
+  assessListingGross,
+  assessTax,
+  taxBasisLines,
+} from "#shared/tax/assessment.ts";
 import type {
   TaxAssessment,
   TaxBasisInput,
@@ -139,19 +143,13 @@ export const listPriceOrder = (
     };
   }),
   modifierApplications: [],
-  tax: assessTax(
-    {
-      charges: taxableCharges.map((gross) => ({ gross })),
-      lines: taxBasisLines(
-        sumByKey(
-          (line: ListPriceLine) => line.listing.id,
-          (line: ListPriceLine) =>
-            (line.unitPrice ?? line.listing.unitPrice) * line.quantity,
-        )(lines),
-      ),
-      modifiers: [],
-    },
+  tax: assessListingGross(
+    lines.map((line) => ({
+      gross: (line.unitPrice ?? line.listing.unitPrice) * line.quantity,
+      listingId: line.listing.id,
+    })),
     taxPolicy,
+    taxableCharges,
   ),
   total: 0,
 });
