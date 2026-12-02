@@ -472,9 +472,11 @@ export const withLineAnswers = (
 ): Map<number, AttendeeAnswerSet> => {
   if (lineAnswers.length === 0) return sets;
   const saved = sets.get(attendeeId);
-  sets.set(attendeeId, {
-    ...(saved === undefined ? { answerIds: [] } : saved),
-    lineAnswers,
-  });
-  return sets;
+  return new Map([
+    ...sets,
+    [
+      attendeeId,
+      { ...(saved === undefined ? { answerIds: [] } : saved), lineAnswers },
+    ],
+  ]);
 };

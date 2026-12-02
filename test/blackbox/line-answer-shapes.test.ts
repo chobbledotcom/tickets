@@ -251,8 +251,8 @@ describeWithEnv(
         );
         expect(sent.status).toBe(302);
         expect(await attendeeIds(shop.api, shape.booked)).toHaveLength(1);
-        expect((await storedTexts(shop.api, shop.question)).sort()).toEqual(
-          [...shape.names].sort(),
+        expect((await storedTexts(shop.api, shop.question)).toSorted()).toEqual(
+          shape.names.toSorted(),
         );
       });
     }

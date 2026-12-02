@@ -24,7 +24,7 @@ describeWithEnv("answers of a free order", { db: true }, () => {
     });
 
     expect(sent.status).toBe(302);
-    expect((await storedTexts(shop.api, shop.question)).sort()).toEqual([
+    expect((await storedTexts(shop.api, shop.question)).toSorted()).toEqual([
       "Ava",
       "Ben",
     ]);
