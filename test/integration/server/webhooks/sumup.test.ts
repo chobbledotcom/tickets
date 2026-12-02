@@ -34,6 +34,7 @@ import {
   makeSumupClient,
   readSumupOrder,
   stageSignedSumupCheckout,
+  withSumupCheckoutStatus,
   withSumupClient,
 } from "#test-utils/sumup.ts";
 
@@ -57,31 +58,9 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     id: "co_e2e",
   };
 
-  /** Stub SumUp's checkout lookup for the staged `reference` with the given
-   * outcome — the end-to-end and cancel-page tests share everything but the
-   * status/transactionId. */
-  const stubRetrieveCheckoutById = (
-    reference: string,
-    status: "FAILED" | "PAID" | "PENDING",
-    transactionId: string,
-    currency = "GBP",
-  ) =>
-    stub(sumupApi, "readCheckoutById", () =>
-      Promise.resolve({
-        resource: {
-          amountMinor: 1000,
-          currency,
-          reference,
-          status,
-          transactionId,
-        },
-        status: "found" as const,
-      }),
-    );
-
   test("processes an unsigned SumUp webhook end to end, idempotently", async () => {
     const { reference } = await stageSumupCheckout();
-    const restore = stubRetrieveCheckoutById(reference, "PAID", "txn_e2e");
+    const restore = withSumupCheckoutStatus(reference, "PAID", "txn_e2e");
     try {
       const response = await handleRequest(
         mockWebhookRequest(sumupWebhookEvent),
@@ -102,7 +81,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     await execute(
       sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
     );
-    const restore = stubRetrieveCheckoutById(reference, "PENDING", "");
+    const restore = withSumupCheckoutStatus(reference, "PENDING", "");
     try {
       const response = await postSumupWebhook();
       expect(response.status).toBe(200);
@@ -183,7 +162,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     });
     const emails = (): string[] =>
       mail.calls.map(({ args: [, init] }) => String(init?.body));
-    const paid = stubRetrieveCheckoutById(reference, "PAID", "txn_sealed");
+    const paid = withSumupCheckoutStatus(reference, "PAID", "txn_sealed");
     try {
       const first = await postSumupWebhook();
       expect(first.status).toBe(200);
@@ -259,7 +238,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   test("shows the cancel page when a SumUp payment fails", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
-    const restore = stubRetrieveCheckoutById(reference, "FAILED", "");
+    const restore = withSumupCheckoutStatus(reference, "FAILED", "");
     try {
       const response = await handleRequest(paymentReturn(sessionId));
       await expectHtmlResponse(response, 200, "Payment Cancelled");
@@ -270,7 +249,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   test("renders the waiting page when the return lands before payment confirms", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
-    const restore = stubRetrieveCheckoutById(reference, "PENDING", "");
+    const restore = withSumupCheckoutStatus(reference, "PENDING", "");
     try {
       const response = await handleRequest(paymentReturn(sessionId));
 
@@ -356,12 +335,9 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     transactionId: string,
     currency = "GBP",
   ): Promise<void> => {
-    const checkout = stubRetrieveCheckoutById(
-      reference,
-      "PAID",
-      transactionId,
+    const checkout = withSumupCheckoutStatus(reference, "PAID", transactionId, {
       currency,
-    );
+    });
     let returned = false;
     const refund = installRefundObservation(() => returned);
     try {
@@ -422,11 +398,13 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   test("shares one SumUp refund between a browser return and webhook", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
-    const checkout = stubRetrieveCheckoutById(
+    const checkout = withSumupCheckoutStatus(
       reference,
       "PAID",
       "txn_callback_race",
-      "GB",
+      {
+        currency: "GB",
+      },
     );
     const refund = installRefundObservation(() => false);
     try {
@@ -455,11 +433,11 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   ] as const) {
     test(`does not repeat a keyless refund after crashing ${name}`, async () => {
       const { reference } = await stageSumupCheckout();
-      const checkout = stubRetrieveCheckoutById(
+      const checkout = withSumupCheckoutStatus(
         reference,
         "PAID",
         `txn_crash_${providerCallLanded}`,
-        "GB",
+        { currency: "GB" },
       );
       let returned = false;
       let attempts = 0;
