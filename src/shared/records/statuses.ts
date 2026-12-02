@@ -49,7 +49,6 @@ export const statusRecord = defineNamedRowRecord<
   fields: STATUS_FIELDS,
   getAll: attendeeStatuses.getAll,
   load: getAttendeeStatus,
-  nameLabel: "statuses.name_label",
   rule: statusRule,
   surface: "settingsStatuses",
   table: tables.attendee_statuses,

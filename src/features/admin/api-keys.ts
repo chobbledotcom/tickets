@@ -9,7 +9,6 @@ import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
  */
 
 import { settings } from "#db/settings.ts";
-import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import {
   confirmedDeleteRoutes,
@@ -29,7 +28,8 @@ import { PUBLIC_API_ENDPOINTS } from "#shared/admin-api-example/public.ts";
 import { adminApiEndpoints } from "#shared/admin-api-example.ts";
 import { type ApiKeyDisplay, apiKeyRecord } from "#shared/records/api-keys.ts";
 import { writeAccessFor } from "#shared/records/write-access.ts";
-import { recordPages } from "#shared/rest/record-pages.ts";
+import { deleteLabelKeyOf } from "#shared/rest/record-catalog.ts";
+import { confirmLabelOf, recordPages } from "#shared/rest/record-pages.ts";
 import { asRequestRoute } from "#shared/rest/route-adapters.ts";
 import {
   adminApiDocsPage,
@@ -90,7 +90,7 @@ const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
 /** Confirmed-delete handlers for API keys */
 const apiKeyDelete = createConfirmedHandlers<ApiKeyDisplay>({
   identifier: apiKeyRecord.nameOf,
-  identifierLabel: t("api_keys.name_label"),
+  identifierLabel: confirmLabelOf(apiKeyRecord.nameLabel),
   load: (id, session) => apiKeyRecord.load(id, { session }),
   onConfirm: async (_key, id, session) => {
     await apiKeyRecord.remove(id, undefined, { session });
@@ -113,7 +113,7 @@ const apiKeyPage: EntityPage<ApiKeyDisplay> = defineEntityPage({
     overviewTab([
       summarySection((apiKey) => Promise.resolve(apiKeySummaryRows(apiKey))),
     ]),
-    deleteActionTab("api_keys.delete.submit", "apiKeyDelete"),
+    deleteActionTab(deleteLabelKeyOf(apiKeyRecord), "apiKeyDelete"),
   ],
   titleOf: (apiKey) => apiKey.name,
 });

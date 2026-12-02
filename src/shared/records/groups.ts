@@ -134,7 +134,6 @@ export const groupRecord = defineNamedRowRecord<
   fields: GROUP_FIELDS,
   getAll: () => groups.getAll(),
   load: getGroupById,
-  nameLabel: "groups.name_label",
   onDelete: (id) => deleteGroup(id),
   readState: readPackageFlagsTxOrNull,
   rule: groupRule,

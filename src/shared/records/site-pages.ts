@@ -36,7 +36,6 @@ export const sitePageRecord = defineNamedRowRecord<
   // The list page shows the nav columns only.
   getAll: () => sitePages.getAll(),
   load: records.site_pages.find,
-  nameLabel: "site.pages.name_label",
   rule: sitePageRule,
   surface: "sitePages",
   write: indexedResultWrites(

@@ -52,7 +52,6 @@ export const questionRecord = defineRecord<
   fields: CAPPED_QUESTION_FIELDS,
   logName: (input) => input.text,
   nameField: "text",
-  nameLabel: "questions.name_label",
   nameOf: (question) => question.text,
   onDelete: (id) => deleteQuestion(id),
   order: questionsOrder,

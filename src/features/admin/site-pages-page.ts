@@ -10,6 +10,7 @@ import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
+import { deleteLabelKeyOf } from "#shared/rest/record-catalog.ts";
 import {
   sitePageEditPanel,
   sitePageItemsPanel,
@@ -31,7 +32,7 @@ const itemsTab = writeFormTab<SitePage>(
 export const sitePageEntityPage: EditEntityPage<SitePage> =
   defineSiteContentPage<SitePage>({
     ...recordPageIds(sitePageRecord),
-    deleteLabelKey: "site.pages.delete.submit",
+    deleteLabelKey: deleteLabelKeyOf(sitePageRecord),
     editPanel: sitePageEditPanel,
     extraTabs: [itemsTab],
     itemType: "page",

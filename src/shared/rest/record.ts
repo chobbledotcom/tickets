@@ -15,6 +15,7 @@ import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
+import { nameLabelKeyOrNull } from "#shared/rest/record-catalog.ts";
 import {
   type AdminRecord,
   type AnswersOf,
@@ -207,23 +208,16 @@ const buildRecord = <
   const surface = recordSurfaceOf(spec.surface);
   const fields = recordFieldsOrNull(spec) ?? [];
   const rule = spec.rule ?? acceptInput;
+  const declaresNo = (what: string) => (): never => {
+    throw new Error(`The record for ${surface.list} declares no ${what}`);
+  };
   const getAll =
-    spec.getAll ??
-    spec.reads?.all ??
-    (() => {
-      throw new Error(
-        `The record for ${surface.list} declares no collection read`,
-      );
-    });
+    spec.getAll ?? spec.reads?.all ?? declaresNo("collection read");
   const load =
     spec.load ??
     spec.reads?.one ??
     (spec.table === undefined
-      ? () => {
-          throw new Error(
-            `The record for ${surface.list} declares no load read`,
-          );
-        }
+      ? declaresNo("load read")
       : defaultLoad(false)<FullRow>(spec.table));
   const loadAfterWrite =
     spec.loadAfterWrite ??
@@ -487,6 +481,7 @@ const buildRecord = <
           checked(input, () => updateOf(write)(id, input, actor)),
       };
 
+  const nameLabel = spec.nameLabel ?? nameLabelKeyOrNull(surface);
   return {
     ...spec,
     ...surface,
@@ -494,6 +489,7 @@ const buildRecord = <
     getAll,
     load,
     loadAfterWrite,
+    ...(nameLabel === null ? {} : { nameLabel }),
     nameField: spec.nameField,
     rule,
   };

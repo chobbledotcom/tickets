@@ -19,6 +19,8 @@ import {
   performListingDelete,
   toggleListingActive,
 } from "#shared/listings-actions.ts";
+import { listingRecord } from "#shared/records/listings.ts";
+import { confirmLabelOf } from "#shared/rest/record-pages.ts";
 import {
   adminDeactivateListingPage,
   adminListingDeletePage,
@@ -29,7 +31,7 @@ import { type ListingCommand, listingFormRoute } from "./listing-entity.ts";
 
 const listingConfirmBase = {
   identifier: (listing: ListingWithCount) => listing.name,
-  identifierLabel: t("listings_table.name_label"),
+  identifierLabel: confirmLabelOf(listingRecord.nameLabel),
   load: (_id: number) => getListingWithCount(_id),
 };
 

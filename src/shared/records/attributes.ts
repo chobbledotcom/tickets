@@ -23,7 +23,6 @@ export const attributeRecord = defineNamedRowRecord<
 >()({
   activityName: "Attribute",
   api: ADMIN_API_RESOURCES.attributes,
-  nameLabel: "attributes.name_label",
   onDelete: (id) => deleteAttribute(id),
   order: attributesOrder,
   reads: {

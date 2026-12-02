@@ -22,7 +22,6 @@ export const logisticsAgentRecord = defineNamedRowRecord<
   activityName: "Logistics agent",
   fields: LOGISTICS_AGENT_FIELDS,
   getAll: logisticsAgents.getAll,
-  nameLabel: "logistics.name_label",
   onDelete: async (id) => {
     await clearLogisticsAgentReferences(id);
     await agentUsers.clear(id);

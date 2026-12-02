@@ -248,8 +248,9 @@ const resolvePagePaths = (
 
 /** The label of the name a delete confirmation asks for. A record with no
  * confirmation page declares none. */
-const confirmLabelOf = (key: string | undefined): string | (() => string) =>
-  key === undefined ? "" : () => t(key);
+export const confirmLabelOf = (
+  key: string | undefined,
+): string | (() => string) => (key === undefined ? "" : () => t(key));
 
 /** Bind a record read to the session the page route hands it. */
 export const loadWithSession =

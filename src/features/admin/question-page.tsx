@@ -27,6 +27,8 @@ import {
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
 import { flatText } from "#shared/flat-text.ts";
+import { questionRecord } from "#shared/records/questions.ts";
+import { deleteLabelKeyOf } from "#shared/rest/record-catalog.ts";
 import {
   QuestionAnswersSection,
   QuestionEditPanel,
@@ -73,7 +75,7 @@ export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
   recordId: (question) => question.id,
   tabs: [
     overview,
-    deleteActionTab("questions.delete.submit", "questionDelete"),
+    deleteActionTab(deleteLabelKeyOf(questionRecord), "questionDelete"),
   ],
   titleOf: (question) => flatText(question.text),
 });

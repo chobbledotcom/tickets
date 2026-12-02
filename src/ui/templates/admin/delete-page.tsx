@@ -1,8 +1,9 @@
 /**
  * The admin delete confirmation pages. One table holds what each page shows,
  * keyed by its delete route, and one builder turns an entry into a page.
- * Every label reads a catalog key under `<resource>.delete.`: `heading`,
- * `submit`, `confirm_label`, `title`, and each paragraph.
+ * Every label reads a catalog key under `<stem>.delete.`: `heading`,
+ * `submit`, `confirm_label`, `title`, and each paragraph. The stem of a route
+ * comes from `CATALOG_STEMS`.
  */
 
 import { mapValues } from "@std/collections";
@@ -17,6 +18,10 @@ import type {
 import { adminPath } from "#shared/admin-surface.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
+  CATALOG_STEMS,
+  type CatalogRoute,
+} from "#shared/rest/record-catalog.ts";
+import {
   type ConfirmPageProps,
   entityDeletePage,
 } from "#templates/admin/confirm-page.tsx";
@@ -24,16 +29,15 @@ import type { AdminSession } from "#types";
 
 /** The paragraphs a delete page can show, in page order: the warning above
  *  the heading, then the confirm, the note, and the prompt. Each one reads
- *  the catalog key `<resource>.delete.<paragraph>`. */
+ *  the catalog key `<stem>.delete.<paragraph>`. */
 export type DeleteParagraph = "warning" | "confirm" | "note" | "prompt";
 
 /** What one delete page shows. */
 type DeletePageData = {
-  readonly resource: string;
   /** The page that the nav marks. */
   readonly list: AdminDestinationId;
   readonly paragraphs: readonly DeleteParagraph[];
-  /** The browser title reads `<resource>.delete.title`, not the heading. */
+  /** The browser title reads `<stem>.delete.title`, not the heading. */
   readonly namedTitle?: true;
   readonly heading?: false;
   readonly danger?: false;
@@ -44,112 +48,94 @@ const DELETE_PAGES = {
   answerDelete: {
     list: "questions",
     paragraphs: ["warning", "prompt"],
-    resource: "questions.answer",
   },
   apiKeyDelete: {
     heading: false,
     list: "apiKeys",
     namedTitle: true,
     paragraphs: ["warning", "prompt"],
-    resource: "api_keys",
   },
   attributeDelete: {
     list: "attributes",
     paragraphs: ["warning", "prompt"],
-    resource: "attributes",
   },
   attributeOptionDelete: {
     list: "attributes",
     paragraphs: ["warning", "prompt"],
-    resource: "attributes.option",
   },
   builtSiteDelete: {
     danger: false,
     list: "builtSites",
     paragraphs: ["confirm", "prompt"],
-    resource: "built_sites",
   },
   emailTemplateDelete: {
     list: "emails",
     paragraphs: ["confirm", "prompt"],
-    resource: "bulk_email.template",
   },
   groupDelete: {
     danger: false,
     list: "groups",
     paragraphs: ["confirm", "note", "prompt"],
-    resource: "groups",
   },
   holidayDelete: {
     danger: false,
     list: "holidays",
     paragraphs: ["confirm", "prompt"],
-    resource: "holidays",
   },
   imageDelete: {
     heading: false,
     list: "images",
     namedTitle: true,
     paragraphs: [],
-    resource: "images",
   },
   listingDelete: {
     heading: false,
     list: "home",
     namedTitle: true,
     paragraphs: ["confirm", "prompt"],
-    resource: "listings_table",
   },
   logisticsDelete: {
     danger: false,
     list: "logistics",
     paragraphs: ["confirm", "prompt"],
-    resource: "logistics",
   },
   modifierDelete: {
     danger: false,
     list: "modifiers",
     paragraphs: ["confirm", "prompt"],
-    resource: "modifiers",
   },
-  newsDelete: { list: "news", paragraphs: ["prompt"], resource: "news" },
+  newsDelete: { list: "news", paragraphs: ["prompt"] },
   questionDelete: {
     list: "questions",
     paragraphs: ["warning", "prompt"],
-    resource: "questions",
   },
   redirectDelete: {
     list: "redirects",
     paragraphs: ["confirm", "prompt"],
-    resource: "redirects",
   },
   reviewDelete: {
     list: "siteReviews",
     paragraphs: ["confirm", "prompt"],
-    resource: "reviews",
   },
   sitePageDelete: {
     list: "sitePages",
     paragraphs: ["prompt"],
-    resource: "site.pages",
   },
   statusDelete: {
     danger: false,
     list: "statuses",
     paragraphs: ["confirm"],
-    resource: "statuses",
   },
   userDelete: {
     list: "users",
     namedTitle: true,
     paragraphs: ["confirm", "prompt"],
-    resource: "users",
   },
-} as const satisfies Partial<Record<AdminDestinationId, DeletePageData>>;
+} as const satisfies Record<CatalogRoute, DeletePageData>;
 /* jscpd:ignore-end */
 
 /** A delete route that has a page. */
-export type DeleteRoute = keyof typeof DELETE_PAGES;
+export type DeleteRoute = CatalogRoute;
 
 /** The values that a catalog sentence fills in. */
 type MessageArgs = Readonly<Record<string, string | number>>;
@@ -189,11 +175,11 @@ const PARAGRAPH_SLOTS: {
 
 /** One paragraph of one page, as its slot entry. */
 const paragraphSlot = (
-  page: { args: MessageArgs; resource: string },
+  page: { args: MessageArgs; stem: string },
   paragraph: DeleteParagraph,
 ): [DeleteParagraph, ParagraphSlots[DeleteParagraph]] => [
   paragraph,
-  PARAGRAPH_SLOTS[paragraph](`${page.resource}.delete.${paragraph}`, page.args),
+  PARAGRAPH_SLOTS[paragraph](`${page.stem}.delete.${paragraph}`, page.args),
 ];
 
 /** A rendered delete page, as the routes call it. */
@@ -209,13 +195,14 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
   spec: DeleteEntitySpec<Entity, Id>,
 ): DeletePage<Entity> => {
   const page: DeletePageData = DELETE_PAGES[route];
-  const label = (part: string): string => `${page.resource}.delete.${part}`;
+  const stem = CATALOG_STEMS[route];
+  const label = (part: string): string => `${stem}.delete.${part}`;
   return entityDeletePage((entity: Entity) => {
     const name = spec.name(entity);
     const args = { ...spec.args?.(entity), name };
     const paragraphs: Partial<ParagraphSlots> = Object.fromEntries(
       (spec.paragraphs ?? page.paragraphs).map(
-        bindFirst(paragraphSlot)({ args, resource: page.resource }),
+        bindFirst(paragraphSlot)({ args, stem }),
       ),
     );
     const children = spec.children?.(entity);

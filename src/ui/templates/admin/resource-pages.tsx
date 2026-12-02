@@ -23,6 +23,7 @@ import type {
   ListRowOf,
   RecordShape,
 } from "#shared/rest/record.ts";
+import { catalogStemOf } from "#shared/rest/record-catalog.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
 import {
@@ -39,7 +40,7 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
-/** The catalog key of each list and create page label. The resource key
+/** The catalog key of each list and create page label. The resource stem
  *  supplies every key: `<resource>.add.heading`, `<resource>.add.submit`,
  *  `<resource>.add.title`, and the shared noun `terms.<resource>`. The delete
  *  pages read their labels from `DELETE_PAGES`. */
@@ -94,7 +95,7 @@ export type AdminResourcePagesConfig<
   route: AdminDestinationId;
   /** Base collection path (e.g. "/admin/holidays"). */
   basePath: string;
-  /** The catalog key that names every page label (see `LABEL_KEYS`). */
+  /** The catalog stem that names every page label (see `LABEL_KEYS`). */
   resource: string;
   /** The list page. */
   list?: ResourceList<TRow>;
@@ -175,11 +176,16 @@ export type ResourcePagesOf<
   FacetPage[keyof Config & keyof FacetPage]
 >;
 
-/** The paths that a record's list destination supplies. */
-type RecordPaths = Pick<AdminResourcePagesConfig<never>, "basePath" | "route">;
+/** The paths that a record's list destination supplies, and the catalog stem
+ *  that its delete route supplies. */
+type RecordPaths = Pick<
+  AdminResourcePagesConfig<never>,
+  "basePath" | "resource" | "route"
+>;
 
 /** Build the pages from a record's declaration. The page path and the nav key
- *  come from the record's list destination. */
+ *  come from the record's list destination. The label keys come from the
+ *  record's catalog stem. */
 export const defineRecordPages = <
   Shape extends RecordShape,
   Config extends Omit<
@@ -196,6 +202,7 @@ export const defineRecordPages = <
     Config & RecordPaths
   >({
     basePath: adminPattern(record.list),
+    resource: catalogStemOf(record),
     route: record.list,
     ...config,
   });
