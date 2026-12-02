@@ -114,9 +114,7 @@ const expectedBasis = (
   event.action === "charge"
     ? {
         ...basis,
-        charges: basis.charges.map((charge, index) =>
-          index === 0 ? { gross: REVISED_CHARGE_GROSS } : charge,
-        ),
+        charges: [{ gross: REVISED_CHARGE_GROSS }, ...basis.charges.slice(1)],
       }
     : basis;
 
