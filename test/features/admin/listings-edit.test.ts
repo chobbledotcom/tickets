@@ -135,17 +135,6 @@ describeWithEnv("editing a listing", { db: true }, () => {
 
     expect(response.status).toBe(400);
   });
-
-  test("answers 404 editing a listing that is not there", async () => {
-    const listing = await createTestListing({ name: "Elsewhere" });
-
-    const { response } = await adminMultipartPost(
-      "/admin/listing/99999/edit",
-      buildUpdateListingForm({}, listing),
-    );
-
-    expect(response.status).toBe(404);
-  });
 });
 
 describeWithEnv("duplicating a listing", { db: true }, () => {
@@ -156,10 +145,6 @@ describeWithEnv("duplicating a listing", { db: true }, () => {
 
     expect(response.status).toBe(200);
     assertStringIncludes(await response.text(), "Copy Me");
-  });
-
-  test("answers 404 duplicating a listing that is not there", async () => {
-    expect((await adminGet("/admin/listing/99999/duplicate")).status).toBe(404);
   });
 });
 

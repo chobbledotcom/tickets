@@ -1,7 +1,6 @@
 {
   "admin.ledger.heading": "Money",
   "admin.ledger.statement_heading": "Money",
-  "admin.ledger.guide": "Money guide",
   "attendee_detail.view_full_ledger": "View all money changes",
   "admin.ledger.recent": "Showing the 500 most recent money changes.",
   "admin.ledger.empty": "No money changes yet.",

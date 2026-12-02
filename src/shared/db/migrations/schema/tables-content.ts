@@ -5,6 +5,7 @@ import {
   attendeeIdColumn,
   datedRowColumns,
   itemLinkColumns,
+  itemTargetColumns,
   slugNamedEntityColumns,
   sortOrderColumn,
 } from "./columns.ts";
@@ -48,6 +49,29 @@ const reviewsTable = [
       {
         columns: ["url_index"],
         name: "idx_reviews_url_index",
+        unique: true,
+      },
+    ],
+  },
+] as const;
+/* jscpd:ignore-end */
+
+/* jscpd:ignore-start -- static table data, not code */
+/** The records a review talks about. A review can appear on a product,
+ *  category, news post, or page. No sort order: the public page shows the
+ *  linked reviews newest first. */
+const reviewUsesTable = [
+  "review_uses",
+  {
+    columns: [["review_id", wholeNumber], ...itemTargetColumns],
+    indexes: [
+      {
+        columns: ["item_type", "item_id"],
+        name: "idx_review_uses_item",
+      },
+      {
+        columns: ["review_id", "item_type", "item_id"],
+        name: "idx_review_uses_unique",
         unique: true,
       },
     ],
@@ -107,6 +131,7 @@ export const contentTables = declaredTables([
     // attendee. Message content and recipient numbers live only in the
     // (encrypted) activity log — never here. Rows are deleted on a terminal
     // status event and pruned by age as a backstop.
+    /* jscpd:ignore-start -- static table data, not code */
     "sms_messages",
     {
       columns: [
@@ -121,6 +146,7 @@ export const contentTables = declaredTables([
         { columns: ["created"], name: "idx_sms_messages_created" },
       ],
     },
+    /* jscpd:ignore-end */
   ],
 
   [
@@ -290,6 +316,7 @@ export const contentTables = declaredTables([
   ],
 
   reviewsTable,
+  reviewUsesTable,
 
   [
     // Ordered membership edges: a listing/group/page sits inside a page. The

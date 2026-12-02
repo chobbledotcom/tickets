@@ -157,7 +157,7 @@ export const statusPages = defineRecordPages(statusRecord, {
   list: {
     add: "statuses.add_status_button",
     columns: statusColumns,
-    guide: "attendee-statuses",
+    guide: true,
     intro: <ProseIntro html={t("statuses.attendee_statuses_description")} />,
     reorder: ORDERED_LISTS.status.column(),
   },

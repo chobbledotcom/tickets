@@ -1,6 +1,6 @@
 /**
- * The HTML page routes for one admin record: the six standard routes over the
- * record's single write path.
+ * The HTML page routes for one admin record: the standard routes over the
+ * record's single write path, keyed by the paths its surface declares.
  *
  * A record module supplies its form, its renderers, and its confirmation
  * words. The audience and the save landing come from the admin surface, so the
@@ -14,33 +14,37 @@ import {
   type FormGuard,
 } from "#routes/admin/confirmation.ts";
 import type { EditErrorRenderer } from "#routes/admin/entity-write-tab.ts";
-import type { CrudHandlers } from "#routes/admin/route-tables.ts";
+import {
+  type CrudHandlers,
+  declaredPathOrNull,
+  type PagePaths,
+  pageRoutes,
+  type RouteTable,
+} from "#routes/admin/route-tables.ts";
 import { type AuthSession, authPage, type SessionGuard } from "#routes/auth.ts";
 import type { IdRouteHandler } from "#routes/entity.ts";
 import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import {
-  adminDestination,
-  adminDestinationAtOrNull,
-  afterSavePath,
-} from "#shared/admin-surface.ts";
+import { adminDestination, afterSavePath } from "#shared/admin-surface.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import type {
-  AdminRecord,
-  DeleteVerdict,
-  FullRowOf,
-  InputOf,
-  ListRowOf,
-  LoadCommand,
-  RecordShape,
-  StateOf,
-  WritePlan,
-  WriteVerdict,
+import {
+  type AdminRecord,
+  type DeleteVerdict,
+  deleteDestinationFor,
+  type FullRowOf,
+  type InputOf,
+  type ListRowOf,
+  type LoadCommand,
+  type RecordShape,
+  type RecordSurface,
+  type StateOf,
+  type WritePlan,
+  type WriteVerdict,
 } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
@@ -69,17 +73,6 @@ type FormInputConfig<CreateValues, EditValues, Input> = {
   preprocessForm?: (form: FormParams) => void;
 };
 
-/** The destination ids a surface uses for its new, edit, or delete route,
- * when they do not sit under the collection path. */
-type RouteOverrides = {
-  delete?: AdminDestinationId;
-  edit?: AdminDestinationId;
-  new?: AdminDestinationId;
-};
-
-/** The standard routes a surface does not serve. */
-type SkippedRoutes = readonly ("new" | "edit")[];
-
 /** One record's delete-page render. */
 type RenderDelete<Shape extends RecordShape> = (
   row: FullRowOf<Shape>,
@@ -105,12 +98,13 @@ export type RecordPagesConfig<
 > = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> & {
   renderDelete?: RenderDelete<Shape>;
   renderList?: RenderList<Shape>;
-  renderNew?: (session: AdminSession, error?: string) => string;
+  renderNew?: (
+    session: AdminSession,
+    error?: string,
+  ) => string | Promise<string>;
   /** The noun the flash messages use ("Holiday created"), when it is not the
    * record's activity name. */
   singular?: string;
-  routes?: RouteOverrides;
-  skip?: SkippedRoutes;
   /** Handlers that replace a generated standard route. */
   overrides?: Partial<CrudHandlers>;
   /** Render a rejected edit in place. Keep the submitted values. */
@@ -217,59 +211,35 @@ const deleteFailure = async (
       ? await notFoundResponse()
       : null;
 
-/** The paths one record's page bundle serves, resolved from the surface and
- *  the config's route overrides. */
+/** The page paths a config can set. */
 type PagePathConfig = {
   createErrorPath?: string;
-  routes?: RouteOverrides;
   savePath?: (id: number) => string;
-  skip?: SkippedRoutes;
 };
 
-type PagePaths = {
+/** The paths one record's page bundle serves, resolved from the surface. */
+type ResolvedPaths = PagePaths & {
   createErrorPath: string;
-  deletePath: string;
-  editPath: string | null;
-  listPath: string;
-  newPath: string | null;
   savePath: (id: number) => string;
 };
 
 const resolvePagePaths = (
-  listPath: string,
+  record: RecordSurface,
   afterSave: string | undefined,
-  list: AdminDestinationId,
   config: PagePathConfig,
-): PagePaths => {
-  const skipped = config.skip ?? [];
-  const routePath = <T extends "new" | "edit">(
-    kind: T,
-    fallback: string,
-  ): string | null =>
-    skipped.includes(kind)
-      ? null
-      : config.routes?.[kind]
-        ? adminDestination(config.routes[kind]!).pattern
-        : adminDestinationAtOrNull(fallback)
-          ? fallback
-          : null;
+): ResolvedPaths => {
+  const listPath = adminDestination(record.list).pattern;
   return {
-    createErrorPath:
-      config.createErrorPath ??
-      (config.routes?.new
-        ? adminDestination(config.routes.new).pattern
-        : `${listPath}/new`),
-    deletePath: config.routes?.delete
-      ? adminDestination(config.routes.delete).pattern
-      : `${listPath}/:id/delete`,
-    editPath: routePath("edit", `${listPath}/:id/edit`),
+    createErrorPath: config.createErrorPath ?? `${listPath}/new`,
+    deletePath: adminDestination(deleteDestinationFor(record)).pattern,
+    editPath: declaredPathOrNull(`${listPath}/:id/edit`),
     listPath,
-    newPath: routePath("new", `${listPath}/new`),
+    newPath: declaredPathOrNull(`${listPath}/new`),
     savePath: (id) =>
       config.savePath?.(id) ??
       afterSavePath(
-        adminDestination(list),
-        list,
+        adminDestination(record.list),
+        record.list,
         id,
         afterSave as AdminDestinationId | undefined,
       ),
@@ -287,7 +257,9 @@ export const loadWithSession =
   (id: number, session: AuthSession): Promise<FullRow | null> =>
     load(id, { session });
 
-/** Build the six standard HTML routes for one record. */
+/** Build the standard HTML routes for one record, keyed by the paths its
+ * surface declares. A route is served when its page exists and the config
+ * gives it a handler: a list renderer, a create form, a new-page renderer. */
 export const recordPages = <
   Shape extends RecordShape,
   CreateValues,
@@ -296,16 +268,16 @@ export const recordPages = <
 >(
   record: AdminRecord<Shape>,
   config: RecordPagesConfig<Shape, CreateValues, EditValues, DeleteInput>,
-): CrudHandlers => {
+): RouteTable => {
   const listRoute = adminDestination(record.list);
   const singular = config.singular ?? record.activityName;
+  const paths = resolvePagePaths(
+    record,
+    record.saveLanding ?? (listRoute.afterSave as string | undefined),
+    config,
+  );
   const { createErrorPath, deletePath, editPath, listPath, newPath, savePath } =
-    resolvePagePaths(
-      listRoute.pattern,
-      record.saveLanding ?? (listRoute.afterSave as string | undefined),
-      record.list,
-      config,
-    );
+    paths;
   const auth = recordGates(listPath, newPath, editPath, deletePath);
 
   const listGet = config.renderList
@@ -316,11 +288,11 @@ export const recordPages = <
           getFlash().success,
         ),
       )
-    : notFoundResponse;
+    : null;
 
   const newGet =
     auth.new === null || config.renderNew === undefined
-      ? notFoundResponse
+      ? null
       : authPage(auth.new)((session) =>
           config.renderNew!(session, getFlash().error),
         );
@@ -336,7 +308,7 @@ export const recordPages = <
     return parsed.ok ? run(parsed.value) : onError(parsed.error);
   };
 
-  const createPost = (request: Request): Promise<Response> =>
+  const createSubmit = (request: Request): Promise<Response> =>
     formGuardAt(listPath)(request, (session, form) =>
       runParsedForm(
         form,
@@ -384,9 +356,9 @@ export const recordPages = <
     );
   };
 
-  const editPost: IdRouteHandler =
+  const editPost: IdRouteHandler | null =
     editPath === null || auth.edit === null
-      ? () => notFoundResponse()
+      ? null
       : (request, { id }) =>
           auth.edit!(request, (session, form) =>
             runParsedForm(
@@ -442,12 +414,12 @@ export const recordPages = <
     successRedirect: config.deleteSuccessPath ?? listPath,
   });
 
-  return {
-    createPost,
+  return pageRoutes(paths, {
+    createPost: config.form === undefined ? null : createSubmit,
     ...confirmedDeleteRoutes(confirmedDelete),
     editPost,
     listGet,
     newGet,
     ...config.overrides,
-  };
+  });
 };

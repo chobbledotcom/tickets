@@ -6,6 +6,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
+import { range } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import {
   type CardShop,
@@ -83,16 +84,17 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
 
   test("books an order of forty listings, because Stripe holds only the token", async () => {
     const opened = await open();
-    const stalls: SeededListing[] = [];
-    for (const number of Array.from({ length: 39 }, (_, index) => index + 1)) {
-      stalls.push(
+    const stalls = await range(1, 40).reduce(
+      async (added: Promise<SeededListing[]>, number) => [
+        ...(await added),
         await addListing(opened.api, {
           max_attendees: 10,
           name: `Stall ${number}`,
           unit_price: 100,
         }),
-      );
-    }
+      ],
+      Promise.resolve([]),
+    );
     const listings = [opened.listing, ...stalls];
     const sent = await createApp(inProcess).submit(
       `/ticket/${listings.map(({ slug }) => slug).join("+")}`,

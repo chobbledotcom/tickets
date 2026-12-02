@@ -4,6 +4,7 @@ import { reviewRule } from "#shared/reviews/rule.ts";
 
 const input = (overrides: Record<string, unknown> = {}) => ({
   date: "2026-11-24",
+  items: [],
   name: "Jane Smith",
   rating: 5,
   text: "A good review.",
@@ -19,6 +20,7 @@ describe("the review rule", () => {
       ok: true,
       value: {
         date: "2026-11-24",
+        items: [],
         name: "Jane",
         rating: 5,
         text: "Good review.",
@@ -32,6 +34,7 @@ describe("the review rule", () => {
       ok: true,
       value: {
         date: "2026-11-24",
+        items: [],
         name: "Jane Smith",
         rating: null,
         text: "A good review.",

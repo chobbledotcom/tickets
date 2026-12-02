@@ -8,6 +8,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { PaymentRowState } from "#payment/row-state.ts";
@@ -444,22 +445,24 @@ describeWithEnv(
       const { checkout, opened } = await checkedOut();
       await deliverPayment(opened, checkout);
       await loseOrders();
-      const reads: [string, string][] = [];
+      const read = spy((_read: string, _where: string) => {});
       const label = (text: string): string | null => {
         if (text.includes("FROM checkout_bundles")) return "order";
         if (text.includes("AS recorded")) return "standing";
         return null;
       };
+      const note = (text: string, where: string): void => {
+        const found = label(text);
+        if (found !== null) read(found, where);
+      };
       const restore = wrapDbClient({
         batch: (statements, mode) => {
           for (const statement of statements) {
-            const read = label(statement.sql);
-            if (read !== null) reads.push([read, `batch:${mode}`]);
+            note(statement.sql, `batch:${mode}`);
           }
         },
         execute: (statement) => {
-          const read = label(statement.sql);
-          if (read !== null) reads.push([read, "execute"]);
+          note(statement.sql, "execute");
           return null;
         },
       });
@@ -469,7 +472,7 @@ describeWithEnv(
         restore();
       }
 
-      expect(reads).toEqual([
+      expect(read.calls.map(({ args }) => args)).toEqual([
         ["order", "batch:write"],
         ["standing", "batch:write"],
       ]);

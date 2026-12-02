@@ -4,7 +4,6 @@
  * module supplies only the edit panel and its words.
  */
 
-import { adminPattern } from "#shared/admin-surface.ts";
 import {
   type AdminRecord,
   type FullRowOf,
@@ -12,7 +11,6 @@ import {
   recordPageIds,
 } from "#shared/rest/record.ts";
 import { loadWithSession } from "#shared/rest/record-pages.ts";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import {
   defineEditEntityPage,
   type EditEntityPage,
@@ -22,13 +20,12 @@ import {
 /** A record whose display name is its row name. */
 type NamedShape = RecordShape & { row: { name: string } };
 
-/** The facts a record's page module still supplies. */
+/** The facts a record's page module still supplies. The nav marks the list of
+ * the record unless the page names another route. */
 type RecordEditPageConfig<Shape extends NamedShape> = Omit<
   EditEntityPageDef<FullRowOf<Shape>>,
-  "deleteDestination" | "destination" | "load" | "navActive" | "recordId"
-> & {
-  readonly navActive?: NavActive;
-};
+  "deleteDestination" | "destination" | "load" | "recordId"
+>;
 
 export const recordEditPage = <Shape extends NamedShape>(
   record: AdminRecord<Shape>,
@@ -38,6 +35,6 @@ export const recordEditPage = <Shape extends NamedShape>(
     ...config,
     ...recordPageIds(record),
     load: loadWithSession(record.load),
-    navActive: config.navActive ?? adminPattern(record.list),
+    navRoute: config.navRoute ?? record.list,
     recordId: (row) => row.id,
   });

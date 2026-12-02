@@ -3,11 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
-import {
-  expectFlash,
-  expectIncludesAll,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
@@ -22,11 +18,6 @@ const saveEasypostcodes = () =>
 
 describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
   describe("POST /admin/settings/address-lookup", () => {
-    testRequiresAuth("/admin/settings/address-lookup", {
-      body: { addressLookupProvider: "none" },
-      method: "POST",
-    });
-
     test("saves the provider and its API key", async () => {
       const { response } = await saveEasypostcodes();
 

@@ -121,6 +121,9 @@ jobs:
       - name: Check for double casts
         run: deno task check:double-casts
 
+      - name: Check single assignment
+        run: deno task check:single-assignment
+
       - name: Check file line counts
         run: deno task check:file-lengths
 
@@ -268,10 +271,12 @@ jobs:
 
   test:
     runs-on: ubicloud-standard-8
-    # A healthy full suite with coverage finishes in five to ten minutes: the
-    # speed of the runner changes. A wedged test can hold a runner for hours
-    # with no failure text (issue #2225), so the job gives up loudly instead.
-    timeout-minutes: 15
+    # A healthy full suite with coverage finishes in eight to thirteen minutes,
+    # and a loaded runner is slower. A limit of 15 minutes cancelled runs with
+    # 98 percent of the suite done, and a cancelled run reports no result. A
+    # wedged test can hold a runner for hours with no failure text (issue
+    # #2225), so the job gives up loudly instead.
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository

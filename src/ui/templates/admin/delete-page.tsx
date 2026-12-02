@@ -14,7 +14,7 @@ import type {
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
   type ConfirmPageProps,
@@ -224,11 +224,11 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
       ...(page.heading === false ? {} : { heading: t(label("heading")) }),
       ...(children === undefined ? {} : { children }),
       action: adminPath(route, spec.params(entity)),
-      active: adminPattern(page.list),
       buttonText: t(label("submit")),
       danger: page.danger ?? true,
       label: t(label("confirm_label")),
       name,
+      route: page.list,
       title: t(label(page.namedTitle ? "title" : "heading"), args),
     };
   });

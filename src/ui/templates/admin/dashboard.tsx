@@ -47,7 +47,7 @@ import {
 } from "#templates/admin/listing-table.tsx";
 import { upcomingServicingSection } from "#templates/admin/servicing-events.tsx";
 import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
-import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { openSection } from "#templates/components/open-section.tsx";
 import type { AdminSession, DisplayAttendee, ListingWithCount } from "#types";
 
@@ -222,8 +222,8 @@ export const pendingNotificationsSection = (count: number): string =>
         </p>,
       );
 
-/** The end of both dashboards: the newest attendees, the link to the other
- * dashboard when there is one, and the guide link. */
+/** The end of both dashboards: the newest attendees, and the link to the
+ * other dashboard when there is one. */
 export const DashboardTail = ({
   listings,
   newestAttendees,
@@ -242,10 +242,6 @@ export const DashboardTail = ({
         <a href={switchTo.href}>{t(switchTo.labelKey)}</a>
       </p>
     )}
-
-    <GuideFooter href="/admin/guide#dashboard">
-      {t("admin.dashboard.guide_link")}
-    </GuideFooter>
   </>
 );
 
@@ -257,9 +253,10 @@ export const renderDashboard = (
   session: AdminSession,
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/",
     body,
     flash,
+    guide: "dashboard",
+    route: "home",
     session,
     title: t("terms.listings"),
   });
@@ -414,7 +411,6 @@ export const adminListingsPage = (
   );
 
   return renderAdminPageSpec({
-    active: "/admin/listings",
     body: (
       <>
         <ListingsTableBlock
@@ -443,15 +439,10 @@ export const adminListingsPage = (
         {multiBookingListings.length >= 2 && (
           <Raw html={multiBookingSection(multiBookingListings)} />
         )}
-
-        <GuideFooter
-          adminLevel={session.adminLevel}
-          href="/admin/guide#listings"
-        >
-          {t("admin.listings.guide_link")}
-        </GuideFooter>
       </>
     ),
+    guide: "listings",
+    route: "listings",
     session,
     title: t("terms.listings"),
   });

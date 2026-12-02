@@ -241,15 +241,12 @@ describe("the M-Z admin areas", () => {
     expect(AREAS_M_Z.questions.record).toEqual({
       detail: "question",
       list: "questions",
-      newPage: false,
       remove: "questionDelete",
     });
     expect(AREAS_M_Z.news.record).toEqual({
       detail: "newsPost",
       list: "news",
-      newPage: true,
       remove: "newsDelete",
     });
-    expect(AREAS_M_Z.users.record.newPage).toBe(true);
   });
 });

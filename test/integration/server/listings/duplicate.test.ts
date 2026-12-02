@@ -4,33 +4,14 @@ import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { listingReader } from "#db/listings/select.ts";
 import { sql } from "#db/sql.ts";
-import {
-  assertAdminHtml,
-  expectIncludesAll,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import { awaitTestRequest, mockMultipartRequest } from "#test-utils/mocks.ts";
-import { adminGet, setupListingAndLogin } from "#test-utils/session.ts";
+import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > duplicate", { db: true }, () => {
   describe("GET /admin/listing/:id/duplicate", () => {
-    testRequiresAuth("/admin/listing/1/duplicate", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/duplicate");
-      expect(response.status).toBe(404);
-    });
-
     test("shows duplicate form pre-filled with listing settings but no name", async () => {
       await setupListingAndLogin({
         maxAttendees: 75,

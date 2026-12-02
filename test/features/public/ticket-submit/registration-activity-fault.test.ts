@@ -7,12 +7,14 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import * as v from "valibot";
 import { allTransfers } from "#accounting/queries.ts";
 import { queryOne } from "#db/client.ts";
 import { getVisits, hashEmail } from "#db/contact-preferences.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import { sql } from "#db/sql.ts";
 import { processParentApiBooking } from "#routes/api/folded-booking.ts";
+import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -108,12 +110,12 @@ describeWithEnv(
               method: "POST",
             }),
             parent,
-            {
+            v.parse(ListingBookingBodySchema, {
               children: [{ quantity: 1, slug: child.slug }],
               email,
               name: "Fault Buyer",
               quantity: 1,
-            },
+            }),
             1,
             null,
           ),

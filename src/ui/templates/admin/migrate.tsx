@@ -104,7 +104,7 @@ export const adminMigrateRebuildPaymentsPage = (
   data: RebuildPaymentsPageData,
 ): string =>
   renderAdminPage(
-    "/admin/migrate/rebuild-payment-references",
+    "migrateRebuildPayments",
     session,
     t("migrate.rebuild.heading"),
     <>

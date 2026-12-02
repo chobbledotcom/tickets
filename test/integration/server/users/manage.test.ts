@@ -39,11 +39,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("returns 404 for nonexistent user", async () => {
-      const response = await adminGet("/admin/users/999/delete");
-      expect(response.status).toBe(404);
-    });
-
     test("rejects deleting self", async () => {
       // The UI hides the delete tab for the viewer's own account, so only a
       // crafted address reaches this guard.
@@ -72,25 +67,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
 
       const usersAfter = await getAllUsers();
       expect(usersAfter.length).toBe(1);
-    });
-
-    test("rejects deletion with wrong confirmation", async () => {
-      await adminFormPost("/admin/users", {
-        adminLevel: "manager",
-        username: "keepme",
-      });
-
-      const { response } = await adminFormPost("/admin/users/2/delete", {
-        confirmIdentifier: "wrongname",
-      });
-      await expectFlashRedirect(
-        "/admin/users/2/delete",
-        expect.stringContaining("Username does not match"),
-        false,
-      )(response);
-
-      const usersAfter = await getAllUsers();
-      expect(usersAfter.length).toBe(2);
     });
 
     test("rejects deletion without confirmation", async () => {

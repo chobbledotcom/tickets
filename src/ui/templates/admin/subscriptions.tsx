@@ -144,7 +144,6 @@ export const adminSubscriptionsPage = ({
     ...(canCancel ? cancelTable.columns : []),
   ];
   return renderAdminPageSpec({
-    active: "/admin/subscriptions",
     flash,
     list: {
       columns,
@@ -161,6 +160,7 @@ export const adminSubscriptionsPage = ({
       ),
       items: subscribers,
     },
+    route: "subscriptions",
     session,
     title: t("subscriptions.title"),
   });

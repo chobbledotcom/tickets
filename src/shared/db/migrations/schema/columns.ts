@@ -49,14 +49,20 @@ export const sortOrderColumn = [
 ] as const satisfies Column;
 
 /**
- * Columns shared by ordered link tables keyed by a polymorphic (item_type,
- * item_id) reference: the item reference itself and a sort_order. The owning
- * FK column (e.g. image_id, page_id) is declared by each caller before
- * spreading these.
+ * Columns shared by link tables keyed by a polymorphic (item_type, item_id)
+ * reference: the item reference itself. An ordered link table also spreads
+ * `sortOrderColumn`. The owning FK column (e.g. image_id, review_id) is
+ * declared by each caller before spreading these.
  */
-export const itemLinkColumns = [
+export const itemTargetColumns = [
   ["item_type", text],
   ["item_id", wholeNumber],
+] as const satisfies readonly Column[];
+
+/** Columns shared by ordered link tables: the item reference and its
+ *  position. */
+export const itemLinkColumns = [
+  ...itemTargetColumns,
   sortOrderColumn,
 ] as const satisfies readonly Column[];
 

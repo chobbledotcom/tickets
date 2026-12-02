@@ -218,9 +218,11 @@ const askWhetherPrefixesFit = async (
  * at a snapshot, and no line is named. */
 const firstUnfitLineIndex = async (
   lines: LineBooking[],
-  factsById: Map<number, LineListingFacts>,
+  initialFacts: Map<number, LineListingFacts>,
   listingIds: readonly number[],
 ): Promise<number | null> => {
+  // single-assignment-ignore: a moved batch replaces the facts that later batches read
+  let factsById = initialFacts;
   let longestFit = 0;
   let shortestUnfit = lines.length;
   for (let batch = 0; batch < MAX_PROBE_BATCHES; batch++) {

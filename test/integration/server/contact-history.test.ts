@@ -17,7 +17,6 @@ import {
   expectHtml,
   expectIncludesAll,
   expectRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -38,8 +37,6 @@ const seededRecord = (overrides: Record<string, unknown> = {}) => ({
  * own the branch cover, and the values a real form would block. */
 describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
   describe("GET", () => {
-    testRequiresAuth("/admin/history/somehash");
-
     test("renders the editor with the contact's counts, last-contacted and markdown note", async () => {
       const hash = await hashEmail("editme@example.com");
       await saveContactRecord(

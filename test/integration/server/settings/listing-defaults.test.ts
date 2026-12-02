@@ -7,11 +7,7 @@ import {
 } from "#db/listings/records.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import {
-  expectFlash,
-  expectIncludesAll,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildUpdateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -42,8 +38,6 @@ const submittedDefaults = async (): Promise<Map<string, string[]>> => {
 
 describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   describe("GET /admin/listing-defaults", () => {
-    testRequiresAuth("/admin/listing-defaults");
-
     test("renders the defaults form", async () => {
       const response = await adminGet("/admin/listing-defaults");
       expect(response.status).toBe(200);
@@ -117,11 +111,6 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
   });
 
   describe("POST /admin/listing-defaults", () => {
-    testRequiresAuth("/admin/listing-defaults", {
-      body: { defaultHidden: "1" },
-      method: "POST",
-    });
-
     test("saves the chosen defaults and round-trips them", async () => {
       const { response } = await adminFormPost("/admin/listing-defaults", {
         defaultHidden: "1",

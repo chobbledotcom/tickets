@@ -2,6 +2,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import { returnsNext } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import {
   linkCheckoutBundleToSession,
@@ -15,6 +16,7 @@ import {
   deliverSubscriptionCheckoutWebhook,
   expectActions,
   observedSubscription,
+  SUBSCRIPTION_ID,
   sealedCheckoutMetadata,
   startedCheckout,
   stubSubscriptionCheckoutWebhook,
@@ -35,14 +37,14 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     using clock = new FakeTime();
     const token = await sealCheckoutBundle(ORDER);
 
-    clock.now += KEPT_MS;
+    clock.tick(KEPT_MS);
     await runDatabasePruning();
     expect(await openCheckoutBundle(token)).toEqual({
       record: ORDER,
       status: "opened",
     });
 
-    clock.now += 1;
+    clock.tick(1);
     await runDatabasePruning();
 
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
@@ -51,17 +53,17 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
   test("keeps a Square order through retries measured from the created link", async () => {
     using clock = new FakeTime();
     const token = await sealCheckoutBundle(ORDER);
-    clock.now += 1_000;
+    clock.tick(1_000);
     await linkCheckoutBundleToSession(token, "square-order");
 
-    clock.now += 183 * DAY_MS;
+    clock.tick(183 * DAY_MS);
     await runDatabasePruning();
     expect(await openCheckoutBundle(token)).toEqual({
       record: ORDER,
       status: "opened",
     });
 
-    clock.now += 1;
+    clock.tick(1);
     await runDatabasePruning();
     expect(await openCheckoutBundle(token)).toEqual({ status: "missing" });
   });
@@ -70,23 +72,24 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
     await setupStripe();
     const listingId = await checkoutListingId({ maxAttendees: 1 });
     using clock = new FakeTime();
-    const started = startedCheckout(listingId);
     const metadata = await sealedCheckoutMetadata(listingId);
-    started.session.metadata = metadata;
-    started.session.created = Math.floor(clock.now / 1000);
+    const started = startedCheckout(listingId, {
+      created: Math.floor(clock.now / 1000),
+      metadata,
+    });
     using _verify = await stubSubscriptionCheckoutWebhook(started);
 
-    let canEnd = false;
     await withCheckoutActions(
       started,
-      (id) =>
-        Promise.resolve(
-          observedSubscription(id, canEnd ? "canceled" : "trialing"),
+      returnsNext(
+        (["trialing", "trialing", "canceled"] as const).map((status) =>
+          Promise.resolve(observedSubscription(SUBSCRIPTION_ID, status)),
         ),
+      ),
       async ({ cancel, refund }) => {
-        clock.now += 2 * DAY_MS;
+        clock.tick(2 * DAY_MS);
         expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(503);
-        clock.now += KEPT_MS - 2 * DAY_MS + 1;
+        clock.tick(KEPT_MS - 2 * DAY_MS + 1);
         await runDatabasePruning();
         expect(await openCheckoutBundle(metadata.bundle!)).toEqual({
           status: "missing",
@@ -94,7 +97,6 @@ describeWithEnv("pruning checkout bundles", { db: true }, () => {
 
         expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(503);
         expectActions(cancel, refund, 2, 0);
-        canEnd = true;
         expect((await deliverSubscriptionCheckoutWebhook()).status).toBe(200);
         const page = await deliver();
         expect(page.status).toBe(200);

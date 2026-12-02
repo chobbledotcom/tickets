@@ -236,7 +236,6 @@ export const adminListingQrPage = ({
   result,
 }: AdminListingQrPageOptions): string =>
   renderAdminPageSpec({
-    active: "/admin/",
     body: (
       <>
         {ListingQrPanel({
@@ -249,6 +248,7 @@ export const adminListingQrPage = ({
         })}
       </>
     ),
+    route: "home",
     session,
     title: t("listing_qr.title", { name: listing.name }),
   });

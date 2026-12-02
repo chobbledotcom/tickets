@@ -29,7 +29,7 @@ interface ShapeState {
 }
 
 /** The shape of one registry file. */
-export type RegistryShape = keyof ShapeState;
+type RegistryShape = keyof ShapeState;
 
 /** How one shape reads from disk, and how it lays out as one count per
  * entry. */
@@ -76,7 +76,7 @@ export type AnyRatchet = { [S in RegistryShape]: Ratchet<S> }[RegistryShape];
 
 /** Where one run reads and reports: the command line, the output, the
  * repository root, and the git runner that finds the merge base. */
-export interface RatchetIo {
+interface RatchetIo {
   args: readonly string[];
   output: CheckOutput;
   root: string;
