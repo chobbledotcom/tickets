@@ -20,6 +20,7 @@ import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { bindFirst, constant } from "#shared/fp-bind.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   dateField,
   optionalTextField,
@@ -193,6 +194,14 @@ const requiredTextViews = (field: FieldSpec) =>
 /** The views of a question's display type, with the question form's refusal. */
 const questionDisplayTypeViews = (key: string) =>
   picklistField(key, QUESTION_DISPLAY_TYPES, questionDisplayTypeError);
+
+/** The values a select field offers. A select with no choices is a broken
+ *  declaration, so it throws where the table loads. */
+const choiceValues = (field: FieldSpec): [string, ...string[]] =>
+  firstOf(
+    (field.choices ?? []).map(({ value }) => value),
+    `The select field ${field.key} declares no choices`,
+  );
 
 /** The refusal of a time that is not a UTC instant of a real day. */
 const utcInstantRefusal = (key: string) => `${key} ${UTC_INSTANT_MESSAGE}`;
@@ -393,6 +402,12 @@ export const FIELD_KINDS = {
     value: () => RecurringIntervalChoiceSchema,
   },
   sealedText: REQUIRED_TEXT,
+  select: {
+    ...DECLARED_CHOICE,
+    docs: (field) => ({ form: "one_of", names: choiceValues(field) }),
+    stored: stores<string>(),
+    value: (message, field) => v.picklist(choiceValues(field), message),
+  },
   switch: {
     ...PLAIN_VALUE,
     createValue: (field) => field.default ?? false,
