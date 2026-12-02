@@ -37,9 +37,6 @@ export const ItemRefsRow = {
   items: v.array(ItemRefSchema),
 };
 
-/** A nullable text value on the wire. */
-export const NullableString = v.nullable(v.string());
-
 /** One record link as the wire carries it. */
 export const wireItemRef = (
   id: number,

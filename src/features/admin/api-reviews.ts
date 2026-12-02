@@ -2,7 +2,10 @@
  *  form. This module translates the wire body's item links into the record's
  *  input and hydrates the links on every answer. */
 
-import { getItemTargetsForReview } from "#db/reviews.ts";
+import {
+  getItemTargetsForReview,
+  getItemTargetsForReviews,
+} from "#db/reviews.ts";
 import { wireItemRef } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
@@ -16,6 +19,7 @@ import {
 } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
+import { hydrateById } from "#shared/rest/hydrate.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
@@ -29,18 +33,10 @@ const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
 const wireItems = (targets: readonly ItemLinkTarget[]) =>
   targets.map(({ id, kind }) => wireItemRef(id, kind));
 
-const reviewExtras = async (rows: readonly Review[]): Promise<HydratedRows> =>
-  new Map(
-    await Promise.all(
-      rows.map(
-        async (row) =>
-          [
-            row.id,
-            { items: wireItems(await getItemTargetsForReview(row.id)) },
-          ] as const,
-      ),
-    ),
-  );
+const reviewExtras = (rows: readonly Review[]): Promise<HydratedRows> =>
+  hydrateById(rows, getItemTargetsForReviews, (_row, targets) => ({
+    items: wireItems(targets ?? []),
+  }));
 
 export const reviewApiRoutes = recordApi<
   typeof ADMIN_API_RESOURCES.reviews,

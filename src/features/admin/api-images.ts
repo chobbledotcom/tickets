@@ -50,6 +50,7 @@ import {
   parseApiBody,
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
+import { hydrateById } from "#shared/rest/hydrate.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   recordApi,
@@ -107,12 +108,10 @@ const imageExtras: ImageResponseRow = (image, uses) => ({
   ...imageUrls(image),
 });
 
-const hydrateImages = async (rows: Image[]): Promise<HydratedRows> => {
-  const usesById = await getImageUsesForImages(rows.map(({ id }) => id));
-  return new Map(
-    rows.map((row) => [row.id, imageExtras(row, usesById.get(row.id) ?? [])]),
+const hydrateImages = (rows: readonly Image[]): Promise<HydratedRows> =>
+  hydrateById(rows, getImageUsesForImages, (row, uses) =>
+    imageExtras(row, uses ?? []),
   );
-};
 
 /** The rows a write answered, hydrated from the primary: a write's answer must
  *  show the links it just stored, not a lagging replica's. */

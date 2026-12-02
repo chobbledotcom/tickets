@@ -157,6 +157,7 @@ const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
  *  callers read. The server owns the rest of the stored row. */
 export const ListingRowSchema = v.looseObject({
   ...IdNameRow,
+  group_ids: v.optional(v.array(v.number())),
   slug: v.string(),
 });
 
@@ -426,6 +427,11 @@ export const ADMIN_API_RESOURCES = {
       },
     },
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
+    /** The list answer carries the site currency beside the rows. */
+    listSchema: v.looseObject({
+      currency: v.optional(v.string()),
+      listings: v.array(ListingRowSchema),
+    }),
     updateBodySchema: UpdateListingBodySchema,
   },
   questions: {

@@ -3,44 +3,37 @@
  *  bodies. The resource table and the review routes read them from here. */
 
 import * as v from "valibot";
-import {
-  ItemRefSchema,
-  ItemRefsRow,
-  NullableString,
-} from "#shared/admin-api-item-links.ts";
+import { ItemRefSchema, ItemRefsRow } from "#shared/admin-api-item-links.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import {
   apiBodyPair,
   dateField,
+  sameViews,
   textField,
 } from "#shared/rest/api-body-fields.ts";
 import { reviewRule } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
-import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
+import {
+  OptionalNullableStringSchema,
+  stringFields,
+} from "#shared/validation/string.ts";
 
 /** One review as the admin API answers with it: the decrypted row, its links,
  *  and the server-owned id. */
 export const ReviewRowSchema = v.looseObject({
-  date: v.string(),
-  ...ItemRefsRow,
-  name: v.string(),
   rating: v.nullable(v.number()),
-  text: v.string(),
-  url: NullableString,
+  ...stringFields("date", "name", "text"),
+  ...ItemRefsRow,
+  url: v.nullable(v.string()),
 });
 
-const optionalNullableNumber = (message: string) =>
-  v.optional(v.nullable(v.number(message)));
+const ratingField = sameViews(
+  v.optional(v.nullable(v.number("rating must be a number"))),
+);
 
-const ratingField = {
-  create: optionalNullableNumber("rating must be a number"),
-  update: optionalNullableNumber("rating must be a number"),
-};
-
-const itemsField = {
-  create: v.optional(v.array(ItemRefSchema, "items must be an array")),
-  update: v.optional(v.array(ItemRefSchema, "items must be an array")),
-};
+const itemsField = sameViews(
+  v.optional(v.array(ItemRefSchema, "items must be an array")),
+);
 
 const reviewBodies = apiBodyPair({
   date: dateField("date"),
@@ -48,10 +41,7 @@ const reviewBodies = apiBodyPair({
   name: textField("name", "Reviewer name is required"),
   rating: ratingField,
   text: textField("text", "Review text is required"),
-  url: {
-    create: OptionalNullableStringSchema,
-    update: OptionalNullableStringSchema,
-  },
+  url: sameViews(OptionalNullableStringSchema),
 });
 
 export const CreateReviewBodySchema = reviewBodies.create;

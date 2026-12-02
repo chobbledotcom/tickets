@@ -48,20 +48,34 @@ export const getAllReviews = (): Promise<Review[]> =>
 /** One review by id, or null when it is gone. */
 export const getReviewById = (id: number) => records.reviews.find(id);
 
-/** The item links of one review. */
-export const getItemTargetsForReview = async (
-  reviewId: number,
-): Promise<ItemLinkTarget[]> => {
+/** The item links of many reviews, keyed by review id. A review with no links
+ *  is absent from the map. */
+export const getItemTargetsForReviews = async (
+  reviewIds: readonly number[],
+): Promise<ReadonlyMap<number, readonly ItemLinkTarget[]>> => {
+  if (reviewIds.length === 0) return new Map();
   const rows = await readRows(
-    itemLinksOfOwner(tables.review_uses, tables.reviews, reviewId).select(
+    itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
       (use) => ({
         itemId: use.itemId,
         itemType: use.itemType as Expr<ItemLinkType>,
+        reviewId: use.reviewId,
       }),
     ),
   );
-  return rows.map((use) => itemLinkTargets.of(use.itemType)(use.itemId));
+  return new Map(
+    [...Map.groupBy(rows, (row) => row.reviewId)].map(([reviewId, links]) => [
+      reviewId,
+      links.map((link) => itemLinkTargets.of(link.itemType)(link.itemId)),
+    ]),
+  );
 };
+
+/** The item links of one review. */
+export const getItemTargetsForReview = async (
+  reviewId: number,
+): Promise<readonly ItemLinkTarget[]> =>
+  (await getItemTargetsForReviews([reviewId])).get(reviewId) ?? [];
 
 /** The reviews linked to one record, newest first. The public page shows them.
  *  A record with no links gives an empty list. */
