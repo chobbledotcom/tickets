@@ -5,8 +5,10 @@
  * reference is the only mark, so an untaxed charge can never pass for one.
  */
 
+import { attendeeAccount, WRITEOFF } from "#accounting/accounts.ts";
 import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import { legReference, type RefPart } from "#accounting/refs.ts";
+import { insertStatement } from "#accounting/rows.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -16,8 +18,9 @@ import {
   type StoredTaxAssessment,
   taxAssessmentGuard,
   taxRevisionFence,
+  taxRevisionGroup,
 } from "#shared/tax/store.ts";
-import { reviseTaxCharge } from "#shared/tax/transitions.ts";
+import { setTaxCharges, type TaxTransition } from "#shared/tax/transitions.ts";
 
 /** The reference parts of the charge at `position` in a booking's tax. */
 export const taxedChargeReferenceParts = (
@@ -60,6 +63,30 @@ export const taxedChargeOrNull = async (
     : { gross: charges[position]!.gross, position, record };
 };
 
+/** The guard that aborts a batch unless the order's newest revision is
+ * still `revision`. */
+const revisionFence = (
+  record: StoredTaxAssessment,
+  revision: number,
+): SqlStatement =>
+  taxAssessmentGuard(
+    taxRevisionFence(record.bookingGroup, revision, record.attendeeId),
+  );
+
+/** The transition that gives an order's newest tax the charges that `change`
+ * makes from its current ones. */
+const chargesChanged = (
+  record: StoredTaxAssessment,
+  change: (
+    charges: readonly { gross: number }[],
+  ) => readonly { gross: number }[],
+): TaxTransition =>
+  setTaxCharges(
+    record.state,
+    change(record.state.assessment.basis.charges),
+    record.state.revision,
+  );
+
 /** Why a taxed charge cannot change. */
 export type TaxedChargeRefusal = "changed" | "refunded";
 
@@ -77,19 +104,94 @@ export const taxedChargeRevision = async (
 ): Promise<SqlStatement[] | "refunded"> => {
   const { record } = charge;
   if (record.state.kind === "refunded") return "refunded";
-  const transition = reviseTaxCharge(
-    record.state,
-    charge.position,
-    gross,
-    record.state.revision,
+  const transition = chargesChanged(record, (charges) =>
+    charges.map((current, at) =>
+      at === charge.position ? { gross } : current,
+    ),
   );
-  const fence = taxAssessmentGuard(
-    taxRevisionFence(record.bookingGroup, seenRevision, record.attendeeId),
-  );
+  const fence = revisionFence(record, seenRevision);
   return transition.kind === "unchanged"
     ? [fence]
     : [
         fence,
         ...(await reassessmentStatements(record, transition, occurredAt)),
       ];
+};
+
+/** A booking order that a new taxed charge can join. It holds the newest
+ * stored tax, and the time of the first revision, when the booking was made. */
+export type TaxedOrder = { openedAt: string; record: StoredTaxAssessment };
+
+/** The attendee's booking orders whose stored tax is active and charges tax. */
+export const taxedOrders = async (
+  attendeeId: number,
+): Promise<TaxedOrder[]> => {
+  const byOrder = Map.groupBy(
+    await readTaxAssessments([attendeeId]),
+    (record) => record.bookingGroup,
+  );
+  return [...byOrder.values()].flatMap((revisions) => {
+    const record = revisions[revisions.length - 1]!;
+    return record.state.kind === "active" &&
+      record.state.assessment.policy.mode !== "none"
+      ? [{ openedAt: revisions[0]!.occurredAt, record }]
+      : [];
+  });
+};
+
+/**
+ * The writes that add a taxed charge of `gross` to a booking order, at the
+ * order's own policy. The new leg carries the whole charge, after any tax that
+ * the price includes. Correction legs move every other amount. The new
+ * revision row stores the charge at the next position.
+ */
+export const addedTaxedChargeStatements = async (
+  record: StoredTaxAssessment,
+  gross: number,
+  occurredAt: string,
+  postedBy: string,
+): Promise<SqlStatement[]> => {
+  const transition = chargesChanged(record, (charges) => [
+    ...charges,
+    { gross },
+  ]);
+  const position = record.state.assessment.basis.charges.length;
+  const charged = transition.after.assessment.charges[position]!.gross;
+  const before = transition.before.assessment;
+  return [
+    revisionFence(record, record.state.revision),
+    insertStatement(
+      {
+        amount: charged,
+        destination: WRITEOFF,
+        eventGroup: await taxRevisionGroup(
+          record.bookingGroup,
+          transition.after.revision,
+        ),
+        kind: MANUAL_ATTENDEE_CHARGE,
+        occurredAt,
+        postedBy,
+        reference: await legReference(
+          taxedChargeReferenceParts(record.bookingGroup, position),
+        ),
+        source: attendeeAccount(record.attendeeId),
+      },
+      occurredAt,
+    ),
+    // The leg above already holds the charge, so no correction repeats it.
+    ...(await reassessmentStatements(
+      record,
+      {
+        ...transition,
+        before: {
+          ...transition.before,
+          assessment: {
+            ...before,
+            charges: [...before.charges, { gross: charged }],
+          },
+        },
+      },
+      occurredAt,
+    )),
+  ];
 };

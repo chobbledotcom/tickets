@@ -3,6 +3,8 @@ import {
   deleteManualLedgerEntry,
   getTransferById,
   isManualLedgerTransfer,
+  MANUAL_ATTENDEE_CHARGE,
+  type ManualLedgerEntryType,
   manualLedgerEntryOptionsFor,
   manualLedgerEntryUpdate,
   postManualLedgerEntry,
@@ -24,7 +26,9 @@ import {
 } from "#routes/admin/ledger/route-helpers.ts";
 import { accountFromRoute } from "#routes/admin/ledger/statements.ts";
 import {
+  addTaxedCharge,
   saveTaxedCharge,
+  TAX_ORDER_FIELD,
   taxedChargeRefusalMessage,
 } from "#routes/admin/ledger/taxed-charges.ts";
 import { applyFlash } from "#routes/csrf.ts";
@@ -41,7 +45,12 @@ import {
 } from "#shared/ledger-links.ts";
 import { nowIso } from "#shared/now.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { type TaxedCharge, taxedChargeOrNull } from "#shared/tax/charges.ts";
+import {
+  type TaxedCharge,
+  type TaxedOrder,
+  taxedChargeOrNull,
+  taxedOrders,
+} from "#shared/tax/charges.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   defineLedgerEntryAddForm,
@@ -94,15 +103,18 @@ const loadAddableAccount = async (
   account: AccountRef;
   names: LedgerNames;
   options: LedgerEntryAddOption[];
+  taxOrders: TaxedOrder[];
 } | null> => {
   const account = accountFromRoute(type, ref);
   if (!account || !isRowAccountType(account.type)) return null;
   const options = addOptions(account);
   if (options.length === 0) return null;
   const names = await loadLedgerNamesForAccounts([account]);
-  return hasLedgerName(account.type, account.id, names)
-    ? { account, names, options }
-    : null;
+  if (!hasLedgerName(account.type, account.id, names)) return null;
+  // Only an attendee's booking orders hold stored tax that a charge can join.
+  const taxOrders =
+    account.type === "attendee" ? await taxedOrders(Number(account.id)) : [];
+  return { account, names, options, taxOrders };
 };
 
 const accountStatementPath = (account: AccountRef): string =>
@@ -189,6 +201,46 @@ export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type
       ),
   );
 
+type AddableAccount = NonNullable<
+  Awaited<ReturnType<typeof loadAddableAccount>>
+>;
+
+/** Post a new entry. A chosen tax order makes it a taxed charge. The answer
+ * is null when it saved, or the message that says why it did not. */
+const addEntry = async (
+  loaded: AddableAccount,
+  form: FormParams,
+  values: {
+    amount: number;
+    entryType: ManualLedgerEntryType;
+    occurredAt: string;
+  },
+  postedBy: string,
+): Promise<string | null> => {
+  const { amount, entryType, occurredAt } = values;
+  if (form.getString(TAX_ORDER_FIELD) === "") {
+    await postManualLedgerEntry({
+      account: loaded.account,
+      amount,
+      occurredAt,
+      postedBy,
+      type: entryType,
+    });
+    return null;
+  }
+  if (entryType !== MANUAL_ATTENDEE_CHARGE) {
+    return t("admin.ledger.add.tax_only_charge");
+  }
+  const refusal = await addTaxedCharge(
+    loaded.taxOrders,
+    form,
+    amount,
+    occurredAt,
+    postedBy,
+  );
+  return refusal === null ? null : taxedChargeRefusalMessage(refusal);
+};
+
 export const handleLedgerEntryAddPost: TypedRouteHandler<
   "POST /admin/ledger/:type/:ref/add"
 > = (request, { type, ref }) =>
@@ -204,13 +256,13 @@ export const handleLedgerEntryAddPost: TypedRouteHandler<
       const redirectUrl = ledgerEntryAddHref(loaded.account, returnUrl);
       const parsed = defineLedgerEntryAddForm(loaded.options).validate(form);
       if (!parsed.valid) return errorRedirect(redirectUrl, parsed.error);
-      await postManualLedgerEntry({
-        account: loaded.account,
-        amount: parsed.values.amount,
-        occurredAt: parsed.values.occurredAt,
-        postedBy: String(session.userId),
-        type: parsed.values.entryType,
-      });
+      const refusal = await addEntry(
+        loaded,
+        form,
+        parsed.values,
+        String(session.userId),
+      );
+      if (refusal !== null) return errorRedirect(redirectUrl, refusal);
       await logActivity("Manual ledger entry added");
       return redirect(returnUrl, t("admin.ledger.flash.added"), true);
     },

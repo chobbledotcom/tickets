@@ -8,7 +8,7 @@ import { assessTax } from "#shared/tax/assessment.ts";
 import {
   reassessTax,
   refundTax,
-  reviseTaxCharge,
+  setTaxCharges,
   TAX_STATE_KINDS,
   type TaxState,
 } from "#shared/tax/transitions.ts";
@@ -107,9 +107,12 @@ export const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
  * has a remainder. */
 export const REVISED_CHARGE_GROSS = 7;
 
+/** The amount the charge_add event adds as a new charge. */
+export const ADDED_CHARGE_GROSS = 11;
+
 type SettingEventId = `setting_${(typeof TAX_POLICIES)[number]["id"]}`;
 /** The events that change the booking itself, each with a stale copy. */
-type BookingAction = "save" | "refund" | "charge";
+type BookingAction = "save" | "refund" | "charge" | "charge_add";
 export type TaxEventId =
   | SettingEventId
   | BookingAction
@@ -170,7 +173,26 @@ export const TAX_EVENTS: readonly TaxMachineEvent[] = [
       "charge",
       stale,
       (state, seen) =>
-        reviseTaxCharge(state.booking, 0, REVISED_CHARGE_GROSS, seen).after,
+        setTaxCharges(
+          state.booking,
+          state.booking.assessment.basis.charges.map((charge, index) =>
+            index === 0 ? { gross: REVISED_CHARGE_GROSS } : charge,
+          ),
+          seen,
+        ).after,
+    ),
+    bookingEvent(
+      "charge_add",
+      stale,
+      (state, seen) =>
+        setTaxCharges(
+          state.booking,
+          [
+            ...state.booking.assessment.basis.charges,
+            { gross: ADDED_CHARGE_GROSS },
+          ],
+          seen,
+        ).after,
     ),
   ]),
 ];

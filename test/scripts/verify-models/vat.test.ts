@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { vatModel, vatModelData } from "#scripts/verify-models/vat.ts";
+import { assessTax } from "#shared/tax/assessment.ts";
 import {
   TAX_EVENTS,
   type TaxEventId,
@@ -72,6 +73,20 @@ const corruptions: readonly Corruption[] = [
             ...assessment,
             basis: { ...assessment.basis, charges },
           },
+        },
+      };
+    },
+  },
+  {
+    eventId: "charge_add",
+    name: "added charge at the setting",
+    run: (input, actual) => {
+      const output = actual(input);
+      return {
+        ...output,
+        booking: {
+          ...output.booking,
+          assessment: assessTax(output.booking.assessment.basis, input.setting),
         },
       };
     },
