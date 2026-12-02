@@ -134,14 +134,11 @@ const DELETE_PAGES = {
 } as const satisfies Record<CatalogRoute, DeletePageData>;
 /* jscpd:ignore-end */
 
-/** A delete route that has a page. */
-export type DeleteRoute = CatalogRoute;
-
 /** The values that a catalog sentence fills in. */
 type MessageArgs = Readonly<Record<string, string | number>>;
 
 /** What one page reads from the entity that it deletes. */
-export type DeleteEntitySpec<Entity, Id extends DeleteRoute> = {
+export type DeleteEntitySpec<Entity, Id extends CatalogRoute> = {
   params: (entity: Entity) => AdminPathParams<Id>;
   /** The name to type. Every sentence receives it as `{name}`. */
   name: (entity: Entity) => string;
@@ -190,7 +187,7 @@ type DeletePage<Entity> = (
 ) => string;
 
 /** Build the delete page of one route from its table entry. */
-export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
+export const resourceDeletePage = <Entity, Id extends CatalogRoute>(
   route: Id,
   spec: DeleteEntitySpec<Entity, Id>,
 ): DeletePage<Entity> => {
@@ -222,7 +219,7 @@ export const resourceDeletePage = <Entity, Id extends DeleteRoute>(
 };
 
 /** A delete route whose one path value is the record id. */
-export type RecordDeleteRoute = Extract<DeleteRoute, AdminRecordDestinationId>;
+export type RecordDeleteRoute = Extract<CatalogRoute, AdminRecordDestinationId>;
 
 /** What a record's delete page reads from the record. */
 export type RecordDeleteSpec<Entity> = Omit<
