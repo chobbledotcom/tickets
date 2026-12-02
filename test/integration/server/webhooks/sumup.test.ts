@@ -1,11 +1,11 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
+import { spy, stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -119,30 +119,22 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       name: "Typed answers",
       unit_price: 1000,
     });
-    let reference = "";
-    let returnUrl = "";
-    let texts: CheckoutTextAnswers = {
-      booking: [],
-    };
     const hostedUrl = "https://pay.sumup.com/sealed";
-    await withSumupClient(
-      makeSumupClient({
-        create: (body) => {
-          const request = body as Record<string, unknown>;
-          reference = String(request.checkout_reference);
-          returnUrl = String(request.redirect_url);
-          return Promise.resolve({
-            hosted_checkout_url: hostedUrl,
-            id: "co_e2e",
-          });
-        },
-      }),
+    const create = spy((_body: unknown) =>
+      Promise.resolve({ hosted_checkout_url: hostedUrl, id: "co_e2e" }),
+    );
+    const texts = await withSumupClient(
+      makeSumupClient({ create }),
       async () => {
         const { sent, texts: notes } = await bookWithTypedNotes(owner, listing);
         expect(sent.location).toBe(hostedUrl);
-        texts = notes;
+        return notes;
       },
     );
+    const request = requireValue(create.calls.at(-1), "No SumUp checkout")
+      .args[0] as Record<string, unknown>;
+    const reference = String(request.checkout_reference);
+    const returnUrl = String(request.redirect_url);
 
     const sessionId = new URL(returnUrl).searchParams.get("session_id");
     assert(sessionId);
@@ -175,19 +167,19 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     });
 
     await configureTestEmail();
-    const emails: string[] = [];
-    const mail = stubFetch((url, init) => {
+    const mail = stubFetch((url) => {
       expect(url).toBe("https://api.resend.com/emails");
-      emails.push(String(init?.body));
       return new Response();
     });
+    const emails = (): string[] =>
+      mail.calls.map(({ args: [, init] }) => String(init?.body));
     const paid = stubRetrieveCheckoutById(reference, "PAID", "txn_sealed");
     try {
       const first = await postSumupWebhook();
       expect(first.status).toBe(200);
       expect(await first.json()).toMatchObject({ processed: true });
-      assertEquals(emails.length, 1, errors.lastMessage());
-      for (const { text } of texts.booking) expect(emails[0]).toContain(text);
+      assertEquals(emails().length, 1, errors.lastMessage());
+      for (const { text } of texts.booking) expect(emails()[0]).toContain(text);
 
       expect(
         await queryAll(
@@ -201,7 +193,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       const replay = await postSumupWebhook();
       expect(replay.status).toBe(200);
       expect(await replay.json()).toMatchObject({ processed: true });
-      expect(emails).toHaveLength(1);
+      expect(emails()).toHaveLength(1);
       await expectBookedExactlyOnce();
     } finally {
       paid.restore();

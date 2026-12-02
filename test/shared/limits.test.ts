@@ -259,8 +259,8 @@ describe("limits", () => {
      * new constant is added to limits.ts without an entry, this test fails.
      */
     test("entries match the set of exported tunable constants", () => {
-      const entryKeys = LIMIT_ENTRIES.map((e) => e.envKey).sort();
-      expect(entryKeys).toEqual([...TUNABLE_LIMIT_KEYS].sort());
+      const entryKeys = LIMIT_ENTRIES.map((e) => e.envKey).toSorted();
+      expect(entryKeys).toEqual(TUNABLE_LIMIT_KEYS.toSorted());
     });
 
     test("each entry's current value matches its exported constant", () => {

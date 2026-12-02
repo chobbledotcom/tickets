@@ -26,7 +26,7 @@ describeWithEnv("typed answers of a sealed checkout", { db: true }, () => {
     const { sent } = await bookWithTypedNotes(shop.owner, shop.listing);
     expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
-    expect(Object.keys(checkout.metadata).sort()).toEqual([
+    expect(Object.keys(checkout.metadata).toSorted()).toEqual([
       "_origin",
       "bundle",
       "listing",
