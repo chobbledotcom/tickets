@@ -48,6 +48,17 @@ test("keeps checkout answers through the retry deadline measured from the Square
   ]);
 });
 
+test("the late answer cleanup control keeps answers after the retry deadline", async () => {
+  const clean = records(await squareModelData(), "PaidAnswerFacts");
+  const control = requireValue(controls[2], "No late answer cleanup control.");
+  expect(control.name).toBe("answers kept after the Square retry deadline");
+  expect(records(await control.data(), "PaidAnswerFacts")).toEqual([
+    clean[0],
+    clean[1],
+    { ageState: "margin_after", answersKept: true, handleGone: true },
+  ]);
+});
+
 const eventOf = (id: string) =>
   requireValue(
     LINK_END_EVENTS.find((event) => event.id === id),

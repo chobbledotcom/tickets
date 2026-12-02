@@ -46,7 +46,7 @@ export const squareLinkEnd: ModelGuide = {
   ],
   module: "SquareLinkEnd",
   safety:
-    "A payable link with no end evidence keeps its handle. A deleted handle never returns. Cleanup keeps answers through the retry margin if the site still has to settle payment.",
+    "A payable link with no end evidence keeps its handle. A deleted handle never returns. Cleanup keeps answers through the retry margin if the site still has to settle payment, and removes them after it.",
   steps: [
     {
       code: [
@@ -258,7 +258,13 @@ export const squareLinkEnd: ModelGuide = {
           symbol: "runDatabasePruning",
         },
       ],
-      rules: ["AnswerSampleCoverage", "ObserveAnswerCleanup", "CheckoutState"],
+      rules: [
+        "AnswerSampleCoverage",
+        "AnswersKeptInMargin",
+        "AnswersGoneAfterMargin",
+        "ObserveAnswerCleanup",
+        "CheckoutState",
+      ],
       title: "A report of payment does not settle the checkout",
       values: [
         {
@@ -269,8 +275,12 @@ export const squareLinkEnd: ModelGuide = {
           name: "margin_at",
           value: "Cleanup still keeps the answers at the exact deadline.",
         },
+        {
+          name: "margin_after",
+          value: "Cleanup has removed the answers.",
+        },
       ],
-      what: "The order is sealed before the link exists. The age starts when the link binds to the order. A checkout from the released build staged its text beside the session when it made the link, so the sample stages that text too. The task receives a paid refusal and deletes the handle. Cleanup keeps the order and the staged text through the retry margin. After the deadline, cleanup removes both.",
+      what: "The order is sealed before the link exists. The age starts when the link binds to the order. A checkout from the released build staged its text beside the session when it made the link, so the sample stages that text too. The task receives a paid refusal and deletes the handle. Cleanup keeps the order and the staged text through the retry margin. After the deadline, cleanup must remove both. This second rule keeps the privacy promise: a longer retention also fails the check.",
     },
   ],
   title:
