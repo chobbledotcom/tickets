@@ -72,10 +72,10 @@ describeWithEnv("the record delete pages", { db: true }, () => {
   testLandings(
     { act: wrongName, succeeded: false },
     {
-      "a mismatched name uses the label that the catalog stem gives": [
+      "a mismatched name with no label asks for an unnamed value": [
         {},
         "/admin/holidays/7/delete",
-        mismatch(t("holidays.name_label")),
+        mismatch(""),
       ],
     },
   );

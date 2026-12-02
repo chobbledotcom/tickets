@@ -40,6 +40,7 @@ export const newsRecord = defineNamedRowRecord<
   activityName: "News post",
   getAll: getNewsPostSummaries,
   load: records.news_posts.find,
+  nameLabel: "news.name_label",
   surface: "news",
   write: indexedResultWrites<
     NewsPost,

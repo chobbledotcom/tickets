@@ -98,6 +98,7 @@ export const apiKeyRecord = defineRecord<
     return key === null ? null : { ...key, created: "", lastUsed: "" };
   },
   logName: (input) => input.name,
+  nameLabel: "api_keys.name_label",
   nameOf: (key) => key.name,
   rule: apiKeyRule,
   surface: { deleteDestination: "apiKeyDelete", list: "apiKeys" },

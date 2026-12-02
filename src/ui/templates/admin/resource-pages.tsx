@@ -23,13 +23,13 @@ import type {
   ListRowOf,
   RecordShape,
 } from "#shared/rest/record.ts";
-import { catalogStemOf } from "#shared/rest/record-catalog.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { errorAdminPage } from "#templates/admin/admin-page.tsx";
 import {
   type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
+import { catalogStemOf } from "#templates/admin/delete-page.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -40,7 +40,7 @@ import {
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
 
-/** The catalog key of each list and create page label. The resource stem
+/** The catalog key of each list and create page label. The resource key
  *  supplies every key: `<resource>.add.heading`, `<resource>.add.submit`,
  *  `<resource>.add.title`, and the shared noun `terms.<resource>`. The delete
  *  pages read their labels from `DELETE_PAGES`. */
@@ -95,7 +95,7 @@ export type AdminResourcePagesConfig<
   route: AdminDestinationId;
   /** Base collection path (e.g. "/admin/holidays"). */
   basePath: string;
-  /** The catalog stem that names every page label (see `LABEL_KEYS`). */
+  /** The catalog key that names every page label (see `LABEL_KEYS`). */
   resource: string;
   /** The list page. */
   list?: ResourceList<TRow>;
@@ -176,16 +176,15 @@ export type ResourcePagesOf<
   FacetPage[keyof Config & keyof FacetPage]
 >;
 
-/** The paths that a record's list destination supplies, and the catalog stem
- *  that its delete route supplies. */
+/** What a record supplies: the paths of its list destination, and the catalog
+ *  stem of its delete page. */
 type RecordPaths = Pick<
   AdminResourcePagesConfig<never>,
   "basePath" | "resource" | "route"
 >;
 
 /** Build the pages from a record's declaration. The page path and the nav key
- *  come from the record's list destination. The label keys come from the
- *  record's catalog stem. */
+ *  come from the record's list destination. */
 export const defineRecordPages = <
   Shape extends RecordShape,
   Config extends Omit<

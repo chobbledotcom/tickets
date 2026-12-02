@@ -23,6 +23,7 @@ export const holidayRecord = defineNamedRowRecord<
 >()({
   api: ADMIN_API_RESOURCES.holidays,
   getAll: holidays.getAll,
+  nameLabel: "holidays.name_label",
   rule: holidayRule,
   surface: "holidays",
   table: tables.holidays,

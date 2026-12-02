@@ -23,8 +23,6 @@ import {
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { xCount } from "#shared/count-text.ts";
-import { groupRecord } from "#shared/records/groups.ts";
-import { confirmLabelOf } from "#shared/rest/record-pages.ts";
 import { commaParts } from "#shared/split.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { adminGroupRemoveListingsPage } from "#templates/admin/groups/remove-listings.tsx";
@@ -36,7 +34,7 @@ export const groupConfirmBase = (
   mismatchRedirect: (group: Group) => string,
 ) => ({
   identifier: (group: Group) => group.name,
-  identifierLabel: confirmLabelOf(groupRecord.nameLabel),
+  identifierLabel: t("groups.name_label"),
   loadContext: ({ id }: { id: number }) => getGroupById(id),
   mismatchRedirect,
 });

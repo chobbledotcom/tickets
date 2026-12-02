@@ -355,9 +355,7 @@ export interface RecordSpec<
   readonly logName: (input: InputOf<Shape>) => string;
   /** The display-name column, for the JSON delete confirmation. */
   readonly nameField?: NameField;
-  /** The message key of the name a delete confirmation page asks for. A
-   * record whose delete route has a catalog stem gets `<stem>.name_label`.
-   * It names the key only when the key differs from that. */
+  /** The message key of the name a delete confirmation page asks for. */
   readonly nameLabel?: string;
   /** The row's display name: the delete confirmation and the activity log. */
   readonly nameOf: (row: RowOf<Shape>) => string;

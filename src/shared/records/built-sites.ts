@@ -63,6 +63,7 @@ export const builtSiteRecord = defineNamedRowRecord<
   getAll: builtSites.getAll,
   load: findBuiltSiteById,
   loadAfterWrite: findBuiltSiteByIdPrimary,
+  nameLabel: "built_sites.name_label",
   surface: "builtSites",
   write: builtSiteWrites,
 });

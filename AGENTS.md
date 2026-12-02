@@ -523,12 +523,7 @@ a key that no source file references. When you delete the code that reads a
 key, delete the key in the same change. `scripts/check-i18n/unused.ts` says
 what counts as a reference.
 
-A record page names its labels from the catalog stem of its record. A record
-has one stem. `CATALOG_STEMS` in `src/shared/rest/record-catalog.ts` holds it,
-keyed by the delete route of the record. The record pages, the edit page, and
-the delete page all read the stem from that table. A record whose delete route
-has a stem also gets the name box key `<resource>.name_label`, unless the
-record declares another key. `LABEL_KEYS` in
+A record page names its labels from its resource key. `LABEL_KEYS` in
 `src/ui/templates/admin/resource-pages.tsx` gives the list and create labels:
 
 - `<resource>.add.heading` and `<resource>.add.title`: the create page.
@@ -536,18 +531,15 @@ record declares another key. `LABEL_KEYS` in
 - `terms.<resource>`: the list page title.
 
 The delete page reads its labels from its entry in `DELETE_PAGES` in
-`src/ui/templates/admin/delete-page.tsx`. The entry holds the paragraphs and
-the flags. The stem comes from `CATALOG_STEMS`:
+`src/ui/templates/admin/delete-page.tsx`:
 
 - `<resource>.delete.heading`: the delete page heading and browser title.
-- `<resource>.delete.submit`: the delete button. The Actions tab of a record
-  reads the same key.
+- `<resource>.delete.submit`: the delete button.
 - `<resource>.delete.confirm_label`: the label of the name box.
 - `<resource>.delete.<paragraph>`: each paragraph that the entry names.
 
-Add the noun to `src/locales/en/nouns.json` and the keys. Add the delete route
-to `CATALOG_STEMS`. The helpers supply every label, so a new record page needs
-no key list.
+Add the noun to `src/locales/en/nouns.json` and the keys. The helpers supply
+every label, so a new record page needs no key list.
 
 ## Simplified Technical English — How We Write Documentation
 

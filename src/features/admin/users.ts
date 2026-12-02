@@ -49,8 +49,7 @@ import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { DAY_MS, nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
-import { deleteLabelKeyOf } from "#shared/rest/record-catalog.ts";
-import { confirmLabelOf, recordPages } from "#shared/rest/record-pages.ts";
+import { recordPages } from "#shared/rest/record-pages.ts";
 import { asRequestRoute } from "#shared/rest/route-adapters.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import { flashProps } from "#templates/admin/admin-page-spec.tsx";
@@ -232,23 +231,8 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
   ),
 ]);
 
-/** The login name a user's confirmation and record use. */
-const usernameOf = (user: DisplayUser): string => user.username;
-
-/** The user record: its display read, its name, and its delete. The routes
- *  that need the inviting session stay as overrides on this declaration. */
-const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
-  activityName: "User",
-  getAll: loadDisplayUsers,
-  load: loadDisplayUser,
-  logName: usernameOf,
-  nameOf: usernameOf,
-  onDelete: deleteUser,
-  surface: { deleteDestination: "userDelete", list: "users" },
-});
-
 const userActionsTab: TabDef<DisplayUser> = {
-  ...deleteActionTab(deleteLabelKeyOf(userRecord), "userDelete"),
+  ...deleteActionTab("users.delete.submit", "userDelete"),
   visible: (user, session) => user.id !== session.userId,
 };
 
@@ -375,10 +359,13 @@ const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
     return adminRedirect("users", {}, t("success.agents_updated"), true);
   });
 
+/** The login name a user's confirmation and record use. */
+const usernameOf = (user: DisplayUser): string => user.username;
+
 /** Confirmed-delete handlers for users */
 const userDelete = createConfirmedHandlers<DisplayUser>({
   identifier: usernameOf,
-  identifierLabel: confirmLabelOf(userRecord.nameLabel),
+  identifierLabel: t("users.name_label"),
   load: async (id) => {
     const user = await getUserById(id);
     if (!user) return null;
@@ -396,6 +383,18 @@ const userDelete = createConfirmedHandlers<DisplayUser>({
     adminUserDeletePage(displayUser, session, error),
   successMessage: t("success.user_deleted"),
   successRedirect: "/admin/users",
+});
+
+/** The user record: its display read, its name, and its delete. The routes
+ *  that need the inviting session stay as overrides on this declaration. */
+const userRecord = defineRecord<RecordShapeOf<DisplayUser, DisplayUser>>()({
+  activityName: "User",
+  getAll: loadDisplayUsers,
+  load: loadDisplayUser,
+  logName: usernameOf,
+  nameOf: usernameOf,
+  onDelete: deleteUser,
+  surface: { deleteDestination: "userDelete", list: "users" },
 });
 
 /** The user page routes, bound from the user record's declaration. */

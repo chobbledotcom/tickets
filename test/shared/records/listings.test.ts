@@ -32,7 +32,7 @@ const createListing = (name: string) => {
   );
 };
 
-describeRecord(listingRecord, "Listing", "Listing name", () => {
+describeRecord(listingRecord, "Listing", null, () => {
   test("logs a new listing on that listing's own activity log", async () => {
     const created = await createListing("Pottery day");
     if (!created.ok) throw new Error(created.error);

@@ -78,6 +78,7 @@ export const modifierRecord = defineNamedRowRecord<
   activityName: "Modifier",
   getAll: getAllModifiers,
   load: getModifier,
+  nameLabel: "modifiers.name_label",
   rule: modifierRule,
   storedValues: (modifier) => modifier,
   surface: "modifiers",

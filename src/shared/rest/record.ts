@@ -15,7 +15,6 @@ import type { SqlStatement } from "#db/sql.ts";
 import { refusingTheWriteOn } from "#db/transaction.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import { nameLabelKeyOrNull } from "#shared/rest/record-catalog.ts";
 import {
   type AdminRecord,
   type AnswersOf,
@@ -483,7 +482,6 @@ const buildRecord = <
           checked(input, () => updateOf(write)(id, input, actor)),
       };
 
-  const nameLabel = spec.nameLabel ?? nameLabelKeyOrNull(surface);
   return {
     ...spec,
     ...surface,
@@ -492,7 +490,6 @@ const buildRecord = <
     getAll,
     load,
     loadAfterWrite,
-    ...(nameLabel === null ? {} : { nameLabel }),
     nameField: spec.nameField,
     rule,
   };

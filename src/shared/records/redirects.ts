@@ -50,6 +50,7 @@ export const redirectRecord = defineRecord<
   getAll: redirects.getAll,
   logName: fromPathOf,
   nameField: "fromPath",
+  nameLabel: "redirects.name_label",
   nameOf: fromPathOf,
   rule: redirectRule,
   surface: { deleteDestination: "redirectDelete", list: "redirects" },
