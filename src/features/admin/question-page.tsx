@@ -26,7 +26,6 @@ import {
   type RejectedEdit,
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { flatText } from "#shared/flat-text.ts";
 import {
   QuestionAnswersSection,
@@ -71,7 +70,6 @@ const overview: TabDef<QuestionWithAnswers> = overviewTab([
 export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
   destination: "question",
   load: (id) => getQuestionWithAnswers(id),
-  navActive: { section: adminPattern("questions") },
   recordId: (question) => question.id,
   tabs: [
     overview,

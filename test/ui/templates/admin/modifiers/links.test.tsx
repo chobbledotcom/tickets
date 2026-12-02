@@ -56,7 +56,7 @@ describe("ScopeLinksForm", () => {
       selected: [7],
     });
     expectIncludesAll(html, [
-      "<strong>Linked listings (1):</strong>",
+      "<strong>Linked listings:</strong>",
       'checked name="listingIds" type="checkbox" value="7"',
       '<label><input name="listingIds" type="checkbox" value="8"',
       "VIP Pass",
@@ -70,7 +70,7 @@ describe("ScopeLinksForm", () => {
       selected: [],
     });
     expectIncludesAll(html, [
-      "<strong>Linked groups (0):</strong>",
+      "<strong>Linked groups:</strong>",
       'name="groupIds" type="checkbox" value="3"',
       "Weekend",
     ]);
@@ -130,7 +130,7 @@ describe("AnswerLinksForm", () => {
       selected: [10],
     });
     expectIncludesAll(html, [
-      "<strong>Linked answers (1):</strong>",
+      "<strong>Linked answers:</strong>",
       'checked name="answerIds" type="checkbox" value="10"',
       '<label><input name="answerIds" type="checkbox" value="11"',
     ]);

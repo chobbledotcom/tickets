@@ -35,6 +35,7 @@ import {
   sqlName,
 } from "#db/sql.ts";
 import { groupToMap, mapParallel } from "#fp";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 
 /** Group `(attendee_id, answer_id)` rows into an attendee → answer-ids map. */
 const choiceAnswerMapFromRows = groupToMap(
@@ -137,16 +138,10 @@ export const getAttendeeTextAnswersBatch = async (
     questionId: row.question_id,
     text: await decryptWithOwnerKey(row.encrypted_text, privateKey),
   }))(rows);
-  const textPairsByAttendee = groupToMap(
+  return groupToNestedMap(
     (d: (typeof decrypted)[number]) => d.attendeeId,
     (d) => [d.questionId, d.text] as const,
   )(decrypted);
-  return new Map(
-    [...textPairsByAttendee].map(([attendeeId, pairs]) => [
-      attendeeId,
-      new Map(pairs),
-    ]),
-  );
 };
 
 /** Choice answer ids plus, when requested, decrypted free-text answers. */

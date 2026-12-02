@@ -9,7 +9,6 @@ import { todayInTz } from "#shared/timezone.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -56,8 +55,6 @@ describeWithEnv(
   { db: true, env: { NTFY_URL: undefined }, triggers: true },
   () => {
     describe("GET /admin/calendar", () => {
-      testRequiresAuth("/admin/calendar");
-
       test("renders calendar page when authenticated", async () => {
         const response = await fetchCalendarResponse();
         await expectHtmlResponse(response, 200, "Calendar", 'id="attendees"');

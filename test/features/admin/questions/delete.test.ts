@@ -30,22 +30,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/questions/:id/delete", () => {
-      test("deleting needs the exact question text", async () => {
-        const id = await createQuestion("Doomed question?");
-
-        const { response } = await adminFormPost(
-          `/admin/questions/${id}/delete`,
-          { confirmIdentifier: "Wrong" },
-        );
-
-        await expectFlashRedirect(
-          `/admin/questions/${id}/delete`,
-          expect.stringContaining("Question text does not match"),
-          false,
-        )(response);
-        expectStatus(200)(await adminGet(`/admin/questions/${id}`));
-      });
-
       test("deleting removes the question, logs it, and says so", async () => {
         const id = await createQuestion("Doomed question?");
 

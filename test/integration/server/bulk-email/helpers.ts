@@ -1,6 +1,6 @@
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { hashEmail, unsubscribeHash } from "#db/contact-preferences.ts";
-import { insertEmailTemplate } from "#db/email-templates.ts";
+import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { type BulkEmailDraft, serializeDraft } from "#shared/bulk-email.ts";
 import {
@@ -8,7 +8,7 @@ import {
   createTestAttendeeDirect,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { adminFormPost, withTestSession } from "#test-utils/session.ts";
 
 /** Configure the owner's own (bulk-capable) email provider. */
 export const useResend = () =>
@@ -55,12 +55,11 @@ export const seedDraft = async (draft: BulkEmailDraft) =>
     ),
   });
 
-/** Seed a saved template encrypted with the owner's public key, as a save
+/** Seed a saved template. The codec seals it with the owner key, as a save
  * stores it. */
-export const seedTemplate = async (subject: string, body: string) =>
-  insertEmailTemplate(
-    await encryptWithOwnerKey(subject, settings.publicKey),
-    await encryptWithOwnerKey(body, settings.publicKey),
+export const seedTemplate = (subject: string, body: string) =>
+  withTestSession(
+    async () => (await records.email_templates.insert({ body, subject })).id,
   );
 
 /** Seed a two-attendee listing where one attendee has unsubscribed, then save

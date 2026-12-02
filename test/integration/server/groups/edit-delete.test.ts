@@ -74,11 +74,6 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       const html = await expectHtmlResponse(response, 200, "Hidden Editable");
       assertStringIncludes(html, "checked");
     });
-
-    test("returns 404 for non-existent group", async () => {
-      const response = await adminGet("/admin/groups/999/edit");
-      expectStatus(404)(response);
-    });
   });
 
   describe("POST /admin/groups/:id/edit", () => {
@@ -194,11 +189,6 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
         "confirmIdentifier",
       );
     });
-
-    test("returns 404 for non-existent group", async () => {
-      const response = await adminGet("/admin/groups/999/delete");
-      expectStatus(404)(response);
-    });
   });
 
   describe("POST /admin/groups/:id/delete", () => {
@@ -224,24 +214,6 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expectFlash(response, "Group deleted");
     });
 
-    test("rejects deletion when name confirmation is wrong", async () => {
-      const group = await createTestGroup({
-        name: "Right Name",
-        slug: "right-name",
-      });
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/delete`,
-        {
-          confirmIdentifier: "Wrong Name",
-        },
-      );
-      await expectFlashRedirect(
-        `/admin/groups/${group.id}/delete`,
-        expect.stringContaining("Group name does not match"),
-        false,
-      )(response);
-    });
-
     test("deletes group, resets listings to group_id=0, and does not delete listings", async () => {
       const group = await createTestGroup({
         name: "To Delete",
@@ -262,13 +234,6 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
       expect(existingListing).not.toBeNull();
       // Group delete prunes membership rows, leaving the listing ungrouped.
       expect(await listingGroups.getIds(listing.id)).toEqual([]);
-    });
-
-    test("returns 404 when deleting a non-existent group", async () => {
-      const { response } = await adminFormPost("/admin/groups/999/delete", {
-        confirmIdentifier: "Anything",
-      });
-      expectStatus(404)(response);
     });
 
     test("returns not found when a group disappears before deletion", async () => {

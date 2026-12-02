@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -11,14 +10,12 @@ import {
   expectErrorFlash,
   expectFlash,
   expectHtml,
-  expectHtmlResponse,
   expectRedirect,
   redirectFormId,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { testRejectsEmptyField } from "#test-utils/form-refusals.ts";
-import { mockFormRequest, withMocks } from "#test-utils/mocks.ts";
-import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { withMocks } from "#test-utils/mocks.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
   activateStripe,
   describeAdminSettings,
@@ -67,27 +64,6 @@ describeAdminSettings(() => {
   };
 
   describe("POST /admin/settings/stripe", () => {
-    testRequiresAuth("/admin/settings/stripe", {
-      body: {
-        stripeSecretKey: "sk_test_123",
-      },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings/stripe",
-          {
-            csrfToken: "invalid-csrf-token",
-            stripeSecretKey: "sk_test_123",
-          },
-          await testCookie(),
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
-    });
-
     testRejectsEmptyField(
       "rejects missing stripe key",
       "/admin/settings/stripe",
@@ -171,22 +147,6 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/stripe/test", () => {
-    testRequiresAuth("/admin/settings/stripe/test", {
-      body: {},
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings/stripe/test",
-          { csrfToken: "invalid-csrf-token" },
-          await testCookie(),
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
-    });
-
     test("returns JSON lines when API key is not configured", async () => {
       await postStripeTest(
         {

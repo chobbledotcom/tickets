@@ -19,6 +19,7 @@ import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
 import { compact, filter, map, pipe, unique } from "#fp";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
+import { getIframeMode } from "#shared/request-context.ts";
 import {
   buildForest,
   buildNavModel,
@@ -170,7 +171,8 @@ export const publicNavProps = async (
   return {
     ...navFlags(),
     hasNews: await hasNewsPosts(),
-    hasReviews: settings.reviewsEnabled && (await hasReviews()),
+    hasReviews:
+      settings.reviewsEnabled && !getIframeMode() && (await hasReviews()),
     pages: await publicNavModel(current),
   };
 };

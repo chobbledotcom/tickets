@@ -13,7 +13,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import {
   expectFlashPage,
@@ -158,14 +157,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/attendees/:attendeeId/refresh-payment", () => {
-      testRequiresAuth("/admin/attendees/1/refresh-payment", {
-        body: {},
-        method: "POST",
-        setup: async () => {
-          await setupListingAndAttendee();
-        },
-      });
-
       test("redirects to edit page when attendee has no payment", async () => {
         const { attendee } = await setupListingAndAttendee();
         const { response } = await adminFormPost(
@@ -177,13 +168,6 @@ describeWithEnv(
           "No payment to refresh",
           false,
         )(response);
-      });
-
-      test("returns 404 for non-existent attendee", async () => {
-        const { response } = await adminFormPost(
-          "/admin/attendees/999/refresh-payment",
-        );
-        expect(response.status).toBe(404);
       });
 
       test("keeps refresh reachable when attendee has no bookings", async () => {

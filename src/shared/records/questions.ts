@@ -19,19 +19,16 @@ import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
-/** The question text, with the cap of its form box. */
-const QUESTION_FIELDS = [
-  {
-    key: "text",
-    kind: "text",
-    label: "questions.name_label",
-    max: MAX_TEXTAREA_LENGTH,
-  },
-] as const satisfies FieldSpecs;
+/** The question fields, with the cap of the text's form box. The pure list
+ *  cannot hold the cap, because the environment sets it. */
+const CAPPED_QUESTION_FIELDS: FieldSpecs = QUESTION_FIELDS.map((field) =>
+  field.key === "text" ? { ...field, max: MAX_TEXTAREA_LENGTH } : field,
+);
 
 /** The one question rule: no display-type conversion that can orphan the
  *  stored answers. The answer level is set once, on create, and only for a
@@ -67,7 +64,7 @@ export const questionRecord = defineRecord<
 >()({
   activityName: "Question",
   api: ADMIN_API_RESOURCES.questions,
-  fields: QUESTION_FIELDS,
+  fields: CAPPED_QUESTION_FIELDS,
   logName: (input) => input.text,
   nameField: "text",
   nameLabel: "questions.name_label",

@@ -104,8 +104,8 @@ describe("rendering an admin page to a string", () => {
 
   test("marks the nav link the page belongs to", () => {
     const html = renderAdminPageSpec({
-      active: "/admin/settings",
       body: <p>Plain body</p>,
+      route: "settings",
       session: OWNER_SESSION,
       title: "Plain page",
     });
@@ -123,8 +123,8 @@ describe("the page staff and agents share", () => {
 
   const staffPage = (session: AdminSession): string =>
     renderAdminPageSpec({
-      active: "/admin/deliveries",
       body: <p>Run sheet</p>,
+      route: "deliveries",
       session,
       staff: { heading: <h1>For staff</h1> },
       title: "Deliveries",
@@ -146,5 +146,33 @@ describe("the page staff and agents share", () => {
       '<header class="agent-header"><h1>Deliveries</h1></header>',
       "<p>Run sheet</p>",
     ]);
+  });
+});
+
+describe("the guide link of a route's area", () => {
+  beforeAll(setupAdminPageTest);
+
+  test("links the guide section of the area when the page asks for it", () => {
+    const html = renderAdminPageSpec({
+      body: <p>Body</p>,
+      guide: true,
+      route: "calendar",
+      session: OWNER_SESSION,
+      title: "Calendar",
+    });
+
+    assertStringIncludes(html, 'href="/admin/guide#calendar"');
+  });
+
+  test("refuses to derive a guide for an area that has none", () => {
+    expect(() =>
+      renderAdminPageSpec({
+        body: <p>Body</p>,
+        guide: true,
+        route: "home",
+        session: OWNER_SESSION,
+        title: "Home",
+      }),
+    ).toThrow('Admin route "home" is in an area that has no guide section');
   });
 });

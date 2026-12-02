@@ -1,12 +1,11 @@
 /**
- * The SMS gateway settings route directly: the passphrase minimum, the
- * central single-line limit, and what a save keeps.
+ * The SMS gateway settings route: the passphrase minimum, the central
+ * single-line limit, and what a save keeps.
  */
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleSmsGatewayPost } from "#routes/admin/settings-sms.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import {
@@ -14,8 +13,7 @@ import {
   expectRedirectWithFlash,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
-import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 
 const PATH = "/admin/settings/sms-gateway";
 const FLASH_TARGET =
@@ -31,13 +29,7 @@ const SMS_FIELDS = [
 ] as const;
 
 const post = async (data: Record<string, string>): Promise<Response> =>
-  await handleSmsGatewayPost(
-    mockFormRequest(
-      PATH,
-      { ...data, csrfToken: await testCsrfToken() },
-      await testCookie(),
-    ),
-  );
+  (await adminFormPost(PATH, data)).response;
 
 describeWithEnv("settings (sms gateway form)", { db: true }, () => {
   test(`saves a username of exactly ${MAX_INPUT_LENGTH} characters`, async () => {

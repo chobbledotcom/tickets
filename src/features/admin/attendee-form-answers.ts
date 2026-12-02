@@ -27,6 +27,7 @@ import { byId } from "#fp";
 import { t } from "#i18n";
 import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { parseEach } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -109,11 +110,17 @@ type AnswerFields = {
   slotsByField: ReadonlyMap<string, { target: AnswerSlot }[]>;
 };
 
+/** One edited answer, checked, or the refusal of its field. */
+type ResolvedAnswer = Result<{
+  answer: AttendeeLineAnswerWrite;
+  label: string;
+}>;
+
 /** Validate changed text against the question and the row after the edit. */
 const resolveEditedAnswer = async (
   { line, questionId, text }: EditedAnswerField,
   { questionsById, questionListingMap, slotsByField }: AnswerFields,
-): Promise<Result<{ answer: AttendeeLineAnswerWrite; label: string }>> => {
+): Promise<ResolvedAnswer> => {
   const slots = slotsByField.get(rowKey(line));
   const slot = slots?.length === 1 ? slots[0]?.target : undefined;
   const question = questionsById.get(questionId);
@@ -179,26 +186,29 @@ export const parseEditLineAnswers = async (
     }),
     ({ field }) => field,
   );
-  const answers: AttendeeLineAnswerWrite[] = [];
-  const seen = new Set<string>();
   const fields = { questionListingMap, questionsById, slotsByField };
-  for (const field of edited) {
-    const { name, text } = field;
-    // Lowering the quantity or removing an answered line posts the old text
-    // from the still-visible field. That is not an edit to the answer.
-    if ((saved.get(name)?.trim() ?? "") === text) continue;
-    const resolved = await resolveEditedAnswer(field, fields);
-    if (!resolved.ok) return resolved;
-    const { answer, label } = resolved.value;
-    const targetKey = lineAnswerWriteKey(answer);
-    // A repeated field, or two rows that the edit moves onto one row.
-    if (seen.has(targetKey)) {
-      return errorResult(
-        t("attendee_form.duplicate_line_answer", { name: label }),
-      );
-    }
-    seen.add(targetKey);
-    answers.push(answer);
-  }
-  return okResult(answers);
+  const resolved = await Promise.all(
+    edited
+      // Lowering the quantity or removing an answered line posts the old text
+      // from the still-visible field. That is not an edit to the answer.
+      .filter(({ name, text }) => (saved.get(name)?.trim() ?? "") !== text)
+      .map((field) => resolveEditedAnswer(field, fields)),
+  );
+  const keys = resolved.map((result) =>
+    result.ok ? lineAnswerWriteKey(result.value.answer) : "",
+  );
+  // A repeated field, or two rows that the edit moves onto one row. The first
+  // refusal in field order answers.
+  const checked = parseEach((result: ResolvedAnswer, at: number) =>
+    !result.ok || keys.indexOf(lineAnswerWriteKey(result.value.answer)) === at
+      ? result
+      : errorResult(
+          t("attendee_form.duplicate_line_answer", {
+            name: result.value.label,
+          }),
+        ),
+  )(resolved);
+  return checked.ok
+    ? okResult(checked.value.map(({ answer }) => answer))
+    : checked;
 };

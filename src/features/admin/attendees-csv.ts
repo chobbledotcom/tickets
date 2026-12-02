@@ -17,6 +17,7 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { type Column, CSV } from "#shared/csv/index.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
@@ -107,7 +108,7 @@ export const listingInfoColumns = <T>(
 
 type LineAnswerIndex = {
   mostTickets: number;
-  texts: Map<number, Map<Attendee, string[]>>;
+  texts: Map<number, Map<Attendee, Map<number, string>>>;
 };
 
 /** Both reads must show that the ticket is still booked. */
@@ -118,43 +119,32 @@ const belongsToExportRow = (answer: LineAnswer, row: Attendee) =>
   answer.bookingPackageGroupId === row.package_group_id &&
   (answer.startAt?.slice(0, 10) ?? null) === row.date;
 
-const unitsFor = (
-  texts: LineAnswerIndex["texts"],
-  questionId: number,
-  row: Attendee,
-): string[] => {
-  let rows = texts.get(questionId);
-  if (rows === undefined) {
-    rows = new Map();
-    texts.set(questionId, rows);
-  }
-  let units = rows.get(row);
-  if (units === undefined) {
-    units = [];
-    rows.set(row, units);
-  }
-  return units;
-};
-
 /** Keep each row's answers at their stored ticket positions. The same
  * attendee can have several rows, each with its own line slot and date. */
 const indexLineAnswers = (
   attendees: readonly Attendee[],
   answers: AttendeeQuestionData["lineAnswerMap"],
 ): LineAnswerIndex => {
-  const texts: LineAnswerIndex["texts"] = new Map();
-  let mostTickets = 1;
-  for (const row of attendees) {
-    mostTickets = Math.max(mostTickets, row.quantity);
-    const rowAnswers = answers?.get(row.id);
-    if (!rowAnswers?.length) continue;
-
-    for (const answer of rowAnswers) {
-      if (!belongsToExportRow(answer, row)) continue;
-
-      unitsFor(texts, answer.questionId, row)[answer.unit] = answer.text;
-    }
-  }
+  const cells = attendees.flatMap((row) =>
+    (answers?.get(row.id) ?? [])
+      .filter((answer) => belongsToExportRow(answer, row))
+      .map((answer) => ({ answer, row })),
+  );
+  const texts = new Map(
+    [...Map.groupBy(cells, ({ answer }) => answer.questionId)].map(
+      ([questionId, group]) => [
+        questionId,
+        groupToNestedMap(
+          ({ row }: (typeof cells)[number]) => row,
+          ({ answer }) => [answer.unit, answer.text] as const,
+        )(group),
+      ],
+    ),
+  );
+  const mostTickets = attendees.reduce(
+    (most, row) => Math.max(most, row.quantity),
+    1,
+  );
   return { mostTickets, texts };
 };
 
@@ -171,7 +161,7 @@ const lineQuestionColumns = (
     header: perTicket
       ? t("csv.col.ticket_answer", { number: unit + 1, question: q.text })
       : q.text,
-    value: (row: Attendee) => rows?.get(row)?.[unit] ?? "",
+    value: (row: Attendee) => rows?.get(row)?.get(unit) ?? "",
   }));
 };
 

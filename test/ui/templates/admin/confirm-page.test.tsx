@@ -11,7 +11,6 @@ const OWNER: AdminSession = {
 const renderConfirmation = (disabled = false): string =>
   ConfirmPage({
     action: "/admin/people/1/refund",
-    active: "/admin/people",
     buttonText: "Send refund",
     children: <p>Payment details</p>,
     disabled,
@@ -20,6 +19,7 @@ const renderConfirmation = (disabled = false): string =>
     label: "Person name",
     name: "Alice Example",
     returnUrl: "/admin/people/1/actions",
+    route: "users",
     session: OWNER,
     title: "Refund Alice Example",
     warning: <p>Money will be returned.</p>,

@@ -29,6 +29,7 @@ import {
 } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
@@ -46,8 +47,6 @@ import { isOwnerRole, isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 
 export interface RecordNoteRoutesConfig<Record extends { id: number }> {
-  /** The nav section the note pages highlight (the record's own section). */
-  activeSection: string;
   /** The kind of record the notes are about. */
   entityKind: NoteEntity;
   /** Load one record by id, or null when it does not exist. */
@@ -62,6 +61,8 @@ export interface RecordNoteRoutesConfig<Record extends { id: number }> {
   notePattern: string;
   /** The record's own page, where note actions return by default. */
   recordPagePath: (id: number) => string;
+  /** The add-note route of this kind. The note pages mark its section. */
+  route: AdminDestinationId;
 }
 
 /** A note-delete route: the record's id and the note's own id. */
@@ -161,8 +162,7 @@ export interface RecordNoteFeature<Record extends { id: number }> {
 export const recordNoteFeature = <Record extends { id: number }>(
   config: RecordNoteRoutesConfig<Record>,
 ): RecordNoteFeature<Record> => {
-  const { activeSection, entityKind, loadRecord, nameOf, noteBasePath } =
-    config;
+  const { entityKind, loadRecord, nameOf, noteBasePath, route } = config;
   const { requireSession, withForm } = resolveAuth<AuthSession>(
     undefined,
     config.notePattern,
@@ -195,11 +195,11 @@ export const recordNoteFeature = <Record extends { id: number }>(
   ): Response =>
     htmlResponse(
       adminNoteNewPage({
-        activeSection,
         error,
         noteAction: noteBasePath(record.id),
         recordName: nameOf(record),
         returnUrl: recordReturn(record.id, returnUrl),
+        route,
         session,
       }),
       status,
@@ -261,12 +261,12 @@ export const recordNoteFeature = <Record extends { id: number }>(
       await addPageImageUrls([note.note]);
       return htmlResponse(
         adminNoteDeletePage({
-          activeSection,
           error: applyFlash(request).error,
           note,
           noteAction: (note) =>
             `${noteBasePath(note.entityId)}/${note.id}/delete`,
           returnUrl: recordReturn(id, getSearchParam(request, "return_url")),
+          route,
           session,
         }),
       );

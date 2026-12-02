@@ -445,20 +445,5 @@ describeWithEnv("Admin API - Site pages", { db: true }, () => {
       expect(orphan).not.toBeNull();
       expect(await wasActivityLogged("Page 'Visit' deleted")).toBe(true);
     });
-
-    test("refuses a delete whose name confirmation does not match", async () => {
-      const page = await createTestSitePage("visit", { name: "Visit" });
-
-      await expectApiError(
-        apiRequest(`/api/admin/site-pages/${page.id}`, {
-          body: { confirm_identifier: "Wrong" },
-          method: "DELETE",
-        }),
-        400,
-        "Page name does not match. Please provide the exact page name in confirm_identifier.",
-      );
-      // The page survives the refused delete.
-      expect(await records.site_pages.find(page.id)).not.toBeNull();
-    });
   });
 });

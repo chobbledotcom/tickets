@@ -73,15 +73,17 @@ const metadataOf = (form: URLSearchParams): Record<string, string> =>
     }),
   );
 
+/** The total of the line items of a form body from line `index` on, in minor
+ * units. The lines stop at the first index that has no quantity. */
+const totalFrom = (form: URLSearchParams, index: number): number =>
+  form.has(`line_items[${index}][quantity]`)
+    ? Number(form.get(`line_items[${index}][price_data][unit_amount]`)) *
+        Number(form.get(`line_items[${index}][quantity]`)) +
+      totalFrom(form, index + 1)
+    : 0;
+
 /** The total of the line items of a form body, in minor units. */
-const totalOf = (form: URLSearchParams): number => {
-  let total = 0;
-  for (let index = 0; form.has(`line_items[${index}][quantity]`); index++) {
-    const unit = form.get(`line_items[${index}][price_data][unit_amount]`);
-    total += Number(unit) * Number(form.get(`line_items[${index}][quantity]`));
-  }
-  return total;
-};
+const totalOf = (form: URLSearchParams): number => totalFrom(form, 0);
 
 /** A checkout session as Stripe returns it. */
 const sessionJson = (
@@ -133,7 +135,9 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
   const checkouts: FakeCheckout[] = [];
   const paidAs = new Map<string, number>();
   const refunds: FakeRefund[] = [];
+  // single-assignment-ignore: the fake provider can refuse refunds
   let refusing = false;
+  // single-assignment-ignore: the fake provider holds refund state
   let refundStatus: "pending" | "succeeded" = "succeeded";
 
   const intentJson = (id: string) => {
@@ -164,6 +168,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       metadata: metadataOf(form),
       paymentIntent: `pi_blackbox_${number}`,
     };
+    // single-assignment-ignore: the fake provider keeps each checkout
     checkouts.push(checkout);
     return Response.json(sessionJson(checkout, null));
   };
@@ -188,6 +193,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       amount: Number(form.get("amount")),
       paymentIntent: String(form.get("payment_intent")),
     };
+    // single-assignment-ignore: the fake provider keeps each refund
     refunds.push(asked);
     if (refusing) {
       return Response.json(
@@ -277,6 +283,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
     },
     completedEvent: async (checkout, changes = {}) => {
       const charged = changes.charged ?? checkout.amountTotal;
+      // single-assignment-ignore: the fake provider records the payment
       paidAs.set(checkout.paymentIntent, charged);
       const body = JSON.stringify({
         data: {
@@ -298,6 +305,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
       refundStatus = "pending";
     },
     pay: (checkout) => {
+      // single-assignment-ignore: the fake provider records the payment
       paidAs.set(checkout.paymentIntent, checkout.amountTotal);
     },
     refunds,

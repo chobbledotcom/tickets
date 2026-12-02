@@ -14,6 +14,7 @@ import {
   CATALOG_GROUP_EXAMPLE_JSON,
   CATALOG_LISTING_EXAMPLE_JSON,
 } from "#shared/catalog-transfer-example.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   ExampleCode,
@@ -86,7 +87,6 @@ export const importExportSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "import-export",
-    titleKey: "import_export",
+    ...sectionHeading("import-export"),
   },
 ];

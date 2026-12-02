@@ -7,6 +7,7 @@
  */
 
 import * as v from "valibot";
+import { ItemLinkTypeSchema } from "#shared/item-links/target.ts";
 import {
   apiBodyPair,
   nonEmptyTextField,
@@ -14,7 +15,6 @@ import {
   textField,
 } from "#shared/rest/api-body-fields.ts";
 import { stringFields } from "#shared/validation/string.ts";
-import { ImageUseItemTypeSchema } from "#types";
 
 /** One malformed link answers the same sentence, whichever field it names. */
 const ITEM_REFUSAL =
@@ -23,7 +23,7 @@ const ITEM_REFUSAL =
 /** One record an image is linked to: the kind of record and its id. */
 const ImageItemRow = {
   item_id: v.number(ITEM_REFUSAL),
-  item_type: v.picklist(ImageUseItemTypeSchema.options, ITEM_REFUSAL),
+  item_type: v.picklist(ItemLinkTypeSchema.options, ITEM_REFUSAL),
 };
 
 /** One image link, on the answer side and the write side alike. */

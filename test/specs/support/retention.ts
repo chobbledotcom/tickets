@@ -124,6 +124,7 @@ export const plantSquareOrders: ActOnTheStory = async (world) => {
     "Vegetarian",
     184,
   );
+  // single-assignment-ignore: a story keeps its orders per world
   orders.set(world, { expired, paid });
   await stageSquareLinkEnd(PAID_SESSION, "prune-paid-link", dayAgoIso(1));
   await configureSquare();

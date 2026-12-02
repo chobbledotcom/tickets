@@ -62,7 +62,7 @@ const createListingFormPage = ({
   title: string;
 }): string =>
   renderAdminPage(
-    "/admin/listing/new",
+    "listingNew",
     session,
     title,
     <>
@@ -200,7 +200,7 @@ export const adminListingPickerPage = (session: AdminSession): string => {
     ),
   ];
   return renderAdminPage(
-    "/admin/listing/new",
+    "listingNew",
     session,
     t("listings_table.add_listing"),
     <>

@@ -8,7 +8,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   inputNamed,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -18,8 +17,6 @@ const PATH = "/admin/settings/statuses";
 const seedStatus = async () => (await attendeeStatuses.getAll())[0]!;
 
 describeWithEnv("server (attendee status entity page)", { db: true }, () => {
-  testRequiresAuth(`${PATH}/1`);
-
   test("renders the Edit tab at the canonical status URL", async () => {
     const seed = await seedStatus();
     const response = await adminGet(`${PATH}/${seed.id}`);

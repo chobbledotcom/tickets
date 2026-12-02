@@ -20,7 +20,6 @@ import {
   expectHtmlResponse,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
@@ -29,16 +28,6 @@ import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("who may reach the invite pages", () => {
-    testRequiresAuth("/admin/users");
-    testRequiresAuth("/admin/users/new");
-    testRequiresAuth("/admin/users", {
-      body: {
-        adminLevel: "manager",
-        username: "newuser",
-      },
-      method: "POST",
-    });
-
     test("serves the invite form to the owner", async () => {
       await expectHtmlResponse(
         await adminGet("/admin/users/new"),

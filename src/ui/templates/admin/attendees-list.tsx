@@ -15,11 +15,8 @@ import type {
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { type AdminSession, type AttendeeTableRow, isOwnerRole } from "#types";
-
-const NAV_ACTIVE = "/admin/attendees";
 
 export type AttendeesListPageProps = {
   session: AdminSession;
@@ -41,37 +38,32 @@ export type AttendeesListPageProps = {
 /** Admin attendees browser page */
 export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
   renderAdminPageSpec({
-    active: NAV_ACTIVE,
     body: (
-      <>
-        <PageBlock>
-          <AttendeeNotesSummary
-            isOwner={isOwnerRole(props.session.adminLevel)}
-            names={props.names}
-            notes={props.systemNotes}
-          />
+      <PageBlock>
+        <AttendeeNotesSummary
+          isOwner={isOwnerRole(props.session.adminLevel)}
+          names={props.names}
+          notes={props.systemNotes}
+        />
 
-          <FilteredAttendeeTable
-            hasNext={props.hasNext}
-            options={{
-              allowedDomain: props.allowedDomain,
-              emptyMessage: t("attendees_list.no_attendees_yet"),
-              phonePrefix: props.phonePrefix,
-              presorted: true,
-              rows: props.rows,
-              showCheckin: false,
-              showDate: false,
-              showListing: true,
-            }}
-            view={{ setup: props.setup, state: props.state }}
-          />
-        </PageBlock>
-
-        <GuideFooter href="/admin/guide#attendees">
-          {t("attendees_list.guide_link")}
-        </GuideFooter>
-      </>
+        <FilteredAttendeeTable
+          hasNext={props.hasNext}
+          options={{
+            allowedDomain: props.allowedDomain,
+            emptyMessage: t("attendees_list.no_attendees_yet"),
+            phonePrefix: props.phonePrefix,
+            presorted: true,
+            rows: props.rows,
+            showCheckin: false,
+            showDate: false,
+            showListing: true,
+          }}
+          view={{ setup: props.setup, state: props.state }}
+        />
+      </PageBlock>
     ),
+    guide: true,
+    route: "attendees",
     session: props.session,
     title: t("terms.attendees"),
   });

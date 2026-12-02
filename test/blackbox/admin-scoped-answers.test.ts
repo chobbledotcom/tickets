@@ -261,26 +261,28 @@ describeWithEnv(
         .split("\n")
         .slice(1)
         .map((line) => line.trimEnd().split(",").at(-1));
-      expect(notes.sort()).toEqual([
+      expect(notes.toSorted()).toEqual([
         "Package Edit note",
         "Standalone API note",
       ]);
 
       await configureTestEmail();
-      let sent = "";
-      using _fetch = stubFetch((_url, init) => {
-        const body = JSON.parse(String(init?.body)) as {
-          text?: string;
-          to?: string[];
-        };
-        if (body.to?.[0] === contact.email) sent = body.text ?? "";
-        return new Response("{}");
-      });
+      using fetched = stubFetch(() => new Response("{}"));
       const resend = `${attendee}/resend-notification`;
       expect(
         (await owner.submit(resend, { confirmIdentifier: contact.name }))
           .status,
       ).toBe(302);
+      const mailed = fetched.calls
+        .map(
+          ({ args }) =>
+            JSON.parse(String((args[1] as RequestInit | undefined)?.body)) as {
+              text?: string;
+              to?: string[];
+            },
+        )
+        .filter((body) => body.to?.[0] === contact.email);
+      const sent = mailed.at(-1)?.text ?? "";
       expect(sent.split("Package Edit note")).toHaveLength(2);
       expect(sent.split("Standalone API note")).toHaveLength(2);
     });

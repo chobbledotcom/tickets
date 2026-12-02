@@ -34,6 +34,25 @@ export const withModelClock = <T>(
     return await observe(clock);
   });
 
+/** Move the model clock forward to `time`. */
+export const moveClockTo = (clock: FakeTime, time: number): void => {
+  clock.tick(time - clock.now);
+};
+
+/** Observe each item in turn. An observation can move the clock and change
+ * the database that the next observation reads. */
+export const observeInOrder = <Item, Fact>(
+  items: readonly Item[],
+  observe: (item: Item) => Promise<Fact>,
+): Promise<Fact[]> =>
+  items.reduce(
+    async (earlier: Promise<Fact[]>, item) => [
+      ...(await earlier),
+      await observe(item),
+    ],
+    Promise.resolve<Fact[]>([]),
+  );
+
 /** A fixed synthetic key keeps local account references stable. */
 const MODEL_KEY = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
 

@@ -26,6 +26,17 @@ const bookingInsertStatement = (
 
 type HistorySlot = Parameters<typeof moveLineAnswerHistory>[2][number];
 
+/** What the merge does with one source booking. */
+type BookingMove = "moved" | "replaced" | "skipped";
+
+const bookingMoveOf = (
+  item: AttendeeMergeDiffBookingItem,
+  copiesSource: (item: AttendeeMergeDiffBookingItem) => boolean,
+): BookingMove => {
+  if (item.conflictClass === "moveable") return "moved";
+  return item.targetBooking && copiesSource(item) ? "replaced" : "skipped";
+};
+
 /** Delete replaced slots, copy source rows, then move their original answers
  * and those of the source's removed lines before the merge removes the source
  * rows. `copiedRows` keys each copied row by its slot. */
@@ -41,42 +52,31 @@ export const mergeBookingWrites = (
   copiedRows: Set<string>;
   rowStatements: SqlStatement[];
 } => {
-  const rowStatements = [moveRemovedLineAnswerHistory(sourceId, targetId)];
-  const inserts: SqlStatement[] = [];
-  const movedSlots: HistorySlot[] = [];
-  let bookingsMoved = 0;
-  let bookingsReplacedTarget = 0;
-  let bookingsSkipped = 0;
-
-  for (const item of items) {
-    const row = item.sourceBooking;
-    if (item.conflictClass === "moveable") {
-      bookingsMoved++;
-    } else if (item.targetBooking && copiesSource(item)) {
-      rowStatements.push(bookingRowDelete(targetId, row));
-      bookingsReplacedTarget++;
-    } else {
-      bookingsSkipped++;
-      continue;
-    }
-    inserts.push(bookingInsertStatement(targetId, row));
-    movedSlots.push([
-      row.listing_id,
-      row.start_at,
-      row.parent_listing_id,
-      row.package_group_id,
-    ]);
-  }
-
-  for (const insert of inserts) rowStatements.push(insert);
-  if (movedSlots.length > 0) {
-    rowStatements.push(moveLineAnswerHistory(sourceId, targetId, movedSlots));
-  }
+  const moves = items.map((item) => ({
+    move: bookingMoveOf(item, copiesSource),
+    row: item.sourceBooking,
+  }));
+  const kinds = moves.map(({ move }) => move);
+  const replaced = moves.filter(({ move }) => move === "replaced");
+  const copied = moves.filter(({ move }) => move !== "skipped");
+  const movedSlots: HistorySlot[] = copied.map(({ row }) => [
+    row.listing_id,
+    row.start_at,
+    row.parent_listing_id,
+    row.package_group_id,
+  ]);
   return {
-    bookingsMoved,
-    bookingsReplacedTarget,
-    bookingsSkipped,
+    bookingsMoved: kinds.filter((kind) => kind === "moved").length,
+    bookingsReplacedTarget: replaced.length,
+    bookingsSkipped: kinds.filter((kind) => kind === "skipped").length,
     copiedRows: new Set(movedSlots.map((slot) => bookingSlotKey(...slot))),
-    rowStatements,
+    rowStatements: [
+      moveRemovedLineAnswerHistory(sourceId, targetId),
+      ...replaced.map(({ row }) => bookingRowDelete(targetId, row)),
+      ...copied.map(({ row }) => bookingInsertStatement(targetId, row)),
+      ...(movedSlots.length > 0
+        ? [moveLineAnswerHistory(sourceId, targetId, movedSlots)]
+        : []),
+    ],
   };
 };

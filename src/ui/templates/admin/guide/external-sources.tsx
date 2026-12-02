@@ -22,7 +22,6 @@ const EXTERNAL_SOURCES_ENTRY_IDS = [
 /* jscpd:ignore-end */
 
 export const externalSourcesSection: GuideSection = faqSection(
-  "external_sources",
-  EXTERNAL_SOURCES_ENTRY_IDS,
   "external-sources",
+  EXTERNAL_SOURCES_ENTRY_IDS,
 );

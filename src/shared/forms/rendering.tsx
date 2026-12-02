@@ -98,6 +98,7 @@ const renderTextareaInput = (
   <textarea
     autocomplete={field.autocomplete}
     data-markdown-preview={field.markdown || undefined}
+    disabled={field.disabled}
     id={field.id}
     maxlength={effectiveMaxLength(field)}
     name={field.name}

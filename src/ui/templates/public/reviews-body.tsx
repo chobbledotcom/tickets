@@ -84,3 +84,17 @@ export const reviewsBody = (
     {reviews.map((review) => reviewCard(review, labels))}
   </ul>
 );
+
+/** One section of the reviews a record is linked to. A record with no linked
+ *  reviews renders nothing. */
+export const reviewsSection = (
+  reviews: readonly Review[],
+  labels: ReviewsLabels,
+  heading: string,
+): JSX.Element | null =>
+  reviews.length === 0 ? null : (
+    <section class="reviews-section">
+      <h2>{heading}</h2>
+      {reviewsBody(reviews, labels)}
+    </section>
+  );

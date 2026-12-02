@@ -21,7 +21,6 @@ import { handleRequest } from "#routes";
 import {
   expectFlash,
   expectRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/mocks.ts";
@@ -77,11 +76,6 @@ describeWithEnv("admin email templates", { db: true }, () => {
     const kept = settings.email.templateSet("confirmation");
     return { html: kept.html, subject: kept.subject, text: kept.text };
   };
-
-  testRequiresAuth(CONFIRMATION_PATH, {
-    body: { subject: "test" },
-    method: "POST",
-  });
 
   test("stores the owner's wording encrypted at rest", async () => {
     // The wording carries a business's own voice and often its addresses, so

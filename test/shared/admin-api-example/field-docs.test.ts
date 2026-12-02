@@ -21,6 +21,7 @@ import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { ADMIN_API_ENDPOINTS, documented } from "./helpers.ts";
 
@@ -198,6 +199,35 @@ describe("documented request fields", () => {
     ]);
   });
 
+  test("a rating and a web address show that they can be null", () => {
+    const { create } = specFieldDocs(
+      [
+        { key: "rating", kind: "rating" },
+        { key: "url", kind: "optionalUrl" },
+      ],
+      {},
+      new Set(),
+    );
+
+    expect(create).toEqual([
+      {
+        defaultJson: null,
+        key: "rating",
+        required: false,
+        value: {
+          form: "or_null",
+          of: { form: "whole_number_range", max: 5, min: 1 },
+        },
+      },
+      {
+        defaultJson: null,
+        key: "url",
+        required: false,
+        value: { form: "or_null", of: TEXT },
+      },
+    ]);
+  });
+
   test("a group write names its package members by their keys", () => {
     const { create, update } = specFieldDocs(GROUP_FIELDS, {}, new Set());
     const groupCreate = rowsOf("POST", "/api/admin/groups");
@@ -247,6 +277,17 @@ describe("documented request fields", () => {
         value: { form: "text" },
       },
     ]);
+  });
+
+  test("the question field list documents the rows of its body schema", () => {
+    const schemaRows = rowsOf("POST", "/api/admin/questions");
+    const { create } = specFieldDocs(QUESTION_FIELDS, {}, new Set());
+
+    expect(create).toEqual(
+      schemaRows.map((row) =>
+        row.key === "assign_all" ? { ...row, defaultJson: "false" } : row,
+      ),
+    );
   });
 
   test("an image create takes the file, and an update takes the linked records", () => {
