@@ -75,12 +75,12 @@ const invoiceFormPage = (
   flash?: FlashFields,
 ): string =>
   renderAdminPageSpec({
-    active: "/admin/invoices/new",
     form: {
       action,
       fields,
       ...(flash === undefined ? {} : { flash }),
     },
+    route: "invoiceNew",
     session,
     title,
   });
@@ -103,7 +103,6 @@ export const adminInvoicesPage = ({
         {t("invoices.action.create")}
       </ActionButton>
     ),
-    active: "/admin/invoices",
     flash,
     list: {
       columns: invoiceListTable.columns,
@@ -117,6 +116,7 @@ export const adminInvoicesPage = ({
         status: invoice.status,
       })),
     },
+    route: "invoices",
     session,
     title: t("invoices.title"),
   });
@@ -229,7 +229,6 @@ export const adminInvoicePage = ({
   shareUrl: string;
 }): string =>
   renderAdminPageSpec({
-    active: "/admin/invoices",
     body: (
       <>
         <DetailTable
@@ -270,6 +269,7 @@ export const adminInvoicePage = ({
       </>
     ),
     flash,
+    route: "invoices",
     session,
     title: t("invoices.detail.title", { number: invoice.id }),
   });

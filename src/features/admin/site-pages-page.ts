@@ -8,7 +8,6 @@
 
 import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import {
@@ -37,5 +36,5 @@ export const sitePageEntityPage: EditEntityPage<SitePage> =
     extraTabs: [itemsTab],
     itemType: "page",
     load: (id) => records.site_pages.find(id),
-    navActive: adminPattern("sitePages"),
+    navRoute: "sitePages",
   });

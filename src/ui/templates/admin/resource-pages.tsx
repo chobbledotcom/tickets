@@ -9,8 +9,9 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { isSubNavLink } from "#shared/admin-pages.ts";
+import { navEntryAtOrNull } from "#shared/admin-surface/faces.ts";
 import type {
+  AdminDestinationId,
   AdminPathParams,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
@@ -28,12 +29,9 @@ import {
   type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
-import type { NavActive } from "#templates/admin/nav.tsx";
+import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
-import {
-  ActionButton,
-  guideFooterFor,
-} from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   translatedTableColumn,
@@ -69,10 +67,10 @@ export const formFields =
     <Raw html={getForm().render()} />
   );
 
-/** A list part without its rows, its context, its empty note, and its guide
- *  footer, kept apart for each shape of the list. */
+/** A list part without its rows, its context, and its empty note, kept apart
+ *  for each shape of the list. */
 type ListPartFacet<TRow, Part = AdminPageListPart<TRow>> = Part extends unknown
-  ? Omit<Part, "context" | "empty" | "guideFooter" | "items">
+  ? Omit<Part, "context" | "empty" | "items">
   : never;
 
 /** The list-page facet of a resource: the spec's list part without its rows,
@@ -83,10 +81,8 @@ export type ResourceList<TRow> = ListPartFacet<TRow> & {
   add?: string;
   /** Empty-state markup when the list has no rows (nothing when omitted). */
   empty?: Child;
-  /** The guide section that the footer links. The link text is
-   *  `<resource>.guide_link`. Only staff see the link, because the guide
-   *  refuses the other roles. */
-  guide?: string;
+  /** The guide section that the link under the list opens. */
+  guide?: GuideSectionId | true;
 };
 
 /** A resource's pages: each facet it declares becomes one page. */
@@ -94,8 +90,8 @@ export type AdminResourcePagesConfig<
   TEntity extends { id: number },
   TRow = TEntity,
 > = {
-  /** The nav `active` key (e.g. "/admin/settings"). */
-  active: NavActive;
+  /** The list route that the nav marks for the pages. */
+  route: AdminDestinationId;
   /** Base collection path (e.g. "/admin/holidays"). */
   basePath: string;
   /** The catalog key that names every page label (see `LABEL_KEYS`). */
@@ -180,7 +176,7 @@ export type ResourcePagesOf<
 >;
 
 /** The paths that a record's list destination supplies. */
-type RecordPaths = Pick<AdminResourcePagesConfig<never>, "active" | "basePath">;
+type RecordPaths = Pick<AdminResourcePagesConfig<never>, "basePath" | "route">;
 
 /** Build the pages from a record's declaration. The page path and the nav key
  *  come from the record's list destination. */
@@ -199,8 +195,8 @@ export const defineRecordPages = <
     ListRowOf<Shape>,
     Config & RecordPaths
   >({
-    active: adminPattern(record.list),
     basePath: adminPattern(record.list),
+    route: record.list,
     ...config,
   });
 
@@ -228,21 +224,10 @@ export const defineAdminResourcePages = <
     const { add, empty, guide, ...list } = config.list as ResourceList<TRow>;
     return renderAdminPageSpec({
       ...(add === undefined ? {} : { actions: addButton(newPath, add) }),
-      active: config.active,
       flash: { error, success },
-      list: {
-        ...list,
-        empty,
-        guideFooter:
-          guide === undefined
-            ? undefined
-            : guideFooterFor(
-                `${adminPattern("guide")}#${guide}`,
-                `${config.resource}.guide_link`,
-                session.adminLevel,
-              ),
-        items: rows,
-      },
+      guide,
+      list: { ...list, empty, items: rows },
+      route: config.route,
       session,
       title: label("listTitle"),
     });
@@ -253,7 +238,7 @@ export const defineAdminResourcePages = <
   const newPage = (session: AdminSession, error?: string): string =>
     errorAdminPage(
       label("addTitle"),
-      isSubNavLink(newPath) ? newPath : config.active,
+      navEntryAtOrNull(newPath) ?? config.route,
     )(
       session,
       error,

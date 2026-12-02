@@ -459,6 +459,21 @@ const assembleTemplateData = (
   };
 };
 
+/** The tax preview of a stored booking, and whether a row holds answers. */
+const storedParts = async (attendee: Attendee, parsed: ParsedAttendeeForm) => {
+  const rows = mapNotNullish((line: AttendeeFormLine) => line.existingBooking)(
+    parsed.lines,
+  );
+  const [taxPlan, answeredListings] = await Promise.all([
+    buildTaxSavePlan(attendee.id),
+    answeredListingIds(attendee.id, rows),
+  ]);
+  return {
+    holdsLineAnswers: answeredListings.length > 0,
+    taxPreview: taxPlan.preview,
+  };
+};
+
 /** Build the form template data: everything the editable form itself renders
  * (statuses, balance notice, warnings, logistics). It includes nothing the
  * other tabs own (log, ledger, notes, contact history). The question texts
@@ -470,21 +485,14 @@ export const buildTemplateData = async (
   attendee: Attendee | null,
   opts: BuildTemplateDataOpts = {},
 ): Promise<AttendeeFormTemplateData> => {
-  const data = assembleTemplateData(
+  const assembled = assembleTemplateData(
     { attendee, mode, opts, parsed },
     await loadTemplateParts(parsed, attendee),
   );
-  if (attendee !== null) {
-    const rows = mapNotNullish(
-      (line: AttendeeFormLine) => line.existingBooking,
-    )(parsed.lines);
-    const [taxPlan, answeredListings] = await Promise.all([
-      buildTaxSavePlan(attendee.id),
-      answeredListingIds(attendee.id, rows),
-    ]);
-    data.taxPreview = taxPlan.preview;
-    data.holdsLineAnswers = answeredListings.length > 0;
-  }
+  const data =
+    attendee === null
+      ? assembled
+      : { ...assembled, ...(await storedParts(attendee, parsed)) };
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };

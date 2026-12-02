@@ -8,6 +8,10 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import {
+  type GuideSectionId,
+  sectionHeading,
+} from "#templates/admin/guide/anchors.ts";
 import { sectionsRenderer } from "#templates/components/aggregate-sections.tsx";
 import { LabelledBlock } from "#templates/components/labelled-block.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
@@ -97,9 +101,10 @@ export type GuideCustom = { custom: string; body: JSX.Element };
 export type GuideEntry = GuideFaq | GuideCustom;
 
 /** A guide section: one <h3> heading (from guide.sections.<titleKey>) and the
- * flat list of entries under it. */
+ * flat list of entries under it. A section with an anchor takes its anchor
+ * and heading from `sectionHeading`, so pages can link to it by a checked id. */
 export type GuideSection = {
-  id?: string;
+  id?: GuideSectionId;
   titleKey: string;
   entries: GuideEntry[];
 };
@@ -113,16 +118,14 @@ export const custom = (id: string, body: JSX.Element): GuideCustom => ({
   custom: id,
 });
 
-/** Author a section whose every entry is a data-driven FAQ: its heading key,
- * its entry ids, and its anchor id. */
+/** Author a section whose every entry is a data-driven FAQ: its anchor id and
+ * its entry ids. */
 export const faqSection = (
-  titleKey: string,
+  id: GuideSectionId,
   ids: readonly string[],
-  id: string,
 ): GuideSection => ({
   entries: ids.map(faq),
-  id,
-  titleKey,
+  ...sectionHeading(id),
 });
 
 const renderEntry = (entry: GuideEntry): JSX.Element =>

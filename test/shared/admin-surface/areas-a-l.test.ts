@@ -18,14 +18,13 @@ const patternsOf = (area: {
 
 const areas = Object.entries(AREAS_A_L);
 
-/** The record block of an area: its detail page, its list page, whether it
- *  has a new page, and the write that deletes it. */
-const recordOf = (
-  detail: string,
-  list: string,
-  newPage: boolean,
-  remove: string,
-) => ({ detail, list, newPage, remove });
+/** The record block of an area: its detail page, its list page, and the
+ *  write that deletes it. */
+const recordOf = (detail: string, list: string, remove: string) => ({
+  detail,
+  list,
+  remove,
+});
 
 /** A route whose save lands on the named record page. */
 const savesTo = (afterSave: string, pattern: string) => ({
@@ -83,7 +82,7 @@ describe("the A-L record areas", () => {
   test("declare attributes with moves and options, and no new page", () => {
     expect(AREAS_A_L.attributes).toStrictEqual({
       audience: ["owner"],
-      record: recordOf("attribute", "attributes", false, "attributeDelete"),
+      record: recordOf("attribute", "attributes", "attributeDelete"),
       segments: ["listing"],
       view: {
         attribute: "/admin/attributes/:id",
@@ -117,7 +116,7 @@ describe("the A-L record areas", () => {
   test("declare groups with images, notes, and a staff delete", () => {
     expect(AREAS_A_L.groups).toStrictEqual({
       audience: CONTENT_ADMIN_LEVELS,
-      record: recordOf("group", "groups", true, "groupDelete"),
+      record: recordOf("group", "groups", "groupDelete"),
       view: {
         group: "/admin/groups/:id",
         groups: savesTo("group", "/admin/groups"),
@@ -141,7 +140,7 @@ describe("the A-L record areas", () => {
   test("declare holidays that save to the holiday", () => {
     expect(AREAS_A_L.holidays).toStrictEqual({
       audience: ["owner"],
-      record: recordOf("holiday", "holidays", true, "holidayDelete"),
+      record: recordOf("holiday", "holidays", "holidayDelete"),
       view: {
         holiday: "/admin/holidays/:id",
         holidays: savesTo("holiday", "/admin/holidays"),
@@ -172,7 +171,7 @@ describe("the A-L record areas", () => {
   test("declare invoices with no edit form", () => {
     expect(AREAS_A_L.invoices).toStrictEqual({
       audience: STAFF_ADMIN_LEVELS,
-      record: recordOf("invoice", "invoices", true, "invoiceDelete"),
+      record: recordOf("invoice", "invoices", "invoiceDelete"),
       view: { invoice: "/admin/invoices/:id", invoices: "/admin/invoices" },
       write: {
         invoiceCancel: "/admin/invoices/:id/cancel",

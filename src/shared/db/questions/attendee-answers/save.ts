@@ -246,6 +246,26 @@ const lineAnswerStatements = (
   return statements;
 };
 
+/** The deletes of the previous booking answers. A set that names its
+ * questions clears only those, and an empty list clears none. Every other
+ * set clears all of them in one delete. */
+const bookingAnswerDeletes = (
+  normalized: Map<number, NormalizedAnswerSet>,
+  ref: AttendeeRef,
+): SqlStatement[] => {
+  const sets = [...normalized];
+  const replaceAll = sets
+    .filter(([, set]) => set.replaceBookingAnswers === undefined)
+    .map(([attendeeId]) => attendeeId);
+  const named = sets.flatMap(([attendeeId, set]) => {
+    const questionIds = set.replaceBookingAnswers;
+    return questionIds === undefined || questionIds.length === 0
+      ? []
+      : [ref.delete([attendeeId], questionIds)];
+  });
+  return replaceAll.length > 0 ? [...named, ref.delete(replaceAll)] : named;
+};
+
 /** The whole save as plain statements: delete the attendees' previous answers,
  * intern the prepared free-text strings, then re-insert the surviving choices
  * and texts. Deleted answers and questions drop out through the SQL joins, so
@@ -257,16 +277,7 @@ const answerSaveStatements = (
   ref: AttendeeRef,
   alongside: readonly SqlStatement[] = [],
 ): SqlStatement[] => {
-  const statements: SqlStatement[] = [];
-  const replaceAll: number[] = [];
-  for (const [attendeeId, set] of normalized) {
-    const questionIds = set.replaceBookingAnswers;
-    if (questionIds === undefined) replaceAll.push(attendeeId);
-    else if (questionIds.length > 0) {
-      statements.push(ref.delete([attendeeId], questionIds));
-    }
-  }
-  if (replaceAll.length > 0) statements.push(ref.delete(replaceAll));
+  const statements = bookingAnswerDeletes(normalized, ref);
   if (preparedStringRows.length > 0) {
     statements.push(...internWriteStatements(preparedStringRows));
   }

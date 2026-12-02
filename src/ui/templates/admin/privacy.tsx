@@ -21,7 +21,6 @@ import { Flash } from "#shared/forms/flash.tsx";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { renderAdminPage } from "#templates/admin/admin-page.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/provider-refund-cases.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 import {
   choiceOptions,
@@ -180,7 +179,7 @@ export const adminPrivacyPage = (
   data: PrivacyPageData,
 ): string =>
   renderAdminPage(
-    "/admin/privacy",
+    "privacy",
     session,
     t("privacy.title"),
     <>
@@ -198,9 +197,6 @@ export const adminPrivacyPage = (
       />
 
       <EraseForm />
-
-      <GuideFooter href="/admin/guide#data-privacy">
-        {t("privacy.guide_link")}
-      </GuideFooter>
     </>,
+    true,
   );

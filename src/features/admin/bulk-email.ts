@@ -18,11 +18,9 @@ import {
   hashEmail,
   recordContacts,
 } from "#db/contact-preferences.ts";
-import {
-  getAllRawEmailTemplates,
-  getRawEmailTemplate,
-} from "#db/email-templates.ts";
+import { getTemplateSubjects } from "#db/email-templates.ts";
 import { imageUrlsFor, mergePageImageUrls } from "#db/image-urls.ts";
+import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -31,7 +29,7 @@ import {
 } from "#routes/admin/bulk-email-form.ts";
 import {
   handleTemplateSavePost,
-  templateDelete,
+  templateDeleteRoutes,
 } from "#routes/admin/bulk-email-templates.ts";
 import {
   errorRedirect,
@@ -186,19 +184,6 @@ const partitionRecipients = async (
   return { sendable, skipped };
 };
 
-/** Decrypt all template subjects for listing in the compose page. */
-const decryptTemplateSubjects = async (
-  privateKey: CryptoKey,
-): Promise<{ id: number; subject: string }[]> => {
-  const raw = await getAllRawEmailTemplates();
-  return Promise.all(
-    raw.map(async (t) => ({
-      id: t.id,
-      subject: await decryptWithOwnerKey(t.subject, privateKey),
-    })),
-  );
-};
-
 /** The flash itself is rendered by the targeted form or the Layout backstop,
  * not threaded here. */
 const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
@@ -217,7 +202,7 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
       return notFoundResponse();
     }
     const { targetLabel } = await describeTarget(target, recipients);
-    const templates = await decryptTemplateSubjects(privateKey);
+    const templates = await getTemplateSubjects();
 
     const templateParam = params.get("template");
     const selectedTemplateId = templateParam
@@ -226,12 +211,12 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
     let draft = await parseSavedDraft(privateKey);
 
     if (selectedTemplateId !== null) {
-      const raw = await getRawEmailTemplate(selectedTemplateId);
-      if (raw) {
+      const template = await records.email_templates.find(selectedTemplateId);
+      if (template) {
         draft = {
-          body: await decryptWithOwnerKey(raw.body, privateKey),
+          body: template.body,
           marketing: draft?.marketing ?? false,
-          subject: await decryptWithOwnerKey(raw.subject, privateKey),
+          subject: template.subject,
           target,
         };
       }
@@ -376,9 +361,8 @@ const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
 export const adminHandlers = defineAdminRoutes({
   ...composeGetRoute,
   ...previewGetRoute,
-  "GET /admin/emails/templates/:id/delete": templateDelete.get,
+  ...templateDeleteRoutes,
   "POST /admin/emails/preview": handlePreviewPost,
   "POST /admin/emails/send": handleSendPost,
   "POST /admin/emails/templates": handleTemplateSavePost,
-  "POST /admin/emails/templates/:id/delete": templateDelete.post,
 });

@@ -19,16 +19,16 @@ import {
   recalculateRoute,
 } from "#routes/admin/aggregate-recalculation.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminListingRecalculatePage } from "#templates/admin/listings/aggregates.tsx";
+import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import { withEntityFromParam } from "./entity-handlers.ts";
 
 const renderListingRecalculatePage = createRecalculatePageRenderer(
   getListingAggregateRecalculation,
-  adminListingRecalculatePage,
+  aggregateRecalculatePage("listing"),
 );
 
 const listingRecalculateHandlers = createRecalculateHandlers({
-  chooseMessage: t("listings_table.recalculate_choose"),
+  chooseMessage: t("aggregates.recalculate_choose"),
   entityId: (listing) => listing.id,
   fields: LISTING_AGGREGATE_FIELDS,
   log: (listing) =>

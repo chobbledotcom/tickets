@@ -6,6 +6,10 @@ import { formatCountdown } from "#routes/format.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
 import {
+  AggregateMismatchRow,
+  ownerMismatch,
+} from "#templates/admin/aggregate-owners.tsx";
+import {
   CopyableInputRow,
   type CopyableInputRowSpec,
 } from "#templates/admin/copyable-row.tsx";
@@ -24,7 +28,6 @@ import {
   dayPriceFor,
   type ListingWithCount,
 } from "#types";
-import { ListingAggregateMismatchRow } from "./aggregates.tsx";
 import {
   ListingCapacityRows,
   type ListingCapacityRowsProps,
@@ -249,10 +252,11 @@ export const ListingDetailsTable = ({
         />
         {copyRows.map(CopyableInputRow)}
         <ListingCapacityRows {...capacity} />
-        <ListingAggregateMismatchRow
-          aggregateRecalculation={aggregateRecalculation}
-          listing={listing}
-        />
+        {aggregateRecalculation && (
+          <AggregateMismatchRow
+            {...ownerMismatch("listing", listing, aggregateRecalculation)}
+          />
+        )}
       </DetailTable>
     </article>
   );

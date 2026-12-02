@@ -15,12 +15,18 @@ export const integerAtLeast = (
     v.minValue(minimum, message),
   );
 
+/** A number that `isValid` accepts, answering `message` for any other value. */
+export const numberWhere = (
+  isValid: (value: number) => boolean,
+  message: string,
+) => v.pipe(v.number(message), v.check(isValid, message));
+
+const isPositiveInteger = (value: number): boolean =>
+  Number.isInteger(value) && value > 0;
+
 /** A positive whole number, answering `message` for any other value. */
 export const positiveIntegerSchema = (message: string) =>
-  v.pipe(
-    v.number(message),
-    v.check((value) => Number.isInteger(value) && value > 0, message),
-  );
+  numberWhere(isPositiveInteger, message);
 
 /** Clamp safe whole numbers to a range. Malformed numbers still throw. */
 export const clampInteger = (

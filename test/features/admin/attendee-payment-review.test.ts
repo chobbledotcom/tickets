@@ -141,22 +141,6 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       );
     });
 
-    test("rejects managers before loading payment-review work", async () => {
-      const context = await setupReview();
-      const manager = await createTestManagerSession(
-        "payment-review-manager-get",
-        "payment-review-manager-get",
-      );
-
-      expect(
-        (
-          await awaitTestRequest(reviewUrl(context.attendeeId), {
-            cookie: manager,
-          })
-        ).status,
-      ).toBe(403);
-    });
-
     test("renders an accurate error when no review work remains", async () => {
       const context = await setupReview(false);
       const response = await awaitTestRequest(reviewUrl(context.attendeeId), {

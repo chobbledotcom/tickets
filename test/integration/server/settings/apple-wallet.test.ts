@@ -6,11 +6,7 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
-import {
-  expectFlashRedirect,
-  getHeader,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect, getHeader } from "#test-utils/assertions.ts";
 import {
   configureAppleWallet,
   generateTestCerts,
@@ -210,13 +206,6 @@ describeWithEnv("ticket view wallet link", { db: true }, () => {
 });
 
 describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
-  testRequiresAuth("/admin/settings/apple-wallet", {
-    body: {
-      appleWalletPassTypeId: "pass.com.test",
-    },
-    method: "POST",
-  });
-
   test("requires Pass Type ID", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletPassTypeId: "",

@@ -12,7 +12,6 @@
 import { logActivity } from "#db/activity-log.ts";
 import { isMaskSentinel } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
-import { isOneOf } from "#fp";
 import { t } from "#i18n";
 import {
   type AuthPolicy,
@@ -44,6 +43,12 @@ type SettingsFormHandler = ResponseHandler<
 >;
 
 type ValidateFn<T> = (value: T) => string | null | Promise<string | null>;
+
+/** Persist the value. A save that can find the stored setting moved since the
+ *  form opened returns the message to show, or null when it saved. */
+type SaveFn<T> =
+  | ((value: T) => Promise<void> | void)
+  | ((value: T) => Promise<string | null>);
 
 /** Redirect target: the page and form of a settings endpoint, a custom path
  * for a page outside settings, or else the main settings page. `auth`
@@ -151,29 +156,13 @@ type SettingsMessage<T> =
   | { label: string; log?: undefined }
   | { label?: never; log: (value: T) => string };
 
-/** Where the handler's value comes from: a custom `extract` function (with
- * the form field name as optional metadata), or just the field name. A plain
- * string setting's field name doubles as the extract. */
-type SettingsValueSource<T> =
-  | {
-      /** Extract the value from form data */
-      extract: (form: FormParams) => T;
-      /** Form field name (metadata only when `extract` is custom) */
-      field?: string | undefined;
-    }
-  | {
-      extract?: undefined;
-      /** Form field name — also the default extract (`form.getString`) */
-      field: [T] extends [string] ? string : never;
-    };
-
 type SettingsHandlerConfig<T> = RedirectOpts &
-  SettingsMessage<T> &
-  SettingsValueSource<T> & {
+  SettingsMessage<T> & {
+    /** Extract the value from form data */
+    extract: (form: FormParams) => T;
     /** Validate the value. Return error string or null if valid. */
     validate?: ValidateFn<T> | undefined;
-    /** Persist the value */
-    save: (value: T) => Promise<void> | void;
+    save: SaveFn<T>;
     taskName?: string | undefined;
   };
 
@@ -182,16 +171,37 @@ const validatedSettings =
   (cfg: C): SettingsFormHandler =>
     withSettingsFields(cfg.endpoint, build(cfg));
 
+/** Run the work as the named settings task. The task refuses a form that read
+ *  an older settings version than the stored one. */
+const formTask = <T>(
+  taskName: string,
+  form: FormParams,
+  work: () => Promise<T>,
+): ReturnType<typeof settings.withCurrentTask<T>> =>
+  settings.withCurrentTask(
+    taskName,
+    work,
+    form.getOptionalInt("settingsVersion"),
+  );
+
+/** Run the save, inside the named settings task when there is one. The result
+ *  is the message of a refused save. */
+const runSave = async <T>(
+  cfg: SettingsHandlerConfig<T>,
+  value: T,
+  form: FormParams,
+): Promise<unknown> => {
+  if (!cfg.taskName) return await cfg.save(value);
+  const task = await formTask(cfg.taskName, form, () =>
+    Promise.resolve(cfg.save(value)),
+  );
+  return task.ok ? task.value : task.error;
+};
+
 const settingsValueHandler =
   <T = string>(cfg: SettingsHandlerConfig<T>): SettingsFormHandler =>
   async (form, errorPage) => {
-    const value =
-      cfg.extract !== undefined
-        ? cfg.extract(form)
-        : // `extract` can be omitted only for a plain string setting that
-          // names its `field` (see SettingsValueSource), so the named
-          // field's string is the value.
-          (form.getString(cfg.field) as T);
+    const value = cfg.extract(form);
     const flashFormId = formIdOf(cfg.endpoint);
     return afterValidation(
       cfg.validate,
@@ -199,14 +209,8 @@ const settingsValueHandler =
       errorPage,
       flashFormId,
       async () => {
-        if (cfg.taskName) {
-          const task = await settings.withCurrentTask(
-            cfg.taskName,
-            () => Promise.resolve(cfg.save(value)),
-            form.getOptionalInt("settingsVersion"),
-          );
-          if (!task.ok) return errorPage(task.error, flashFormId);
-        } else await cfg.save(value);
+        const refusal = await runSave(cfg, value, form);
+        if (typeof refusal === "string") return errorPage(refusal, flashFormId);
         const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
         await logActivity(msg);
         return redirect(
@@ -240,46 +244,24 @@ type SavableFieldConfig<T> = RedirectOpts & {
 
 type ToggleConfig = SavableFieldConfig<boolean>;
 
+/** A ticked on/off box posts `true`. Any other value, or none, means off. */
+const isTicked = (form: FormParams, field: string): boolean =>
+  form.get(field) === "true";
+
+/** The activity log line of an on/off setting. */
+const toggleMessage = (label: string, on: boolean): string =>
+  `${label} ${on ? "enabled" : "disabled"}`;
+
 const toggleHandler = (cfg: ToggleConfig): SettingsFormHandler =>
   createSettingsHandler<boolean>({
     ...withoutLabel(cfg),
-    extract: (form) => form.get(cfg.field) === "true",
-    log: (v) => `${cfg.label} ${v ? "enabled" : "disabled"}`,
+    extract: (form) => isTicked(form, cfg.field),
+    log: (v) => toggleMessage(cfg.label, v),
   });
 
 /** Convenience: toggleHandler + route wrapping */
 const settingsToggle: (cfg: ToggleConfig) => RequestRoute =
   routedSettings(toggleHandler);
-
-// ── Specialization: choiceHandler ───────────────────────────────────
-
-/** One radio group: the values it offers, and the message for any other. */
-type ChoiceConfig<Value extends string> = SavableFieldConfig<Value> & {
-  invalidKey: string;
-  values: readonly Value[];
-};
-
-const choiceHandler = <Value extends string>({
-  field,
-  invalidKey,
-  label,
-  save,
-  values,
-  ...location
-}: ChoiceConfig<Value>): SettingsFormHandler =>
-  createSettingsHandler<string>({
-    ...location,
-    extract: (form) => form.getString(field),
-    log: (value) => `${label} set to ${value}`,
-    // validate refuses every value outside `values`.
-    save: (value) => save(value as Value),
-    validate: (value) => (isOneOf(values)(value) ? null : t(invalidKey)),
-  });
-
-/** Convenience: choiceHandler + route wrapping */
-const settingsChoice = <Value extends string>(
-  cfg: ChoiceConfig<Value>,
-): RequestRoute => routedSettings(choiceHandler<Value>)(cfg);
 
 // ── Shared field config base ─────────────────────────────────────────
 
@@ -287,33 +269,12 @@ type FieldConfig = SavableFieldConfig<string> & {
   validate?: ValidateFn<string> | undefined;
 };
 
-// ── Specialization: clearableFieldHandler ───────────────────────────
-
-type ClearableFieldConfig = FieldConfig;
-
-const clearableFieldHandler = (
-  cfg: ClearableFieldConfig,
-): SettingsFormHandler =>
-  createSettingsHandler<string>({
-    ...withoutLabel(cfg),
-    extract: (form) => form.getString(cfg.field),
-    log: (v) => (v === "" ? `${cfg.label} cleared` : `${cfg.label} updated`),
-    validate: (value) => {
-      if (value === "") return null;
-      return cfg.validate ? cfg.validate(value) : null;
-    },
-  });
-
 const withoutLabel = <T extends { label: string }>(
   config: T,
 ): Omit<T, "label"> => {
   const { label: _, ...rest } = config;
   return rest;
 };
-
-/** Convenience: clearableFieldHandler + route wrapping */
-const settingsClearable: (cfg: ClearableFieldConfig) => RequestRoute =
-  routedSettings(clearableFieldHandler);
 
 // ── Secret field helpers ────────────────────────────────────────────
 
@@ -408,28 +369,31 @@ const settingsSecret: (cfg: SecretFieldConfig) => RequestRoute =
 // ── Exports ─────────────────────────────────────────────────────────
 
 export type {
-  ClearableFieldConfig,
   ErrorPageFn,
+  SaveFn,
   SecretFieldConfig,
   SecretFieldResult,
   SettingsFormHandler,
   SettingsHandlerConfig,
   ToggleConfig,
+  ValidateFn,
 };
+/** The lower-level factories are exported as the unit seams for the
+ *  settings-handler tests. Production routes use the wrapped forms below. */
 export {
   advancedSettingsRoute,
-  clearableFieldHandler,
   createSettingsHandler,
+  formTask,
+  isTicked,
   processSecretField,
   SETTINGS_PATH,
   saveSecret,
   secretFieldHandler,
-  settingsChoice,
-  settingsClearable,
   settingsHandler,
   settingsRoute,
   settingsSecret,
   settingsToggle,
   testRoute,
   toggleHandler,
+  toggleMessage,
 };

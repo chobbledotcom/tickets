@@ -13,7 +13,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   redirectFormId,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -26,7 +25,6 @@ import {
   adminFormPost,
   adminGet,
   setupListingAndLogin,
-  testCookie,
 } from "#test-utils/session.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 
@@ -82,29 +80,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       });
 
       invalidateTestDbCache();
-    });
-
-    testRequiresAuth("/admin/settings/reset-database", {
-      body: {
-        confirmPhrase:
-          "The site will be fully reset and all data will be lost.",
-      },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings/reset-database",
-          {
-            confirmPhrase:
-              "The site will be fully reset and all data will be lost.",
-            csrfToken: "invalid-csrf-token",
-          },
-          await testCookie(),
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
     test("rejects wrong confirmation phrase", async () => {

@@ -191,7 +191,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       record: { checkout_text_answers: JSON.stringify(texts) },
       status: "opened",
     });
-    expect(Object.keys(checkout.metadata).sort()).toEqual([
+    expect(Object.keys(checkout.metadata).toSorted()).toEqual([
       "_origin",
       "bundle",
       "listing",

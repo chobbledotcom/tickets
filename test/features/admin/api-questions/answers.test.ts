@@ -188,22 +188,5 @@ describeWithEnv("Admin API - Question answers", { db: true }, () => {
         `Answer 'Vegan' deleted from question ${question.id}`,
       ]);
     });
-
-    test("rejects a delete with the wrong confirmation", async () => {
-      const { answerId, question } = await questionWithAnswer(
-        "Protected?",
-        "Stays",
-      );
-
-      await expectAdminApiError(
-        answerCall("delete", question.id, answerId, {
-          confirm_identifier: "Wrong",
-        }),
-        "Answer text does not match. Please provide the exact answer text in confirm_identifier. (status 400)",
-      );
-      expect(
-        (await getQuestionWithAnswers(question.id))!.answers.map((a) => a.text),
-      ).toEqual(["Stays"]);
-    });
   });
 });

@@ -204,19 +204,6 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     expectRedirect(response, "/admin/deliveries");
   });
 
-  test("agents are blocked from staff pages", async () => {
-    const { cookie } = await createTestAgentSession({
-      token: "a8",
-      username: "agent8",
-    });
-    for (const path of ["/admin/settings", "/admin/users", "/admin/calendar"]) {
-      const response = await handleRequest(
-        mockRequest(path, { headers: { cookie } }),
-      );
-      expect(response.status).toBe(403);
-    }
-  });
-
   test("visiting /admin redirects agents to their run sheet", async () => {
     const { cookie } = await createTestAgentSession({
       token: "a9",

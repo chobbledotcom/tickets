@@ -6,7 +6,6 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { GITHUB_RELEASES_URL } from "#shared/update.ts";
 import { flashDataPage } from "#templates/admin/admin-page.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 
@@ -106,16 +105,13 @@ const renderBody = (state: UpdatePageState): JSX.Element => (
     <p>
       <a href={GITHUB_RELEASES_URL}>{t("update.release_notes_link")}</a>
     </p>
-
-    <GuideFooter href="/admin/guide#software-updates">
-      {t("update.guide_link")}
-    </GuideFooter>
   </>
 );
 
 /** Admin update page. */
 export const adminUpdatePage = flashDataPage<UpdatePageState>(
   "update.page_title",
-  "/admin/update",
+  "update",
+  true,
   renderBody,
 );

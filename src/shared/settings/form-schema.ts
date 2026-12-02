@@ -78,12 +78,11 @@ type FieldSpecBase = {
   stateField: string;
 };
 
-/** One choice in a radio group or dropdown: the value it posts and the
- *  catalog key naming it. */
-
-/** A radio group: one option per choice, no heading of its own. */
+/** A radio group: one option per choice, no heading of its own. The save
+ *  refuses any other posted value with the `invalidKey` message. */
 export type RadiosFieldSpec = FieldSpecBase & {
   kind: "radios";
+  invalidKey: string;
   options: readonly ChoiceOption[];
 };
 
@@ -103,6 +102,10 @@ export type SelectFieldSpec = FieldSpecBase & {
   kind: "select";
   labelKey: string;
   labelFor?: true;
+  /** The save refuses a value outside the options with this message. Without
+   *  it, the posted text reaches the saver, which decides what an unknown
+   *  value means. */
+  invalidKey?: string;
   /** Fixed choices, or a build function for labels only known at render
    *  time (e.g. provider brand names). */
   options: readonly ChoiceOption[] | (() => readonly SelectOption[]);
@@ -181,7 +184,8 @@ export type HostOverride = {
   configuredStateField: string;
 };
 
-/** A form of several fields saved together by one hand-written route. */
+/** A form of several fields saved together. Its saver receives one value
+ *  for each field. */
 export type FieldsSettingsFormConfig = SettingsFormIdentity<
   FormCopyBase & {
     submitLabelKey: string;

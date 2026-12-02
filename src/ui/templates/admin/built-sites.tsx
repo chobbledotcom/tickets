@@ -17,7 +17,6 @@ import {
   defineRecordPages,
   formFields,
 } from "#templates/admin/resource-pages.tsx";
-import { guideFooterFor } from "#templates/components/actions.tsx";
 import { saveFormComponent } from "#templates/components/save-form.tsx";
 import { getBuiltSiteForm } from "#templates/fields/admin.ts";
 import type { AdminSession, ListingWithCount } from "#types";
@@ -36,19 +35,17 @@ export const adminBuiltSitesPage = (
 
   return renderAdminPageSpec({
     actions: <BuiltSitesListActions />,
-    active: "/admin/built-sites",
     body: (
-      <>
-        <BuiltSitesListBody
-          hostingIds={hostingIds}
-          renewalTiers={renewalTiers}
-          sites={sites}
-          sort={sort}
-        />
-        {guideFooterFor("/admin/guide#built-sites", "built_sites.guide_link")}
-      </>
+      <BuiltSitesListBody
+        hostingIds={hostingIds}
+        renewalTiers={renewalTiers}
+        sites={sites}
+        sort={sort}
+      />
     ),
     flash: { success: successMessage },
+    guide: true,
+    route: "builtSites",
     session,
     title: t("built_sites.list_title"),
   });

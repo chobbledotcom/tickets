@@ -34,6 +34,8 @@ import { ctxStandInNames } from "#shared/package-privacy.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Layout } from "#templates/layout.tsx";
+import { reviewLabels } from "#templates/public/review-labels.ts";
+import { reviewsSection } from "#templates/public/reviews-body.tsx";
 import { PublicNav } from "#templates/public/shared.tsx";
 import type { ItemImageColumns, ListingWithCount } from "#types";
 import {
@@ -160,6 +162,7 @@ export const ticketPage = ({
   groupDescription,
   groupImage,
   galleryImages = [],
+  reviews = [],
   prefill,
   actionUrl,
   addOns,
@@ -348,6 +351,8 @@ export const ticketPage = ({
           terms={terms}
         />
       )}
+      {!inIframe &&
+        reviewsSection(reviews, reviewLabels(), t("common.customer_reviews"))}
     </Layout>,
   );
 };

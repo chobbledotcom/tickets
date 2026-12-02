@@ -1,12 +1,4 @@
 {
-  "guide.sections.payments": "Payments",
-  "guide.sections.tax": "Tax",
-  "guide.sections.payment_setup": "Payment setup",
-  "guide.sections.refunds": "Refunds",
-  "guide.sections.ledger": "Money",
-  "guide.sections.invoices": "Invoices",
-  "guide.sections.subscriptions": "Subscriptions",
-  "guide.sections.daily_listings_and_holidays": "Daily listings & holidays",
   "guide.q.supported_payment_providers": "Which payment companies can I use?",
   "guide.a.supported_payment_providers": "<p><strong>Stripe</strong>, <strong>Square</strong>, and <strong>SumUp</strong>. Choose one in Settings and enter your key. You can switch between them at any time.</p><p><strong>SumUp</strong> works only with some currencies (mostly European ones, plus GBP, USD, and BRL). If your site's currency is not on their list, the Settings page refuses the details and asks you to pick a different company.</p>",
   "guide.q.recommended_payment_provider": "Which payment company do you recommend?",

@@ -4,15 +4,10 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
-import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import {
-  ownerApiDelete,
-  ownerApiPost,
-  ownerApiPut,
-  ownerPagePost,
-} from "./helpers.ts";
+import { ownerApiPost, ownerApiPut, ownerPagePost } from "./helpers.ts";
 
 describeWithEnv("Group parity pins", { db: true }, () => {
   const storedGroup = async (name: string) => {
@@ -122,35 +117,5 @@ describeWithEnv("Group parity pins", { db: true }, () => {
       (await groups.getAll()).find((g) => g.id === created.group.id)?.name,
     ).toBe("Pinned Name Type Group");
     expect((await groups.getAll()).map((g) => g.name)).not.toContain("123");
-  });
-
-  test("both surfaces refuse a delete whose confirmation does not match", async () => {
-    await ownerPagePost("/admin/groups", {
-      maxAttendees: "0",
-      name: "Pinned Delete Group",
-    });
-    const row = await storedGroup("Pinned Delete Group");
-
-    // The page redirects back to the confirmation page with the mismatch in
-    // the flash; the API answers 400 in JSON with the same refusal. Both keep
-    // the row.
-    const page = await ownerPagePost(`/admin/groups/${row.id}/delete`, {
-      confirmIdentifier: "Wrong Name",
-    });
-    expectRedirectWithFlash(
-      `/admin/groups/${row.id}/delete`,
-      "Group name does not match. Please type the exact group name to confirm deletion.",
-      false,
-    )(page);
-    expect((await groups.getAll()).map((g) => g.id)).toContain(row.id);
-
-    const api = await ownerApiDelete(`/api/admin/groups/${row.id}`, {
-      confirm_identifier: "Wrong Name",
-    });
-    expect(api.status).toBe(400);
-    expect((await api.json()).error).toBe(
-      "Group name does not match. Please provide the exact group name in confirm_identifier.",
-    );
-    expect((await groups.getAll()).map((g) => g.id)).toContain(row.id);
   });
 });

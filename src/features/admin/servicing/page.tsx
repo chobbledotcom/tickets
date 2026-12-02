@@ -14,18 +14,22 @@ import {
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { type Field, requireChoiceOptions } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { AdminPage } from "#templates/admin/admin-page-spec.tsx";
+import {
+  AdminPage,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import {
   ServicingEventEditLink,
   servicingEventDateLabel,
 } from "#templates/admin/servicing-events.tsx";
-import { GuideFooter, SubmitButton } from "#templates/components/actions.tsx";
+import { SubmitButton } from "#templates/components/actions.tsx";
 import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -263,7 +267,7 @@ export const renderServicingPage = ({
     : "/admin/servicing/new";
   return String(
     <AdminPage
-      active={event ? { section: "/admin/servicing" } : "/admin/servicing/new"}
+      active={navActiveOf(event ? "servicingEdit" : "servicingNew")}
       session={session}
       title={title}
     >
@@ -351,22 +355,17 @@ export const renderServicingList = (
   events: ServicingEventSummary[],
   listings: ListingWithCount[],
 ): string =>
-  String(
-    <AdminPage
-      active="/admin/servicing"
-      session={session}
-      title={t("servicing.title")}
-    >
-      {renderTable(servicingEventsTable, events, {
-        context: fieldById("name")(listings),
-        empty: t("servicing.empty"),
-        rowAttrs: () => ({
-          class: "servicing-event",
-          "data-servicing": "true",
-        }),
-      })}
-      <GuideFooter href="/admin/guide#servicing">
-        {t("servicing.guide_link")}
-      </GuideFooter>
-    </AdminPage>,
-  );
+  renderAdminPageSpec({
+    body: renderTable(servicingEventsTable, events, {
+      context: fieldById("name")(listings),
+      empty: t("servicing.empty"),
+      rowAttrs: () => ({
+        class: "servicing-event",
+        "data-servicing": "true",
+      }),
+    }),
+    guide: true,
+    route: "servicing",
+    session,
+    title: t("servicing.title"),
+  });

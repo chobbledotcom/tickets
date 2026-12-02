@@ -174,7 +174,7 @@ describe("entityPageView", () => {
 
   const view = {
     banner: Raw({ html: '<output class="warning">note</output>' }),
-    navActive: "/admin/attendees",
+    route: "attendees" as const,
     sections: [
       {
         kind: "summary" as const,

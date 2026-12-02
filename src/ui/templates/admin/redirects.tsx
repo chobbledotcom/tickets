@@ -33,7 +33,7 @@ export const getRedirectPages = (): AdminResourcePages<Redirect> =>
       add: "redirects.add_redirect",
       columns: redirectColumns(),
       empty: catalogParagraph("redirects.none"),
-      guide: "settings",
+      guide: true,
       intro: catalogParagraph("redirects.intro"),
     },
     renderFields: formFields(getRedirectForm),

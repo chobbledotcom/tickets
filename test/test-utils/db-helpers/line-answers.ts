@@ -36,17 +36,17 @@ export const readStoredLineAnswers = async (
          ORDER BY given.question_id, row.listing_id, row.id`,
   );
   const key = await getTestPrivateKey();
-  const stored: StoredLineAnswer[] = [];
-  for (const row of rows) {
-    stored.push({
-      listingId: row.listing_id,
-      packageGroupId: row.package_group_id,
-      parentListingId: row.parent_listing_id,
-      questionId: row.question_id,
-      text: await decryptWithOwnerKey(row.encrypted_text, key),
-    });
-  }
-  return stored;
+  return Promise.all(
+    rows.map(
+      async (row): Promise<StoredLineAnswer> => ({
+        listingId: row.listing_id,
+        packageGroupId: row.package_group_id,
+        parentListingId: row.parent_listing_id,
+        questionId: row.question_id,
+        text: await decryptWithOwnerKey(row.encrypted_text, key),
+      }),
+    ),
+  );
 };
 
 /** How many answers each booking row of the attendee holds, by the date of

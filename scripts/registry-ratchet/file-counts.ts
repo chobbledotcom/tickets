@@ -16,7 +16,7 @@ import type { RegistryName } from "./registries.ts";
 import { countsRatchet, type Ratchet } from "./run.ts";
 
 /** One check that holds one count per file. */
-export interface FileCountCheck {
+interface FileCountCheck {
   collect: Collector;
   /** What one file counts now. A file that counts zero holds no entry. */
   countOf: (file: string, content: string) => number;

@@ -11,7 +11,6 @@ import { handleRequest } from "#routes";
 import {
   assertAdminHtml,
   expectFlashRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -74,8 +73,6 @@ const runFields = async (
 };
 
 describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
-  testRequiresAuth(REBUILD_PATH);
-
   test("the page lists the waiting records and asks for a provider each", async () => {
     await bookLegacyPaidAttendee("sess_route_waiting", "pi_route_waiting");
     await assertAdminHtml(

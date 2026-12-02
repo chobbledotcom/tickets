@@ -22,7 +22,6 @@ import {
   adminFormPost,
   adminGet,
   createTestManagerSession,
-  editorGetStatus,
   postFormAs,
 } from "#test-utils/session.ts";
 import { settingsAsStored } from "#test-utils/settings.ts";
@@ -340,10 +339,6 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expectRedirect(response, /^\/admin\/invoices\/1(\?|$)/);
 
     await assertAdminHtmlWithCookie("/admin/invoices/1", cookie, "Invoice 1");
-  });
-
-  test("an editor cannot reach invoices", async () => {
-    expect(await editorGetStatus("/admin/invoices")).toBe(403);
   });
 
   test("an unknown invoice is not found for view, cancel, or delete", async () => {

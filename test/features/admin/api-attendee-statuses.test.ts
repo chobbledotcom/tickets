@@ -295,17 +295,6 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       expect(await getAttendeeStatus(status.id)).toBeNull();
     });
 
-    test("rejects a delete with the wrong confirmation", async () => {
-      const status = await createStatus("Protected");
-
-      await expectApiErrorIncludes(
-        deleteJson(statusPath(status.id), { confirm_identifier: "Wrong" }),
-        400,
-        "does not match",
-      );
-      expect((await getAttendeeStatus(status.id))?.name).toBe("Protected");
-    });
-
     test("refuses deleting the public default", async () => {
       const seed = await seededStatus();
       await createStatus("Spare");

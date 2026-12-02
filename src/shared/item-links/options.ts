@@ -1,0 +1,46 @@
+/** The link targets an admin can pick, and which ones belong to public Site
+ *  content. The image library and the review form offer the same list. */
+
+import { getAllGroupNames } from "#db/groups.ts";
+import { getAllListingOptions } from "#db/listings/catalog.ts";
+import { getNewsPostNames } from "#db/news-posts.ts";
+import { sitePages } from "#db/site-pages.ts";
+import { type AdminLevel, isSiteRole } from "#types";
+import type { ItemLinkOption, ItemLinkType } from "./target.ts";
+
+/** Options of one always-active type from (id, label) pairs. Groups, news
+ *  posts, and pages have no deactivated state. */
+const activeOptionsOfType =
+  (type: ItemLinkType) =>
+  (entries: Iterable<readonly [number, string]>): ItemLinkOption[] =>
+    [...entries].map(([id, label]) => ({ active: true, id, label, type }));
+
+const listingOptions = async (): Promise<ItemLinkOption[]> =>
+  (await getAllListingOptions()).map((listing) => ({
+    active: listing.active,
+    id: listing.id,
+    label: listing.name,
+    type: "listing" as const,
+  }));
+
+const groupOptions = async (): Promise<ItemLinkOption[]> =>
+  activeOptionsOfType("group")(await getAllGroupNames());
+
+/** News and page options: the Site-gated content types, shown only to a Site
+ *  role. Both are read one narrow name projection at a time. */
+const siteContentOptions = async (): Promise<ItemLinkOption[]> => [
+  ...activeOptionsOfType("news")(await getNewsPostNames()),
+  ...activeOptionsOfType("page")(
+    (await sitePages.getAll()).map((page) => [page.id, page.name] as const),
+  ),
+];
+
+/** The link targets this session can manage. News posts and pages are
+ *  Site-gated (owner + editor): a manager never sees them here. */
+export const itemLinkOptions = async (
+  adminLevel: AdminLevel,
+): Promise<ItemLinkOption[]> => [
+  ...(await listingOptions()),
+  ...(await groupOptions()),
+  ...(isSiteRole(adminLevel) ? await siteContentOptions() : []),
+];
