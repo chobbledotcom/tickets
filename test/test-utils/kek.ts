@@ -72,7 +72,8 @@ export const sharesOwnerDataKey = async (
 
 /** Seed the text that a checkout from the released build staged: sealed with
  * the environment key, under the HMAC of its session id. `linkEndsAt` is when
- * a Square link stops taking payment, or null for a short checkout. */
+ * the checkout stops taking payment. That build wrote it for Stripe and Square,
+ * and null for SumUp. */
 export const seedReleasedCheckoutText = async (
   sessionId: string,
   texts: Record<string, string>,

@@ -9,19 +9,17 @@
  */
 
 import {
-  redactBundleAnswers,
+  changeCheckoutBundle,
   rewriteCheckoutBundle,
 } from "#db/checkout-bundles.ts";
 import { dropStagedCheckoutAnswers } from "#db/checkout-pending-answers.ts";
 import type { SessionRejection } from "#payment/validated-session.ts";
+import { readsAsBooking } from "#routes/api/payment-processing/metadata.ts";
 import type { ValidatedSession } from "#routes/api/webhook-types.ts";
 import { buildMetadata } from "#shared/payment-helpers.ts";
 import { parsePriceProof, withPriceProof } from "#shared/payment-signature.ts";
 import { requireValue } from "#shared/required-value.ts";
-import {
-  receiptRecord,
-  withoutCheckoutText,
-} from "#shared/session-metadata.ts";
+import { isReceiptRecord, receiptRecord } from "#shared/session-metadata.ts";
 
 /** Replace a settled session's order with its receipt: the sealed bundle of a
  * Stripe or Square checkout, or the sealed row of a SumUp checkout. A checkout
@@ -54,24 +52,37 @@ export const keepOrderReceipt = async ({
   await rewriteCheckoutBundle(token, receipt);
 };
 
-/** A rejected charge cannot book after a refund. Refund replay still reads
- * the order, but it does not need the text for an email. Unlike the bundle
- * receipt write, this write replaces only the order that it read. Thus it
- * never puts the text back over a receipt that another delivery stored. */
-export const redactRejectedOrderAnswers = async ({
+/** The receipt of a rejected order, or null when the order is a receipt
+ * already. The receipt keeps the booking lines only when the order reads as a
+ * booking. Thus a replay reads the same lines as the first delivery. */
+const rejectedReceiptOrNull = (
+  order: Readonly<Record<string, string>>,
+): Record<string, string> | null => {
+  if (isReceiptRecord(order)) return null;
+  const receipt = receiptRecord(order);
+  if (readsAsBooking(order)) return receipt;
+  const { items: _unread, ...withoutLines } = receipt;
+  return withoutLines;
+};
+
+/** A rejected charge cannot book after a refund, so its order gives way to a
+ * receipt. A replay of the refund reads only the booking lines. Unlike the
+ * bundle write of a booked session, this write replaces only the order that
+ * it read. */
+export const keepRejectedOrderReceipt = async ({
   metadata,
   replaceOrder,
 }: SessionRejection): Promise<void> => {
   if (metadata.bundle !== "") {
-    await redactBundleAnswers(metadata.bundle);
+    await changeCheckoutBundle(metadata.bundle, rejectedReceiptOrNull);
     return;
   }
   if (replaceOrder === undefined) return;
-  const record = withoutCheckoutText(metadata);
-  if (record === null) return;
+  const receipt = rejectedReceiptOrNull(metadata);
+  if (receipt === null) return;
   const proof = requireValue(
     parsePriceProof(metadata.price_proof),
     "A refunded checkout must have a price proof",
   );
-  await replaceOrder(withPriceProof(record, proof.total));
+  await replaceOrder(withPriceProof(receipt, proof.total));
 };

@@ -167,6 +167,21 @@ export const stageSignedMultiItemSumupCheckout = async (
   return { listings, reference, sessionId };
 };
 
+/** Stage a checkout that the released build made with `metadata`, mapped to
+ * `checkoutId`. Gives back the raw reference that the buyer's return names. */
+export const stageReleasedSumupCheckout = async (
+  checkoutId: string,
+  metadata: Record<string, string>,
+): Promise<string> => {
+  await setupSumUp();
+  const reference = crypto.randomUUID();
+  await setSumupCheckoutId(
+    await storeSumupCheckout(reference, metadata),
+    checkoutId,
+  );
+  return reference;
+};
+
 /** Bring a staged checkout's next recovery check forward, so a test does not
  * have to wait the real hours out. Pass `when` to place it at a exact time,
  * e.g. older than every other due row. */
