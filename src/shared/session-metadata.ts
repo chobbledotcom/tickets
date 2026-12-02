@@ -120,15 +120,6 @@ export const extractSessionMetadata = (
 
 type CheckoutRecord = Readonly<Record<string, string>>;
 
-/** Keep the order facts but remove the buyer's text answers. */
-export const withoutCheckoutText = (
-  record: CheckoutRecord,
-): Record<string, string> | null => {
-  if (record.checkout_text_answers === undefined) return null;
-  const { checkout_text_answers: _text, ...remaining } = record;
-  return remaining;
-};
-
 /** Whether the receipt of a settled order keeps each order field. It keeps
  * what a replay or the buyer's return page reads. Every field that names the
  * buyer, holds what they wrote or picked, or proves the price goes. */

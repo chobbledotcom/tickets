@@ -97,9 +97,15 @@ and the thank-you link. It keeps no personal details. The receipt stays until
 the prune deletes the row on the same schedule.
 
 An abandoned Square checkout keeps its whole sealed order for 183 days. The
-order holds the name, email address, phone number, postal address, and answers.
-The earlier release deleted the staged answers when the link ended. This trade
-is deliberate. Square can take a payment until the link ends, and the expiry
-task can fail to end a link. The site must book every paid link, so it keeps the
-order until no payment can arrive. Only the provider holds the token that opens
-an order, so a database dump with `DB_ENCRYPTION_KEY` opens no order.
+order holds the name, email address, phone number, postal address, and every
+answer, typed answers included. The earlier release deleted the typed answers
+when the link ended. This trade is deliberate. Square can take a payment until
+the link ends, and the expiry task can fail to end a link. The site must book
+every paid link, so it keeps the order until no payment can arrive. Only the
+provider holds the token that opens an order, so a database dump with
+`DB_ENCRYPTION_KEY` opens no order.
+
+A checkout from the earlier release keeps its typed answers in
+`checkout_pending_answers`. The prune task deletes them after the payments
+retention period, when the site sees the link end. If the site does not see
+the end, they go after 183 days.

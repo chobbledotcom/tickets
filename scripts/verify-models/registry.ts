@@ -115,6 +115,11 @@ export const VERIFICATION_MODULES = [
     controls: [
       ["a payable link without its handle", "step", "corruptSquareData"],
       ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
+      [
+        "answers kept after the Square retry deadline",
+        "step",
+        "lateAnswerPruneData",
+      ],
     ],
     data: "squareModelData",
     module: "SquareLinkEnd",

@@ -377,6 +377,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
         body: await settled.text(),
         status: settled.status,
       }).toMatchObject({ status: 200 });
+      expect((await postSumupWebhook()).status).toBe(200);
       expect(refund.send.calls).toHaveLength(1);
     } finally {
       refund.send.restore();
@@ -387,18 +388,30 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
   test("does not send a rejected SumUp charge twice while its first refund is not yet visible", async () => {
     const text = "Call my parent";
-    const { reference } = await stageSignedSumupCheckout("co_e2e", 1000, {
-      booking: [{ questionId: 7, text }],
-    });
+    const { listing, reference } = await stageSignedSumupCheckout(
+      "co_e2e",
+      1000,
+      { booking: [{ questionId: 7, text }] },
+    );
     expect(await readSumupOrder("co_e2e", reference)).toMatchObject({
       checkout_text_answers: expect.stringContaining(text),
     });
 
     await expectOneRefundAcrossRetries(reference, "txn_rejected_once", "GB");
 
-    const redacted = await readSumupOrder("co_e2e", reference);
-    expect(redacted).toMatchObject({ name: "Alice" });
-    expect(JSON.stringify(redacted)).not.toContain('"checkout_text_answers":');
+    const { price_proof: proof, ...receipt } = requireValue(
+      await readSumupOrder("co_e2e", reference),
+      "The receipt does not open",
+    );
+    expect(receipt).toEqual({
+      _origin: "localhost",
+      _receipt: "1",
+      allocations: "",
+      balance_attendee_id: "",
+      items: JSON.stringify([{ e: listing.id, p: 1000, q: 1 }]),
+      thank_you_url: "",
+    });
+    expect(proof).toMatch(/^1000\./);
   });
 
   test("does not release a reserved failed booking into a second SumUp refund", async () => {

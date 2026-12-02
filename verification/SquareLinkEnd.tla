@@ -49,6 +49,8 @@ EXTENDS Apalache, ModelRules, SquareLinkEndData
 \* Native lifetime, retry margin and truthful provider evidence are assumptions.
 \* Handle age facts reconstruct cutoffs. Answer facts run the expiry task and
 \* prune SQL after Square reports payment but before the site settles it.
+\* The answer check has two bounds. Cleanup keeps the answers through the retry
+\* margin. As a privacy rule, cleanup removes them after the margin.
 \* Init and one-step induction establish abstract safety for supplied facts at
 \* any finite run length. SQL races and eventual settlement are outside scope.
 \*
@@ -356,9 +358,22 @@ Prune ==
   /\ UNCHANGED <<sampledAge, checkoutCreated, linkEndEstablished, attemptHistorySafe,
                  replyHistorySafe, removalHistorySafe, awaitingSettlement, answerHistorySafe>>
 
-\* A paid reply can remove the handle, but the sealed order and the text that
-\* a released checkout staged must keep the answers through the retry margin
-\* while the checkout awaits local settlement.
+\* A paid reply can remove the handle while the checkout awaits local
+\* settlement. The answers live in the sealed order and in the text that a
+\* released checkout staged. The callback can still arrive inside the retry
+\* margin, so cleanup must keep both copies until the margin ends.
+\* @type: ($paidAnswerFactsFact) => Bool;
+AnswersKeptInMargin(sample) ==
+  ~RequiredMargin(sample.ageState) => sample.answersKept
+
+\* Privacy rule: after the margin no payment or retry can arrive, so cleanup
+\* must remove the answers. docs/scheduled-maintenance.md states this limit.
+\* A longer retention breaks this rule on purpose.
+\* @type: ($paidAnswerFactsFact) => Bool;
+AnswersGoneAfterMargin(sample) ==
+  RequiredMargin(sample.ageState) => ~sample.answersKept
+
+\* Read the cleanup sample at the current age. A false verdict stays false.
 ObserveAnswerCleanup ==
   /\ handleState = "gone"
   /\ awaitingSettlement
@@ -366,7 +381,9 @@ ObserveAnswerCleanup ==
        /\ sample.ageState = sampledAge
        /\ answerHistorySafe' :=
             ChecksStillPass(answerHistorySafe,
-              sample.handleGone /\ (sample.answersKept = ~RequiredMargin(sampledAge)))
+              /\ sample.handleGone
+              /\ AnswersKeptInMargin(sample)
+              /\ AnswersGoneAfterMargin(sample))
   /\ UNCHANGED CheckoutState
 
 \* Next permits a local event, reply, age, cleanup or pause. UNCHANGED means

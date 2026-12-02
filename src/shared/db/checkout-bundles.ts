@@ -21,7 +21,6 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
-import { withoutCheckoutText } from "#shared/session-metadata.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
 
 /** What opening a token found. A row that is gone and a row that will not open
@@ -115,15 +114,19 @@ const openBundle = async (
   }
 };
 
-/** A rejected charge needs its other order facts for refund replay. */
-export const redactBundleAnswers = async (token: string): Promise<void> => {
+/** Replace the order that a token opens with what `change` makes of it. A
+ * row that is gone or does not open, or a null from `change`, keeps the row.
+ * The write replaces only the row that it read. */
+export const changeCheckoutBundle = async (
+  token: string,
+  change: (record: Record<string, string>) => Record<string, string> | null,
+): Promise<void> => {
   const row = await loadBundle(token);
   if (row === null) return;
   const bundle = await openBundle(row, token);
   if (bundle.status !== "opened") return;
-  const record = withoutCheckoutText(bundle.record);
+  const record = change(bundle.record);
   if (record === null) return;
-  // This write must not replace a receipt another callback stored.
   await rewriteCheckoutBundle(token, record, row.sealed);
 };
 

@@ -21,7 +21,7 @@ import {
   THANK_YOU_URL,
   useCardShop,
 } from "#test/blackbox/card-shop.ts";
-import { attendeeIds } from "#test/blackbox/discos.ts";
+import { type AnswerLevel, attendeeIds } from "#test/blackbox/discos.ts";
 import type { FakeCheckout } from "#test/blackbox/fake-stripe.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
@@ -174,18 +174,70 @@ const OUTCOMES: [string, Outcome][] = [
   ],
 ];
 
+/** A buyer books one place with a typed note and is sent to Stripe. */
+const checkOutWithNote = async (
+  shop: CardShop,
+  levels?: readonly AnswerLevel[],
+) => {
+  const { sent, texts } = await bookWithTypedNotes(
+    shop.owner,
+    shop.listing,
+    levels,
+  );
+  expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
+  const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
+  return { checkout, texts };
+};
+
+/** A charge that Stripe sends with no currency is refunded. `order` changes
+ * the sealed order before the callback. `receipt` is what the order gives
+ * way to. `booked` is the roster and `page` the return page after a replay. */
+type Rejected = {
+  readonly order: Record<string, string>;
+  readonly receipt: (shop: CardShop) => Record<string, string>;
+  readonly booked: readonly [string, number][];
+  readonly page: readonly [status: number, text: string];
+};
+
+const REJECTED: [string, Rejected][] = [
+  [
+    "a refunded malformed charge keeps only a receipt with no personal details, and a replay still answers",
+    {
+      booked: [["Sealed Buyer", 0]],
+      order: {
+        address: "1 High Street",
+        phone: "+447700900123",
+        special_instructions: "Ring the bell twice",
+      },
+      page: [400, "The payment could not be read, so it was refunded."],
+      receipt: (shop) => ({
+        _origin: "localhost",
+        _receipt: "1",
+        items: JSON.stringify([{ e: shop.listing.id, p: 1000, q: 1 }]),
+      }),
+    },
+  ],
+  [
+    "a refunded malformed charge whose order does not read as a booking keeps a receipt with no lines, so a replay books no one",
+    {
+      booked: [],
+      order: { tax_policy: "{" },
+      page: [503, "We could not confirm your payment. Please contact support."],
+      receipt: () => ({ _origin: "localhost", _receipt: "1" }),
+    },
+  ],
+];
+
 describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
   const errors = setupErrorSpy();
 
   test("keeps booking text inside the sealed order until settlement", async () => {
     const shop = await open();
-    const { sent, texts } = await bookWithTypedNotes(shop.owner, shop.listing, [
+    const { checkout, texts } = await checkOutWithNote(shop, [
       "booking",
       "listing",
     ]);
-    expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
-    const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
 
     expect(await stored(checkout)).toMatchObject({
       record: { checkout_text_answers: JSON.stringify(texts) },
@@ -233,28 +285,34 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     expect(await tableRowCount("strings")).toBe(2);
   });
 
-  test("removes the email text after returning a malformed charge", async () => {
-    const shop = await open();
-    const { sent } = await bookWithTypedNotes(shop.owner, shop.listing);
-    expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
-    const checkout = requireValue(shop.fake.checkouts.at(-1), "No checkout");
-    const held = await stored(checkout);
-    if (held.status !== "opened") throw new Error("No full order");
-    const { checkout_text_answers: texts, ...redacted } = held.record;
-    expect(texts).toContain("Call my parent");
-    using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
-    expect(
-      (await deliverPayment(shop, checkout, { currency: null })).status,
-    ).toBe(200);
-    expect(await stored(checkout)).toEqual(holding(redacted));
-    expect(await tableRowCount("strings")).toBe(0);
-    expect(
-      (await deliverPayment(shop, checkout, { currency: null })).status,
-    ).toBe(200);
-    expect(shop.fake.refunds).toEqual([
-      { amount: 1000, paymentIntent: checkout.paymentIntent },
-    ]);
-  });
+  for (const [name, rejected] of REJECTED) {
+    test(name, async () => {
+      const shop = await open();
+      const { checkout } = await checkOutWithNote(shop);
+      const held = await stored(checkout);
+      if (held.status !== "opened") throw new Error("No full order");
+      expect(held.record.checkout_text_answers).toContain("Call my parent");
+      await rewriteCheckoutBundle(tokenOf(checkout), {
+        ...held.record,
+        ...rejected.order,
+      });
+      using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
+      const malformed = () =>
+        deliverPayment(shop, checkout, { currency: null });
+
+      expect((await malformed()).status).toBe(200);
+      expect(await stored(checkout)).toEqual(holding(rejected.receipt(shop)));
+      expect((await malformed()).status).toBe(200);
+      const page = await returnPage(checkout);
+
+      expect(page.status).toBe(rejected.page[0]);
+      expect(page.html).toContain(rejected.page[1]);
+      expect(shop.fake.refunds).toEqual([
+        { amount: 1000, paymentIntent: checkout.paymentIntent },
+      ]);
+      expect(await rosterOf(shop)).toEqual(rejected.booked);
+    });
+  }
 
   for (const [name, outcome] of OUTCOMES) {
     test(name, async () => {

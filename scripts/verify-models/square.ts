@@ -19,7 +19,9 @@ import {
   tlaSet,
 } from "#scripts/verify-models/data.ts";
 import {
+  type AnswerFault,
   answerFields,
+  corruptAnswerFact,
   observePaidAnswerCleanup,
 } from "#scripts/verify-models/square-answers.ts";
 import type { FetchResult } from "#shared/fetch.ts";
@@ -104,7 +106,16 @@ const replyWitnesses: readonly ReplyWitness[] = [
 ];
 const declared = movesIn(LINK_END_MOVES);
 
-type SquareFault = "none" | "lost_handle" | "lost_answers";
+type SquareFault = "none" | "lost_handle" | "lost_answers" | "kept_answers";
+
+/* jscpd:ignore-start -- static data, not code */
+const ANSWER_FAULTS: Record<SquareFault, AnswerFault | null> = {
+  kept_answers: ["margin_after", true],
+  lost_answers: ["margin_at", false],
+  lost_handle: null,
+  none: null,
+};
+/* jscpd:ignore-end */
 
 const squareDataFor = async (fault: SquareFault): Promise<string> => {
   const facts = collectMachineFacts(
@@ -182,6 +193,7 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
     toFetchResult(paidReply),
     answerAges,
   );
+  const answerFault = ANSWER_FAULTS[fault];
   return tlaModule("SquareLinkEndData", [
     `LinkStates == ${tlaSet(map((node: (typeof LINK_END_NODES)[number]) => node.id)(LINK_END_NODES))}`,
     `HandleStates == ${tlaSet(SquareLinkEndStateSchema.options)}`,
@@ -214,14 +226,7 @@ const squareDataFor = async (fault: SquareFault): Promise<string> => {
     tlaRecords(
       "PaidAnswerFacts",
       answerFields,
-      fault === "lost_answers"
-        ? corruptOneFact(
-            answers,
-            (sample) => sample.ageState === "margin_at",
-            "No answer sample exists at the Square retry deadline.",
-            (sample) => ({ ...sample, answersKept: false }),
-          )
-        : answers,
+      answerFault === null ? answers : corruptAnswerFact(answers, answerFault),
     ),
   ]);
 };
@@ -232,3 +237,6 @@ export const squareModelData = bindFirst(squareDataFor)("none");
 export const corruptSquareData = bindFirst(squareDataFor)("lost_handle");
 
 export const earlyAnswerPruneData = bindFirst(squareDataFor)("lost_answers");
+
+/** Cleanup keeps paid answers past the Square retry deadline. */
+export const lateAnswerPruneData = bindFirst(squareDataFor)("kept_answers");

@@ -123,6 +123,10 @@ const orderFrom = (
     : { status: "unreadable" };
 };
 
+/** Whether the fields of an order read as a booking. */
+export const readsAsBooking = (record: Record<string, string>): boolean =>
+  orderFrom(extractSessionMetadata(record), false, null).status === "read";
+
 /** The fields of a session's order, or why there are none. */
 type OrderFields =
   | { status: "fields"; fields: SessionMetadata; receipt: boolean }

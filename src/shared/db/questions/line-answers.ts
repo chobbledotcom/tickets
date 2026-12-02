@@ -172,28 +172,47 @@ export const listingNamesOf = (
 ): Map<number, string> =>
   new Map(entries.map(({ listing }) => [listing.id, listing.name]));
 
-/** The names of everything a booking page can book. */
-export const pageLineNames = ({
-  childrenByParentId,
-  listings,
-  packages,
-}: LinePage): LineNames => ({
+/** The names that a booking page shows: each listing in `shownIds`, the
+ * children of those listings, and each package that shows its members. A
+ * posted field can name any line, so a name that the page hides must stay
+ * out of every message. */
+export const pageLineNames = (
+  { childrenByParentId, listings, packages }: LinePage,
+  shownIds: ReadonlySet<number>,
+): LineNames => ({
   listings: listingNamesOf([
-    ...listings,
-    ...[...childrenByParentId.values()].flat(),
+    ...listings.filter(({ listing }) => shownIds.has(listing.id)),
+    ...[...childrenByParentId]
+      .filter(([parentId]) => shownIds.has(parentId))
+      .flatMap(([, children]) => children),
   ]),
-  packages: new Map(packages.map((pkg) => [pkg.groupId, pkg.name])),
+  packages: new Map(
+    packages
+      .filter((pkg) => !pkg.hideListings)
+      .map((pkg) => [pkg.groupId, pkg.name]),
+  ),
 });
 
-/** Whether a line rests in a package that hides its members. The buyer never
- * sees such a line, so it owes no answer. */
-export const inHiddenPackage = (
+/** Whether a line rests in a package that hides its members. */
+const inHiddenPackage = (
   slot: LineSlot,
   packages: LinePage["packages"],
 ): boolean =>
   packages.some(
     (pkg) => pkg.hideListings && pkg.groupId === slot.packageGroupId,
   );
+
+/** Whether the buyer can see a line, so that the page asks about it. The
+ * line's own listing, or the parent of a line under a parent, must be in
+ * `shownIds`: the listings that a row on the page books. A line in a package
+ * that hides its members is never seen. The page and the booking form both
+ * use this rule, so a line owes an answer only when the page has its field. */
+export const buyerSeesLine =
+  (packages: LinePage["packages"], shownIds: ReadonlySet<number>) =>
+  (slot: LineSlot): boolean =>
+    shownIds.has(
+      slot.parentListingId === 0 ? slot.listingId : slot.parentListingId,
+    ) && !inHiddenPackage(slot, packages);
 
 /** Whether every name that a slot's words need is known. A posted field can
  * name anything, so the submit asks before it builds the words. */

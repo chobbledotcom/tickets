@@ -27,9 +27,10 @@ import {
   PRUNE_SUMUP_RETENTION_MS,
   PRUNE_TOKENS_RETENTION_MS,
   PRUNE_UNUSED_STRINGS_RETENTION_MS,
+  WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { logDebug } from "#shared/logger.ts";
-import { isoBefore, now, nowMs } from "#shared/now.ts";
+import { DAY_MS, isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
@@ -104,25 +105,6 @@ const paymentStatement = (): PruneStatement =>
             ORDER BY payment.rowid LIMIT ${MAINTENANCE_PRUNE_BATCH}
          )`;
 
-/** Delete rows past `retentionMs`. A row of a Square checkout, marked by a
- * non-null `squareColumn`, also waits for the link's own lifetime and the
- * webhook retries after it. Square can report payment and drop its handle
- * before the callback arrives, so the handle row does not show that payment
- * is over. */
-const heldForSquareLink = (
-  table: string,
-  retentionMs: number,
-  squareColumn: string,
-): PruneStatement =>
-  boundedDelete(
-    table,
-    sql`created_at < ${isoBefore(retentionMs)}
-       AND (
-         ${sqlName(squareColumn)} IS NULL
-         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
-       )`,
-  );
-
 const loginAttemptsExpired = (): SqlStatement => {
   const cutoff = nowMs() - PRUNE_LOGINS_RETENTION_MS;
   return sql`(locked_until IS NOT NULL AND locked_until < ${cutoff})
@@ -139,17 +121,37 @@ const pruneStatements = (): PruneStatement[] => [
     sql`created_at < ${isoBefore(PRUNE_SUMUP_RETENTION_MS)} AND recovery_state IN (${sqlList(RECOVERY_PRUNABLE_NODES)})`,
   ),
   // Text staged by a checkout from the earlier release. The payments cutoff
-  // covers the short checkouts.
-  heldForSquareLink(
+  // covers the short checkouts. That release wrote `link_ends_at` for Stripe
+  // too, so only the handle row marks a live Square link. When the expiry
+  // task drops the handle, it writes the end it saw into `link_ends_at`. The
+  // row then waits for the webhook retries after that end, because a paid
+  // link also drops its handle before the callback arrives. Past Square's own
+  // page lifetime plus the webhook window, no link can take payment, so the
+  // text goes even if the handle row remains.
+  boundedDelete(
     "checkout_pending_answers",
-    PRUNE_PAYMENTS_RETENTION_MS,
-    "link_ends_at",
+    sql`created_at < ${isoBefore(PRUNE_PAYMENTS_RETENTION_MS)}
+       AND (
+         link_ends_at IS NULL
+         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
+         OR (
+           link_ends_at < ${isoBefore(WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS)}
+           AND NOT EXISTS (
+             SELECT 1 FROM square_link_ends AS handle
+              WHERE handle.session_index = checkout_pending_answers.session_index
+           )
+         )
+       )`,
   ),
-  // Use the provider limits, not the current checkout window.
-  heldForSquareLink(
+  // Use the provider limits, not the current checkout window. Square can
+  // report payment and drop its handle before the callback arrives.
+  boundedDelete(
     "checkout_bundles",
-    CHECKOUT_BUNDLE_RETENTION_MS,
-    "session_index",
+    sql`created_at < ${isoBefore(CHECKOUT_BUNDLE_RETENTION_MS)}
+       AND (
+         session_index IS NULL
+         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
+       )`,
   ),
   // A Square link stops taking payment at Square's native lifetime (180 days)
   // at the latest, whatever the expiry task did, so a handle row older than

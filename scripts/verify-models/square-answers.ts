@@ -12,7 +12,7 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { insertInto } from "#db/write.ts";
-import type { TlaFact } from "#scripts/verify-models/data.ts";
+import { corruptOneFact, type TlaFact } from "#scripts/verify-models/data.ts";
 import {
   moveClockTo,
   observeInOrder,
@@ -32,6 +32,21 @@ export const answerFields = {
 
 type SampleAge = { ageState: string; milliseconds: number };
 type AnswerFact = TlaFact<typeof answerFields>;
+
+/** The age of the cleanup sample that a control changes, and the wrong
+ * verdict that it gives that sample. */
+export type AnswerFault = readonly [ageState: string, answersKept: boolean];
+
+export const corruptAnswerFact = (
+  answers: readonly AnswerFact[],
+  [ageState, answersKept]: AnswerFault,
+): readonly AnswerFact[] =>
+  corruptOneFact(
+    answers,
+    (sample) => sample.ageState === ageState,
+    `No answer sample exists at ${ageState}.`,
+    (sample) => ({ ...sample, answersKept }),
+  );
 
 const STAGED_TEXT = JSON.stringify({ "7": "Coming by bus" });
 
