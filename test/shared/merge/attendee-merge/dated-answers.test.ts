@@ -45,7 +45,7 @@ describeWithEnv("a merge of answers on booking rows", { db: true }, () => {
       await saveLineAnswer(target.id, listing.id, question.id, "Ava", path);
       await saveLineAnswer(source.id, listing.id, question.id, "Ben", path);
 
-      expect((await mergedLineTexts(source, target)).sort()).toEqual([
+      expect((await mergedLineTexts(source, target)).toSorted()).toEqual([
         "Ava",
         "Ben",
       ]);

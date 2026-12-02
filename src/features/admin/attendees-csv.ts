@@ -16,6 +16,7 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { type Column, CSV } from "#shared/csv/index.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
+import { groupToNestedMap } from "#shared/nested-map.ts";
 import { formatDatetimeShortInTz } from "#shared/timezone.ts";
 import { DEFAULT_TIMEZONE } from "#shared/timezone-default.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
@@ -117,23 +118,15 @@ const indexLineAnswers = (
   attendees: readonly Attendee[],
   answers: AttendeeQuestionData["lineAnswerMap"],
 ): Map<number, Map<Attendee, string>> => {
-  const texts = new Map<number, Map<Attendee, string>>();
-  for (const row of attendees) {
-    const rowAnswers = answers?.get(row.id);
-    if (!rowAnswers?.length) continue;
-
-    for (const answer of rowAnswers) {
-      if (!belongsToExportRow(answer, row)) continue;
-
-      let rows = texts.get(answer.questionId);
-      if (rows === undefined) {
-        rows = new Map();
-        texts.set(answer.questionId, rows);
-      }
-      rows.set(row, answer.text);
-    }
-  }
-  return texts;
+  const cells = attendees.flatMap((row) =>
+    (answers?.get(row.id) ?? [])
+      .filter((answer) => belongsToExportRow(answer, row))
+      .map((answer) => ({ answer, row })),
+  );
+  return groupToNestedMap(
+    ({ answer }: (typeof cells)[number]) => answer.questionId,
+    ({ answer, row }) => [row, answer.text] as const,
+  )(cells);
 };
 
 /** One column per custom question, each cell the attendee's chosen answer (for

@@ -392,8 +392,11 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   test("keeps a charge-mismatched booking and records a terminal refund", async () => {
     await setupStripe();
     const id = "cs_direct_charge_mismatch";
-    const { data, listing } = await singleListingPayment(id, 1000);
-    data.verdict = { agreed: 900, verdict: "mismatch" };
+    const { data: paid, listing } = await singleListingPayment(id, 1000);
+    const data = {
+      ...paid,
+      verdict: { agreed: 900, verdict: "mismatch" as const },
+    };
     using refund = stubRefundPayment("re_mismatch");
 
     const result = await processPaymentSession(id, data);

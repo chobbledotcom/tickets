@@ -6,10 +6,10 @@
  * line-answer-form.test.ts. */
 
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
-import { deliverPayment, openCardShop } from "#test/blackbox/card-shop.ts";
+import { deliverPayment, useCardShop } from "#test/blackbox/card-shop.ts";
 import {
   type AnswerLevel,
   addDiscos,
@@ -25,7 +25,6 @@ import {
   withPupilName,
 } from "#test/blackbox/discos.ts";
 import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
-import type { FakeStripe } from "#test/blackbox/fake-stripe.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -54,11 +53,7 @@ describeWithEnv(
   "a question that asks once for each listing",
   { db: true },
   () => {
-    let fake: FakeStripe | undefined;
-    afterEach(async () => {
-      await fake?.close();
-      fake = undefined;
-    });
+    const cards = useCardShop();
 
     test("a free order keeps one answer for each listing, and the attendee page shows each with its listing", async () => {
       const shop = await withPupilName(await openDiscos());
@@ -255,8 +250,7 @@ describeWithEnv(
 
     for (const [level, answers, shown, typed] of PAID_ORDERS) {
       test(`a paid order asked ${level} keeps the answers out of Stripe, and the webhook files each against its line`, async () => {
-        const cardShop = await openCardShop();
-        fake = cardShop.fake;
+        const cardShop = await cards.open();
         const shop = await withPupilName(
           await addDiscos(cardShop.owner, cardShop.api, 500),
           undefined,
