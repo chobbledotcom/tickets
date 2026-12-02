@@ -56,7 +56,6 @@ export const MODIFIER_FIELDS = [
   },
   {
     hint: "modifiers.form.value_hint",
-    inputmode: "decimal",
     key: "calcValue",
     kind: "price",
     label: "modifiers.form.value",
@@ -99,7 +98,6 @@ export const MODIFIER_FIELDS = [
   },
   {
     hint: "modifiers.form.min_subtotal_hint",
-    inputmode: "decimal",
     key: "minSubtotal",
     kind: "price",
     label: "modifiers.min_subtotal.label",

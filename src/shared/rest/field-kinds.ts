@@ -199,7 +199,7 @@ const questionDisplayTypeViews = (key: string) =>
  *  declaration, so it throws where the table loads. */
 const choiceValues = (field: FieldSpec): [string, ...string[]] =>
   firstOf(
-    (field.choices ?? []).map(({ value }) => value),
+    field.choices!.map(({ value }) => value),
     `The select field ${field.key} declares no choices`,
   );
 

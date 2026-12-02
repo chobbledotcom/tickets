@@ -89,8 +89,6 @@ export type FieldSpec = {
   readonly hintFirst?: true;
   /** Trusted HTML shown as the field's hint. */
   readonly hintHtml?: string;
-  /** The browser input hint, such as `decimal`. */
-  readonly inputmode?: string;
   /** The catalog key of the refusal for a value the select does not offer. */
   readonly invalidMessageKey?: string;
   readonly key: string;

@@ -110,7 +110,7 @@ const selectBox = (
   field: FormField & { kind: "select" },
 ): ChoiceField<"select"> => {
   const options = firstOf(
-    (field.choices ?? []).map(({ label, value }) => ({
+    field.choices!.map(({ label, value }) => ({
       label: t(label),
       value,
     })),
@@ -160,7 +160,6 @@ const textFacts = (field: FormField & { kind: TextKind }) => ({
   ...whenDefined("autocomplete", field.autocomplete),
   ...boxHint(field),
   ...whenDefined("hintHtml", field.hintHtml),
-  ...whenDefined("inputmode", field.inputmode),
   ...whenDefined("defaultValue", defaultText(field)),
   label: t(field.label),
   ...boxCap(field),
@@ -194,7 +193,7 @@ const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
 /** A money box. The field supplies its parse and its check. */
 const priceBox = (field: FormField & { kind: "price" }): TextBox<string> => ({
   ...textFacts(field),
-  inputmode: field.inputmode ?? "decimal",
+  inputmode: "decimal",
   type: "text",
 });
 
