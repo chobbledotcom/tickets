@@ -31,6 +31,7 @@ const groupField = (key: string): FieldSpec => {
 };
 
 /** The catalog keys of the group form. */
+/* jscpd:ignore-start -- static data, not code */
 const GROUP_COPY = {
   descriptionHint: "fields.group.description_hint",
   descriptionPlaceholder: "fields.listing.description_placeholder",
@@ -45,6 +46,7 @@ const GROUP_COPY = {
   terms: "fields.group.terms",
   termsHint: "fields.group.terms_hint",
 } as const;
+/* jscpd:ignore-end */
 
 /** The catalog keys of one group toggle. */
 const toggleCopy = (name: string) => {
