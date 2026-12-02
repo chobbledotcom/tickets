@@ -20,10 +20,13 @@ import { createReviewSiteGateway } from "#scripts/etsy-import/review-site.ts";
 import { scrapeEtsyReviews } from "#scripts/etsy-import/reviews.ts";
 import {
   createSiteGateway,
-  ETSY_SOURCE_NAME,
+  type EtsyListingLink,
+  etsyListingLinksOf,
+  etsySourceMatches,
   freshReads,
+  oneEtsySource,
+  resolveCurrency,
   type SiteGateway,
-  type SiteLink,
   type SiteSource,
 } from "#scripts/etsy-import/site.ts";
 import {
@@ -31,7 +34,6 @@ import {
   parseSnapshotText,
   snapshotText,
 } from "#scripts/etsy-import/snapshot.ts";
-import { indexUnique } from "#scripts/etsy-import/unique.ts";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { ItemLinkOption } from "#shared/item-links/target.ts";
@@ -136,17 +138,8 @@ const importSnapshot = async (
 
 /** The one Etsy source, or a refusal when the site has none or several. */
 const etsySource = async (gateway: SiteGateway): Promise<SiteSource> => {
-  const sources = (await gateway.listSources()).filter(
-    (source) => source.name === ETSY_SOURCE_NAME,
-  );
-  if (sources.length === 0) throw new Error("The site has no Etsy source.");
-  if (sources.length > 1) {
-    throw new Error(
-      "The site has more than one Etsy source. Keep one and delete the others.",
-    );
-  }
-  const source = sources[0];
-  if (source === undefined) throw new Error("The site has no Etsy source.");
+  const source = oneEtsySource(etsySourceMatches(await gateway.listSources()));
+  if (source === null) throw new Error("The site has no Etsy source.");
   return source;
 };
 
@@ -157,28 +150,12 @@ type PriceRow = {
   readonly unit_price?: number;
 };
 
-type EtsyListingLink = { readonly etsyId: string; readonly listingId: number };
-
-/** Every Etsy listing link, with one Etsy id per listing. Two ids for one
- *  listing is a data conflict the operator must resolve. */
+/** Every Etsy listing link, with one Etsy id per listing. */
 const etsyListingLinks = async (
   gateway: SiteGateway,
 ): Promise<EtsyListingLink[]> => {
   const source = await etsySource(gateway);
-  const links = (await gateway.listLinks(source.id)).filter(
-    (link): link is SiteLink & { externalId: string } =>
-      link.linkType === "listing" && link.externalId !== null,
-  );
-  const linkByListing = indexUnique(
-    links,
-    (link) => link.linkId,
-    (previous, next) =>
-      `Etsy links ${previous.externalId} and ${next.externalId} both point at listing ${next.linkId}. Keep one.`,
-  );
-  return [...linkByListing.values()].map((link) => ({
-    etsyId: link.externalId,
-    listingId: link.linkId,
-  }));
+  return etsyListingLinksOf(await gateway.listLinks(source.id));
 };
 
 /** Update or plan one row for each linked listing. */
@@ -216,12 +193,7 @@ const priceRows = async (
 const refreshPrices = async (options: PriceOptions): Promise<number> => {
   const gateway = await siteGateway();
   const { currency: siteCurrency } = await gateway.listListings();
-  const currency = options.currency ?? siteCurrency;
-  if (currency === null) {
-    throw new Error(
-      "The site did not name its currency. Pass --currency to set it.",
-    );
-  }
+  const currency = resolveCurrency(siteCurrency, options.currency);
   const links = await etsyListingLinks(gateway);
   const prices = await fetchEtsyPrices({
     country: options.country,

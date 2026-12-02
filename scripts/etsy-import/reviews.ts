@@ -6,7 +6,7 @@
 
 import * as v from "valibot";
 import { actorIdOf } from "#scripts/etsy-import/actor-id.ts";
-import { apifyPost, datasetSchema } from "#scripts/etsy-import/apify.ts";
+import { apifyRunSync, datasetSchema } from "#scripts/etsy-import/apify.ts";
 
 /** The Apify actor that reads shop reviews. */
 export const REVIEW_ACTOR = "themineworks~etsy-reviews-scraper";
@@ -66,15 +66,15 @@ const reviewOf = (row: v.InferOutput<typeof ReviewRowSchema>): EtsyReview => ({
 export const scrapeEtsyReviews = async (
   options: ScrapeReviewOptions,
 ): Promise<EtsyReview[]> => {
-  const raw = await apifyPost(
-    options.fetch,
-    `/acts/${REVIEW_ACTOR}/run-sync-get-dataset-items?format=json`,
-    options.token,
+  const raw = await apifyRunSync(
+    options,
+    REVIEW_ACTOR,
     {
       maxReviews: options.maxReviews,
       shops: [options.shop],
       sort: "most_recent",
     },
+    "The review actor did not return a list of reviews.",
   );
   const rawRows = v.safeParse(
     v.array(v.looseObject({ _type: v.optional(v.string()) })),

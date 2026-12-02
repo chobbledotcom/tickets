@@ -6,6 +6,7 @@
 
 import * as v from "valibot";
 import { delay } from "#shared/now.ts";
+import { arrayOrThrow } from "#shared/validation/parse.ts";
 
 /** The Apify actor that reads an Etsy shop. */
 export const ETSY_ACTOR_ID = "unfenced-group~etsy-scraper";
@@ -108,6 +109,23 @@ export const apifyPost = (
 /** The answer body of a run-sync dataset: one array of one item shape. */
 export const datasetSchema = <T>(item: v.GenericSchema<T>) => v.array(item);
 
+/** Run one actor synchronously and return its dataset rows. The actor path and
+ *  bearer request live here, so every actor uses one run-sync boundary. */
+export const apifyRunSync = async (
+  options: Pick<ScrapeOptions, "fetch" | "token">,
+  actor: string,
+  body: unknown,
+  refusal: string,
+): Promise<unknown[]> => {
+  const raw = await apifyPost(
+    options.fetch,
+    `/acts/${actor}/run-sync-get-dataset-items?format=json`,
+    options.token,
+    body,
+  );
+  return arrayOrThrow(raw, refusal);
+};
+
 const parse = <T>(
   schema: v.GenericSchema<T>,
   value: unknown,
@@ -153,11 +171,7 @@ const readDataset = async (
     options,
     `/datasets/${datasetId}/items?clean=true`,
   );
-  const parsed = v.safeParse(v.array(v.unknown()), items);
-  if (!parsed.success) {
-    throw new Error("The Apify dataset is not a list of items.");
-  }
-  return parsed.output;
+  return arrayOrThrow(items, "The Apify dataset is not a list of items.");
 };
 
 /** Run the Etsy actor for one shop and return its raw rows. */

@@ -7,8 +7,8 @@
 
 import * as v from "valibot";
 import { actorIdOf } from "#scripts/etsy-import/actor-id.ts";
-import { apifyPost, datasetSchema } from "#scripts/etsy-import/apify.ts";
-import { minorUnits } from "#scripts/etsy-import/money.ts";
+import { apifyRunSync, datasetSchema } from "#scripts/etsy-import/apify.ts";
+import { toMinorUnits } from "#shared/currency.ts";
 
 /** The Apify actor that reads exact prices for known listings. */
 export const PRICE_ACTOR = "parsebird~etsy-scraper";
@@ -35,10 +35,9 @@ export const fetchEtsyPrices = async (
 ): Promise<ReadonlyMap<string, number>> => {
   const ids = [...new Set(options.ids)];
   if (ids.length === 0) return new Map();
-  const raw = await apifyPost(
-    options.fetch,
-    `/acts/${PRICE_ACTOR}/run-sync-get-dataset-items?format=json`,
-    options.token,
+  const raw = await apifyRunSync(
+    options,
+    PRICE_ACTOR,
     {
       country: options.country,
       currency: options.currency,
@@ -47,6 +46,7 @@ export const fetchEtsyPrices = async (
       listingIds: ids,
       maxItems: ids.length,
     },
+    "The price actor did not return a list of prices.",
   );
   const parsed = v.safeParse(datasetSchema(PriceItemSchema), raw);
   if (!parsed.success) {
@@ -61,7 +61,10 @@ export const fetchEtsyPrices = async (
     }
     const amount = item.priceInclVat ?? item.price;
     // single-assignment-ignore: The price map indexes each listing once.
-    prices.set(actorIdOf(item.listingId), minorUnits(amount, options.currency));
+    prices.set(
+      actorIdOf(item.listingId),
+      toMinorUnits(amount, options.currency),
+    );
   }
   return prices;
 };

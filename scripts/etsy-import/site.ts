@@ -5,6 +5,7 @@
  */
 
 import * as v from "valibot";
+import { indexUnique } from "#scripts/etsy-import/unique.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -51,7 +52,80 @@ export type SiteLink = {
   readonly sourceName: string;
 };
 
+export type EtsyListingLink = {
+  readonly etsyId: string;
+  readonly listingId: number;
+};
+
+/** The links that name an external id. */
+export const linksWithExternalId = (
+  links: readonly SiteLink[],
+): (SiteLink & { externalId: string })[] =>
+  links.filter(
+    (link): link is SiteLink & { externalId: string } =>
+      link.externalId !== null,
+  );
+
+/** The Etsy listing links, with one Etsy id per listing and one listing per
+ *  Etsy id. A repeated key either way is an operator conflict. */
+export const etsyListingLinksOf = (
+  links: readonly SiteLink[],
+): EtsyListingLink[] => {
+  const listingLinks = linksWithExternalId(links).filter(
+    (link) => link.linkType === "listing",
+  );
+  const byListing = indexUnique(
+    listingLinks,
+    (link) => link.linkId,
+    (previous, next) =>
+      `Etsy links ${previous.externalId} and ${next.externalId} both point at listing ${next.linkId}. Keep one.`,
+  );
+  indexUnique(
+    listingLinks,
+    (link) => link.externalId,
+    (previous, next) =>
+      `Etsy id ${next.externalId} points at listings ${previous.linkId} and ${next.linkId}. Keep one.`,
+  );
+  return [...byListing.values()].map((link) => ({
+    etsyId: link.externalId,
+    listingId: link.linkId,
+  }));
+};
+
 export type ImageUpload = v.InferOutput<typeof CreateImageBodySchema>;
+
+/** The Etsy sources in one site's source list. */
+export const etsySourceMatches = (
+  sources: readonly SiteSource[],
+): readonly SiteSource[] =>
+  sources.filter((source) => source.name === ETSY_SOURCE_NAME);
+
+/** The one Etsy source, or null. Several sources are an operator conflict. */
+export const oneEtsySource = (
+  sources: readonly SiteSource[],
+): SiteSource | null => {
+  if (sources.length > 1) {
+    throw new Error(
+      "The site has more than one Etsy source. Keep one and delete the others.",
+    );
+  }
+  return sources[0] ?? null;
+};
+
+/** The site currency, or the operator's override. A site with neither is a
+ *  configuration fault. */
+export const resolveCurrency = (
+  siteCurrency: string | null,
+  override: string | null,
+): string => {
+  const currency = override ?? siteCurrency;
+  if (currency === null) {
+    throw new Error(
+      "The site did not name its currency. Pass --currency to set it.",
+    );
+  }
+  return currency;
+};
 
 export type SiteGateway = {
   readonly createImage: (body: ImageUpload) => Promise<number>;

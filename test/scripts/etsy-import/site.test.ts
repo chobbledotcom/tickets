@@ -1,6 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { createSiteGateway, freshReads } from "#scripts/etsy-import/site.ts";
+import {
+  createSiteGateway,
+  etsyListingLinksOf,
+  etsySourceMatches,
+  freshReads,
+  oneEtsySource,
+  resolveCurrency,
+} from "#scripts/etsy-import/site.ts";
 
 type Request = { body?: unknown; method: string; path: string };
 
@@ -47,6 +54,50 @@ const link = {
 };
 
 describe("Etsy site gateway", () => {
+  test("selects the one Etsy source and refuses a duplicate", () => {
+    const etsy = { id: 2, name: "Etsy", urlPattern: source.url_pattern };
+    const other = { ...etsy, id: 3, name: "Shop" };
+    expect(etsySourceMatches([etsy, other])).toEqual([etsy]);
+    expect(oneEtsySource([etsy])).toEqual(etsy);
+    expect(oneEtsySource([])).toBeNull();
+    expect(() => oneEtsySource([etsy, { ...etsy, id: 3 }])).toThrow(
+      "The site has more than one Etsy source. Keep one and delete the others.",
+    );
+  });
+
+  test("resolves the site currency or the override", () => {
+    expect(resolveCurrency("GBP", null)).toBe("GBP");
+    expect(resolveCurrency("GBP", "EUR")).toBe("EUR");
+    expect(resolveCurrency(null, "USD")).toBe("USD");
+    expect(() => resolveCurrency(null, null)).toThrow(
+      "The site did not name its currency. Pass --currency to set it.",
+    );
+  });
+
+  test("keeps one Etsy listing link per id and refuses a conflict", () => {
+    const listingLink = (externalId: string, linkId: number) => ({
+      externalId,
+      linkId,
+      linkType: "listing",
+      sourceName: "Etsy",
+    });
+    expect(etsyListingLinksOf([listingLink("111", 1)])).toEqual([
+      { etsyId: "111", listingId: 1 },
+    ]);
+    expect(
+      etsyListingLinksOf([
+        listingLink("111", 1),
+        { ...listingLink("222", 2), linkType: "group" },
+      ]),
+    ).toEqual([{ etsyId: "111", listingId: 1 }]);
+    expect(() =>
+      etsyListingLinksOf([listingLink("111", 1), listingLink("111", 2)]),
+    ).toThrow("Etsy id 111 points at listings 1 and 2. Keep one.");
+    expect(() =>
+      etsyListingLinksOf([listingLink("111", 1), listingLink("222", 1)]),
+    ).toThrow("Etsy links 111 and 222 both point at listing 1. Keep one.");
+  });
+
   test("adds a fresh query to every GET and nothing to a write", async () => {
     const { calls, transport } = transportOf(() => ({}));
     const fresh = freshReads(transport, () => "nonce");

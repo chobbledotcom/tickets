@@ -13,7 +13,6 @@ import {
   type ListingRef,
 } from "#scripts/etsy-import/match.ts";
 import { mirrorImages } from "#scripts/etsy-import/mirror.ts";
-import { minorUnits } from "#scripts/etsy-import/money.ts";
 import {
   emptyImageReport,
   type RowImageReport,
@@ -26,6 +25,7 @@ import type {
   SiteSource,
 } from "#scripts/etsy-import/site.ts";
 import type { EtsySnapshotRow } from "#scripts/etsy-import/snapshot.ts";
+import { toMinorUnits } from "#shared/currency.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type {
   CreateListingBody,
@@ -36,17 +36,27 @@ type PriceDecision =
   | { readonly kind: "known"; readonly minor: number }
   | { readonly kind: "pending" };
 
-type RowPlan =
-  | { readonly kind: "create" }
-  | { readonly kind: "link"; readonly listing: ListingRef }
-  | { readonly kind: "linked"; readonly listing: ListingRef };
-
-type Chosen = {
-  readonly plan: RowPlan;
-  readonly price: PriceDecision;
-  readonly score: number | null;
-  readonly via: NonNullable<RowReport["via"]>;
-};
+type Chosen =
+  | {
+      readonly kind: "create";
+      readonly price: PriceDecision;
+      readonly score: null;
+      readonly via: "create";
+    }
+  | {
+      readonly kind: "linked";
+      readonly listing: ListingRef;
+      readonly price: PriceDecision;
+      readonly score: null;
+      readonly via: "link";
+    }
+  | {
+      readonly kind: "link";
+      readonly listing: ListingRef;
+      readonly price: PriceDecision;
+      readonly score: number | null;
+      readonly via: "exact" | "fuzzy" | "manual";
+    };
 
 type ImportableChoice = Exclude<
   ListingChoice,
@@ -64,7 +74,7 @@ const priceOf = (
   const price = row.price;
   if (price === null || wanted === null || price.currency !== wanted)
     return { kind: "pending" };
-  return { kind: "known", minor: minorUnits(price.amount, wanted) };
+  return { kind: "known", minor: toMinorUnits(price.amount, wanted) };
 };
 
 /** The body that creates one hidden product listing. The price is zero when
@@ -150,18 +160,20 @@ const choiceError = (choice: ChoiceFault): string => {
 /** Turn a matched choice into the work the row needs. */
 const planOf = (choice: ImportableChoice, price: PriceDecision): Chosen => {
   if (choice.kind === "create") {
-    return { plan: { kind: "create" }, price, score: null, via: "create" };
+    return { kind: "create", price, score: null, via: "create" };
   }
   if (choice.kind === "linked") {
     return {
-      plan: { kind: "linked", listing: choice.listing },
+      kind: "linked",
+      listing: choice.listing,
       price,
       score: null,
       via: "link",
     };
   }
   return {
-    plan: { kind: "link", listing: choice.listing },
+    kind: "link",
+    listing: choice.listing,
     price,
     score: choice.kind === "fuzzy" ? choice.score : null,
     via: choice.kind,
@@ -171,15 +183,15 @@ const planOf = (choice: ImportableChoice, price: PriceDecision): Chosen => {
 const planReport = (row: EtsySnapshotRow, chosen: Chosen): RowReport =>
   resultRow({
     action:
-      chosen.plan.kind === "create"
+      chosen.kind === "create"
         ? "would-create"
-        : chosen.plan.kind === "linked"
+        : chosen.kind === "linked"
           ? "would-update"
           : "would-link",
     chosen,
     errors: [],
     images: emptyImageReport(),
-    listingId: chosen.plan.kind === "create" ? null : chosen.plan.listing.id,
+    listingId: chosen.kind === "create" ? null : chosen.listing.id,
     price: chosen.price.kind === "known" ? "updated" : "pending",
     row,
   });
@@ -307,13 +319,12 @@ const linkExisting = async (
 
 /** Link or update an existing listing, then mirror its images. */
 const updateRow = async (
-  work: RowWork,
-  plan: Exclude<RowPlan, { kind: "create" }>,
+  work: RowWork & { readonly chosen: Exclude<Chosen, { kind: "create" }> },
 ): Promise<RowReport> => {
   const { chosen } = work;
-  const listingId = plan.listing.id;
+  const listingId = chosen.listing.id;
   let action: RowReport["action"] = "updated"; // single-assignment-ignore: The link result names the row action.
-  if (plan.kind === "link") {
+  if (chosen.kind === "link") {
     const linked = await linkExisting(work, listingId);
     if (linked !== "linked") return linked;
     action = "linked";
@@ -368,7 +379,7 @@ export const importRow = async (input: RowInput): Promise<RowReport> => {
   if (!isImportable(choice)) return errorRow(input.row, choiceError(choice));
   const chosen = planOf(choice, priceOf(input.row, input.options.currency));
   if (input.options.plan) return planReport(input.row, chosen);
-  return chosen.plan.kind === "create"
+  return chosen.kind === "create"
     ? createRow({ ...input, chosen })
-    : updateRow({ ...input, chosen }, chosen.plan);
+    : updateRow({ ...input, chosen });
 };

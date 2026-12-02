@@ -97,19 +97,29 @@ const mirrorNew = (
     return { id: imageId, items, name };
   }, "created");
 
-/** Link or create one image. */
-const mirrorOne = (
-  context: ImageContext,
-  images: SiteImage[],
+type MutableImageReport = {
+  -readonly [Key in keyof RowImageReport]: RowImageReport[Key];
+};
+
+const recordImageResult = (
+  report: MutableImageReport,
+  errors: string[],
+  name: string,
   position: number,
-  url: string,
-  imageIndex: number,
-): Promise<ImageResult> | ImageResult => {
-  const name = imageName(context.row.id, imageIndex);
-  const existing = position < 0 ? null : images[position];
-  return existing === undefined || existing === null
-    ? mirrorNew(context, name, url, imageIndex)
-    : mirrorExisting(context, existing);
+  result: ImageResult,
+  images: SiteImage[],
+): void => {
+  report[result.outcome] += 1; // single-assignment-ignore: The report counts each image outcome once.
+  if (result.error !== null) {
+    errors.push(`Image ${name}: ${result.error}`); // single-assignment-ignore: The error list grows in image order.
+  }
+  if (result.image !== null) {
+    if (position < 0) {
+      images.push(result.image); // single-assignment-ignore: The image list takes each new image once.
+    } else {
+      images[position] = result.image; // single-assignment-ignore: The image list replaces a stored image once.
+    }
+  }
 };
 
 /** Download, create and link each image of one listing. A fault on one image
@@ -125,14 +135,12 @@ export const mirrorImages = async (
   for (const [index, url] of slice.entries()) {
     const name = imageName(context.row.id, index + 1);
     const position = images.findIndex((image) => image.name === name);
-    const result = await mirrorOne(context, images, position, url, index + 1);
-    report[result.outcome] += 1; // single-assignment-ignore: The report counts each image outcome once.
-    if (result.error !== null) errors.push(`Image ${name}: ${result.error}`); // single-assignment-ignore: The error list grows in image order.
-    if (result.image !== null) {
-      if (position < 0)
-        images.push(result.image); // single-assignment-ignore: The image list takes each new image once.
-      else images[position] = result.image; // single-assignment-ignore: The image list replaces a stored image once.
-    }
+    const existing = position < 0 ? null : images[position];
+    const result =
+      existing === undefined || existing === null
+        ? await mirrorNew(context, name, url, index + 1)
+        : await mirrorExisting(context, existing);
+    recordImageResult(report, errors, name, position, result, images);
   }
   return { errors, report };
 };

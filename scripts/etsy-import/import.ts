@@ -9,6 +9,10 @@ import {
 import { importRow } from "#scripts/etsy-import/row.ts";
 import {
   ETSY_SOURCE_NAME,
+  etsySourceMatches,
+  linksWithExternalId,
+  oneEtsySource,
+  resolveCurrency,
   type SiteGateway,
   type SiteImage,
   type SiteLink,
@@ -54,13 +58,8 @@ const etsySource = async (
   plan: boolean,
 ): Promise<SiteSource | null> => {
   const sources = await gateway.listSources();
-  const matches = sources.filter((source) => source.name === ETSY_SOURCE_NAME);
-  if (matches.length > 1) {
-    throw new Error(
-      "The site has more than one Etsy source. Keep one and delete the others.",
-    );
-  }
-  return matches[0] ?? (plan ? null : await gateway.createSource());
+  const source = oneEtsySource(etsySourceMatches(sources));
+  return source ?? (plan ? null : await gateway.createSource());
 };
 
 /** The Etsy links keyed by their external id. More than one link for one id
@@ -70,10 +69,7 @@ const sourceLinks = async (
   source: SiteSource | null,
 ): Promise<ReadonlyMap<string, SiteLink>> => {
   const links = source === null ? [] : await gateway.listLinks(source.id);
-  const linked = links.filter(
-    (link): link is SiteLink & { externalId: string } =>
-      link.externalId !== null,
-  );
+  const linked = linksWithExternalId(links);
   return indexUnique(
     linked,
     (link) => link.externalId,
@@ -91,12 +87,7 @@ export const runImport = async ({
   rows,
 }: ImportDeps): Promise<ImportReport> => {
   const catalog = await gateway.listListings();
-  const currency = options.currency ?? catalog.currency;
-  if (currency === null) {
-    throw new Error(
-      "The site did not name its currency. Pass --currency to set it.",
-    );
-  }
+  const currency = resolveCurrency(catalog.currency, options.currency);
   const siteOptions = { ...options, currency };
   const source = await etsySource(gateway, options.plan);
   const links = await sourceLinks(gateway, source);

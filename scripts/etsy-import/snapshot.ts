@@ -6,6 +6,7 @@
  */
 
 import * as v from "valibot";
+import { arrayOrThrow } from "#shared/validation/parse.ts";
 
 /** The snapshot format version. A file at another version is refused. */
 export const SNAPSHOT_VERSION = 1;
@@ -222,12 +223,12 @@ const rowOf = (raw: unknown, index: number): EtsySnapshotRow => {
 /** Turn the actor's dataset rows into the snapshot rows, one per Etsy id. A
  *  row that appears twice keeps the last copy, which is the newest page. */
 export const normalizeActorRows = (raw: unknown): EtsySnapshotRow[] => {
-  const parsed = v.safeParse(v.array(v.unknown()), raw);
-  if (!parsed.success) {
-    throw new Error("The Apify actor did not return a list of items.");
-  }
+  const parsed = arrayOrThrow(
+    raw,
+    "The Apify actor did not return a list of items.",
+  );
   const byId = new Map<string, EtsySnapshotRow>();
-  parsed.output.forEach((row, index) => {
+  parsed.forEach((row, index) => {
     const normalised = rowOf(row, index);
     byId.set(normalised.id, normalised); // single-assignment-ignore: The snapshot keeps the last row for each id.
   });

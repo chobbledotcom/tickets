@@ -64,4 +64,11 @@ describe("Etsy price refresh", () => {
       fetchEtsyPrices(optionsOf(fetchFn as typeof fetch)),
     ).rejects.toThrow(/not return a list/);
   });
+
+  test("refuses a malformed price row", async () => {
+    const fetchFn = () => Promise.resolve(answer([{ currency: "GBP" }]));
+    await expect(
+      fetchEtsyPrices(optionsOf(fetchFn as typeof fetch)),
+    ).rejects.toThrow(/not return a list/);
+  });
 });

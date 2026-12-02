@@ -99,4 +99,16 @@ describe("Etsy review scrape", () => {
       }),
     ).rejects.toThrow(/not return a list/);
   });
+
+  test("refuses a dataset row that is not an object", async () => {
+    const fetchFn = () => Promise.resolve(answer([1]));
+    await expect(
+      scrapeEtsyReviews({
+        fetch: fetchFn as typeof fetch,
+        maxReviews: 20,
+        shop: "shop",
+        token: "secret",
+      }),
+    ).rejects.toThrow(/not return a list/);
+  });
 });

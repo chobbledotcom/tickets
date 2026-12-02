@@ -2,9 +2,11 @@
  *  groups that contain it always link. A page or news post links when its
  *  shown name appears in the review text or the purchased item title. */
 
-import type {
-  ItemLinkOption,
-  ItemLinkTarget,
+import {
+  type ItemLinkOption,
+  type ItemLinkTarget,
+  isSiteContentItemLinkType,
+  itemLinkTargets,
 } from "#shared/item-links/target.ts";
 
 export type ReviewLinkFacts = {
@@ -27,11 +29,11 @@ const namedContent = (
   return options
     .filter(
       (option) =>
-        (option.type === "page" || option.type === "news") &&
+        isSiteContentItemLinkType(option.type) &&
         option.label.trim().length >= 4 &&
         haystack.includes(words(option.label)),
     )
-    .map((option) => ({ id: option.id, kind: option.type }));
+    .map((option) => itemLinkTargets.of(option.type)(option.id));
 };
 
 /** The targets for one review, with one entry for each kind and id. */
@@ -42,15 +44,9 @@ export const reviewLinkTargets = ({
   text,
 }: ReviewLinkFacts): ItemLinkTarget[] => {
   const targets = [
-    ...(listingId === null
-      ? []
-      : [{ id: listingId, kind: "listing" as const }]),
-    ...groupIds.map((id) => ({ id, kind: "group" as const })),
+    ...(listingId === null ? [] : [itemLinkTargets.of("listing")(listingId)]),
+    ...groupIds.map(itemLinkTargets.of("group")),
     ...namedContent(options, text),
   ];
-  return [
-    ...new Map(
-      targets.map((target) => [`${target.kind}:${target.id}`, target]),
-    ).values(),
-  ];
+  return itemLinkTargets.unique(targets);
 };

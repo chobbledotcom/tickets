@@ -45,6 +45,13 @@ export const parseOrThrow = <TSchema extends v.GenericSchema>(
   return result.output;
 };
 
+/** Read an unknown value as an array, or throw the caller's message. */
+export const arrayOrThrow = (input: unknown, message: string): unknown[] => {
+  const result = v.safeParse(v.array(v.unknown()), input);
+  if (!result.success) throw new Error(message);
+  return result.output;
+};
+
 /** Read a JSON document's text and check it against the schema — for response
  * bodies and other JSON text that must be both parseable and well-shaped. A
  * torn text or a wrong shape throws loudly. */
