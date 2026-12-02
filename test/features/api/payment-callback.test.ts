@@ -1,18 +1,24 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
+import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import {
   type CallbackOutcome,
   settlePaymentCallback,
 } from "#routes/api/payment-callback.ts";
 import { resolveSumupCheckoutById } from "#shared/sumup/checkout-resolution.ts";
+import { releasedTextMeta } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { freeTextQuestionsOn } from "#test-utils/db-helpers/question-seeds.ts";
+import { seedReleasedCheckoutText } from "#test-utils/kek.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 import {
   BLANK_SESSION_METADATA,
   paidSession,
 } from "#test-utils/payment-session.ts";
+import { expectQueryRows } from "#test-utils/query-rows.ts";
 import {
   ourRejection,
   withRefundAnswering,
@@ -20,6 +26,7 @@ import {
 } from "#test-utils/rejected-charge.ts";
 import {
   expectBookedExactlyOnce,
+  stageReleasedSumupCheckout,
   stageSignedMultiItemSumupCheckout,
   stageSignedSumupCheckout,
   withSumupCheckoutStatus,
@@ -94,6 +101,34 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
       "/payment/success?tokens=",
     );
     await expectBookedExactlyOnce();
+  });
+
+  test("takes back the text that the released build staged for a SumUp session it ended under the raw reference", async () => {
+    const listing = await createTestListing({ unitPrice: 1000 });
+    const [question] = await freeTextQuestionsOn(listing.id, ["Access needs?"]);
+    const reference = await stageReleasedSumupCheckout(
+      "co_released_text",
+      releasedTextMeta(listing.id, question.id, {
+        email: "alice@example.com",
+        name: "Alice",
+      }),
+    );
+    await seedReleasedCheckoutText(
+      reference,
+      { [String(question.id)]: "Step-free entrance" },
+      new Date().toISOString(),
+    );
+    const stored = { error: "The price changed.", refunded: true, status: 409 };
+    await reserveSession(reference);
+    await markSessionFailed(reference, stored);
+
+    const replay = await settleStaged("co_released_text", reference);
+
+    expect(replay).toMatchObject({ kind: "settled", result: stored });
+    await expectQueryRows(
+      sql`SELECT session_index FROM checkout_pending_answers`,
+      [],
+    );
   });
 
   test("asks to be tried again when the provider's answer was unusable", async () => {
