@@ -178,5 +178,3 @@ src/ui/templates/admin/bulk-email.tsx::bulkEmailComposePage~0qxp0yv  ?? → || a
 src/ui/templates/admin/bulk-email.tsx::bulkEmailComposePage.checked~0aepv7o  ?? → || audited:1qie383 # `draft?.marketing ?? false`: the flag is a boolean, and false equals the fallback, so ?? and || agree
 
 # activity log page (ui/templates/admin/activity-log.tsx) — the route that the nav marks.
-
-src/ui/templates/public/reservations/line-questions.tsx::pageAnswerLines.children~16574ma  ?? → || audited:19f00a7 # the lookup answers an array of children or undefined; an array is always truthy

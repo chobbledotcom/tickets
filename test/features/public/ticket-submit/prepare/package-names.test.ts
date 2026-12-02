@@ -11,6 +11,7 @@ import { prepareOrder } from "#routes/public/ticket-submit/prepare.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import {
   prepareTestOrder,
   quantityForm,
@@ -131,6 +132,29 @@ describeWithEnv("selected package names", { db: true }, () => {
       ).toBe(selectSharedChild ? child.name : group.name);
     });
   }
+
+  test("a child booked on its own and under a concealed parent owes an answer only for its own row", async () => {
+    const { child, contextFor, group } = await packageParent();
+    const { question } = await seedListingLevelQuestion([child.id]);
+    const ctx = await contextFor(child);
+    const form = quantityForm(
+      { [child.id]: 1 },
+      { [group.id]: 1 },
+      { [`question${question.id}_line${child.id}_0_0`]: "Kit" },
+    );
+
+    const result = await prepareTestOrder(ctx, form);
+
+    expect(result.pricingParams.info.lineTextAnswers).toEqual([
+      {
+        listingId: child.id,
+        packageGroupId: 0,
+        parentListingId: 0,
+        questionId: question.id,
+        text: "Kit",
+      },
+    ]);
+  });
 
   test("an unselected concealed package does not rename another package's child", async () => {
     const { child, group, parent } = await packageParent();

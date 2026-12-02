@@ -7,15 +7,17 @@ import {
   type BookingNode,
   type BookingTree,
   isMemberNodeOf,
+  shownListingIds,
 } from "#booking/tree.ts";
 import type { LineSlot, QuestionWithAnswers } from "#db/question-types.ts";
 import {
-  inHiddenPackage,
+  buyerSeesLine,
   lineFieldName,
   lineKey,
   lineLabel,
   pageLineNames,
 } from "#db/questions/line-answers.ts";
+import { uniqueBy } from "#fp";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { questionFieldset } from "#templates/components/question-text.tsx";
@@ -67,27 +69,32 @@ const topLevelLine = (
   };
 };
 
+/** The line of one child under one parent node. */
+const childLine = (parent: BookingNode, { listingId }: BookingNode) => ({
+  listingId,
+  packageGroupId: 0,
+  parentListingId: parent.listingId,
+  source: `c:${parent.listingId}:${listingId}`,
+});
+
 /** The booking lines a buyer can make on the page, in page order. First come
- * the shown paths, then each child under each parent that can carry it. A line
- * of a hidden package is never named. */
+ * the top-level paths, then each child under each parent. The page asks about
+ * the lines that {@link buyerSeesLine} keeps, as the booking form does. */
 export const pageAnswerLines = (input: LinePageInput): PageLine[] => {
   const { childrenByParentId, listings, packageLimits, tree } = input;
   const packages = packageLimits.map(({ pkg }) => pkg);
-  const topLevel = tree.nodes
-    .filter((node) => node.visibility === "SHOWN")
-    .map((node) => topLevelLine(node, input))
-    .filter((line) => !inHiddenPackage(line, packages));
-  const parents = new Set(topLevel.map(({ listingId }) => listingId));
-  const children = [...parents].flatMap((parentId) =>
-    (childrenByParentId.get(parentId) ?? []).map(({ listing }) => ({
-      listingId: listing.id,
-      packageGroupId: 0,
-      parentListingId: parentId,
-      source: `c:${parentId}:${listing.id}`,
-    })),
+  const shownIds = shownListingIds(tree.nodes);
+  const names = pageLineNames(
+    { childrenByParentId, listings, packages },
+    shownIds,
   );
-  const names = pageLineNames({ childrenByParentId, listings, packages });
-  return [...topLevel, ...children].map((line) => ({
+  const lines = uniqueBy<LineShape>(lineKey)([
+    ...tree.nodes.map((node) => topLevelLine(node, input)),
+    ...tree.nodes.flatMap((node) =>
+      node.children.map((child) => childLine(node, child)),
+    ),
+  ]);
+  return lines.filter(buyerSeesLine(packages, shownIds)).map((line) => ({
     ...line,
     label: lineLabel(line, names),
   }));
