@@ -214,6 +214,7 @@ describeWithEnv(
         `[name="quantity${shop.discoA.id}"]`,
       );
       const setCount = (value: string) => {
+        // single-assignment-ignore: the test types into the form control
         count.value = value;
         fireEvent(count, new window.Event("change", { bubbles: true }));
         return requireElements<HTMLLabelElement>(
@@ -237,6 +238,7 @@ describeWithEnv(
       ];
 
       const raised = setCount("3");
+      // single-assignment-ignore: the test types into the form control
       requireElement<HTMLInputElement>(
         window.document,
         `[name="${fieldFor(shop.question, shop.discoA)}"]`,

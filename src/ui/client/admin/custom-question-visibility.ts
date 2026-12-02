@@ -12,6 +12,7 @@
  * control of its line's quantity (`data-source`). It shows while the line
  * takes that ticket. A hidden one is disabled, so the form never posts an
  * answer for a ticket that the order does not take. */
+import { range } from "#fp";
 import {
   namedControlQty,
   onSelectionChange,
@@ -87,11 +88,14 @@ const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
     template.content.firstElementChild as HTMLElement,
     true,
   );
+  // single-assignment-ignore: the new page element holds this state
   field.dataset.unit = String(unit);
+  // single-assignment-ignore: the new page element holds this state
   field.firstChild!.textContent = group.dataset
     .label!.replace("{number}", String(unit + 1))
     .replace("{line}", () => group.dataset.lineLabel!);
   const input = field.querySelector("input")!;
+  // single-assignment-ignore: the new form control holds this state
   input.name = input.name.replace(/\d+$/u, String(unit));
   return field;
 };
@@ -105,7 +109,7 @@ const matchTickets = (group: HTMLElement) => {
   const fields = [...group.querySelectorAll<HTMLElement>(LINE_FIELDS)];
   for (const field of fields.slice(wanted)) field.remove();
   const template = group.querySelector("template")!;
-  for (let unit = fields.length; unit < wanted; unit++) {
+  for (const unit of range(fields.length, wanted)) {
     template.before(newTicketField(group, unit));
   }
 };
