@@ -7,6 +7,7 @@ import type {
   AttendeeListState,
   AttendeeSort,
 } from "#shared/attendee-list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import {
   type AttendeesListPageProps,
   adminAttendeesListPage,
@@ -17,7 +18,7 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
-import type { AttendeeTableRow, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 
 /** The browser's setup over the given listings. */
 const buildSetup = (

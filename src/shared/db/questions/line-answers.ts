@@ -1,6 +1,10 @@
 /** Questions that keep one answer on each booking line they ask on. */
 
-import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
+import type {
+  BookingLine,
+  ChildAllocation,
+  ListingBooking,
+} from "#db/attendee-types.ts";
 import { expandChildAllocations } from "#db/attendees/order-parents.ts";
 import type {
   AnswerRowDate,
@@ -62,6 +66,31 @@ export const storedLineSlotOf = (
   quantity: row.quantity,
   startAt: row.start_at,
 });
+
+/** Whether a stored line answer sits on this booking line: the same listing,
+ * parent, package and day, and both rows still hold a place. */
+const isAnswerOnLine = (
+  answer: ReturnType<typeof storedLineSlotOf>,
+  line: BookingLine,
+): boolean =>
+  Math.min(line.quantity, answer.quantity) > 0 &&
+  answer.listingId === line.listing_id &&
+  answer.parentListingId === line.parent_listing_id &&
+  answer.bookingPackageGroupId === line.package_group_id &&
+  (answer.startAt?.slice(0, 10) ?? null) === line.date;
+
+/** The attendee's stored line answers that sit on one of their booking lines.
+ * The attendee table and the CSV show the same answers on a row. */
+export const answersOnLine = <
+  Answer extends ReturnType<typeof storedLineSlotOf>,
+>(
+  answers: ReadonlyMap<number, readonly Answer[]> | undefined,
+  attendeeId: number,
+  line: BookingLine,
+): Answer[] =>
+  (answers?.get(attendeeId) ?? []).filter((answer) =>
+    isAnswerOnLine(answer, line),
+  );
 
 /** A line slot as one word, the same on the page and on the server. */
 export const lineKey = ({

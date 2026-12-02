@@ -5,11 +5,8 @@
  */
 
 import { isServicing } from "#db/attendees/kind.ts";
-import type {
-  AttendeeQuestionData,
-  LineAnswer,
-} from "#db/questions/attendee-answers/reads.ts";
-import { asksEachLine } from "#db/questions/line-answers.ts";
+import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
+import { answersOnLine, asksEachLine } from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -105,13 +102,6 @@ export const listingInfoColumns = <T>(
     : []),
 ];
 
-const belongsToExportRow = (answer: LineAnswer, row: Attendee) =>
-  Math.min(row.quantity, answer.quantity) > 0 &&
-  answer.listingId === row.listing_id &&
-  answer.parentListingId === row.parent_listing_id &&
-  answer.bookingPackageGroupId === row.package_group_id &&
-  (answer.startAt?.slice(0, 10) ?? null) === row.date;
-
 /** Index each listing question's answer by its export row. An attendee can
  * have multiple rows with different dates, packages or parents. */
 const indexLineAnswers = (
@@ -119,9 +109,7 @@ const indexLineAnswers = (
   answers: AttendeeQuestionData["lineAnswerMap"],
 ): Map<number, Map<Attendee, string>> => {
   const cells = attendees.flatMap((row) =>
-    (answers?.get(row.id) ?? [])
-      .filter((answer) => belongsToExportRow(answer, row))
-      .map((answer) => ({ answer, row })),
+    answersOnLine(answers, row.id, row).map((answer) => ({ answer, row })),
   );
   return groupToNestedMap(
     ({ answer }: (typeof cells)[number]) => answer.questionId,

@@ -213,6 +213,34 @@ export const linesOnDates = (
   dates: readonly string[],
 ) => dates.map((date) => ({ date, listingId: listing.id, quantity: 1 }));
 
+/** The two dates that a dated buyer books on Daily Fair. */
+export const FAIR_DATES = ["2027-01-02", "2027-01-04"] as const;
+
+/** The start of the booking row on `date`, as a line answer names it. */
+export const startAtOf = (date: string) => `${date}T00:00:00Z`;
+
+/** An answer to `question` for the row of `listing` on `date`. */
+export const answerOnDate = (
+  question: number,
+  listing: SeededListing,
+  date: string,
+  freeText: string,
+) => ({
+  freeText,
+  line: { listing_id: listing.id, start_at: startAtOf(date) },
+  questionId: question,
+});
+
+/** The API body that books one place on each fair date. The first date has
+ * the answer "Day 1", and the second date has "Day 2". */
+export const datedBuyer = (question: number, listing: SeededListing) => ({
+  answers: FAIR_DATES.map((date, position) =>
+    answerOnDate(question, listing, date, `Day ${position + 1}`),
+  ),
+  lines: linesOnDates(listing, FAIR_DATES),
+  name: "Dated Buyer",
+});
+
 /** A free "Glow Pack" listing that a buyer can add under each of `parents`. */
 export const addGlowPack = async (
   { api }: Discos,

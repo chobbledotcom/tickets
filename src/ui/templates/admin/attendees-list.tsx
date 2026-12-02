@@ -12,11 +12,12 @@ import type {
   AttendeeListState,
   AttendeeSort,
 } from "#shared/attendee-list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { type AdminSession, type AttendeeTableRow, isOwnerRole } from "#types";
+import { type AdminSession, isOwnerRole } from "#types";
 
 export type AttendeesListPageProps = {
   session: AdminSession;

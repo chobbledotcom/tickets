@@ -14,11 +14,12 @@ import {
   type AnswerLevel,
   addDiscos,
   addQuestion,
+  answerOnDate,
   attendeeIds,
   attendeePage,
   book,
+  datedBuyer,
   fieldFor,
-  linesOnDates,
   openDailyFair,
   openDiscos,
   type PupilShop,
@@ -159,22 +160,15 @@ describeWithEnv(
     test("an API booking keeps a different original for each date on the same listing", async () => {
       const shop = await openDailyFair("Listing note", "listing");
       const { fair: listing, question: questionId } = shop;
-      const dates = ["2027-01-02", "2027-01-04"];
-      const answerOn = (date: string, freeText: string) => ({
-        freeText,
-        line: { listing_id: listing.id, start_at: `${date}T00:00:00Z` },
-        questionId,
-      });
-      const created = await shop.api.post("/api/admin/attendees", {
-        answers: dates.map((date, i) => answerOn(date, `Day ${i + 1}`)),
-        lines: linesOnDates(listing, dates),
-        name: "Dated Buyer",
-      });
+      const created = await shop.api.post(
+        "/api/admin/attendees",
+        datedBuyer(questionId, listing),
+      );
       expect(created.status).toBe(201);
       const [id] = await attendeeIds(shop.api, listing);
 
       const edited = await shop.api.put(`/api/admin/attendees/${id}`, {
-        answers: [answerOn("2027-01-04", "New note")],
+        answers: [answerOnDate(questionId, listing, "2027-01-04", "New note")],
       });
 
       expect(edited.status).toBe(200);

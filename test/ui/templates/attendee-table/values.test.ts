@@ -271,7 +271,7 @@ describe("getAnswerDisplay", () => {
     };
     const maps = buildAnswerMaps(questions);
     const display = getAnswerDisplay(
-      7,
+      makeRow({ attendee: testAttendee({ id: 7 }) }),
       questionData,
       maps.answerTextMap,
       maps.answerQuestionMap,
@@ -286,7 +286,7 @@ describe("getAnswerDisplay", () => {
     const maps = buildAnswerMaps(questions);
     const display = (attendeeId: number) =>
       getAnswerDisplay(
-        attendeeId,
+        makeRow({ attendee: testAttendee({ id: attendeeId }) }),
         {
           attendeeAnswerMap: new Map([
             [7, [11]],
@@ -309,7 +309,7 @@ describe("getAnswerDisplay", () => {
       questions,
     };
     const display = getAnswerDisplay(
-      7,
+      makeRow({ attendee: testAttendee({ id: 7 }) }),
       questionData,
       new Map([[99, "Vegan"]]),
       new Map<number, string>(),
