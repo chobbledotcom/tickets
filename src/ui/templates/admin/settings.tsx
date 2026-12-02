@@ -72,7 +72,7 @@ export const adminSettingsPage = (
   session: AdminSession,
   s: SettingsPageState,
 ): string =>
-  settingsPage(t("settings.title"))(session, s.theme)(
+  settingsPage(t("settings.title"), "settings")(session, s.theme)(
     <>
       {settingsForm(SETTINGS_FORMS.businessEmail, s)}
       {HeaderImageForm(s)}

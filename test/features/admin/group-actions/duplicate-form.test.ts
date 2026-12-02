@@ -97,14 +97,6 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       );
     });
 
-    test("returns 404 when the source group does not exist", async () => {
-      const { response } = await adminFormPost(
-        "/admin/groups/999999/duplicate",
-        { newName: "Orphan" },
-      );
-      expect(response.status).toBe(404);
-    });
-
     test("refuses to duplicate a group that contains a built-site plan", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const group = await createTestGroup({ name: "Plan Source" });

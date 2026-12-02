@@ -271,7 +271,7 @@ describe("admin image templates", () => {
       selected: new Set(["listing:4"]),
     });
     expectIncludesAll(listingsOnly, [
-      "<strong>Linked listings (1):</strong>",
+      "<strong>Linked listings:</strong>",
       '<label class="muted"><input name="imageItems" type="checkbox" value="listing:7"',
     ]);
     assert(!listingsOnly.includes("Linked items"));

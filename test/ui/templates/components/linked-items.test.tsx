@@ -70,7 +70,7 @@ describe("LinkedItemsCheckboxes", () => {
 
     assertStringIncludes(
       html,
-      '<fieldset class="checkboxes"><strong>Linked listings (1):</strong>',
+      '<fieldset class="checkboxes"><strong>Linked listings:</strong>',
     );
     assert(!html.includes("<ul"));
     assert(!html.includes("Linked items"));
@@ -177,7 +177,7 @@ describe("LinkedItemsCheckboxes", () => {
       },
     ]);
 
-    assertStringIncludes(html, "<strong>Linked listings (1):</strong>");
+    assertStringIncludes(html, "<strong>Linked listings:</strong>");
   });
 
   test("applies a custom heading and renders the leading control first", () => {

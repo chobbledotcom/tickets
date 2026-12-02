@@ -169,5 +169,7 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-11-27_question_answer_level",
     () => import("./2026-11-27_question_answer_level.ts"),
   ),
+  // A review can name the product, category, news post, or page it is about.
+  entry("2026-11-30_review_uses", () => import("./2026-11-30_review_uses.ts")),
 ];
 /* jscpd:ignore-end */

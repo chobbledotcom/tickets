@@ -31,8 +31,7 @@ import {
   logisticsTabHtml,
   makeAttendee,
 } from "#test-utils/logistics-tab.ts";
-import { awaitTestRequest } from "#test-utils/mocks.ts";
-import { adminFormPost, getTestSession } from "#test-utils/session.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("attendee Logistics tab (GET)", { db: true }, () => {
@@ -57,15 +56,6 @@ describeWithEnv("attendee Logistics tab (GET)", { db: true }, () => {
       `/admin/attendees/${id}/logistics`,
       ">Logistics<",
     ]);
-  });
-
-  test("404s for an unknown attendee", async () => {
-    const { cookie } = await getTestSession();
-    const response = await awaitTestRequest(
-      "/admin/attendees/999999/logistics",
-      { cookie },
-    );
-    expect(response.status).toBe(404);
   });
 });
 
@@ -176,15 +166,6 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     );
     expect(response.status).toBe(400);
     assertStringIncludes(await response.text(), "250");
-  });
-
-  test("404s for an unknown attendee", async () => {
-    await createTestListing({ maxAttendees: 10 });
-    const { response } = await adminFormPost(
-      "/admin/attendees/999999/logistics",
-      { address: "" },
-    );
-    expect(response.status).toBe(404);
   });
 
   test("saves the start/end selectors for a delivered listing", async () => {

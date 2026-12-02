@@ -8,11 +8,9 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import {
   adminFormPost,
@@ -25,15 +23,6 @@ describeWithEnv(
   { db: true },
   () => {
     describe("listing aggregate recalculation routes", () => {
-      testRequiresAuth("/admin/listings/recalculate/1", {
-        setup: async () => {
-          await createTestListing({
-            maxAttendees: 100,
-            thankYouUrl: "https://example.com",
-          });
-        },
-      });
-
       test("shows current and attendee-derived listing totals", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,

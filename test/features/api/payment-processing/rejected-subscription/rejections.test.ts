@@ -36,6 +36,7 @@ describeWithEnv("rejected subscription checkout", { db: true }, () => {
         const metadata = sealed
           ? await sealedCheckoutMetadata(listingId)
           : undefined;
+        // single-assignment-ignore: the stubbed provider starts to accept
         let canEnd = false;
         using cancel = stub(stripeApi, "cancelSubscription", async (id) => {
           await expectPlan(listingId);
@@ -89,12 +90,14 @@ describeWithEnv("rejected subscription checkout", { db: true }, () => {
           "malformed charge",
           false,
           async (session) => {
+            // single-assignment-ignore: the stubbed session changes between deliveries
             session.amount_total = 2000;
             await expectStatuses(deliver, 302);
             if (pruned)
               await runWrite(
                 sql`DELETE FROM processed_payments WHERE payment_session_id = ${SESSION_ID}`,
               );
+            // single-assignment-ignore: the stubbed session changes between deliveries
             session.amount_total = null;
             await expectStatuses(deliver, 400);
             await expectPlan(listingId, {

@@ -17,7 +17,7 @@ import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPage } from "#templates/admin/admin-page.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
-import { ActionButton, GuideFooter } from "#templates/components/actions.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
@@ -25,8 +25,6 @@ import { rawParagraph } from "#templates/components/raw-paragraph.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 import type { AdminSession } from "#types";
-
-const NAV_ACTIVE = "/admin/emails";
 
 /** Deep link to the Email Notifications form on the advanced settings page. */
 const EMAIL_SETTINGS_LINK = "/admin/settings-advanced#settings-email";
@@ -40,16 +38,14 @@ const bulkEmailPage = (
   body: Child,
 ): string =>
   renderAdminPage(
-    NAV_ACTIVE,
+    "emails",
     session,
     title,
     <>
       <ProseHeading heading={title} />
       {body}
-      <GuideFooter href="/admin/guide#bulk-email">
-        {t("bulk_email.guide_link")}
-      </GuideFooter>
     </>,
+    true,
   );
 
 /** The email-provider-setup deep link inside a sending-unavailable notice. */

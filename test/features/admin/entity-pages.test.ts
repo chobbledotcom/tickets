@@ -75,7 +75,7 @@ const def: EntityPageDef<Fixture> = {
   destination: "holiday",
   load: (id) =>
     Promise.resolve(id === 404 ? null : { id, name: "Widget", paid: false }),
-  navActive: "/admin/attendees",
+  navRoute: "attendees",
   recordId: (entity) => entity.id,
   tabs: [
     {
@@ -307,7 +307,6 @@ describe("defineEntityPage", () => {
       defineEntityPage({
         destination: "holiday",
         load: def.load,
-        navActive: def.navActive,
         tabs: [
           {
             labelKey: "entity.tab.actions",
@@ -360,7 +359,6 @@ describe("defineEntityPage", () => {
         ),
       editSlug: "",
       load: def.load,
-      navActive: def.navActive,
       recordId: (entity) => entity.id,
     });
     const response = await editPage.renderEditError(

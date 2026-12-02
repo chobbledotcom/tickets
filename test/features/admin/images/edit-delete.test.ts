@@ -200,7 +200,7 @@ describeWithEnv(
         const response = await adminGet(`/admin/images/${image.id}/edit`);
         expect(response.status).toBe(200);
         const html = await response.text();
-        assertStringIncludes(html, "<strong>Linked listings (0):</strong>");
+        assertStringIncludes(html, "<strong>Linked listings:</strong>");
         const liveIndex = html.indexOf(`value="listing:${live.id}"`);
         const retiredIndex = html.indexOf(
           `<label class="muted"><input name="imageItems" type="checkbox" value="listing:${retired.id}"`,

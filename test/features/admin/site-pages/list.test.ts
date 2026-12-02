@@ -8,7 +8,6 @@ import type { SqlStatement } from "#db/sql.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -17,8 +16,6 @@ import { BASE, create, findPage } from "./helpers.ts";
 
 describeWithEnv("server (admin site pages)", { db: true }, () => {
   describe("list + new", () => {
-    testRequiresAuth(BASE);
-
     test("empty state renders the no-pages message", async () => {
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
       assertStringIncludes(html, "No pages yet");

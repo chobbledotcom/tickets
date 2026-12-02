@@ -8,7 +8,6 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
@@ -46,21 +45,18 @@ describeWithEnv("server listings > check-in filter", { db: true }, () => {
     return { cookie, listing };
   };
 
-  describe("GET /admin/listing/:id/in", () => {
-    testRequiresAuth("/admin/listing/1/in", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
+  for (const tab of ["in", "out"]) {
+    describe(`GET /admin/listing/:id/${tab}`, () => {
+      testRequiresAuth(`/admin/listing/1/${tab}`);
 
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/in");
-      expect(response.status).toBe(404);
+      test("returns 404 for non-existent listing", async () => {
+        const response = await adminGet(`/admin/listing/999/${tab}`);
+        expect(response.status).toBe(404);
+      });
     });
+  }
 
+  describe("the checked-in filter", () => {
     test("shows only checked-in attendees", async () => {
       const { listing } = await setupListingWithCheckedInAndOutAttendees();
 
@@ -72,21 +68,7 @@ describeWithEnv("server listings > check-in filter", { db: true }, () => {
       assert(!html.includes("Not Checked User"));
     });
   });
-  describe("GET /admin/listing/:id/out", () => {
-    testRequiresAuth("/admin/listing/1/out", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/out");
-      expect(response.status).toBe(404);
-    });
-
+  describe("the checked-out filter", () => {
     test("shows only checked-out attendees", async () => {
       const { listing, cookie } =
         await setupListingWithCheckedInAndOutAttendees();

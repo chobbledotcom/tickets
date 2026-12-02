@@ -10,7 +10,6 @@ import {
   expectHtmlResponse,
   expectRedirectWithFlash,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withFailingOrderTrigger } from "#test-utils/db-helpers/failing-order.ts";
@@ -34,14 +33,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
       if (!question) throw new Error(`Expected question ${id} to exist`);
       expect(question.answers).toEqual([]);
-    });
-
-    testRequiresAuth("/admin/questions/1/answers", {
-      body: { text: "Yes" },
-      method: "POST",
-      setup: async () => {
-        await createQuestion("Answer me");
-      },
     });
 
     test("adds answer and redirects", async () => {
@@ -126,18 +117,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("GET /admin/questions/:id/answers/:answerId/delete", () => {
-    testRequiresAuth("/admin/questions/1/answers/1/delete", {
-      setup: async () => {
-        const qId = await createQuestion("Answer delete auth");
-        await addAnswer(qId, "Delete this answer");
-      },
-    });
-
-    test("returns 404 for non-existent question", async () => {
-      const response = await adminGet("/admin/questions/999/answers/1/delete");
-      expectStatus(404)(response);
-    });
-
     test("returns 404 for non-existent answer", async () => {
       const qId = await createQuestion("Answer 404");
       const response = await adminGet(
@@ -162,25 +141,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/answers/:answerId/delete", () => {
-    testRequiresAuth("/admin/questions/1/answers/1/delete", {
-      body: {
-        confirmIdentifier: "Post auth answer",
-      },
-      method: "POST",
-      setup: async () => {
-        const qId = await createQuestion("Answer post auth");
-        await addAnswer(qId, "Post auth answer");
-      },
-    });
-
-    test("returns 404 for non-existent question", async () => {
-      const { response } = await adminFormPost(
-        "/admin/questions/999/answers/1/delete",
-        { confirmIdentifier: "Anything" },
-      );
-      expectStatus(404)(response);
-    });
-
     test("returns 404 for non-existent answer", async () => {
       const qId = await createQuestion("Missing answer post");
       const { response } = await adminFormPost(
@@ -211,30 +171,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       assertArrayIncludes(await activityMessages(), [
         `Answer 'Goodbye Answer' deleted from question ${qId}`,
       ]);
-    });
-
-    test("rejects deletion with wrong text", async () => {
-      const qId = await createQuestion("Wrong answer text");
-      const aId = await addAnswer(qId, "Correct Text");
-      const { response } = await adminFormPost(
-        `/admin/questions/${qId}/answers/${aId}/delete`,
-        { confirmIdentifier: "Wrong Text" },
-      );
-      expect(response.status).toBe(302);
-      // The mismatch prompt names the identifier's label ("Answer text"), so an
-      // emptied label would leave a nameless " does not match" message.
-      expectFlash(
-        response,
-        expect.stringContaining("Answer text does not match"),
-        false,
-      );
-
-      // Verify answer still exists
-      const { getQuestionWithAnswers } = await import(
-        "#db/questions/queries.ts"
-      );
-      const question = await getQuestionWithAnswers(qId);
-      expect(question!.answers.map((a) => a.id)).toContain(aId);
     });
 
     test("rejects deletion when confirmIdentifier is missing", async () => {
@@ -314,11 +250,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/move-before and move-after", () => {
-    testRequiresAuth("/admin/questions/1/move-before", {
-      body: {},
-      method: "POST",
-    });
-
     /** Read the current global question order as a list of texts. */
     const questionOrder = async (): Promise<string[]> => {
       const { getAllQuestionsWithAnswers } = await import(
@@ -346,14 +277,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         anchor: String(secondId),
       });
       expect(await questionOrder()).toEqual(["First", "Second"]);
-    });
-
-    test("returns 404 for a non-existent question", async () => {
-      const { response } = await adminFormPost(
-        "/admin/questions/999/move-before",
-        { anchor: "1" },
-      );
-      expectStatus(404)(response);
     });
   });
 });

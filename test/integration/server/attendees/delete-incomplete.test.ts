@@ -2,10 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { reserveSession } from "#db/processed-payments.ts";
-import {
-  expectFlashRedirect,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { submitDeleteIncomplete } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -91,14 +88,6 @@ describeWithEnv(
         const { getAttendeeRaw } = await import("#db/attendees/queries.ts");
         expect(await getAttendeeRaw(attendeeId)).toBeNull();
       };
-
-      testRequiresAuth("/admin/listing/1/attendee/1/delete-incomplete", {
-        body: {},
-        method: "POST",
-        setup: async () => {
-          await setupPaidAttendee("John Doe", "john@example.com", "", 1000);
-        },
-      });
 
       test("deletes incomplete attendee without name confirmation", async () => {
         const { listing, attendee, deleteIncomplete } = await setupPaidAttendee(

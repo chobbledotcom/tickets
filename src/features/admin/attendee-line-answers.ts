@@ -21,16 +21,14 @@ export type LineAnswerRow = {
 };
 
 /** A removed line already shows its original as the answer, not as a change. */
-const lineAnswerNotes = (answer: BookedLineAnswer): string[] => {
-  const notes =
-    answer.lineRemoved && answer.question !== null
-      ? []
-      : noteLines(answerNote(answer));
-  if (!isTicketHeld(answer.unit, answer.quantity)) {
-    notes.push(t("attendee_detail.no_longer_booked"));
-  }
-  return notes;
-};
+const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
+  ...(answer.lineRemoved && answer.question !== null
+    ? []
+    : noteLines(answerNote(answer))),
+  ...(isTicketHeld(answer.unit, answer.quantity)
+    ? []
+    : [t("attendee_detail.no_longer_booked")]),
+];
 
 /** The answers for each line and ticket, with the original preserved when
  * the answer changes, the question is deleted, or the line is removed. */

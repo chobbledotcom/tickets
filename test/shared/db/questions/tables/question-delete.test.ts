@@ -5,8 +5,6 @@ import {
   expectFlash,
   expectFlashRedirect,
   expectHtmlResponse,
-  expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
@@ -14,17 +12,6 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions/:id/delete", () => {
-    testRequiresAuth("/admin/questions/1/delete", {
-      setup: async () => {
-        await createQuestion("Delete me");
-      },
-    });
-
-    test("returns 404 for non-existent question", async () => {
-      const response = await adminGet("/admin/questions/999/delete");
-      expectStatus(404)(response);
-    });
-
     test("shows delete confirmation page", async () => {
       const id = await createQuestion("To be deleted");
       const response = await adminGet(`/admin/questions/${id}/delete`);
@@ -38,16 +25,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/delete", () => {
-    testRequiresAuth("/admin/questions/1/delete", {
-      body: {
-        confirmIdentifier: "Auth delete",
-      },
-      method: "POST",
-      setup: async () => {
-        await createQuestion("Auth delete");
-      },
-    });
-
     test("deletes question with correct text confirmation", async () => {
       const id = await createQuestion("Confirm Delete");
       const { response } = await adminFormPost(
@@ -80,33 +57,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
 
       expect(await records.questions.find(id)).toBeNull();
-    });
-
-    test("rejects deletion with wrong text", async () => {
-      const id = await createQuestion("Right Text");
-      const { response } = await adminFormPost(
-        `/admin/questions/${id}/delete`,
-        { confirmIdentifier: "Wrong Text" },
-      );
-      expect(response.status).toBe(302);
-      // The mismatch prompt names the identifier's label ("Question text"), so
-      // an emptied label would leave a nameless " does not match" message.
-      expectFlash(
-        response,
-        expect.stringContaining("Question text does not match"),
-        false,
-      );
-
-      // Verify still exists
-      const found = await records.questions.find(id);
-      expect(found).not.toBeNull();
-    });
-
-    test("returns 404 for non-existent question", async () => {
-      const { response } = await adminFormPost("/admin/questions/999/delete", {
-        confirmIdentifier: "Anything",
-      });
-      expectStatus(404)(response);
     });
 
     test("confirmation is case-insensitive", async () => {

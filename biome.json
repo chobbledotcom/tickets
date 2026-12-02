@@ -81,6 +81,7 @@
       },
       "style": {
         "noNonNullAssertion": "off",
+        "noParameterAssign": "error",
         "noUnusedTemplateLiteral": "error",
         "noUselessElse": "error",
         "noYodaExpression": "error",

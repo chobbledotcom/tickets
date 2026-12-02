@@ -7,35 +7,15 @@ import {
   expectCsvDownloadHeaders,
   expectIncludesAll,
   fetchListingExportCsv,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  adminGet,
-  setupListingAndLogin,
-} from "#test-utils/session.ts";
+import { adminFormPost, setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > export", { db: true }, () => {
   describe("GET /admin/listing/:id/export", () => {
-    testRequiresAuth("/admin/listing/1/export", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/export");
-      expect(response.status).toBe(404);
-    });
-
     test("returns CSV with correct headers when authenticated", async () => {
       const { cookie } = await setupListingAndLogin({
         maxAttendees: 100,

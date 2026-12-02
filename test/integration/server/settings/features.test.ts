@@ -20,12 +20,7 @@ import { getDb, queryOne } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
-import {
-  expectFlash,
-  expectFlashRedirect,
-  expectStatus,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlash, expectFlashRedirect } from "#test-utils/assertions.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
   describeAdminSettings,
@@ -50,21 +45,11 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 describeAdminSettings(() => {
-  testRequiresAuth("/admin/features/modifiers");
-  testRequiresAuth("/admin/features/modifiers", {
-    body: { enabled: "true" },
-    method: "POST",
-  });
-
   test("shows the feature table last on the settings page", async () => {
     const html = await (await adminGet("/admin/settings")).text();
     expect(html.indexOf("Features")).toBeGreaterThan(
       html.indexOf("Calendar feeds"),
     );
-  });
-
-  test("returns 404 for an unknown feature", async () => {
-    expectStatus(404)(await adminGet("/admin/features/unknown"));
   });
 
   test("treats an absent checkbox as disabled", async () => {

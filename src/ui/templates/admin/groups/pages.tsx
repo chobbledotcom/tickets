@@ -26,7 +26,7 @@ export const groupPages = defineRecordPages(groupRecord, {
   list: {
     columns: groupColumns,
     empty: catalogParagraph("groups.no_groups"),
-    guide: "packages",
+    guide: true,
   },
   renderFields: groupCreateFields,
   resource: "groups",

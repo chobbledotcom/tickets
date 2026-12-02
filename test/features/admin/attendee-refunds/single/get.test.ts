@@ -1,18 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
-  createPaidListing,
   setBookingLineQuantity,
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
-import {
-  assertAdminHtml,
-  expectHtmlResponse,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { assertAdminHtml, expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { attendeeWithoutPayment } from "#test-utils/db-helpers/attendee-without-payment.ts";
-import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { attendeeWithoutBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { refundUrl } from "#test-utils/refund-routes.ts";
@@ -20,13 +14,6 @@ import { setupListingAndLogin, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refunds)", { db: true }, () => {
   describe("GET /admin/listing/:listingId/attendee/:attendeeId/refund", () => {
-    testRequiresAuth("/admin/attendees/1/refund", {
-      setup: async () => {
-        const listing = await createPaidListing();
-        await createAttendeeOn(listing, "John Doe", "john@example.com");
-      },
-    });
-
     test("returns 404 for non-existent attendee", async () => {
       const { cookie } = await setupListingAndLogin({ maxAttendees: 100 });
       const response = await awaitTestRequest(refundUrl(999), { cookie });

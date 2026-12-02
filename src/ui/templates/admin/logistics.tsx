@@ -115,7 +115,7 @@ export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
     ),
     empty: catalogParagraph("logistics.no_agents_yet"),
     frame: agentsArticle,
-    guide: "logistics",
+    guide: true,
   },
   renderFields: formFields(getLogisticsAgentForm),
   resource: "logistics",

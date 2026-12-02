@@ -72,18 +72,24 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   const fetch = useFetchStub();
 
   const checkoutWithTypedAnswer = async (id: string) => {
-    const { data, listing } = await singleListingPayment(id, 1000);
-    const freeText = await createFreeTextQuestion([listing.id]);
+    const { data: paid, listing } = await singleListingPayment(id, 1000);
+    const questionId = await createFreeTextQuestion([listing.id]);
     const textAnswers = {
-      booking: [{ questionId: freeText, text: "Arriving late" }],
+      booking: [{ questionId, text: "Arriving late" }],
       lines: [],
     };
-    data.intent.textAnswers = textAnswers;
     const bundle = await sealCheckoutBundle({
-      ...data.session.metadata,
+      ...paid.session.metadata,
       checkout_text_answers: JSON.stringify(textAnswers),
     });
-    data.session.metadata.bundle = bundle;
+    const data = {
+      ...paid,
+      intent: { ...paid.intent, textAnswers },
+      session: {
+        ...paid.session,
+        metadata: { ...paid.session.metadata, bundle },
+      },
+    };
     return { bundle, data, listing, textAnswers };
   };
 
@@ -388,8 +394,11 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   test("keeps a charge-mismatched booking and records a terminal refund", async () => {
     await setupStripe();
     const id = "cs_direct_charge_mismatch";
-    const { data, listing } = await singleListingPayment(id, 1000);
-    data.verdict = { agreed: 900, verdict: "mismatch" };
+    const { data: paid, listing } = await singleListingPayment(id, 1000);
+    const data = {
+      ...paid,
+      verdict: { agreed: 900, verdict: "mismatch" as const },
+    };
     using refund = stubRefundPayment("re_mismatch");
 
     const result = await processPaymentSession(id, data);

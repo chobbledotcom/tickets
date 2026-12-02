@@ -1,10 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
-  crudRoutes,
+  declaredPathOrNull,
   defineAdminRoutes,
   destinationRoutes,
   entityTabRoutes,
+  pageRoutes,
   recordRoutes,
 } from "#routes/admin/route-tables.ts";
 
@@ -103,25 +104,76 @@ describe("entityTabRoutes", () => {
   });
 });
 
-describe("crudRoutes", () => {
-  test("binds each handler under its standard route key", () => {
-    const handler = (name: string) => () => Promise.resolve(new Response(name));
-    const crud = {
-      createPost: handler("createPost"),
-      deleteGet: handler("deleteGet"),
-      deletePost: handler("deletePost"),
-      editPost: handler("editPost"),
-      listGet: handler("listGet"),
-      newGet: handler("newGet"),
-    };
-    const routes = crudRoutes("/admin/things", crud);
-    expect(routes["GET /admin/things"]).toBe(crud.listGet);
-    expect(routes["GET /admin/things/new"]).toBe(crud.newGet);
-    expect(routes["GET /admin/things/:id/delete"]).toBe(crud.deleteGet);
-    expect(routes["POST /admin/things"]).toBe(crud.createPost);
-    expect(routes["POST /admin/things/:id/delete"]).toBe(crud.deletePost);
-    expect(routes["POST /admin/things/:id/edit"]).toBe(crud.editPost);
-    expect(Object.keys(routes)).toHaveLength(6);
+describe("pageRoutes", () => {
+  const answer = (body: string) => () => Promise.resolve(new Response(body));
+  /** A record route that answers the id it was handed. */
+  const idAnswer = (_request: Request, { id }: { id: number }) =>
+    Promise.resolve(new Response(String(id)));
+  const handlers = {
+    createPost: answer("create"),
+    deleteGet: idAnswer,
+    deletePost: idAnswer,
+    editPost: idAnswer,
+    listGet: answer("list"),
+    newGet: answer("new"),
+  };
+  const paths = {
+    deletePath: "/admin/things/:thingId/delete",
+    editPath: "/admin/things/:id/edit",
+    listPath: "/admin/things",
+    newPath: "/admin/things/new",
+  };
+
+  test("binds each handler under the path its pages resolved", async () => {
+    const routes = pageRoutes(paths, handlers);
+    const keys = [
+      "GET /admin/things",
+      "GET /admin/things/:thingId/delete",
+      "GET /admin/things/new",
+      "POST /admin/things",
+      "POST /admin/things/:id/edit",
+      "POST /admin/things/:thingId/delete",
+    ];
+    expect(Object.keys(routes).toSorted()).toEqual(keys);
+    const bodies = await Promise.all(
+      keys.map(async (key) =>
+        (await routes[key]!(request, { id: 4, thingId: 3 })).text(),
+      ),
+    );
+    expect(bodies).toEqual(["list", "3", "new", "create", "4", "3"]);
+  });
+
+  test("leaves out a route with no path or no handler", () => {
+    const routes = pageRoutes(
+      { ...paths, editPath: null, newPath: null },
+      { ...handlers, createPost: null, listGet: null },
+    );
+    expect(Object.keys(routes).toSorted()).toEqual([
+      "GET /admin/things/:thingId/delete",
+      "POST /admin/things/:thingId/delete",
+    ]);
+  });
+
+  test("leaves out a record route with no handler", () => {
+    const routes = pageRoutes(paths, { ...handlers, editPost: null });
+    expect(Object.keys(routes)).not.toContain("POST /admin/things/:id/edit");
+    expect(Object.keys(routes)).toHaveLength(5);
+  });
+
+  test("refuses a record path whose parameter is not a number", () => {
+    expect(() =>
+      pageRoutes(
+        { ...paths, deletePath: "/admin/things/:slug/delete" },
+        handlers,
+      ),
+    ).toThrow("Entity detail path names no record: /admin/things/:slug");
+  });
+});
+
+describe("declaredPathOrNull", () => {
+  test("keeps only a path the surface declares", () => {
+    const paths = ["/admin/settings", "/admin/settings/never-declared"];
+    expect(paths.map(declaredPathOrNull)).toEqual(["/admin/settings", null]);
   });
 });
 
@@ -147,76 +199,25 @@ describe("defineAdminRoutes", () => {
 });
 
 describe("recordRoutes", () => {
-  for (const [area, expected] of [
-    [
-      "settingsStatuses",
-      [
-        "GET /admin/settings/statuses",
-        "GET /admin/settings/statuses/:id",
-        "GET /admin/settings/statuses/:id/:tab",
-        "GET /admin/settings/statuses/:id/delete",
-        "GET /admin/settings/statuses/new",
-        "POST /admin/settings/statuses",
-        "POST /admin/settings/statuses/:id/delete",
-        "POST /admin/settings/statuses/:id/edit",
-      ],
-    ],
-    [
-      "questions",
-      [
-        "GET /admin/questions",
-        "GET /admin/questions/:id",
-        "GET /admin/questions/:id/:tab",
-        "GET /admin/questions/:id/delete",
-        "POST /admin/questions",
-        "POST /admin/questions/:id/delete",
-        "POST /admin/questions/:id/edit",
-      ],
-    ],
-  ] as const) {
-    test(`binds the routes of ${area} under its area's paths`, () => {
-      const handler = () => Promise.resolve(new Response("ok"));
-      const routes = recordRoutes(
-        { surface: area },
-        {
-          createPost: handler,
-          deleteGet: handler,
-          deletePost: handler,
-          editPost: handler,
-          listGet: handler,
-          newGet: handler,
-        },
-        recordingPage(),
-      );
-      expect(Object.keys(routes).toSorted()).toEqual(expected);
-    });
-  }
-
-  test("derives the paths from the record's surface", () => {
-    const handler = () => Promise.resolve(new Response("ok"));
-    const record = { surface: "holidays" } as const;
+  test("binds the page routes and the record page's two tabs", async () => {
+    const page = recordingPage();
+    const list = () => Promise.resolve(new Response("list"));
     const routes = recordRoutes(
-      record,
-      {
-        createPost: handler,
-        deleteGet: handler,
-        deletePost: handler,
-        editPost: handler,
-        listGet: handler,
-        newGet: handler,
-      },
-      recordingPage(),
+      { surface: "holidays" },
+      { "GET /admin/holidays": list },
+      page,
     );
     expect(Object.keys(routes).toSorted()).toEqual([
       "GET /admin/holidays",
       "GET /admin/holidays/:id",
       "GET /admin/holidays/:id/:tab",
-      "GET /admin/holidays/:id/delete",
-      "GET /admin/holidays/new",
-      "POST /admin/holidays",
-      "POST /admin/holidays/:id/delete",
-      "POST /admin/holidays/:id/edit",
     ]);
+    expect(routes["GET /admin/holidays"]).toBe(list);
+    await routes["GET /admin/holidays/:id/:tab"](request, {
+      id: 5,
+      tab: "edit",
+    });
+    expect(page.calls).toEqual([[5, "edit"]]);
   });
 });
 
@@ -246,6 +247,13 @@ describe("destinationRoutes", () => {
       ].map(async (key) => (await routes[key]!(request, {})).text()),
     );
     expect(bodies).toEqual(["delete", "list", "get", "post"]);
+  });
+
+  test("binds only the methods a route names", () => {
+    const post = () => Promise.resolve(new Response("post"));
+    expect(Object.keys(destinationRoutes({ attendees: { post } }))).toEqual([
+      "POST /admin/attendees",
+    ]);
   });
 
   test("binds nothing for an empty table", () => {

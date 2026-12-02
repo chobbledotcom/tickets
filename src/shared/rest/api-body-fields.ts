@@ -39,6 +39,12 @@ const dateMessage = (field: string) =>
 const picklistMessage = (field: string, refusedMessage: string) =>
   issueMessage(`${field} is required`, refusedMessage);
 
+/** One view for both a create and an update. */
+export const sameViews = <View>(view: View) => ({ create: view, update: view });
+
+/** Text without the white space around it. */
+export const trimText = (text: string): string => text.trim();
+
 /** One required text field's two views. A create stores the text that its
  *  clean gives, then requires text. An empty result answers `emptyMessage`,
  *  which defaults to the required message. An update leaves the value to the
@@ -46,7 +52,7 @@ const picklistMessage = (field: string, refusedMessage: string) =>
 export const textField = (
   field: string,
   requiredMessage = `${field} is required`,
-  clean: (text: string) => string = (text) => text.trim(),
+  clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
 ) => ({
   create: v.pipe(
@@ -107,11 +113,11 @@ export const objectEntries = (
   return schema.entries as Record<string, v.GenericSchema>;
 };
 
-/** One view of every field: `create` for the complete body, `update` for the
- *  body an update takes. */
+/** One view of every field, such as `create` for the complete body or
+ *  `update` for the body an update takes. */
 export const fieldViews = <
-  Fields extends Record<string, BodyField>,
-  View extends keyof BodyField,
+  View extends string,
+  Fields extends Record<string, Readonly<Record<View, v.GenericSchema>>>,
 >(
   fields: Fields,
   view: View,

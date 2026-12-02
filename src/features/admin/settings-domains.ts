@@ -9,6 +9,7 @@ import { t } from "#i18n";
 import {
   advancedSettingsRoute,
   type ErrorPageFn,
+  formTask,
   withSettingsFields,
 } from "#routes/admin/settings-helpers.ts";
 import {
@@ -50,12 +51,12 @@ const runGuardedTask = async (
   taskName: string,
   formId: string,
   errorPage: ErrorPageFn,
-  expectedVersion: number | null,
+  form: FormParams,
   task: () => Promise<Response>,
 ): Promise<Response> => {
   const run = () =>
     Promise.resolve(requireRecovery(errorPage, formId) ?? task());
-  const result = await settings.withCurrentTask(taskName, run, expectedVersion);
+  const result = await formTask(taskName, form, run);
   return orErrorPage(result, errorPage, formId, (ok) => ok.value);
 };
 
@@ -69,12 +70,8 @@ const runBunnyDomainTask = <T extends { ok: true }>(
   call: () => Promise<T | { ok: false; error: string }>,
   onOk: (value: T) => Promise<Response>,
 ): Promise<Response> =>
-  runGuardedTask(
-    taskName,
-    formId,
-    errorPage,
-    form.getOptionalInt("settingsVersion"),
-    async () => orErrorPage(await call(), errorPage, formId, onOk),
+  runGuardedTask(taskName, formId, errorPage, form, async () =>
+    orErrorPage(await call(), errorPage, formId, onOk),
   );
 
 /** Handle POST /admin/settings/custom-domain - save custom domain */
@@ -95,7 +92,7 @@ export const handleCustomDomainPost = advancedSettingsRoute(
       "custom-domain",
       "settings-custom-domain",
       errorPage,
-      form.getOptionalInt("settingsVersion"),
+      form,
       async () => {
         if (raw === "") {
           await settings.update.customDomain("");

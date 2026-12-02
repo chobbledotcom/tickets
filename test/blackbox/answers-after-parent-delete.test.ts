@@ -27,6 +27,7 @@ describeWithEnv(
         [fieldFor(shop.question, glow, { parent: shop.discoA })]: "Kit",
       });
       const [id] = await attendeeIds(shop.api, glow);
+      // single-assignment-ignore: an API DELETE request, not a Map
       const removed = await shop.api.delete(
         `/api/admin/listings/${shop.discoA.id}`,
         { confirm_identifier: "Disco A" },

@@ -68,9 +68,12 @@ const showQuestion = (
 /** Show a ticket field while its line takes the ticket. */
 const showLine = (field: HTMLElement) => {
   const taken = sourceQty(field.dataset.source!) > Number(field.dataset.unit);
+  // single-assignment-ignore: the page element holds this state
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
+    // single-assignment-ignore: the form control holds this state
     control.disabled = !taken;
+    // single-assignment-ignore: the form control holds this state
     control.required = taken;
   }
 };

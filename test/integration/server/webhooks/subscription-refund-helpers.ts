@@ -66,7 +66,12 @@ export const EXPECTED_PLACEHOLDER = {
   subscription_status: "trialing",
 };
 
-export const startedCheckout = (listingId: number): StartedSubscription => ({
+/** A paid subscription checkout for `listingId`. The fields of `session`
+ * replace the matching fields of the session. */
+export const startedCheckout = (
+  listingId: number,
+  session: Partial<StripeCheckoutSession> = {},
+): StartedSubscription => ({
   session: {
     amount_total: 2000,
     id: SESSION_ID,
@@ -82,6 +87,7 @@ export const startedCheckout = (listingId: number): StartedSubscription => ({
       },
       2000,
     ),
+    ...session,
   },
   subscription: {
     id: SUBSCRIPTION_ID,
@@ -185,20 +191,20 @@ export const withRejectedCheckout = (
   metadata?: Record<string, string>,
 ): Promise<void> => {
   const started = startedCheckout(listingId);
-  started.session.metadata =
+  const sent =
     metadata ??
     requireValue(started.session.metadata, "Checkout metadata not found");
-  started.session.amount_total = null;
-  if (foreign) {
-    requireValue(
-      started.session.metadata,
-      "Checkout metadata not found",
-    ).price_proof = `2000.${"A".repeat(44)}`;
-  }
-  if (reason === "unpaid malformed charge") {
-    started.session.payment_status = "unpaid";
-  }
-  return withSubscriptionStarted(started, () => body(started.session));
+  const session: Partial<StripeCheckoutSession> = {
+    ...started.session,
+    amount_total: null,
+    metadata: foreign
+      ? { ...sent, price_proof: `2000.${"A".repeat(44)}` }
+      : sent,
+    ...(reason === "unpaid malformed charge"
+      ? { payment_status: "unpaid" as const }
+      : {}),
+  };
+  return withSubscriptionStarted({ ...started, session }, () => body(session));
 };
 
 /** The metadata of the same order as `startedCheckout`, sealed in a bundle

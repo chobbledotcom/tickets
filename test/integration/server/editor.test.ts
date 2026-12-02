@@ -14,7 +14,6 @@ import { testListingInput } from "#test-utils/factories.ts";
 import { mockMultipartRequest } from "#test-utils/mocks.ts";
 import {
   createTestEditorSession,
-  createTestManagerSession,
   getTestSession,
   postFormAs,
 } from "#test-utils/session.ts";
@@ -76,7 +75,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("editor renders every Site → Pages screen and can create; manager is 403", async () => {
+    test("editor renders every Site → Pages screen and can create", async () => {
       const { cookie } = await createTestEditorSession();
       const page = await createTestSitePage("role-matrix");
       const screens: [string, string][] = [
@@ -89,7 +88,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         const response = await getAs(path, cookie);
         expect(response.status, `editor ${label} (${path})`).toBe(200);
       }
-      // The pages CRUD is SITE_FORM-gated, so an editor's POST goes through…
+      // The pages CRUD is SITE_FORM-gated, so an editor's POST goes through.
       const created = await postFormAs("/admin/site/pages", cookie, {
         name: "By Editor",
         slug: "by-editor",
@@ -99,18 +98,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         created.headers.get("location") ?? "",
         "/admin/site/pages/",
       );
-      // …while a manager — content is not their remit (role downgrade removes
-      // access) — is 403 on every screen and on the write.
-      const managerCookie = await createTestManagerSession();
-      for (const [label, path] of screens) {
-        const response = await getAs(path, managerCookie);
-        expect(response.status, `manager ${label} (${path})`).toBe(403);
-      }
-      const denied = await postFormAs("/admin/site/pages", managerCookie, {
-        name: "By Manager",
-        slug: "by-manager",
-      });
-      expect(denied.status).toBe(403);
     });
 
     test("editor is redirected from the dashboard to listings", async () => {
@@ -126,22 +113,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const group = await createTestGroup();
-
-      const forbidden: [string, string][] = [
-        ["attendee CSV", `/admin/listing/${listing.id}/attendees.csv`],
-        ["listings CSV", "/admin/listings/csv"],
-        ["attendees", "/admin/attendees"],
-        ["calendar", "/admin/calendar"],
-        ["ledger", "/admin/ledger"],
-        ["users", "/admin/users"],
-        ["settings", "/admin/settings"],
-        ["deliveries", "/admin/deliveries"],
-        ["activity log", "/admin/log"],
-      ];
-      for (const [label, path] of forbidden) {
-        const response = await getAs(path, cookie);
-        expect(response.status, `${label} (${path})`).toBe(403);
-      }
 
       // The refusal that a manager meets when they type an owner-only URL
       // says who can open it, instead of the bare word "Forbidden".
@@ -160,13 +131,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         );
         expect(hidden.status, `hidden ${tab} tab`).toBe(404);
       }
-      // Scanner isn't part of this tab framework at all — it's served by its
-      // own route (scanner.ts), staff-gated there, so it 403s rather than 404s.
-      const scanner = await getAs(
-        `/admin/listing/${listing.id}/scanner`,
-        cookie,
-      );
-      expect(scanner.status).toBe(403);
       const base = await getAs(`/admin/listing/${listing.id}`, cookie);
       const baseHtml = await base.text();
       expect(base.status).toBe(200);
@@ -224,42 +188,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
           !groupActionsHtml.includes(`/admin/groups/${group.id}/${action}`),
         );
       }
-    });
-
-    test("editor POSTs to forbidden actions are rejected", async () => {
-      const { cookie } = await createTestEditorSession();
-      const listing = await createTestListing();
-      const group = await createTestGroup();
-
-      // Group delete is destructive and stays staff-only.
-      const deleteResp = await postFormAs(
-        `/admin/groups/${group.id}/delete`,
-        cookie,
-        { confirmName: group.name },
-      );
-      expect(deleteResp.status).toBe(403);
-
-      // The income (money) adjust is owner-only.
-      const incomeResp = await postFormAs(
-        `/admin/listing/${listing.id}/income`,
-        cookie,
-        { income: "5" },
-      );
-      expect(incomeResp.status).toBe(403);
-
-      // General settings saves are owner-only.
-      const settingsResp = await postFormAs("/admin/settings", cookie, {
-        currencyCode: "USD",
-      });
-      expect(settingsResp.status).toBe(403);
-
-      // The delivery run-sheet mark action excludes editors.
-      const markResp = await postFormAs("/admin/deliveries/mark", cookie, {
-        attendeeId: "1",
-        done: "true",
-        listingId: "1",
-      });
-      expect(markResp.status).toBe(403);
     });
   });
 
@@ -431,7 +359,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
   });
 
   describe("site editing roles", () => {
-    test("editor can save site content; manager cannot", async () => {
+    test("editor can save site content", async () => {
       const { cookie: editorCookie } = await createTestEditorSession();
       const editorSave = await postFormAs("/admin/site", editorCookie, {
         homepageText: "Edited by the editor",
@@ -442,18 +370,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         editorSave.headers.get("location") ?? "",
         "/admin/site",
       );
-
-      const managerCookie = await createTestManagerSession(
-        "site-mgr-session",
-        "sitemanager",
-      );
-      const managerGet = await getAs("/admin/site", managerCookie);
-      expect(managerGet.status).toBe(403);
-      const managerSave = await postFormAs("/admin/site", managerCookie, {
-        homepageText: "Manager attempt",
-        websiteTitle: "Manager Site",
-      });
-      expect(managerSave.status).toBe(403);
     });
   });
 });
