@@ -30,8 +30,8 @@ import {
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import type { ListingWithCount } from "#types";
 import {
-  type HiddenLineAnswerRow,
-  loadHiddenLineAnswerRows,
+  type KeyedLineAnswerRow,
+  loadLineAnswerRows,
 } from "./attendee-line-answers.ts";
 
 /** One warning about an attendee. */
@@ -216,7 +216,7 @@ export const loadAttendeeWarnings = async (
 /** The warnings on the attendee page, and the hidden answers that the page
  * lists. The answers are read only when there are some. */
 export type AttendeePageWarnings = {
-  hiddenAnswers: HiddenLineAnswerRow[];
+  hiddenAnswers: KeyedLineAnswerRow[];
   warnings: AttendeeWarning[];
 };
 
@@ -227,7 +227,7 @@ export const loadAttendeePageWarnings = async (
     (await loadAttendeeWarnings([attendee])).get(attendee.id) ?? [];
   return {
     hiddenAnswers: warnings.some(({ kind }) => kind === "hidden_answers")
-      ? await loadHiddenLineAnswerRows(attendee.id)
+      ? await loadLineAnswerRows(attendee.id, "hidden")
       : [],
     warnings,
   };

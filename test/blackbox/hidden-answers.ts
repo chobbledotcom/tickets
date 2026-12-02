@@ -1,6 +1,6 @@
 /** The steps that the tests of hidden answers share: a parent books three
  * places on disco A and types a name for each, and the owner then changes
- * the quantity on the attendee's Edit tab. */
+ * the quantity on the attendee's Edit tab, and deletes the hidden answers. */
 
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -8,6 +8,7 @@ import {
   book,
   type Discos,
   openDiscos,
+  textOf,
   ticketNames,
   withPupilName,
 } from "#test/blackbox/discos.ts";
@@ -43,3 +44,21 @@ export const setQuantity = (shop: Shop & { id: number }, quantity: number) =>
     { qty0: String(quantity) },
     `/admin/attendees/${shop.id}`,
   );
+
+/** The text of one tab of the attendee page. */
+export const tabText = async (shop: Shop & { id: number }, tab = "") =>
+  textOf((await shop.owner.get(`/admin/attendees/${shop.id}${tab}`)).html);
+
+export const deletePath = (id: number) =>
+  `/admin/attendees/${id}/delete-hidden-answers`;
+
+/** The owner confirms the delete page. `answerIds` replaces the answers that
+ * the page offers, as a page opened earlier sends them. */
+export const confirmDelete = (
+  shop: Shop & { id: number },
+  answerIds?: string,
+) =>
+  shop.owner.submit(deletePath(shop.id), {
+    confirmIdentifier: "PTA Parent",
+    ...(answerIds === undefined ? {} : { answer_ids: answerIds }),
+  });
