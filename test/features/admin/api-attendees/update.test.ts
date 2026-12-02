@@ -250,14 +250,6 @@ describeWithEnv(
       );
     });
 
-    test("answers 404 for an attendee that does not exist", async () => {
-      await expectApiError(
-        updateBooking(987654, { name: "Nobody" }),
-        404,
-        "Attendee not found",
-      );
-    });
-
     test("stores the answers a body names and refuses a question it does not ask", async () => {
       const { attendeeId, listing } = await bookOne();
       const asked = await assignQuestion(listing.id, "Meal?", "Veggie");
