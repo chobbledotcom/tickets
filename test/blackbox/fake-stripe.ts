@@ -135,6 +135,7 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
   const checkouts: FakeCheckout[] = [];
   const paidAs = new Map<string, number>();
   const refunds: FakeRefund[] = [];
+  // single-assignment-ignore: the fake provider can refuse refunds
   let refusing = false;
   // single-assignment-ignore: the fake provider holds refund state
   let refundStatus: "pending" | "succeeded" = "succeeded";
