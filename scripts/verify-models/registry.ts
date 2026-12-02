@@ -71,6 +71,25 @@ const MODAL_FOCUS_CONTROLS = [
     "stuckFocusData",
   ],
 ] as const;
+const SQUARE_LINK_END_CONTROLS = [
+  ["a payable link without its handle", "step", "corruptSquareData"],
+  ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
+  [
+    "answers kept after the Square retry deadline",
+    "step",
+    "lateAnswerPruneData",
+  ],
+  [
+    "released text lost inside the retries after the link end",
+    "step",
+    "earlyTextPruneData",
+  ],
+  [
+    "released text kept after its retries and payments retention",
+    "step",
+    "lateTextPruneData",
+  ],
+] as const;
 /* jscpd:ignore-end */
 
 /** The source inventory, review context, and checks share this declaration. */
@@ -107,15 +126,14 @@ export const VERIFICATION_MODULES = [
       "scripts/verify-models/square.ts",
       "scripts/verify-models/square-answers.ts",
       "src/shared/db/checkout-bundles.ts",
+      "src/shared/db/checkout-pending-answers.ts",
       "src/shared/db/prune.ts",
+      "src/shared/db/square-link-ends.ts",
       "src/shared/payment/square-link-end-machine-spec.ts",
       "src/shared/square/link-end.ts",
       "src/shared/square/link-expiry-run.ts",
     ],
-    controls: [
-      ["a payable link without its handle", "step", "corruptSquareData"],
-      ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
-    ],
+    controls: SQUARE_LINK_END_CONTROLS,
     data: "squareModelData",
     module: "SquareLinkEnd",
   }),

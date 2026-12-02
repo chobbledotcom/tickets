@@ -7,11 +7,13 @@ import {
   addQuestion,
   attendeeIds,
   BookedLine,
+  datedBuyer,
+  FAIR_DATES,
   fieldFor,
-  linesOnDates,
   openChildNote,
   openDailyFair,
   openDiscos,
+  startAtOf,
   textOf,
   withPupilName,
 } from "#test/blackbox/discos.ts";
@@ -289,33 +291,16 @@ describeWithEnv(
         owner,
         question: line,
       } = await openDailyFair("Listing note", "listing");
-      const dates = ["2027-01-02", "2027-01-04"] as const;
-      const lines = linesOnDates(listing, dates);
-      const answerFor = (text: string) =>
-        freeTextAnswer(line, listing.id, text);
-      const startAt = (date: string) => `${date}T00:00:00Z`;
       const fieldOn = (date: string) =>
-        `${fieldFor(line, listing)}_at${startAt(date)}`;
-      const id = createdId(
-        await api.post(CREATE, {
-          answers: dates.map((date, position) => {
-            const answer = answerFor(`Day ${position + 1}`);
-            return {
-              ...answer,
-              line: { ...answer.line, start_at: startAt(date) },
-            };
-          }),
-          lines,
-          name: "Dated Buyer",
-        }),
-      );
-      const [first, second] = dates;
+        `${fieldFor(line, listing)}_at${startAtOf(date)}`;
+      const id = createdId(await api.post(CREATE, datedBuyer(line, listing)));
+      const [first, second] = FAIR_DATES;
       expect(await textareaValue(owner, id, fieldOn(first))).toBe("Day 1");
       expect(await textareaValue(owner, id, fieldOn(second))).toBe("Day 2");
       expect(
         (
           await api.put(`${CREATE}/${id}`, {
-            answers: [answerFor("Ambiguous")],
+            answers: [freeTextAnswer(line, listing.id, "Ambiguous")],
           })
         ).status,
       ).toBe(400);
@@ -326,7 +311,7 @@ describeWithEnv(
       const secondLine = stored.find(
         ({ free_text }) => free_text === "Day 2",
       )?.line;
-      expect(secondLine?.start_at).toBe(startAt(second));
+      expect(secondLine?.start_at).toBe(startAtOf(second));
       expect(
         (
           await api.put(`${CREATE}/${id}`, {

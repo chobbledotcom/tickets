@@ -53,22 +53,28 @@ export const twoListingContext = async (): Promise<{
   return { ctx: await ticketContext([first.id, second.id]), first, second };
 };
 
-/** A form that selects the given count for each listing. */
+/** Each count as a form field, named by `nameOf` from its id. */
+const countFields = (
+  nameOf: (id: number) => string,
+  counts: Record<number, number>,
+): [string, string][] =>
+  Object.entries(counts).map(([id, count]) => [
+    nameOf(Number(id)),
+    String(count),
+  ]);
+
+/** A form that selects the given count for each listing and package, with
+ * any other `fields` beside them. */
 export const quantityForm = (
   counts: Record<number, number>,
   packageCounts: Record<number, number> = {},
-): FormParams => {
-  const form = new FormParams();
-  for (const [fieldName, quantities] of [
-    [quantityFieldName, counts],
-    [packageQuantityFieldName, packageCounts],
-  ] as const) {
-    for (const [id, quantity] of Object.entries(quantities)) {
-      form.set(fieldName(Number(id)), String(quantity));
-    }
-  }
-  return form;
-};
+  fields: Record<string, string> = {},
+): FormParams =>
+  new FormParams([
+    ...countFields(quantityFieldName, counts),
+    ...countFields(packageQuantityFieldName, packageCounts),
+    ...Object.entries(fields),
+  ]);
 
 export const prepareTestOrder = async (
   ctx: TicketCtx,

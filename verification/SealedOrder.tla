@@ -39,8 +39,9 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* booking from a receipt. The live receipt replay guard never reserves a row
 \* even if classification lets the receipt through.
 \* The rows that get a receipt come from settlesSession in
-\* src/features/api/payment-processing/index.ts, run on one result for each
-\* row state. Those facts are observed decisions.
+\* src/features/api/payment-processing/index.ts. The producer runs it over
+\* the transcribed RESULTS_FOR_ROW table. The decision is production
+\* code, but its inputs are copied, not observed.
 \* Whether a reservation still claims its session is observed: the real
 \* sessionStanding read runs on a reserved row before and after
 \* STALE_RESERVATION_MS. A stale reservation claims nothing.

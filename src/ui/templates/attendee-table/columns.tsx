@@ -1,6 +1,7 @@
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { attendeeAdminPath } from "#shared/attendee-links.ts";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { normalizePhone } from "#shared/phone.ts";
@@ -20,7 +21,7 @@ import {
   getAnswerDisplay,
 } from "#templates/attendee-table/values.ts";
 import { tableColumnText } from "#templates/components/table.tsx";
-import { type AttendeeTableRow, hasTicketQuantity } from "#types";
+import { hasTicketQuantity } from "#types";
 
 type AttendeeRenderer = Omit<
   TableColumn<AttendeeTableRow, AttendeeColumnOpts, AttendeeColumnKey>,
@@ -106,7 +107,7 @@ const answers: AttendeeRenderer = {
   ...attendeeColumnText("answers"),
   cell: (row, options) => {
     const { short, tooltip } = getAnswerDisplay(
-      row.attendee.id,
+      row,
       requireValue(
         options.questionData,
         "Answers column requires question data",

@@ -278,3 +278,9 @@ export type DesiredListingLine = {
    * folded-child rows. */
   parentListingId?: number;
 };
+
+/** The fields that name one booking line of an attendee. */
+export type BookingLine = Pick<
+  Attendee,
+  "date" | "listing_id" | "package_group_id" | "parent_listing_id" | "quantity"
+>;

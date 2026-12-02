@@ -148,6 +148,29 @@ describeWithEnv(
       ).toEqual([[0, "Ava"]]);
     });
 
+    test("after an admin lowers a line's quantity, the attendee table and the CSV show only the answers of tickets that the line still books", async () => {
+      const { setQuantity, shop } = await bookedTwo();
+      const lowered = await setQuantity("1");
+      const table = textOf(
+        (await shop.owner.get(`/admin/listing/${shop.discoA.id}/attendees`))
+          .html,
+      );
+      const csv = await shop.owner.get(
+        `/admin/listing/${shop.discoA.id}/export`,
+      );
+      const [header, row] = csv.html.trim().split("\n");
+
+      expect(lowered.status).toBe(302);
+      expect([table.includes("Ava"), table.includes("Amy")]).toEqual([
+        true,
+        false,
+      ]);
+      expect([
+        header?.endsWith(",Pupil name (ticket 1)"),
+        row?.endsWith(",Ava"),
+      ]).toEqual([true, true]);
+    });
+
     test("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
       const { setQuantity, shop } = await bookedTwo();
       const raised = await setQuantity("3");

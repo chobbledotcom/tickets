@@ -1,13 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
+  type AttendeeTableRow,
   attendeeLineRow,
   groupAttendeeRows,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
 import { pairKey } from "#shared/keys.ts";
 import { testAttendee } from "#test-utils/factories.ts";
-import type { AttendeeTableRow, DisplayAttendee, NamedRecord } from "#types";
+import type { DisplayAttendee, NamedRecord } from "#types";
 
 /** Listings in display order: Gala (3) before Workshop (7) before Zumba (9) */
 const DISPLAY_ORDER: NamedRecord[] = [

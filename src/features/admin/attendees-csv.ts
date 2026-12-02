@@ -6,11 +6,8 @@
 
 import { isServicing } from "#db/attendees/kind.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import type {
-  AttendeeQuestionData,
-  LineAnswer,
-} from "#db/questions/attendee-answers/reads.ts";
-import { asksEachLine } from "#db/questions/line-answers.ts";
+import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
+import { answersOnLine, asksEachLine } from "#db/questions/line-answers.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -111,14 +108,6 @@ type LineAnswerIndex = {
   texts: Map<number, Map<Attendee, Map<number, string>>>;
 };
 
-/** Both reads must show that the ticket is still booked. */
-const belongsToExportRow = (answer: LineAnswer, row: Attendee) =>
-  answer.unit < Math.min(row.quantity, answer.quantity) &&
-  answer.listingId === row.listing_id &&
-  answer.parentListingId === row.parent_listing_id &&
-  answer.bookingPackageGroupId === row.package_group_id &&
-  (answer.startAt?.slice(0, 10) ?? null) === row.date;
-
 /** Keep each row's answers at their stored ticket positions. The same
  * attendee can have several rows, each with its own line slot and date. */
 const indexLineAnswers = (
@@ -126,9 +115,7 @@ const indexLineAnswers = (
   answers: AttendeeQuestionData["lineAnswerMap"],
 ): LineAnswerIndex => {
   const cells = attendees.flatMap((row) =>
-    (answers?.get(row.id) ?? [])
-      .filter((answer) => belongsToExportRow(answer, row))
-      .map((answer) => ({ answer, row })),
+    answersOnLine(answers, row.id, row).map((answer) => ({ answer, row })),
   );
   const texts = new Map(
     [...Map.groupBy(cells, ({ answer }) => answer.questionId)].map(

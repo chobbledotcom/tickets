@@ -3,10 +3,12 @@ import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   addQuestion,
+  datedBuyer,
+  FAIR_DATES,
   fieldFor,
-  linesOnDates,
   openDailyFair,
   openDiscos,
+  startAtOf,
   textOf,
 } from "#test/blackbox/discos.ts";
 import type { App } from "#test/blackbox/driver.ts";
@@ -128,21 +130,14 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
       owner,
       question: line,
     } = await openDailyFair("Listing note", "listing");
-    const startAt = (date: string) => `${date}T00:00:00Z`;
-    const dates = ["2027-01-02", "2027-01-04"];
-    const created = await api.post("/api/admin/attendees", {
-      answers: dates.map((date, position) => ({
-        freeText: `Day ${position + 1}`,
-        line: { listing_id: listing.id, start_at: startAt(date) },
-        questionId: line,
-      })),
-      lines: linesOnDates(listing, dates),
-      name: "Dated Buyer",
-    });
+    const created = await api.post(
+      "/api/admin/attendees",
+      datedBuyer(line, listing),
+    );
     const id = v.parse(CREATED, created.body).attendee.id;
     const fieldOn = (date: string) =>
-      `${fieldFor(line, listing)}_at${startAt(date)}`;
-    const [first = "", second = ""] = dates;
+      `${fieldFor(line, listing)}_at${startAtOf(date)}`;
+    const [first, second] = FAIR_DATES;
     expect(
       await editReply(owner, id, {
         [fieldOn(first)]: "New 1",

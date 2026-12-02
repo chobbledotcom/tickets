@@ -1,7 +1,11 @@
 /** Questions that keep their answers on booking lines: one answer for each
  * line, or one for each ticket of a line. */
 
-import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
+import type {
+  BookingLine,
+  ChildAllocation,
+  ListingBooking,
+} from "#db/attendee-types.ts";
 import { expandChildAllocations } from "#db/attendees/order-parents.ts";
 import type {
   AnswerRowDate,
@@ -66,6 +70,29 @@ export const storedLineSlotOf = (
   quantity: row.quantity,
   startAt: row.start_at,
 });
+
+/** A stored answer for one ticket of a booking line. */
+type StoredLineAnswer = ReturnType<typeof storedLineSlotOf> & { unit: number };
+
+/** Whether a stored line answer sits on this booking line: the same listing,
+ * parent, package and day, and both rows still book its ticket. */
+const isAnswerOnLine = (answer: StoredLineAnswer, line: BookingLine): boolean =>
+  answer.unit < Math.min(line.quantity, answer.quantity) &&
+  answer.listingId === line.listing_id &&
+  answer.parentListingId === line.parent_listing_id &&
+  answer.bookingPackageGroupId === line.package_group_id &&
+  (answer.startAt?.slice(0, 10) ?? null) === line.date;
+
+/** The attendee's stored line answers that sit on one of their booking lines.
+ * The attendee table and the CSV show the same answers on a row. */
+export const answersOnLine = <Answer extends StoredLineAnswer>(
+  answers: ReadonlyMap<number, readonly Answer[]> | undefined,
+  attendeeId: number,
+  line: BookingLine,
+): Answer[] =>
+  (answers?.get(attendeeId) ?? []).filter((answer) =>
+    isAnswerOnLine(answer, line),
+  );
 
 /** A line slot as one word, the same on the page and on the server. */
 export const lineKey = ({
@@ -167,28 +194,47 @@ export const listingNamesOf = (
 ): Map<number, string> =>
   new Map(entries.map(({ listing }) => [listing.id, listing.name]));
 
-/** The names of everything a booking page can book. */
-export const pageLineNames = ({
-  childrenByParentId,
-  listings,
-  packages,
-}: LinePage): LineNames => ({
+/** The names that a booking page shows: each listing in `shownIds`, the
+ * children of those listings, and each package that shows its members. A
+ * posted field can name any line, so a name that the page hides must stay
+ * out of every message. */
+export const pageLineNames = (
+  { childrenByParentId, listings, packages }: LinePage,
+  shownIds: ReadonlySet<number>,
+): LineNames => ({
   listings: listingNamesOf([
-    ...listings,
-    ...[...childrenByParentId.values()].flat(),
+    ...listings.filter(({ listing }) => shownIds.has(listing.id)),
+    ...[...childrenByParentId]
+      .filter(([parentId]) => shownIds.has(parentId))
+      .flatMap(([, children]) => children),
   ]),
-  packages: new Map(packages.map((pkg) => [pkg.groupId, pkg.name])),
+  packages: new Map(
+    packages
+      .filter((pkg) => !pkg.hideListings)
+      .map((pkg) => [pkg.groupId, pkg.name]),
+  ),
 });
 
-/** Whether a line rests in a package that hides its members. The buyer never
- * sees such a line, so it owes no answer. */
-export const inHiddenPackage = (
+/** Whether a line rests in a package that hides its members. */
+const inHiddenPackage = (
   slot: LineSlot,
   packages: LinePage["packages"],
 ): boolean =>
   packages.some(
     (pkg) => pkg.hideListings && pkg.groupId === slot.packageGroupId,
   );
+
+/** Whether the buyer can see a line, so that the page asks about it. The
+ * line's own listing, or the parent of a line under a parent, must be in
+ * `shownIds`: the listings that a row on the page books. A line in a package
+ * that hides its members is never seen. The page and the booking form both
+ * use this rule, so a line owes an answer only when the page has its field. */
+export const buyerSeesLine =
+  (packages: LinePage["packages"], shownIds: ReadonlySet<number>) =>
+  (slot: LineSlot): boolean =>
+    shownIds.has(
+      slot.parentListingId === 0 ? slot.listingId : slot.parentListingId,
+    ) && !inHiddenPackage(slot, packages);
 
 /** Whether every name that a slot's words need is known. A posted field can
  * name anything, so the submit asks before it builds the words. */
