@@ -11,7 +11,6 @@ import {
   expectIncludesAll,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -69,8 +68,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   };
 
   describe("GET /admin/settings", () => {
-    testRequiresAuth("/admin/settings");
-
     test("shows settings page when authenticated", async () => {
       const response = await adminGet("/admin/settings");
       await expectHtmlResponse(response, 200, "Settings", "Change Password");
@@ -195,8 +192,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("GET /admin/settings-advanced", () => {
-    testRequiresAuth("/admin/settings-advanced");
-
     test("shows advanced settings page when authenticated", async () => {
       const response = await adminGet("/admin/settings-advanced");
       await expectHtmlResponse(

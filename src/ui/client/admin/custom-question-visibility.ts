@@ -62,9 +62,12 @@ const showQuestion = (
 /** Show a line field while its line is booked. */
 const showLine = (field: HTMLElement) => {
   const taken = sourceQty(field.dataset.source!) > 0;
+  // single-assignment-ignore: the page element holds this state
   field.hidden = !taken;
   for (const control of controlsOf(field)) {
+    // single-assignment-ignore: the form control holds this state
     control.disabled = !taken;
+    // single-assignment-ignore: the form control holds this state
     control.required = taken;
   }
 };

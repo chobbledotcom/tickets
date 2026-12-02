@@ -10,9 +10,8 @@ import type { TabDef } from "#routes/admin/entity-pages.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
+import type { ItemLinkType } from "#shared/item-links/target.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
-import { contentGuideFooter } from "#templates/admin/site-content.tsx";
-import type { ImageUseItemType } from "#types";
 import {
   defineEditEntityPage,
   type EditEntityPage,
@@ -39,9 +38,10 @@ export interface SiteContentPageDef<E extends { id: number; name: string }> {
   editPanel: (entity: E, submitted?: SubmittedValueProps) => JSX.Element;
   extraTabs?: readonly TabDef<E>[];
   /** The image-use type for this entity's Images tab. */
-  itemType: ImageUseItemType;
+  itemType: ItemLinkType;
   load: (id: number) => Promise<E | null>;
-  navActive: string;
+  /** The list route that the nav marks. */
+  navRoute: AdminDestinationId;
 }
 
 export const defineSiteContentPage = <E extends { id: number; name: string }>(
@@ -65,12 +65,9 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
     edit: (entity, _ctx, rejected) =>
       Promise.resolve(def.editPanel(entity, submittedValueProps(rejected))),
     extraTabs: [...(def.extraTabs ?? []), imagesTab],
-    guideFooter: (_entity, ctx) =>
-      Promise.resolve(
-        contentGuideFooter("public-site", ctx.session.adminLevel),
-      ),
+    guide: true,
     load: def.load,
-    navActive: def.navActive,
+    navRoute: def.navRoute,
     recordId: (entity) => entity.id,
   });
 };

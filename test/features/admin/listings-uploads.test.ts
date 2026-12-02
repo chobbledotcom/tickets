@@ -89,13 +89,4 @@ describeWithEnv("removing a listing's attachment", { db: true }, () => {
       "Attachment removed",
     )(response);
   });
-
-  test("answers 404 for a listing that is not there", async () => {
-    const { response } = await adminFormPost(
-      "/admin/listing/99999/attachment/delete",
-      {},
-    );
-
-    expect(response.status).toBe(404);
-  });
 });

@@ -20,16 +20,21 @@ import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 
+const baseContext = {
+  active: "/admin",
+  adminLevel: "owner" as const,
+  builder: false,
+  enabledFeatures: DEFAULT_ENABLED_FEATURES,
+  isReadOnly: false,
+  storage: false,
+  support: false,
+};
+
 describe("admin navigation", () => {
   test("shows the Site section to editors only when Site is enabled", () => {
     const context = {
-      active: "/admin",
+      ...baseContext,
       adminLevel: "editor" as const,
-      builder: false,
-      enabledFeatures: DEFAULT_ENABLED_FEATURES,
-      isReadOnly: false,
-      storage: false,
-      support: false,
     };
     assert(
       !visibleTopLevel(context)
@@ -51,13 +56,8 @@ describe("admin navigation", () => {
 
   test("applies per-link feature visibility", () => {
     const context = {
+      ...baseContext,
       active: "/admin/settings",
-      adminLevel: "owner" as const,
-      builder: false,
-      enabledFeatures: DEFAULT_ENABLED_FEATURES,
-      isReadOnly: false,
-      storage: false,
-      support: false,
     };
     const hidden = visibleTopLevel(context).map((link) => link.href);
     const visible = visibleTopLevel({
@@ -98,15 +98,7 @@ describe("admin navigation", () => {
   });
 
   test("shows the Invoices section only when Invoices is enabled", () => {
-    const context = {
-      active: "/admin",
-      adminLevel: "owner" as const,
-      builder: false,
-      enabledFeatures: DEFAULT_ENABLED_FEATURES,
-      isReadOnly: false,
-      storage: false,
-      support: false,
-    };
+    const context = { ...baseContext };
     assert(
       !visibleTopLevel(context)
         .map((link) => link.href)
@@ -127,13 +119,8 @@ describe("admin navigation", () => {
 
   test("omits sections with no sub-navigation", () => {
     const sections = visibleSections({
+      ...baseContext,
       active: "/admin/ledger",
-      adminLevel: "owner",
-      builder: false,
-      enabledFeatures: DEFAULT_ENABLED_FEATURES,
-      isReadOnly: false,
-      storage: false,
-      support: false,
     });
     assert(
       !sections.map((section) => section.topHref).includes("/admin/ledger"),
@@ -175,13 +162,9 @@ describe("entityReturnPath", () => {
 
 describe("links a section hides", () => {
   const ownerContext = {
+    ...baseContext,
     active: "/admin/settings",
-    adminLevel: "owner" as const,
-    builder: false,
     enabledFeatures: setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true),
-    isReadOnly: false,
-    storage: false,
-    support: false,
   };
 
   test("drops a section whose only link is its own landing", () => {

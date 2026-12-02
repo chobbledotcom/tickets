@@ -10,7 +10,6 @@
   "admin.scanner.start_camera": "Start Camera",
   "admin.scanner.manual_checkin": "Manual Check-in",
   "admin.scanner.title": "Scanner: {name}",
-  "admin.scanner.help": "Scanner help",
   "admin.scanner.search_label": "Search by name",
   "admin.scanner.search_placeholder": "Type a name, then search",
   "admin.scanner.search_button": "Search",

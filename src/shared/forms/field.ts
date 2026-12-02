@@ -135,6 +135,9 @@ export type TextareaField<
   TName,
   TSection,
   {
+    /** Draw the box greyed out and inert. It still shows its value, but it
+     *  sends nothing. */
+    disabled?: boolean;
     /** Marks this as markdown-authored, enabling the in-editor preview link. */
     markdown?: boolean;
   }

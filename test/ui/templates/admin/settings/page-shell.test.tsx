@@ -6,32 +6,31 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
+/** The page of the owner, named by its title and its route. */
+const pageOf = (title: string, route: "debug" | "settings"): string =>
+  settingsPage(title, route)(OWNER_SESSION, "light")(<p>Page body line</p>);
+
 describe("settingsPage", () => {
   beforeAll(setupAdminPageTest);
 
   test("renders the title, the body, and the settings guide footer", () => {
-    const html = settingsPage("Site settings")(OWNER_SESSION, "light")(
-      <p>Page body line</p>,
-    );
-    expectIncludesAll(html, [
+    expectIncludesAll(pageOf("Site settings", "settings"), [
       "<title>Site settings</title>",
       "Page body line",
       'href="/admin/guide#settings"',
-      "Settings guide",
+      "Settings overview guide",
     ]);
   });
 
-  test("marks the settings nav link active when the page names no path", () => {
-    const html = settingsPage("Site settings")(OWNER_SESSION, "light")(
-      <p>Page body line</p>,
-    );
-    expectIncludesAll(html, ['<a class="active" href="/admin/settings">']);
+  test("marks the settings nav link active on the settings route", () => {
+    expectIncludesAll(pageOf("Site settings", "settings"), [
+      '<a class="active" href="/admin/settings">',
+    ]);
   });
 
   test("marks the page's own nav link active when it names one", () => {
-    const html = settingsPage("Debug", "/admin/debug")(OWNER_SESSION, "light")(
-      <p>Page body line</p>,
-    );
-    expectIncludesAll(html, ['<a class="active" href="/admin/debug">']);
+    expectIncludesAll(pageOf("Debug", "debug"), [
+      '<a class="active" href="/admin/debug">',
+    ]);
   });
 });

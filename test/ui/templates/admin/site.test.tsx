@@ -26,6 +26,7 @@ describeWithEnv("site editor pages", { db: true }, () => {
       'name="homepageText"',
       'action="/admin/site"',
     ]);
+    assert(!html.includes("Show reviews"));
   });
 
   test("every site editor page links its guide chapter", () => {
@@ -93,22 +94,33 @@ describeWithEnv("site editor pages", { db: true }, () => {
     assertStringIncludes(html, "to receive contact form messages");
   });
 
-  test("the order page shows the intro box and the enable toggle", () => {
-    const html = adminSiteOrderPage(OWNER_SESSION, "Before you book, note:", {
+  test("the order page greys the intro until the order page is on", () => {
+    const off = adminSiteOrderPage(OWNER_SESSION, "Before you book, note:", {
       enabled: false,
       listingCount: 2,
     });
-    expectIncludesAll(html, [
+    expectIncludesAll(off, [
       "Before you book, note:",
       'name="orderIntroText"',
+      'action="/admin/site/order/toggle"',
+    ]);
+    assertStringIncludes(inputNamed(off, "orderIntroText"), "disabled");
+    assert(!off.includes('action="/admin/site/order"'));
+    const toggle = inputNamed(off, "orderEnabled");
+    expectIncludesAll(toggle, ['type="checkbox"', 'value="true"']);
+    // The box and its label stay one space apart, not glued.
+    expect(off).toMatch(/name="orderEnabled"[^>]*>\s+Enable order page/);
+    assertStringIncludes(off, 'class="prose"');
+
+    const on = adminSiteOrderPage(OWNER_SESSION, "Before you book, note:", {
+      enabled: true,
+      listingCount: 2,
+    });
+    expectIncludesAll(on, [
       'action="/admin/site/order"',
       'action="/admin/site/order/toggle"',
     ]);
-    const toggle = inputNamed(html, "orderEnabled");
-    expectIncludesAll(toggle, ['type="checkbox"', 'value="true"']);
-    // The box and its label stay one space apart, not glued.
-    expect(html).toMatch(/name="orderEnabled"[^>]*>\s+Enable order page/);
-    assertStringIncludes(html, 'class="prose"');
+    assert(!inputNamed(on, "orderIntroText").includes("disabled"));
   });
 
   test("the order page counts the listings it will show", () => {

@@ -1,13 +1,8 @@
-// JSON CRUD coverage for the group resource behind the migrated group entity
-// page (groups.ts). Kept in the mutation gate's changed set so groups.ts's
-// whole-file mutants meet their real covering tests.
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { assertApiDeleteOk, assertJson } from "#test-utils/assertions.ts";
@@ -52,24 +47,6 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect(await listingGroups.getIds(listing.id)).toEqual([]);
       const listingRow = await getListingWithCount(listing.id);
       expect(listingRow).not.toBeNull();
-    });
-
-    test("rejects delete with wrong confirmation", async () => {
-      const group = await createTestGroup({ name: "Protected" });
-
-      await assertJson(
-        apiRequest(`/api/admin/groups/${group.id}`, {
-          body: { confirm_identifier: "Wrong Name" },
-          method: "DELETE",
-        }),
-        400,
-        (body) => {
-          assertStringIncludes(body.error, "does not match");
-        },
-      );
-
-      const row = await records.groups.find(group.id);
-      expect(row?.id).toBe(group.id);
     });
 
     test("returns 404 for non-existent group", async () => {

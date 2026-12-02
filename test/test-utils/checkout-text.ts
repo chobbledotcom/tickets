@@ -28,20 +28,38 @@ export const bookWithTypedNotes = async (
     packageGroupId: 0,
     parentListingId: 0,
   };
-  const booking: CheckoutTextAnswers["booking"] = [];
-  const lines: NonNullable<CheckoutTextAnswers["lines"]> = [];
-  const fields: Record<string, string> = {};
-  for (const level of levels) {
-    const { question, text } = TYPED_NOTES[level];
-    const questionId = await addQuestion(owner, question, level);
-    if (level === "booking") {
-      booking.push({ questionId, text });
-      fields[`question${questionId}`] = text;
-    } else {
-      lines.push({ ...slot, questionId, text });
-      fields[fieldFor(questionId, listing)] = text;
-    }
-  }
+  // The questions are added in turn, so their ids follow the level order.
+  const asked = await levels.reduce(
+    async (done, level) => [
+      ...(await done),
+      {
+        level,
+        questionId: await addQuestion(
+          owner,
+          TYPED_NOTES[level].question,
+          level,
+        ),
+        text: TYPED_NOTES[level].text,
+      },
+    ],
+    Promise.resolve<{ level: AnswerLevel; questionId: number; text: string }[]>(
+      [],
+    ),
+  );
+  const booking: CheckoutTextAnswers["booking"] = asked
+    .filter(({ level }) => level === "booking")
+    .map(({ questionId, text }) => ({ questionId, text }));
+  const lines: NonNullable<CheckoutTextAnswers["lines"]> = asked
+    .filter(({ level }) => level !== "booking")
+    .map(({ questionId, text }) => ({ ...slot, questionId, text }));
+  const fields = Object.fromEntries(
+    asked.map(({ level, questionId, text }) => [
+      level === "booking"
+        ? `question${questionId}`
+        : fieldFor(questionId, listing),
+      text,
+    ]),
+  );
   const sent = await createApp(inProcess).submit(`/ticket/${listing.slug}`, {
     ...fields,
     email: "buyer@example.com",

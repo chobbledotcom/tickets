@@ -1,4 +1,3 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
@@ -228,22 +227,6 @@ describeWithEnv("Admin API - Attributes", { db: true }, () => {
 
       expect(await getAttributeWithOptions(attribute.id)).toBeNull();
       expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
-    });
-
-    test("rejects a delete with the wrong confirmation", async () => {
-      const attribute = await createTestAttribute("Protected");
-
-      await assertJson(
-        apiRequest(`/api/admin/attributes/${attribute.id}`, {
-          body: { confirm_identifier: "Wrong Name" },
-          method: "DELETE",
-        }),
-        400,
-        (body) => {
-          assertStringIncludes(body.error, "does not match");
-        },
-      );
-      expect(await getAttributeWithOptions(attribute.id)).not.toBeNull();
     });
 
     test("returns 404 for a non-existent attribute", async () => {

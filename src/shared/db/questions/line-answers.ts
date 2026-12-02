@@ -13,6 +13,7 @@ import type {
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { parseEach } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 /** Whether the question keeps one answer on each booking line. */
@@ -333,12 +334,10 @@ export const parseLineTextAnswers = (
   asked: OrderQuestions,
 ): Result<LineTextAnswer[]> => {
   const owed = answersOwed(asked);
-  const lineTextAnswers: LineTextAnswer[] = [];
-  for (const answer of owed) {
-    const read = readOwedAnswer(form, answer);
-    if (!read.ok) return read;
-    lineTextAnswers.push(read.value);
-  }
+  const read = parseEach((answer: OwedAnswer) => readOwedAnswer(form, answer))(
+    owed,
+  );
+  if (!read.ok) return read;
   const unowed = unowedAnswerOrNull(form, asked, owed);
-  return unowed === null ? okResult(lineTextAnswers) : errorResult(unowed);
+  return unowed === null ? read : errorResult(unowed);
 };

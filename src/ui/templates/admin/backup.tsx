@@ -6,7 +6,6 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { flashDataPage } from "#templates/admin/admin-page.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -179,15 +178,13 @@ const renderBody = (state: BackupPageState): JSX.Element => (
     <ProseSection bare title={t("backup.restore_heading")}>
       <Raw html={t("backup.restore_console_description")} />
     </ProseSection>
-    <GuideFooter href="/admin/guide#backups">
-      {t("backup.guide_link")}
-    </GuideFooter>
   </>
 );
 
 /** Admin backup/restore page. */
 export const adminBackupPage = flashDataPage<BackupPageState>(
   "backup.page_title",
-  "/admin/backup",
+  "backup",
+  true,
   renderBody,
 );

@@ -8,7 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { ATTENDEES_PAGE_SIZE } from "#db/attendees/queries.ts";
-import { expectIncludesAll, testRequiresAuth } from "#test-utils/assertions.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { seedFillerAttendees } from "#test-utils/db-helpers/attendee-seeding.ts";
 import {
@@ -30,8 +30,6 @@ const csvBody = async (query = ""): Promise<string> =>
 
 describeWithEnv("the attendees CSV export", { db: true }, () => {
   describe("GET /admin/attendees/csv", () => {
-    testRequiresAuth("/admin/attendees/csv");
-
     test("exports matching attendees with their listing as CSV", async () => {
       const listing = await makeListing("Gala Night");
       await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");

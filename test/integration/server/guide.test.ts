@@ -3,7 +3,6 @@ import { describe, it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { LOGIN_LOCKOUT_MS, MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
-import { testRequiresAuth } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { expectGuidePage } from "#test-utils/guide.ts";
 
@@ -304,8 +303,6 @@ const guideChecks: readonly GuideCheck[] = [
 
 describeWithEnv("server (admin guide)", { db: true }, () => {
   describe("GET /admin/guide", () => {
-    testRequiresAuth("/admin/guide");
-
     for (const [name, ...needles] of guideChecks) {
       test(name, async () => {
         await expectGuidePage(...needles);

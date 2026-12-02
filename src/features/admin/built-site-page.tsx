@@ -11,7 +11,6 @@ import {
   panelTab,
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import {
   type FlankingNav,
   wrapAroundNeighbours,
@@ -31,11 +30,7 @@ import {
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import { SupportMessagePanel } from "#templates/admin/built-sites/support-message.tsx";
 import { BuiltSiteEditPanel } from "#templates/admin/built-sites.tsx";
-import {
-  guideFooterSlot,
-  Icon,
-  type IconName,
-} from "#templates/components/actions.tsx";
+import { Icon, type IconName } from "#templates/components/actions.tsx";
 
 import { recordEditPage } from "./record-edit-page.ts";
 
@@ -182,11 +177,7 @@ export const builtSitePage: EditEntityPage<BuiltSite> = recordEditPage(
       updateTab,
       supportMessageTab,
     ],
-    guideFooter: guideFooterSlot(
-      "/admin/guide#built-sites",
-      "built_sites.guide_link",
-    ),
-    navActive: adminPattern("builtSites"),
+    guide: true,
     titleNav: builtSitePagerNav,
   },
 );

@@ -54,7 +54,7 @@ export const toLinkedItemOptions = (
 const defaultHeading: LinkedItemsHeading = ({ count, type }) =>
   type === null
     ? t("linked_items.heading", { count })
-    : t("linked_items.heading_typed", { count, type });
+    : t("linked_items.heading_typed", { type });
 
 /** Stable partition: options matching `keep` first, the rest after, each half
  * in its original order. The one ordering primitive both sorts below share. */

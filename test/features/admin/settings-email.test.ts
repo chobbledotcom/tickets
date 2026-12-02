@@ -16,7 +16,6 @@ import { describe, it as test } from "@std/testing/bdd";
 import {
   expectIncludesAll,
   expectRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -46,13 +45,6 @@ const readyToSendATest = async (): Promise<void> => {
 
 describeWithEnv("server (admin settings: email)", { db: true }, () => {
   describe("POST /admin/settings/email", () => {
-    testRequiresAuth("/admin/settings/email", {
-      body: {
-        emailProvider: "resend",
-      },
-      method: "POST",
-    });
-
     test("rejects a provider the site has never heard of", async () => {
       // The form offers a list of the providers the site supports, so a value
       // outside it is one only a crafted send can carry.

@@ -3,6 +3,7 @@
  */
 
 import { t } from "#i18n";
+import { guideHref } from "#templates/admin/guide-footer.tsx";
 import type { AdvancedSettingsSection } from "#templates/admin/settings-advanced.tsx";
 import { emailTemplateFields } from "#templates/components/email-template-fields.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
@@ -14,7 +15,7 @@ export const AdminEmailTemplateForm: AdvancedSettingsSection = (s) => (
       <p>
         Customise the notification email sent to the business email when a
         registration comes in (
-        <a href="/admin/guide#email-templates">template guide</a>). Leave blank
+        <a href={guideHref("email-templates")}>template guide</a>). Leave blank
         to use the default template.
       </p>
     }

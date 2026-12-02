@@ -11,7 +11,6 @@ export const adminGroupRemoveListingsPage = (
 ): string =>
   ConfirmPage({
     action: `/admin/groups/${group.id}/remove-listings`,
-    active: { section: "/admin/groups" },
     buttonText: t("groups.remove.submit"),
     children: <TheChosenMembers listings={listings} />,
     error,
@@ -19,6 +18,7 @@ export const adminGroupRemoveListingsPage = (
     label: t("groups.name_label"),
     name: group.name,
     prompt: { args: { name: group.name }, key: "groups.remove.confirm_prompt" },
+    route: "groupRemoveListings",
     session,
     title: t("groups.remove.heading"),
     warning: (

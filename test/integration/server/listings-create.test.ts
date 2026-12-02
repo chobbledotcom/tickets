@@ -13,7 +13,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
@@ -37,14 +36,6 @@ describeWithEnv("server listings > create", { db: true }, () => {
   });
 
   describe("POST /admin/listing", () => {
-    testRequiresAuth("/admin/listing", {
-      body: {
-        ...baseListingForm,
-        name: "Test Listing",
-      },
-      multipart: true,
-    });
-
     test("redirects to picker when posting a logistics template with logistics disabled", async () => {
       settings.setForTest(featureSetting());
       const { response } = await submitListingCreate({

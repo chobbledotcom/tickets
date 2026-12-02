@@ -6,14 +6,13 @@
 
 import { t } from "#i18n";
 import { flashFormPage } from "#templates/admin/admin-page.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 
 export const adminCatalogImportPage = flashFormPage(
   "catalog_transfer.page_title",
-  "/admin/listings",
-  (session) => (
+  "catalogImport",
+  () => (
     <>
       <ProseHeading heading={t("catalog_transfer.heading")}>
         <p>{t("catalog_transfer.description")}</p>
@@ -34,13 +33,7 @@ export const adminCatalogImportPage = flashFormPage(
           />
         </label>
       </SaveForm>
-
-      <GuideFooter
-        adminLevel={session.adminLevel}
-        href="/admin/guide#import-export"
-      >
-        {t("catalog_transfer.guide_link")}
-      </GuideFooter>
     </>
   ),
+  true,
 );

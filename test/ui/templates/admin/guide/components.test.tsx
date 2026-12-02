@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -35,14 +36,13 @@ describe("admin guide components", () => {
               <p data-entry="custom">Custom & safe</p>,
             ),
           ],
-          id: "sample-guide",
-          titleKey: "servicing",
+          ...sectionHeading("servicing"),
         },
       ]),
     );
 
     expectIncludesAll(html, [
-      `<h3 id="sample-guide">${t("guide.sections.servicing")}</h3>`,
+      `<h3 id="servicing">${t("guide.sections.servicing")}</h3>`,
       `<summary>${t("guide.q.what_is_servicing")}</summary><p>`,
       "<strong>service event</strong>",
     ]);

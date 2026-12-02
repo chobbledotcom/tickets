@@ -9,6 +9,7 @@ import type { ListingAttributesById } from "#db/attributes.ts";
 import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
+import type { Review } from "#shared/reviews/types.ts";
 import { splitParts } from "#shared/split.ts";
 import type {
   BookingPrefill,
@@ -58,6 +59,9 @@ export type TicketSharedContext = {
    * form. Populated only when the page is actually rendered (renderCtx); it
    * stays `[]` on the submit/quote/API paths that never show the gallery. */
   galleryImages: readonly Image[];
+  /** The reviews linked to the header entity, newest first. Populated only on
+   * the render path, like the gallery, and empty when reviews are off. */
+  reviews?: readonly Review[];
   /** The package bundles sold on this page, in page order — each carrying its
    * own member ids, per-package quantities, price overrides, and hide flag. A
    * single-package page is an array of one; a plain listing page is empty. */

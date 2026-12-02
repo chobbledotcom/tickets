@@ -29,13 +29,16 @@ describe("the link to a listing's admin page", () => {
 describe("the data-page opener the backup and update dashboards share", () => {
   beforeAll(setupAdminPageTest);
 
-  const opener = (active: string | undefined) =>
-    flashDataPage<{ note: string }>("backup.page_title", active, ({ note }) => (
-      <p>{note}</p>
-    ));
+  const opener = (route: "backup" | "update") =>
+    flashDataPage<{ note: string }>(
+      "backup.page_title",
+      route,
+      "backups",
+      ({ note }) => <p>{note}</p>,
+    );
 
   test("marks the nav section the caller names, and renders the body and notices", () => {
-    const html = opener("/admin/backup")(
+    const html = opener("backup")(
       OWNER_SESSION,
       { note: "Snapshot" },
       "Restore failed",
@@ -52,13 +55,15 @@ describe("the data-page opener the backup and update dashboards share", () => {
     expect(html.indexOf("Restore failed")).toBeLessThan(
       html.indexOf("<p>Snapshot</p>"),
     );
+    expect(html.indexOf("<p>Snapshot</p>")).toBeLessThan(
+      html.indexOf('href="/admin/guide#backups"'),
+    );
   });
 
-  test("falls back to the settings section when the caller names none", () => {
-    const html = opener(undefined)(OWNER_SESSION, { note: "Snapshot" });
+  test("a route that the nav does not link marks nothing", () => {
+    const html = opener("update")(OWNER_SESSION, { note: "Snapshot" });
 
-    assertStringIncludes(html, 'class="active" href="/admin/settings"');
-    assert(!html.includes('class="active" href="/admin/backup"'));
+    assert(!html.includes('class="active"'));
     assertStringIncludes(html, "<p>Snapshot</p>");
   });
 });

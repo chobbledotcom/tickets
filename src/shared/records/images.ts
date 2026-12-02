@@ -9,31 +9,32 @@ import {
   deleteImageRecord,
   getAllImages,
   type ImageInput,
-  type ImageUseTarget,
-  imageUseTargets,
   insertImageRecord,
-  missingImageUseTargets,
   setItemsForImage,
   updateImageRecord,
 } from "#db/images.ts";
+import {
+  missingItemLinkTargets,
+  missingItemLinkTargetsMessage,
+} from "#db/item-link-targets.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
-import { logImageAction } from "#shared/images/activity.ts";
 import { byNameThenUpload } from "#shared/images/library.ts";
 import {
   FULL_IMAGE_TARGET,
   THUMB_IMAGE_TARGET,
 } from "#shared/images/targets.ts";
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { RecordShapeOf, WriteVerdict } from "#shared/rest/record.ts";
-import { deleteCommand, ruledCommand } from "#shared/rest/record-command.ts";
+import type { RecordShapeOf } from "#shared/rest/record.ts";
+import { removeRow, resultWrites } from "#shared/rest/record-command.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -147,7 +148,7 @@ export const insertUploadedImage = async (
  *  create. The page's boxes can name a record deleted after the page loaded,
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
-  items?: ImageUseTarget[] | null;
+  items?: ItemLinkTarget[] | null;
   skipMissingItems?: true;
 };
 
@@ -170,95 +171,42 @@ const imageRule = (input: ImageWriteInput): Result<ImageWriteInput> => {
   });
 };
 
-/** What one update's transaction answers: the row it wrote, a row deleted
- *  before the commit, or the link conflict. */
-type UpdateTxOutcome =
-  | { conflict: string }
-  | { notFound: true }
-  | { row: Image };
-
 /** The row write and its links commit together. A link that names no stored
  *  record refuses the whole write, so the image keeps its links. With
  *  `skipMissingItems`, that link does not land and the rest of the write
  *  goes on. */
 const updateInTransaction = async (
   tx: TxScope,
-  image: Image,
+  id: number,
   input: ImageWriteInput,
-): Promise<UpdateTxOutcome> => {
+): Promise<Result<Image, "notFound">> => {
   const missing = input.skipMissingItems
     ? []
-    : await missingImageUseTargets(tx, input.items ?? []);
+    : await missingItemLinkTargets(tx, input.items ?? []);
   refuseTheWriteOn(
-    missing.length === 0
-      ? null
-      : `items must name existing records: ${missing
-          .map(imageUseTargets.key)
-          .join(", ")}`,
+    missing.length === 0 ? null : missingItemLinkTargetsMessage(missing),
   );
   const row = await updateImageRecord(
-    image.id,
+    id,
     { altText: input.altText, name: input.name },
     tx,
   );
-  if (row === null) return { notFound: true };
+  if (row === null) return errorResult("notFound");
   if (input.items !== null && input.items !== undefined) {
-    await setItemsForImage(image.id, input.items, tx);
+    await setItemsForImage(id, input.items, tx);
   }
-  return { row };
+  return okResult(row);
 };
 
-/** Run the image rule, then the write that stores the image. */
-const imageWrite = (
+/** Update one image and its links. A link conflict answers its own message
+ *  as the error. */
+const updateImage = (
+  id: number,
   input: ImageWriteInput,
-  run: (value: ImageWriteInput) => Promise<WriteVerdict<Image>>,
-  stored: Image | null,
-): Promise<WriteVerdict<Image>> =>
-  ruledCommand({ input, rule: imageRule, run, stored });
-
-/** The image's three write commands: the upload boundary on create, the
- *  metadata-and-links transaction on update, and the record delete. */
-const imageWrites = {
-  create: (input: ImageWriteInput): Promise<WriteVerdict<Image>> =>
-    imageWrite(
-      input,
-      async (value) => {
-        const image = await insertUploadedImage(value);
-        await logImageAction("uploaded", image.name);
-        return { kind: "written", row: image };
-      },
-      null,
-    ),
-  remove: deleteCommand(
-    records.images.find,
-    (image) => deleteImageRecord(image.id),
-    (image) => logImageAction("deleted", image.name),
-  ),
-  update: async (
-    id: number,
-    input: ImageWriteInput,
-  ): Promise<WriteVerdict<Image>> => {
-    const stored = await records.images.find(id);
-    if (stored === null) return { kind: "not-found" };
-    return imageWrite(
-      input,
-      async (value) => {
-        const outcome = await withTransaction((tx) =>
-          updateInTransaction(tx, stored, value),
-        ).catch((error) => ({
-          conflict: transactionValidationMessageOrRethrow(error),
-        }));
-        if ("conflict" in outcome) {
-          return { kind: "refused", message: outcome.conflict };
-        }
-        if ("notFound" in outcome) return { kind: "not-found" };
-        await logImageAction("updated", outcome.row.name);
-        return { kind: "written", row: outcome.row };
-      },
-      stored,
-    );
-  },
-} as const;
+): Promise<Result<Image, string>> =>
+  withTransaction((tx) => updateInTransaction(tx, id, input)).catch((error) =>
+    errorResult(transactionValidationMessageOrRethrow(error)),
+  );
 
 export const imageRecord = defineNamedRowRecord<
   RecordShapeOf<Image, ImageWriteInput>
@@ -271,5 +219,15 @@ export const imageRecord = defineNamedRowRecord<
   rule: imageRule,
   surface: { deleteDestination: "imageDelete", list: "images" },
   table: tables.images,
-  write: imageWrites,
+  // The create is the upload boundary. Every other error is the message of a
+  // link conflict.
+  write: resultWrites<Image, ImageWriteInput, string>({
+    create: async (input) => okResult(await insertUploadedImage(input)),
+    createVerb: "uploaded",
+    message: (conflict) => conflict,
+    notFound: "notFound",
+    remove: removeRow((image) => deleteImageRecord(image.id)),
+    transaction: "own",
+    update: updateImage,
+  }),
 });

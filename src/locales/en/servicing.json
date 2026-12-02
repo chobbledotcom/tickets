@@ -8,7 +8,6 @@
   "servicing.money_out_intro": "Record the cost of this service event for the listing it served.",
   "servicing.recorded_costs": "Service event costs",
   "servicing.empty": "No service events yet.",
-  "servicing.guide_link": "Servicing guide",
   "servicing.field.name": "Name",
   "servicing.field.start_date": "Start date",
   "servicing.field.days": "Days",

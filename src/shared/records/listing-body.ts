@@ -8,6 +8,7 @@ import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import {
   type ApiBody,
   apiBodyPair,
+  sameViews,
   textField,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -19,22 +20,18 @@ const idList = (
   label: string,
   arrayMessage = `${label} must be an array`,
   entryMessage = `${label} must contain only positive integer ids`,
-) => {
-  const view = v.optional(
-    v.array(positiveIntegerSchema(entryMessage), arrayMessage),
+) =>
+  sameViews(
+    v.optional(v.array(positiveIntegerSchema(entryMessage), arrayMessage)),
   );
-  return { create: view, update: view };
-};
 
 /** A listing date: a UTC instant text, or null to clear it. The field read
  *  checks the instant itself, so both surfaces keep one date rule. */
-const listingDateView = v.optional(
-  v.nullable(v.string("date must be a UTC instant of a real calendar day")),
+const listingDateViews = sameViews(
+  v.optional(
+    v.nullable(v.string("date must be a UTC instant of a real calendar day")),
+  ),
 );
-const listingDateViews = {
-  create: listingDateView,
-  update: listingDateView,
-};
 
 /** The listing name: a create answers the catalog mapper's empty-name
  *  message, which differs from the field's required message. */

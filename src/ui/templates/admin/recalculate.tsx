@@ -1,7 +1,7 @@
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { RECALCULATE_FIELD_NAME } from "#shared/recalculate-fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import type { NavActive } from "#templates/admin/nav.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import type { AdminSession } from "#types";
@@ -44,7 +44,7 @@ const recalculateTable = (currentLabel: string, recalculatedLabel: string) =>
 
 export const adminRecalculatePage = ({
   action,
-  active,
+  route,
   currentLabel,
   description,
   error,
@@ -56,7 +56,7 @@ export const adminRecalculatePage = ({
   title,
 }: {
   action: string;
-  active: NavActive;
+  route: AdminDestinationId;
   currentLabel: string;
   description: string;
   error?: string | undefined;
@@ -68,7 +68,6 @@ export const adminRecalculatePage = ({
   title: string;
 }): string =>
   renderAdminPageSpec({
-    active,
     form: {
       action,
       fields: (
@@ -82,6 +81,7 @@ export const adminRecalculatePage = ({
       ),
       flash: { error, success },
     },
+    route,
     session,
     title,
   });

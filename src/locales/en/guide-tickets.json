@@ -1,7 +1,4 @@
 {
-  "guide.sections.check_in_and_qr_scanner": "Check-in & QR scanner",
-  "guide.sections.apple_wallet": "Apple Wallet",
-  "guide.sections.google_wallet": "Google Wallet",
   "guide.q.how_checkin_works": "How does check-in work?",
   "guide.a.how_checkin_works": "<p>Each ticket has its own QR code — the square barcode you scan with a phone. When an attendee arrives, they show their QR code to a member of staff. The staff member scans it (or opens the link), which opens the check-in page. If signed in as an admin, they see the attendee's details and ticket quantity, with a button to check them in or out.</p><p>A booking can hold more than one ticket. When it does, the staff member chooses how many tickets to check in, so part of a group can arrive first. The attendee list offers the same choice, and check-out can also release just some of the tickets.</p><p>Check-in works per listing. If an attendee is booked on several listings, checking them in at one does not change their status at the others.</p>",
   "guide.q.qr_code_purpose": "What's the QR code for?",

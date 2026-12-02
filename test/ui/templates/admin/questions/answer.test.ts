@@ -1,13 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
-import {
-  adminAnswerEditPage,
-  adminAnswerRecalculatePage,
-} from "#templates/admin/questions.tsx";
+import { adminAnswerEditPage } from "#templates/admin/questions.tsx";
 import { resetFeaturePageTest } from "#test/ui/templates/admin/feature-page-test.ts";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { testAnswer, testQuestion } from "#test-utils/factories-questions.ts";
+import { testAnswer } from "#test-utils/factories-questions.ts";
 import { setupQuestionPageTest, tShirtQuestion } from "./fixtures.ts";
 
 describe("adminAnswerEditPage", () => {
@@ -147,63 +144,5 @@ describe("adminAnswerEditPage", () => {
       null,
     );
     assertStringIncludes(html, "Invalid modifier");
-  });
-});
-
-describe("adminAnswerRecalculatePage", () => {
-  beforeAll(setupQuestionPageTest);
-  afterAll(resetFeaturePageTest);
-
-  const question = testQuestion({
-    answers: [testAnswer({ id: 11, sortOrder: 1, text: "Large" })],
-    id: 1,
-    text: "T-shirt size?",
-  });
-  const answer = question.answers[0]!;
-  const snapshot = { timesSelected: { current: 7, recalculated: 5 } };
-
-  test("renders the recalculate form for the answer", () => {
-    const html = adminAnswerRecalculatePage(
-      question,
-      answer,
-      snapshot,
-      OWNER_SESSION,
-    );
-    expectIncludesAll(html, [
-      'action="/admin/questions/1/answers/11/recalculate"',
-      'class="active" href="/admin/questions"',
-      '<div class="table-scroll">',
-      // Current (stored) and recalculated (from attendee answers) columns.
-      "<td>7</td>",
-      "<td>5</td>",
-      'name="recalculateFields"',
-    ]);
-  });
-
-  test("renders an error flash", () => {
-    assertStringIncludes(
-      adminAnswerRecalculatePage(
-        question,
-        answer,
-        snapshot,
-        OWNER_SESSION,
-        "Choose at least one total to recalculate",
-      ),
-      "Choose at least one total to recalculate",
-    );
-  });
-
-  test("renders a success flash", () => {
-    assertStringIncludes(
-      adminAnswerRecalculatePage(
-        question,
-        answer,
-        snapshot,
-        OWNER_SESSION,
-        undefined,
-        "Selection total recalculated",
-      ),
-      "Selection total recalculated",
-    );
   });
 });

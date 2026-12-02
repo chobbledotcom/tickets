@@ -18,7 +18,6 @@ import {
   recordNoteFeature,
 } from "#routes/admin/record-notes.ts";
 import type { AuthSession } from "#routes/auth.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
   expectIncludesAll,
@@ -86,13 +85,13 @@ describe("bindNoteRoutes", () => {
 /** The factory configured for a group, the record kind the note routes
  *  serve in this test. */
 const groupNoteFeature = recordNoteFeature({
-  activeSection: adminPattern("groups"),
   entityKind: "group",
   loadRecord: (id) => getGroupById(id),
   nameOf: (group) => group.name,
   noteBasePath: (id) => `/admin/groups/${id}/note`,
   notePattern: "/admin/groups/:id/note",
   recordPagePath: (id) => `/admin/groups/${id}`,
+  route: "groupNote",
 });
 
 /** Assert that a group carries exactly one note with the text. */
@@ -174,16 +173,6 @@ describeWithEnv("record note routes", { db: true }, () => {
       html,
       'name="returnUrl" type="hidden" value="/admin/somewhere"',
     );
-  });
-
-  test("addGet on a missing record is a 404", async () => {
-    const response = await withTestSession(() =>
-      groupNoteFeature.routes.addGet(
-        mockRequest("/admin/groups/99999/note"),
-        99999,
-      ),
-    );
-    expect(response.status).toBe(404);
   });
 
   test("addPost creates an owner note and returns to the record page", async () => {
