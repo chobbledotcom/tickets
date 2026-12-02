@@ -5,7 +5,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { flashDataPage } from "#templates/admin/admin-page.tsx";
+import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -182,9 +182,9 @@ const renderBody = (state: BackupPageState): JSX.Element => (
 );
 
 /** Admin backup/restore page. */
-export const adminBackupPage = flashDataPage<BackupPageState>(
-  "backup.page_title",
+export const adminBackupPage = dataPageRenderer(
   "backup",
-  true,
+  "backup.page_title",
   renderBody,
+  true,
 );

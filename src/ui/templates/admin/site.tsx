@@ -6,7 +6,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
-import { flashOptsPage } from "#templates/admin/admin-page.tsx";
+import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { SettingsCheckbox } from "#templates/admin/settings/settings-checkbox.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import {
@@ -20,42 +20,29 @@ import {
 } from "#templates/fields/site.ts";
 import type { AdminSession } from "#types";
 
-/** Open a site editor page: pass the title and nav path, then the session and
- * any flash messages, then the page body. Every site editor links the
- * public-site guide section. */
-const siteEditorPage =
-  (title: string, route: AdminDestinationId) =>
-  (
-    session: AdminSession,
-    error: string | undefined,
-    success: string | undefined,
-    body: Child,
-  ): string =>
-    flashOptsPage(title, route, true)(session, { error, success }, body);
-
-/** Bind a site editor page to its title, nav path, and a body built from the
- *  page's two stored values, giving back a `(session, a, b, error?, success?)
- *  => string` page. The three site editors differ only in their title/path and
+/** Bind a site editor page to its title key, nav path, and a body built from
+ *  the page's two stored values, giving back a `(session, a, b, error?, success?)
+ *  => string` page. The site editors differ only in their title/path and
  *  how they render their values — never in this wrapper. */
-const siteDataPage =
-  <A, B>(
-    title: string,
-    route: AdminDestinationId,
-    renderBody: (a: A, b: B) => Child,
-  ) =>
-  (
+const siteDataPage = <A, B>(
+  titleKey: string,
+  route: AdminDestinationId,
+  renderBody: (a: A, b: B) => Child,
+) => {
+  const page = dataPageRenderer(
+    route,
+    titleKey,
+    ([a, b]: readonly [A, B]) => renderBody(a, b),
+    true,
+  );
+  return (
     session: AdminSession,
     a: A,
     b: B,
     error?: string,
     success?: string,
-  ): string =>
-    siteEditorPage(title, route)(
-      session,
-      error ?? undefined,
-      success ?? undefined,
-      renderBody(a, b),
-    );
+  ): string => page(session, [a, b], error, success);
+};
 
 const siteTextForm = renderedFieldsSaveForm(t("common.save"));
 
@@ -91,17 +78,10 @@ export const sitePageToggle = (
 /**
  * Homepage editor - website title + homepage text.
  */
-export const adminSiteHomePage = (
-  session: AdminSession,
-  websiteTitle: string,
-  homepageText: string,
-  error?: string,
-  success?: string,
-): string =>
-  siteEditorPage(t("site.home_title"), "site")(
-    session,
-    error,
-    success,
+export const adminSiteHomePage = siteDataPage<string, string>(
+  "site.home_title",
+  "site",
+  (websiteTitle, homepageText) => (
     <>
       <h2>{t("site.home.heading")}</h2>
 
@@ -112,8 +92,9 @@ export const adminSiteHomePage = (
           websiteTitle,
         }),
       )}
-    </>,
-  );
+    </>
+  ),
+);
 
 /** State of the optional public contact form feature */
 interface ContactFormState {
@@ -173,7 +154,7 @@ const ContactFormIntro = ({
  * Contact page editor
  */
 export const adminSiteContactPage = siteDataPage<string, ContactFormState>(
-  t("site.contact_title"),
+  "site.contact_title",
   "siteContact",
   (contactPageText, contactForm) => (
     <>
@@ -224,7 +205,7 @@ const OrderListingsNote = ({
  * intro text shown above the item grid.
  */
 export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
-  t("site.order_title"),
+  "site.order_title",
   "siteOrder",
   (introText, state) => (
     <>

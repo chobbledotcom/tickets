@@ -34,7 +34,7 @@ import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { ledgerEntryEditHref } from "#shared/ledger-links.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import {
   LedgerDateRange,
@@ -352,23 +352,25 @@ export const adminLedgerPage = (
   data: LedgerPageData,
   session: AdminSession,
 ): string =>
-  renderAdminPage(
-    "ledger",
+  renderAdminPageSpec({
+    body: (
+      <>
+        <LedgerStats data={data} />
+        <PageBlock>
+          <LedgerDateRange data={data} />
+          <ScopeFilter data={data} />
+          <LedgerViewToggle data={data} />
+          {(data.filters.view === "dual" ? LedgerTable : HumanLedgerTable)({
+            names: data.names,
+            returnUrl: data.returnUrl,
+            transfers: data.transfers,
+          })}
+          {data.truncated && <p>{t("admin.ledger.recent")}</p>}
+        </PageBlock>
+      </>
+    ),
+    guide: true,
+    route: "ledger",
     session,
-    t("admin.ledger.heading"),
-    <>
-      <LedgerStats data={data} />
-      <PageBlock>
-        <LedgerDateRange data={data} />
-        <ScopeFilter data={data} />
-        <LedgerViewToggle data={data} />
-        {(data.filters.view === "dual" ? LedgerTable : HumanLedgerTable)({
-          names: data.names,
-          returnUrl: data.returnUrl,
-          transfers: data.transfers,
-        })}
-        {data.truncated && <p>{t("admin.ledger.recent")}</p>}
-      </PageBlock>
-    </>,
-    true,
-  );
+    title: t("admin.ledger.heading"),
+  });

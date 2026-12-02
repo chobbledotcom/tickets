@@ -12,7 +12,7 @@ import { Flash } from "#shared/forms/flash.tsx";
 import type { ApiKeyDisplay } from "#shared/records/api-keys.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { FieldTable } from "#templates/admin/api-field-table.tsx";
 import {
   recordName,
@@ -80,48 +80,50 @@ export const adminApiKeysPage = (
     newKey?: string | undefined;
   },
 ): string =>
-  renderAdminPage(
-    "apiKeys",
-    adminSession,
-    t("api_keys.title"),
-    <>
-      <OptsFlash opts={opts} />
+  renderAdminPageSpec({
+    body: (
+      <>
+        <OptsFlash opts={opts} />
 
-      {opts.newKey && (
-        <div class="warning">
-          <strong>{t("api_keys.copy_notice")}</strong>
-          <pre>
-            <code>{opts.newKey}</code>
-          </pre>
-          <p>
-            <Raw html={t("api_keys.usage_hint")} />
-          </p>
-        </div>
-      )}
+        {opts.newKey && (
+          <div class="warning">
+            <strong>{t("api_keys.copy_notice")}</strong>
+            <pre>
+              <code>{opts.newKey}</code>
+            </pre>
+            <p>
+              <Raw html={t("api_keys.usage_hint")} />
+            </p>
+          </div>
+        )}
 
-      <p>
-        <a href="/admin/api-keys/docs">{t("api_keys.docs_link")}</a>.
-      </p>
+        <p>
+          <a href="/admin/api-keys/docs">{t("api_keys.docs_link")}</a>.
+        </p>
 
-      {renderTable(apiKeyTable, keys, {
-        empty: <Raw html={t("api_keys.no_keys")} />,
-      })}
+        {renderTable(apiKeyTable, keys, {
+          empty: <Raw html={t("api_keys.no_keys")} />,
+        })}
 
-      <br />
+        <br />
 
-      <WritableOnly>
-        <SaveForm
-          action="/admin/api-keys"
-          submitIcon="plus"
-          submitLabel={t("api_keys.create_submit")}
-        >
-          <h2>{t("api_keys.create_legend")}</h2>
-          <Raw html={apiKeyForm.render()} />
-        </SaveForm>
-      </WritableOnly>
-    </>,
-    true,
-  );
+        <WritableOnly>
+          <SaveForm
+            action="/admin/api-keys"
+            submitIcon="plus"
+            submitLabel={t("api_keys.create_submit")}
+          >
+            <h2>{t("api_keys.create_legend")}</h2>
+            <Raw html={apiKeyForm.render()} />
+          </SaveForm>
+        </WritableOnly>
+      </>
+    ),
+    guide: true,
+    route: "apiKeys",
+    session: adminSession,
+    title: t("api_keys.title"),
+  });
 
 /**
  * Admin API key delete confirmation page
@@ -203,35 +205,37 @@ export const adminApiDocsPage = (
   publicEndpoints: EndpointDoc[],
   adminEndpoints: EndpointDoc[],
 ): string =>
-  renderAdminPage(
-    "apiKeys",
-    session,
-    t("api_keys.docs_title"),
-    <>
-      <DocsSection
-        heading={t("api_keys.authentication")}
-        intro={t("api_keys.authentication_intro")}
-      >
-        <CodeBlock>Authorization: Bearer YOUR_API_KEY</CodeBlock>
-        <p>{t("api_keys.public_api_no_auth")}</p>
-      </DocsSection>
+  renderAdminPageSpec({
+    body: (
+      <>
+        <DocsSection
+          heading={t("api_keys.authentication")}
+          intro={t("api_keys.authentication_intro")}
+        >
+          <CodeBlock>Authorization: Bearer YOUR_API_KEY</CodeBlock>
+          <p>{t("api_keys.public_api_no_auth")}</p>
+        </DocsSection>
 
-      {endpointDocsSections([
-        {
-          endpoints: publicEndpoints,
-          heading: t("api_keys.public_api"),
-          intro: t("api_keys.public_api_note"),
-        },
-        {
-          endpoints: adminEndpoints,
-          heading: t("api_keys.admin_api"),
-          intro: (
-            <>
-              <Raw html={t("api_keys.admin_api_intro")} />{" "}
-              {t("api_keys.role_parity_note")}
-            </>
-          ),
-        },
-      ])}
-    </>,
-  );
+        {endpointDocsSections([
+          {
+            endpoints: publicEndpoints,
+            heading: t("api_keys.public_api"),
+            intro: t("api_keys.public_api_note"),
+          },
+          {
+            endpoints: adminEndpoints,
+            heading: t("api_keys.admin_api"),
+            intro: (
+              <>
+                <Raw html={t("api_keys.admin_api_intro")} />{" "}
+                {t("api_keys.role_parity_note")}
+              </>
+            ),
+          },
+        ])}
+      </>
+    ),
+    route: "apiKeys",
+    session,
+    title: t("api_keys.docs_title"),
+  });
