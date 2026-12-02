@@ -60,6 +60,7 @@ export const openCardShop = async (): Promise<CardShop> => {
  * closes the fake Stripe of each test when the test ends. `checkedOut` also
  * books two places and gives back the checkout. */
 export const useCardShop = () => {
+  // single-assignment-ignore: afterEach closes the shop of this test
   let shop: CardShop | undefined;
   afterEach(async () => {
     await shop?.fake.close();
