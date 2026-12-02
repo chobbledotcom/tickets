@@ -211,6 +211,8 @@ const buildRecord = <
   const declaresNo = (what: string) => (): never => {
     throw new Error(`The record for ${surface.list} declares no ${what}`);
   };
+  const activityName =
+    spec.activityName ?? spec.api?.label ?? declaresNo("activity name")();
   const getAll =
     spec.getAll ?? spec.reads?.all ?? declaresNo("collection read");
   const load =
@@ -243,7 +245,7 @@ const buildRecord = <
   const logWrite =
     (value: Input, verb: string) => async (tx: TxScope, id: number) => {
       await logActivity(
-        `${spec.activityName} '${spec.logName(value)}' ${verb}`,
+        `${activityName} '${spec.logName(value)}' ${verb}`,
         spec.linkActivityToRow ? { id } : undefined,
         undefined,
         tx,
@@ -344,7 +346,7 @@ const buildRecord = <
     );
     if (verdict.kind === "written" && spec.logAfterCommit) {
       await logActivity(
-        `${spec.activityName} '${spec.logName(ruled.value)}' ${steps.verb}`,
+        `${activityName} '${spec.logName(ruled.value)}' ${steps.verb}`,
         spec.linkActivityToRow ? { id: verdict.row.id } : undefined,
       );
     }
@@ -430,7 +432,7 @@ const buildRecord = <
       await recordsOf(table).delete(id);
     }
     await logActivity(
-      `${spec.activityName} '${spec.nameOf(existing)}' deleted`,
+      `${activityName} '${spec.nameOf(existing)}' deleted`,
       spec.linkActivityToRow ? { id } : undefined,
     );
     return { kind: "deleted" };
@@ -448,7 +450,7 @@ const buildRecord = <
       ? spec.write({
           load,
           log: (row, verb, tx) =>
-            logNameActivity(spec.activityName)(spec.nameOf(row), verb, tx),
+            logNameActivity(activityName)(spec.nameOf(row), verb, tx),
           rule: (input, stored) =>
             rule(input, stored === null ? null : storedValues(stored)),
         })
@@ -486,6 +488,7 @@ const buildRecord = <
     ...spec,
     ...surface,
     ...commands,
+    activityName,
     getAll,
     load,
     loadAfterWrite,

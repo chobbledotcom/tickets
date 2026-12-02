@@ -47,7 +47,6 @@ export const questionRule = (
 export const questionRecord = defineRecord<
   RecordShapeOf<Question, QuestionInput, QuestionWithAnswers>
 >()({
-  activityName: "Question",
   api: ADMIN_API_RESOURCES.questions,
   fields: CAPPED_QUESTION_FIELDS,
   logName: (input) => input.text,

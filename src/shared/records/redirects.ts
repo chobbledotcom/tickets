@@ -46,7 +46,6 @@ const fromPathOf = ({ fromPath }: { fromPath: string }): string => fromPath;
 export const redirectRecord = defineRecord<
   RecordShapeOf<Redirect, RedirectInput>
 >()({
-  activityName: "Redirect",
   api: ADMIN_API_RESOURCES.redirects,
   getAll: redirects.getAll,
   logName: fromPathOf,
