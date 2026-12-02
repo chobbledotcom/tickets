@@ -10,6 +10,7 @@
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { lazyRef, mapNotNullish, ttlCache, unique } from "#fp";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
+import { makeCounter } from "#shared/counter.ts";
 import { nowMs } from "#shared/now.ts";
 
 /** Reads over a keyed entity cache. */
@@ -63,14 +64,14 @@ export const createKeyedCache = <T>(
     ordered: T[];
     loadedAt: number;
   } | null>(() => null);
-  let generation = 0;
+  const generation = makeCounter();
   const primaryRefill = createPrimaryCacheRefill(now);
 
   // Index a freshly-loaded row into both dictionaries — unless an invalidation
   // raced the fetch (generation moved), in which case the row may predate a
   // write, so it is handed back to this caller but not cached.
   const remember = (gen: number, row: T): T => {
-    if (gen === generation) {
+    if (gen === generation.current()) {
       byId.set(idOf(row), row);
       byKey.set(keyOf(row), row);
     }
@@ -78,9 +79,9 @@ export const createKeyedCache = <T>(
   };
 
   const loadFull = async (): Promise<T[]> => {
-    const gen = generation;
+    const gen = generation.current();
     const ordered = await primaryRefill.fetch(fetchAll);
-    if (gen === generation) {
+    if (gen === generation.current()) {
       for (const row of ordered) remember(gen, row);
       setFull({ loadedAt: now(), ordered });
     }
@@ -111,7 +112,7 @@ export const createKeyedCache = <T>(
     if (fetchRows) {
       const missing = uniqueKeys.filter((key) => !loaded.has(key));
       if (missing.length > 0) {
-        const gen = generation;
+        const gen = generation.current();
         const rows = await primaryRefill.fetch(() => fetchRows(missing));
         for (const row of rows) {
           loaded.set(keyOfRow(row), remember(gen, row));
@@ -145,7 +146,7 @@ export const createKeyedCache = <T>(
     getByKey,
     getByKeys,
     invalidate: (cause = "manual") => {
-      generation++;
+      generation.next();
       primaryRefill.afterInvalidation(cause === "write");
       byId.clear();
       byKey.clear();
