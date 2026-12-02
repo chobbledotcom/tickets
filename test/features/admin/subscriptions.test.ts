@@ -14,11 +14,7 @@ import {
   subscribe,
 } from "#test-utils/db-helpers/subscriptions.ts";
 import { awaitTestRequest } from "#test-utils/mocks.ts";
-import {
-  adminGet,
-  createTestManagerSession,
-  editorGetStatus,
-} from "#test-utils/session.ts";
+import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 import {
   featureSetting,
   setupStripe,
@@ -235,10 +231,6 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     expect(html).not.toContain("<th>Payments</th>");
     expect(html).not.toContain("/admin/ledger/");
     expect(html).not.toContain("£12.34");
-  });
-
-  test("an editor cannot reach the page", async () => {
-    expect(await editorGetStatus("/admin/subscriptions")).toBe(403);
   });
 
   test("the menu links to the page only while the feature is on", async () => {

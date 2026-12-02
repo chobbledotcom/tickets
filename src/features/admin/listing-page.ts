@@ -19,7 +19,6 @@ import {
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import { ListingBanner } from "#templates/admin/listings/overview.tsx";
@@ -169,9 +168,6 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   banner: loadBanner,
   destination: "listing",
   load: (id) => loadListingForPage(id),
-  // A single listing is a page *within* the Listings section: `{ section }`
-  // highlights that top link and leaves the "Add"/"Import" sub-nav out.
-  navActive: { section: adminPattern("listings") },
   proseExtra: ({ listing }, ctx) =>
     listingNoteFeature.page.proseExtra(listing, ctx),
   recordId: ({ listing }) => listing.id,

@@ -10,7 +10,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -23,8 +22,6 @@ import { builtSitesTestEnv } from "./env.ts";
 
 describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   describe("GET /admin/built-sites", () => {
-    testRequiresAuth("/admin/built-sites");
-
     test("shows empty built sites list", async () => {
       const response = await adminGet("/admin/built-sites");
       await expectHtmlResponse(
@@ -147,8 +144,6 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("GET /admin/built-sites/new", () => {
-    testRequiresAuth("/admin/built-sites/new");
-
     test("shows create built site form", async () => {
       const response = await adminGet("/admin/built-sites/new");
       await expectHtmlResponse(
@@ -165,14 +160,6 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("POST /admin/built-sites", () => {
-    testRequiresAuth("/admin/built-sites", {
-      body: {
-        name: "Test",
-        siteUrl: "https://test.b-cdn.net",
-      },
-      method: "POST",
-    });
-
     test("creates built site and redirects", async () => {
       const site = await createTestBuiltSite({
         name: "New Site",

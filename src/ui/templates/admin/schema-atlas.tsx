@@ -234,7 +234,7 @@ export const adminSchemaAtlasPage = (
   unanswered: UnansweredSumupMoney,
 ): string => {
   const machines = SCHEMA_ATLAS_MACHINES.map(viewMachine);
-  return settingsPage(t("schema.title"), "/admin/schema")(session, theme)(
+  return settingsPage(t("schema.title"), "schemaAtlas")(session, theme)(
     <>
       <ProseHeading heading={t("schema.title")}>
         <p>{t("schema.intro")}</p>

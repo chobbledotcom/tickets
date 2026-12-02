@@ -12,8 +12,6 @@
 import {
   getImageUsesForImageOnPrimary,
   getImageUsesForImages,
-  type ImageUseTarget,
-  imageUseTargets,
 } from "#db/images.ts";
 import { t } from "#i18n";
 import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
@@ -27,10 +25,13 @@ import {
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
+import { whenSiteContentBlocksManager } from "#shared/images/library.ts";
 import {
-  isSiteContentImageType,
-  whenSiteContentBlocksManager,
-} from "#shared/images/library.ts";
+  type ItemLinkTarget,
+  type ItemLinkType,
+  isSiteContentItemLinkType,
+  itemLinkTargets,
+} from "#shared/item-links/target.ts";
 import {
   type ImageMetadata,
   type ImageWriteInput,
@@ -62,7 +63,6 @@ import {
   type AdminSession,
   type Image,
   type ImageUse,
-  type ImageUseItemType,
   isSiteRole,
 } from "#types";
 
@@ -180,7 +180,7 @@ const toUpdateInput: WriteMapper<
       body.items === undefined
         ? null
         : body.items.map(({ item_id: itemId, item_type: itemType }) =>
-            imageUseTargets.of(itemType)(itemId),
+            itemLinkTargets.of(itemType)(itemId),
           ),
   });
 };
@@ -202,12 +202,12 @@ const siteContentRefusal = async (
 /** A manager never links an image to a news post or a page, because those
  *  surfaces belong to the Site roles. */
 const submittedLinkRefusal = (
-  items: readonly { item_type: ImageUseItemType }[] | undefined,
+  items: readonly { item_type: ItemLinkType }[] | undefined,
   adminLevel: AdminLevel,
 ): Response | null =>
   items !== undefined &&
   !isSiteRole(adminLevel) &&
-  items.some(({ item_type: itemType }) => isSiteContentImageType(itemType))
+  items.some(({ item_type: itemType }) => isSiteContentItemLinkType(itemType))
     ? apiErrorResponse(t("images.news_target_gated"), 403)
     : null;
 
@@ -302,7 +302,7 @@ const handleDelete: RouteHandlerFn = withImageWrite(
 /** What the update transaction module answers the page's direct callers:
  *  the row it wrote, or the response that refuses it. */
 type ImageUpdate = {
-  items: ImageUseTarget[] | null;
+  items: ItemLinkTarget[] | null;
   metadata: ImageMetadata;
 };
 

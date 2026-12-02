@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
-import type { CrudHandlers } from "#routes/admin/route-tables.ts";
+import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -28,7 +28,7 @@ const inUse = {
     Promise.resolve({ kind: "refused" as const, message: "In use" }),
 };
 
-const wrongName = (pages: CrudHandlers) => deleteAs(pages, "Wrong");
+const wrongName = (pages: RouteTable) => deleteAs(pages, "Wrong");
 
 describeWithEnv("the record delete pages", { db: true }, () => {
   testLandings(
@@ -64,11 +64,6 @@ describeWithEnv("the record delete pages", { db: true }, () => {
       "a refused delete returns to its confirmation page": [
         {},
         "/admin/holidays/7/delete",
-        "In use",
-      ],
-      "a refused delete returns to the delete route the page names": [
-        { routes: { delete: "groupDelete" } },
-        "/admin/groups/7/delete",
         "In use",
       ],
     },

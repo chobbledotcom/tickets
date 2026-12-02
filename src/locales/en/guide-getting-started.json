@@ -1,8 +1,4 @@
 {
-  "guide.sections.getting_started": "Getting started",
-  "guide.sections.dashboard": "Dashboard",
-  "guide.sections.testing_your_system": "Testing your system",
-  "guide.sections.getting_help": "Getting help",
   "guide.q.create_listing": "How do I create a listing?",
   "guide.a.create_listing": "<p>A listing is one thing you sell — a workshop, a meal, a room, anything people can book. From the <strong>Listings</strong> page, click <strong>Add Listing</strong>.</p><p>Give your listing a name, set how many people can book, and choose which contact details to collect. You can collect email, phone, postal address, and special instructions — any mix, or none at all. Leave the price blank if it is free.</p><p>Once it exists, share the booking link with your attendees.</p>",
   "guide.q.setup_payments": "How do I set up payments?",

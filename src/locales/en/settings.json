@@ -18,7 +18,6 @@
   "settings.tax_invalid": "Tax settings are invalid. Reload the page and try again.",
   "settings.tax_rate_invalid": "Enter a non-negative tax rate with at most two decimal places.",
   "settings.tax_stale": "Tax settings changed since you opened this form. Reload the page and try again.",
-  "settings.guide_link": "Settings guide",
   "settings.header_image": "Header Image",
   "settings.header_image_hint": "An optional image displayed at the top of every page. A booking page hides it when the page address includes <code>?iframe=true</code>. The embed code adds this. Use JPEG, PNG, or WebP. Maximum size: {size}.",
   "settings.replace_image": "Replace Image",

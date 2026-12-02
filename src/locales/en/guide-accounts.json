@@ -1,11 +1,4 @@
 {
-  "guide.sections.users_and_permissions": "Users & permissions",
-  "guide.sections.data_and_privacy": "Data & privacy",
-  "guide.sections.webhooks": "Webhooks",
-  "guide.sections.calendar": "Calendar",
-  "guide.sections.activity_log": "Activity log",
-  "guide.sections.login_security": "Login & security",
-  "guide.sections.login_sessions": "Login & sessions",
   "guide.q.owner_vs_manager": "What's the difference between an owner and a manager?",
   "guide.a.owner_vs_manager": "<p><strong>Owners</strong> can do everything, including sending refunds and approving payment checks.</p><p><strong>Managers</strong> can look after listings and groups, see the calendar and activity log, and refresh payment status. They cannot send refunds, approve payment checks, change settings, manage users, questions or holidays, make API keys, edit site pages, or look at who is signed in.</p>",
   "guide.q.editor_role": "What can an Editor do?",

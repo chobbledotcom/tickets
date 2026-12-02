@@ -26,10 +26,10 @@ import {
   yesNo,
 } from "#db/codecs/kinds.ts";
 import type { ExternalLinkKind } from "#db/external-sources/types.ts";
-import type { QuestionDisplayType } from "#db/question-types.ts";
 import type { DeclaredRow, TableName } from "#db/select/tables.ts";
 import { decryptImageFilename } from "#shared/images/broken.ts";
 import type { InvoiceStatus } from "#shared/invoices/status.ts";
+import type { ItemLinkType } from "#shared/item-links/target.ts";
 import type {
   CalcKind,
   ModifierDirection,
@@ -41,7 +41,9 @@ import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
+import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
+import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import type {
   RecurringIntervalChoice,
@@ -49,7 +51,7 @@ import type {
 } from "#shared/subscriptions/plan.ts";
 import { TaxAssessmentSchema } from "#shared/tax/types.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
-import type { ImageUseItemType, SitePageItemType } from "#types";
+import type { SitePageItemType } from "#types";
 
 /** Text that an admin typed, sealed under the owner key. Only an admin
  *  request can read it. The sealing helpers read the settings, which read
@@ -110,10 +112,7 @@ export const CODECS = {
   },
   built_sites: { site_data: sealed },
   contact_preferences: { stats_blob: typed<OwnerKeyEncrypted | "">() },
-  email_templates: {
-    body: typed<OwnerKeyEncrypted>(),
-    subject: typed<OwnerKeyEncrypted>(),
-  },
+  email_templates: { body: adminSealed, subject: adminSealed },
   external_source_links: {
     external_id: nullable(adminSealed),
     external_id_index: typed<BlindIndex | null>(),
@@ -126,7 +125,7 @@ export const CODECS = {
     slug_index: typed<BlindIndex>(),
   },
   holidays: fieldCodecs("holidays", HOLIDAY_FIELDS),
-  image_uses: { item_type: typed<ImageUseItemType>() },
+  image_uses: { item_type: typed<ItemLinkType>() },
   images: {
     alt_text: blankAsItself(sealed),
     filename: imageFilename("filename"),
@@ -168,20 +167,15 @@ export const CODECS = {
     payment_reference: typed<OwnerKeyEncrypted | "">(),
     ticket_tokens: typed<EnvKeyEncrypted | "">(),
   },
-  questions: {
-    assign_all: yesNo,
-    display_type: typed<QuestionDisplayType>(),
-    text: sealed,
-  },
+  questions: fieldCodecs("questions", QUESTION_FIELDS),
   redirects: {
     ...fieldCodecs("redirects", REDIRECT_FIELDS),
     from_index: typed<BlindIndex>(),
     to_index: typed<BlindIndex | null>(),
   },
+  review_uses: { item_type: typed<ItemLinkType>() },
   reviews: {
-    name: sealed,
-    text: sealed,
-    url: nullable(sealed),
+    ...fieldCodecs("reviews", REVIEW_FIELDS),
     url_index: typed<BlindIndex | null>(),
   },
   site_page_items: { item_type: typed<SitePageItemType>() },

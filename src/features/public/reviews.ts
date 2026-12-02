@@ -10,11 +10,12 @@ import { settings } from "#db/settings.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
+import { getIframeMode } from "#shared/request-context.ts";
 import { reviewsPage } from "#templates/public/reviews.tsx";
 import { publicNavProps } from "./site-nav.ts";
 
 const handleReviews = async (): Promise<Response> => {
-  if (!settings.reviewsEnabled) return notFoundResponse();
+  if (!settings.reviewsEnabled || getIframeMode()) return notFoundResponse();
   const reviews = await getAllReviews();
   if (reviews.length === 0) return notFoundResponse();
   return htmlResponse(

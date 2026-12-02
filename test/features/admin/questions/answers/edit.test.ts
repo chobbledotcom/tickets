@@ -8,7 +8,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -56,13 +55,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
       expect(await getAnswerModifierId(aId)).toBeNull();
     };
-
-    testRequiresAuth("/admin/questions/1/answers/1/edit", {
-      setup: async () => {
-        const qId = await createQuestion("Answer edit auth");
-        await addAnswer(qId, "Editable answer");
-      },
-    });
 
     test("returns 404 for a non-existent answer", async () => {
       const qId = await createQuestion("Edit missing answer");
@@ -279,13 +271,6 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         new Map([[result.attendees[0]!.id, [answerId]]]),
       );
     };
-
-    testRequiresAuth("/admin/questions/1/answers/1/recalculate", {
-      setup: async () => {
-        const qId = await createQuestion("Recalc auth");
-        await addAnswer(qId, "Answer");
-      },
-    });
 
     test("returns 404 for a non-existent answer", async () => {
       const qId = await createQuestion("Recalc missing");

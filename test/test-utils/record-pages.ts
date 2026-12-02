@@ -6,7 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import type { CrudHandlers } from "#routes/admin/route-tables.ts";
+import type { RouteTable } from "#routes/admin/route-tables.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type {
@@ -67,13 +67,11 @@ export const recordWith = (
 export const pagesFor = (
   config: Partial<PagesConfig> = {},
   write: Partial<WriteSet> = {},
-): CrudHandlers =>
+): RouteTable =>
   recordPages(recordWith(write), { form: form("Widget"), toInput, ...config });
 
 /** The default pages over a widget record that declares `spec`. */
-export const pagesForRecord = (
-  spec: Partial<RecordSpec<Shape>>,
-): CrudHandlers =>
+export const pagesForRecord = (spec: Partial<RecordSpec<Shape>>): RouteTable =>
   recordPages(recordWith({}, spec), { form: form("Widget"), toInput });
 
 /** A guarded form POST from the test owner's session. */
@@ -86,21 +84,44 @@ export const formRequest = async (
   return mockFormRequest(path, { csrfToken, ...data }, cookie);
 };
 
+/** Call the route the pages serve under `key`. */
+export const callRoute = async (
+  pages: RouteTable,
+  key: string,
+  request: Request,
+  params: Parameters<RouteTable[string]>[1] = {},
+): Promise<Response> => {
+  const route = pages[key];
+  if (route === undefined) throw new Error(`The pages serve no ${key}`);
+  return await route(request, params);
+};
+
 export const createAs = async (
-  pages: CrudHandlers,
+  pages: RouteTable,
   name = "Widget",
 ): Promise<Response> =>
-  pages.createPost(await formRequest("/admin/holidays", { name }));
+  callRoute(
+    pages,
+    "POST /admin/holidays",
+    await formRequest("/admin/holidays", { name }),
+  );
 
-export const editAs = async (pages: CrudHandlers, id = 7): Promise<Response> =>
-  pages.editPost(await formRequest(`/admin/holidays/${id}/edit`), { id });
+export const editAs = async (pages: RouteTable, id = 7): Promise<Response> =>
+  callRoute(
+    pages,
+    "POST /admin/holidays/:id/edit",
+    await formRequest(`/admin/holidays/${id}/edit`),
+    { id },
+  );
 
 /** Post the delete confirmation for row 7 with the typed name. */
 export const deleteAs = async (
-  pages: CrudHandlers,
+  pages: RouteTable,
   typed = "Widget",
 ): Promise<Response> =>
-  pages.deletePost(
+  callRoute(
+    pages,
+    "POST /admin/holidays/:id/delete",
     await formRequest("/admin/holidays/7/delete", {
       confirmIdentifier: typed,
     }),
@@ -129,7 +150,7 @@ export type LandingRow = [
 /** What every row in one group shares: the action, the writes it meets, and
  * whether the flash is a success. */
 export type LandingGroup = {
-  act: (pages: CrudHandlers) => Promise<Response>;
+  act: (pages: RouteTable) => Promise<Response>;
   succeeded: boolean;
   write?: Partial<WriteSet>;
 };

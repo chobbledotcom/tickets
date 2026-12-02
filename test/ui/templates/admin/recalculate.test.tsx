@@ -30,11 +30,11 @@ const rows: RecalculateRow[] = [
 const renderPage = (error?: string, success?: string): string =>
   adminRecalculatePage({
     action: "/admin/synthetic/recalculate",
-    active: "/admin/settings",
     currentLabel: "Stored value",
     description: "Choose totals & save.",
     error,
     recalculatedLabel: "Counted value",
+    route: "settings",
     rows,
     session: OWNER_SESSION,
     submitLabel: "Apply selected totals",

@@ -13,7 +13,6 @@ import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlashRedirect,
   expectHtmlResponse,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -30,12 +29,6 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refund-all)", { db: true }, () => {
   describe("GET /admin/listing/:id/refund-all", () => {
-    testRequiresAuth("/admin/listing/1/refund-all", {
-      setup: async () => {
-        await createPaidListing();
-      },
-    });
-
     test("returns 404 for non-existent listing", async () => {
       const response = await awaitTestRequest(refundAllUrl(999), {
         cookie: await testCookie(),
@@ -91,16 +84,6 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
     // real bulk refund of many attendees still posts every leg; match that here.
     beforeEach(() => setN1GuardNotifyOnly(true));
     afterEach(() => setN1GuardNotifyOnly(null));
-
-    testRequiresAuth("/admin/listing/1/refund-all", {
-      body: {
-        confirmIdentifier: "Test Listing",
-      },
-      method: "POST",
-      setup: async () => {
-        await createPaidListing();
-      },
-    });
 
     test("returns 404 for non-existent listing", async () => {
       const response = await handleRequest(

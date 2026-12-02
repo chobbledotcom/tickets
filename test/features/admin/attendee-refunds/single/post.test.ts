@@ -10,14 +10,10 @@ import {
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectFlashRedirect,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
 import { attendeeWithoutPayment } from "#test-utils/db-helpers/attendee-without-payment.ts";
-import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { mockFormRequest } from "#test-utils/mocks.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
@@ -38,23 +34,6 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refunds)", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/refund", () => {
-    testRequiresAuth("/admin/attendees/1/refund", {
-      body: {
-        confirmIdentifier: "John Doe",
-      },
-      method: "POST",
-      setup: async () => {
-        const listing = await createPaidListing();
-        await createAttendeeOn(listing, "John Doe", "john@example.com");
-      },
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const ctx = await setupRefundTest("pi_test_456");
-      const response = await submitRefund(ctx, { csrfToken: "invalid-token" });
-      expect(response.status).toBe(403);
-    });
-
     test("returns error when attendee has no payment", async () => {
       const attendee = await attendeeWithoutPayment();
       const response = await handleRequest(

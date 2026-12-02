@@ -187,10 +187,10 @@ describe("adminNoteNewPage", () => {
 
   test("renders the add form scoped to the attendee", () => {
     const html = adminNoteNewPage({
-      activeSection: "/admin/attendees",
       noteAction: "/admin/attendee/5/note",
       recordName: "Alice Example",
       returnUrl: "/admin/attendees/5",
+      route: "attendeeNote",
       session: OWNER_SESSION,
     });
     expectIncludesAll(html, [
@@ -204,11 +204,11 @@ describe("adminNoteNewPage", () => {
 
   test("shows a flash error when re-rendered after a rejected save", () => {
     const html = adminNoteNewPage({
-      activeSection: "/admin/attendees",
       error: "Enter a note before saving.",
       noteAction: "/admin/attendee/5/note",
       recordName: "Alice",
       returnUrl: "",
+      route: "attendeeNote",
       session: OWNER_SESSION,
     });
     assertStringIncludes(html, "Enter a note before saving.");
@@ -220,11 +220,11 @@ describe("adminNoteDeletePage", () => {
 
   test("asks for confirmation without a copy/paste field", () => {
     const html = adminNoteDeletePage({
-      activeSection: "/admin/attendees",
       note: note({ note: "delete this" }),
       noteAction: (note) =>
         `/admin/attendee/${note.entityId}/note/${note.id}/delete`,
       returnUrl: "/admin/attendees/5",
+      route: "attendeeNote",
       session: OWNER_SESSION,
     });
     expectIncludesAll(html, [

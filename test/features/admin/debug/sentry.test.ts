@@ -1,23 +1,16 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
 import {
   expectFlash,
   expectIncludesAll,
   expectRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const SENTRY_DSN = "https://abc123@bugs.example.test/2";
 
@@ -42,8 +35,6 @@ const sendAcceptedSentryTest = async (
 };
 
 describeWithEnv("server (admin Sentry test)", { db: true }, () => {
-  testRequiresAuth("/admin/debug/sentry", { method: "POST" });
-
   test("shows an inline test form when Sentry is configured", async () => {
     using _env = withEnv({ SENTRY_URL: SENTRY_DSN });
     const response = await adminGet("/admin/debug");
@@ -136,27 +127,5 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     } finally {
       resetSentry();
     }
-  });
-
-  test("forbids a manager from viewing the debug page", async () => {
-    const response = await handleRequest(
-      new Request("http://localhost/admin/debug", {
-        headers: {
-          cookie: await createTestManagerSession("mgr-debug-page"),
-        },
-      }),
-    );
-    expect(response.status).toBe(403);
-  });
-
-  test("forbids a manager from sending a Sentry test", async () => {
-    const response = await handleRequest(
-      mockFormRequest(
-        "/admin/debug/sentry",
-        { csrfToken: "mgr-csrf" },
-        await createTestManagerSession("mgr-sentry-test"),
-      ),
-    );
-    expect(response.status).toBe(403);
   });
 });

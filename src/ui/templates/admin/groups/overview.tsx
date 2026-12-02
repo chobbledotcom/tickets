@@ -1,18 +1,19 @@
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { GroupListingCandidate } from "#db/groups/candidates.ts";
 import { groupCandidateBlockedError } from "#db/groups/homogeneity.ts";
+import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/env.ts";
+import {
+  AggregateMismatchRow,
+  aggregateDrift,
+} from "#templates/admin/aggregate-owners.tsx";
 import {
   buildStatDetailRows,
   getCheckedInStats,
   sumQuantity,
 } from "#templates/admin/detail-rows.tsx";
-import {
-  type ExpectedActualItem,
-  ExpectedActualTableRow,
-} from "#templates/admin/expected-actual.tsx";
 import { HiddenDetailRow } from "#templates/admin/hidden-row.tsx";
 import { configuredListingsTable } from "#templates/admin/listing-table.tsx";
 import { MoneySummaryBlock } from "#templates/admin/listings/ledger-section.tsx";
@@ -50,28 +51,21 @@ const totalTicketCount = sumOf(
   (listing: ListingWithCount) => listing.ticketsCount,
 );
 
-const groupAggregateMismatchItems = (
+/** The listing totals summed over the group, against its attendee rows. */
+const groupAggregateSnapshot = (
   listings: ListingWithCount[],
   attendees: Attendee[],
-): ExpectedActualItem[] => {
+): ListingAggregateRecalculation => ({
+  bookedQuantity: {
+    current: totalAttendeeCount(listings),
+    recalculated: sumQuantity(attendees),
+  },
   // tickets_count excludes no-quantity sentinel rows, so the check must too.
-  const realTicketCount = attendees.filter(hasTicketQuantity).length;
-  const checks: Array<ExpectedActualItem & { matches: boolean }> = [
-    {
-      actual: String(totalAttendeeCount(listings)),
-      expected: String(sumQuantity(attendees)),
-      label: t("fields.listing.booked_quantity"),
-      matches: totalAttendeeCount(listings) === sumQuantity(attendees),
-    },
-    {
-      actual: String(totalTicketCount(listings)),
-      expected: String(realTicketCount),
-      label: t("fields.listing.tickets_count"),
-      matches: totalTicketCount(listings) === realTicketCount,
-    },
-  ];
-  return checks.filter((item) => !item.matches);
-};
+  ticketsCount: {
+    current: totalTicketCount(listings),
+    recalculated: attendees.filter(hasTicketQuantity).length,
+  },
+});
 
 const GroupAggregateMismatchRow = ({
   attendees,
@@ -80,15 +74,13 @@ const GroupAggregateMismatchRow = ({
   attendees: Attendee[];
   listings: ListingWithCount[];
 }): JSX.Element | null =>
-  ExpectedActualTableRow({
-    header: t("groups.running_total_check"),
-    notice: {
-      actionHref: "#listings",
-      actionLabel: t("groups.running_totals_error_action"),
-      explanation: t("groups.running_totals_error_explanation"),
-      items: groupAggregateMismatchItems(listings, attendees),
-      title: t("groups.running_totals_error_title"),
-    },
+  AggregateMismatchRow({
+    actionHref: "#listings",
+    copyPrefix: "groups",
+    items: aggregateDrift(
+      "listing",
+      groupAggregateSnapshot(listings, attendees),
+    ),
   });
 
 const GroupAttendeesRow = ({
