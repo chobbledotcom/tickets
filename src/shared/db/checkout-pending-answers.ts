@@ -2,7 +2,8 @@
  * The free-text answers that a checkout from an earlier release staged beside
  * its session. That release signed `text_answer_ids` into the price proof and
  * kept the text here, sealed with `DB_ENCRYPTION_KEY`. A current checkout
- * keeps its text in the sealed order, so nothing writes this table now.
+ * keeps its text in the sealed order, so no checkout writes this table now.
+ * The Square link expiry task only writes the end it saw.
  *
  * A session from that release can still be paid after this release goes
  * live. Its booking reads the staged text here, and settlement takes the row
@@ -15,9 +16,10 @@ import { hmacHash } from "#crypto/hashing.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
-import { deleteFrom } from "#db/write.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
+import { deleteFrom, update } from "#db/write.ts";
 import type { CheckoutTextAnswers } from "#shared/booking-intent.ts";
+import { nowIso } from "#shared/now.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
 import type { PaymentProviderType } from "#types";
@@ -71,3 +73,11 @@ export const dropStagedCheckoutAnswers = async (
     }),
   );
 };
+
+/** The write of now as the end of a Square link whose handle the expiry task
+ * drops. A paid link also drops its handle, so the prune keeps the staged
+ * text through the webhook retries after this end. */
+export const stagedLinkEndStatement = (sessionIndex: string): SqlStatement =>
+  update(tables.checkout_pending_answers, { linkEndsAt: nowIso() }).where({
+    sessionIndex,
+  });
