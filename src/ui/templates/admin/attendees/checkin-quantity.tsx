@@ -7,7 +7,7 @@ import { remainingTickets } from "#booking/remaining-tickets.ts";
 import { t } from "#i18n";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ticketCountText } from "#templates/admin/scanner.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import type { AdminSession, DisplayAttendee } from "#types";
@@ -74,46 +74,48 @@ export const attendeeCheckinQuantityPage = ({
       ? "admin.checkin_quantity.title_in"
       : "admin.checkin_quantity.title_out";
   const action = `/admin/listing/${attendee.listing_id}/attendee/${attendee.id}/checkin`;
-  return renderAdminPage(
-    "home",
+  return renderAdminPageSpec({
+    body: (
+      <>
+        <div class="prose">
+          <h1>{t(headingKey)}</h1>
+          <p>
+            {t("admin.checkin_quantity.current", {
+              checked: attendee.checked_in,
+              listing: listingName,
+              name: attendee.name,
+              total: attendee.quantity,
+            })}
+          </p>
+        </div>
+        {remaining > 0 ? (
+          <CountForm
+            action={action}
+            checkIn
+            countId="checkin-admit-count"
+            filter={filter}
+            labelKey="admin.scanner.quantity_label"
+            max={remaining}
+            returnUrl={returnUrl}
+            submitLabel={t("admin.attendee_table.check_in")}
+          />
+        ) : undefined}
+        {attendee.checked_in > 0 ? (
+          <CountForm
+            action={action}
+            checkIn={false}
+            countId="checkin-release-count"
+            filter={filter}
+            labelKey="admin.checkin_quantity.check_out_label"
+            max={attendee.checked_in}
+            returnUrl={returnUrl}
+            submitLabel={t("admin.attendee_table.check_out")}
+          />
+        ) : undefined}
+      </>
+    ),
+    route: "home",
     session,
-    t(headingKey),
-    <>
-      <div class="prose">
-        <h1>{t(headingKey)}</h1>
-        <p>
-          {t("admin.checkin_quantity.current", {
-            checked: attendee.checked_in,
-            listing: listingName,
-            name: attendee.name,
-            total: attendee.quantity,
-          })}
-        </p>
-      </div>
-      {remaining > 0 ? (
-        <CountForm
-          action={action}
-          checkIn
-          countId="checkin-admit-count"
-          filter={filter}
-          labelKey="admin.scanner.quantity_label"
-          max={remaining}
-          returnUrl={returnUrl}
-          submitLabel={t("admin.attendee_table.check_in")}
-        />
-      ) : undefined}
-      {attendee.checked_in > 0 ? (
-        <CountForm
-          action={action}
-          checkIn={false}
-          countId="checkin-release-count"
-          filter={filter}
-          labelKey="admin.checkin_quantity.check_out_label"
-          max={attendee.checked_in}
-          returnUrl={returnUrl}
-          submitLabel={t("admin.attendee_table.check_out")}
-        />
-      ) : undefined}
-    </>,
-  );
+    title: t(headingKey),
+  });
 };

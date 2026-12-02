@@ -24,7 +24,6 @@ import type {
   RecordShape,
 } from "#shared/rest/record.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
-import { errorAdminPage } from "#templates/admin/admin-page.tsx";
 import {
   type AdminPageListPart,
   renderAdminPageSpec,
@@ -236,22 +235,22 @@ export const defineAdminResourcePages = <
   // The create page marks the create link in the nav when a section's
   // sub-nav holds one.
   const newPage = (session: AdminSession, error?: string): string =>
-    errorAdminPage(
-      label("addTitle"),
-      navEntryAtOrNull(newPath) ?? config.route,
-    )(
+    renderAdminPageSpec({
+      body: (
+        <SaveForm
+          action={config.basePath}
+          submitIcon="plus"
+          submitLabel={label("addSubmit")}
+        >
+          <h1>{label("addHeading")}</h1>
+          {(config.renderFields as () => Child)()}
+        </SaveForm>
+      ),
+      flash: { error },
+      route: navEntryAtOrNull(newPath) ?? config.route,
       session,
-      error,
-    )(
-      <SaveForm
-        action={config.basePath}
-        submitIcon="plus"
-        submitLabel={label("addSubmit")}
-      >
-        <h1>{label("addHeading")}</h1>
-        {(config.renderFields as () => Child)()}
-      </SaveForm>,
-    );
+      title: label("addTitle"),
+    });
   return {
     ...(config.list === undefined ? {} : { listPage }),
     ...(config.renderFields === undefined ? {} : { newPage }),

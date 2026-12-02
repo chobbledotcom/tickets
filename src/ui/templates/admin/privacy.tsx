@@ -19,14 +19,13 @@ import type { FlashFields } from "#shared/flash-fields.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/provider-refund-cases.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
 import {
   choiceOptions,
   SelectField,
 } from "#templates/components/select-field.tsx";
-import type { AdminSession } from "#types";
 
 export type PrivacyPageData = {
   /** Bounded, PII-free cases whose provider outcome still needs attention. */
@@ -174,14 +173,10 @@ const EraseForm = (): JSX.Element => (
   </CsrfForm>
 );
 
-export const adminPrivacyPage = (
-  session: AdminSession,
-  data: PrivacyPageData,
-): string =>
-  renderAdminPage(
-    "privacy",
-    session,
-    t("privacy.title"),
+export const adminPrivacyPage = dataPageRenderer(
+  "privacy",
+  "privacy.title",
+  (data: PrivacyPageData) => (
     <>
       <ProseHtml html={t("privacy.intro_html")} />
 
@@ -197,6 +192,7 @@ export const adminPrivacyPage = (
       />
 
       <EraseForm />
-    </>,
-    true,
-  );
+    </>
+  ),
+  true,
+);
