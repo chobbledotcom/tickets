@@ -47,6 +47,7 @@ const FIELD_KINDS: Record<FieldKind, true> = {
   rating: true,
   recurringInterval: true,
   sealedText: true,
+  select: true,
   switch: true,
   text: true,
   weekdays: true,
