@@ -173,7 +173,6 @@ const loadModifierEditPanel = async (
 };
 
 const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
-  deleteLabelKey: "modifiers.delete.submit",
   edit: (modifier, ctx, rejected) =>
     loadModifierEditPanel(
       modifier,

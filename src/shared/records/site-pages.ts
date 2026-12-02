@@ -31,7 +31,6 @@ export const sitePageRule = (input: SitePageWriteInput) =>
 export const sitePageRecord = defineNamedRowRecord<
   RecordShapeOf<SitePage, SitePageWriteInput, SitePage, never, SitePageNavRow>
 >()({
-  activityName: "Page",
   api: ADMIN_API_RESOURCES["site-pages"],
   // The list page shows the nav columns only.
   getAll: () => sitePages.getAll(),

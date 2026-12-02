@@ -28,6 +28,7 @@ import {
   type AdminPageListPart,
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
+import { catalogStemOf } from "#templates/admin/delete-page.tsx";
 import type { GuideSectionId } from "#templates/admin/guide/anchors.ts";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -174,8 +175,12 @@ export type ResourcePagesOf<
   FacetPage[keyof Config & keyof FacetPage]
 >;
 
-/** The paths that a record's list destination supplies. */
-type RecordPaths = Pick<AdminResourcePagesConfig<never>, "basePath" | "route">;
+/** What a record supplies: the paths of its list destination, and the catalog
+ *  stem of its delete page. */
+type RecordPaths = Pick<
+  AdminResourcePagesConfig<never>,
+  "basePath" | "resource" | "route"
+>;
 
 /** Build the pages from a record's declaration. The page path and the nav key
  *  come from the record's list destination. */
@@ -195,6 +200,7 @@ export const defineRecordPages = <
     Config & RecordPaths
   >({
     basePath: adminPattern(record.list),
+    resource: catalogStemOf(record),
     route: record.list,
     ...config,
   });

@@ -84,7 +84,6 @@ export const getHolidayPages = (): AdminResourcePages<Holiday> =>
       guide: true,
     },
     renderFields: formFields(getHolidayForm),
-    resource: "holidays",
   });
 
 export const holidayDeletePage = recordDeletePage<Holiday>("holidayDelete", {
