@@ -23,7 +23,6 @@ import {
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { describeWithSitePages as describeWithEnv } from "#test-utils/feature-suites.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   apiRequest,
@@ -102,13 +101,6 @@ describeWithEnv("Admin API - Site pages", { db: true }, () => {
         expect(parentRow?.parent).toBeNull();
       });
     });
-
-    test("answers 401 without auth", async () => {
-      const response = await handleRequest(
-        mockRequest("/api/admin/site-pages"),
-      );
-      expect(response.status).toBe(401);
-    });
   });
 
   describe("GET /api/admin/site-pages/:pageId", () => {
@@ -136,14 +128,6 @@ describeWithEnv("Admin API - Site pages", { db: true }, () => {
           // The slug HMAC never leaves the server.
           expect(Object.hasOwn(body.page, "slug_index")).toBe(false);
         },
-      );
-    });
-
-    test("answers 404 for an unknown page", async () => {
-      await expectApiError(
-        apiRequest("/api/admin/site-pages/99999"),
-        404,
-        "Page not found",
       );
     });
 

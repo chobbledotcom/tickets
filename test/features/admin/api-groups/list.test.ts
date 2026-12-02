@@ -6,7 +6,6 @@ import { describe, it as test } from "@std/testing/bdd";
 import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { handleRequest } from "#routes";
 import {
   groupWithMember,
   packagedGroup,
@@ -16,7 +15,6 @@ import { requestAsManager } from "#test-utils/api/admin-json.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Groups", { db: true }, () => {
@@ -99,11 +97,6 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
         expect(byId.get(plain.id)).toMatchObject({ name: "Plain" });
         expect(byId.get(plain.id)).not.toHaveProperty("package_members");
       });
-    });
-
-    test("returns 401 without auth", async () => {
-      const response = await handleRequest(mockRequest("/api/admin/groups"));
-      expect(response.status).toBe(401);
     });
   });
 

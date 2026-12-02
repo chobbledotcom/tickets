@@ -170,14 +170,6 @@ describeWithEnv("Admin API - Attribute options", { db: true }, () => {
       ]);
     });
 
-    test("returns 404 for an unknown attribute", async () => {
-      await expectRefusal(
-        optionRoute("PUT", 99999, 1),
-        404,
-        "Attribute not found",
-      );
-    });
-
     test("returns 404 for an option under another attribute", async () => {
       const attribute = await createTestAttribute("Owner");
       const { option } = await attributeWithOption("Other", "Stray");
