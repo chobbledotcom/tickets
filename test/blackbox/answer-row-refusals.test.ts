@@ -2,34 +2,21 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
-  type AnswerLevel,
   addQuestion,
   fieldFor,
+  linesOnDates,
+  openDailyFair,
   openDiscos,
   textOf,
 } from "#test/blackbox/discos.ts";
 import type { App } from "#test/blackbox/driver.ts";
-import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import { addBooking } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const CREATED = v.object({ attendee: v.object({ id: v.number() }) });
 
 /** The longest answer that a listing answer takes. */
 const LIMIT = 10240;
-
-/** A shop with a daily listing, Daily Fair, of up to five places, and a
- * question asked on it. */
-const openDailyFair = async (text: string, level: AnswerLevel) => {
-  const shop = await openDiscos();
-  const fair = await addListing(shop.api, {
-    listing_type: "daily",
-    max_attendees: 10,
-    max_quantity: 5,
-    name: "Daily Fair",
-  });
-  const question = await addQuestion(shop.owner, text, level, fair);
-  return { ...shop, fair, question };
-};
 
 const openBooking = async () => {
   const shop = await openDiscos();
@@ -149,11 +136,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
         line: { listing_id: listing.id, start_at: startAt(date) },
         questionId: line,
       })),
-      lines: dates.map((date) => ({
-        date,
-        listingId: listing.id,
-        quantity: 1,
-      })),
+      lines: linesOnDates(listing, dates),
       name: "Dated Buyer",
     });
     const id = v.parse(CREATED, created.body).attendee.id;
