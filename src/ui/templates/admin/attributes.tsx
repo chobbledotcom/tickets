@@ -8,7 +8,7 @@ import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { errorAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { childEditPage } from "#templates/admin/child-edit-page.tsx";
 import {
   recordDeletePage,
@@ -134,67 +134,69 @@ export const adminAttributePage = (
   data: AttributePageData,
   values?: SubmittedValueProps["values"],
 ): string =>
-  errorAdminPage(
-    t("attributes.detail_title", {
+  renderAdminPageSpec({
+    body: (
+      <>
+        <h1>{flatText(attribute.name)}</h1>
+
+        <WritableOnly>
+          <SaveForm
+            action={`/admin/attributes/${attribute.id}/edit`}
+            submitLabel={t("attributes.update")}
+          >
+            <Raw
+              html={attributeNameForm.render(
+                values ?? { name: attribute.name },
+              )}
+            />
+          </SaveForm>
+        </WritableOnly>
+
+        <h2>{t("attributes.options_heading")}</h2>
+        <WritableOnly>
+          <SaveForm
+            action={`/admin/attributes/${attribute.id}/options`}
+            id="new-attribute-option"
+            submitIcon="plus"
+            submitLabel={t("attributes.add_option")}
+          >
+            <Raw html={attributeOptionForm.render()} />
+          </SaveForm>
+        </WritableOnly>
+
+        {reorderCountTable({
+          count: (option) => data.listingCounts.get(option.id) ?? 0,
+          countHeader: t("attributes.listings_column"),
+          editHref: (option) =>
+            optionPath("attributeOptionEdit", attribute.id, option.id),
+          emptyText: t("attributes.no_options"),
+          items: attribute.options,
+          label: (option) => option.text,
+          labelHeader: t("attributes.option_column"),
+          reorder: ORDERED_LISTS.attributeOption.column(attribute.id),
+        })}
+
+        <h2>{t("attributes.listings.heading")}</h2>
+        <AttributeListingsTable
+          emptyText={t("attributes.listings.none")}
+          listings={data.listings}
+          showOptions={true}
+        />
+
+        <WritableDangerLink
+          href={adminPath("attributeDelete", { id: attribute.id })}
+        >
+          {t("attributes.delete.link")}
+        </WritableDangerLink>
+      </>
+    ),
+    flash: { error },
+    route: "attributes",
+    session,
+    title: t("attributes.detail_title", {
       name: flatText(attribute.name),
     }),
-    "attributes",
-  )(
-    session,
-    error,
-  )(
-    <>
-      <h1>{flatText(attribute.name)}</h1>
-
-      <WritableOnly>
-        <SaveForm
-          action={`/admin/attributes/${attribute.id}/edit`}
-          submitLabel={t("attributes.update")}
-        >
-          <Raw
-            html={attributeNameForm.render(values ?? { name: attribute.name })}
-          />
-        </SaveForm>
-      </WritableOnly>
-
-      <h2>{t("attributes.options_heading")}</h2>
-      <WritableOnly>
-        <SaveForm
-          action={`/admin/attributes/${attribute.id}/options`}
-          id="new-attribute-option"
-          submitIcon="plus"
-          submitLabel={t("attributes.add_option")}
-        >
-          <Raw html={attributeOptionForm.render()} />
-        </SaveForm>
-      </WritableOnly>
-
-      {reorderCountTable({
-        count: (option) => data.listingCounts.get(option.id) ?? 0,
-        countHeader: t("attributes.listings_column"),
-        editHref: (option) =>
-          optionPath("attributeOptionEdit", attribute.id, option.id),
-        emptyText: t("attributes.no_options"),
-        items: attribute.options,
-        label: (option) => option.text,
-        labelHeader: t("attributes.option_column"),
-        reorder: ORDERED_LISTS.attributeOption.column(attribute.id),
-      })}
-
-      <h2>{t("attributes.listings.heading")}</h2>
-      <AttributeListingsTable
-        emptyText={t("attributes.listings.none")}
-        listings={data.listings}
-        showOptions={true}
-      />
-
-      <WritableDangerLink
-        href={adminPath("attributeDelete", { id: attribute.id })}
-      >
-        {t("attributes.delete.link")}
-      </WritableDangerLink>
-    </>,
-  );
+  });
 
 /** Option edit page: a back link to the attribute, the editable option text,
  * the listings that have this option set, and the delete action. Ordering
