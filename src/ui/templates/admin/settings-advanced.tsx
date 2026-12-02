@@ -96,7 +96,7 @@ export const adminAdvancedSettingsPage = (
   session: AdminSession,
   s: AdvancedSettingsPageState,
 ): string =>
-  settingsPage(t("settings.advanced.title"), "/admin/settings-advanced")(
+  settingsPage(t("settings.advanced.title"), "settingsAdvanced")(
     session,
     s.theme,
   )(

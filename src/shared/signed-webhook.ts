@@ -15,7 +15,7 @@ import {
 } from "#shared/payment-crypto.ts";
 
 /** How a sender writes its HMAC-SHA256 digest. */
-export type DigestEncoding = "base64" | "hex";
+type DigestEncoding = "base64" | "hex";
 
 const DIGEST_TEXT: Record<DigestEncoding, (digest: ArrayBuffer) => string> = {
   base64: hmacToBase64,
@@ -33,7 +33,7 @@ export type SignatureParts =
   | { readonly ok: false; readonly reason: string };
 
 /** The signed time as the sender wrote it, and the seconds it names. */
-export type SignedTime = { readonly seconds: number; readonly text: string };
+type SignedTime = { readonly seconds: number; readonly text: string };
 
 /** A sender that signs the delivery time with the body. A delivery whose time
  * is further than `toleranceSeconds` from now is refused. */
@@ -75,9 +75,7 @@ export type SignedWebhookRefusal<Kind extends RefusalKind = RefusalKind> = {
   [K in Kind]: { readonly kind: K; readonly facts: RefusalFacts<K> };
 }[Kind];
 
-export type SignedWebhookCheck =
-  | SignedWebhookRefusal
-  | { readonly kind: "matched" };
+type SignedWebhookCheck = SignedWebhookRefusal | { readonly kind: "matched" };
 
 /** The bytes to sign and the signatures to compare with their digest. */
 type SignedMessage = {

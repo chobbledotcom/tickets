@@ -20,11 +20,10 @@ import {
   type AdminDestinationId,
   type AdminPatternFor,
   adminDestination,
+  adminDestinationAtOrNull,
   oneServedPath,
   type RecordAreaId,
-  type RecordAreaIds,
   type RecordAreaPatterns,
-  recordAreaIds,
   recordAreaPatterns,
 } from "#shared/admin-surface.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
@@ -71,8 +70,8 @@ export const entityTabRoutes = <Pattern extends string>(
   } as EntityTabRoutes<Pattern>;
 };
 
-/** The handler bundle a CRUD factory returns, bindable via
- * {@link crudRoutes} or one key at a time. */
+/** The handler bundle a record's pages build. A record page config names
+ * the ones it replaces by these keys. */
 export interface CrudHandlers {
   createPost: RequestRoute;
   deleteGet: IdRouteHandler;
@@ -82,69 +81,96 @@ export interface CrudHandlers {
   newGet: RequestRoute;
 }
 
-/** The five routes of a record that is created on its list page. */
-export type ListCrudRoutes<Base extends string> = {
-  [K in
-    | `GET ${Base}`
-    | `GET ${Base}/:id/delete`
-    | `POST ${Base}`
-    | `POST ${Base}/:id/delete`
-    | `POST ${Base}/:id/edit`]: TypedRouteHandler<K>;
+/** The handlers a record's pages serve. A null handler is a route the pages
+ * do not serve. */
+export type ServedHandlers = {
+  readonly [Key in keyof CrudHandlers]: CrudHandlers[Key] | null;
 };
 
-/** The six routes a standard CRUD section binds: the five, and the new page. */
-export type CrudRoutes<Base extends string> = ListCrudRoutes<Base> & {
-  [K in `GET ${Base}/new`]: TypedRouteHandler<K>;
+/** The paths a record's pages resolved. A null path is a page the record
+ * does not have. */
+export type PagePaths = {
+  readonly deletePath: string;
+  readonly editPath: string | null;
+  readonly listPath: string;
+  readonly newPath: string | null;
 };
 
-/** Bind a CRUD handler bundle under the five routes of a record that is
- * created on its list page. */
-export const listCrudRoutes = <Base extends string>(
-  base: Base,
-  crud: CrudHandlers,
-): ListCrudRoutes<Base> =>
-  ({
-    [`GET ${base}`]: crud.listGet,
-    [`GET ${base}/:id/delete`]: crud.deleteGet,
-    [`POST ${base}`]: crud.createPost,
-    [`POST ${base}/:id/delete`]: crud.deletePost,
-    [`POST ${base}/:id/edit`]: crud.editPost,
-  }) as ListCrudRoutes<Base>;
+/** Route table entries, keyed by method and path. */
+export type RouteTable = Record<string, RouteHandlerFn>;
 
-/** Bind a CRUD handler bundle under its section's six standard routes, ready
- * to spread into the route table. */
-export const crudRoutes = <Base extends string>(
-  base: Base,
-  crud: CrudHandlers,
-): CrudRoutes<Base> =>
-  ({
-    ...listCrudRoutes(base, crud),
-    [`GET ${base}/new`]: crud.newGet,
-  }) as CrudRoutes<Base>;
+/** One route a table can serve: its method, its path, and its handler. A
+ * null path or handler is a route that is not served. */
+export type ServedRoute = readonly [
+  method: "DELETE" | "GET" | "POST",
+  path: string | null,
+  handler: RouteHandlerFn | null,
+];
 
-/** The routes a record area's list and record page serve. The new page route
- * is absent when the area declares none. */
-export type RecordRoutes<Area extends RecordAreaId> =
-  (RecordAreaIds<Area>["newPage"] extends false
-    ? ListCrudRoutes<RecordAreaPatterns<Area>["list"]>
-    : CrudRoutes<RecordAreaPatterns<Area>["list"]>) &
-    EntityTabRoutes<RecordAreaPatterns<Area>["detail"]>;
+/** The table entry of one route, or none when it is not served. */
+const servedRoute = ([method, path, handler]: ServedRoute): [
+  string,
+  RouteHandlerFn,
+][] => {
+  if (path === null || handler === null) return [];
+  return [[`${method} ${path}`, handler]];
+};
 
-/** Bind a record's list routes and its two entity tabs under the paths its
+/** The table of every route that is served. */
+export const servedRoutes = (routes: readonly ServedRoute[]): RouteTable =>
+  Object.fromEntries(routes.flatMap(servedRoute));
+
+/** The path, or null when the surface declares no route there. */
+export const declaredPathOrNull = (path: string): string | null => {
+  if (adminDestinationAtOrNull(path) === null) return null;
+  return path;
+};
+
+/** Hand a record route the record id as `id`, whatever name its path gives
+ * the parameter. */
+const recordIdRoute = (
+  path: string | null,
+  handler: IdRouteHandler | null,
+): RouteHandlerFn | null => {
+  if (path === null || handler === null) return null;
+  const name = idParamOf(path.slice(0, path.lastIndexOf("/")));
+  // idParamOf keeps the router's numeric-param rule, so the value is a number.
+  return (request, params) => handler(request, { id: params[name] as number });
+};
+
+/** Bind a record's page handlers under the paths its pages resolved, ready
+ * to spread into the area's route table. */
+export const pageRoutes = (
+  paths: PagePaths,
+  handlers: ServedHandlers,
+): RouteTable =>
+  servedRoutes([
+    ["GET", paths.listPath, handlers.listGet],
+    ["POST", paths.listPath, handlers.createPost],
+    ["GET", paths.newPath, handlers.newGet],
+    ["POST", paths.editPath, recordIdRoute(paths.editPath, handlers.editPost)],
+    [
+      "GET",
+      paths.deletePath,
+      recordIdRoute(paths.deletePath, handlers.deleteGet),
+    ],
+    [
+      "POST",
+      paths.deletePath,
+      recordIdRoute(paths.deletePath, handlers.deletePost),
+    ],
+  ]);
+
+/** Bind a record's page routes and its two entity tabs under the paths its
  *  area declares, ready to spread into the area's route table. */
 export const recordRoutes = <Area extends RecordAreaId>(
   record: { readonly surface: Area },
-  crud: CrudHandlers,
+  pages: RouteTable,
   page: Pick<EntityPage<never>, "renderTab">,
-): RecordRoutes<Area> => {
-  const area = record.surface;
-  const patterns = recordAreaPatterns(area);
-  const listRoutes = recordAreaIds(area).newPage ? crudRoutes : listCrudRoutes;
-  return {
-    ...listRoutes(patterns.list, crud),
-    ...entityTabRoutes(patterns.detail, page),
-  } as RecordRoutes<Area>;
-};
+): RouteTable & EntityTabRoutes<RecordAreaPatterns<Area>["detail"]> => ({
+  ...pages,
+  ...entityTabRoutes(recordAreaPatterns(record.surface).detail, page),
+});
 
 /** The handlers one declared route serves, named by method. */
 type MethodHandlers<Pattern extends string> = {
@@ -163,27 +189,22 @@ type DestinationHandlers = {
 
 /** The route table entries of one declared route: one for each method it
  * answers. */
-const routesOfDestination = ([id, handlers]: [string, MethodHandlers<never>]): [
+const routesOfDestination = ([id, handlers]: [
   string,
-  unknown,
-][] => {
+  MethodHandlers<never>,
+]): ServedRoute[] => {
   const { pattern } = adminDestination(id as AdminDestinationId);
-  const byMethod: [string, unknown][] = [
-    [`DELETE ${pattern}`, handlers.delete],
-    [`GET ${pattern}`, handlers.get],
-    [`POST ${pattern}`, handlers.post],
+  return [
+    ["DELETE", pattern, handlers.delete ?? null],
+    ["GET", pattern, handlers.get ?? null],
+    ["POST", pattern, handlers.post ?? null],
   ];
-  return byMethod.filter(([, handler]) => handler !== undefined);
 };
 
 /** Bind handlers under the paths their routes declare, ready to spread into
  * the area's route table. */
-export const destinationRoutes = (
-  handlers: DestinationHandlers,
-): Record<string, RouteHandlerFn> =>
-  Object.fromEntries(
-    Object.entries(handlers).flatMap(routesOfDestination),
-  ) as Record<string, RouteHandlerFn>;
+export const destinationRoutes = (handlers: DestinationHandlers): RouteTable =>
+  servedRoutes(Object.entries(handlers).flatMap(routesOfDestination));
 
 /** Define an admin route table. It refuses any route whose path no declared
  * destination serves. A route without a declaration has no audience, so the

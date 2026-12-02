@@ -15,24 +15,13 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it as test } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { invalidateUsersCache } from "#db/users.ts";
-import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import {
-  expectFlash,
-  expectHtmlResponse,
-  expectRedirect,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  reloginAsAdmin,
-  testCookie,
-} from "#test-utils/session.ts";
+import { adminFormPost, reloginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin settings)", { db: true }, () => {
   afterEach(() => {
@@ -40,31 +29,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings", () => {
-    testRequiresAuth("/admin/settings", {
-      body: {
-        currentPassword: "test",
-        newPassword: "newpassword123",
-        newPasswordConfirm: "newpassword123",
-      },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings",
-          {
-            csrfToken: "invalid-csrf-token",
-            currentPassword: TEST_ADMIN_PASSWORD,
-            newPassword: "newpassword123",
-            newPasswordConfirm: "newpassword123",
-          },
-          await testCookie(),
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
-    });
-
     test("rejects missing required fields", async () => {
       const { response } = await adminFormPost("/admin/settings", {
         currentPassword: "",

@@ -8,7 +8,6 @@
 
 import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { newsEditPanel } from "#templates/admin/news.tsx";
@@ -23,5 +22,5 @@ export const newsPage: EditEntityPage<NewsPost> =
     editPanel: newsEditPanel,
     itemType: "news",
     load: (id) => records.news_posts.find(id),
-    navActive: adminPattern("news"),
+    navRoute: "news",
   });

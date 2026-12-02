@@ -4,7 +4,7 @@
 
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { removalWithChildren, targetRowsRemoval } from "#db/child-rows.ts";
+import { removalWithChildren } from "#db/child-rows.ts";
 import {
   executeBatch,
   queryAllPrimary,
@@ -12,17 +12,12 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
+import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 
 import { allRowsNewestFirst, records, rowValuesOf } from "#db/record-table.ts";
-import {
-  defineRecordTarget,
-  ITEM_TARGET_COLUMNS,
-  type RecordTarget,
-  type RecordTargets,
-} from "#db/record-target.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import {
   among,
@@ -32,26 +27,23 @@ import {
   not,
   or,
   valued,
-  wholeCondition,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
-import { txIdSetInTable } from "#db/transaction.ts";
-import { deleteFrom, insertInto } from "#db/write.ts";
-import { groupToMap, requiredMapValue, unique } from "#fp";
+import { deleteFrom } from "#db/write.ts";
+import { groupToMap, unique } from "#fp";
 import { decryptImageFilenameOrEmpty } from "#shared/images/broken.ts";
 import type { PickerImage } from "#shared/images/picker.ts";
+import {
+  type ItemLinkTarget,
+  type ItemLinkType,
+  itemLinkTargets,
+} from "#shared/item-links/target.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
-import {
-  type Image,
-  type ImageUse,
-  type ImageUseItemType,
-  ImageUseItemTypeSchema,
-  type ItemImageColumns,
-} from "#types";
+import type { Image, ImageUse, ItemImageColumns } from "#types";
 
 export type ImageInput = {
   name: string;
@@ -59,26 +51,6 @@ export type ImageInput = {
   filenameThumb: NonEmptyString;
   altText?: string | undefined;
 };
-
-/** One record an image can be attached to. */
-export type ImageUseTarget = RecordTarget<ImageUseItemType>;
-
-/** The table each kind of record images hang off lives in. */
-export const imageUseTables: Readonly<Record<ImageUseItemType, string>> = {
-  group: "groups",
-  listing: "listings",
-  news: "news_posts",
-  page: "site_pages",
-};
-
-/** How to name and ask for the records images hang off. Each kind lists its
- * table so an attach can insist the record is really there. */
-export const imageUseTargets: RecordTargets<ImageUseItemType> =
-  defineRecordTarget({
-    columns: ITEM_TARGET_COLUMNS,
-    kinds: ImageUseItemTypeSchema.options,
-    tables: imageUseTables,
-  });
 
 export type OrderedImage = Image & { sortOrder: number };
 
@@ -93,7 +65,7 @@ export type SealedItemImages = {
 
 /** One column of the first image of an item, or "" when it has none. */
 const firstImageValue = (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemIdExpr: SqlStatement,
   column: "alt_text" | "filename" | "filename_thumb",
 ): Expr<EnvKeyEncrypted | ""> =>
@@ -108,7 +80,7 @@ const firstImageValue = (
 /** The sealed first-image values of an item, for a builder select. Open them
  *  with {@link openItemImages}. */
 export const itemImageValues = (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemIdExpr: SqlStatement,
 ): { [Value in keyof ItemImageColumns]: Expr<EnvKeyEncrypted | ""> } => ({
   imageAltText: firstImageValue(itemType, itemIdExpr, "alt_text"),
@@ -118,7 +90,7 @@ export const itemImageValues = (
 
 /** The same values as a column list for a read written by hand. */
 export const imageFilenameSubqueries = (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemIdExpr: SqlStatement,
 ): SqlStatement => pickedColumns(itemImageValues(itemType, itemIdExpr)).list;
 
@@ -175,15 +147,15 @@ export const getImagesByIds = async (
 /** The images attached to one item, in the order the operator arranged them.
  * Both image reads below want the same rows and differ only in which columns
  * they open, so they say it once here. */
-const imagesOfItem = (itemType: ImageUseItemType, itemId: number) =>
+const imagesOfItem = (itemType: ItemLinkType, itemId: number) =>
   from(tables.image_uses, { image: {} })
     .where(() =>
-      imageUseTargets.where(imageUseTargets.of(itemType)(itemId), "imageUse"),
+      itemLinkTargets.where(itemLinkTargets.of(itemType)(itemId), "imageUse"),
     )
     .orderBy((use) => [use.sortOrder, use.imageId]);
 
 export const getImageFilenamesForItem = async (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemId: number,
 ): Promise<ItemImageColumns> => {
   const image = await readOneRow(
@@ -200,7 +172,7 @@ export const getImageFilenamesForItem = async (
 };
 
 export const getImagesForItem = (
-  itemType: ImageUseItemType,
+  itemType: ItemLinkType,
   itemId: number,
 ): Promise<OrderedImage[]> =>
   readRows(
@@ -246,31 +218,11 @@ export const {
   onReplica: getImageUsesForImage,
 } = onReplicaAndPrimary(
   (imageId: number) =>
-    from(tables.image_uses)
-      .where((use) => equal(use.imageId, imageId))
-      .orderBy((use) => [use.itemType, use.itemId])
-      .select(imageUseColumns),
-  (uses): ImageUse[] => uses,
+    itemLinksOfOwner(tables.image_uses, tables.images, imageId).select(
+      imageUseColumns,
+    ),
+  (uses): ImageUse[] => uses as ImageUse[],
 );
-
-/** The links a write submits that name no stored record of their kind. The
- *  check runs inside the write's transaction, so a record deleted between the
- *  parse and the write cannot leave a link to nothing. */
-export const missingImageUseTargets = async (
-  tx: TxScope,
-  targets: readonly ImageUseTarget[],
-): Promise<ImageUseTarget[]> => {
-  const found = new Map<ImageUseItemType, Set<number>>();
-  for (const kind of unique(targets.map((target) => target.kind))) {
-    const ids = targets
-      .filter((target) => target.kind === kind)
-      .map((target) => target.id);
-    found.set(kind, await txIdSetInTable(imageUseTables[kind])(tx, ids));
-  }
-  return targets.filter(
-    (target) => !requiredMapValue(found, target.kind).has(target.id),
-  );
-};
 
 const imageUseOrder = defineOrderedCollection({
   key: "image_id",
@@ -280,49 +232,19 @@ const imageUseOrder = defineOrderedCollection({
 
 /** Store the order of one record's images. */
 export const arrangeItemImages = (
-  target: ImageUseTarget,
+  target: ItemLinkTarget,
   imageIds: readonly number[],
 ): Promise<void> =>
   imageUseOrder.arrange({ keys: imageIds, scope: [target.kind, target.id] });
 
-/**
- * The insert that links an image to a record, ignoring a link already there.
- * It only lands while the image and record still exist, so a stale request can
- * never leave a link to nothing.
- */
-const linkImageStatement = (
-  imageId: number,
-  target: ImageUseTarget,
-  sortOrder: number,
-): SqlStatement =>
-  insertInto(
-    tables.image_uses,
-    {
-      imageId,
-      itemId: target.id,
-      itemType: target.kind,
-      sortOrder,
-    },
-    {
-      or: "IGNORE",
-      when: and(
-        records.images.byId(imageId).exists(),
-        wholeCondition(imageUseTargets.existsSql(target.kind, target.id)),
-      ),
-    },
-  );
-
-/** Clear every image link of one record. */
-export const clearImageUsesForItemStatement = targetRowsRemoval(
-  tables.image_uses,
-  imageUseTargets,
-);
+/** The image link table's insert, clear, and replace steps. */
+export const imageLinks = defineItemLinkTable(tables.image_uses, tables.images);
 
 /** One record's full image selection, and the transaction to write it in. */
 export type ImageItemWrite = {
   imageIds: readonly number[];
   itemId: number;
-  itemType: ImageUseItemType;
+  itemType: ItemLinkType;
   transaction?: TxScope;
 };
 
@@ -335,12 +257,12 @@ export const setImagesForItem = async ({
   itemType,
   transaction,
 }: ImageItemWrite): Promise<void> => {
-  const target = imageUseTargets.of(itemType)(itemId);
+  const target = itemLinkTargets.of(itemType)(itemId);
   const uniqueIds = unique([...imageIds]);
   const statements = [
-    clearImageUsesForItemStatement(target),
+    imageLinks.clearForItemStatement(target),
     ...uniqueIds.map((imageId, index) =>
-      linkImageStatement(imageId, target, index),
+      imageLinks.linkStatement(imageId, target, { sortOrder: index }),
     ),
   ];
   if (transaction === undefined) {
@@ -352,23 +274,25 @@ export const setImagesForItem = async ({
 
 export const appendImageToItem = (
   imageId: number,
-  target: ImageUseTarget,
+  target: ItemLinkTarget,
 ): Promise<void> =>
   useTransaction(undefined, async (transaction) => {
     const sortOrder = await imageUseOrder.next({
       scope: [target.kind, target.id],
       transaction,
     });
-    await transaction.execute(linkImageStatement(imageId, target, sortOrder));
+    await transaction.execute(
+      imageLinks.linkStatement(imageId, target, { sortOrder }),
+    );
   });
 
 /** Drop this image's links to every record other than the ones named. Naming
  *  none of them drops all of its links. */
-const clearStaleImageUseTargetsStatement = (
+const clearStaleItemLinkTargetsStatement = (
   imageId: number,
-  targets: readonly ImageUseTarget[],
+  targets: readonly ItemLinkTarget[],
 ): SqlStatement => {
-  const kept = targets.map((target) => and(...imageUseTargets.where(target)));
+  const kept = targets.map((target) => and(...itemLinkTargets.where(target)));
   return deleteFrom(tables.image_uses).where((use) => [
     equal(use.imageId, imageId),
     kept.length === 0 ? true : not(or(...kept)),
@@ -380,25 +304,30 @@ const clearStaleImageUseTargetsStatement = (
  *  links commit together. */
 export const setItemsForImage = (
   imageId: number,
-  targets: readonly ImageUseTarget[],
+  targets: readonly ItemLinkTarget[],
   transaction?: TxScope,
-): Promise<void> => {
-  const uniqueTargets = imageUseTargets.unique(targets);
-  return useTransaction(transaction, async (tx) => {
-    const sortOrders = await imageUseOrder.nextMany({
-      items: uniqueTargets.map((target) => ({
-        scope: [target.kind, target.id],
-      })),
-      transaction: tx,
-    });
-    await tx.batch([
-      clearStaleImageUseTargetsStatement(imageId, uniqueTargets),
-      ...uniqueTargets.map((target, index) =>
-        linkImageStatement(imageId, target, sortOrders[index]!),
-      ),
-    ]);
-  });
-};
+): Promise<void> =>
+  imageLinks.replaceWith(
+    imageId,
+    targets,
+    transaction,
+    async (id, uniqueTargets, tx) => {
+      const sortOrders = await imageUseOrder.nextMany({
+        items: uniqueTargets.map((target) => ({
+          scope: [target.kind, target.id],
+        })),
+        transaction: tx,
+      });
+      return [
+        clearStaleItemLinkTargetsStatement(id, uniqueTargets),
+        ...uniqueTargets.map((target, index) =>
+          imageLinks.linkStatement(id, target, {
+            sortOrder: sortOrders[index]!,
+          }),
+        ),
+      ];
+    },
+  );
 
 /** Run one images-row write with the shared version bump in the same
  * transaction. */

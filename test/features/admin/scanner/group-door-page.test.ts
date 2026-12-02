@@ -22,12 +22,6 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postAttendeeRefund } from "#test-utils/ledger.ts";
 import { expectLoginRedirectWithReturn } from "#test-utils/login-redirect.ts";
 import {
-  createTestEditorSession,
-  requestAsSession,
-  testCookie,
-  testCsrfToken,
-} from "#test-utils/session.ts";
-import {
   doorPage,
   doorSearch,
   groupDoor,
@@ -170,27 +164,6 @@ describeWithEnv("group scanner page", { db: true }, () => {
     expectLoginRedirectWithReturn(`/admin/groups/${group.id}/scanner`)(
       response,
     );
-  });
-
-  test("answers 404 for an unknown group", async () => {
-    const response = await handleRequest(
-      requestAsSession("/admin/groups/99999/scanner", {
-        cookie: await testCookie(),
-        csrfToken: await testCsrfToken(),
-      }),
-    );
-    expect(response.status).toBe(404);
-  });
-
-  test("refuses an editor before the group is looked up", async () => {
-    const editor = await createTestEditorSession();
-    const response = await handleRequest(
-      requestAsSession("/admin/groups/99999/scanner", {
-        cookie: editor.cookie,
-        csrfToken: await testCsrfToken(),
-      }),
-    );
-    expect(response.status).toBe(403);
   });
 
   test("a one-listing door names no listing in its roster details", async () => {

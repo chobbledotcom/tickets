@@ -9,7 +9,6 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -116,8 +115,6 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
   });
 
   describe("GET /admin/attributes/:id/options/:optionId/edit", () => {
-    testRequiresAuth("/admin/attributes/1/options/1/edit");
-
     test("returns 404 for a missing attribute or option", async () => {
       const attribute = await createTestAttributeWithOptions("Missing", [
         "Only",

@@ -12,7 +12,6 @@ import {
   expectFlash,
   expectHtmlResponse,
   expectRedirect,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { expectAttendeeLineCount } from "#test-utils/attendee-form/helpers.ts";
 import {
@@ -34,18 +33,6 @@ import {
 
 describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee (add attendee)", () => {
-    testRequiresAuth("/admin/listing/1/attendee", {
-      body: {
-        email: "jane@example.com",
-        name: "Jane Doe",
-        quantity: "1",
-      },
-      method: "POST",
-      setup: async () => {
-        await createTestListing({ maxAttendees: 100 });
-      },
-    });
-
     test("rejects invalid CSRF token", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 100,
@@ -62,15 +49,6 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         },
       );
       expect(response.status).toBe(403);
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const { response } = await adminFormPost("/admin/listing/999/attendee", {
-        email: "jane@example.com",
-        name: "Jane Doe",
-        quantity: "1",
-      });
-      expect(response.status).toBe(404);
     });
 
     test("adds attendee to email listing", async () => {

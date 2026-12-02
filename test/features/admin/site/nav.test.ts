@@ -46,10 +46,10 @@ describeWithEnv("server (admin site nav)", { db: true }, () => {
       assertStringIncludes(html, 'href="/admin/site"');
     });
 
-    test("shows the reviews editor whenever Site is on", async () => {
+    test("shows the reviews editor while reviews are off", async () => {
       await enablePublicSite();
-      const shown = await (await adminGet("/admin/site")).text();
-      expectIncludesAll(shown, ['href="/admin/site/reviews"', ">Reviews<"]);
+      const html = await (await adminGet("/admin/site")).text();
+      expectIncludesAll(html, ['href="/admin/site/reviews"', ">Reviews<"]);
     });
 
     test("hides Site link when public site is disabled", async () => {

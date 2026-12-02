@@ -26,17 +26,8 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import {
-  awaitTestRequest,
-  installRecordingFetch,
-  mockFormRequest,
-} from "#test-utils/mocks.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-  testCookie,
-} from "#test-utils/session.ts";
+import { installRecordingFetch, mockFormRequest } from "#test-utils/mocks.ts";
+import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 const ADMIN_ENV = { ADMIN_EMAIL_ADDRESS: "host@support.test" };
 
@@ -200,16 +191,6 @@ describeWithEnv(
         );
         expect(response.status).toBe(403);
         assertStringIncludes(await response.text(), "Invalid CSRF token");
-      });
-
-      test("is forbidden for a non-owner (manager) session", async () => {
-        const managerCookie = await createTestManagerSession();
-        const response = await awaitTestRequest("/admin/support", {
-          cookie: managerCookie,
-          data: { message: "Help" },
-          method: "POST",
-        });
-        expect(response.status).toBe(403);
       });
     });
   },

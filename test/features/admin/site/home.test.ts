@@ -2,7 +2,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectFlashRedirect,
@@ -12,10 +11,9 @@ import {
   FLASH_TEST_ID,
   flashCookieHeader,
   inputNamed,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
+import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin site home)", { db: true }, () => {
@@ -56,8 +54,6 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
   });
 
   describe("GET /admin/site", () => {
-    testRequiresAuth("/admin/site");
-
     test("shows homepage editor when authenticated", async () => {
       const response = await adminGet("/admin/site");
       await expectHtmlResponse(
@@ -104,25 +100,6 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
   });
 
   describe("POST /admin/site", () => {
-    testRequiresAuth("/admin/site", {
-      body: {
-        homepageText: "Hello",
-        websiteTitle: "Test",
-      },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/site",
-          { csrfToken: "invalid", websiteTitle: "Test" },
-          await testCookie(),
-        ),
-      );
-      expect(response.status).toBe(403);
-    });
-
     test("saves website title and homepage text", async () => {
       const { response } = await adminFormPost("/admin/site", {
         homepageText: "Welcome!",

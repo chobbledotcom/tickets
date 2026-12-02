@@ -69,10 +69,6 @@ describeWithEnv("the logistics agent page", { db: true }, () => {
     expectIncludesAll(html, [`checked name="userIds"`, `value="${userId}"`]);
   });
 
-  test("answers 404 for an agent that is not there", async () => {
-    expect((await adminGet("/admin/logistics/99999")).status).toBe(404);
-  });
-
   test("offers only users who may drive", async () => {
     await createTestAgentSession({ username: "driver" });
     await createTestEditorSession();

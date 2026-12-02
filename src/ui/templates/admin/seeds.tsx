@@ -11,21 +11,25 @@ import { SaveForm } from "#templates/components/save-form.tsx";
 import { seedsForm } from "#templates/fields/seeds.ts";
 
 /** Seed data admin page */
-export const adminSeedsPage = flashFormPage("admin.seeds.title", "", () => (
-  <>
-    <SaveForm
-      action="/admin/seeds"
-      submitIcon="plus"
-      submitLabel={t("admin.seeds.submit")}
-    >
-      <ProseHeading heading={t("admin.seeds.heading")}>
-        <p>{t("admin.seeds.intro")}</p>
-      </ProseHeading>
-      <Raw html={seedsForm.render()} />
-    </SaveForm>
+export const adminSeedsPage = flashFormPage(
+  "admin.seeds.title",
+  "seeds",
+  () => (
+    <>
+      <SaveForm
+        action="/admin/seeds"
+        submitIcon="plus"
+        submitLabel={t("admin.seeds.submit")}
+      >
+        <ProseHeading heading={t("admin.seeds.heading")}>
+          <p>{t("admin.seeds.intro")}</p>
+        </ProseHeading>
+        <Raw html={seedsForm.render()} />
+      </SaveForm>
 
-    <p>
-      <BackButton href="/admin">{t("admin.seeds.back")}</BackButton>
-    </p>
-  </>
-));
+      <p>
+        <BackButton href="/admin">{t("admin.seeds.back")}</BackButton>
+      </p>
+    </>
+  ),
+);

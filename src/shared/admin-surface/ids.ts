@@ -93,13 +93,10 @@ export type AdminPathParams<Id extends AdminDestinationId> = Record<
   string | number
 >;
 
-/** The list path and the record page path one record area declares, as
- * literal types. A route table binds the record's routes under them. */
+/** The record page path one record area declares, as a literal type. A
+ * route table binds the record's tabs under it. */
 export type RecordAreaPatterns<Area extends RecordAreaId> = {
   readonly detail: AdminPatternFor<
     RecordAreaIds<Area>["detail"] & AdminDestinationId
-  >;
-  readonly list: AdminPatternFor<
-    RecordAreaIds<Area>["list"] & AdminDestinationId
   >;
 };

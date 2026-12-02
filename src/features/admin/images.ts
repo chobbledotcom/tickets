@@ -6,16 +6,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  * First-class image library admin routes.
  */
 
-import { groups } from "#db/groups.ts";
-import {
-  getAllImages,
-  getImageUsesForImage,
-  type ImageUseTarget,
-  imageUseTargets,
-} from "#db/images.ts";
-import { getAllListingOptions } from "#db/listings/catalog.ts";
-import { getNewsPostNames } from "#db/news-posts.ts";
-import { sitePages } from "#db/site-pages.ts";
+import { getAllImages, getImageUsesForImage } from "#db/images.ts";
 import { t } from "#i18n";
 import {
   CONTENT_FORM,
@@ -41,17 +32,21 @@ import type { FormParams } from "#shared/form-data.ts";
 import { logImageAction } from "#shared/images/activity.ts";
 import {
   byNameThenUpload,
-  isSiteContentImageType,
   whenSiteContentBlocksManager,
 } from "#shared/images/library.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
+import { parseItemLinkTargets } from "#shared/item-links/form.ts";
+import { itemLinkOptions } from "#shared/item-links/options.ts";
+import {
+  type ItemLinkTarget,
+  isSiteContentItemLinkType,
+} from "#shared/item-links/target.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import { deleteImageStorageFilesStrict } from "#shared/storage-cleanup.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
 
 import {
   adminImageDeletePage,
@@ -59,16 +54,9 @@ import {
   adminImageNewPage,
   getImagePages,
   type ImageEditContent,
-  type ImageItemOption,
   imageEditBody,
 } from "#templates/admin/images.tsx";
-import {
-  type AdminLevel,
-  type Image,
-  type ImageUseItemType,
-  isImageUseItemType,
-  isSiteRole,
-} from "#types";
+import { type AdminLevel, type Image, isSiteRole } from "#types";
 import { imageMetadataFromForm, withUploadedImage } from "./image-upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
@@ -125,46 +113,6 @@ const handleImageCreatePost: TypedRouteHandler<"POST /admin/images"> = (
     ),
   );
 
-const listingImageItemOptions = async (): Promise<ImageItemOption[]> =>
-  (await getAllListingOptions()).map((listing) => ({
-    active: listing.active,
-    id: listing.id,
-    label: listing.name,
-    type: "listing" as const,
-  }));
-
-/** Options of one always-active type from (id, label) pairs — groups and news
- * posts have no deactivated state. */
-const activeOptionsOfType =
-  (type: ImageUseItemType) =>
-  (entries: Iterable<readonly [number, string]>): ImageItemOption[] =>
-    [...entries].map(([id, label]) => ({ active: true, id, label, type }));
-
-const groupImageItemOptions = async (): Promise<ImageItemOption[]> =>
-  activeOptionsOfType("group")(
-    (await groups.getAll()).map((group) => [group.id, group.name] as const),
-  );
-
-/** News + page options — the Site-gated content types, shown only to a Site
- * role. Both are read one narrow name projection at a time. */
-const siteContentImageOptions = async (): Promise<ImageItemOption[]> => [
-  ...activeOptionsOfType("news")(await getNewsPostNames()),
-  ...activeOptionsOfType("page")(
-    (await sitePages.getAll()).map((page) => [page.id, page.name] as const),
-  ),
-];
-
-/** The link targets this session can manage. News posts and pages are
- * Site-gated (owner + editor): a manager never sees them here, matching the
- * Site content image routes that exclude managers. */
-const imageItemOptions = async (
-  adminLevel: AdminLevel,
-): Promise<ImageItemOption[]> => [
-  ...(await listingImageItemOptions()),
-  ...(await groupImageItemOptions()),
-  ...(isSiteRole(adminLevel) ? await siteContentImageOptions() : []),
-];
-
 const selectedUses = async (imageId: number): Promise<Set<string>> =>
   new Set(
     (await getImageUsesForImage(imageId)).map(
@@ -178,7 +126,7 @@ const editContent = async (
   adminLevel: AdminLevel,
 ): Promise<ImageEditContent> => {
   const [options, selected] = await Promise.all([
-    imageItemOptions(adminLevel),
+    itemLinkOptions(adminLevel),
     selectedUses(image.id),
   ]);
   return { image, options, selected };
@@ -199,18 +147,6 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
       );
     });
   });
-
-const parseImageTargets = (form: FormParams): ImageUseTarget[] =>
-  form
-    .getAll("imageItems")
-    .map((raw) => {
-      const [itemType = "", itemId = ""] = raw.split(":");
-      const id = parsePositiveInt(itemId);
-      return isImageUseItemType(itemType) && id !== null
-        ? imageUseTargets.of(itemType)(id)
-        : null;
-    })
-    .filter((target): target is ImageUseTarget => target !== null);
 
 /** Block a non-Site session (a manager) from a save that changes an image
  * a news post or page uses. That image's metadata and links both surface as
@@ -237,11 +173,11 @@ const siteContentImageGate = async (
  * here. */
 const allowedImageTargets = (
   adminLevel: AdminLevel,
-  submitted: ImageUseTarget[],
-): ImageUseTarget[] =>
+  submitted: ItemLinkTarget[],
+): ItemLinkTarget[] =>
   isSiteRole(adminLevel)
     ? submitted
-    : submitted.filter((target) => !isSiteContentImageType(target.kind));
+    : submitted.filter((target) => !isSiteContentItemLinkType(target.kind));
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, adminLevel) => {
@@ -264,7 +200,10 @@ const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
       ...metadata.value,
       filename: image.filename,
       filenameThumb: image.filenameThumb,
-      items: allowedImageTargets(adminLevel, parseImageTargets(form)),
+      items: allowedImageTargets(
+        adminLevel,
+        parseItemLinkTargets(form, "imageItems"),
+      ),
       skipMissingItems: true,
     });
     // A save answers the library list. The full page load then drops the modal

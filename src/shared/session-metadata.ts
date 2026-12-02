@@ -56,17 +56,17 @@ type MetadataField = (typeof METADATA_FIELDS)[number];
 /** The single metadata key the packed small fields are stored under. */
 const PACKED_FIELD = "b";
 
+/** One packed field as an entry, or no entry when its value is not text. */
+const textEntry = (key: string, value: unknown): [string, string][] =>
+  typeof value === "string" ? [[key, value]] : [];
+
 /** The packed fields that a `b` entry holds. Only text values count. */
 const collectPackedFields = (
   readValue: (key: (typeof PACKED_KEYS)[number]) => unknown,
-): Record<string, string> => {
-  const result: Record<string, string> = {};
-  for (const key of PACKED_KEYS) {
-    const value = readValue(key);
-    if (typeof value === "string") result[key] = value;
-  }
-  return result;
-};
+): Record<string, string> =>
+  Object.fromEntries(
+    PACKED_KEYS.flatMap((key) => textEntry(key, readValue(key))),
+  );
 
 /**
  * Read the packed small fields back from a `b` JSON blob.
@@ -107,10 +107,9 @@ export const extractSessionMetadata = (
 ): ValidatedPaymentSession["metadata"] => {
   const raw = (metadata as { [PACKED_FIELD]?: string })[PACKED_FIELD];
   const packed = raw ? parsePackedFields(raw) : {};
-  const fields = {} as Record<MetadataField, string>;
-  for (const key of METADATA_FIELDS) {
-    fields[key] = packed[key] || metadata[key] || "";
-  }
+  const fields = Object.fromEntries(
+    METADATA_FIELDS.map((key) => [key, packed[key] || metadata[key] || ""]),
+  ) as Record<MetadataField, string>;
   const text = metadata.checkout_text_answers;
   return text === undefined
     ? fields

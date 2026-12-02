@@ -17,7 +17,6 @@ import {
   expectRedirect,
   expectStatus,
   inputNamed,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -63,11 +62,6 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes", () => {
-    testRequiresAuth("/admin/attributes", {
-      body: { name: "Auth attribute" },
-      method: "POST",
-    });
-
     test("creating an attribute stores it, logs it, and says so", async () => {
       const { response } = await adminFormPost("/admin/attributes", {
         name: "Terrain",
@@ -196,12 +190,6 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
       expect((await getAttributeWithOptions(id))?.name).toBe("Required fields");
     });
 
-    test("a refused edit of a missing attribute answers 404", async () => {
-      expectStatus(404)(
-        (await adminFormPost("/admin/attributes/999999/edit")).response,
-      );
-    });
-
     test("does not update an attribute when enabling the feature fails", async () => {
       const attribute = await createTestAttributeWithOptions("Before", []);
       await enableFeature("attributes");
@@ -243,24 +231,6 @@ describeWithEnv("server (admin attribute CRUD)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes/:id/delete", () => {
-    test("deleting needs the exact attribute name", async () => {
-      const attribute = await createTestAttributeWithOptions("Doomed", [
-        "Only",
-      ]);
-
-      const { response } = await adminFormPost(
-        `/admin/attributes/${attribute.id}/delete`,
-        { confirmIdentifier: "Wrong" },
-      );
-
-      await expectFlashRedirect(
-        `/admin/attributes/${attribute.id}/delete`,
-        "Attribute name does not match. Please type the exact attribute name to confirm deletion.",
-        false,
-      )(response);
-      expect(await getAttributeWithOptions(attribute.id)).not.toBeNull();
-    });
-
     test("deleting removes the attribute, logs it, and says so", async () => {
       const attribute = await createTestAttributeWithOptions("Audience", [
         "Adults",

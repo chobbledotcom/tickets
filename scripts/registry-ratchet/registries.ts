@@ -55,6 +55,16 @@ export const REGISTRIES = {
     unfundedFix: "split the file, or free the same count in other files",
     unit: "lines",
   },
+  "single-assignment": {
+    file: "scripts/check-single-assignment/counts.json",
+    guide: '"Assign once, mutate nothing" in AGENTS.md',
+    noun: "single-assignment",
+    risenFix: "convert the sites that the branch added",
+    success:
+      "No source tree holds more unmarked mutation sites than its recorded count.",
+    unfundedFix: "convert the sites",
+    unit: "unmarked sites",
+  },
   ste: {
     file: "scripts/check-ste/baseline.json",
     guide: 'the "Simplified Technical English" section of AGENTS.md',

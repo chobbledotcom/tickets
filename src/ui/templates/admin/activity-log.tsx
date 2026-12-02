@@ -14,18 +14,9 @@ import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
-
-/** The "Activity log guide" link shown at the bottom of both activity-log
- *  pages. */
-const activityLogGuide = (
-  <GuideFooter href="/admin/guide#activity-log">
-    {t("admin.log.guide_link")}
-  </GuideFooter>
-);
 
 /** The two activity-log pages (per-listing and global) share this shell: the
  *  spec render at /admin/log with the guide footer after the body. */
@@ -34,13 +25,9 @@ const activityLogPage =
   (session: AdminSession) =>
   (body: Child): string =>
     renderAdminPageSpec({
-      active: "/admin/log",
-      body: (
-        <>
-          {body}
-          {activityLogGuide}
-        </>
-      ),
+      body,
+      guide: "activity-log",
+      route: "log",
       session,
       title,
     });

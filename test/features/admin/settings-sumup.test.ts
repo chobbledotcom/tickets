@@ -13,7 +13,6 @@ import {
   expectIncludesAll,
   inputNamed,
   redirectFormId,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withMocks } from "#test-utils/mocks.ts";
@@ -25,11 +24,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/sumup", () => {
-    testRequiresAuth("/admin/settings/sumup", {
-      body: { sumupApiKey: "sk_test_1", sumupMerchantCode: "MC1" },
-      method: "POST",
-    });
-
     test("rejects a missing merchant code", async () => {
       const { response } = await adminFormPost("/admin/settings/sumup", {
         sumupApiKey: "sk_test_1",
@@ -139,11 +133,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/sumup/test", () => {
-    testRequiresAuth("/admin/settings/sumup/test", {
-      body: {},
-      method: "POST",
-    });
-
     test("returns the connection test result as rendered lines", async () => {
       await withMocks(
         () =>

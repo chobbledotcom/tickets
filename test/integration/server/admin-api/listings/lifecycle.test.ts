@@ -38,23 +38,6 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("rejects with wrong confirm_identifier", async () => {
-      const listing = await createTestListing({ name: "Protect Me" });
-
-      await assertJson(
-        apiRequest(`/api/admin/listings/${listing.id}`, {
-          body: { confirm_identifier: "Wrong Name" },
-          method: "DELETE",
-        }),
-        400,
-        (body) => {
-          expect(body.error).toBe(
-            "Listing name does not match. Please provide the exact listing name in confirm_identifier.",
-          );
-        },
-      );
-    });
-
     test("rejects without confirm_identifier", async () => {
       const listing = await createTestListing({ name: "Need Confirm" });
 

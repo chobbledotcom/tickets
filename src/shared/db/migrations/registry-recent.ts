@@ -163,5 +163,7 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   // Customer reviews: a sealed row per review, with a unique blind index over
   // the review URL.
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
+  // A review can name the product, category, news post, or page it is about.
+  entry("2026-11-30_review_uses", () => import("./2026-11-30_review_uses.ts")),
 ];
 /* jscpd:ignore-end */

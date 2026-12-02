@@ -267,7 +267,7 @@ export const adminProviderRefundCasePage = (
   flash: FlashFields,
 ): string =>
   renderAdminPage(
-    "/admin/privacy",
+    "privacy",
     session,
     t("privacy.refunds.detail_title", { id: refundCase.id }),
     <>

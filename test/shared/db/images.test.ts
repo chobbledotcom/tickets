@@ -9,14 +9,13 @@ import {
 } from "#db/image-urls.ts";
 import {
   appendImageToItem,
-  clearImageUsesForItemStatement,
   deleteImageRecord,
   getAllImages,
   getImageFilenamesForItem,
   getImagesByIds,
   getImagesForItem,
   getImageUsesForImage,
-  imageUseTargets,
+  imageLinks,
   insertImageRecord,
   setImagesForItem,
   setItemsForImage,
@@ -24,6 +23,7 @@ import {
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
+import { itemLinkTargets } from "#shared/item-links/target.ts";
 import {
   currentRequestStore,
   getPageImageUrls,
@@ -205,7 +205,7 @@ describeWithEnv("db > images", { db: true }, () => {
     }
 
     test("uses the declared table for page and news targets", () => {
-      const statement = sql`${imageUseTargets.existsSql("news", 7)} AND ${imageUseTargets.existsSql("page", 8)}`;
+      const statement = sql`${itemLinkTargets.existsSql("news", 7)} AND ${itemLinkTargets.existsSql("page", 8)}`;
       expect(statement.sql).toBe(
         "EXISTS (SELECT 1 FROM news_posts WHERE id = ?1)" +
           " AND EXISTS (SELECT 1 FROM site_pages WHERE id = ?2)",
@@ -276,8 +276,8 @@ describeWithEnv("db > images", { db: true }, () => {
       ]);
 
       await executeBatch([
-        clearImageUsesForItemStatement(
-          imageUseTargets.of("listing")(listing.id),
+        imageLinks.clearForItemStatement(
+          itemLinkTargets.of("listing")(listing.id),
         ),
       ]);
       expect(await linkedImageIds("listing", listing.id)).toEqual([]);

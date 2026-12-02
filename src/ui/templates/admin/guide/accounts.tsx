@@ -9,6 +9,7 @@ import {
   SESSION_MAX_AGE_S,
 } from "#shared/limits.ts";
 import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
+import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faq,
@@ -21,18 +22,14 @@ import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
 const lockoutLength = <strong>{durationWords(LOGIN_LOCKOUT_MS / 1000)}</strong>;
 
 export const accountsSections = (): GuideSection[] => [
-  faqSection(
-    "users_and_permissions",
-    [
-      "owner_vs_manager",
-      "editor_role",
-      "agent_role",
-      "scanner_role",
-      "invite_admin",
-      "invite_link_expiry",
-    ],
-    "user-classes",
-  ),
+  faqSection("user-classes", [
+    "owner_vs_manager",
+    "editor_role",
+    "agent_role",
+    "scanner_role",
+    "invite_admin",
+    "invite_link_expiry",
+  ]),
   {
     entries: [
       custom(
@@ -77,22 +74,17 @@ export const accountsSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "login-security",
-    titleKey: "login_security",
+    ...sectionHeading("login-security"),
   },
-  faqSection(
-    "data_and_privacy",
-    [
-      "attendee_data_protection",
-      "encryption_overview",
-      "privacy_first_by_default",
-      "checkout_details_kept",
-      "lost_password",
-      "export_attendee_data",
-      "reset_database",
-    ],
-    "data-privacy",
-  ),
+  faqSection("data-privacy", [
+    "attendee_data_protection",
+    "encryption_overview",
+    "privacy_first_by_default",
+    "checkout_details_kept",
+    "lost_password",
+    "export_attendee_data",
+    "reset_database",
+  ]),
   {
     entries: [
       faq("what_are_webhooks"),
@@ -117,8 +109,7 @@ export const accountsSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "webhooks",
-    titleKey: "webhooks",
+    ...sectionHeading("webhooks"),
   },
   {
     entries: [
@@ -152,9 +143,8 @@ export const accountsSections = (): GuideSection[] => [
         </>,
       ),
     ],
-    id: "login",
-    titleKey: "login_sessions",
+    ...sectionHeading("login"),
   },
-  faqSection("calendar", ["what_is_calendar"], "calendar"),
-  faqSection("activity_log", ["what_is_activity_log"], "activity-log"),
+  faqSection("calendar", ["what_is_calendar"]),
+  faqSection("activity-log", ["what_is_activity_log"]),
 ];

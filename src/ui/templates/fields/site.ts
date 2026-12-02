@@ -20,12 +20,6 @@ const siteTextarea = <Name extends string>(field: Name, prefix: string) =>
     type: "textarea" as const,
   }) as const;
 
-/** One site editor page whose only field is one markdown text box. */
-const singleTextForm = <const Name extends string>(
-  field: Name,
-  prefix: string,
-) => defineForm({ fields: [siteTextarea(field, prefix)] as const });
-
 export const siteHomeForm = defineForm({
   fields: [
     {
@@ -42,12 +36,15 @@ export const siteHomeForm = defineForm({
 });
 
 /** One Site editor page's Markdown text box: where it posts, and the setting
- * it saves (the field name). */
+ *  it saves (the field name). */
 const sitePageText = <const Action extends string, const Name extends string>(
   action: Action,
   field: Name,
   prefix: string,
-) => ({ action, field, form: singleTextForm(field, prefix) });
+) => {
+  const box = siteTextarea(field, prefix);
+  return { action, box, field, form: defineForm({ fields: [box] as const }) };
+};
 
 /** The Site editor pages that save one Markdown text box and switch their
  * public page on and off. The routes and the editor templates read this one
