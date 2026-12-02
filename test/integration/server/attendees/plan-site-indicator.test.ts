@@ -4,6 +4,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
+import { range } from "#fp";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -46,7 +47,7 @@ const addPlanBuyers = async (
   from: number,
   to: number,
 ): Promise<void> => {
-  for (let at = from; at < to; at++) {
+  for (const at of range(from, to)) {
     await createPaidTestAttendee(
       planId,
       `Buyer ${at}`,
