@@ -44,7 +44,7 @@ const textsOf = (html: string, tag: string): string[] =>
     .filter((text) => text !== "");
 
 const titleOf = (html: string): string =>
-  textOf(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "no title");
+  textOf(html.match(/<title>([\s\S]*?)<\/title>/)![1]!);
 
 /** The title, the headings, and the buttons of a create page. */
 const newFace = (html: string): string =>
@@ -60,8 +60,7 @@ const deleteFace = (html: string): string =>
     titleOf(html),
     textsOf(html, "h1").join(" / "),
     textOf(
-      html.match(/<label>([^<]*)<input[^>]*name="confirmIdentifier"/)?.[1] ??
-        "no name box",
+      html.match(/<label>([^<]*)<input[^>]*name="confirmIdentifier"/)![1]!,
     ),
     textsOf(html, "button").join(" / "),
   ].join(" | ");
@@ -78,7 +77,7 @@ const actionsFace = (html: string): string =>
 
 /** The error that the page shows above its navigation bars. */
 const refusalFace = (html: string): string =>
-  textOf(html.match(/class="error"[^>]*>([^<]*)</)?.[1] ?? "no refusal");
+  textOf(html.match(/class="error"[^>]*>([^<]*)</)![1]!);
 
 /** One page of a record, or its status when the page is not served. */
 const faceOf =
@@ -92,8 +91,7 @@ const faceOf =
 /** Send a wrong name to the delete page, and read what the page answers. */
 const refusalOf = async (app: App, path: string): Promise<string> => {
   const sent = await app.submit(path, { confirmIdentifier: "Not the name" });
-  if (sent.location === null) return `status ${sent.status}`;
-  return refusalFace((await app.get(sent.location)).html);
+  return refusalFace((await app.get(sent.location!)).html);
 };
 
 /** The title, the headings, and the Add link of a list page. */

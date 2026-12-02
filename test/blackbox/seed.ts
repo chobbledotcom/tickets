@@ -4,6 +4,7 @@
  * helpers imports nothing from `src/` and writes nothing to the database.
  */
 
+import { assertEquals } from "@std/assert";
 import * as v from "valibot";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { type Answer, type Api, createApi } from "#test/blackbox/api.ts";
@@ -183,11 +184,11 @@ export const createdId = async (
   body: unknown,
 ): Promise<number> => {
   const answer = await api.post(path, body);
-  if (answer.status !== 201) {
-    throw new Error(
-      `${path} answered ${answer.status}: ${JSON.stringify(answer.body)}`,
-    );
-  }
+  assertEquals(
+    answer.status,
+    201,
+    `${path} answered ${JSON.stringify(answer.body)}`,
+  );
   return v.parse(v.object({ [key]: IdRow }), answer.body)[key]!.id;
 };
 
@@ -231,6 +232,6 @@ export const addedThrough = async (
   const added = [...(await linkedIds(app, page, page))].filter(
     (id) => !before.has(id),
   );
-  if (added.length !== 1) throw new Error(`${page} shows no one new record.`);
+  assertEquals(added.length, 1, `${page} shows no one new record.`);
   return added[0]!;
 };

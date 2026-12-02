@@ -93,7 +93,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
       { body: "Body", subject: "Hello" },
       "/admin/emails/templates",
     );
-    const page = await app.get(saved.location ?? "/admin/emails");
+    const page = await app.get(saved.location!);
     const id = page.html.match(/templates\/(\d+)\/delete/)?.[1];
     return {
       delete: `/admin/emails/templates/${id}/delete`,
