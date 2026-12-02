@@ -1,21 +1,32 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
-import { execute } from "#db/client.ts";
-import { getAllRawEmailTemplates } from "#db/email-templates.ts";
+import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { emailTemplateRecord } from "#shared/records/email-templates.ts";
+import {
+  type EmailTemplateInput,
+  emailTemplateRecord,
+} from "#shared/records/email-templates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { writtenRow } from "#test-utils/record-commands.ts";
 import { describeRecord } from "#test-utils/record-labels.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
-/** Every stored template, decrypted the way the owner reads it. */
+/** The stored columns of one template, as the database holds them. */
+type StoredTemplate = {
+  body: OwnerKeyEncrypted;
+  id: number;
+  subject: OwnerKeyEncrypted;
+};
+
+/** Every stored template, opened with the owner key the way an admin reads
+ *  it. The read is plain SQL, so it proves what the database holds. */
 const storedTemplates = () =>
   withTestSession(async () => {
     const key = await requireRequestPrivateKey();
-    const rows = (await getAllRawEmailTemplates()).toSorted(
-      (first, second) => first.id - second.id,
+    const rows = await queryAll<StoredTemplate>(
+      sql`SELECT id, subject, body FROM email_templates ORDER BY id`,
     );
     return Promise.all(
       rows.map(async (row) => ({
@@ -27,7 +38,15 @@ const storedTemplates = () =>
   });
 
 const createTemplate = (subject: string, body: string) =>
-  writtenRow(emailTemplateRecord.create({ body, subject }));
+  withTestSession(() =>
+    writtenRow(emailTemplateRecord.create({ body, subject })),
+  );
+
+const updateTemplate = (id: number, input: EmailTemplateInput) =>
+  withTestSession(() => emailTemplateRecord.update(id, input));
+
+const removeTemplate = (id: number) =>
+  withTestSession(() => emailTemplateRecord.remove(id));
 
 describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
   test("lists no templates through the record", async () => {
@@ -51,10 +70,7 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     const second = await createTemplate("Old", "Old body");
 
     expect(
-      await emailTemplateRecord.update(second.id, {
-        body: "New body",
-        subject: "New",
-      }),
+      await updateTemplate(second.id, { body: "New body", subject: "New" }),
     ).toEqual({ kind: "written", row: { id: second.id, subject: "New" } });
     expect(await storedTemplates()).toEqual([
       { body: "Kept body", id: 1, subject: "Keep" },
@@ -67,10 +83,7 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     await execute(sql`UPDATE email_templates SET id = 0 WHERE id = 1`);
 
     expect(
-      await emailTemplateRecord.update(0, {
-        body: "New body",
-        subject: "New",
-      }),
+      await updateTemplate(0, { body: "New body", subject: "New" }),
     ).toEqual({ kind: "written", row: { id: 0, subject: "New" } });
     expect(await storedTemplates()).toEqual([
       { body: "New body", id: 0, subject: "New" },
@@ -78,9 +91,9 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
   });
 
   test("answers not-found for an update of a missing template", async () => {
-    expect(
-      await emailTemplateRecord.update(99, { body: "B", subject: "S" }),
-    ).toEqual({ kind: "not-found" });
+    expect(await updateTemplate(99, { body: "B", subject: "S" })).toEqual({
+      kind: "not-found",
+    });
     expect(await storedTemplates()).toEqual([]);
   });
 
@@ -107,12 +120,8 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
   test("deletes a template it holds and answers not-found after", async () => {
     const template = await createTemplate("Gone soon", "Body");
 
-    expect(await emailTemplateRecord.remove(template.id)).toEqual({
-      kind: "deleted",
-    });
+    expect(await removeTemplate(template.id)).toEqual({ kind: "deleted" });
     expect(await storedTemplates()).toEqual([]);
-    expect(await emailTemplateRecord.remove(template.id)).toEqual({
-      kind: "not-found",
-    });
+    expect(await removeTemplate(template.id)).toEqual({ kind: "not-found" });
   });
 });

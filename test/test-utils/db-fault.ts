@@ -75,6 +75,25 @@ export const withExternalLinkWriteFault = refusedWriteFault(
   "external link write refused",
 );
 
+const EXTERNAL_LINK_CLAIMED = "test_external_link_claimed";
+
+/** The write that stores an external source link is skipped, as if another
+ * write had taken the id first: the guarded insert changes no row. The race
+ * that reaches this refusal in production depends on timing, and this gives
+ * the same answer on every run. */
+export const withExternalLinkClaimedElsewhere = <T>(
+  body: () => Promise<T>,
+): Promise<T> =>
+  withDbFault(
+    sql`CREATE TRIGGER ${sqlName(EXTERNAL_LINK_CLAIMED)}
+      BEFORE INSERT ON external_source_links
+      BEGIN
+        SELECT RAISE(IGNORE);
+      END`,
+    EXTERNAL_LINK_CLAIMED,
+    body,
+  );
+
 const CONCURRENT_DOOR_DRAIN = "test_concurrent_door_drain";
 
 /** One place at the named booking line checks in the moment a queued

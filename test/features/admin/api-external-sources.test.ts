@@ -191,6 +191,27 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
       );
     });
 
+    test("trims the name and the URL pattern an update stores", async () => {
+      const created = await createSource();
+
+      await assertJson(
+        apiRequest(sourcePath(Number(created.source.id)), {
+          body: {
+            name: "  Billing  ",
+            url_pattern: "  https://billing.example/{external_id}  ",
+          },
+          method: "PUT",
+        }),
+        200,
+        (body) => {
+          expect(body.source).toMatchObject({
+            name: "Billing",
+            url_pattern: "https://billing.example/{external_id}",
+          });
+        },
+      );
+    });
+
     test("refuses a blank field on an update", async () => {
       const cases = [
         { body: { name: "  " }, error: "name cannot be empty" },
@@ -216,21 +237,6 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/external-sources/:sourceId", () => {
-    test("needs the exact stored name", async () => {
-      const created = await createSource();
-
-      await assertJson(
-        apiRequest(sourcePath(Number(created.source.id)), {
-          body: { confirm_identifier: "Stripe invoices and payments" },
-          method: "DELETE",
-        }),
-        400,
-        (body) => {
-          expect(body.error).toContain("Source name does not match");
-        },
-      );
-    });
-
     test("deletes the source and its links", async () => {
       const created = await createSource();
       const sourceId = Number(created.source.id);

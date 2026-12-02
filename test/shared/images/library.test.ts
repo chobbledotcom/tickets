@@ -5,10 +5,13 @@ import { describe, it as test } from "@std/testing/bdd";
 import { appendImageToItem } from "#db/images.ts";
 import {
   byNameThenUpload,
-  isSiteContentImageType,
   siteContentBlocksManager,
   whenSiteContentBlocksManager,
 } from "#shared/images/library.ts";
+import {
+  type ItemLinkType,
+  isSiteContentItemLinkType,
+} from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { imageOnListingAndGroup, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,7 +19,7 @@ import {
   createTestNewsPost,
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
-import type { Image, ImageUseItemType } from "#types";
+import type { Image } from "#types";
 
 const libraryImage = (id: number, name: string): Image => ({
   altText: "",
@@ -45,8 +48,8 @@ describe("image library order", () => {
   });
 
   test("only news posts and pages are Site content", () => {
-    const types: ImageUseItemType[] = ["listing", "group", "news", "page"];
-    expect(types.map(isSiteContentImageType)).toEqual([
+    const types: ItemLinkType[] = ["listing", "group", "news", "page"];
+    expect(types.map(isSiteContentItemLinkType)).toEqual([
       false,
       false,
       true,

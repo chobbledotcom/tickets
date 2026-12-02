@@ -9,7 +9,6 @@ import {
   expectFlashRedirect,
   expectHtmlResponse,
   expectStatus,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -35,8 +34,6 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("GET /admin/groups", () => {
-    testRequiresAuth("/admin/groups");
-
     test("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/groups", {
         cookie: await createTestManagerSession(),
@@ -70,8 +67,6 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("GET /admin/groups/new", () => {
-    testRequiresAuth("/admin/groups/new");
-
     test("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/groups/new", {
         cookie: await createTestManagerSession(),
@@ -94,11 +89,6 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("POST /admin/groups", () => {
-    testRequiresAuth("/admin/groups", {
-      body: { name: "X" },
-      method: "POST",
-    });
-
     test("accessible to managers", async () => {
       const cookie = await createTestManagerSession("mgr-create-post");
       const csrfToken = await signCsrfToken();

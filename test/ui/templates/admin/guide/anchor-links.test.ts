@@ -41,7 +41,7 @@ const sectionIds = (): Set<string> =>
   new Set(
     sections()
       .map((section: GuideSection) => section.id)
-      .filter((id): id is string => id !== undefined),
+      .filter((id) => id !== undefined),
   );
 
 /** Every data-driven faq entry id the guide renders, each one an anchor on
@@ -51,7 +51,7 @@ const entryIds = (): Set<string> =>
     sections()
       .flatMap((section: GuideSection) => section.entries)
       .map((entry: GuideEntry) => ("faq" in entry ? entry.faq : undefined))
-      .filter((id): id is string => id !== undefined),
+      .filter((id) => id !== undefined),
   );
 
 describe("guide anchor links", () => {

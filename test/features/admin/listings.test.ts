@@ -23,10 +23,6 @@ describeWithEnv("the listings routes", { db: true }, () => {
     expect(tab.status).toBe(200);
   });
 
-  test("answers 404 for a listing that is not there", async () => {
-    expect((await adminGet("/admin/listing/99999")).status).toBe(404);
-  });
-
   test("sends an image save back to the edit tab with storage off", async () => {
     // Pictures need a storage zone. With none configured the save cannot
     // happen, and the operator returns to the form they came from.

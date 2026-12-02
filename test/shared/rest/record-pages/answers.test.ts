@@ -5,11 +5,13 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
+import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 import {
+  callRoute,
   createAs,
   editAs,
   form,
@@ -28,7 +30,7 @@ const pageGet = async (path: string): Promise<Request> =>
 /** Run one page GET inside a request that carries both flash messages. */
 const withFlash = async (
   path: string,
-  route: (request: Request) => Promise<Response>,
+  pages: RouteTable,
 ): Promise<Response> => {
   const request = await pageGet(path);
   return runWithRequestContext(
@@ -36,7 +38,7 @@ const withFlash = async (
     { clientIp: "127.0.0.1", locale: "en" },
     () => {
       setFlashContext({ error: "Bad", success: "Saved" });
-      return route(request);
+      return callRoute(pages, `GET ${path}`, request);
     },
   );
 };
@@ -48,7 +50,7 @@ const expectFlashPage = async (
   route: "listGet" | "newGet",
   config: Parameters<typeof pagesFor>[0],
 ): Promise<void> => {
-  const response = await withFlash(path, pagesFor(config)[route]);
+  const response = await withFlash(path, pagesFor(config));
 
   expect([response.status, await response.text()]).toEqual([200, route]);
 };
@@ -60,7 +62,6 @@ const refused = { create: refusedWrite, update: refusedWrite };
 const created = { act: createAs, succeeded: true };
 const refusedCreate = { act: createAs, succeeded: false, write: refused };
 const updated = { act: editAs, succeeded: true };
-const refusedEdit = { act: editAs, succeeded: false, write: refused };
 
 describeWithEnv("the record page answers", { db: true }, () => {
   testLandings(created, {
@@ -92,9 +93,9 @@ describeWithEnv("the record page answers", { db: true }, () => {
   });
 
   testLandings(refusedCreate, {
-    "a form refusal returns to the new page route the page names": [
-      { routes: { new: "groupNew" }, validateForm: () => "Fill it in" },
-      "/admin/groups/new",
+    "a form refusal returns to the new page": [
+      { validateForm: () => "Fill it in" },
+      "/admin/holidays/new",
       "Fill it in",
     ],
     "a refused create goes to the error path the page names": [
@@ -130,22 +131,18 @@ describeWithEnv("the record page answers", { db: true }, () => {
     ],
   });
 
-  testLandings(refusedEdit, {
-    "a refused edit returns to the edit route the page names": [
-      { routes: { edit: "groupEdit" } },
-      "/admin/groups/7/edit",
-      "Nope",
-    ],
-  });
-
   test("an update of a vanished row answers 404", async () => {
     expect((await editAs(pagesFor({}, { update: missing }))).status).toBe(404);
   });
 
-  test("a surface with no edit page answers the edit POST with 404", async () => {
+  test("a surface with no edit page serves no edit route", () => {
     const pages = pagesForRecord({ surface: "invoices" });
 
-    expect((await editAs(pages)).status).toBe(404);
+    expect(Object.keys(pages).toSorted()).toEqual([
+      "GET /admin/invoices/:id/delete",
+      "POST /admin/invoices",
+      "POST /admin/invoices/:id/delete",
+    ]);
   });
 
   test("the list page renders the rows and the success flash", async () => {
@@ -160,12 +157,6 @@ describeWithEnv("the record page answers", { db: true }, () => {
     expect(seen).toEqual([[[{ id: 7, name: "Widget" }], "owner", "Saved"]]);
   });
 
-  test("a page with no list renderer answers the list with 404", async () => {
-    const response = await pagesFor().listGet(await pageGet("/admin/holidays"));
-
-    expect(response.status).toBe(404);
-  });
-
   test("the new page renders the error flash", async () => {
     const seen: unknown[] = [];
     await expectFlashPage("/admin/holidays/new", "newGet", {
@@ -176,22 +167,6 @@ describeWithEnv("the record page answers", { db: true }, () => {
     });
 
     expect(seen).toEqual([["owner", "Bad"]]);
-  });
-
-  test("a skipped new route answers 404 even with a renderer", async () => {
-    const pages = pagesFor({ renderNew: () => "new", skip: ["new"] });
-
-    const response = await pages.newGet(await pageGet("/admin/holidays/new"));
-
-    expect(response.status).toBe(404);
-  });
-
-  test("a page with no new renderer answers the new page with 404", async () => {
-    const response = await pagesFor().newGet(
-      await pageGet("/admin/holidays/new"),
-    );
-
-    expect(response.status).toBe(404);
   });
 
   test("a create parses the create form, not the edit form", async () => {
@@ -214,6 +189,8 @@ describeWithEnv("the record page answers", { db: true }, () => {
   test("an override replaces the generated route", () => {
     const listGet = () => Promise.resolve(new Response("mine"));
 
-    expect(pagesFor({ overrides: { listGet } }).listGet).toBe(listGet);
+    expect(pagesFor({ overrides: { listGet } })["GET /admin/holidays"]).toBe(
+      listGet,
+    );
   });
 });

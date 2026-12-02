@@ -70,7 +70,7 @@ const CHOICE_VALUES = Object.fromEntries<readonly string[]>(
 export const choiceSettingOptions = <Key extends ChoiceSettingKey>(
   key: Key,
   labelKeys: Record<SettingChoice<Key>, string>,
-): readonly ChoiceOption[] => {
+): readonly ChoiceOption<SettingChoice<Key>>[] => {
   const values: readonly SettingChoice<Key>[] = CHOICE_VALUES[key];
   return values.map((value) => ({ labelKey: labelKeys[value], value }));
 };

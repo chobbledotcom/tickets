@@ -9,7 +9,6 @@ import type { AdminSession } from "#types";
 
 export const adminLogoutPage = (session: AdminSession): string =>
   renderAdminPageSpec({
-    active: "",
     body: (
       <section aria-labelledby="logout-confirm-heading">
         <div class="prose">
@@ -25,6 +24,7 @@ export const adminLogoutPage = (session: AdminSession): string =>
         />
       </section>
     ),
+    route: "logout",
     session,
     staff: { heading: <h1>{t("logout.title")}</h1> },
     title: t("logout.title"),

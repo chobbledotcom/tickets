@@ -3,11 +3,13 @@
  */
 
 import { t, tWithHoles } from "#i18n";
+import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import { SCANNER_WORDS, type ScannerWords } from "#shared/scanner-words.ts";
+import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";
-import { GuideFooter, SubmitButton } from "#templates/components/actions.tsx";
+import { SubmitButton } from "#templates/components/actions.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";
 import type { AdminSession } from "#types";
@@ -72,7 +74,9 @@ const scannerShell = (
 ): string =>
   String(
     <Layout
-      beforeContent={<AdminNav active="/admin/" session={session} />}
+      beforeContent={
+        <AdminNav active={navActiveOf("home")} session={session} />
+      }
       family="admin"
       headExtra={opts.headExtra}
       title={opts.title}
@@ -230,9 +234,7 @@ export const adminScannerPage = (
           </SubmitButton>
         </form>
       </article>
-      <GuideFooter adminLevel={session.adminLevel} href="/admin/guide#checkin">
-        {t("admin.scanner.help")}
-      </GuideFooter>
+      {guideFooter(guideOf("listingScanner"), session.adminLevel)}
     </>,
   );
 

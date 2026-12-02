@@ -6,7 +6,6 @@
   "logistics.add.submit": "Create agent",
   "logistics.add.heading": "Add logistics agent",
   "logistics.add.title": "Add logistics agent",
-  "logistics.guide_link": "Logistics guide",
   "logistics.assigned_users": "Assigned users",
   "logistics.assigned_users_hint": "These users see this agent's deliveries and collections on the deliveries page. Agent-class users can only see the deliveries page; owners and managers reach it from the Calendar menu.",
   "logistics.no_users_to_assign": "No users to assign yet.",

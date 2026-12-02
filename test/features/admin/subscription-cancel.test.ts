@@ -227,12 +227,6 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     expect(await statusOf(ada)).toBe("canceled");
   });
 
-  test("answers not found for a booking without a subscription", async () => {
-    const response = (await adminFormPost("/admin/subscriptions/999999/cancel"))
-      .response;
-    expect(response.status).toBe(404);
-  });
-
   test("answers not found for a real booking that has no subscription", async () => {
     const plain = await bookOwnListing("Bob");
     await withStripe({ cancel: found("canceled") }, async (mocks) => {

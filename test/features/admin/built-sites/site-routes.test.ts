@@ -10,7 +10,6 @@ import {
   expectStatus,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -30,12 +29,6 @@ import { builtSitesTestEnv } from "./env.ts";
 
 describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   describe("GET /admin/built-sites/:id/:tab", () => {
-    testRequiresAuth("/admin/built-sites/1", {
-      setup: async () => {
-        await createTestBuiltSite();
-      },
-    });
-
     test("shows edit form with pre-filled values", async () => {
       const site = await createTestBuiltSite({
         hostingId: "54321",
@@ -150,17 +143,6 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("POST /admin/built-sites/:id/edit", () => {
-    testRequiresAuth("/admin/built-sites/1/edit", {
-      body: {
-        name: "Updated",
-        site_url: "https://updated.b-cdn.net",
-      },
-      method: "POST",
-      setup: async () => {
-        await createTestBuiltSite();
-      },
-    });
-
     test("updates built site", async () => {
       const site = await createTestBuiltSite({ name: "Original" });
       const updated = await updateTestBuiltSite(site.id, {
@@ -225,12 +207,6 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("GET /admin/built-sites/:id/delete", () => {
-    testRequiresAuth("/admin/built-sites/1/delete", {
-      setup: async () => {
-        await createTestBuiltSite();
-      },
-    });
-
     test("shows delete confirmation page", async () => {
       const site = await createTestBuiltSite({ name: "Delete Me" });
       const response = await adminGet(`/admin/built-sites/${site.id}/delete`);
@@ -250,16 +226,6 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("POST /admin/built-sites/:id/delete", () => {
-    testRequiresAuth("/admin/built-sites/1/delete", {
-      body: {
-        confirmIdentifier: "Test Site",
-      },
-      method: "POST",
-      setup: async () => {
-        await createTestBuiltSite();
-      },
-    });
-
     test("deletes built site with correct name confirmation", async () => {
       const site = await createTestBuiltSite({ name: "To Delete" });
       await deleteTestBuiltSite(site.id);

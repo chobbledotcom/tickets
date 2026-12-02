@@ -197,6 +197,16 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   [Curried helpers](docs/designing-systems.md#curried-helpers).
   `deno task check:call-chains` fails every chain of three methods that repeats
   at two or more sites in `src/`.
+- **Assign once, mutate nothing**: Bind each name once with `const`. Build a
+  new value instead of a change in place. These are sites that break the rule:
+  `let`, a compound assignment, `++` or `--`, an in-place array method such as
+  `push` or `sort`, a `Map` or `Set` mutator, a property assignment, and
+  `delete`. `deno task check:single-assignment` counts the unmarked sites of
+  each source tree against `scripts/check-single-assignment/counts.json`. A
+  count only falls. A file that is new since the merge base must hold no site.
+  If a site must stay, put
+  `// single-assignment-ignore: <reason of three words or more>` on its line or
+  on the line above.
 - **Name a thing the way the site names it**: A story, test, or comment calls a
   thing what its label, message, or column heading calls it. Copy the word a
   person reads in `src/locales/en/*.json`, never the identifier beside it in
@@ -757,6 +767,12 @@ automatic.
 - `deno task check:call-chains` — fail every chain of three or more methods
   that repeats at two or more sites in `src/`. A finding asks for one helper in
   place of the chain. Nothing is accepted
+- `deno task check:single-assignment` — hold the unmarked mutation sites of
+  every source tree to the count that
+  `scripts/check-single-assignment/counts.json` records for it, and hold the
+  record to the merge base on `origin/main`. A file that is new since the merge
+  base must hold no site. Pass `--update` after a fix. The update refuses a
+  rise
 - `deno task check:test-quality` — the weak-assertion gate: fails when a
   test file the change touches carries a weak assertion, added or
   pre-existing, against the merge base on `origin/main`

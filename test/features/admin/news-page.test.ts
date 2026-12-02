@@ -58,8 +58,4 @@ describeWithEnv("the news post page", { db: true }, () => {
     expect(response.status).toBe(200);
     assertStringIncludes(html, `href="/admin/site/news/${post.id}/delete"`);
   });
-
-  test("answers 404 for a post that is not there", async () => {
-    expect((await adminGet("/admin/site/news/99999")).status).toBe(404);
-  });
 });

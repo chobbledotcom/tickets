@@ -1,9 +1,4 @@
 {
-  "guide.sections.feeds_and_mobilizon": "Feeds & Mobilizon",
-  "guide.sections.public_api": "Public API",
-  "guide.sections.admin_api": "Admin API",
-  "guide.sections.external_sources": "External sources",
-  "guide.sections.sms_gateway": "SMS gateway",
   "guide.q.listing_feeds": "What listing feeds are available?",
   "guide.a.listing_feeds": "<p>When the public site is on, your listings are also published as two feeds — automatic lists that other programs can follow, so your listings show up in them without any copying:</p><ul><li><strong>Calendar feed</strong> — <code>/feeds/listings.ics</code> — people can add it to their calendar app (Google Calendar, Apple Calendar, and so on)</li><li><strong>News feed</strong> — <code>/feeds/listings.rss</code> — people can follow it in a news-reading app</li></ul><p>Both feeds include every open, running listing that is not hidden. Hidden listings are left out. The feeds update themselves as you add, change, or close listings.</p>",
   "guide.q.connect_to_mobilizon": "How do I connect to Mobilizon?",

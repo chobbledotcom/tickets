@@ -10,8 +10,8 @@ import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { SectionFieldset } from "#templates/components/aggregate-sections.tsx";
+import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
@@ -107,12 +107,11 @@ const ComposeForm = ({
 
 export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
   renderAdminPageSpec({
-    active: "/admin/",
     body: (
       <>
-        <div class="prose">
+        <ProsePanel>
           <p>{t("sms.queue.awaiting", { count: opts.queueCount })}</p>
-        </div>
+        </ProsePanel>
 
         {opts.target && (
           <Raw
@@ -124,10 +123,11 @@ export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
             })}
           />
         )}
-        <GuideFooter href="/admin/guide#sms">{t("sms.guide_link")}</GuideFooter>
       </>
     ),
     flash: { error: opts.flash.error, success: opts.flash.success },
+    guide: true,
+    route: "sms",
     session,
     title: opts.target
       ? t("sms.contact.title", { name: opts.target.attendee.name })

@@ -46,10 +46,10 @@ import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
+import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import {
   adminAnswerDeletePage,
   adminAnswerEditPage,
-  adminAnswerRecalculatePage,
 } from "#templates/admin/questions.tsx";
 import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
 import type { AdminSession, NamedRecord } from "#types";
@@ -304,15 +304,7 @@ const handleEditAnswerPost: ParamsRoute<AnswerRouteParams> =
  * freshly-snapshotted stored vs attendee-answer values. */
 const renderAnswerRecalculatePage = createRecalculatePageRenderer(
   ({ answer }: AnswerContext) => getAnswerAggregateRecalculation(answer.id),
-  ({ answer, question }, snapshot, session: AdminSession, error, success) =>
-    adminAnswerRecalculatePage(
-      question,
-      answer,
-      snapshot,
-      session,
-      error,
-      success,
-    ),
+  aggregateRecalculatePage("answer"),
 );
 
 /** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
@@ -340,7 +332,7 @@ const handleAnswerRecalculatePost = answerHandlers.post(
         renderAnswerRecalculatePage(
           { answer, question },
           session,
-          t("questions.recalculate.choose"),
+          t("aggregates.recalculate_choose"),
         ),
       reset: (selected) => answerAggregates.reset(answer.id, selected),
       successMessage: t("questions.recalculate.success"),

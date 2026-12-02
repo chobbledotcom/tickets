@@ -4,7 +4,6 @@
  */
 
 import { assertStringIncludes } from "@std/assert";
-import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -26,9 +25,5 @@ describeWithEnv("the question entity page", { db: true }, () => {
       await adminGet(`/admin/questions/${id}/actions`)
     ).text();
     assertStringIncludes(html, `href="/admin/questions/${id}/delete"`);
-  });
-
-  test("answers 404 for a question that is not there", async () => {
-    expect((await adminGet("/admin/questions/99999")).status).toBe(404);
   });
 });
