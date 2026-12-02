@@ -30,6 +30,32 @@ const groupField = (key: string): FieldSpec => {
   return field;
 };
 
+/** The catalog keys of the group form. */
+const GROUP_COPY = {
+  descriptionHint: "fields.group.description_hint",
+  descriptionPlaceholder: "fields.listing.description_placeholder",
+  descriptionText: "fields.listing.description",
+  hidden: "fields.listing.hidden_group",
+  hiddenHint: "fields.listing.hidden_hint_group",
+  hiddenLabel: "fields.listing.hidden_label",
+  maxAttendees: "fields.group.max_attendees",
+  maxAttendeesHint: "fields.group.max_attendees_hint",
+  name: "fields.group.name",
+  namePlaceholder: "fields.group.name_placeholder",
+  terms: "fields.group.terms",
+  termsHint: "fields.group.terms_hint",
+} as const;
+
+/** The catalog keys of one group toggle. */
+const toggleCopy = (name: string) => {
+  const key = columnName(name);
+  return {
+    hint: `fields.group.${key}_hint`,
+    label: `fields.group.${key}`,
+    optionLabel: `fields.group.${key}_label`,
+  };
+};
+
 /** The group toggles, in display order. */
 const GROUP_TOGGLE_NAMES = [
   "isPackage",
@@ -50,51 +76,46 @@ const groupFormFields = (): FormField[] => {
   return [
     {
       ...groupField("name"),
-      label: "fields.group.name",
-      placeholder: "fields.group.name_placeholder",
+      label: GROUP_COPY.name,
+      placeholder: GROUP_COPY.namePlaceholder,
       required: true,
     },
     {
       ...groupField("description"),
-      hint: "fields.group.description_hint",
+      hint: GROUP_COPY.descriptionHint,
       hintFirst: true,
       hintHtml: formatting,
-      label: "fields.listing.description",
+      label: GROUP_COPY.descriptionText,
       max: MAX_TEXTAREA_LENGTH,
-      placeholder: "fields.listing.description_placeholder",
+      placeholder: GROUP_COPY.descriptionPlaceholder,
       required: false,
       validate: validateDescription,
     },
     {
       ...groupField("maxAttendees"),
-      hint: "fields.group.max_attendees_hint",
-      label: "fields.group.max_attendees",
+      hint: GROUP_COPY.maxAttendeesHint,
+      label: GROUP_COPY.maxAttendees,
       required: true,
     },
     {
       ...groupField("termsAndConditions"),
-      hint: "fields.group.terms_hint",
+      hint: GROUP_COPY.termsHint,
       hintHtml: formatting,
-      label: "fields.group.terms",
+      label: GROUP_COPY.terms,
       max: MAX_TEXTAREA_LENGTH,
       required: false,
       validate: validateTerms,
     },
     {
       ...groupField("hidden"),
-      hint: "fields.listing.hidden_hint_group",
-      legendLabel: "fields.listing.hidden_group",
-      optionLabel: "fields.listing.hidden_label",
+      hint: GROUP_COPY.hiddenHint,
+      legendLabel: GROUP_COPY.hidden,
+      optionLabel: GROUP_COPY.hiddenLabel,
     },
-    ...GROUP_TOGGLE_NAMES.map((name) => {
-      const key = columnName(name);
-      return {
-        ...groupField(name),
-        hint: `fields.group.${key}_hint`,
-        legendLabel: `fields.group.${key}`,
-        optionLabel: `fields.group.${key}_label`,
-      };
-    }),
+    ...GROUP_TOGGLE_NAMES.map((name) => ({
+      ...groupField(name),
+      ...toggleCopy(name),
+    })),
   ] as FormField[];
 };
 
