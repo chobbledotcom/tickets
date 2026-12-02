@@ -24,6 +24,7 @@ import {
 } from "#routes/admin/ledger/route-helpers.ts";
 import { accountFromRoute } from "#routes/admin/ledger/statements.ts";
 import {
+  nothingRefused,
   saveTaxedCharge,
   taxedChargeRefusalMessage,
 } from "#routes/admin/ledger/taxed-charges.ts";
@@ -267,7 +268,7 @@ const changeEntry = async (
 ): Promise<Response> => {
   const refusal =
     charge === null
-      ? await change.plain().then(() => null)
+      ? await nothingRefused(change.plain())
       : await saveTaxedCharge(
           charge,
           change.taxedGross,
