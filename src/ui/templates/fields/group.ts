@@ -21,14 +21,13 @@ import {
   validateDescription,
 } from "#templates/fields/validators.ts";
 
-/** One field of the group list, or a loud failure when the list lacks it. */
-const groupField = (key: string): FieldSpec => {
-  const field = GROUP_FIELDS.find((candidate) => candidate.key === key);
-  if (field === undefined) {
-    throw new Error(`The group field ${key} is not declared`);
-  }
-  return field;
-};
+/** The group fields by key. The list is static, so every key is present. */
+const GROUP_BY_KEY: Readonly<Record<string, FieldSpec>> = Object.fromEntries(
+  GROUP_FIELDS.map((field) => [field.key, field]),
+);
+
+/** One field of the group list. */
+const groupField = (key: string): FieldSpec => GROUP_BY_KEY[key]!;
 
 /** The catalog keys of the group form. */
 /* jscpd:ignore-start -- static data, not code */
