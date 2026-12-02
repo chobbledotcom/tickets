@@ -7,7 +7,6 @@ import { expect } from "@std/expect";
 import { afterEach, it as test } from "@std/testing/bdd";
 import { initQuestionVisibility } from "#src/ui/client/admin/custom-question-visibility.ts";
 import {
-  addGlowPack,
   addPartyPack,
   addQuestion,
   bookAndRead,
@@ -66,19 +65,37 @@ const addFreeListing = (
     unit_price: 0,
   });
 
-/** Two free children that a buyer can add under `parent`. */
-const addTwoChildren = async (
+/** Free children under `parent`, each with its name and the most tickets
+ * that it takes in one order. */
+const addChildren = async (
   shop: Discos,
   parent: SeededListing,
+  shapes: readonly [string, number][],
 ): Promise<SeededListing[]> => {
-  const children = [
-    await addFreeListing(shop, "Glow Pack", 5),
-    await addFreeListing(shop, "Face Paint", 5),
-  ];
+  // Add the children one at a time, so their ids follow the given order.
+  const children = await shapes.reduce(
+    async (added: Promise<SeededListing[]>, [name, most]) => [
+      ...(await added),
+      await addFreeListing(shop, name, most),
+    ],
+    Promise.resolve([]),
+  );
   await shop.api.put(`/api/admin/listings/${parent.id}`, {
     child_listing_ids: children.map(({ id }) => id),
   });
   return children;
+};
+
+/** The count that the quantity control of `listing` opens with, and the most
+ * that it offers. */
+const quantityControl = (html: string, listing: SeededListing): number[] => {
+  const options = html
+    .split(`<select name="quantity${listing.id}">`)[1]!
+    .split("</select>")[0]!;
+  return [
+    /<option value="(\d+)" selected>/,
+    /<option value="(\d+)"[^>]*>\d+<\/option>$/,
+  ].map((pattern) => Number(options.match(pattern)![1]));
 };
 
 const ticketShop = async (): Promise<PupilShop> =>
@@ -172,24 +189,50 @@ describeWithEnv(
       );
     });
 
-    test("a sole child opens with a field for each ticket of its parent", async () => {
-      const discos = await openDiscos();
-      const glow = await addGlowPack(discos, [discos.discoA]);
-      const shop = await withPupilName(discos, undefined, "quantity");
+    /** The test name, the most tickets of the sole child, the pre-filled
+     * count of its parent, and the count and the most that the parent's
+     * control opens with. */
+    const SOLE_CHILD_PAGES: [string, number, number, number[]][] = [
+      [
+        "a sole child opens with a field for each ticket of its parent",
+        5,
+        2,
+        [2, 5],
+      ],
+      [
+        "a pre-filled count above what a sole child can serve opens with the count and the fields that the child allows",
+        2,
+        4,
+        [2, 2],
+      ],
+    ];
 
-      const page = await createApp(inProcess).get(
-        `${bothDiscos(shop)}?q_${shop.discoA.id}=2`,
-      );
+    for (const [name, most, prefilled, control] of SOLE_CHILD_PAGES) {
+      test(name, async () => {
+        const discos = await openDiscos();
+        const [glow] = await addChildren(discos, discos.discoA, [
+          ["Glow Pack", most],
+        ]);
+        const shop = await withPupilName(discos, undefined, "quantity");
 
-      expect(ticketFields(page.html)).toEqual([
-        ...blankTickets(shop.question, shop.discoA, 2),
-        ...blankTickets(shop.question, glow, 2, shop.discoA),
-      ]);
-    });
+        const page = await createApp(inProcess).get(
+          `${bothDiscos(shop)}?q_${shop.discoA.id}=${prefilled}`,
+        );
+
+        expect(quantityControl(page.html, shop.discoA)).toEqual(control);
+        expect(ticketFields(page.html)).toEqual([
+          ...blankTickets(shop.question, shop.discoA, control[0]!),
+          ...blankTickets(shop.question, glow!, control[0]!, shop.discoA),
+        ]);
+      });
+    }
 
     test("a refused order shows a field for each ticket of each child that the buyer chose", async () => {
       const discos = await openDiscos();
-      const [glow, paint] = await addTwoChildren(discos, discos.discoA);
+      const [glow, paint] = await addChildren(discos, discos.discoA, [
+        ["Glow Pack", 5],
+        ["Face Paint", 5],
+      ]);
       const shop = await withPupilName(discos, undefined, "quantity");
 
       const page = await bookAndRead(shop, [3, 0], {
@@ -204,7 +247,7 @@ describeWithEnv(
       ]);
     });
 
-    test("in the browser, a raised count adds a field for each new ticket, and a lowered count removes the last ones", async () => {
+    test("in the browser, a raised count adds a field for each new ticket, a lowered count hides and disables the last ones, and a raised count shows them again with their answers", async () => {
       const shop = await ticketShop();
       const page = await createApp(inProcess).get(bothDiscos(shop));
       const window = dom.installDom(page.html);
@@ -226,27 +269,49 @@ describeWithEnv(
             label.textContent!.trim(),
             input.name,
             input.value,
+            label.hidden,
+            input.disabled,
             input.required,
           ];
         });
       };
-      const field = (ticket: number, value = "") => [
+      const typeAnswer = (ticket: number, value: string) => {
+        // single-assignment-ignore: the test types into the form control
+        requireElement<HTMLInputElement>(
+          window.document,
+          `[name="${fieldFor(shop.question, shop.discoA, { ticket })}"]`,
+        ).value = value;
+      };
+      const field = (ticket: number, value: string, taken: boolean) => [
         `Disco A, ticket ${ticket}`,
         fieldFor(shop.question, shop.discoA, { ticket }),
         value,
-        true,
+        !taken,
+        !taken,
+        taken,
       ];
 
       const raised = setCount("3");
-      // single-assignment-ignore: the test types into the form control
-      requireElement<HTMLInputElement>(
-        window.document,
-        `[name="${fieldFor(shop.question, shop.discoA)}"]`,
-      ).value = "Ava";
+      typeAnswer(1, "Ava");
+      typeAnswer(3, "Cal");
       const lowered = setCount("1");
+      const raisedAgain = setCount("3");
 
-      expect(raised).toEqual([field(1), field(2), field(3)]);
-      expect(lowered).toEqual([field(1, "Ava")]);
+      expect(raised).toEqual([
+        field(1, "", true),
+        field(2, "", true),
+        field(3, "", true),
+      ]);
+      expect(lowered).toEqual([
+        field(1, "Ava", true),
+        field(2, "", false),
+        field(3, "Cal", false),
+      ]);
+      expect(raisedAgain).toEqual([
+        field(1, "Ava", true),
+        field(2, "", true),
+        field(3, "Cal", true),
+      ]);
     });
   },
 );

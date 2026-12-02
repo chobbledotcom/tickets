@@ -63,6 +63,9 @@ export type LinePageInput = {
   listings: readonly TicketListing[];
   packageLimits: readonly PackageBundleLimit<PagePackage>[];
   prefill: BookingPrefill | undefined;
+  /** The most tickets that the quantity control of a listing's own row
+   * offers, as the page's listing area clamps it to its children. */
+  quantityMaxFor: (info: TicketListing) => number;
   tree: BookingTree;
 };
 
@@ -80,15 +83,19 @@ const packageOf = (
   packageLimits.find(({ pkg }) => isMemberNodeOf(pkg.groupId)(node));
 
 /** The count that a listing's own row opens with, as its control restores
- * it. A page that hides the count books one ticket of each row that has
- * space. */
-const ownSelected = (info: TicketListing, page: TopLevelPage): number =>
+ * it up to `most`. A page that hides the count books one ticket of each row
+ * that has space. */
+const ownSelected = (
+  info: TicketListing,
+  most: number,
+  page: TopLevelPage,
+): number =>
   page.hideQuantity
     ? Math.min(1, info.maxPurchasable)
     : restoredQuantity(
         info.listing.id,
         page.prefill?.listings.get(info.listing.id),
-        info.maxPurchasable,
+        most,
         info.listing.minQuantity,
       );
 
@@ -100,14 +107,15 @@ const topLevelLine = (node: BookingNode, page: TopLevelPage): LineShape => {
     bundle === undefined || node.quantityRule.kind !== "FIXED"
       ? null
       : { ...bundle, qty: node.quantityRule.qty };
+  const most = page.quantityMaxFor(info);
   return {
-    cap: fixed === null ? info.maxPurchasable : fixed.qty * fixed.limit,
+    cap: fixed === null ? most : fixed.qty * fixed.limit,
     listingId: node.listingId,
     packageGroupId: bundle === undefined ? 0 : bundle.pkg.groupId,
     parentListingId: 0,
     selected:
       fixed === null
-        ? ownSelected(info, page)
+        ? ownSelected(info, most, page)
         : fixed.qty *
           restoredPackageQuantity(
             fixed.pkg.groupId,

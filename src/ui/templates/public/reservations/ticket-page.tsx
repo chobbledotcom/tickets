@@ -257,7 +257,7 @@ export const ticketPage = ({
   // A package page shows one "number of packages" selector plus read-only member
   // rows (each ×its fixed quantity); a mixed page shows each package as a titled
   // section above the per-listing controls.
-  const listingRows = buildPageListingRows({
+  const listingArea = buildPageListingRows({
     attributesByListing,
     childCtx,
     hideQuantity,
@@ -324,6 +324,7 @@ export const ticketPage = ({
               listings,
               packageLimits,
               prefill,
+              quantityMaxFor: listingArea.quantityMaxFor,
               tree,
             }),
           )}
@@ -344,7 +345,7 @@ export const ticketPage = ({
           hideQuantity={hideQuantity}
           isPackage={singlePackagePage}
           isSingleListing={isSingleListing}
-          listingRows={listingRows}
+          listingRows={listingArea.html}
           prefill={prefill}
           promoCodesEnabled={promoCodesEnabled}
           questionListingMap={questionListingMap}
