@@ -22,6 +22,7 @@ import promiseLimit from "promise-limit";
 import { wrapExecute, wrapTransactionOperations } from "#db/libsql-call.ts";
 import { isReadSql, sqlOf } from "#db/sql-text.ts";
 import { bracket } from "#fp";
+import { makeCounter } from "#shared/counter.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
 
 type BatchStatement = Parameters<Client["batch"]>[0][number];
@@ -190,7 +191,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
   // already in flight. The token moves on each of them, so a suspended
   // request that resumes after one rejects at the boundary. This holds
   // with or without a pool.
-  let lifecycle = 0;
+  const lifecycle = makeCounter();
   const pooledFetch = async (
     input: Request,
     engineInit?: RequestInit,
@@ -201,7 +202,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
       });
     }
     const requestPool = pool;
-    const requestLifecycle = lifecycle;
+    const requestLifecycle = lifecycle.current();
     // The gate reads the body to suspend this callback, and the adapter
     // reads its own clone. One read never consumes the other's body. The
     // adapter suspends again on the clone's body, so the guard — not this
@@ -214,7 +215,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
         ? { ...engineInit }
         : { ...engineInit, client: requestPool };
     return databaseFetch(engineCopy, init, () => {
-      if (lifecycle !== requestLifecycle) {
+      if (lifecycle.current() !== requestLifecycle) {
         throw new LibsqlError("The database client is closed", "CLIENT_CLOSED");
       }
     });
@@ -274,7 +275,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
           : client.batch(statements, mode),
       ),
     close: () => {
-      lifecycle += 1;
+      lifecycle.next();
       resetPipeline();
       client.close();
       pool?.close();
@@ -284,7 +285,7 @@ export const createDatabaseClient = (callerConfig: Config): Client => {
     executeMultiple: limited(client.executeMultiple.bind(client)),
     migrate: limited(client.migrate.bind(client)),
     reconnect: () => {
-      lifecycle += 1;
+      lifecycle.next();
       resetPipeline();
       return client.reconnect();
     },
