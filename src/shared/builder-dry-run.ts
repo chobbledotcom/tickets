@@ -10,6 +10,7 @@
  * first time an unmapped call appears.
  */
 
+import { makeCounter } from "#shared/counter.ts";
 import { getEnv } from "#shared/env.ts";
 import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { createBooleanScope } from "#shared/request-scoped.ts";
@@ -26,10 +27,7 @@ export const DRY_RUN_RELEASE_ASSET_URL =
 
 /** Each canned build draws the next number, so no two dry-run sites share an
  * id, a hostname, or a database URL. */
-const nextDryRunId = (() => {
-  let issued = 0;
-  return (): number => (issued += 1);
-})();
+const dryRunIds = makeCounter(1);
 
 /** A canned 200 for one endpoint's body text. */
 const cannedResponse = (text: string): FetchResult => ({
@@ -82,7 +80,7 @@ const CANNED_BODIES: readonly (readonly [RegExp, CannedBody])[] = [
         replica_regions: [{ id: "eu-west-1" as const }],
       }),
   ],
-  [BUNNY_DB_CREATE, () => JSON.stringify({ db_id: String(nextDryRunId()) })],
+  [BUNNY_DB_CREATE, () => JSON.stringify({ db_id: String(dryRunIds.next()) })],
   [
     BUNNY_DB_GET,
     (url) => {
@@ -100,7 +98,7 @@ const CANNED_BODIES: readonly (readonly [RegExp, CannedBody])[] = [
   [
     BUNNY_SCRIPT_CREATE,
     () => {
-      const id = nextDryRunId();
+      const id = dryRunIds.next();
       return JSON.stringify({
         DefaultHostname: `dry-run-${id}.invalid`,
         Id: id,

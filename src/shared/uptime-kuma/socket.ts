@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { makeCounter } from "#shared/counter.ts";
 import { UptimeKumaError } from "./error.ts";
 
 export const SOCKET_TIMEOUT_MS = 10_000;
@@ -87,7 +88,7 @@ const socketError = (value: string): Error => {
 };
 
 class KumaSocket implements UptimeKumaSocket {
-  #ackId = 0;
+  #ackIds = makeCounter();
   #ackTimeoutMs: number;
   #acks = new Map<number, PendingAck>();
   #connectTimer: number | null = null;
@@ -132,7 +133,7 @@ class KumaSocket implements UptimeKumaSocket {
     if (!this.#connected || this.#raw === null) {
       return Promise.reject(new UptimeKumaError("connection_closed"));
     }
-    const id = this.#ackId++;
+    const id = this.#ackIds.next();
     const timeoutMs = this.#ackTimeoutMs;
     this.#ackTimeoutMs = this.#timeoutMs;
     const promise = new Promise<unknown>((resolve, reject) => {
