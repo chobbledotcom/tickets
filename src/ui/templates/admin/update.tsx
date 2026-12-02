@@ -5,7 +5,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { GITHUB_RELEASES_URL } from "#shared/update.ts";
-import { flashDataPage } from "#templates/admin/admin-page.tsx";
+import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProseSection } from "#templates/components/prose-section.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 
@@ -109,9 +109,9 @@ const renderBody = (state: UpdatePageState): JSX.Element => (
 );
 
 /** Admin update page. */
-export const adminUpdatePage = flashDataPage<UpdatePageState>(
-  "update.page_title",
+export const adminUpdatePage = dataPageRenderer(
   "update",
-  true,
+  "update.page_title",
   renderBody,
+  true,
 );

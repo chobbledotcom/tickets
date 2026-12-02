@@ -4,7 +4,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import { errorAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
@@ -51,7 +51,14 @@ const ledgerEntryPage = (
   session: AdminSession,
   error: string | undefined,
   child: Child,
-): string => errorAdminPage(t(headingKey), "ledger")(session, error)(child);
+): string =>
+  renderAdminPageSpec({
+    body: child,
+    flash: { error },
+    route: "ledger",
+    session,
+    title: t(headingKey),
+  });
 
 const LedgerEntryForm = ({
   action,
