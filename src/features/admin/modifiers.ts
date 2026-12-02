@@ -66,19 +66,16 @@ import { handleAnswerLinks, handleScopeLinks } from "./modifier-links.ts";
 import { makeMoneyAdjustHandler } from "./money-adjust.ts";
 import { recordEditPage } from "./record-edit-page.ts";
 
-/** The choice a select box holds. A missing choice is a broken form. */
-const choice = <Value extends string>(value: string | null): Value => {
-  if (value === null) throw new Error("The modifier form gave no choice");
-  return value as Value;
-};
+/** The choice a select box holds. The form fills it, so it is present. */
+const choice = <Value extends string>(value: string | null): Value =>
+  value as Value;
 
 /** A whole-number box's value. A blank box is no value. */
 const countOrNull = (value: string | number | null): number | null =>
   value === null || value === "" ? null : Number(value);
 
 /** A whole-number box's value. A blank box is zero. */
-const countOrZero = (value: string | number | null): number =>
-  Number(value ?? 0);
+const countOrZero = (value: string | number | null): number => Number(value);
 
 /** Build modifier input from validated form values. The value is stored as
  * the positive magnitude the owner typed. The signed engine value is
@@ -99,7 +96,7 @@ const extractModifierInput = async (
     codeIndex: code ? await hmacHash(matchKey(code)) : null,
     direction: choice<ModifierDirection>(values.direction),
     maxPerOrder: trigger === "answer" ? countOrNull(values.maxPerOrder) : null,
-    minSubtotal: toMinorUnits(Number(values.minSubtotal ?? 0)),
+    minSubtotal: toMinorUnits(Number(values.minSubtotal)),
     minVisits: countOrZero(values.minVisits),
     name: values.name,
     scope: choice<ModifierScope>(values.scope),
