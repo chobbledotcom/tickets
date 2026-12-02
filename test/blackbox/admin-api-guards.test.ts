@@ -1,101 +1,34 @@
 /**
  * Every admin JSON API route keeps out a caller who carries no keys, and every
  * id-addressed route answers 404 for an id that no record holds. Every write
- * refuses a body that is not one JSON object. The routes come from the admin
- * API resource table, so a new resource is asked as soon as it is declared.
+ * refuses a body that is not one JSON object, and every route of a feature
+ * that is off answers its refusal. The routes come from the admin API resource
+ * table, so a new resource is asked as soon as it is declared.
  */
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
-  ADMIN_API_RESOURCES,
-  type AdminApiCustomRoute,
-  type AdminApiResource,
-  adminApiCustomRouteTakesId,
-  adminApiIdParam,
-  adminApiServes,
-} from "#shared/admin-api-resources.ts";
+  ADMIN_FEATURES_BY_KEY,
+  type AdminFeatureKey,
+} from "#shared/admin-features.ts";
 import { oneServedPath } from "#shared/admin-surface.ts";
+import {
+  bodyFor,
+  type DeclaredRoute,
+  declaredRoutes,
+  missingPath,
+} from "#test/blackbox/admin-api-routes.ts";
 import type { App, Target } from "#test/blackbox/driver.ts";
 import { loggedInWithFeatures, openApiKey } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 
-type JsonMethod = "DELETE" | "GET" | "POST" | "PUT";
-
-/** One route the resource table declares. */
-interface DeclaredRoute {
-  entry: AdminApiResource;
-  method: JsonMethod;
-  pattern: string;
-  /** The pattern names a record, so a missing id must answer 404. */
-  record: boolean;
-  /** The method carries a JSON body, so a bad body must answer 400. */
-  write: boolean;
-}
-
-const MISSING_ID = "999999";
-
-/** The routes of every resource, with the custom routes in place of the
- *  standard route at the same method and path. */
-const declaredRoutes = (
-  Object.entries(ADMIN_API_RESOURCES) as unknown as [string, AdminApiResource][]
-).flatMap(([, entry]) => {
-  const base = `/api/admin/${entry.path}`;
-  const idParam = adminApiIdParam(entry.label);
-  const one = `${base}/:${idParam}`;
-  const routes: DeclaredRoute[] = [];
-  const add = (
-    method: JsonMethod,
-    pattern: string,
-    record: boolean,
-    write: boolean,
-  ): void => {
-    routes.push({ entry, method, pattern, record, write });
-  };
-  if (adminApiServes(entry, "list")) add("GET", base, false, false);
-  if (adminApiServes(entry, "get")) add("GET", one, true, false);
-  if (adminApiServes(entry, "create")) add("POST", base, false, true);
-  if (adminApiServes(entry, "update")) add("PUT", one, true, true);
-  if (adminApiServes(entry, "delete")) add("DELETE", one, true, true);
-  for (const child of Object.values(entry.children ?? {})) {
-    const parent = `${base}/:${idParam}/${child.path}`;
-    add("POST", parent, true, true);
-    add("PUT", `${parent}/:${child.idParam}`, true, true);
-    add("DELETE", `${parent}/:${child.idParam}`, true, true);
-  }
-  for (const custom of Object.values(
-    entry.custom ?? {},
-  ) as AdminApiCustomRoute[]) {
-    add(
-      custom.method,
-      `${base}/${custom.subpath}`,
-      adminApiCustomRouteTakesId(entry, custom),
-      custom.method !== "GET",
-    );
-  }
-  const seen = new Set<string>();
-  return routes.filter(({ method, pattern }) => {
-    const key = `${method} ${pattern}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-});
-
 /** The path a route serves with a plausible id, for a guard that runs before
  *  any record lookup. */
 const servedPath = (route: DeclaredRoute): string =>
   oneServedPath(route.pattern);
-
-/** The path a record route serves with an id no record holds. */
-const missingPath = (route: DeclaredRoute): string =>
-  route.pattern.replaceAll(/:\w+/g, MISSING_ID);
-
-/** The body a write route accepts before it looks its record up. */
-const bodyFor = (route: DeclaredRoute): unknown =>
-  route.method === "DELETE" ? { confirm_identifier: "missing" } : {};
 
 /** Send one request with an API key, and read the answer as text. A null
  *  content type sends the body without one, as a broken caller does. */
@@ -134,6 +67,7 @@ const errorOf = (body: string): unknown => {
 
 /** The bodies and content types one write route must refuse with 400. A null
  *  content type sends the body without one, as a broken caller does. */
+/* jscpd:ignore-start -- static data, not code */
 const BAD_BODY_CASES: readonly {
   body: string;
   contentType: string | null;
@@ -146,6 +80,23 @@ const BAD_BODY_CASES: readonly {
   { body: "{}", contentType: null, name: "no content type" },
   { body: "{}", contentType: "text/plain", name: "text/plain" },
 ];
+/* jscpd:ignore-end */
+
+/** One failure line for each item whose check returned one. A check that
+ *  walks several cases may return every line it found. */
+const collectFailures = async <Item>(
+  items: readonly Item[],
+  check: (item: Item) => Promise<string | readonly string[] | null>,
+): Promise<string[]> => {
+  const failures: string[] = [];
+  for (const item of items) {
+    const failure = await check(item);
+    if (failure !== null) {
+      failures.push(...(Array.isArray(failure) ? failure : [failure]));
+    }
+  }
+  return failures;
+};
 
 /** Why one write route failed to refuse each bad body, or nothing when every
  *  case was refused with 400. */
@@ -155,29 +106,50 @@ const badBodyFailures = async (
   route: DeclaredRoute,
 ): Promise<string[]> => {
   const path = servedPath(route);
-  const failures: string[] = [];
-  for (const { body, contentType, name } of BAD_BODY_CASES) {
-    const answer = await sendRaw(
-      app.target,
-      key,
-      route,
-      path,
-      body,
-      contentType,
-    );
-    if (answer.status !== 400) {
-      failures.push(
-        `${route.method} ${path} with ${name} answered ${answer.status}`,
+  return collectFailures(
+    BAD_BODY_CASES,
+    async ({ body, contentType, name }) => {
+      const answer = await sendRaw(
+        app.target,
+        key,
+        route,
+        path,
+        body,
+        contentType,
       );
-    }
-  }
+      return answer.status === 400
+        ? null
+        : `${route.method} ${path} with ${name} answered ${answer.status}`;
+    },
+  );
+};
+
+/** Why the routes of one feature failed to answer its refusal while it was
+ *  off, or nothing when every route answered it. The feature is turned back
+ *  on before the helper returns. The feature gates test pins the sentence. */
+const featureOffFailures = async (
+  app: App,
+  key: string,
+  feature: AdminFeatureKey,
+  routes: readonly DeclaredRoute[],
+): Promise<string[]> => {
+  const path = `/admin/features/${ADMIN_FEATURES_BY_KEY[feature].slug}`;
+  await app.submit(path, { enabled: null });
+  const failures = await collectFailures(routes, async (route) => {
+    const served = servedPath(route);
+    const body = route.write ? JSON.stringify(bodyFor(route)) : undefined;
+    const answer = await sendRaw(app.target, key, route, served, body);
+    return answer.status === 403
+      ? null
+      : `${route.method} ${served} with ${feature} off answered ${answer.status}`;
+  });
+  await app.submit(path, { enabled: "true" });
   return failures;
 };
 
 describeWithEnv("Admin API guards", { db: true }, () => {
   test("every route refuses a caller who carries no key", async () => {
-    const failures: string[] = [];
-    for (const route of declaredRoutes) {
+    const failures = await collectFailures(declaredRoutes, async (route) => {
       const path = servedPath(route);
       const response = await handleRequest(
         mockRequest(path, {
@@ -190,38 +162,59 @@ describeWithEnv("Admin API guards", { db: true }, () => {
           method: route.method,
         }),
       );
-      if (response.status !== 401) {
-        failures.push(`${route.method} ${path} answered ${response.status}`);
-      }
-    }
+      return response.status === 401
+        ? null
+        : `${route.method} ${path} answered ${response.status}`;
+    });
     expect(failures).toEqual([]);
   });
 
   test("every id-addressed route answers 404 for an id no record holds", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
-    const failures: string[] = [];
-    for (const route of declaredRoutes.filter(({ record }) => record)) {
-      const path = missingPath(route);
-      const body = route.write ? JSON.stringify(bodyFor(route)) : undefined;
-      const answer = await sendRaw(app.target, key, route, path, body);
-      const expected = `${route.entry.label} not found`;
-      if (answer.status !== 404 || errorOf(answer.body) !== expected) {
-        failures.push(
-          `${route.method} ${path} answered ${answer.status} ${answer.body}`,
-        );
-      }
-    }
+    const failures = await collectFailures(
+      declaredRoutes.filter(({ record }) => record),
+      async (route) => {
+        const path = missingPath(route);
+        const body = route.write ? JSON.stringify(bodyFor(route)) : undefined;
+        const answer = await sendRaw(app.target, key, route, path, body);
+        const expected = `${route.entry.label} not found`;
+        return answer.status === 404 && errorOf(answer.body) === expected
+          ? null
+          : `${route.method} ${path} answered ${answer.status} ${answer.body}`;
+      },
+    );
     expect(failures).toEqual([]);
   });
 
   test("every write refuses a body that is not one JSON object", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
-    const failures: string[] = [];
-    for (const route of declaredRoutes.filter(({ write }) => write)) {
-      failures.push(...(await badBodyFailures(app, key, route)));
-    }
+    const failures = await collectFailures(
+      declaredRoutes.filter(({ write }) => write),
+      (route) => badBodyFailures(app, key, route),
+    );
+    expect(failures).toEqual([]);
+  });
+
+  test("every route of a feature that is off answers its refusal", async () => {
+    const app = await loggedInWithFeatures();
+    const key = await openApiKey(app);
+    const gated = declaredRoutes.filter(
+      (
+        route,
+      ): route is DeclaredRoute & { entry: { feature: AdminFeatureKey } } =>
+        route.entry.feature !== undefined,
+    );
+    const features = [...new Set(gated.map(({ entry }) => entry.feature))];
+    const failures = await collectFailures(features, (feature) =>
+      featureOffFailures(
+        app,
+        key,
+        feature,
+        gated.filter(({ entry }) => entry.feature === feature),
+      ),
+    );
     expect(failures).toEqual([]);
   });
 
