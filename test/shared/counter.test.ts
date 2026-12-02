@@ -1,16 +1,17 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { makeCounter } from "#shared/counter.ts";
+import { type Counter, makeCounter } from "#shared/counter.ts";
 
 describe("makeCounter", () => {
+  const drawn = (counter: Counter, times: number): number[] =>
+    Array.from({ length: times }, () => counter.next());
+
   test("hands out each number once, from zero", () => {
-    const counter = makeCounter();
-    expect([counter.next(), counter.next(), counter.next()]).toEqual([0, 1, 2]);
+    expect(drawn(makeCounter(), 3)).toEqual([0, 1, 2]);
   });
 
   test("starts at the number it is given", () => {
-    const counter = makeCounter(1);
-    expect([counter.next(), counter.next()]).toEqual([1, 2]);
+    expect(drawn(makeCounter(1), 2)).toEqual([1, 2]);
   });
 
   test("reads the value that next returns, without moving", () => {
