@@ -12,6 +12,7 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp-records.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
+import type { ItemLinkOption } from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import type {
@@ -36,27 +37,11 @@ import {
   type IconName,
   SaveChangesButton,
 } from "#templates/components/actions.tsx";
-import {
-  type LinkedItemGroup,
-  LinkedItemsCheckboxes,
-} from "#templates/components/linked-items.tsx";
+import { ItemLinkCheckboxes } from "#templates/components/item-link-checkboxes.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-import {
-  type AdminSession,
-  type Image,
-  type ImageUseItemType,
-  ImageUseItemTypeSchema,
-} from "#types";
-
-export type ImageItemOption = {
-  type: ImageUseItemType;
-  id: number;
-  label: string;
-  /** Deactivated items render muted at the end of their row. */
-  active: boolean;
-};
+import type { AdminSession, Image } from "#types";
 
 export type ItemImagePanelProps = {
   action: string;
@@ -83,37 +68,6 @@ const thumbnail = (image: Image, position: number): JSX.Element => (
     src={getImageProxyUrl(image.filenameThumb)}
   />
 );
-
-/** Exhaustive per-type group headings — a new image target type is a compile
- * error here rather than a silent fallthrough. */
-const imageItemTypeLabels = (): Record<ImageUseItemType, string> => ({
-  group: t("terms.groups"),
-  listing: t("terms.listings"),
-  news: t("nav.site.news"),
-  page: t("nav.site.pages"),
-});
-
-/** One LinkedItemGroup per linkable type, in the schema's type order. */
-const imageLinkedItemGroups = (
-  options: readonly ImageItemOption[],
-  selected: ReadonlySet<string>,
-): LinkedItemGroup[] => {
-  const labels = imageItemTypeLabels();
-  return ImageUseItemTypeSchema.options.map((type) => ({
-    label: labels[type],
-    options: options
-      .filter((option) => option.type === type)
-      .map((option) => {
-        const value = `${option.type}:${option.id}`;
-        return {
-          active: option.active,
-          checked: selected.has(value),
-          label: option.label,
-          value,
-        };
-      }),
-  }));
-};
 
 const imageColumns: readonly TableColumn<Image>[] = [
   translatedTableColumn(
@@ -207,7 +161,7 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
   defineRecordPages(imageRecord, {
     list: {
       empty: catalogParagraph("images.empty"),
-      guide: "images",
+      guide: true,
       render: imageGrid,
       ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
     },
@@ -216,7 +170,7 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
 
 export const adminImageNewPage = flashFormPage(
   "images.new.heading",
-  "/admin/images",
+  "images",
   () =>
     isStorageEnabled()
       ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
@@ -226,7 +180,7 @@ export const adminImageNewPage = flashFormPage(
 /** Everything the image edit form needs, whichever presentation shows it. */
 export type ImageEditContent = {
   image: Image;
-  options: readonly ImageItemOption[];
+  options: readonly ItemLinkOption[];
   selected: ReadonlySet<string>;
 };
 
@@ -261,10 +215,7 @@ export const imageEditBody = ({
       {options.length === 0 ? (
         <p>{t("images.linked_items.empty")}</p>
       ) : (
-        <LinkedItemsCheckboxes
-          groups={imageLinkedItemGroups(options, selected)}
-          name="imageItems"
-        />
+        <ItemLinkCheckboxes links={{ options, selected }} name="imageItems" />
       )}
       {SaveChangesButton()}
     </CsrfForm>
@@ -286,7 +237,7 @@ export const adminImageEditPage = ({
 }: ImageEditPageProps): string =>
   errorAdminPage(
     t("images.edit.heading", { name: content.image.name }),
-    "/admin/images",
+    "images",
   )(
     session,
     error,

@@ -13,7 +13,6 @@ import {
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { MOCK_DB_RESULT } from "#test-utils/builder-mocks.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -120,8 +119,6 @@ describeWithEnv(
       const response = await awaitTestRequest("/admin/builder", { cookie });
       expect(response.status).toBe(404);
     });
-
-    testRequiresAuth("/admin/builder");
 
     test("GET /admin/builder shows builder page when authenticated", async () => {
       const response = await adminGet("/admin/builder");

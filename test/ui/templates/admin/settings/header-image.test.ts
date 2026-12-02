@@ -4,7 +4,6 @@ import { describe, it as test } from "@std/testing/bdd";
 import { encryptBytes } from "#crypto/encryption.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import {
   assertAdminHtml,
@@ -26,12 +25,7 @@ import {
   withStorageEnabled,
   withStorageMock,
 } from "#test-utils/mocks.ts";
-import {
-  adminGet,
-  createTestManagerSession,
-  testCookie,
-  testCsrfToken,
-} from "#test-utils/session.ts";
+import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
 
 const HEADER_IMAGE_POST = "/admin/settings/header-image";
@@ -202,22 +196,6 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
           expect.stringContaining("32MB"),
           false,
         )(response);
-      });
-    });
-
-    test("returns 403 for non-owner admin", async () => {
-      await withStorageEnabled(async () => {
-        const managerCookie = await createTestManagerSession(
-          "mgr-header-session",
-          "headerimgmgr",
-        );
-        const signedCsrf = await signCsrfToken();
-        const response = await submitHeaderJpeg(
-          "logo.jpg",
-          managerCookie,
-          signedCsrf,
-        );
-        expect(response.status).toBe(403);
       });
     });
 

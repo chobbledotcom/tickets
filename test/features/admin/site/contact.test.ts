@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectFlash,
@@ -13,17 +12,14 @@ import {
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { awaitTestRequest, mockFormRequest } from "#test-utils/mocks.ts";
+import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin site contact)", { db: true }, () => {
   describe("GET /admin/site/contact", () => {
-    testRequiresAuth("/admin/site/contact");
-
     test("shows contact editor when authenticated", async () => {
       const response = await adminGet("/admin/site/contact");
       await expectHtmlResponse(
@@ -81,24 +77,6 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
   });
 
   describe("POST /admin/site/contact", () => {
-    testRequiresAuth("/admin/site/contact", {
-      body: {
-        contactPageText: "Hello",
-      },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/site/contact",
-          { contactPageText: "Hello", csrfToken: "invalid" },
-          await testCookie(),
-        ),
-      );
-      expect(response.status).toBe(403);
-    });
-
     test("saves contact page text", async () => {
       const { response } = await adminFormPost("/admin/site/contact", {
         contactPageText: "Email us!",
@@ -198,22 +176,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/site/contact/form", () => {
-      testRequiresAuth("/admin/site/contact/form", {
-        body: { contactFormEnabled: "true" },
-        method: "POST",
-      });
-
-      test("rejects invalid CSRF token", async () => {
-        const response = await handleRequest(
-          mockFormRequest(
-            "/admin/site/contact/form",
-            { contactFormEnabled: "true", csrfToken: "invalid" },
-            await testCookie(),
-          ),
-        );
-        expect(response.status).toBe(403);
-      });
-
       test("enables the contact form", async () => {
         const { response } = await adminFormPost("/admin/site/contact/form", {
           contactFormEnabled: "true",

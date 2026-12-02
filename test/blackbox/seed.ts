@@ -5,8 +5,9 @@
  */
 
 import * as v from "valibot";
+import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { type Answer, type Api, createApi } from "#test/blackbox/api.ts";
-import type { App } from "#test/blackbox/driver.ts";
+import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 
 /** A listing as the API names it: the number in its address, and the name
  * its public address ends in. */
@@ -153,3 +154,21 @@ export const addBooking = async (
     }),
     AttendeeAnswer,
   ).attendee.id;
+
+/** Sign in as the owner with every feature open, so that each section shows. */
+export const loggedInWithFeatures = async (): Promise<App> => {
+  const app = createApp(inProcess);
+  await app.logIn();
+  for (const { slug } of ADMIN_FEATURES) {
+    await app.submit(`/admin/features/${slug}`, { enabled: "true" });
+  }
+  return app;
+};
+
+/** One listing, one group and one booking, made through the API. */
+export const addShopRecords = async (api: Api) => {
+  const listing = await addListing(api, { max_attendees: 5, name: "Big Show" });
+  const groupId = await addGroup(api, "Summer Club");
+  const attendeeId = await addBooking(api, listing, { name: "Ann Lee" });
+  return { attendeeId, groupId, listing };
+};

@@ -1,15 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { jsx } from "#jsx/jsx-runtime.ts";
 import { ICONS_PATH } from "#shared/asset-paths.ts";
 import {
   ActionButton,
   BackButton,
-  GuideFooter,
   GuideLink,
   GuideVideoLink,
-  guideFooterFor,
   Icon,
   MaybeButtonLink,
   SaveActions,
@@ -19,7 +16,6 @@ import {
   SubmitButton,
 } from "#templates/components/actions.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import type { AdminLevel } from "#types";
 
 describe("Icon", () => {
   test("renders a sprite reference sized via the icon class", () => {
@@ -245,56 +241,6 @@ describe("GuideVideoLink", () => {
       'target="_blank"',
       'rel="noopener"',
       `href="${ICONS_PATH}#video"`,
-    ]);
-  });
-});
-
-describe("GuideFooter", () => {
-  const guideFooterProps = (adminLevel?: AdminLevel) => ({
-    children: "Listings guide",
-    href: "/admin/guide#listings",
-    ...(adminLevel === undefined ? {} : { adminLevel }),
-  });
-
-  test("renders the bottom-of-page guide link when no role is given", () => {
-    const html = String(GuideFooter(guideFooterProps()));
-    expectIncludesAll(html, [
-      'class="guide-footer"',
-      'href="/admin/guide#listings"',
-      "<span>Listings guide</span>",
-    ]);
-  });
-
-  test("renders for staff roles (owner/manager) when a role is given", () => {
-    for (const adminLevel of ["owner", "manager"] as const) {
-      const html = String(GuideFooter(guideFooterProps(adminLevel)));
-      assertStringIncludes(html, 'class="guide-footer"');
-    }
-  });
-
-  test("renders nothing for non-staff roles (the guide is staff-only, 403s them)", () => {
-    for (const adminLevel of ["editor", "agent"] as const) {
-      expect(String(GuideFooter(guideFooterProps(adminLevel)))).toBe("");
-    }
-  });
-
-  test("renders empty HTML for hidden footers used as JSX components", () => {
-    const html = String(
-      jsx("div", {
-        children: jsx(() => GuideFooter(guideFooterProps("editor")), null),
-      }),
-    );
-    expect(html).toBe("<div></div>");
-  });
-
-  test("guideFooterFor links one section with the catalog label", () => {
-    const html = String(
-      guideFooterFor("/admin/guide#settings", "settings.guide_link"),
-    );
-    expectIncludesAll(html, [
-      'href="/admin/guide#settings"',
-      'class="guide-footer"',
-      "Settings guide",
     ]);
   });
 });

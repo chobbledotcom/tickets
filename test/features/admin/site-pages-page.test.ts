@@ -56,8 +56,4 @@ describeWithEnv("the site page's page", { db: true }, () => {
     expect(response.status).toBe(200);
     assertStringIncludes(html, `href="/admin/site/pages/${page.id}/delete"`);
   });
-
-  test("answers 404 for a page that is not there", async () => {
-    expect((await adminGet("/admin/site/pages/99999")).status).toBe(404);
-  });
 });

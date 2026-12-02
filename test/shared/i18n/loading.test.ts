@@ -52,8 +52,8 @@ describe("lazy message groups", () => {
       await ensureMessageGroups(["common"]);
 
       expect(t("common.yes")).toBe("Yes");
-      expect(() => t("admin.dashboard.guide_link")).toThrow(
-        'Missing translation for key "admin.dashboard.guide_link"',
+      expect(() => t("admin.dashboard.no_listings")).toThrow(
+        'Missing translation for key "admin.dashboard.no_listings"',
       );
     }));
 
@@ -146,12 +146,12 @@ describe("lazy message groups", () => {
     await withMessageGroups(["common"], async () => {
       await Promise.resolve();
       expect(t("common.yes")).toBe("Yes");
-      expect(() => t("admin.dashboard.guide_link")).toThrow(
-        'Missing translation for key "admin.dashboard.guide_link"',
+      expect(() => t("admin.dashboard.no_listings")).toThrow(
+        'Missing translation for key "admin.dashboard.no_listings"',
       );
     });
 
-    expect(t("admin.dashboard.guide_link")).toBe("Dashboard guide");
+    expect(t("admin.dashboard.no_listings")).toBe("No listings yet");
   });
 
   test("isolates concurrent message group scopes across an await", () =>
@@ -227,7 +227,7 @@ describe("lazy message groups", () => {
       await ensureMessageGroups(MESSAGE_GROUPS);
 
       await withMessageGroups(["common"], () => {
-        expect(() => t("admin.dashboard.guide_link")).toThrow(
+        expect(() => t("admin.dashboard.no_listings")).toThrow(
           'Group "dashboard" holds the key, but this scope does not declare it.',
         );
       });

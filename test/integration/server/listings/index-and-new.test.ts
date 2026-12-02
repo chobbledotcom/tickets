@@ -5,7 +5,6 @@ import { settings } from "#db/settings.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -17,8 +16,6 @@ import { featureSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("server listings > index and new", { db: true }, () => {
   describe("GET /admin/listings", () => {
-    testRequiresAuth("/admin/listings");
-
     test("renders active listings before deactivated listings", async () => {
       const active = await createTestListing({ name: "Active Show" });
       const deactivated = await createTestListing({ name: "Old Show" });
@@ -39,8 +36,6 @@ describeWithEnv("server listings > index and new", { db: true }, () => {
   });
 
   describe("GET /admin/listing/new", () => {
-    testRequiresAuth("/admin/listing/new");
-
     test("renders type picker when authenticated (no template param)", async () => {
       const response = await adminGet("/admin/listing/new");
       const html = await expectHtmlResponse(

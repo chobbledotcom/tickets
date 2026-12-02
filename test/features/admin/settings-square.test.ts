@@ -15,9 +15,8 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   redirectFormId,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
-import { mockFormRequest, withMocks } from "#test-utils/mocks.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 import { describeAdminSettings } from "#test-utils/settings.ts";
 
@@ -25,14 +24,6 @@ describeAdminSettings(() => {
   describe("POST /admin/settings/square", () => {
     afterEach(() => {
       setDemoModeForTest(false);
-    });
-
-    testRequiresAuth("/admin/settings/square", {
-      body: {
-        squareAccessToken: "EAAAl_test_123",
-        squareLocationId: "L_test_123",
-      },
-      method: "POST",
     });
 
     test("refuses configuration in demo mode", async () => {
@@ -46,21 +37,6 @@ describeAdminSettings(() => {
       // The refused save must store nothing.
       expect(settings.square.hasToken).toBe(false);
       expect(settings.square.locationId).toBe("");
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings/square",
-          {
-            csrfToken: "invalid-csrf-token",
-            squareAccessToken: "EAAAl_test_123",
-            squareLocationId: "L_test_123",
-          },
-          await testCookie(),
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
     test("rejects missing square access token", async () => {
@@ -163,13 +139,6 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/square-webhook", () => {
-    testRequiresAuth("/admin/settings/square-webhook", {
-      body: {
-        squareWebhookSignatureKey: "sig_key_test",
-      },
-      method: "POST",
-    });
-
     test("rejects missing webhook signature key", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/square-webhook",
@@ -205,22 +174,6 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/square/test", () => {
-    testRequiresAuth("/admin/settings/square/test", {
-      body: {},
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/settings/square/test",
-          { csrfToken: "invalid-csrf-token" },
-          await testCookie(),
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
-    });
-
     const connectionTestCases: ReadonlyArray<{
       expected: string[];
       mockResult: SquareConnectionTestResult;

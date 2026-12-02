@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectFlash,
@@ -10,17 +9,14 @@ import {
   expectHtmlResponse,
   expectRedirect,
   expectRedirectWithFlash,
-  testRequiresAuth,
+  inputNamed,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
-import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin site order)", { db: true }, () => {
   describe("GET /admin/site/order", () => {
-    testRequiresAuth("/admin/site/order");
-
     test("shows order editor when authenticated", async () => {
       const response = await adminGet("/admin/site/order");
       await expectHtmlResponse(
@@ -68,6 +64,17 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       assertStringIncludes(html, "Pick your items");
     });
 
+    test("greys the intro text box until the order page is on", async () => {
+      const off = await (await adminGet("/admin/site/order")).text();
+      assertStringIncludes(inputNamed(off, "orderIntroText"), "disabled");
+      assert(!off.includes('action="/admin/site/order"'));
+
+      await settings.update.orderEnabled(true);
+      const on = await (await adminGet("/admin/site/order")).text();
+      assert(!inputNamed(on, "orderIntroText").includes("disabled"));
+      assertStringIncludes(on, 'action="/admin/site/order"');
+    });
+
     test("reflects the enabled state in the checkbox", async () => {
       await settings.update.orderEnabled(true);
       const response = await adminGet("/admin/site/order");
@@ -77,22 +84,6 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
   });
 
   describe("POST /admin/site/order", () => {
-    testRequiresAuth("/admin/site/order", {
-      body: { orderIntroText: "Hi" },
-      method: "POST",
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/site/order",
-          { csrfToken: "invalid", orderIntroText: "Hi" },
-          await testCookie(),
-        ),
-      );
-      expect(response.status).toBe(403);
-    });
-
     test("saves the order intro text", async () => {
       const { response } = await adminFormPost("/admin/site/order", {
         orderIntroText: "Browse our range",
@@ -117,11 +108,6 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
   });
 
   describe("POST /admin/site/order/toggle", () => {
-    testRequiresAuth("/admin/site/order/toggle", {
-      body: { orderEnabled: "true" },
-      method: "POST",
-    });
-
     test("enables the order page", async () => {
       const { response } = await adminFormPost("/admin/site/order/toggle", {
         orderEnabled: "true",

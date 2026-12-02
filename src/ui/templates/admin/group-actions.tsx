@@ -8,6 +8,7 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import {
   buildDuplicatePreview,
@@ -156,7 +157,7 @@ export const adminDuplicateGroupPage: GroupActionPage = (
 
   return errorAdminPage(
     t("group_actions.title_duplicate", { name: group.name }),
-    "/admin/groups",
+    "groups",
   )(
     session,
     error,
@@ -256,6 +257,7 @@ type GroupActionConfirmConfig = {
   children: (count: number, group: Group) => JSX.Element;
   danger?: boolean;
   countPredicate: (listing: ListingWithCount) => boolean;
+  route: AdminDestinationId;
   titleKey: string;
 };
 
@@ -276,7 +278,6 @@ const groupConfirmPage = (
   const count = listings.filter(config.countPredicate).length;
   return ConfirmPage({
     action: config.action,
-    active: { section: "/admin/groups" },
     buttonText: config.buttonText,
     children: config.children(count, group),
     danger: config.danger,
@@ -284,6 +285,7 @@ const groupConfirmPage = (
     label: t("group_actions.confirm_form_label"),
     name: group.name,
     prefix: <BackToGroupLink group={group} />,
+    route: config.route,
     session,
     title: t(config.titleKey, { name: group.name }),
   });
@@ -292,7 +294,10 @@ const groupConfirmPage = (
 /** The pieces an activate-flipping confirm page supplies as data: the impact
  *  line's message + optional lead/trail, the body between the impact line and
  *  the confirm prompt, and the confirm-prompt message key. */
-type ActivateConfig = Omit<GroupActionConfirmConfig, "action" | "children"> & {
+type ActivateConfig = Omit<
+  GroupActionConfirmConfig,
+  "action" | "children" | "route"
+> & {
   impactKey: string;
   impactLead?: JSX.Element;
   impactTrail?: JSX.Element;
@@ -336,6 +341,7 @@ const activateConfirmPage =
           />
         </>
       ),
+      route: destination,
     });
 
 /** Admin deactivate-group confirmation page */

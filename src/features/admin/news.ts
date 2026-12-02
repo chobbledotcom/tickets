@@ -12,12 +12,7 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { adminNewsDeletePage, newsPages } from "#templates/admin/news.tsx";
 import { seoContentInput } from "./content-form-fields.ts";
-import {
-  contentImageHandlers,
-  contentPagePaths,
-  contentRecordRoutes,
-} from "./content-save.ts";
-import { imageOrderRoutes } from "./item-images.ts";
+import { contentPagePaths, contentRecordRoutes } from "./content-save.ts";
 import { newsPostEditForm, newsPostForm } from "./news-form.ts";
 import { newsPage } from "./news-page.ts";
 
@@ -45,14 +40,10 @@ const pages = recordPages(newsRecord, {
   toInput: newsContentInput,
 });
 
-const images = contentImageHandlers({
-  itemType: "news",
-  load: records.news_posts.find,
-  nameOf: (post) => post.name,
-  record: newsRecord,
-});
-
-export const adminHandlers = defineAdminRoutes({
-  ...contentRecordRoutes(newsRecord, pages, images, newsPage),
-  ...imageOrderRoutes("news"),
-});
+export const adminHandlers = defineAdminRoutes(
+  contentRecordRoutes(newsRecord, pages, newsPage, {
+    itemType: "news",
+    load: records.news_posts.find,
+    nameOf: (post) => post.name,
+  }),
+);

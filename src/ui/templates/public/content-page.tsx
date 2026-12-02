@@ -5,7 +5,11 @@
  * so each template file is just one `seoContentPage(...)` call.
  */
 
+import { t } from "#i18n";
+import type { Review } from "#shared/reviews/types.ts";
 import type { Image } from "#types";
+import { reviewLabels } from "./review-labels.ts";
+import { reviewsSection } from "./reviews-body.tsx";
 import { type PublicNavProps, publicSeoPage } from "./shared.tsx";
 
 /** What the SEO shell reads off a content row. */
@@ -25,5 +29,16 @@ export const seoContentPage =
     images: readonly Image[],
     nav: PublicNavProps,
     websiteTitle: string,
+    reviews: readonly Review[] = [],
   ): string =>
-    publicSeoPage(item, nav, websiteTitle, options)(body(item, images, nav));
+    publicSeoPage(
+      item,
+      nav,
+      websiteTitle,
+      options,
+    )(
+      <>
+        {body(item, images, nav)}
+        {reviewsSection(reviews, reviewLabels(), t("common.customer_reviews"))}
+      </>,
+    );

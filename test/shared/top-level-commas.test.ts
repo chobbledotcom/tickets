@@ -27,14 +27,11 @@ const pieces = (
   end: number,
   start = 0,
 ): string[] => {
-  const cut = commas.map((comma) => {
-    const piece = text.slice(start, comma).trim();
-    start = comma + 1;
-    return piece;
-  });
-  const tail = text.slice(start, end).trim();
-  if (tail !== "") cut.push(tail);
-  return cut;
+  const starts = [start, ...commas.map((comma) => comma + 1)];
+  const bounds = [...commas, end];
+  return bounds
+    .map((bound, index) => text.slice(starts[index], bound).trim())
+    .filter((piece, index) => piece !== "" || index < commas.length);
 };
 
 describe("top level commas", () => {

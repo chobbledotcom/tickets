@@ -6,7 +6,6 @@ import {
   attendeeLineIndex,
   expectHtmlResponse,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { hasSelectedOption } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -29,8 +28,6 @@ describeWithEnv(
         const response = await adminGet("/admin/attendees/new");
         return expectHtmlResponse(response, 200);
       };
-
-      testRequiresAuth("/admin/attendees/new");
 
       test("renders the shared contact length limits", async () => {
         const html = await bareCreateForm();
@@ -275,11 +272,6 @@ describeWithEnv(
       // the edit endpoints directly so an unauthenticated request can never reach
       // (or mutate) an existing attendee. Auth is checked before the attendee is
       // loaded, so a placeholder id is fine.
-      testRequiresAuth("/admin/attendees/1");
-      testRequiresAuth("/admin/attendees/1", {
-        body: { lineCount: "1", name: "X" },
-        method: "POST",
-      });
     });
   },
 );

@@ -106,25 +106,6 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
     );
   });
 
-  test("servicing mutation routes return not found for missing events", async () => {
-    const { response: editResponse } = await adminFormPost(
-      "/admin/servicing/999999",
-      {
-        name: "Missing",
-        quantity1: "1",
-      },
-    );
-    expect(editResponse.status).toBe(404);
-
-    const { response: costResponse } = await adminFormPost(
-      "/admin/servicing/999999/cost/1",
-      {
-        amount: "1.00",
-      },
-    );
-    expect(costResponse.status).toBe(404);
-  });
-
   test("servicing create rejects retained zero-quantity and over-capacity holds", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 1,

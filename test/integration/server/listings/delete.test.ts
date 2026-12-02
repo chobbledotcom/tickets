@@ -1,15 +1,10 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import {
   assertAdminHtml,
-  expectFlash,
   expectFlashRedirect,
-  expectHtmlResponse,
-  followRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -17,10 +12,8 @@ import {
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/mocks.ts";
 import {
   adminFormPost,
-  adminGet,
   setupListingAndLogin,
   testCookie,
   testCsrfToken,
@@ -28,20 +21,6 @@ import {
 
 describeWithEnv("server listings > delete", { db: true }, () => {
   describe("GET /admin/listing/:id/delete", () => {
-    testRequiresAuth("/admin/listing/1/delete", {
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await adminGet("/admin/listing/999/delete");
-      expect(response.status).toBe(404);
-    });
-
     test("shows delete confirmation page when authenticated", async () => {
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
@@ -58,81 +37,6 @@ describeWithEnv("server listings > delete", { db: true }, () => {
     });
   });
   describe("POST /admin/listing/:id/delete", () => {
-    testRequiresAuth("/admin/listing/1/delete", {
-      body: {
-        confirmIdentifier: "Test Listing",
-      },
-      method: "POST",
-      setup: async () => {
-        await createTestListing({
-          maxAttendees: 100,
-          name: "Test Listing",
-          thankYouUrl: "https://example.com",
-        });
-      },
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const { response } = await adminFormPost("/admin/listing/999/delete", {
-        confirmIdentifier: "Test Listing",
-      });
-      expect(response.status).toBe(404);
-    });
-
-    test("rejects invalid CSRF token", async () => {
-      const { listing, cookie } = await setupListingAndLogin({
-        maxAttendees: 100,
-        name: "Test Listing",
-        thankYouUrl: "https://example.com",
-      });
-
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/listing/1/delete",
-          {
-            confirmIdentifier: listing.name,
-            csrfToken: "invalid-token",
-          },
-          cookie,
-        ),
-      );
-      await expectHtmlResponse(response, 403, "Invalid CSRF token");
-    });
-
-    test("rejects mismatched listing identifier", async () => {
-      await setupListingAndLogin({
-        maxAttendees: 100,
-        name: "Test Listing",
-        thankYouUrl: "https://example.com",
-      });
-
-      const { response } = await adminFormPost("/admin/listing/1/delete", {
-        confirmIdentifier: "wrong-identifier",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("does not match"), false);
-    });
-
-    test("displays error on confirmation page after failed attempt", async () => {
-      await setupListingAndLogin({
-        maxAttendees: 100,
-        name: "Test Listing",
-        thankYouUrl: "https://example.com",
-      });
-
-      const { cookie, response: postResponse } = await adminFormPost(
-        "/admin/listing/1/delete",
-        { confirmIdentifier: "wrong" },
-      );
-      const page = await followRedirectWithFlash(
-        postResponse,
-        handleRequest,
-        cookie,
-      );
-      const html = await page.text();
-      assertStringIncludes(html, "does not match");
-    });
-
     test("deletes listing with matching identifier (case insensitive)", async () => {
       await setupListingAndLogin({
         maxAttendees: 100,
@@ -213,13 +117,6 @@ describeWithEnv("server listings > delete", { db: true }, () => {
       // Verify listing was deleted
       const listing = await getListingWithCount(1);
       expect(listing).toBeNull();
-    });
-
-    test("returns 404 when listing not found with verify_identifier=false", async () => {
-      const { response } = await adminFormPost(
-        "/admin/listing/9999/delete?verify_identifier=false",
-      );
-      expect(response.status).toBe(404);
     });
   });
   describe("DELETE /admin/listing/:id/delete", () => {

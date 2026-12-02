@@ -25,14 +25,20 @@ import { SOURCE_DIRS } from "./source-dirs.ts";
 const RATCHETS: Record<RegistryName, () => Promise<AnyRatchet>> = {
   "comment-ste": async () =>
     (await import("./check-comments/ste-run.ts")).commentSteRatchet(),
-  "double-casts": async () =>
-    (await import("./check-double-casts/run.ts")).doubleCastsRatchet(
-      SOURCE_DIRS,
-    ),
-  "file-lengths": async () =>
-    (await import("./check-file-lengths/run.ts")).fileLengthRatchet(
-      SOURCE_DIRS,
-    ),
+  "double-casts": async () => {
+    const { doubleCastsRatchet } = await import("./check-double-casts/run.ts");
+    return doubleCastsRatchet(SOURCE_DIRS);
+  },
+  "file-lengths": async () => {
+    const { fileLengthRatchet } = await import("./check-file-lengths/run.ts");
+    return fileLengthRatchet(SOURCE_DIRS);
+  },
+  "single-assignment": async () => {
+    const { singleAssignmentRatchet } = await import(
+      "./check-single-assignment/run.ts"
+    );
+    return singleAssignmentRatchet(SOURCE_DIRS, runCommand);
+  },
   ste: async () => (await import("./check-ste/run.ts")).steRatchetAt("."),
   "test-internals": async () =>
     (await import("./check-test-internals/run.ts")).testInternalsRatchet(

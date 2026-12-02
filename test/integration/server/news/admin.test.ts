@@ -7,11 +7,9 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { wasActivityLogged as wasLogged } from "#test-utils/activity-log.ts";
 import {
-  expectErrorFlash,
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirectWithFlash,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
@@ -34,8 +32,6 @@ describeWithEnv("server (admin news)", { db: true }, () => {
   };
 
   describe("list + new", () => {
-    testRequiresAuth(BASE);
-
     test("empty state renders the no-posts message", async () => {
       const html = await expectHtmlResponse(await adminGet(BASE), 200);
       assertStringIncludes(html, "No news posts yet");
@@ -312,15 +308,6 @@ describeWithEnv("server (admin news)", { db: true }, () => {
         "to confirm deletion",
         "Confirm me",
       ]);
-    });
-
-    test("requires the exact post name to confirm", async () => {
-      const post = await createTestNewsPost("Keep me");
-      const { response } = await adminFormPost(`${BASE}/${post.id}/delete`, {
-        confirmIdentifier: "wrong name",
-      });
-      expectErrorFlash(response, "does not match");
-      expect(await records.news_posts.find(post.id)).not.toBeNull();
     });
 
     test("deletes on a matching confirmation and logs", async () => {

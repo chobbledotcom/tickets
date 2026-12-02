@@ -20,7 +20,6 @@ describe("recordArea", () => {
       record: {
         detail: "widget",
         list: "widgets",
-        newPage: true,
         remove: "widgetDelete",
       },
       view: { widget: "/admin/widgets/:id", widgets: "/admin/widgets" },
@@ -48,7 +47,6 @@ describe("recordArea", () => {
       record: {
         detail: "gadget",
         list: "gadgets",
-        newPage: true,
         remove: "gizmoDelete",
       },
       segments: ["extra"],
@@ -141,14 +139,13 @@ describe("recordArea", () => {
     });
   });
 
-  test("marks a record created on its list page", () => {
+  test("leaves out the new page of a record created on its list page", () => {
     const area = recordArea({
       audience: STAFF,
       name: "notes",
       newPage: false,
       singular: "note",
     });
-    expect(area.record.newPage).toBe(false);
     expect(Object.keys(area.write)).toEqual(["noteDelete", "noteEdit"]);
   });
 

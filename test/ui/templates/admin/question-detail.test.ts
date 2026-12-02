@@ -226,7 +226,7 @@ describe("QuestionListingsSection", () => {
     );
     expectIncludesAll(html, [
       '<form action="/admin/questions/1/listings" autocomplete="off" method="POST" id="question-listings">',
-      "<strong>Linked listings (0):</strong>",
+      "<strong>Linked listings:</strong>",
       'name="listingIds"',
       'value="1"',
       'value="2"',
@@ -261,7 +261,7 @@ describe("QuestionListingsSection", () => {
       }),
     );
     assertStringIncludes(html, "<strong>Linked listings (all):</strong>");
-    assert(!html.includes("Linked listings (0):"));
+    assert(!html.includes("Linked listings:"));
   });
 
   test("sorts a deactivated listing last and renders it muted", () => {

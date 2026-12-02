@@ -187,8 +187,6 @@ src/ui/templates/admin/images.tsx::imageValue.name~0pg0nzi  ?? → || audited:0b
 src/ui/templates/admin/images.tsx::imageColumns~0lssgxj  thumbnail → "" audited:0bs4xwa # renderTable reads a column key only for its columnKeys lookup, its hiddenKeys lookup, and a saved filter. The images library page and the item image pickers pass none of these, and the guide reference table covers the listing and attendee tables only, so this key reaches no output
 src/ui/templates/admin/images.tsx::imageColumns~11ld3ik alt_text→""  audited:1cashdd   # same as the thumbnail key above — the images table supplies no columnKeys, no hiddenKeys, and no filter
 src/ui/templates/admin/images.tsx::imageEditBody~0yyu6ex  0 → 1 audited:01pyjla # the edit page renders one thumbnail, and LAZY_THUMBNAIL_FROM is 9, so every position below 9 gives the same eager tag
-src/features/admin/images.ts::parseImageTargets.itemType~01dj453   → "mutated" audited:0qhp2w3 # itemType destructure default: split(":") always yields ≥1 part, so the default is unreachable
-src/features/admin/images.ts::parseImageTargets.itemId~1gk0kbs   → "mutated" audited:0qhp2w3 # itemId destructure default: parsePositiveInt refuses both "" and "mutated", so the id guard drops the target either way
 
 # Attendee merge service (attendee-merge.ts) — `?? → ||` between
 # `targetAnswers.get(qid)` (a `{answerId, answerText}` object or undefined) and
@@ -399,12 +397,11 @@ src/shared/records/images.ts::uploadImageFiles.filename~1k7olk9  image filename�
 src/shared/records/images.ts::uploadImageFiles.filenameThumb~1phf0ix  image thumbnail filename→"" audited:05jtm1l # the label reaches only the error for an empty name; uploadImageTargets names every file with generateWebpFilename, a UUID plus .webp, so the name is never empty
 src/shared/records/images.ts::imageRule.metadata~0s6dubv  ??→|| audited:05jtm1l # input.altText is a string or undefined; its one falsy string is "", which both operators send to ""
 src/shared/records/images.ts::updateInTransaction.missing~10n891b  ??→|| audited:05jtm1l # input.items is an array, null, or undefined; an array is never falsy, so ?? and || pick the same value
-src/shared/rest/field-reads.ts::CREATE_VALUES.switch~0d33tyd  ??→|| audited:1lkgmcb # a switch default is true, false, or absent, and false and absent both read as false under ?? and ||
-src/shared/rest/field-values.ts::KIND_VALUES.count~16n3kul  ??→|| audited:1lg2eim # a count minimum is a number or absent, and the only falsy number, 0, falls back to 0 either way
-src/shared/rest/field-values.ts::apiRefusal~1dtjlxu ??→||  audited:1lg2eim   # every special refusal is a non-empty message, so ?? and || pick the same side
+src/shared/rest/field-kinds.ts::FIELD_KINDS.count.docs.min~16n3kul  ??→|| audited:021p3uh # a count minimum is a number or absent, and the only falsy number, 0, falls back to 0 either way
+src/shared/rest/field-kinds.ts::FIELD_KINDS.count.value~16n3kul  ??→|| audited:021p3uh # a count minimum is a number or absent, and the only falsy number, 0, falls back to 0 either way
+src/shared/rest/field-kinds.ts::FIELD_KINDS.switch.createValue~0d33tyd  ??→|| audited:021p3uh # a switch default is true, false, or absent, and false and absent both read as false under ?? and ||
 src/shared/rest/record.ts::buildRecord.rule~0wug6os  ??→|| audited:12mmqi8 # spec.rule is a function or undefined; a function is never falsy, so ?? and || pick the same value
-src/shared/rest/record-pages.ts::resolvePagePaths.skipped~133lhn6  ??→|| audited:0ikjm5v # config.skip is an array or undefined; an array is never falsy, so ?? and || pick the same value
-src/shared/rest/record-pages.ts::recordPages~12ka3fc  ??→|| audited:0ikjm5v # record.saveLanding is an AdminDestinationId or undefined; every destination id is a non-empty string, so it is never falsy
+src/shared/rest/record-pages.ts::recordPages.paths~12ka3fc  ??→|| audited:1xsm9r5 # record.saveLanding is an AdminDestinationId or undefined; every destination id is a non-empty string, so it is never falsy
 src/shared/rest/record-pages.ts::recordPages.editVerdict~199e4ug  ??→|| audited:0ikjm5v # config.updateSavePath is a function or undefined; a function is never falsy, so ?? and || pick the same value
 src/shared/rest/record-pages.ts::recordPages.confirmedDelete.onConfirm~17rcqfd  ??→|| audited:0ikjm5v # failure is a Response or null; a Response object is never falsy, and null gives undefined under both
 src/shared/rest/record-pages.ts::recordPages.confirmedDelete.render~1jop8vb  ??→|| audited:0ikjm5v # config.renderDelete is a function or undefined; a function is never falsy, so ?? and || pick the same value

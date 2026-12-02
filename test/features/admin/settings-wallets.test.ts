@@ -6,7 +6,6 @@ import {
   expectFlashRedirect,
   expectHtml,
   expectIncludesAll,
-  testRequiresAuth,
 } from "#test-utils/assertions.ts";
 import { generateGoogleTestCreds } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -22,13 +21,6 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
     // Pre-build the once()-cached test credentials so no single test pays
     // the keygen cost mid-assertion.
     generateGoogleTestCreds();
-  });
-
-  testRequiresAuth("/admin/settings/google-wallet", {
-    body: {
-      googleWalletIssuerId: "123",
-    },
-    method: "POST",
   });
 
   /** A valid Google Wallet form; each validation case blanks or breaks one

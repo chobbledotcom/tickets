@@ -41,8 +41,6 @@ type RecordArea<Spec extends AreaSpec> = AdminAreaBase &
       readonly record: {
         readonly detail: Spec["singular"];
         readonly list: Spec["name"];
-        /** False when the record is created on its list page. */
-        readonly newPage: Spec["pages"]["new"];
         readonly remove: `${Spec["prefix"]}Delete`;
       };
     }
@@ -146,7 +144,6 @@ export const recordArea = <
       record: {
         detail: config.singular,
         list: config.name,
-        newPage,
         remove: `${prefix}Delete`,
       },
     }),
@@ -208,7 +205,8 @@ const writesWith =
       ]),
     ) as SuffixWrites<Prefix, Path, Suffixes>;
 
-const IMAGE_TAILS = {
+/** The path tail of each image write, keyed by the suffix its id ends with. */
+export const IMAGE_TAILS = {
   Images: "images",
   ImagesUpload: "images/upload",
 } as const;

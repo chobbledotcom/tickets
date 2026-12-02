@@ -13,8 +13,8 @@ import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
 import { renderMarkdown } from "#shared/markdown.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
-import { GuideFooter } from "#templates/components/actions.tsx";
 import { RawParagraph } from "#templates/components/prose-heading.tsx";
+import { ProsePanel } from "#templates/components/prose-panel.tsx";
 import type { AdminSession } from "#types";
 
 /** Message form delivering to the platform host (no Botpoison). Just a message
@@ -51,23 +51,21 @@ export const adminSupportPage = (opts: {
   error?: string | undefined;
 }): string =>
   renderAdminPageSpec({
-    active: "/admin/support",
     body: (
       <>
-        <div class="prose">
+        <ProsePanel>
           {opts.supportText ? (
             <Raw html={renderMarkdown(opts.supportText)} />
           ) : (
             <RawParagraph html={t("support.missing_text")} />
           )}
-        </div>
+        </ProsePanel>
         {opts.formActive && <SupportForm nagLabel={opts.nagLabel} />}
-        <GuideFooter href="/admin/guide#support">
-          {t("support.guide_link")}
-        </GuideFooter>
       </>
     ),
     flash: { error: opts.error, success: opts.success },
+    guide: true,
+    route: "support",
     session: opts.session,
     title: t("support.page_title"),
   });

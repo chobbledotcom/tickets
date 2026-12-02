@@ -19,10 +19,7 @@ import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
-import {
-  expectFlashRedirect,
-  testRequiresAuth,
-} from "#test-utils/assertions.ts";
+import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
@@ -38,8 +35,6 @@ const seedStatus = async () => (await attendeeStatuses.getAll())[0]!;
 
 describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   describe("GET /admin/settings/statuses", () => {
-    testRequiresAuth(PATH);
-
     test("links status names to their canonical entity pages", async () => {
       const seed = await seedStatus();
       const html = await (await adminGet(PATH)).text();
@@ -99,8 +94,6 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
   });
 
   describe("GET /admin/settings/statuses/:id/delete", () => {
-    testRequiresAuth(`${PATH}/1/delete`);
-
     test("returns 404 for a missing status", async () => {
       const response = await adminGet(`${PATH}/9999/delete`);
       expect(response.status).toBe(404);

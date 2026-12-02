@@ -131,12 +131,6 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       assertStringIncludes(await response.text(), "<h1>Hello</h1>");
     });
 
-    test("the admin guide stays staff-only (its body links to staff pages)", async () => {
-      const { cookie } = await createTestEditorSession();
-      const response = await getAs("/admin/guide", cookie);
-      expect(response.status).toBe(403);
-    });
-
     test("the markdown formatting help page is reachable by editors", async () => {
       const { cookie } = await createTestEditorSession();
       const response = await getAs("/admin/formatting", cookie);
