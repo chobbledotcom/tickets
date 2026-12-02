@@ -3,6 +3,7 @@ import {
   lineLabel,
   namesWithMissing,
 } from "#db/questions/line-answers.ts";
+import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { flatText } from "#shared/flat-text.ts";
@@ -14,9 +15,10 @@ export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
   const fields = data.lineAnswerFields;
   const listings = new Map([
     ...data.parentNamesById,
-    ...data.parsed.lines.flatMap(({ listing }) =>
-      listing ? [[listing.id, listing.name] as const] : [],
-    ),
+    // A line whose listing was deleted names no listing.
+    ...mapNotNullish(
+      ({ listing }: (typeof data.parsed.lines)[number]) => listing,
+    )(data.parsed.lines).map(({ id, name }) => [id, name] as const),
   ]);
   const names = {
     listings: namesWithMissing(
