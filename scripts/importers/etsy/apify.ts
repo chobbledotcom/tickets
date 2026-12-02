@@ -7,6 +7,7 @@
 
 import * as v from "valibot";
 import { delay } from "#shared/now.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 
 /** The Apify actor that reads an Etsy shop. */
@@ -89,11 +90,9 @@ export const requestJson = async (
       `Apify answered HTTP ${response.status}: ${text.slice(0, 300)}`,
     );
   }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
+  return parseJsonWith(() => {
     throw new Error("Apify answered with text that is not JSON.");
-  }
+  })(text);
 };
 
 /** One authenticated POST to an actor, with a JSON body. */

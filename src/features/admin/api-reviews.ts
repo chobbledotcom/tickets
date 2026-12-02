@@ -6,7 +6,7 @@ import {
   getItemTargetsForReview,
   getItemTargetsForReviews,
 } from "#db/reviews.ts";
-import { wireItemRef } from "#shared/admin-api-item-links.ts";
+import { wireItemTargets } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   createReviewInput,
@@ -30,12 +30,9 @@ type WireItem = { readonly item_id: number; readonly item_type: ItemLinkType };
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map((item) => itemLinkTargets.of(item.item_type)(item.item_id));
 
-const wireItems = (targets: readonly ItemLinkTarget[]) =>
-  targets.map(({ id, kind }) => wireItemRef(id, kind));
-
 const reviewExtras = (rows: readonly Review[]): Promise<HydratedRows> =>
   hydrateById(rows, getItemTargetsForReviews, (_row, targets) => ({
-    items: wireItems(targets ?? []),
+    items: wireItemTargets(targets ?? []),
   }));
 
 export const reviewApiRoutes = recordApi<

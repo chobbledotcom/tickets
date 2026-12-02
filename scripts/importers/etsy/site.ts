@@ -23,7 +23,11 @@ type ItemRef = v.InferOutput<typeof ItemRefSchema>;
 export const ETSY_SOURCE_NAME = "Etsy";
 export const ETSY_URL_PATTERN = "https://www.etsy.com/listing/{external_id}";
 
-export type SiteListing = { readonly id: number; readonly name: string };
+export type SiteListing = {
+  readonly groupIds: readonly number[];
+  readonly id: number;
+  readonly name: string;
+};
 /** The site's listings and the one currency the site stores prices in. The
  *  currency is null on a site that does not answer with it. */
 export type SiteListings = {
@@ -211,19 +215,24 @@ export const siteListings = async (
   const listed = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
   return {
     currency: listed.currency ?? null,
-    listings: listed.listings.map(({ id, name }) => ({ id, name })),
+    listings: listed.listings.map(({ group_ids, id, name }) => ({
+      groupIds: group_ids ?? [],
+      id,
+      name,
+    })),
   };
 };
 
 /** The groups of every listing, keyed by listing id. */
 export const listingGroups = async (
   transport: AdminApiTransport,
-): Promise<ReadonlyMap<number, readonly number[]>> => {
-  const listed = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
-  return new Map(
-    listed.listings.map((listing) => [listing.id, listing.group_ids ?? []]),
+): Promise<ReadonlyMap<number, readonly number[]>> =>
+  new Map(
+    (await siteListings(transport)).listings.map((listing) => [
+      listing.id,
+      listing.groupIds,
+    ]),
   );
-};
 
 const SourceLinksSchema = v.object({
   links: v.array(ExternalSourceLinkRowSchema),
@@ -268,13 +277,17 @@ export const sourceLinks = async (
   );
 };
 
+/** The one Etsy source, or null. Several sources are an operator conflict. */
+export const etsySourceOrNull = async (
+  transport: AdminApiTransport,
+): Promise<SiteSource | null> =>
+  oneEtsySource(etsySourceMatches(await siteSources(transport)));
+
 /** The Etsy listing links, or a refusal when the site has no Etsy source. */
 export const etsyListingLinks = async (
   transport: AdminApiTransport,
 ): Promise<EtsyListingLink[]> => {
-  const source = requiredEtsySource(
-    oneEtsySource(etsySourceMatches(await siteSources(transport))),
-  );
+  const source = requiredEtsySource(await etsySourceOrNull(transport));
   return etsyListingLinksOf(await siteLinks(transport, source.id));
 };
 

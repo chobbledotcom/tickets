@@ -93,21 +93,6 @@ const hasListing = (image: SiteImage, listingId: number): boolean =>
     (item) => item.item_type === "listing" && item.item_id === listingId,
   );
 
-/** Set one image's links to exactly the given records. */
-const writeItems = async (
-  transport: AdminApiTransport,
-  imageId: number,
-  items: readonly ItemRef[],
-): Promise<void> => {
-  await adminApiWrite(
-    transport,
-    ADMIN_API_RESOURCES.images,
-    "update",
-    imageId,
-    { items: [...items] },
-  );
-};
-
 /** Run one image write and answer its outcome, or the fault that stopped it. */
 const outcomeOf = async (
   name: string,
@@ -127,7 +112,13 @@ const writeOutcome = async (
   items: readonly ItemRef[],
   outcome: ImageOutcome,
 ): Promise<ImageOutcome> => {
-  await writeItems(context.transport, imageId, items);
+  await adminApiWrite(
+    context.transport,
+    ADMIN_API_RESOURCES.images,
+    "update",
+    imageId,
+    { items: [...items] },
+  );
   return outcome;
 };
 

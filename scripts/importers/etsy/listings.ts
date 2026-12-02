@@ -25,8 +25,7 @@ import {
   createRecordId,
   ETSY_SOURCE_NAME,
   ETSY_URL_PATTERN,
-  etsySourceMatches,
-  oneEtsySource,
+  etsySourceOrNull,
   requiredEtsySource,
   resolveCurrency,
   type SiteImage,
@@ -34,7 +33,6 @@ import {
   type SiteSource,
   siteImages,
   siteListings,
-  siteSources,
   sourceLinks,
 } from "#scripts/importers/etsy/site.ts";
 import type { EtsySnapshotRow } from "#scripts/importers/etsy/snapshot.ts";
@@ -415,7 +413,7 @@ const etsySource = async (
   transport: AdminApiTransport,
   plan: boolean,
 ): Promise<SiteSource | null> => {
-  const source = oneEtsySource(etsySourceMatches(await siteSources(transport)));
+  const source = await etsySourceOrNull(transport);
   if (source !== null) return source;
   if (plan) return null;
   const { source: created } = await adminApiWrite(

@@ -4,6 +4,7 @@
 
 import * as v from "valibot";
 import {
+  type ItemLinkTarget,
   type ItemLinkType,
   ItemLinkTypeSchema,
 } from "#shared/item-links/target.ts";
@@ -38,7 +39,7 @@ export const ItemRefsRow = {
 };
 
 /** One record link as the wire carries it. */
-export const wireItemRef = (
+const wireItemRef = (
   id: number,
   itemType: ItemLinkType,
 ): { item_id: number; item_type: ItemLinkType } => ({
@@ -52,3 +53,7 @@ export const wireItemRefs = <T>(
   id: (item: T) => number,
   type: (item: T) => ItemLinkType,
 ) => items.map((item) => wireItemRef(id(item), type(item)));
+
+/** Map link targets into the wire shape. */
+export const wireItemTargets = (targets: readonly ItemLinkTarget[]) =>
+  targets.map(({ id, kind }) => wireItemRef(id, kind));

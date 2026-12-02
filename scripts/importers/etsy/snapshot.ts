@@ -8,6 +8,7 @@
 import * as v from "valibot";
 import { ensureUnique } from "#scripts/importers/etsy/unique.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
+import { parseJsonWith } from "#shared/read-json.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
 
@@ -232,13 +233,9 @@ export const normalizeActorRows = (raw: unknown): EtsySnapshotRow[] => {
   return [...byId.values()];
 };
 
-const parseJsonText = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new Error("The snapshot is not valid JSON.");
-  }
-};
+const parseJsonText = parseJsonWith(() => {
+  throw new Error("The snapshot is not valid JSON.");
+});
 
 /** Read a snapshot file's text. A malformed file or a duplicate Etsy id stops
  *  the import before any site write. */

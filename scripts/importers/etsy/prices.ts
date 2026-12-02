@@ -9,6 +9,7 @@ import * as v from "valibot";
 import { apifyRunSync } from "#scripts/importers/etsy/apify.ts";
 import type { PriceOptions } from "#scripts/importers/etsy/flags.ts";
 import { updateListing } from "#scripts/importers/etsy/listings.ts";
+import { printReport } from "#scripts/importers/etsy/report.ts";
 import {
   type CommandDeps,
   type EtsyListingLink,
@@ -133,18 +134,14 @@ export const refreshPrices = async (
     links.map((link) => priceRow(deps.transport, link, prices, options.plan)),
   );
   const missing = rows.filter((row) => row.error !== undefined).length;
-  console.log(
-    JSON.stringify(
-      {
-        country: options.country,
-        currency,
-        plan: options.plan,
-        rows,
-        summary: { missing, priced: rows.length - missing },
-      },
-      null,
-      2,
-    ),
+  return printReport(
+    {
+      country: options.country,
+      currency,
+      plan: options.plan,
+      rows,
+      summary: { missing, priced: rows.length - missing },
+    },
+    missing,
   );
-  return missing > 0 ? 1 : 0;
 };

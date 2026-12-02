@@ -9,6 +9,7 @@
 import * as v from "valibot";
 import { apifyRunSync } from "#scripts/importers/etsy/apify.ts";
 import type { ReviewOptions } from "#scripts/importers/etsy/flags.ts";
+import { printReport } from "#scripts/importers/etsy/report.ts";
 import {
   type CommandDeps,
   createRecordId,
@@ -19,7 +20,7 @@ import {
   type AdminApiTransport,
   adminApiList,
 } from "#shared/admin-api-client.ts";
-import { wireItemRef } from "#shared/admin-api-item-links.ts";
+import { wireItemTargets } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type ItemLinkOption,
@@ -235,7 +236,7 @@ const reviewRow = async (
     ADMIN_API_RESOURCES.reviews,
     {
       date,
-      items: targets.map(({ id, kind }) => wireItemRef(id, kind)),
+      items: wireItemTargets(targets),
       name,
       rating: review.rating,
       text,
@@ -291,6 +292,5 @@ export const refreshReviews = async ({
     existing: rows.filter((row) => row.status === "existing").length,
     wouldCreate: rows.filter((row) => row.status === "would-create").length,
   };
-  console.log(JSON.stringify({ rows, summary }, null, 2));
-  return errors > 0 ? 1 : 0;
+  return printReport({ rows, summary }, errors);
 };

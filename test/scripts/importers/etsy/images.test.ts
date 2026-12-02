@@ -1,6 +1,11 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { mirrorImages } from "#scripts/importers/etsy/images.ts";
+import {
+  fetchEtsyImage,
+  imageName,
+  isEtsyImageUrl,
+  mirrorImages,
+} from "#scripts/importers/etsy/images.ts";
 import type { EtsySnapshotRow } from "#scripts/importers/etsy/snapshot.ts";
 import {
   callBody,
@@ -169,5 +174,62 @@ describe("Etsy image mirroring", () => {
       skipped: 0,
     });
     expect(limited.report.created).toBe(0);
+  });
+});
+
+/** The refusal of one image fetch, as text, or "" when it succeeded. */
+const refusal = async (url: string, response: Response): Promise<string> => {
+  try {
+    await fetchEtsyImage(
+      url,
+      fetcher(() => Promise.resolve(response)),
+    );
+    return "";
+  } catch (error) {
+    return String(error);
+  }
+};
+
+describe("Etsy image download", () => {
+  test("names an image by listing and position", () => {
+    expect(imageName("123", 2)).toBe("etsy-123-2");
+  });
+
+  test("accepts only HTTPS Etsy image hosts", () => {
+    expect(
+      [
+        "https://i.etsystatic.com/1.jpg",
+        "https://www.etsy.com/1.jpg",
+        "http://i.etsystatic.com/1.jpg",
+        "https://example.com/1.jpg",
+        "not a URL",
+      ].map(isEtsyImageUrl),
+    ).toEqual([true, true, false, false, false]);
+  });
+
+  test("returns image bytes as base64", async () => {
+    const image = await fetchEtsyImage(
+      URL_ONE,
+      fetcher(() => Promise.resolve(imageResponse())),
+    );
+    expect(image).toEqual({ base64: "AQID", contentType: "image/jpeg" });
+  });
+
+  test("refuses a non-Etsy address, a failed answer, and non-image text", async () => {
+    expect(
+      await refusal("https://example.com/1.jpg", new Response()),
+    ).toContain("not an HTTPS Etsy image");
+    expect(
+      await refusal(URL_ONE, new Response("missing", { status: 404 })),
+    ).toContain("HTTP 404");
+    expect(
+      await refusal(
+        URL_ONE,
+        new Response("html", { headers: { "content-type": "text/html" } }),
+      ),
+    ).toContain("did not answer an image");
+    expect(
+      await refusal(URL_ONE, new Response(new Uint8Array([1, 2, 3]))),
+    ).toContain("did not answer an image");
   });
 });

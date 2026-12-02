@@ -4,6 +4,8 @@
  *  which listing it received, and every fault that needs the operator.
  */
 
+import { sumOf } from "#fp";
+
 export type RowAction =
   | "created"
   | "error"
@@ -72,10 +74,16 @@ const countAction = (rows: readonly RowReport[], action: RowAction): number =>
 export const summarize = (rows: readonly RowReport[]): ImportSummary => ({
   created: countAction(rows, "created"),
   errors: rows.filter((row) => row.errors.length > 0).length,
-  imageFailures: rows.reduce((total, row) => total + row.images.failed, 0),
-  imagesCreated: rows.reduce((total, row) => total + row.images.created, 0),
+  imageFailures: sumOf((row: RowReport) => row.images.failed)(rows),
+  imagesCreated: sumOf((row: RowReport) => row.images.created)(rows),
   linked: countAction(rows, "linked"),
   pricePending: rows.filter((row) => row.price === "pending").length,
   updated: countAction(rows, "updated"),
   wouldCreate: countAction(rows, "would-create"),
 });
+
+/** Print one command report and answer its exit code. */
+export const printReport = (report: unknown, errors = 0): number => {
+  console.log(JSON.stringify(report, null, 2));
+  return errors > 0 ? 1 : 0;
+};

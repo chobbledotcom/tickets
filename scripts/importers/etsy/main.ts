@@ -16,6 +16,7 @@ import {
 } from "#scripts/importers/etsy/flags.ts";
 import { runImport } from "#scripts/importers/etsy/listings.ts";
 import { refreshPrices } from "#scripts/importers/etsy/prices.ts";
+import { printReport } from "#scripts/importers/etsy/report.ts";
 import { refreshReviews } from "#scripts/importers/etsy/reviews.ts";
 import {
   type CommandDeps,
@@ -80,10 +81,7 @@ const scrape = async (options: ScrapeOptions): Promise<number> => {
     }),
   );
   await writeSnapshot(options.out, rows);
-  console.log(
-    JSON.stringify({ currency, out: options.out, rows: rows.length }, null, 2),
-  );
-  return 0;
+  return printReport({ currency, out: options.out, rows: rows.length });
 };
 
 const importSnapshot = async (options: ImportOptions): Promise<number> => {
@@ -94,8 +92,7 @@ const importSnapshot = async (options: ImportOptions): Promise<number> => {
     rows,
     transport: await siteTransport(),
   });
-  console.log(JSON.stringify(report, null, 2));
-  return report.summary.errors > 0 ? 1 : 0;
+  return printReport(report, report.summary.errors);
 };
 
 /** The handles one site command uses. */
@@ -121,10 +118,7 @@ export const main = async (args: readonly string[]): Promise<number> => {
   } catch (error) {
     if (error instanceof EtsyUsageError) {
       console.error(error.message);
-      console.error(ETSY_USAGE.import);
-      console.error(ETSY_USAGE.prices);
-      console.error(ETSY_USAGE.reviews);
-      console.error(ETSY_USAGE.scrape);
+      console.error(Object.values(ETSY_USAGE).join("\n"));
       return 2;
     }
     throw error;

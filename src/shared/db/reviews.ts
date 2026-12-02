@@ -23,6 +23,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
+import { groupToMap } from "#fp";
 import {
   type ItemLinkTarget,
   type ItemLinkType,
@@ -50,11 +51,17 @@ export const getReviewById = (id: number) => records.reviews.find(id);
 
 /** The item links of many reviews, keyed by review id. A review with no links
  *  is absent from the map. */
+type ReviewLinkRow = {
+  itemId: number;
+  itemType: ItemLinkType;
+  reviewId: number;
+};
+
 export const getItemTargetsForReviews = async (
   reviewIds: readonly number[],
 ): Promise<ReadonlyMap<number, readonly ItemLinkTarget[]>> => {
   if (reviewIds.length === 0) return new Map();
-  const rows = await readRows(
+  const rows: ReviewLinkRow[] = await readRows(
     itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
       (use) => ({
         itemId: use.itemId,
@@ -63,12 +70,10 @@ export const getItemTargetsForReviews = async (
       }),
     ),
   );
-  return new Map(
-    [...Map.groupBy(rows, (row) => row.reviewId)].map(([reviewId, links]) => [
-      reviewId,
-      links.map((link) => itemLinkTargets.of(link.itemType)(link.itemId)),
-    ]),
-  );
+  return groupToMap(
+    (row: ReviewLinkRow) => row.reviewId,
+    (row: ReviewLinkRow) => itemLinkTargets.of(row.itemType)(row.itemId),
+  )(rows);
 };
 
 /** The item links of one review. */
