@@ -175,9 +175,10 @@ export const TAX_EVENTS: readonly TaxMachineEvent[] = [
       (state, seen) =>
         setTaxCharges(
           state.booking,
-          state.booking.assessment.basis.charges.map((charge, index) =>
-            index === 0 ? { gross: REVISED_CHARGE_GROSS } : charge,
-          ),
+          [
+            { gross: REVISED_CHARGE_GROSS },
+            ...state.booking.assessment.basis.charges.slice(1),
+          ],
           seen,
         ).after,
     ),
