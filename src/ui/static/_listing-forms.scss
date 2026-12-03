@@ -105,6 +105,64 @@ select[data-package-members] {
   padding: 0;
 }
 
+.linked-items-editor {
+  @include stack-tight;
+}
+
+.linked-items-heading > * {
+  margin: 0;
+}
+
+.linked-items-grid {
+  @include stack;
+}
+
+.linked-items-type {
+  @include stack-tight;
+  gap: 0;
+}
+
+.linked-items-type > legend {
+  font-weight: bold;
+  margin-bottom: var(--space-s);
+  padding: 0;
+}
+
+.checkboxes.linked-items-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.linked-items-more summary {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.linked-items-more summary:hover {
+  text-decoration: none;
+}
+
+.linked-items-more > .checkboxes {
+  margin-top: var(--space-s);
+}
+
+@media (min-width: 769px) {
+  .checkboxes.linked-items-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .linked-item-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .checkboxes .linked-item-title label {
+    display: inline;
+  }
+}
+
 .checkboxes label,
 .radios label {
   display: inline-block;

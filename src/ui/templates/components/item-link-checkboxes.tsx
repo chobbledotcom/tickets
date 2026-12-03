@@ -1,58 +1,73 @@
-/** Group the link targets a page offers into the checkbox rows the shared
- *  "Linked items" component renders. One group for each kind, in the schema's
- *  order. A new kind is a compile error here rather than a silent fallthrough.
- */
+/** Adapt item link choices to the shared checkbox layouts. */
 
+import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import {
   type ItemLinkOption,
+  type ItemLinkType,
   ItemLinkTypeSchema,
+  itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import {
   type LinkedItemGroup,
   LinkedItemsCheckboxes,
+  LinkedItemsGrid,
+  type LinkedItemsGridLabels,
 } from "#templates/components/linked-items.tsx";
 
-const itemLinkTypeLabels = (): Record<ItemLinkOption["type"], string> => ({
-  group: t("terms.groups"),
-  listing: t("terms.listings"),
-  news: t("nav.site.news"),
-  page: t("nav.site.pages"),
-});
-
-/** One linked-item group for each kind of record a link can name. */
-export const itemLinkGroups = (
-  options: readonly ItemLinkOption[],
-  selected: ReadonlySet<string>,
-): LinkedItemGroup[] => {
-  const labels = itemLinkTypeLabels();
-  return ItemLinkTypeSchema.options.map((type) => ({
-    label: labels[type],
-    options: options
-      .filter((option) => option.type === type)
-      .map((option) => {
-        const value = `${option.type}:${option.id}`;
-        return {
-          active: option.active,
-          checked: selected.has(value),
-          label: option.label,
-          value,
-        };
-      }),
-  }));
+const linkKinds: Record<ItemLinkType, { label: string; gridOrder: number }> = {
+  group: { gridOrder: 0, label: "terms.groups" },
+  listing: { gridOrder: 2, label: "terms.listings" },
+  news: { gridOrder: 3, label: "nav.site.news" },
+  page: { gridOrder: 1, label: "nav.site.pages" },
 };
 
-/** The link checkboxes one record's form shows. */
+const rowOrder = ItemLinkTypeSchema.options;
+const gridOrder = rowOrder.toSorted(
+  (left, right) => linkKinds[left].gridOrder - linkKinds[right].gridOrder,
+);
+
+export type ItemLinks = {
+  options: readonly ItemLinkOption[];
+  selected: ReadonlySet<string>;
+};
+
+const itemLinkGroups = (
+  { options, selected }: ItemLinks,
+  order: readonly ItemLinkType[],
+): LinkedItemGroup[] => {
+  const byType = Map.groupBy(options, (option) => option.type);
+  const groupFor = (type: ItemLinkType): LinkedItemGroup | null => {
+    const choices = byType.get(type);
+    if (choices === undefined) return null;
+    return {
+      label: t(linkKinds[type].label),
+      options: choices.map(({ active, id, label }) => {
+        const value = itemLinkTargets.key({ id, kind: type });
+        return { active, checked: selected.has(value), label, value };
+      }),
+    };
+  };
+  return mapNotNullish(groupFor)(order);
+};
+
 export const ItemLinkCheckboxes = ({
+  empty,
+  grid,
   links,
   name,
 }: {
-  links: {
-    options: readonly ItemLinkOption[];
-    selected: ReadonlySet<string>;
-  };
+  empty: string;
+  grid?: LinkedItemsGridLabels;
+  links: ItemLinks;
   name: string;
 }): JSX.Element => {
-  const groups = itemLinkGroups(links.options, links.selected);
-  return <LinkedItemsCheckboxes groups={groups} name={name} />;
+  if (links.options.length === 0) return <p>{empty}</p>;
+  const order = grid === undefined ? rowOrder : gridOrder;
+  const groups = itemLinkGroups(links, order);
+  return grid === undefined ? (
+    <LinkedItemsCheckboxes groups={groups} name={name} />
+  ) : (
+    <LinkedItemsGrid groups={groups} labels={grid} name={name} />
+  );
 };

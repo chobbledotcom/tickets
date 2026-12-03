@@ -45,6 +45,8 @@ type Config = RecordApiConfig<typeof WIDGET_ENTRY, Shape, string>;
 export const unused: RouteHandlerFn = () =>
   Promise.resolve(new Response("unused"));
 
+const optionHandlers = { create: unused, delete: unused, update: unused };
+
 /** The arguments each write command received. */
 export type WriteCalls = {
   create: [Input, WidgetPlan | undefined][];
@@ -64,22 +66,25 @@ const stored: readonly Row[] = [
   { id: 2, name: "Two" },
 ];
 
+const widgetRecord = defineNamedRowRecord<Shape>()({
+  activityName: "Widget",
+  api: WIDGET_ENTRY,
+  getAll: () => Promise.resolve([...stored]),
+  load: (id) => Promise.resolve(stored.find((row) => row.id === id) ?? null),
+  surface: "groups",
+});
+
+export type WidgetRecord = typeof widgetRecord;
+
 /** The widget routes over spy write commands. */
 export const widgetRoutes = (
   config: Partial<Config> = {},
   verdicts: Verdicts = {},
   calls: WriteCalls = { create: [], remove: [], update: [] },
-): Record<string, RouteHandlerFn> => {
-  const record = defineNamedRowRecord<Shape>()({
-    activityName: "Widget",
-    api: WIDGET_ENTRY,
-    getAll: () => Promise.resolve([...stored]),
-    load: (id) => Promise.resolve(stored.find((row) => row.id === id) ?? null),
-    surface: "groups",
-  });
-  return recordApi<typeof WIDGET_ENTRY, Shape, string>(
+): Record<string, RouteHandlerFn> =>
+  recordApi(
     {
-      ...record,
+      ...widgetRecord,
       create: (input, plan) => {
         calls.create.push([input, plan as WidgetPlan | undefined]);
         return Promise.resolve(
@@ -98,16 +103,13 @@ export const widgetRoutes = (
       },
     },
     {
-      childHandlers: {
-        options: { create: unused, delete: unused, update: unused },
-      },
+      childHandlers: { options: optionHandlers },
       customHandlers: { archive: unused },
       toCreateInput: (body) => okResult({ name: body.name }),
       toUpdateInput: (body) => okResult({ name: String(body.name) }),
       ...config,
     },
   );
-};
 
 /** Call one route with the test API key. */
 export const callRoute = async (

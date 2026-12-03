@@ -3,13 +3,11 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import type { PackageFlags } from "#db/groups/membership/package-writes.ts";
 import {
   generateUniqueGroupSlug,
   loadPackageMemberPricingByGroupIds,
 } from "#db/groups.ts";
 import { requiredMapValue } from "#fp";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { packageGroups } from "#shared/package-membership.ts";
 import type {
   CreateGroupBody,
@@ -24,7 +22,6 @@ import {
 import { groupRecord } from "#shared/records/groups.ts";
 import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
 import { readOpenBody } from "#shared/rest/field-reads.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
@@ -108,10 +105,7 @@ const toGroupInput = async (
   });
 };
 
-export const groupApiRoutes = recordApi<
-  typeof ADMIN_API_RESOURCES.groups,
-  RecordShapeOf<Group, GroupInput, Group, PackageFlags | null>
->(groupRecord, {
+export const groupApiRoutes = recordApi(groupRecord, {
   // Only package groups appear in the map. Non-package groups hydrate to no
   // extra fields. Single-row responses use this same batch path with one row.
   hydrate: async (rows) => {

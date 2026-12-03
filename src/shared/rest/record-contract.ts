@@ -212,6 +212,13 @@ export type RecordShapeOf<
   state: State;
 };
 
+declare const declaredRecordShape: unique symbol;
+
+/** Retains the declared shape for type inference. It has no runtime field. */
+export interface RecordShapeSource<Shape extends RecordShape> {
+  readonly [declaredRecordShape]?: Shape;
+}
+
 export type RowOf<Shape extends RecordShape> = Shape["row"];
 export type InputOf<Shape extends RecordShape> = Shape["input"];
 export type FullRowOf<Shape extends RecordShape> = Shape extends {
@@ -314,6 +321,7 @@ export interface RecordSpec<
     | (keyof FullRowOf<Shape> & string)
     | undefined = keyof FullRowOf<Shape> & string,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
+  Entry extends AdminApiResource | undefined = AdminApiResource | undefined,
 > extends AfterCommitConfig {
   /** The words the activity log uses for this record. A record with an API
    * entry that names it the same way leaves this out: the entry's label is
@@ -329,7 +337,7 @@ export interface RecordSpec<
   ) => Promise<void>;
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
-  readonly api?: AdminApiResource;
+  readonly api?: Entry;
   /** A guard inside the row write's transaction, before the row statement. */
   readonly checkTx?: CheckTxHook<InputOf<Shape>>;
   /** A refusal the JSON delete answers beyond the confirmation check. The
@@ -399,6 +407,18 @@ export interface RecordSpec<
     | WritesFromRecord<InputOf<Shape>, FullRowOf<Shape>>;
 }
 
+type RecordApiSlot<Entry extends AdminApiResource | undefined> = Pick<
+  RecordSpec<RecordShape, never, RecordSurface, Entry>,
+  "api"
+>;
+
+/** A record with a JSON resource must declare its API entry. */
+export type RecordApiDeclaration<Entry extends AdminApiResource | undefined> =
+  RecordApiSlot<Entry> &
+    (undefined extends NoInfer<Entry>
+      ? unknown
+      : Required<RecordApiSlot<NoInfer<Entry>>>);
+
 /** One admin record, with its write commands. `Answers` is what its
  * declaration says each command can answer. `Surface` is the declared home:
  * an area id, or the ids of a record outside a record area. */
@@ -412,6 +432,7 @@ export interface AdminRecord<
     | undefined,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
 > extends RecordSpec<Shape, NameField, Surface>,
+    RecordShapeSource<Shape>,
     RecordSurface {
   /** The words the activity log uses: the declared name, else the label of
    * the API entry. */

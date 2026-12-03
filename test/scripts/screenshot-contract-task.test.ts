@@ -1,8 +1,6 @@
 /**
- * The `test:screenshot-contract` task names each browser contract by hand.
- * A contract file the task misses never runs, so these tests pin the task's
- * words to the files on disk: every `*-browser.contract.ts` file under the
- * source trees is covered, by exact path or by a glob.
+ * The task must cover every `*-browser.contract.ts` file under the source
+ * trees. A file that the task omits does not run in CI.
  */
 
 import { expect } from "@std/expect";
