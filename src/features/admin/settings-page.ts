@@ -30,6 +30,7 @@ import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import { SCHEDULED_TASK_KEY_ENV } from "#shared/scheduled-keys.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import { getSuperuserState } from "#shared/superuser.ts";
+import { taxRatePercent } from "#shared/tax/types.ts";
 import {
   adminSettingsPage,
   type ShownPaymentProvider,
@@ -91,7 +92,7 @@ const getSettingsPageState = async () => {
     storageEnabled: isStorageEnabled(),
     superuser,
     taxMode: tax.mode,
-    taxRate: tax.mode === "none" ? "" : (tax.rateBasisPoints / 100).toFixed(2),
+    taxRate: taxRatePercent(tax),
     termsAndConditions: settings.terms,
     theme: settings.theme,
     underlineLinks: settings.underlineLinks,

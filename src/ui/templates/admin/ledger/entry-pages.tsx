@@ -1,9 +1,16 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import {
+  TAX_ORDER_FIELD,
+  TAX_REVISION_FIELD,
+} from "#routes/admin/ledger/taxed-charges.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
+import type { TaxedOrder } from "#shared/tax/charges.ts";
+import { taxRatePercent } from "#shared/tax/types.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   defineLedgerEntryAddForm,
@@ -18,6 +25,7 @@ import {
 } from "#templates/admin/ledger.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { ConfirmForm } from "#templates/components/save-form.tsx";
+import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession } from "#types";
 
 type LedgerEntryFormValues = {
@@ -65,6 +73,7 @@ const LedgerEntryForm = ({
   afterFields,
   buttonText,
   children,
+  extraFields,
   fieldsHtml,
   icon,
   returnUrl,
@@ -73,6 +82,7 @@ const LedgerEntryForm = ({
   afterFields?: Child;
   buttonText: string;
   children?: Child;
+  extraFields?: Child;
   fieldsHtml: string;
   icon: "plus" | "save";
   returnUrl: string;
@@ -81,15 +91,46 @@ const LedgerEntryForm = ({
     {children}
     {hiddenInputs([["returnUrl", returnUrl]])}
     <Raw html={fieldsHtml} />
+    {extraFields}
     <SubmitButton icon={icon}>{buttonText}</SubmitButton>
     {afterFields}
   </CsrfForm>
 );
 
+/** The choice of the booking order whose tax a new extra amount joins. It
+ * shows only when the attendee has an order whose stored tax charges tax. */
+const TaxOrderField = ({
+  orders,
+}: {
+  orders: readonly TaxedOrder[];
+}): JSX.Element | null =>
+  orders.length === 0 ? null : (
+    <label for={TAX_ORDER_FIELD}>
+      {t("admin.ledger.add.tax_order")}
+      <SelectField
+        id={TAX_ORDER_FIELD}
+        name={TAX_ORDER_FIELD}
+        options={[
+          { label: t("admin.ledger.add.no_tax"), value: "" },
+          ...orders.map(({ openedAt, record }) => ({
+            label: t("admin.ledger.add.tax_order_option", {
+              date: formatDateLongLabel(openedAt),
+              rate: taxRatePercent(record.state.assessment.policy),
+            }),
+            value: record.bookingGroup,
+          })),
+        ]}
+        value=""
+      />
+      <small>{t("admin.ledger.add.tax_order_hint")}</small>
+    </label>
+  );
+
 export const adminLedgerEntryNewPage = ({
   account,
   names,
   options,
+  taxOrders,
   values,
   returnUrl,
   session,
@@ -97,6 +138,7 @@ export const adminLedgerEntryNewPage = ({
 }: LedgerEntryPageData & {
   account: AccountRef;
   options: LedgerEntryAddOption[];
+  taxOrders: readonly TaxedOrder[];
 }): string =>
   ledgerEntryPage(
     "admin.ledger.add.heading",
@@ -106,6 +148,7 @@ export const adminLedgerEntryNewPage = ({
       action={`/admin/ledger/${account.type}/${account.id}/add`}
       afterFields={<LedgerEntryCancel returnUrl={returnUrl} />}
       buttonText={t("admin.ledger.add.submit")}
+      extraFields={<TaxOrderField orders={taxOrders} />}
       fieldsHtml={defineLedgerEntryAddForm(options).render(values)}
       icon="plus"
       returnUrl={returnUrl}
@@ -120,14 +163,28 @@ export const adminLedgerEntryNewPage = ({
     </LedgerEntryForm>,
   );
 
+/** The hidden tax revision of a taxed charge's forms, and nothing for any
+ * other entry. */
+const taxRevisionInput = (taxRevision: number | null): Child =>
+  taxRevision === null
+    ? null
+    : hiddenInputs([[TAX_REVISION_FIELD, String(taxRevision)]]);
+
+/** The edit page of one owner-entered entry. A taxed charge carries the tax
+ * revision that the page shows, so a save from an old page is refused.
+ * `amount` is the amount the page shows and the delete form confirms. */
 export const adminLedgerEntryEditPage = ({
+  amount,
   transfer,
   names,
   values,
   returnUrl,
   session,
   error,
+  taxRevision,
 }: LedgerEntryPageData & {
+  amount: number;
+  taxRevision: number | null;
   transfer: Transfer;
 }): string =>
   ledgerEntryPage(
@@ -138,6 +195,9 @@ export const adminLedgerEntryEditPage = ({
       <div class="prose">
         <h1>{t("admin.ledger.edit.heading")}</h1>
         <p>{humanDescription(transfer, accountCellFor(names))}</p>
+        {taxRevision === null ? null : (
+          <p>{t("admin.ledger.taxed_charge.hint")}</p>
+        )}
       </div>
       <LedgerEntryForm
         action={`/admin/ledger/entries/${transfer.id}/edit`}
@@ -145,19 +205,28 @@ export const adminLedgerEntryEditPage = ({
         fieldsHtml={ledgerEntryForm.render(values)}
         icon="save"
         returnUrl={returnUrl}
-      />
+      >
+        {taxRevisionInput(taxRevision)}
+      </LedgerEntryForm>
       <ConfirmForm
         action={`/admin/ledger/entries/${transfer.id}/delete`}
         buttonText={t("admin.ledger.delete.submit")}
         label={t("admin.ledger.delete.label")}
-        name={formatCurrency(transfer.amount)}
+        name={formatCurrency(amount)}
         returnUrl={returnUrl}
       >
+        {taxRevisionInput(taxRevision)}
         <h2>{t("admin.ledger.delete.heading")}</h2>
-        <p>{t("admin.ledger.delete.warning")}</p>
+        <p>
+          {t(
+            taxRevision === null
+              ? "admin.ledger.delete.warning"
+              : "admin.ledger.taxed_charge.delete_warning",
+          )}
+        </p>
         <p>
           {t("admin.ledger.delete.confirm_prompt", {
-            amount: formatCurrency(transfer.amount),
+            amount: formatCurrency(amount),
           })}
         </p>
       </ConfirmForm>
