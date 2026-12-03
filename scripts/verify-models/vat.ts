@@ -8,6 +8,7 @@ import {
 } from "#scripts/verify-models/data.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import {
+  ADDED_CHARGE_GROSS,
   REVISED_CHARGE_GROSS,
   TAX_EVENTS,
   TAX_NODES,
@@ -105,18 +106,37 @@ export type VatAttempt = TlaFact<typeof fields> & {
   readonly sampleTag: string;
 };
 
-/** The basis an accepted event leaves: the charge event sets the first charge,
- * and every other event keeps the basis. */
+/** The charges an accepted event leaves: the charge event sets the first
+ * one, the charge_add event adds one at the end, and other events keep them. */
+const expectedCharges: Record<
+  TaxMachineEvent["action"],
+  (
+    charges: TaxAssessment["basis"]["charges"],
+  ) => TaxAssessment["basis"]["charges"]
+> = {
+  charge: ([, ...later]) => [{ gross: REVISED_CHARGE_GROSS }, ...later],
+  charge_add: (charges) => [...charges, { gross: ADDED_CHARGE_GROSS }],
+  refund: (charges) => charges,
+  save: (charges) => charges,
+  setting: (charges) => charges,
+};
+
+/** The basis an accepted event leaves. Only a charge event changes it. */
 const expectedBasis = (
   basis: TaxAssessment["basis"],
   event: TaxMachineEvent,
-): TaxAssessment["basis"] =>
-  event.action === "charge"
-    ? {
-        ...basis,
-        charges: [{ gross: REVISED_CHARGE_GROSS }, ...basis.charges.slice(1)],
-      }
-    : basis;
+): TaxAssessment["basis"] => ({
+  ...basis,
+  charges: expectedCharges[event.action](basis.charges),
+});
+
+/** The events that change the charges, which a refunded sale refuses. */
+const CHARGE_ACTIONS: readonly TaxMachineEvent["action"][] = [
+  "charge",
+  "charge_add",
+];
+const changesCharges = (event: TaxMachineEvent): boolean =>
+  CHARGE_ACTIONS.includes(event.action);
 
 /** True when an accepted event must add a revision: a refund, or a save or a
  * charge change that alters an active sale. */
@@ -124,6 +144,7 @@ const addsRevision = (before: TaxMachineState, event: TaxMachineEvent) => {
   const held = before.booking.assessment;
   const changes: Record<TaxMachineEvent["action"], boolean> = {
     charge: held.basis.charges[0]!.gross !== REVISED_CHARGE_GROSS,
+    charge_add: true,
     refund: true,
     save: !equal(held.policy, before.setting),
     setting: false,
@@ -139,7 +160,7 @@ const acceptedAssessment = (
   const held = before.booking.assessment;
   if (before.booking.kind !== "active") return held;
   if (event.action === "save") return assessTax(held.basis, before.setting);
-  if (event.action === "charge")
+  if (changesCharges(event))
     return assessTax(expectedBasis(held.basis, event), held.policy);
   return held;
 };
@@ -154,8 +175,7 @@ const laws = (
   const basis = accepted ? expectedBasis(held.basis, event) : held.basis;
   // A stale event refuses. A charge change on a refunded booking refuses too.
   const refuses =
-    event.stale ||
-    (event.action === "charge" && before.booking.kind !== "active");
+    event.stale || (changesCharges(event) && before.booking.kind !== "active");
   return {
     arithmetic: validVatAssessment(after.booking.assessment),
     assessmentCorrect: equal(
