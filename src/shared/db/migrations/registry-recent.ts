@@ -159,5 +159,9 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   entry("2026-11-26_reviews", () => import("./2026-11-26_reviews.ts")),
   // A review can name the product, category, news post, or page it is about.
   entry("2026-11-30_review_uses", () => import("./2026-11-30_review_uses.ts")),
+  entry(
+    "2026-12-03_external_review_links",
+    () => import("./2026-12-03_external_review_links.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

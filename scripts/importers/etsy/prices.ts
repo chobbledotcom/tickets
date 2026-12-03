@@ -6,12 +6,11 @@
  */
 
 import * as v from "valibot";
-import { apifyRunSync } from "#scripts/importers/etsy/apify.ts";
+import { apifyRunSync } from "#scripts/importers/apify.ts";
+import { type CommandDeps, printReport } from "#scripts/importers/command.ts";
 import type { PriceOptions } from "#scripts/importers/etsy/flags.ts";
 import { updateListing } from "#scripts/importers/etsy/listings.ts";
-import { printReport } from "#scripts/importers/etsy/report.ts";
 import {
-  type CommandDeps,
   type EtsyListingLink,
   etsyListingLinks,
   resolveCurrency,

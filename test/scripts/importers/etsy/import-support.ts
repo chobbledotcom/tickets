@@ -11,7 +11,7 @@ import {
   callBody,
   type Routes,
   scriptedTransport,
-} from "./transport-support.ts";
+} from "#test/scripts/importers/transport-support.ts";
 
 export type ItemRef = {
   item_id: number;

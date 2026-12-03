@@ -1,6 +1,6 @@
-/** Shared fakes for the Etsy importer tests. */
+/** Shared fakes for the importer tests. */
 
-import { assertExists } from "@std/assert";
+import { assertEquals, assertExists } from "@std/assert";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 
 export type ApiCall = {
@@ -59,6 +59,18 @@ export const callBody = (calls: readonly ApiCall[], key: string): unknown => {
 /** An Apify answer body. */
 export const answer = (items: unknown, status = 201): Response =>
   new Response(JSON.stringify(items), { status });
+
+export const assertActorInput = (
+  request: RequestInit | undefined,
+  token: string,
+  input: object,
+): void => {
+  assertEquals(
+    new Headers(request?.headers).get("authorization"),
+    `Bearer ${token}`,
+  );
+  assertEquals(JSON.parse(String(request?.body)), input);
+};
 
 /** A fetch that answers one dataset and keeps the request it received. */
 export const captureAnswer = (items: unknown) => {

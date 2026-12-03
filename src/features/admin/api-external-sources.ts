@@ -80,16 +80,48 @@ const parseLinkKind = (value: unknown): Result<ExternalLinkKind> => {
     : errorResult(`link_type must be one of: ${LINK_KIND_VALUES}`);
 };
 
-/** The external id a body carries: non-empty text of a bounded length. */
-export const requiredExternalId = (
-  body: Record<string, unknown>,
-): Result<string> => {
+/** Trim and check the id before it is sealed or indexed. */
+const requiredExternalId = (body: Record<string, unknown>): Result<string> => {
   const externalId = requireEntityField(body, "external_id", null);
   if (!externalId.ok) return externalId;
   return withinCaps(
     [{ label: "external_id", max: MAX_INPUT_LENGTH, text: externalId.value }],
     externalId.value,
   );
+};
+
+export type ApiExternalLink = { externalId: string; source: ExternalSource };
+
+/** An external ID is meaningful only with the source that assigned it. */
+export const externalLinkReference = (body: Record<string, unknown>) => {
+  const { external_id: rawId, external_source_id: sourceId } = body;
+  if (rawId === undefined || sourceId === undefined) {
+    return errorResult("external_source_id and external_id go together");
+  }
+  if (typeof sourceId !== "number" || !isPositiveSafeInteger(sourceId)) {
+    return errorResult(
+      "external_source_id must be a whole number of 1 or more",
+    );
+  }
+  const externalId = requiredExternalId(body);
+  return externalId.ok
+    ? okResult({ externalId: externalId.value, sourceId })
+    : externalId;
+};
+
+/** Read the source on the primary, including when the caller just added it. */
+export const parseExternalLink = async (
+  body: Record<string, unknown>,
+): Promise<Result<ApiExternalLink | undefined>> => {
+  if (body.external_id === undefined && body.external_source_id === undefined) {
+    return okResult(undefined);
+  }
+  const link = externalLinkReference(body);
+  if (!link.ok) return link;
+  const { externalId, sourceId } = link.value;
+  const source = await records.external_sources.findPrimary(sourceId);
+  if (source === null) return errorResult("Unknown external source");
+  return okResult({ externalId, source });
 };
 
 /** One link write: the record's kind, which one, and its id at the source. An

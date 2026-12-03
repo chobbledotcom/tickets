@@ -32,7 +32,12 @@ export const externalLinkTargets: RecordTargets<ExternalLinkKind> =
   defineRecordTarget({
     columns: LINK_COLUMNS,
     kinds: EXTERNAL_LINK_KINDS,
-    tables: { attendee: "attendees", group: "groups", listing: "listings" },
+    tables: {
+      attendee: "attendees",
+      group: "groups",
+      listing: "listings",
+      review: "reviews",
+    },
   });
 
 /** Delete the links that name one record. A record delete owns its links the

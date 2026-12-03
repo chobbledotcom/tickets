@@ -22,7 +22,8 @@ import {
 } from "#db/attendees/notification-flags.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
-import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
+import { linkNewRecord } from "#db/external-sources/new-record-link.ts";
+import { externalLinkTargets } from "#db/external-sources/target.ts";
 import type { TextAnswer } from "#db/question-types.ts";
 import { recordAttendeeAnswersSql } from "#db/questions/attendee-answers/at-booking.ts";
 import {
@@ -54,10 +55,7 @@ import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
 import type { Attendee } from "#types";
-import {
-  type ApiExternalLink,
-  holderOfExternalLink,
-} from "./api-attendees-external.ts";
+import { holderOfExternalLink } from "./api-attendees-external.ts";
 import {
   type ApiAnswer,
   type ApiLine,
@@ -65,7 +63,10 @@ import {
   type ParsedApiCreate,
   parseCreateBody,
 } from "./api-attendees-parse.ts";
-import { logLinkActivity } from "./api-external-sources.ts";
+import {
+  type ApiExternalLink,
+  logLinkActivity,
+} from "./api-external-sources.ts";
 
 /** One attendee booking row as the admin API answers with it: the decrypted
  * roster row minus the sealed PII blob and its blind index. Storage details go
@@ -193,11 +194,11 @@ const linkCreationWork =
   (externalLink: ApiExternalLink | undefined): AttendeeCreationWork =>
   async (tx, attendeeId) => {
     if (externalLink === undefined) return;
-    await linkNewAttendee(
+    await linkNewRecord(
       tx,
       externalLink.source.id,
       externalLink.externalId,
-      attendeeId,
+      externalLinkTargets.of("attendee")(attendeeId),
     );
   };
 

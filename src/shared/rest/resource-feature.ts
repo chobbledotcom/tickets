@@ -19,7 +19,7 @@ const featureName = (key: AdminFeatureKey): string =>
   t(ADMIN_FEATURES_BY_KEY[key].labelKey).toLowerCase();
 
 /** The refusal sentence for a request that needs a feature while it is off. */
-const featureOffMessage = (key: AdminFeatureKey): string =>
+export const featureOffMessage = (key: AdminFeatureKey): string =>
   t("features.api_disabled", { feature: featureName(key) });
 
 /** The refusal for a request that needs a feature while it is off. */

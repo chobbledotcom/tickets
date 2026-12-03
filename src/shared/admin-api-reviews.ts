@@ -36,14 +36,24 @@ const itemsField = sameViews(
   v.optional(v.array(ItemRefSchema, "items must be an array")),
 );
 
-const reviewBodies = apiBodyPair({
-  date: dateField("date"),
-  items: itemsField,
-  name: textField("name", "Reviewer name is required"),
-  rating: ratingField,
-  text: textField("text", "Review text is required"),
-  url: sameViews(OptionalNullableStringSchema),
-});
+const reviewBodies = apiBodyPair(
+  {
+    date: dateField("date"),
+    items: itemsField,
+    name: textField("name", "Reviewer name is required"),
+    rating: ratingField,
+    text: textField("text", "Review text is required"),
+    url: sameViews(OptionalNullableStringSchema),
+  },
+  {
+    createOnly: {
+      external_id: v.optional(v.string("external_id must be text")),
+      external_source_id: v.optional(
+        v.number("external_source_id must be a number"),
+      ),
+    },
+  },
+);
 
 export const CreateReviewBodySchema = reviewBodies.create;
 export const UpdateReviewBodySchema = reviewBodies.update;

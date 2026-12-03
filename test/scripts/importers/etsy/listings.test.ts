@@ -2,6 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { runImport } from "#scripts/importers/etsy/listings.ts";
 import {
+  callBody,
+  callPaths,
+  scriptedTransport,
+} from "#test/scripts/importers/transport-support.ts";
+import {
   existingState,
   imageRow,
   linkRow,
@@ -18,7 +23,6 @@ import {
   stateOf,
   usdRow,
 } from "./import-support.ts";
-import { callBody, callPaths, scriptedTransport } from "./transport-support.ts";
 
 const fail = (message: string) => () => {
   throw new Error(message);

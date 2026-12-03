@@ -5,18 +5,6 @@
  */
 
 import { sumOf } from "#fp";
-import { errorMessage } from "#shared/error-message.ts";
-
-/** Keep an item fault in the report so other items can continue. */
-export const attempt = async <T>(
-  run: () => Promise<T>,
-): Promise<{ value: T } | { error: string }> => {
-  try {
-    return { value: await run() };
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
-};
 
 export type RowAction =
   | "created"
@@ -93,9 +81,3 @@ export const summarize = (rows: readonly RowReport[]): ImportSummary => ({
   updated: countAction(rows, "updated"),
   wouldCreate: countAction(rows, "would-create"),
 });
-
-/** Print one command report and answer its exit code. */
-export const printReport = (report: unknown, errors = 0): number => {
-  console.log(JSON.stringify(report, null, 2));
-  return errors > 0 ? 1 : 0;
-};

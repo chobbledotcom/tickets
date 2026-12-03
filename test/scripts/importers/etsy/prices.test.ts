@@ -7,16 +7,16 @@ import {
   refreshPrices,
 } from "#scripts/importers/etsy/prices.ts";
 import {
+  answer,
+  captureAnswer,
+  scriptedTransport,
+} from "#test/scripts/importers/transport-support.ts";
+import {
   existingState,
   linkRow,
   listingRow,
   siteRoutes,
 } from "./import-support.ts";
-import {
-  answer,
-  captureAnswer,
-  scriptedTransport,
-} from "./transport-support.ts";
 
 const optionsOf = (fetchFn: typeof fetch, ids = ["1", "2", "1", "3"]) => ({
   country: "GB",
