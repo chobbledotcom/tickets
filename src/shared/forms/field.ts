@@ -1,5 +1,6 @@
 import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { firstOf } from "#shared/required-value.ts";
 
 /** One value offered by a select or checkbox group. */
 export interface FieldOption<TValue extends string = string> {
@@ -24,11 +25,10 @@ const makeRequiredOptions =
     label: string,
     options: readonly FieldOption<TValue>[],
   ): ChoiceOptions<TValue> => {
-    const [first, ...rest] = options;
-    if (first === undefined) {
-      throw new Error(`${label} must define at least one option`);
-    }
-    const checked: ChoiceOptions<TValue> = [first, ...rest];
+    const checked: ChoiceOptions<TValue> = firstOf(
+      options,
+      `${label} must define at least one option`,
+    );
     if (rule?.invalid && checked.some(({ value }) => rule.invalid(value))) {
       throw new Error(rule.message(label));
     }
