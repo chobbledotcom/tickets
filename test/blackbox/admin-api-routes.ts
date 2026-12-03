@@ -8,6 +8,7 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiCustomRoute,
   type AdminApiResource,
+  type AdminApiServes,
   adminApiCustomRouteTakesId,
   adminApiIdParam,
   adminApiServes,
@@ -28,6 +29,25 @@ export interface DeclaredRoute {
 
 const MISSING_ID = "999999";
 
+/** One standard route: the verb it serves, the method it answers, where its
+ *  path comes from, and its record and body facts. */
+type StandardRoute = [
+  verb: keyof AdminApiServes,
+  method: JsonMethod,
+  at: (base: string, one: string) => string,
+  record: boolean,
+  write: boolean,
+];
+
+/** The five standard routes, in declaration order. */
+const STANDARD_ROUTES: readonly StandardRoute[] = [
+  ["list", "GET", (base) => base, false, false],
+  ["get", "GET", (_base, one) => one, true, false],
+  ["create", "POST", (base) => base, false, true],
+  ["update", "PUT", (_base, one) => one, true, true],
+  ["delete", "DELETE", (_base, one) => one, true, true],
+];
+
 /** Every resource with its table entry. */
 const RESOURCE_ENTRIES = Object.entries(ADMIN_API_RESOURCES) as [
   string,
@@ -46,21 +66,11 @@ export const declaredRoutes = RESOURCE_ENTRIES.flatMap(([, entry]) => {
     record: boolean,
     write: boolean,
   ): DeclaredRoute => ({ entry, method, pattern, record, write });
-  const standard: DeclaredRoute[] = [
-    ...(adminApiServes(entry, "list")
-      ? [routeOf("GET", base, false, false)]
-      : []),
-    ...(adminApiServes(entry, "get") ? [routeOf("GET", one, true, false)] : []),
-    ...(adminApiServes(entry, "create")
-      ? [routeOf("POST", base, false, true)]
-      : []),
-    ...(adminApiServes(entry, "update")
-      ? [routeOf("PUT", one, true, true)]
-      : []),
-    ...(adminApiServes(entry, "delete")
-      ? [routeOf("DELETE", one, true, true)]
-      : []),
-  ];
+  const standard = STANDARD_ROUTES.filter(([verb]) =>
+    adminApiServes(entry, verb),
+  ).map(([, method, at, record, write]) =>
+    routeOf(method, at(base, one), record, write),
+  );
   const childRoutes = Object.values(entry.children ?? {}).flatMap((child) => {
     const parent = `${base}/:${idParam}/${child.path}`;
     return [
