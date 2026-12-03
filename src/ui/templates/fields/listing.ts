@@ -37,6 +37,7 @@ import {
 } from "#templates/fields/listing-copy.ts";
 import {
   blankThenPicklistOptions,
+  catalogLabel,
   picklistOptions,
 } from "#templates/fields/picklist-options.ts";
 import {
@@ -266,7 +267,7 @@ const listingFields = (view: ListingFormView = openView()) => {
       ...choiceField(
         "listingType",
         "type",
-        picklistOptions(ListingTypeSchema, "fields.listing.type"),
+        picklistOptions(ListingTypeSchema, catalogLabel("fields.listing.type")),
         "basics",
         "select",
         words,
@@ -329,7 +330,10 @@ const listingFields = (view: ListingFormView = openView()) => {
       ...choiceField(
         "fields",
         "contact_fields",
-        picklistOptions(ContactFieldSchema, "fields.listing.contact"),
+        picklistOptions(
+          ContactFieldSchema,
+          catalogLabel("fields.listing.contact"),
+        ),
         "options",
         "checkbox-group",
         words,

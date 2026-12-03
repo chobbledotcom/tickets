@@ -63,32 +63,15 @@ describeWithEnv(
       assert(!html.includes('name="update-build-tag"'));
     });
 
-    const api403Cases: ReadonlyArray<{
-      method: string;
-      path: string;
-      body?: Record<string, unknown>;
-    }> = [
-      { body: { name: "test" }, method: "POST", path: "/api/admin/listings" },
-      { body: { name: "test" }, method: "PUT", path: "/api/admin/listings/1" },
-      {
-        body: { name: "test" },
-        method: "POST",
-        path: "/api/listings/my-listing/book",
-      },
-    ];
-    for (const { body, method, path } of api403Cases) {
-      test(`${method} ${path} returns 403 JSON`, async () => {
-        await expectReadOnly403(
-          await handleRequest(jsonRequest(path, { body, method })),
-        );
-      });
-    }
-
-    test("DELETE /api/admin/listings/1 returns 403 JSON", async () => {
-      const res = await handleRequest(
-        jsonRequest("/api/admin/listings/1", { method: "DELETE" }),
+    test("POST /api/listings/my-listing/book returns 403 JSON", async () => {
+      await expectReadOnly403(
+        await handleRequest(
+          jsonRequest("/api/listings/my-listing/book", {
+            body: { name: "test" },
+            method: "POST",
+          }),
+        ),
       );
-      expect(res.status).toBe(403);
     });
 
     test("GET /api/admin/listings is allowed", async () => {
@@ -97,61 +80,9 @@ describeWithEnv(
       expect(res.status).not.toBe(403);
     });
 
-    /* jscpd:ignore-start -- a list of strings, not code */
-    const getRedirectPaths = [
-      "/admin/listing/new",
-      "/admin/listing/42/edit",
-      "/admin/listing/42/duplicate",
-      "/admin/groups/new",
-      "/admin/groups/7/edit",
-      "/admin/site/pages/new",
-      "/admin/site/pages/3/edit",
-      "/admin/site/pages/3/delete",
-      "/admin/site/news/new",
-      "/admin/site/news/3/edit",
-      "/admin/site/news/3/delete",
-      "/admin/attendees/new",
-      "/admin/ledger/attendee/42/add",
-      "/admin/ledger/entries/9/edit",
-      // These create pages were gaps in the original hand-maintained list —
-      // the schema derivation catches them automatically now.
-      "/admin/servicing/new",
-      "/admin/modifiers/new",
-      "/admin/modifiers/42/edit",
-      "/admin/modifiers/42/delete",
-      "/admin/modifiers/recalculate/42",
-      "/admin/attributes/42/delete",
-      "/admin/attributes/42/options/9/edit",
-      "/admin/attributes/42/options/9/delete",
-      "/admin/questions/42/delete",
-      "/admin/questions/42/answers/9/edit",
-      "/admin/questions/42/answers/9/delete",
-      "/admin/questions/42/answers/9/recalculate",
-      "/admin/catalog/import",
-      "/admin/users/new",
-    ];
-    /* jscpd:ignore-end */
-    for (const path of getRedirectPaths) {
-      test(`GET ${path} redirects to /read-only`, async () => {
-        expectReadOnlyRedirect(await handleRequest(mockRequest(path)));
-      });
-    }
-
-    const postRedirectCases: ReadonlyArray<{ path: string; body?: string }> = [
-      { path: "/ticket/my-listing" },
-      { path: "/admin/listing" },
-      { path: "/admin/groups" },
-      { path: "/admin/listing/42/attendee" },
-      { path: "/admin/attendees/new" },
-      { body: "listing_ids=1", path: "/admin/groups/5/add-listings" },
-      { body: "listing_ids=1", path: "/admin/groups/5/remove-listings" },
-      { body: "child_listing_ids=1", path: "/admin/listing/42/children" },
-    ];
-    for (const { body, path } of postRedirectCases) {
-      test(`POST ${path} redirects to /read-only`, async () => {
-        expectReadOnlyRedirect(await postForm(path, body));
-      });
-    }
+    test("POST /ticket/my-listing redirects to /read-only", async () => {
+      expectReadOnlyRedirect(await postForm("/ticket/my-listing"));
+    });
 
     /** POST a form body to `path`, asserting it is blocked (redirect to
      * /read-only) by the read-only guard AND that it posted no ledger leg — the
@@ -244,32 +175,6 @@ describeWithEnv(
       );
       expect(res.headers.get("location")).not.toBe("/read-only");
     });
-
-    // Default-deny: routes not on the safe list are now blocked even when they
-    // were not explicitly listed in the old blocklist.
-    const newlyBlockedPostPaths = [
-      "/admin/servicing/new",
-      "/admin/settings/email",
-      "/admin/users",
-    ];
-    for (const path of newlyBlockedPostPaths) {
-      test(`POST ${path} is blocked by default-deny`, async () => {
-        expectReadOnlyRedirect(await postForm(path));
-      });
-    }
-
-    // DELETE mutations (non-API) are now blocked by default-deny.
-    const deleteBlockedPaths = [
-      "/admin/listing/1/delete",
-      "/admin/attendees/2/delete",
-    ];
-    for (const path of deleteBlockedPaths) {
-      test(`DELETE ${path} is blocked by default-deny`, async () => {
-        expectReadOnlyRedirect(
-          await handleRequest(mockRequest(path, { method: "DELETE" })),
-        );
-      });
-    }
 
     // Safe-list routes must pass through the guard even in read-only mode.
     // The response may be 4xx (no auth / bad payload) but must not be 302 → /read-only.

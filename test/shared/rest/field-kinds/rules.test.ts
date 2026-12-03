@@ -33,6 +33,7 @@ const SAMPLES: Record<FieldKind, [good: unknown, ...bad: unknown[]]> = {
   rating: [5, 6],
   recurringInterval: ["", "fortnight"],
   sealedText: [" Secret ", ""],
+  select: ["a", "z"],
   switch: [false, "yes"],
   text: ["", null],
   weekdays: [["Monday"], ["monday"]],
@@ -127,6 +128,11 @@ describe("FIELD_KINDS rules", () => {
         "Invalid length: Expected !0 but received 0",
         false,
       ],
+      select: [
+        "a",
+        'Invalid type: Expected ("a" | "b") but received "z"',
+        true,
+      ],
       switch: [
         false,
         'Invalid type: Expected boolean but received "yes"',
@@ -212,6 +218,11 @@ describe("FIELD_KINDS rules", () => {
         'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
       ],
       sealedText: ["box_name is required", "box_name is required", ""],
+      select: [
+        undefined,
+        "box_name has an invalid value",
+        "box_name has an invalid value",
+      ],
       switch: [
         undefined,
         "box_name must be a boolean",

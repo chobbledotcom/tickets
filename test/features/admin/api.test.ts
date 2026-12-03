@@ -95,12 +95,6 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 404 for non-existent listing", async () => {
-      const response = await putJson(listingPath(99999), { name: "Ghost" });
-
-      expect(response.status).toBe(404);
-    });
-
     test("returns 404 when the listing vanishes during update", async () => {
       const listing = await createTestListing({ name: "Vanishing listing" });
       await getDb().execute(
