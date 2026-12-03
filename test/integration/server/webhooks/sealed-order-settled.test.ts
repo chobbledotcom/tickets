@@ -31,6 +31,11 @@ import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { installRecordingFetch } from "#test-utils/mocks.ts";
+import {
+  releasedPayment,
+  reservedPayment,
+} from "#test-utils/processed-payments.ts";
+import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 const OWN_THANKS = "https://example.com/the-order-says-thanks";
 
@@ -228,6 +233,42 @@ const REJECTED: [string, Rejected][] = [
   ],
 ];
 
+/** A refunded malformed charge whose first callback stores no booking yet.
+ * `first` runs that callback, and `status` is its answer. `after` is what
+ * happens before the next callback. The order must stay whole until a
+ * callback stores the booking, because the booking reads the buyer from it. */
+type Interruption = {
+  readonly first: (
+    malformed: () => Promise<Response>,
+    sessionId: string,
+  ) => Promise<Response>;
+  readonly status: number;
+  readonly after?: (sessionId: string) => Promise<void>;
+};
+
+const INTERRUPTED: [string, Interruption][] = [
+  [
+    // The holder fails before it stores the booking and gives the session
+    // back.
+    "a malformed charge keeps the whole order while another callback holds the session",
+    {
+      after: releasedPayment,
+      first: async (malformed, sessionId) => {
+        await reservedPayment(sessionId);
+        return malformed();
+      },
+      status: 200,
+    },
+  ],
+  [
+    "a malformed charge whose money records failed keeps the whole order until a later callback finishes them",
+    {
+      first: (malformed) => withRefundLedgerFault(malformed),
+      status: 503,
+    },
+  ],
+];
+
 describeWithEnv("a settled sealed checkout order", { db: true }, () => {
   const { checkedOut, open } = useCardShop();
   const errors = setupErrorSpy();
@@ -311,6 +352,28 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
         { amount: 1000, paymentIntent: checkout.paymentIntent },
       ]);
       expect(await rosterOf(shop)).toEqual(rejected.booked);
+    });
+  }
+
+  for (const [name, interruption] of INTERRUPTED) {
+    test(name, async () => {
+      const { checkout, opened } = await checkedOut();
+      using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
+      const malformed = () =>
+        deliverPayment(opened, checkout, { currency: null });
+      const first = await interruption.first(malformed, checkout.id);
+      const afterFirst = await stored(checkout);
+      await interruption.after?.(checkout.id);
+
+      expect((await malformed()).status).toBe(200);
+
+      expect(first.status).toBe(interruption.status);
+      expect(afterFirst).toEqual(holding(orderOf(opened)));
+      expect(await stored(checkout)).toEqual(holding(receiptOf(opened)));
+      expect(await rosterOf(opened)).toEqual([["Sealed Buyer", 0]]);
+      expect(opened.fake.refunds).toEqual([
+        { amount: 2000, paymentIntent: checkout.paymentIntent },
+      ]);
     });
   }
 

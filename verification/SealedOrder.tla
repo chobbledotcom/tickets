@@ -61,12 +61,18 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* long its checkout takes payment, then the webhook retry window. It does
 \* not come from the retention that the prune uses, so a short retention
 \* fails RetentionSafe.
-\* Two order writes are outside this model. A SumUp checkout keeps its order
+\* One order write is outside this model. A SumUp checkout keeps its order
 \* in its own sumup_checkouts row, which replaceOrder turns into a receipt.
 \* That row has its own prune clock and the SumUp recovery machine, so this
-\* model does not cover it. redactRejectedOrderAnswers removes only the typed
-\* text from the order of a rejected charge. The order keeps every fact that
-\* a replay or a refund reads, so the model counts it as the order.
+\* model does not cover it.
+\* A refunded rejected charge cannot book. keepRejectedOrderReceipt in
+\* settled-order.ts replaces its order with a receipt. settleRejectedCharge
+\* in rejected-target.ts calls it only after the ghost row and the stored
+\* outcome are durable, or when the order cannot read as a booking. A
+\* delivery that finds a held row with no stored outcome leaves the order
+\* whole, because the holder reads the buyer from it. RejectedReceiptFacts
+\* transcribes those rows. The webhook tests in sealed-order-settled.test.ts
+\* check them end to end.
 \* The proof checks Init against Safety, then checks that each Next step
 \* from any state that satisfies Safety keeps Safety. This is induction. It
 \* does not prove all production inputs, durable atomicity or completion.
@@ -154,7 +160,8 @@ Settled(rowState, ledgerState) ==
 
 \* An alarm is false when the session it names is already settled. A receipt
 \* also shows the settle, because KeepReceipt writes it only after a final
-\* row, even when the row and the ledger leg are gone.
+\* row or after a refunded rejected charge, even when the row and the ledger
+\* leg are gone.
 \* @type: ($deliveryFactsFact) => Bool;
 AlarmsWhenSettled(fact) ==
   /\ fact.alarms
@@ -200,8 +207,11 @@ LedgerMatchesSettlement ==
   /\ (bookings >= 1) => (ledger = "recorded")
   /\ (row = "finalized") => (ledger = "recorded")
 
-\* A receipt is written after a final row, and a delivery that reads a receipt
-\* never reserves the row. So no reservation sits beside a receipt. The
+\* A receipt is written after a final row, or after a rejected charge that
+\* gave its row back. A delivery that reads a receipt never reserves the row.
+\* So no reservation sits beside a receipt. A rejected receipt beside a
+\* racing hold breaks this law: the holder would store its ghost from a
+\* receipt that holds no buyer. The
 \* payment row can go before the receipt does, so a receipt can outlive the
 \* settlement of its session. That state is allowed, and no delivery books
 \* from it.
@@ -229,8 +239,10 @@ SafeReplay(fact) ==
           ELSE fact.answer = "settled" /\ fact.held = 0 /\
                fact.refunds = 1 /\ fact.refundLegs = 1
 
-\* All four passes and both provider clocks must be present.
+\* All four passes and both provider clocks must be present. The rejected
+\* path must write its receipt after a final row with a durable ghost.
 Coverage ==
+  /\ \E fact \in RejectedReceiptFacts : fact.rowBefore = "failed"
   /\ \A provider \in {"stripe", "square"} :
        \E fact \in RetentionFacts : fact.provider = provider /\ fact.age = 0
   /\ \A pass \in 1..4 :
@@ -367,9 +379,12 @@ ReleaseReserved == RowGoes({"reserved"})
 \* After the outcome, keepOrderReceipt replaces the order with a receipt. It
 \* is a separate write, so a crash can leave the order in place. A replay of
 \* the final row writes it again. A supplied fact names each row state after
-\* which production writes the receipt.
+\* which production writes the receipt. ReceiptFacts holds the rows of a
+\* settled session. RejectedReceiptFacts holds the rows after which a
+\* refunded rejected charge writes its receipt: a final row with a durable
+\* ghost, or no row when the order cannot read as a booking.
 KeepReceipt ==
-  \E fact \in ReceiptFacts :
+  \E fact \in ReceiptFacts \cup RejectedReceiptFacts :
     /\ fact.rowBefore = row
     /\ bundle = "order"
     /\ SetBundle("receipt")
