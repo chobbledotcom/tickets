@@ -34,7 +34,13 @@ import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { checkedValues } from "#shared/forms/validation.ts";
 import { matchKey } from "#shared/keys.ts";
-import { validateCalcValue } from "#shared/price-modifier.ts";
+import {
+  type CalcKind,
+  type ModifierDirection,
+  type ModifierScope,
+  type ModifierTrigger,
+  validateCalcValue,
+} from "#shared/price-modifier.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -60,6 +66,17 @@ import { handleAnswerLinks, handleScopeLinks } from "./modifier-links.ts";
 import { makeMoneyAdjustHandler } from "./money-adjust.ts";
 import { recordEditPage } from "./record-edit-page.ts";
 
+/** The choice a select box holds. The form fills it, so it is present. */
+const choice = <Value extends string>(value: string | null): Value =>
+  value as Value;
+
+/** A whole-number box's value. A blank box is no value. */
+const countOrNull = (value: string | number | null): number | null =>
+  value === null || value === "" ? null : Number(value);
+
+/** A whole-number box's value. A blank box is zero. */
+const countOrZero = (value: string | number | null): number => Number(value);
+
 /** Build modifier input from validated form values. The value is stored as
  * the positive magnitude the owner typed. The signed engine value is
  * computed where modifiers are applied to a checkout. A promo code is kept
@@ -69,33 +86,35 @@ import { recordEditPage } from "./record-edit-page.ts";
 const extractModifierInput = async (
   values: ModifierFormValues,
 ): Promise<ModifierInput> => {
-  const code = values.trigger === "code" ? values.code.trim() : "";
+  const trigger = choice<ModifierTrigger>(values.trigger);
+  const code = trigger === "code" ? values.code.trim() : "";
   return {
     active: values.active === "1",
-    calcKind: values.calcKind,
-    calcValue: values.calcValue,
+    calcKind: choice<CalcKind>(values.calcKind),
+    calcValue: Number(values.calcValue),
     code,
     codeIndex: code ? await hmacHash(matchKey(code)) : null,
-    direction: values.direction,
-    maxPerOrder: values.trigger === "answer" ? values.maxPerOrder : null,
-    minSubtotal: toMinorUnits(values.minSubtotal),
-    minVisits: values.minVisits,
+    direction: choice<ModifierDirection>(values.direction),
+    maxPerOrder: trigger === "answer" ? countOrNull(values.maxPerOrder) : null,
+    minSubtotal: toMinorUnits(Number(values.minSubtotal)),
+    minVisits: countOrZero(values.minVisits),
     name: values.name,
-    scope: values.scope,
-    stock: values.stock,
-    trigger: values.trigger,
+    scope: choice<ModifierScope>(values.scope),
+    stock: countOrNull(values.stock),
+    trigger,
   };
 };
 
 const modifierValuesError = (values: ModifierFormValues): string | null => {
+  const calcKind = choice<CalcKind>(values.calcKind);
   const valueError = validateCalcValue(
-    values.calcKind,
-    values.calcValue,
-    values.direction,
+    calcKind,
+    Number(values.calcValue),
+    choice<ModifierDirection>(values.direction),
   );
   if (valueError) return t(valueError);
-  return values.calcKind === "fixed" &&
-    exceedsCurrencyPrecision(values.calcValue)
+  return calcKind === "fixed" &&
+    exceedsCurrencyPrecision(Number(values.calcValue))
     ? "Amount has more decimal places than your currency allows"
     : null;
 };
@@ -173,7 +192,6 @@ const loadModifierEditPanel = async (
 };
 
 const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
-  deleteLabelKey: "modifiers.delete.submit",
   edit: (modifier, ctx, rejected) =>
     loadModifierEditPanel(
       modifier,

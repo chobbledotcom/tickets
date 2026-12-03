@@ -1,111 +1,139 @@
 /**
- * Group form field definitions — create (no slug, auto-generated) and edit
- * (slug appended between name and description).
+ * Group form fields — create (no slug, auto-generated) and edit (slug added
+ * after the name). The field facts come from GROUP_FIELDS. This module adds
+ * the form order and the box texts.
  */
 
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
-import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
-import type { ChoiceField, Field, InputField } from "#shared/forms/field.ts";
+import type { FormValues } from "#shared/forms/definition.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
+import { firstOf } from "#shared/required-value.ts";
+import type { FieldSpec, FormField } from "#shared/rest/field-specs.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 import {
-  buildDescriptionField,
-  buildHiddenField,
+  fieldsFormFrom,
+  fieldsToBoxes,
+} from "#templates/fields/record-fields.ts";
+import {
   getSlugField,
-  wholeNumberFieldShape,
+  validateDescription,
 } from "#templates/fields/validators.ts";
 
-/** Max attendees field for group forms */
-const getGroupMaxAttendeesField = () => {
-  const label = t("fields.group.max_attendees");
+/** The group fields by key. The list is static, so every key is present. */
+const GROUP_BY_KEY: Readonly<Record<string, FieldSpec>> = Object.fromEntries(
+  GROUP_FIELDS.map((field) => [field.key, field]),
+);
+
+/** One field of the group list. */
+const groupField = (key: string): FieldSpec => GROUP_BY_KEY[key]!;
+
+/** The catalog keys of the group form. */
+/* jscpd:ignore-start -- static data, not code */
+const GROUP_COPY = {
+  descriptionHint: "fields.group.description_hint",
+  descriptionPlaceholder: "fields.listing.description_placeholder",
+  descriptionText: "fields.listing.description",
+  hidden: "fields.listing.hidden_group",
+  hiddenHint: "fields.listing.hidden_hint_group",
+  hiddenLabel: "fields.listing.hidden_label",
+  maxAttendees: "fields.group.max_attendees",
+  maxAttendeesHint: "fields.group.max_attendees_hint",
+  name: "fields.group.name",
+  namePlaceholder: "fields.group.name_placeholder",
+  terms: "fields.group.terms",
+  termsHint: "fields.group.terms_hint",
+} as const;
+/* jscpd:ignore-end */
+
+/** The catalog keys of one group toggle. */
+const toggleCopy = (name: string) => {
+  const key = columnName(name);
   return {
-    // The page draws the column default, and a blank box is refused instead
-    // of read as that default.
-    defaultValue: "0",
-    hint: t("fields.group.max_attendees_hint"),
-    label,
-    min: 0,
-    name: "maxAttendees",
-    required: true,
-    // The catalog kind (nonNegativeInt) is the declaration the group JSON
-    // API enforces. The form refuses the same fraction.
-    ...wholeNumberFieldShape(label),
-  } satisfies InputField<"maxAttendees">;
+    hint: `fields.group.${key}_hint`,
+    label: `fields.group.${key}`,
+    optionLabel: `fields.group.${key}_label`,
+  };
 };
 
-/** Group description field */
-const getGroupDescriptionField = () =>
-  buildDescriptionField(t("fields.group.description_hint"), formattingHint());
-
-/** A single "is" checkbox for a group form field. The label, hint, and option
- * copy all live under `fields.group.<name>` in the message catalog. Toggling
- * the box reveals companion UI on the edit page via the CSS sibling trick. */
-const getGroupCheckboxField =
-  <Name extends GroupToggleName>(name: Name) =>
-  (): ChoiceField<"checkbox-group", "1", Name> => ({
-    hint: t(`fields.group.${columnName(name)}_hint`),
-    label: t(`fields.group.${columnName(name)}`),
-    name,
-    options: [
-      { label: t(`fields.group.${columnName(name)}_label`), value: "1" },
-    ],
-    type: "checkbox-group",
-  });
-
-/** The toggles a group form offers, in display order. "Is a package"
- * Toggling it reveals the per-listing price override table on the edit page.
- * "Hide listings within package" and "Show hidden listings" each apply to one
- * group kind. The edit page reveals and hides them via the same CSS trick.
- * See the form-visibility section of the stylesheet. */
-const groupToggleNames = [
+/** The group toggles, in display order. */
+const GROUP_TOGGLE_NAMES = [
   "isPackage",
   "hidePackageListings",
   "scanChecksInAllListings",
   "showHiddenListings",
 ] as const;
-type GroupToggleName = (typeof groupToggleNames)[number];
 
-/** Group form fields for creation (no slug - auto-generated) */
-const groupCreateFields = () => {
-  const groupHiddenField = buildHiddenField("Group");
+/** The refusal of text past the terms cap. */
+const validateTerms = (value: string): string | null =>
+  value.length > MAX_TEXTAREA_LENGTH
+    ? t("fields.validation.terms_max", { max: MAX_TEXTAREA_LENGTH })
+    : null;
+
+/** The group form fields, in display order. */
+const groupFormFields = (): FormField[] => {
+  const formatting = formattingHint();
   return [
     {
-      label: t("fields.group.name"),
-      name: "name",
-      placeholder: t("fields.group.name_placeholder"),
+      ...groupField("name"),
+      label: GROUP_COPY.name,
+      placeholder: GROUP_COPY.namePlaceholder,
       required: true,
-      type: "text",
     },
-    getGroupDescriptionField(),
-    getGroupMaxAttendeesField(),
     {
-      hint: t("fields.group.terms_hint"),
-      hintHtml: formattingHint(),
-      label: t("fields.group.terms"),
-      markdown: true,
-      maxlength: MAX_TEXTAREA_LENGTH,
-      name: "termsAndConditions",
-      type: "textarea",
-      validate: (value: string) =>
-        value.length > MAX_TEXTAREA_LENGTH
-          ? t("fields.validation.terms_max", { max: MAX_TEXTAREA_LENGTH })
-          : null,
+      ...groupField("description"),
+      hint: GROUP_COPY.descriptionHint,
+      hintFirst: true,
+      hintHtml: formatting,
+      label: GROUP_COPY.descriptionText,
+      max: MAX_TEXTAREA_LENGTH,
+      placeholder: GROUP_COPY.descriptionPlaceholder,
+      required: false,
+      validate: validateDescription,
     },
-    groupHiddenField,
-    ...groupToggleNames.map((name) => getGroupCheckboxField(name)()),
-  ] as const satisfies readonly Field[];
+    {
+      ...groupField("maxAttendees"),
+      hint: GROUP_COPY.maxAttendeesHint,
+      label: GROUP_COPY.maxAttendees,
+      required: true,
+    },
+    {
+      ...groupField("termsAndConditions"),
+      hint: GROUP_COPY.termsHint,
+      hintHtml: formatting,
+      label: GROUP_COPY.terms,
+      max: MAX_TEXTAREA_LENGTH,
+      required: false,
+      validate: validateTerms,
+    },
+    {
+      ...groupField("hidden"),
+      hint: GROUP_COPY.hiddenHint,
+      legendLabel: GROUP_COPY.hidden,
+      optionLabel: GROUP_COPY.hiddenLabel,
+    },
+    ...GROUP_TOGGLE_NAMES.map((name) => ({
+      ...groupField(name),
+      ...toggleCopy(name),
+    })),
+  ] as FormField[];
 };
 
-export const getGroupCreateForm = defineFieldsForm(groupCreateFields);
+const groupCreateFields = () => fieldsToBoxes(groupFormFields());
 
-/** Group form field definitions (edit - includes slug) */
+export const getGroupCreateForm = fieldsFormFrom(groupCreateFields);
+
+/** The edit form: the create form with the slug after the name. */
 const groupEditFields = () => {
-  const [name, ...remainingFields] = groupCreateFields();
-  return [name, getSlugField(), ...remainingFields] as const;
+  const [name, ...remaining] = firstOf(
+    groupCreateFields(),
+    "The group form has no name field",
+  );
+  return [name, getSlugField(), ...remaining] as const;
 };
 
-export const getGroupForm = defineFieldsForm(groupEditFields);
+export const getGroupForm = fieldsFormFrom(groupEditFields);
 
 export type GroupCreateFormValues = FormValues<
   ReturnType<typeof getGroupCreateForm>

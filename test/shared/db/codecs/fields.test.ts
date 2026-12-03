@@ -17,6 +17,17 @@ const listing = fieldCodecs("listings", LISTING_FIELDS);
 const sealedText = (text: string): Promise<EnvKeyEncrypted> => encrypt(text);
 
 describe("field codecs", () => {
+  test("gives a select field its typed codec", () => {
+    const codecs = fieldCodecs("box", [
+      {
+        choices: [{ label: "a", value: "a" }],
+        key: "choice",
+        kind: "select",
+      },
+    ] as const);
+    expect(Object.keys(codecs)).toEqual(["choice"]);
+  });
+
   test("names each stored JSON field by its table when its value is invalid", () => {
     expect(() => listing.bookable_days.decode("bad json", 1)).toThrow(
       "listings.bookable_days",

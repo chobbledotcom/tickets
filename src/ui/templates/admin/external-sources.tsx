@@ -15,7 +15,7 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { flashDataPage } from "#templates/admin/admin-page.tsx";
+import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 /* jscpd:ignore-end */
@@ -109,14 +109,17 @@ const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
   </section>
 );
 
-export const adminExternalSourcesPage = flashDataPage<
-  readonly ExternalSourceEntry[]
->("features.external_sources.name", "externalSources", true, (entries) => (
-  <div class="prose">
-    {entries.length === 0 ? (
-      <p>{t("features.external_sources.empty")}</p>
-    ) : (
-      entries.map(sourceSection)
-    )}
-  </div>
-));
+export const adminExternalSourcesPage = dataPageRenderer(
+  "externalSources",
+  "features.external_sources.name",
+  (entries: readonly ExternalSourceEntry[]) => (
+    <div class="prose">
+      {entries.length === 0 ? (
+        <p>{t("features.external_sources.empty")}</p>
+      ) : (
+        entries.map(sourceSection)
+      )}
+    </div>
+  ),
+  true,
+);

@@ -14,7 +14,7 @@ import type { FlashFields } from "#shared/flash-fields.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableLink, WritableOnly } from "#templates/admin/writable-only.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { RadioOption } from "#templates/components/radio-option.tsx";
@@ -266,38 +266,40 @@ export const adminProviderRefundCasePage = (
   refundCase: ProviderRefundCase,
   flash: FlashFields,
 ): string =>
-  renderAdminPage(
-    "privacy",
+  renderAdminPageSpec({
+    body: (
+      <>
+        <Flash error={flash.error} info={flash.info} success={flash.success} />
+        <div class="prose">
+          <p>
+            <a href="/admin/privacy">← {t("common.back")}</a>
+          </p>
+          <dl>
+            <dt>{t("privacy.refunds.provider")}</dt>
+            <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>
+            <dt>{t("privacy.refunds.reference")}</dt>
+            <dd>{refundCase.reference.reference}</dd>
+            {detailMoneyRows(refundCase).map(([label, value]) => (
+              <>
+                <dt>{t(label)}</dt>
+                <dd>{formattedMoney(value)}</dd>
+              </>
+            ))}
+            <dt>{t("common.status")}</dt>
+            <dd>{stateLabel(refundCase.state)}</dd>
+            {refundCase.reason !== null && (
+              <>
+                <dt>{t("privacy.refunds.reason")}</dt>
+                <dd>{t(REASON_LABELS[refundCase.reason])}</dd>
+              </>
+            )}
+          </dl>
+          <p>{t(STATE_EXPLANATIONS[refundCase.state])}</p>
+          <RefundCaseForm refundCase={refundCase} />
+        </div>
+      </>
+    ),
+    route: "privacy",
     session,
-    t("privacy.refunds.detail_title", { id: refundCase.id }),
-    <>
-      <Flash error={flash.error} info={flash.info} success={flash.success} />
-      <div class="prose">
-        <p>
-          <a href="/admin/privacy">← {t("common.back")}</a>
-        </p>
-        <dl>
-          <dt>{t("privacy.refunds.provider")}</dt>
-          <dd>{PAYMENT_PROVIDERS[refundCase.provider].label}</dd>
-          <dt>{t("privacy.refunds.reference")}</dt>
-          <dd>{refundCase.reference.reference}</dd>
-          {detailMoneyRows(refundCase).map(([label, value]) => (
-            <>
-              <dt>{t(label)}</dt>
-              <dd>{formattedMoney(value)}</dd>
-            </>
-          ))}
-          <dt>{t("common.status")}</dt>
-          <dd>{stateLabel(refundCase.state)}</dd>
-          {refundCase.reason !== null && (
-            <>
-              <dt>{t("privacy.refunds.reason")}</dt>
-              <dd>{t(REASON_LABELS[refundCase.reason])}</dd>
-            </>
-          )}
-        </dl>
-        <p>{t(STATE_EXPLANATIONS[refundCase.state])}</p>
-        <RefundCaseForm refundCase={refundCase} />
-      </div>
-    </>,
-  );
+    title: t("privacy.refunds.detail_title", { id: refundCase.id }),
+  });

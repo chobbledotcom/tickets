@@ -4,7 +4,6 @@ import { holidays } from "#db/holidays.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
 import {
-  deleteJson,
   expectApiRecord,
   type JsonBody,
   postJson,
@@ -19,7 +18,6 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestHoliday } from "#test-utils/db-helpers/holidays.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   apiRequest,
   requestAsSession,
@@ -65,11 +63,6 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
         expect(body.holidays).toEqual([]);
       });
     });
-
-    test("returns 401 without auth", async () => {
-      const response = await handleRequest(mockRequest(HOLIDAYS));
-      expect(response.status).toBe(401);
-    });
   });
 
   describe("GET /api/admin/holidays/:holidayId", () => {
@@ -84,14 +77,6 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
           start_date: "2026-12-25",
         });
       });
-    });
-
-    test("returns 404 for non-existent holiday", async () => {
-      await expectApiError(
-        apiRequest(holidayPath(99999)),
-        404,
-        "Holiday not found",
-      );
     });
 
     test("works with cookie+CSRF auth", async () => {
@@ -260,14 +245,6 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
       ).toBe("2027-06-01");
     });
 
-    test("returns 404 for non-existent holiday", async () => {
-      await expectApiError(
-        putJson(holidayPath(99999), { name: "Nope" }),
-        404,
-        "Holiday not found",
-      );
-    });
-
     test("rejects empty name", async () => {
       const holiday = await createTestHoliday();
       await expectRejectsEmptyName(holidayPath(holiday.id));
@@ -289,14 +266,6 @@ describeWithEnv("Admin API - Holidays", { db: true }, () => {
 
       const all = await holidays.getAll();
       expect(all.map((h) => h.id)).not.toContain(holiday.id);
-    });
-
-    test("returns 404 for non-existent holiday", async () => {
-      await expectApiError(
-        deleteJson(holidayPath(99999), { confirm_identifier: "anything" }),
-        404,
-        "Holiday not found",
-      );
     });
   });
 

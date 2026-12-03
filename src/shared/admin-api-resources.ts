@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one admin JSON API contract: per resource, the URL path, the response
  * envelope keys, and valibot schemas for every wire shape. The CLI client and
