@@ -1,5 +1,6 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { TAX_REVISION_FIELD } from "#routes/admin/ledger/taxed-charges.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
@@ -120,14 +121,28 @@ export const adminLedgerEntryNewPage = ({
     </LedgerEntryForm>,
   );
 
+/** The hidden tax revision of a taxed charge's forms, and nothing for any
+ * other entry. */
+const taxRevisionInput = (taxRevision: number | null): Child =>
+  taxRevision === null
+    ? null
+    : hiddenInputs([[TAX_REVISION_FIELD, String(taxRevision)]]);
+
+/** The edit page of one owner-entered entry. A taxed charge carries the tax
+ * revision that the page shows, so a save from an old page is refused.
+ * `amount` is the amount the page shows and the delete form confirms. */
 export const adminLedgerEntryEditPage = ({
+  amount,
   transfer,
   names,
   values,
   returnUrl,
   session,
   error,
+  taxRevision,
 }: LedgerEntryPageData & {
+  amount: number;
+  taxRevision: number | null;
   transfer: Transfer;
 }): string =>
   ledgerEntryPage(
@@ -138,6 +153,9 @@ export const adminLedgerEntryEditPage = ({
       <div class="prose">
         <h1>{t("admin.ledger.edit.heading")}</h1>
         <p>{humanDescription(transfer, accountCellFor(names))}</p>
+        {taxRevision === null ? null : (
+          <p>{t("admin.ledger.taxed_charge.hint")}</p>
+        )}
       </div>
       <LedgerEntryForm
         action={`/admin/ledger/entries/${transfer.id}/edit`}
@@ -145,19 +163,28 @@ export const adminLedgerEntryEditPage = ({
         fieldsHtml={ledgerEntryForm.render(values)}
         icon="save"
         returnUrl={returnUrl}
-      />
+      >
+        {taxRevisionInput(taxRevision)}
+      </LedgerEntryForm>
       <ConfirmForm
         action={`/admin/ledger/entries/${transfer.id}/delete`}
         buttonText={t("admin.ledger.delete.submit")}
         label={t("admin.ledger.delete.label")}
-        name={formatCurrency(transfer.amount)}
+        name={formatCurrency(amount)}
         returnUrl={returnUrl}
       >
+        {taxRevisionInput(taxRevision)}
         <h2>{t("admin.ledger.delete.heading")}</h2>
-        <p>{t("admin.ledger.delete.warning")}</p>
+        <p>
+          {t(
+            taxRevision === null
+              ? "admin.ledger.delete.warning"
+              : "admin.ledger.taxed_charge.delete_warning",
+          )}
+        </p>
         <p>
           {t("admin.ledger.delete.confirm_prompt", {
-            amount: formatCurrency(transfer.amount),
+            amount: formatCurrency(amount),
           })}
         </p>
       </ConfirmForm>

@@ -24,7 +24,7 @@ import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
 import { pickContactInfo } from "#shared/contact-info.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
-import { isTaxAssessmentConflict } from "#shared/tax/store.ts";
+import { onTaxConflict } from "#shared/tax/store.ts";
 import type { Attendee, ContactInfo } from "#types";
 
 /** One attendee edit, fully parsed. */
@@ -107,18 +107,16 @@ export const saveAttendeeEdit = async (
     hasRealLine,
     taxPlan,
   );
-  const result = await attendeesApi
-    .applyAttendeeAtomicEdit(
+  const result = await onTaxConflict(
+    attendeesApi.applyAttendeeAtomicEdit(
       attendee.id,
       piiAfterEdit(attendee, contact),
       desired,
       true,
       { ...work, after: [...work.after, ...edit.extraWork] },
-    )
-    .catch((error: unknown) => {
-      if (isTaxAssessmentConflict(error)) return null;
-      throw error;
-    });
+    ),
+    null,
+  );
   if (result === null) return { ok: false, reason: "tax_changed" };
   if (!result.success) return { ok: false, reason: result.reason };
 
