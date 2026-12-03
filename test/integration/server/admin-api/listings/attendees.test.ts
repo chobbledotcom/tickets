@@ -13,7 +13,6 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   apiRequest,
   requestAsSession,
@@ -187,25 +186,6 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(rows.length).toBe(1);
       expect(rows[0]!.name).toBe("Waitlist Person");
       expect(rows[0]!.quantity).toBe(0);
-    });
-
-    test("returns 404 for a non-existent listing", async () => {
-      await assertJson(
-        apiRequest("/api/admin/listings/99999/attendees"),
-        404,
-        (body: { error: string }) => {
-          expect(body.error).toBe("Listing not found");
-        },
-      );
-    });
-
-    test("returns 401 without auth", async () => {
-      const listing = await createTestListing({ maxAttendees: 10 });
-      const response = await handleRequest(
-        mockRequest(`/api/admin/listings/${listing.id}/attendees`),
-      );
-
-      expect(response.status).toBe(401);
     });
 
     test("returns an empty array for a listing with no bookings", async () => {

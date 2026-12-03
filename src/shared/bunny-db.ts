@@ -13,7 +13,10 @@ import {
   requireListedDatabase,
 } from "#db/host.ts";
 import { defineApiClient } from "#shared/api-client.ts";
-import { databasePageSchema } from "#shared/bunny-answers.ts";
+import {
+  BUNNY_DB_STORAGE_REGION,
+  databasePageSchema,
+} from "#shared/bunny-answers.ts";
 import { bunnyDryRunFetch } from "#shared/bunny-api.ts";
 import { getBunnyApiKey } from "#shared/config.ts";
 import { jsonHeaders } from "#shared/fetch.ts";
@@ -37,13 +40,6 @@ const dbClient = defineApiClient({
   fetchImpl: bunnyDryRunFetch,
   headers: () => jsonHeaders({ AccessKey: getBunnyApiKey() }),
 });
-
-/**
- * Storage region for new databases. Bunny only exposes two storage zones —
- * `eu-west-1` (EU) and `us-east-1` (NA) — confirmed via
- * `GET /database/v1/config`. See scripts/bunny-regions.ts.
- */
-export const STORAGE_REGION = "eu-west-1";
 
 /** One region Bunny reports it can host a database node in. */
 const RegionConfigSchema = v.object({ id: v.string() });
@@ -160,7 +156,7 @@ const createDatabaseImpl: CreateDatabaseFn = async (name) => {
         name,
         primary_regions: regions.value.primaryRegions,
         replicas_regions: regions.value.replicaRegions,
-        storage_region: STORAGE_REGION,
+        storage_region: BUNNY_DB_STORAGE_REGION,
       }),
       method: "POST",
     },
