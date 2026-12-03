@@ -168,7 +168,6 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
       render: imageGrid,
       ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
     },
-    resource: "images",
   });
 
 export const adminImageNewPage: FlashPageRenderer = (session, error, success) =>

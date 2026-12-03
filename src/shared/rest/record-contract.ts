@@ -315,8 +315,10 @@ export interface RecordSpec<
     | undefined = keyof FullRowOf<Shape> & string,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
 > extends AfterCommitConfig {
-  /** The words the activity log uses for this record. */
-  readonly activityName: string;
+  /** The words the activity log uses for this record. A record with an API
+   * entry that names it the same way leaves this out: the entry's label is
+   * the name. A record with no entry, or a different name, states it. */
+  readonly activityName?: string;
   /** A join write inside the row write's transaction. Runs before the order
    * append and the activity log. */
   readonly afterWrite?: (
@@ -411,6 +413,9 @@ export interface AdminRecord<
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
 > extends RecordSpec<Shape, NameField, Surface>,
     RecordSurface {
+  /** The words the activity log uses: the declared name, else the label of
+   * the API entry. */
+  readonly activityName: string;
   readonly create: PlannedCommand<
     [input: InputOf<Shape>],
     Answers["create"],

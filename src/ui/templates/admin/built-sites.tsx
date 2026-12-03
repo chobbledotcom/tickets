@@ -69,7 +69,6 @@ export const builtSiteToFieldValues = (
  *  tiers, so it stays outside the record pages. */
 export const builtSitePages = defineRecordPages(builtSiteRecord, {
   renderFields: formFields(getBuiltSiteForm),
-  resource: "built_sites",
 });
 
 type BuiltSiteRenderValues = FormRenderValuesFor<

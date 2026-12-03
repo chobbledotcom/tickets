@@ -108,7 +108,6 @@ export const getReviewPages = (
       guide: true,
       intro: listIntro,
     },
-    resource: "reviews",
   });
 
 export const reviewDeletePage = recordDeletePage<Review>("reviewDelete", {

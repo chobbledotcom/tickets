@@ -10,6 +10,7 @@ import { records } from "#db/record-table.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
+import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
 import { newsEditPanel } from "#templates/admin/news.tsx";
 import type { NewsPost } from "#types";
 import { defineSiteContentPage } from "./site-content-page.ts";
@@ -18,7 +19,7 @@ import { defineSiteContentPage } from "./site-content-page.ts";
 export const newsPage: EditEntityPage<NewsPost> =
   defineSiteContentPage<NewsPost>({
     ...recordPageIds(newsRecord),
-    deleteLabelKey: "news.delete.submit",
+    deleteLabelKey: deleteLabelKeyOf(newsRecord),
     editPanel: newsEditPanel,
     itemType: "news",
     load: (id) => records.news_posts.find(id),
