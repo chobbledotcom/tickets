@@ -9,7 +9,6 @@ import {
 } from "#scripts/verify-models/spec.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
-const vat = dataFrom(() => import("#scripts/verify-models/vat.ts"));
 const sumup = dataFrom(() => import("#scripts/verify-models/sumup.ts"));
 const review = dataFrom(() => import("#scripts/verify-models/review.ts"));
 const split = dataFrom(
@@ -102,7 +101,7 @@ export const VERIFICATION_MODULES = [
     data: "modalFocusModelData",
     module: "ModalFocus",
   }),
-  {
+  modelFrom(() => import("#scripts/verify-models/vat.ts"), {
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/vat.ts",
@@ -111,21 +110,12 @@ export const VERIFICATION_MODULES = [
       "src/shared/tax/transitions.ts",
     ],
     controls: [
-      {
-        data: vat((m) => m.corruptVatData),
-        name: "a changed historical assessment",
-        phase: "step",
-      },
-      {
-        data: vat((m) => m.corruptVatChargeData),
-        name: "a charge change on a refunded sale",
-        phase: "step",
-      },
+      ["a changed historical assessment", "step", "corruptVatData"],
+      ["a charge change on a refunded sale", "step", "corruptVatChargeData"],
     ],
-    data: vat((m) => m.vatModelData),
-    kind: "model",
+    data: "vatModelData",
     module: "VatLedger",
-  },
+  }),
   modelFrom(() => import("#scripts/verify-models/square.ts"), {
     context: [
       "verification/ModelRules.tla",
