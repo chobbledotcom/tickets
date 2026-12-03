@@ -28,11 +28,15 @@ export interface DeclaredRoute {
 
 const MISSING_ID = "999999";
 
+/** Every resource with its table entry. */
+const RESOURCE_ENTRIES = Object.entries(ADMIN_API_RESOURCES) as [
+  string,
+  AdminApiResource,
+][];
+
 /** The routes of every resource, with the custom routes in place of the
  *  standard route at the same method and path. */
-export const declaredRoutes = (
-  Object.entries(ADMIN_API_RESOURCES) as unknown as [string, AdminApiResource][]
-).flatMap(([, entry]) => {
+export const declaredRoutes = RESOURCE_ENTRIES.flatMap(([, entry]) => {
   const base = `/api/admin/${entry.path}`;
   const idParam = adminApiIdParam(entry.label);
   const one = `${base}/:${idParam}`;
