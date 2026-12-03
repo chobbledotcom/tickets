@@ -2,6 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it as test } from "@std/testing/bdd";
 import {
+  catalogStemOf,
+  deleteLabelKeyOf,
   recordDeletePage,
   resourceDeletePage,
 } from "#templates/admin/delete-page.tsx";
@@ -189,6 +191,25 @@ describe("admin resource page factory", () => {
 
 describe("delete page table", () => {
   beforeAll(setupAdminPageTest);
+
+  test("gives a record the stem and delete key of its delete page", () => {
+    const record = {
+      deleteDestination: "reviewDelete",
+      list: "siteReviews",
+    } as const;
+
+    expect(catalogStemOf(record)).toBe("reviews");
+    expect(deleteLabelKeyOf(record)).toBe("reviews.delete.submit");
+  });
+
+  test("refuses a record whose delete route has no delete page", () => {
+    expect(() =>
+      catalogStemOf({
+        deleteDestination: "externalSources",
+        list: "externalSources",
+      }),
+    ).toThrow("The delete route externalSources has no delete page");
+  });
 
   test("renders every delete detail from the table and the record", () => {
     const html = recordDeletePage("groupDelete", {

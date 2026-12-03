@@ -56,7 +56,6 @@ export const newsPages = defineRecordPages(newsRecord, {
     ),
   },
   renderFields: formFields(() => newsPostForm),
-  resource: "news",
 });
 
 /** The Edit tab's panel: the pre-filled fields form (name, the editable slug

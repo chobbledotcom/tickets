@@ -48,7 +48,6 @@ const listingRule: RecordRule<ListingInput, Listing> = (input, stored) =>
 export const listingRecord = defineNamedRowRecord<
   RecordShapeOf<Listing, ListingInput, ListingWithCount>
 >()({
-  activityName: "Listing",
   afterCommit: syncListingPrices,
   api: ADMIN_API_RESOURCES.listings,
   // The listing delete, deactivate, and reactivate routes are staff-only, the
