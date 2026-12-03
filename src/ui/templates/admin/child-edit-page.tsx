@@ -9,7 +9,7 @@
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { errorAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { BackButton } from "#templates/components/actions.tsx";
 import type { AdminSession } from "#types";
 
@@ -35,21 +35,27 @@ export const childEditPage =
     formContent: Child,
     after: Child,
   ): string =>
-    errorAdminPage(frame.title, frame.route)(session, error)(
-      <>
-        <p>
-          <BackButton href={frame.backHref}>{frame.backLabel}</BackButton>
-        </p>
-
-        <div class="prose">
-          <h1>{frame.heading}</h1>
+    renderAdminPageSpec({
+      body: (
+        <>
           <p>
-            <small>{frame.context}</small>
+            <BackButton href={frame.backHref}>{frame.backLabel}</BackButton>
           </p>
-        </div>
 
-        <CsrfForm action={frame.formAction}>{formContent}</CsrfForm>
+          <div class="prose">
+            <h1>{frame.heading}</h1>
+            <p>
+              <small>{frame.context}</small>
+            </p>
+          </div>
 
-        {after}
-      </>,
-    );
+          <CsrfForm action={frame.formAction}>{formContent}</CsrfForm>
+
+          {after}
+        </>
+      ),
+      flash: { error },
+      route: frame.route,
+      session,
+      title: frame.title,
+    });

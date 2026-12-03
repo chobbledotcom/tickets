@@ -16,7 +16,7 @@ import {
   type TemplateId,
   type TemplateRequirement,
 } from "#shared/listing-templates.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   GuideVideoLink,
   Icon,
@@ -61,21 +61,23 @@ const createListingFormPage = ({
   template: ReturnType<typeof inferTemplate>;
   title: string;
 }): string =>
-  renderAdminPage(
-    "listingNew",
+  renderAdminPageSpec({
+    body: (
+      <>
+        {beforeForm}
+        <CsrfForm
+          action="/admin/listing"
+          {...listingFormClassAttr(template, defaults)}
+          enctype="multipart/form-data"
+        >
+          {children}
+        </CsrfForm>
+      </>
+    ),
+    route: "listingNew",
     session,
     title,
-    <>
-      {beforeForm}
-      <CsrfForm
-        action="/admin/listing"
-        {...listingFormClassAttr(template, defaults)}
-        enctype="multipart/form-data"
-      >
-        {children}
-      </CsrfForm>
-    </>,
-  );
+  });
 
 const createListingPageFromForm = (
   form: ReturnType<typeof listingFormState>,
@@ -199,29 +201,31 @@ export const adminListingPickerPage = (session: AdminSession): string => {
       "sliders-horizontal",
     ),
   ];
-  return renderAdminPage(
-    "listingNew",
+  return renderAdminPageSpec({
+    body: (
+      <>
+        <ProseIntro
+          heading={t("listings_table.listing_type_picker_heading")}
+          headingTag="h1"
+          intro={
+            <>
+              {t("listings_table.listing_type_picker_subheading")}{" "}
+              {t("listings_table.listing_type_picker_import_prefix")}{" "}
+              <a href="/admin/catalog/import">
+                {t("listings_table.listing_type_picker_import_link")}
+              </a>
+            </>
+          }
+        />
+        <div class="icon-card-grid">
+          {cards.map((card) => listingTypeCard(card))}
+        </div>
+      </>
+    ),
+    route: "listingNew",
     session,
-    t("listings_table.add_listing"),
-    <>
-      <ProseIntro
-        heading={t("listings_table.listing_type_picker_heading")}
-        headingTag="h1"
-        intro={
-          <>
-            {t("listings_table.listing_type_picker_subheading")}{" "}
-            {t("listings_table.listing_type_picker_import_prefix")}{" "}
-            <a href="/admin/catalog/import">
-              {t("listings_table.listing_type_picker_import_link")}
-            </a>
-          </>
-        }
-      />
-      <div class="icon-card-grid">
-        {cards.map((card) => listingTypeCard(card))}
-      </div>
-    </>,
-  );
+    title: t("listings_table.add_listing"),
+  });
 };
 
 /** The physical product and custom templates collect pictures while the
