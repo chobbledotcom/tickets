@@ -287,10 +287,8 @@ export const buildCreateForm = (
   startDate: string,
 ): ParsedAttendeeForm => ({
   ...BLANK_CONTACT_INFO,
-  adjustments: [null, null, null],
   dayCount: 1,
   lines: buildFormLines(renderListings, [], packagePaths, preselectedQty),
-  payments: [null, null, null],
   returnUrl: "",
   startDate,
   statusId: null,
@@ -309,10 +307,8 @@ export const buildEditFormFromAttendee = (
     hasMixedTimings: shared.hasMixedTimings,
     parsed: {
       ...pickContactInfo(attendee),
-      adjustments: [null, null, null],
       dayCount: shared.dayCount,
       lines: buildFormLines(renderListings, existing, packagePaths, new Map()),
-      payments: [null, null, null],
       returnUrl: "",
       startDate: shared.startDate,
       statusId: attendee.status_id,
@@ -432,6 +428,7 @@ const assembleTemplateData = (
       orderSummary?.fullPrice ?? 0,
       orderSummary?.depositPaid ?? 0,
     ),
+    currency: settings.currency,
     dateError: opts.dateError ?? null,
     formError: opts.formError ?? null,
     // The shared date range only affects daily listings. The form's rendered
@@ -454,7 +451,7 @@ const assembleTemplateData = (
     selectedAnswerIds: opts.selectedAnswerIds ?? [],
     selectedTextAnswers: opts.selectedTextAnswers ?? new Map(),
     statuses,
-    taxEnabled: settings.tax.mode !== "none",
+    taxPolicy: settings.tax,
     topWarnings: warnings.top,
   };
 };

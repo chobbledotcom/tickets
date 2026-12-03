@@ -1,5 +1,6 @@
 // effects: pure
 import * as v from "valibot";
+import { sumByKey } from "#fp";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import {
   type TaxAssessment,
@@ -91,3 +92,28 @@ export const assessTax = (
     ),
   };
 };
+
+/** A gross amount that one listing sold, before tax. */
+export type ListingGross = { gross: number; listingId: number };
+
+/** The tax on listing gross amounts and taxable one-off charges, with no
+ * modifiers. Amounts for one listing are summed first. The server and the
+ * running total in the browser both price a manual add with it. */
+export const assessListingGross = (
+  lines: readonly ListingGross[],
+  policy: TaxPolicy,
+  charges: readonly number[] = [],
+): TaxAssessment =>
+  assessTax(
+    {
+      charges: charges.map((gross) => ({ gross })),
+      lines: taxBasisLines(
+        sumByKey(
+          (line: ListingGross) => line.listingId,
+          (line: ListingGross) => line.gross,
+        )(lines),
+      ),
+      modifiers: [],
+    },
+    policy,
+  );
