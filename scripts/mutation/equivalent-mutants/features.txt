@@ -258,15 +258,6 @@ src/features/admin/attendee-page-data.ts::assembleTemplateData.questions~0wxrma2
 src/features/admin/attendee-page-data.ts::assembleTemplateData.selectedTextAnswers~0av0z2p  ?? → || audited:1ya6kbw # the value is a Map or undefined, and Maps are truthy
 src/features/admin/attendee-questions.ts::loadQuestionsForExisting.selectedAnswerIds~0qpejdr  ?? → || audited:1jgn8hq # the answer map answers an array or undefined, and arrays are truthy
 
-# Rejected-charge resume guard (rejected-target.ts): the guard runs only when
-# reserveSession returned an existing row, and a stored session row is in
-# exactly one of three shapes — finalized (attendee set, empty failure), a
-# fresh hold (both empty), or failed (both set, the resume case). An anchor
-# row is written in the same transaction as the session's failure_data
-# (storeClaimedPlaceholder), so a fresh hold never coexists with a held anchor.
-src/features/api/payment-processing/rejected-target.ts::resumeRejectedTarget~09wjg6v ||→&&  audited:050ac3i   # on a fresh hold the mutant falls through to findHeldAnchor, but no anchor can be held then (atomic store above), so that path returns as the guard does; finalized and failed rows agree under both operators
-src/features/api/payment-processing/rejected-target.ts::resumeRejectedTarget~18fdbdr →"mutated"  audited:050ac3i   # failureData is encrypted row state that is never the literal "mutated", so the skip dies only for a fresh hold, whose atomic store leaves no held anchor for findHeldAnchor to find — the resume returns as the real guard does
-
 # Success-redirect ticket URLs (payment-success.ts): the join separator never
 # appears because every producer of result.ticketTokens hands over at most one
 # token — a fresh booking stores [firstAttendee.token] (batchFinalizeStatements

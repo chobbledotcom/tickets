@@ -53,7 +53,7 @@ export const sealedOrder: ModelGuide = {
     "A delivery that finds a live reservation and a pruned order waits and raises no alarm. Once the reservation is stale, the next delivery raises the alarm.",
     "A real callback gives the answer for a whole order beside each row that claims its session. The ledger replay with no row and the result for each row state are copied from the code, not observed. The webhook tests for sealed orders catch a drift between them.",
     "A SumUp order rests in its own row, with its own cleanup and recovery machine. The model does not cover that row or its receipt.",
-    "Removing the typed text from the order of a refused charge keeps every fact that a replay reads, so the model counts that order as whole.",
+    "The rows after which a refused charge writes its receipt are copied from the code, not observed. The webhook tests for sealed orders check them.",
     "A failed session with no ledger leg is forgotten when retention deletes both its row and its receipt. A later delivery then raises the alarm for it.",
     "It does not prove that a callback, a receipt write, or a prune ever happens.",
   ],
@@ -126,6 +126,28 @@ export const sealedOrder: ModelGuide = {
         { name: "bundle after", value: "receipt" },
       ],
       what: "A separate write replaces the order with a receipt. The write changes only the sealed row. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control lets a receipt that only the ledger or the receipt itself settles serve the replay. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
+    },
+    {
+      code: [
+        { path: SETTLED_ORDER, symbol: "keepRejectedOrderReceipt" },
+        {
+          path: "src/features/api/payment-processing/rejected-target.ts",
+          symbol: "settleRejectedCharge",
+        },
+        {
+          path: "scripts/verify-models/sealed-order-receipts.ts",
+          symbol: "REJECTED_RECEIPT_ROWS",
+        },
+        { path: PRODUCER, symbol: "racingRejectedReceiptData" },
+      ],
+      rules: ["KeepReceipt", "NoReservationBesideReceipt", "Coverage"],
+      title: "A refused charge keeps its order until its ghost is stored",
+      values: [
+        { name: "row before", value: "failed, or none" },
+        { name: "racing hold", value: "reserved: the order stays whole" },
+        { name: "bundle after", value: "receipt" },
+      ],
+      what: "The payment provider can report a paid charge that the site cannot read. The site refunds it and stores a ghost with no tickets. The ghost reads the buyer from the order. So the order becomes a receipt only after the ghost and the stored result are saved. If the order cannot read as a booking, no ghost can be saved, and the row goes back to none. A delivery that finds another delivery's hold with no stored result leaves the order whole. The racing-hold control lets that delivery write the receipt, and the model shows a receipt beside a reservation.",
     },
     {
       code: [
