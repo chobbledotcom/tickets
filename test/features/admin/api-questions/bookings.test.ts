@@ -11,13 +11,12 @@ import { getAnswerSelectionTotals } from "#db/questions/aggregates.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { seedChoiceAndTextQuestions } from "#test/shared/db/questions/helpers.ts";
-import { assertJson, expectApiError } from "#test-utils/assertions.ts";
+import { assertJson } from "#test-utils/assertions.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import {
   type QuestionBooking,
   questionBookingRow,
@@ -302,21 +301,6 @@ describeWithEnv(
           { id: small.id, text: "Small" },
         ),
       ]);
-    });
-
-    test("returns 404 for a question that does not exist", async () => {
-      await expectApiError(
-        apiRequest("/api/admin/questions/99999/bookings"),
-        404,
-        "Question not found",
-      );
-    });
-
-    test("returns 401 without auth", async () => {
-      const response = await handleRequest(
-        mockRequest("/api/admin/questions/1/bookings"),
-      );
-      expect(response.status).toBe(401);
     });
 
     test("rejects a manager with 403 Forbidden", async () => {

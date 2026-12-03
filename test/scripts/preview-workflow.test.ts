@@ -61,6 +61,10 @@ const stepText = (job: string, name: string): string => {
   return step;
 };
 
+/** Variables the preview scripts read that are not secrets. The libsql
+ *  package reads its build flag when it loads. */
+const NON_SECRET_ENV = ["LIBSQL_JS_DEV"];
+
 /** The variables that name the Bunny key. The key has another secret name. */
 const BUNNY_KEYS = ["BUNNY_ACCESS_KEY", "BUNNY_API_KEY"];
 
@@ -115,7 +119,7 @@ describe("preview workflow", () => {
     const cleanup = jobText(await readWorkflow(), "cleanup");
 
     expectIncludesAll(stepText(cleanup, "Delete the preview"), [
-      "--allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY",
+      "--allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY,LIBSQL_JS_DEV",
       "--allow-net=api.bunny.net,api.stripe.com",
       'scripts/preview.ts remove "$BRANCH"',
     ]);
@@ -268,11 +272,13 @@ describe("preview workflow", () => {
   });
 
   for (const [job, name, readNames, keys] of SCRIPT_STEPS) {
-    test(`lets "${name}" read exactly the variables that its code asks for, each from a secret`, async () => {
+    test(`lets "${name}" read exactly the variables that its code asks for`, async () => {
       const step = stepText(jobText(await readWorkflow(), job), name);
       const asked = requestedBy(readNames);
 
-      expect(allowedEnv(step)).toEqual([...keys, ...asked].sort());
+      expect(allowedEnv(step)).toEqual(
+        [...keys, ...NON_SECRET_ENV, ...asked].sort(),
+      );
       for (const variable of asked) {
         expect(step).toContain(
           `          ${variable}: ${githubValue(`secrets.${variable}`)}\n`,

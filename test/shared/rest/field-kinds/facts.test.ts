@@ -146,6 +146,10 @@ describe("FIELD_KINDS", () => {
         { ...DECLARED, create: ["", ""], nullValue: "" },
       ),
       sealedText: requiredText,
+      select: plain(
+        { form: "one_of", names: ["a", "b"] },
+        { ...DECLARED, nullValue: "" },
+      ),
       switch: plain(
         { form: "switch" },
         {

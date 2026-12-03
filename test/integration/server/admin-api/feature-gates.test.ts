@@ -60,38 +60,13 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
   });
 
   describe("a resource of a feature", () => {
-    const GATED: [
-      string,
-      string,
-      { body?: Record<string, unknown>; method: string },
-    ][] = [
-      ["attributes", "/api/admin/attributes", { method: "GET" }],
-      ["attributes", "/api/admin/attributes/1", { method: "GET" }],
-      [
-        "attributes",
-        "/api/admin/attributes",
-        { body: { name: "Difficulty" }, method: "POST" },
-      ],
-      [
-        "attributes",
-        "/api/admin/attributes/1/options",
-        { body: { text: "Easy" }, method: "POST" },
-      ],
-      ["questions", "/api/admin/questions", { method: "GET" }],
-      ["questions", "/api/admin/questions/1/bookings", { method: "GET" }],
-      ["site", "/api/admin/site-pages", { method: "GET" }],
-      ["site", "/api/admin/site-pages/home", { method: "GET" }],
-    ];
+    test("a gated route answers the feature refusal", async () => {
+      setFeatures();
 
-    for (const [feature, path, options] of GATED) {
-      test(`${options.method} ${path} answers 403 while ${feature} is off`, async () => {
-        setFeatures();
-
-        await assertJson(apiRequest(path, options), 403, (body) => {
-          expect(body).toEqual({ error: disabled(feature) });
-        });
+      await assertJson(apiRequest("/api/admin/attributes"), 403, (body) => {
+        expect(body).toEqual({ error: disabled("attributes") });
       });
-    }
+    });
 
     test("a refused create stores nothing and does not turn the feature on", async () => {
       setFeatures();

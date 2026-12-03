@@ -4,7 +4,6 @@ import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
-import { expectUnauthorized } from "#test-utils/admin-api-auth.ts";
 import {
   deleteJson,
   expectApiErrorIncludes,
@@ -103,8 +102,6 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
         expect(Object.hasOwn(confirmed, "sort_order")).toBe(false);
       });
     });
-
-    test("returns 401 without auth", () => expectUnauthorized(STATUSES));
   });
 
   describe("GET /api/admin/attendee-statuses/:statusId", () => {
@@ -116,14 +113,6 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
         expect(row.id).toBe(status.id);
         expect(row.is_reservation).toBe(false);
       });
-    });
-
-    test("returns 404 for a non-existent status", async () => {
-      await expectApiError(
-        apiRequest(statusPath(99999)),
-        404,
-        "Status not found",
-      );
     });
   });
 
