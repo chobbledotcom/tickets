@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-env --allow-read --allow-net
+#!/usr/bin/env -S deno run --allow-env --allow-read --allow-net --allow-sys=cpus
 
 import { getRandomBytes, toBase64 } from "#crypto/utils.ts";
 import { fetchText } from "#scripts/fetch-text.ts";
