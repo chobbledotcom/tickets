@@ -2,12 +2,9 @@ import type {
   DesiredListingLine,
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
-import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type {
   AnswerRowDate,
-  AnswerRowIdentity,
-  LineSlot,
   LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
@@ -17,6 +14,7 @@ import {
   lineAnswerWriteKey,
 } from "#db/questions/attendee-answers/save.ts";
 import {
+  bookingRowSlotKey,
   heldFieldName,
   lineAnswerLengthError,
   lineOfFieldOrNull,
@@ -29,6 +27,7 @@ import { t } from "#i18n";
 import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { firstDuplicateIndex } from "#shared/seen-before.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type AnswerSlot,
@@ -47,14 +46,6 @@ export type EditLineAnswerField = {
   text: string;
   unit: number;
 };
-
-const rowKey = (slot: LineSlot & AnswerRowIdentity) =>
-  bookingSlotKey(
-    slot.listingId,
-    slot.startAt,
-    slot.parentListingId,
-    slot.bookingPackageGroupId ?? slot.packageGroupId,
-  );
 
 const savedTexts = async (attendeeId: number): Promise<Map<string, string>> => {
   const answers = await getAttendeeLineAnswers(
@@ -125,7 +116,7 @@ const resolveEditedAnswer = (
   { line, questionId, text }: EditedAnswerField,
   { questionsById, questionListingMap, slotsByField }: AnswerFields,
 ): ResolvedAnswer | DroppedTicketRefusal => {
-  const slots = slotsByField.get(rowKey(line));
+  const slots = slotsByField.get(bookingRowSlotKey(line));
   const slot = slots?.length === 1 ? slots[0]?.target : undefined;
   const question = questionsById.get(questionId);
   if (question === undefined) {
@@ -181,7 +172,7 @@ export const parseEditLineAnswers = async (
       const target = answerSlotOf(line);
       const before = line.exists ? existingByKey.get(line.key) : undefined;
       return {
-        field: rowKey(before ? storedLineSlotOf(before) : target),
+        field: bookingRowSlotKey(before ? storedLineSlotOf(before) : target),
         target,
       };
     }),
@@ -196,14 +187,10 @@ export const parseEditLineAnswers = async (
   const valid = evaluated.flatMap((item, at) =>
     "dropped" in item || !item.ok ? [] : [{ ...item.value, at }],
   );
-  const firstByKey = new Map(
-    valid
-      .map(({ answer, at }): [string, number] => [
-        lineAnswerWriteKey(answer),
-        at,
-      ])
-      .toReversed(),
+  const dupAt = firstDuplicateIndex(valid, ({ answer }) =>
+    lineAnswerWriteKey(answer),
   );
+  const firstDuplicate = dupAt === -1 ? -1 : valid[dupAt]!.at;
   for (const [at, item] of evaluated.entries()) {
     if ("dropped" in item) {
       const { question, slot, unit } = item.dropped;
@@ -215,7 +202,7 @@ export const parseEditLineAnswers = async (
       return errorResult(t("attendee_form.dropped_ticket_answer", { name }));
     }
     if (!item.ok) return item;
-    if (firstByKey.get(lineAnswerWriteKey(item.value.answer)) !== at) {
+    if (at === firstDuplicate) {
       return errorResult(
         t("attendee_form.duplicate_line_answer", {
           name: item.value.label,

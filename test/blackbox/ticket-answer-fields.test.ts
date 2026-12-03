@@ -172,12 +172,15 @@ describeWithEnv(
       ]);
     });
 
-    test("a package page opens with a field for each ticket of its first pack", async () => {
+    const openPackPage = async () => {
       const shop = await ticketShop();
       const pack = await addPartyPack(shop, [shop.discoA], { quantity: 2 });
-
       const page = await createApp(inProcess).get(`/ticket/${pack.slug}`);
+      return { pack, page, shop };
+    };
 
+    test("a package page opens with a field for each ticket of its first pack", async () => {
+      const { pack, page, shop } = await openPackPage();
       expect(ticketFields(page.html)).toEqual(
         Array.from({ length: 2 }, (_, at) => [
           fieldFor(shop.question, shop.discoA, {
@@ -247,23 +250,9 @@ describeWithEnv(
       ]);
     });
 
-    test("in the browser, a raised count adds a field for each new ticket, a lowered count hides and disables the last ones, and a raised count shows them again with their answers", async () => {
-      const shop = await ticketShop();
-      const page = await createApp(inProcess).get(bothDiscos(shop));
-      const window = dom.installDom(page.html);
-      initQuestionVisibility();
-      const count = requireElement<HTMLSelectElement>(
-        window.document,
-        `[name="quantity${shop.discoA.id}"]`,
-      );
-      const setCount = (value: string) => {
-        // single-assignment-ignore: the test types into the form control
-        count.value = value;
-        fireEvent(count, new window.Event("change", { bubbles: true }));
-        return requireElements<HTMLLabelElement>(
-          window.document,
-          ".custom-question[data-unit]",
-        ).map((label) => {
+    const readTicketFields = (doc: Parameters<typeof requireElements>[0]) =>
+      requireElements<HTMLLabelElement>(doc, ".custom-question[data-unit]").map(
+        (label) => {
           const input = requireElement<HTMLInputElement>(label, "input");
           return [
             label.textContent!.trim(),
@@ -273,8 +262,33 @@ describeWithEnv(
             input.disabled,
             input.required,
           ];
-        });
-      };
+        },
+      );
+
+    const changeSelect = (
+      win: ReturnType<typeof dom.installDom>,
+      selector: string,
+      value: string,
+    ) => {
+      const control = requireElement<HTMLSelectElement>(win.document, selector);
+      // single-assignment-ignore: the test types into the form control
+      control.value = value;
+      fireEvent(control, new win.Event("change", { bubbles: true }));
+      return readTicketFields(win.document);
+    };
+
+    const openBrowserPage = async (url: string) => {
+      const page = await createApp(inProcess).get(url);
+      const win = dom.installDom(page.html);
+      initQuestionVisibility();
+      return win;
+    };
+
+    test("in the browser, a raised count adds a field for each new ticket, a lowered count hides and disables the last ones, and a raised count shows them again with their answers", async () => {
+      const shop = await ticketShop();
+      const window = await openBrowserPage(bothDiscos(shop));
+      const setCount = (value: string) =>
+        changeSelect(window, `[name="quantity${shop.discoA.id}"]`, value);
       const typeAnswer = (ticket: number, value: string) => {
         // single-assignment-ignore: the test types into the form control
         requireElement<HTMLInputElement>(
@@ -311,6 +325,56 @@ describeWithEnv(
         field(1, "Ava", true),
         field(2, "", true),
         field(3, "Cal", true),
+      ]);
+    });
+
+    const visibleLabels = (rows: ReturnType<typeof readTicketFields>) =>
+      rows.map(([label, name, , hidden]) => [label, name, hidden]);
+
+    const hiddenPairs = (rows: ReturnType<typeof readTicketFields>) =>
+      rows.map(([, , , hidden, disabled]) => [hidden, disabled]);
+
+    test("in the browser, raising a package count multiplies template ticket fields by its fixed quantity", async () => {
+      const { pack, page, shop } = await openPackPage();
+      const window = dom.installDom(page.html);
+      initQuestionVisibility();
+      const setPacks = (value: string) =>
+        changeSelect(window, `[name="packageQuantity${pack.id}"]`, value);
+      expect(visibleLabels(setPacks("2"))).toEqual(
+        [1, 2, 3, 4].map((ticket) => [
+          `Disco A in Party Pack, ticket ${ticket}`,
+          fieldFor(shop.question, shop.discoA, { packageId: pack.id, ticket }),
+          false,
+        ]),
+      );
+      expect(hiddenPairs(setPacks("1"))).toEqual([
+        [false, false],
+        [false, false],
+        [true, true],
+        [true, true],
+      ]);
+    });
+
+    test("in the browser, a sole child mirrors its parent count as ticket fields are cloned and hidden", async () => {
+      const discos = await openDiscos();
+      const [glow] = await addChildren(discos, discos.discoA, [
+        ["Glow Pack", 5],
+      ]);
+      const shop = await withPupilName(discos, glow, "quantity");
+      const window = await openBrowserPage(bothDiscos(shop));
+      const setParent = (value: string) =>
+        changeSelect(window, `[name="quantity${shop.discoA.id}"]`, value);
+
+      expect(visibleLabels(setParent("2"))).toEqual(
+        [1, 2].map((ticket) => [
+          `Glow Pack with Disco A, ticket ${ticket}`,
+          fieldFor(shop.question, glow!, { parent: shop.discoA, ticket }),
+          false,
+        ]),
+      );
+      expect(hiddenPairs(setParent("0"))).toEqual([
+        [true, true],
+        [true, true],
       ]);
     });
   },

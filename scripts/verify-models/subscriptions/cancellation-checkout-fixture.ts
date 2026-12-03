@@ -10,7 +10,6 @@ import {
   parseSessionFailure,
 } from "#db/processed-payments.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
-import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
@@ -26,6 +25,7 @@ import {
   withRestoredProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
+  installPublicKey,
   MODEL_TIME,
   providerSubscription,
   seedBooking,
@@ -56,8 +56,7 @@ export const CHECKOUT_SESSION = "cs_failed";
 export const checkoutPublicKey = async (): Promise<string> =>
   (await generateKeyPair()).publicKey;
 export const seedCheckout = async (publicKey: string): Promise<void> => {
-  await settings.setRaw(CONFIG_KEYS.PUBLIC_KEY, publicKey);
-  await settings.loadKeys(ALL_SETTINGS_KEYS);
+  await installPublicKey(publicKey);
   await ensureDefaultAttendeeStatus();
   await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 0 });
   await execute(sql`DELETE FROM listing_attendees WHERE id = 1`);

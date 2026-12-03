@@ -6,6 +6,7 @@
 import {
   QUESTION_ANSWER_LEVELS,
   QUESTION_DISPLAY_TYPES,
+  type QuestionDisplayType,
   questionDisplayTypeError,
 } from "#db/question-types.ts";
 import { t } from "#i18n";
@@ -14,6 +15,12 @@ import { requireChoiceOptions } from "#shared/forms/field.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { answerLevelLabel } from "#templates/admin/answer-level.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
+
+const DISPLAY_TYPE_LABELS: Record<QuestionDisplayType, string> = {
+  free_text: "Free text",
+  radio: "Radio buttons",
+  select: "Select box",
+};
 
 /** The question form, built for each request so that the Ask choices read the
  * active catalog. */
@@ -37,12 +44,7 @@ export const getQuestionTextForm = defineFieldsForm(
         options: requireChoiceOptions(
           "Display as",
           QUESTION_DISPLAY_TYPES.map((value) => ({
-            label:
-              value === "radio"
-                ? "Radio buttons"
-                : value === "select"
-                  ? "Select box"
-                  : "Free text",
+            label: DISPLAY_TYPE_LABELS[value],
             value,
           })),
         ),

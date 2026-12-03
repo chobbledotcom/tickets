@@ -6,6 +6,7 @@ import type {
   ChildAllocation,
   ListingBooking,
 } from "#db/attendee-types.ts";
+import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { expandChildAllocations } from "#db/attendees/order-parents.ts";
 import type {
   AnswerRowDate,
@@ -23,13 +24,24 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { parseEach } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
+/** How each answer level behaves: whether it attaches to booking lines, and
+ * whether it asks once for each ticket of a line. */
+export const ANSWER_LEVEL_SPECS: Record<
+  QuestionAnswerLevel,
+  { readonly perTicket: boolean; readonly scoped: boolean }
+> = {
+  booking: { perTicket: false, scoped: false },
+  listing: { perTicket: false, scoped: true },
+  quantity: { perTicket: true, scoped: true },
+};
+
 /** Whether the question keeps its answers on booking lines: one for each line,
  * or one for each ticket of a line. */
 export const asksEachLine = (
   question: Pick<Question, "answerLevel" | "displayType">,
 ): boolean =>
-  question.displayType === "free_text" && question.answerLevel !== "booking";
-
+  question.displayType === "free_text" &&
+  ANSWER_LEVEL_SPECS[question.answerLevel].scoped;
 /** The slot of a booking row. A row under a parent is named by its listing and
  * parent, because one parent gives one row of a child. The package of such a
  * row is left out: the booking stamps it from the parent. */
@@ -101,6 +113,16 @@ export const lineKey = ({
   parentListingId,
 }: LineSlot): string => `${listingId}_${parentListingId}_${packageGroupId}`;
 
+/** Booking-slot key for a line answer or edit field, preserving the row's
+ * exact package and date. */
+export const bookingRowSlotKey = (slot: LineSlot & AnswerRowIdentity): string =>
+  bookingSlotKey(
+    slot.listingId,
+    slot.startAt,
+    slot.parentListingId,
+    slot.bookingPackageGroupId ?? slot.packageGroupId,
+  );
+
 /** One answer for each question, ticket and booking row. A row of one slot
  * on another date holds its own answer. */
 export const answerKey = (
@@ -128,8 +150,11 @@ export const heldFieldName = (
   return `${lineFieldName(questionId, row)}_at${line.startAt ?? ""}`;
 };
 
-const LINE_FIELD =
-  /^question(\d+)_line(\d+)_(\d+)_(\d+)_ticket(\d+)(?:_at(.*))?$/u;
+const FIELD_NUM = "(\\d{1,15})";
+const LINE_FIELD = new RegExp(
+  `^question${FIELD_NUM}_line${FIELD_NUM}_${FIELD_NUM}_${FIELD_NUM}_ticket${FIELD_NUM}(?:_at(.*))?$`,
+  "u",
+);
 
 /** The question, line and ticket that a held answer name names. Any other
  * name is not a line answer, so it reads as null. */
@@ -164,7 +189,7 @@ export const unitsAsked = (
   level: QuestionAnswerLevel,
   quantity: number,
 ): number[] =>
-  level === "quantity"
+  ANSWER_LEVEL_SPECS[level].perTicket
     ? Array.from({ length: quantity }, (_, unit) => unit)
     : [0];
 
@@ -283,13 +308,12 @@ export const lineAnswerName = (
   unit: number,
 ): string =>
   t("questions.line_answer.name", {
-    line:
-      question.answerLevel === "quantity"
-        ? t("questions.line_answer.ticket", {
-            line: lineWords,
-            number: unit + 1,
-          })
-        : lineWords,
+    line: ANSWER_LEVEL_SPECS[question.answerLevel].perTicket
+      ? t("questions.line_answer.ticket", {
+          line: lineWords,
+          number: unit + 1,
+        })
+      : lineWords,
     question: question.text,
   });
 

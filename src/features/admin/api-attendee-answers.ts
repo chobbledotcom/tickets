@@ -13,6 +13,7 @@ import { parseEach } from "#shared/booking-inputs.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { firstDuplicateIndex } from "#shared/seen-before.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
 import {
@@ -189,16 +190,9 @@ const duplicateKey = (answer: ApiAnswer): string =>
 
 /** The array cannot name the same booking question or scoped answer twice. */
 const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
-  const firstByKey = new Map(
-    answers
-      .map((answer, index): [string, number] => [duplicateKey(answer), index])
-      .toReversed(),
-  );
-  const repeat = [...answers.entries()].find(
-    ([index, answer]) => firstByKey.get(duplicateKey(answer)) !== index,
-  );
-  if (repeat === undefined) return okResult(undefined);
-  const [index, answer] = repeat;
+  const index = firstDuplicateIndex(answers, duplicateKey);
+  if (index === -1) return okResult(undefined);
+  const answer = answers[index]!;
   const target =
     "listingId" in answer ? " for the same booking row and unit" : "";
   return errorResult(

@@ -23,7 +23,7 @@ export const EditLineAnswers = ({ data }: AttendeeFormProps): JSX.Element => {
   const names = {
     listings: namesWithMissing(
       listings,
-      fields.map(({ slot }) => slot.parentListingId),
+      fields.flatMap(({ slot }) => [slot.listingId, slot.parentListingId]),
     ),
     packages: namesWithMissing(
       data.packageNamesById,

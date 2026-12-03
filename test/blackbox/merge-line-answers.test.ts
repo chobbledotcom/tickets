@@ -52,16 +52,17 @@ const bookNoted = async (
     ).body,
   ).attendee.id;
 
-/** The owner merges the attendee with `token-Source` into `target`, with
+/** The owner merges the attendee with `token-<sourceName>` into `target`, with
  * these booking choices, and reads the target's page. */
 const mergeSourceInto = async (
   { owner }: Discos,
   target: number,
   choices: Record<string, string>,
+  sourceName = "Source",
 ) => {
   const attendee = `/admin/attendees/${target}`;
   const merged = await owner.submit(
-    `${attendee}/actions?token=token-Source`,
+    `${attendee}/actions?token=token-${sourceName}`,
     choices,
     `${attendee}/merge`,
   );
@@ -108,5 +109,56 @@ describeWithEnv("listing answers in a merge", { db: true }, () => {
     expect(page).toContain("Listing note (Disco A) Ava");
     expect(page).toContain("Listing note (Disco B) Cara");
     expect(page).toContain("Listing note (Disco B) Ben No longer booked");
+  });
+
+  test("chained merges preserve per-ticket answers, hidden ticket warnings, and removed-line history", async () => {
+    const shop = await openDiscos();
+    const { api, discoA, discoB, owner } = shop;
+    const ticketQ = await addQuestion(owner, "Pupil name", "quantity");
+    const first = v.parse(
+      CREATED,
+      (
+        await api.post("/api/admin/attendees", {
+          answers: [
+            {
+              freeText: "Ava",
+              line: { listing_id: discoA.id, ticket: 0 },
+              questionId: ticketQ,
+            },
+            {
+              freeText: "Amy",
+              line: { listing_id: discoA.id, ticket: 1 },
+              questionId: ticketQ,
+            },
+          ],
+          lines: [{ listingId: discoA.id, quantity: 2 }],
+          name: "First",
+          ticketToken: "token-First",
+        })
+      ).body,
+    ).attendee.id;
+    // Lower quantity on First so ticket 2 becomes a hidden answer.
+    expect(
+      (
+        await api.put(`/api/admin/attendees/${first}`, {
+          lines: [{ listingId: discoA.id, quantity: 1 }],
+        })
+      ).status,
+    ).toBe(200);
+    const second = await bookNoted(api, ticketQ, "Second", [[discoB, "Ben"]]);
+    const third = await bookNoted(api, ticketQ, "Third", [[discoB, "Cal"]]);
+
+    await mergeSourceInto(shop, second, {}, "First");
+    const finalPage = await mergeSourceInto(
+      shop,
+      third,
+      { [`booking${discoB.id}:null:0:0`]: "keep_target" },
+      "Second",
+    );
+
+    expect(finalPage).toContain("Pupil name (Disco A, ticket 1) Ava");
+    expect(finalPage).toContain("Pupil name (Disco B, ticket 1) Cal");
+    expect(finalPage).toContain("Pupil name (Disco A, ticket 2) Amy");
+    expect(finalPage).toContain("Delete these answers");
   });
 });

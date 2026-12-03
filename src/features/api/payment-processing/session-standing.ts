@@ -17,6 +17,7 @@ import {
 } from "#db/processed-payments.ts";
 import { sql, sqlList } from "#db/sql.ts";
 import type { StoredPaymentFailure } from "#payment/row-state.ts";
+import { flagOfKind } from "#shared/fp-bind.ts";
 import { isoBefore } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -66,8 +67,8 @@ const RECEIPT_REPLAYS = {
 
 /** Only a stored outcome needs the receipt details. A ledger-only replay
  * gives the same answer whether or not the receipt is still present. */
-export const receiptServes = (standing: SessionStanding): boolean =>
-  RECEIPT_REPLAYS[standing.kind];
+export const receiptServes: (standing: SessionStanding) => boolean =
+  flagOfKind(RECEIPT_REPLAYS);
 
 /** Read where a session stands, from its payment row and its ledger groups.
  * The ledger and the receipt outlive the payment row, so a late replay still
@@ -88,15 +89,17 @@ export const sessionStanding = async (
     recorded: number;
   }>(
     sql`SELECT
-        (SELECT payment.attendee_id FROM processed_payments AS payment
-          WHERE payment.payment_session_id = ${sessionId}) AS attendee_id,
-        (SELECT payment.failure_data FROM processed_payments AS payment
-          WHERE payment.payment_session_id = ${sessionId}) AS failure_data,
-        EXISTS(SELECT 1 FROM processed_payments AS payment
-                WHERE payment.payment_session_id = ${sessionId}
-                  AND payment.processed_at >= ${isoBefore(STALE_RESERVATION_MS)}) AS claimed,
+        payment.attendee_id,
+        payment.failure_data,
+        CASE
+          WHEN payment.processed_at >= ${isoBefore(STALE_RESERVATION_MS)} THEN 1
+          ELSE 0
+        END AS claimed,
         EXISTS(SELECT 1 FROM transfers AS transfer
-                WHERE transfer.event_group IN (${sqlList(eventGroups)})) AS recorded`,
+                WHERE transfer.event_group IN (${sqlList(eventGroups)})) AS recorded
+      FROM (SELECT 1) AS single
+      LEFT JOIN processed_payments AS payment
+        ON payment.payment_session_id = ${sessionId}`,
   );
   const row = requireValue(read, "A session-standing read gives one row");
   return standingOf({

@@ -7,11 +7,13 @@
  * reject checkouts we never created without an API call.
  */
 
-import { decryptWithKey, encryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
-import { sealUnderToken } from "#crypto/token-seal.ts";
+import {
+  openUnderToken,
+  resealWithKey,
+  sealUnderToken,
+} from "#crypto/token-seal.ts";
 import { execute, queryOne } from "#db/client.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -20,7 +22,6 @@ import { type Changes, insertInto, update } from "#db/write.ts";
 import { recoveryMoveTo } from "#payment/sumup-recovery-machine-spec.ts";
 import { SUMUP_FIRST_CHECK_MS } from "#shared/limits.ts";
 import { isoAfter, nowIso } from "#shared/now.ts";
-import { stringRecordJson } from "#shared/validation/stored-json.ts";
 
 /** The order stays sealed until a provider read gives us its reference. */
 export type SealedSumupCheckout = {
@@ -129,18 +130,19 @@ export const openSumupCheckout = async (
 ) => {
   const { metadata, referenceIndex, wrappedKey } = sealed;
   if (!(await matchesSumupCheckoutReference(sealed, reference))) return null;
-  const key = await unwrapKeyWithToken(wrappedKey, reference);
   const context = `sumup_checkouts.metadata for reference_index ${referenceIndex}`;
+  const { dataKey, record } = await openUnderToken(
+    wrappedKey,
+    metadata,
+    reference,
+    context,
+  );
   return {
-    metadata: stringRecordJson.read(
-      await decryptWithKey(metadata, key),
-      context,
-    ),
-    replaceOrder: async (record: Record<string, string>): Promise<void> => {
-      const receipt = await encryptWithKey(
-        stringRecordJson.write(record, context),
-        key,
-      );
+    metadata: record,
+    replaceOrder: async (
+      replacement: Record<string, string>,
+    ): Promise<void> => {
+      const receipt = await resealWithKey(dataKey, replacement, context);
       await changeSumupCheckouts(
         { metadata: receipt },
         { metadata, referenceIndex },

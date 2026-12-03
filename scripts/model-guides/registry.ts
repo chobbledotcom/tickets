@@ -4,6 +4,7 @@ import {
 } from "#scripts/model-guides/guides/booking.ts";
 import { attendeeCapacity } from "#scripts/model-guides/guides/capacity.ts";
 import { sharedGroupCapacity } from "#scripts/model-guides/guides/group-capacity.ts";
+import { hiddenAnswers } from "#scripts/model-guides/guides/hidden-answers.ts";
 import { modalFocus } from "#scripts/model-guides/guides/modal-focus.ts";
 import { modalLifecycle } from "#scripts/model-guides/guides/modal-lifecycle.ts";
 import {
@@ -42,6 +43,7 @@ const GUIDE_BY_MODULE = {
   BookingReplay: bookingReplay,
   CheckoutComposition: checkoutComposition,
   DoorScan: doorScan,
+  HiddenAnswers: hiddenAnswers,
   InvoiceFlow: invoiceFlow,
   JointState: jointState,
   LargestRemainderSplit: largestRemainderSplit,

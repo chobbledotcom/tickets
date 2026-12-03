@@ -120,23 +120,36 @@ describe("custom question visibility", () => {
     });
   }
 
-  test("a child's ticket field stays hidden, disabled and optional while its parent is not in the cart", () => {
-    const roots = installFakeDom([
-      ticketField("c:101:301", 0),
-      quantity("101", "0"),
-      childSelectorSpec("101"),
-      childQtySpec("101", "301", "2"),
-    ]);
-    const text = roots[0]!.querySelectorAll('input[type="text"]')[0]!;
+  const HIDDEN_TICKET_CASES: [string, ElementSpec[]][] = [
+    [
+      "a child's ticket field stays hidden, disabled and optional while its parent is not in the cart",
+      [
+        ticketField("c:101:301", 0),
+        quantity("101", "0"),
+        childSelectorSpec("101"),
+        childQtySpec("101", "301", "2"),
+      ],
+    ],
+    [
+      "ignores an unknown data-source prefix by keeping the field hidden",
+      [ticketField("x:101", 0), quantity("101", "2")],
+    ],
+  ];
 
-    initQuestionVisibility();
+  for (const [name, specs] of HIDDEN_TICKET_CASES) {
+    test(name, () => {
+      const roots = installFakeDom(specs);
+      const text = roots[0]!.querySelectorAll('input[type="text"]')[0]!;
 
-    expect([roots[0]!.hidden, text.disabled, text.required]).toEqual([
-      true,
-      true,
-      false,
-    ]);
-  });
+      initQuestionVisibility();
+
+      expect([roots[0]!.hidden, text.disabled, text.required]).toEqual([
+        true,
+        true,
+        false,
+      ]);
+    });
+  }
 
   test("hides and de-requires a question with no active listing", () => {
     const control = textControl();

@@ -1,3 +1,4 @@
+import { hiddenAnswersVerification } from "#scripts/verify-models/hidden-answers-registration.ts";
 import type { corruptSplitData } from "#scripts/verify-models/largest-remainder-split.ts";
 import { modalLifecycleVerification } from "#scripts/verify-models/modal-lifecycle-registration.ts";
 import {
@@ -116,6 +117,7 @@ export const VERIFICATION_MODULES = [
     data: "vatModelData",
     module: "VatLedger",
   }),
+  hiddenAnswersVerification,
   modelFrom(() => import("#scripts/verify-models/square.ts"), {
     context: [
       "verification/ModelRules.tla",

@@ -5,6 +5,7 @@ import { FakeTime } from "@std/testing/time";
 import { encrypt, setEncryptionKeyForTest } from "#crypto/encryption.ts";
 import { executeBatch, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
+import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { lazyRef } from "#fp";
 import { ensureMessageGroups } from "#i18n";
@@ -101,6 +102,12 @@ export const withSubscriptionDb = <Result>(
   })();
   setModelDbTail(queued);
   return queued;
+};
+
+/** Install an owner public key into settings and warm the settings cache. */
+export const installPublicKey = async (publicKey: string): Promise<void> => {
+  await settings.setRaw(CONFIG_KEYS.PUBLIC_KEY, publicKey);
+  await settings.loadKeys(ALL_SETTINGS_KEYS);
 };
 
 export type BookingSeed = {

@@ -9,6 +9,7 @@ import type {
   WarningsByAttendee,
 } from "#routes/admin/attendee-warnings.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
+import type { KindAnswers } from "#shared/fp-bind.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import {
   AttendeeAlertsSummary,
@@ -24,30 +25,19 @@ type WarningPage = {
   returnUrl: string;
 };
 
-type WarningsByKind = {
-  [Warning in AttendeeWarning as Warning["kind"]]: Warning;
-};
-
-type WarningKind = keyof WarningsByKind;
-
-/** One entry for each kind, which takes a warning of its own kind. */
-type ByKind<Result, Extra extends unknown[] = []> = {
-  [Kind in WarningKind]: (
-    warning: WarningsByKind[Kind],
-    ...extra: Extra
-  ) => Result;
-};
-
-/** Run the entry of `table` for the kind of `warning`. */
-const forKind = <Kind extends WarningKind, Result, Extra extends unknown[]>(
-  table: ByKind<Result, Extra>,
-  kind: Kind,
-  warning: WarningsByKind[Kind],
-  ...extra: Extra
-): Result => table[kind](warning, ...extra);
+/** Dispatch one warning through an exhaustive table keyed by its kind. */
+const forWarning = <Result, Context = void>(
+  table: KindAnswers<AttendeeWarning, Result, Context>,
+  warning: AttendeeWarning,
+  context: Context,
+): Result =>
+  (table[warning.kind] as (item: AttendeeWarning, ctx: Context) => Result)(
+    warning,
+    context,
+  );
 
 /** The words of one warning. */
-const WARNING_MESSAGES: ByKind<string> = {
+const WARNING_MESSAGES: KindAnswers<AttendeeWarning, string> = {
   hidden_answers: ({ count }) =>
     t("attendee_warnings.hidden_answers", { count }),
   parent_without_child: ({ children, parent }) =>
@@ -78,7 +68,11 @@ export const HiddenAnswerList = ({
 );
 
 /** What the attendee page shows under the words of one warning. */
-const WARNING_DETAILS: ByKind<JSX.Element | null, [page: WarningPage]> = {
+const WARNING_DETAILS: KindAnswers<
+  AttendeeWarning,
+  JSX.Element | null,
+  WarningPage
+> = {
   hidden_answers: (_warning, { attendeeId, hiddenAnswers, returnUrl }) => (
     <>
       <HiddenAnswerList answers={hiddenAnswers} />
@@ -101,12 +95,12 @@ const WARNING_DETAILS: ByKind<JSX.Element | null, [page: WarningPage]> = {
 };
 
 const messageOf = (warning: AttendeeWarning): string =>
-  forKind(WARNING_MESSAGES, warning.kind, warning);
+  forWarning(WARNING_MESSAGES, warning, undefined);
 
 const detailOf = (
   warning: AttendeeWarning,
   page: WarningPage,
-): JSX.Element | null => forKind(WARNING_DETAILS, warning.kind, warning, page);
+): JSX.Element | null => forWarning(WARNING_DETAILS, warning, page);
 
 /** One alert for each warning. Renders nothing when there are none. */
 export const AttendeeWarningsBox = ({

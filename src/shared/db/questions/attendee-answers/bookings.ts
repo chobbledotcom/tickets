@@ -8,16 +8,13 @@
  * the buyer typed.
  */
 
-import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
-
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { queryAll } from "#db/client.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import type { AnswerBookingColumns } from "#db/question-types.ts";
+import { readOwnerAnswers } from "#db/questions/attendee-answers/owner-text.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { mapParallel } from "#fp";
 import { ascending } from "#types";
 
 /** The fields a stored answer row and its API answer share: the booking, the
@@ -80,7 +77,7 @@ export const getQuestionBookings = async (
   const answer = pickedColumns({
     answer_text: tableNode(tables.answers, "answer").text,
   });
-  const rows = await queryAll<QuestionBookingRow>(
+  return readOwnerAnswers(
     answer.decoded(
       sql`SELECT attendee_answer.attendee_id,
             attendee_answer.answer_id,
@@ -110,26 +107,27 @@ export const getQuestionBookings = async (
       ORDER BY attendee.created DESC, attendee_answer.attendee_id DESC,
         line.id, attendee_answer.unit_index`,
     ),
+    () => Promise.resolve(privateKey),
+    async (row: QuestionBookingRow, readFreeText): Promise<QuestionBooking> => {
+      // The booking's listing ids read back from the comma-separated
+      // GROUP_CONCAT column, in ascending order.
+      const listingIds =
+        row.listing_ids === null
+          ? []
+          : row.listing_ids.split(",").map(Number).sort(ascending);
+      return {
+        answer_id: row.answer_id,
+        answer_text: row.answer_text,
+        attendee_id: row.attendee_id,
+        created: row.created,
+        free_text:
+          row.encrypted_text === null
+            ? null
+            : await readFreeText(row.encrypted_text),
+        line: lineOfRow(row),
+        listing_ids: listingIds,
+        question_id: questionId,
+      };
+    },
   );
-  return mapParallel(async (row: QuestionBookingRow) => {
-    // The booking's listing ids read back from the comma-separated
-    // GROUP_CONCAT column, in ascending order.
-    const listingIds =
-      row.listing_ids === null
-        ? []
-        : row.listing_ids.split(",").map(Number).sort(ascending);
-    return {
-      answer_id: row.answer_id,
-      answer_text: row.answer_text,
-      attendee_id: row.attendee_id,
-      created: row.created,
-      free_text:
-        row.encrypted_text === null
-          ? null
-          : await decryptWithOwnerKey(row.encrypted_text, privateKey),
-      line: lineOfRow(row),
-      listing_ids: listingIds,
-      question_id: questionId,
-    };
-  })(rows);
 };

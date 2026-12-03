@@ -27,18 +27,32 @@ const FIELD_CONTROLS =
 
 const LINE_FIELDS = ".custom-question[data-source]";
 
+type SourceKind = "q" | "p" | "c";
+
+/** Quantity readers keyed by the `data-source` prefix emitted by the server. */
+const SOURCE_QTY: Record<
+  SourceKind,
+  (first: string, second: string) => number
+> = {
+  c: (parentId, childId) =>
+    soleChildId(parentId) === childId
+      ? parentUnits(parentId)
+      : parentInCart(parentId)
+        ? namedControlQty(`childQty${parentId}_${childId}`)
+        : 0,
+  p: (groupId, fixed) =>
+    namedControlQty(`packageQuantity${groupId}`) * Number(fixed),
+  q: (listingId) => namedControlQty(`quantity${listingId}`),
+};
+
 /** How many tickets a line takes from its source: a listing's own quantity, a
  * package count times the member's fixed quantity, or a child's quantity under
  * one parent. A parent's sole child takes all of the parent's tickets. A child
  * takes none while its parent is not in the cart, as the order books none. */
 const sourceQty = (source: string): number => {
   const [kind = "", first = "", second = ""] = source.split(":");
-  if (kind === "q") return namedControlQty(`quantity${first}`);
-  if (kind === "p")
-    return namedControlQty(`packageQuantity${first}`) * Number(second);
-  if (soleChildId(first) === second) return parentUnits(first);
-  return parentInCart(first)
-    ? namedControlQty(`childQty${first}_${second}`)
+  return Object.hasOwn(SOURCE_QTY, kind)
+    ? SOURCE_QTY[kind as SourceKind](first, second)
     : 0;
 };
 

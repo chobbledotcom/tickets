@@ -10,18 +10,15 @@
  * details.
  */
 
-import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { unwrapKeyWithToken } from "#crypto/keys.ts";
 import type { KeyEncrypted, WrappedKey } from "#crypto/sealed.ts";
-import { sealUnderToken } from "#crypto/token-seal.ts";
+import { openUnderToken, sealUnderToken } from "#crypto/token-seal.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
-import { stringRecordJson } from "#shared/validation/stored-json.ts";
 
 /** What opening a token found. A row that is gone and a row that will not open
  * are told apart, because an admin reads them differently. */
@@ -108,12 +105,13 @@ const openBundle = async (
   token: string,
 ): Promise<BundleRead> => {
   try {
-    const dataKey = await unwrapKeyWithToken(row.wrapped_key, token);
-    const json = await decryptWithKey(row.sealed, dataKey);
-    return {
-      record: stringRecordJson.read(json, "checkout bundle"),
-      status: "opened",
-    };
+    const { record } = await openUnderToken(
+      row.wrapped_key,
+      row.sealed,
+      token,
+      "checkout bundle",
+    );
+    return { record, status: "opened" };
   } catch {
     // A row that will not open has no text we can use.
     return { status: "unreadable" };
