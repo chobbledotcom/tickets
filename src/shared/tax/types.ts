@@ -15,6 +15,11 @@ export const TaxPolicySchema = v.variant("mode", [
 export type TaxPolicy = v.InferOutput<typeof TaxPolicySchema>;
 export const NO_TAX: TaxPolicy = { mode: "none" };
 
+/** The rate as a percent with two decimals, such as "20.00". No tax has no
+ * rate, so it reads as blank. */
+export const taxRatePercent = (policy: TaxPolicy): string =>
+  policy.mode === "none" ? "" : (policy.rateBasisPoints / 100).toFixed(2);
+
 const TaxLineSchema = v.strictObject({
   gross: integerAtLeast(0),
   listingId: integerAtLeast(1),
