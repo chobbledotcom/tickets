@@ -42,8 +42,13 @@ const listingOptions = async (): Promise<ItemLinkOption[]> => {
 
 /** Newest record first. The link tables store no edit time, so the highest id
  *  (the most recent row) leads. */
+const compareNewest = (left: ItemLinkOption, right: ItemLinkOption): number => {
+  // The newest row has the highest id.
+  return right.id - left.id;
+};
+
 const newestFirst = (options: ItemLinkOption[]): ItemLinkOption[] =>
-  options.toSorted((left, right) => right.id - left.id);
+  options.toSorted(compareNewest);
 
 const groupOptions = async (): Promise<ItemLinkOption[]> =>
   newestFirst(activeOptionsOfType("group")(await getAllGroupNames()));

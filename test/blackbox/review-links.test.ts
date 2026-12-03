@@ -186,6 +186,19 @@ describeWithEnv("linked reviews", { db: true }, () => {
       );
     }));
 
+  test("orders groups and news newest first", () =>
+    withReviews(async (app) => {
+      const groupA = await createTestGroup({ name: "Group A" });
+      const groupB = await createTestGroup({ name: "Group B" });
+      const newsA = await createTestNewsPost("News A");
+      const newsB = await createTestNewsPost("News B");
+
+      const html = (await app.get("/admin/site/reviews/new")).html;
+      const at = (value: string): number => html.indexOf(`value="${value}"`);
+      expect(at(`group:${groupB.id}`)).toBeLessThan(at(`group:${groupA.id}`));
+      expect(at(`news:${newsB.id}`)).toBeLessThan(at(`news:${newsA.id}`));
+    }));
+
   test("uses the admin order for listings and pages", () =>
     withReviews(async (app) => {
       const alpha = await createTestListing({ name: "Alpha" });
