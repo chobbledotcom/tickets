@@ -14,6 +14,7 @@ import { selectById } from "#accounting/rows.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { execute, queryBatch } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import type {
   AccountRef,
@@ -246,22 +247,30 @@ const assertManualLedgerTransfer = (transfer: Transfer): void => {
   throw new Error(detail);
 };
 
-/** Update an owner-entered entry's amount and business time. Throws on any
- *  other kind of transfer — checkout/refund history is never edited. */
+/** The statement that moves an owner-entered entry to a new amount and
+ *  business time. Throws on any other kind of transfer — checkout/refund
+ *  history is never edited. */
+export const manualLedgerEntryUpdate = (
+  transfer: Transfer,
+  amount: number,
+  occurredAt: string,
+): SqlStatement => {
+  assertManualLedgerTransfer(transfer);
+  const next: TransferInput = { ...transfer, amount, occurredAt };
+  assertValidTransfer(next, "invalid transfer update");
+  return update(tables.transfers, {
+    amount,
+    occurredAt: instantToEpochMs(occurredAt),
+  }).where({ id: transfer.id });
+};
+
+/** Update an owner-entered entry's amount and business time. */
 export const updateManualLedgerEntry = async (
   transfer: Transfer,
   amount: number,
   occurredAt: string,
 ): Promise<void> => {
-  assertManualLedgerTransfer(transfer);
-  const next: TransferInput = { ...transfer, amount, occurredAt };
-  assertValidTransfer(next, "invalid transfer update");
-  await execute(
-    update(tables.transfers, {
-      amount,
-      occurredAt: instantToEpochMs(occurredAt),
-    }).where({ id: transfer.id }),
-  );
+  await execute(manualLedgerEntryUpdate(transfer, amount, occurredAt));
 };
 
 /** Delete an owner-entered entry. Throws on any other kind of transfer —

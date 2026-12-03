@@ -7,9 +7,16 @@ import {
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { legReference } from "#accounting/refs.ts";
+import { insertStatement } from "#accounting/rows.ts";
 import { signedLegParts } from "#accounting/signed-leg.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
-import { taxRevisionGroup } from "#shared/tax/store.ts";
+import {
+  type StoredTaxAssessment,
+  taxRevisionGroup,
+  taxRevisionInsert,
+} from "#shared/tax/store.ts";
+import type { TaxTransition } from "#shared/tax/transitions.ts";
 import type { TaxAssessment } from "#shared/tax/types.ts";
 
 /** Each delta changes the assessment, not cash or the original booking event.
@@ -75,4 +82,26 @@ export const taxCorrectionLegs = async (
         ]),
       })),
   );
+};
+
+/** The writes of an accepted reassessment: the correction legs, then the row
+ * of the new revision. */
+export const reassessmentStatements = async (
+  record: StoredTaxAssessment,
+  transition: TaxTransition,
+  occurredAt: string,
+): Promise<SqlStatement[]> => {
+  const legs = await taxCorrectionLegs(
+    record.attendeeId,
+    record.bookingGroup,
+    transition.after.revision,
+    transition.before.assessment,
+    transition.after.assessment,
+    occurredAt,
+    "system",
+  );
+  return [
+    ...legs.map((leg) => insertStatement(leg, occurredAt)),
+    await taxRevisionInsert(record, transition.after, occurredAt),
+  ];
 };
