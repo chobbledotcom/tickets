@@ -35,12 +35,18 @@ const siteContentOptions = async (): Promise<ItemLinkOption[]> => [
   ),
 ];
 
+/** Newest record first. The link tables store no edit time, so the highest id
+ *  (the most recent row) leads. */
+const newestFirst = (options: ItemLinkOption[]): ItemLinkOption[] =>
+  options.toSorted((left, right) => right.id - left.id);
+
 /** The link targets this session can manage. News posts and pages are
  *  Site-gated (owner + editor): a manager never sees them here. */
 export const itemLinkOptions = async (
   adminLevel: AdminLevel,
-): Promise<ItemLinkOption[]> => [
-  ...(await listingOptions()),
-  ...(await groupOptions()),
-  ...(isSiteRole(adminLevel) ? await siteContentOptions() : []),
-];
+): Promise<ItemLinkOption[]> =>
+  newestFirst([
+    ...(await listingOptions()),
+    ...(await groupOptions()),
+    ...(isSiteRole(adminLevel) ? await siteContentOptions() : []),
+  ]);

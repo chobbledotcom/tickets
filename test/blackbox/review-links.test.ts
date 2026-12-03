@@ -118,12 +118,68 @@ describeWithEnv("linked reviews", { db: true }, () => {
         headings.toSorted((left, right) => left - right),
       );
       expectIncludesAll(html, [
+        "<h2>Linked items</h2>",
+        "This review is linked to 0 items, appearing at the bottom of relevant pages on your site.",
         '<div class="linked-items-grid">',
         `<input name="reviewItems" type="checkbox" value="group:${group.id}"`,
         `<input name="reviewItems" type="checkbox" value="page:${page.id}"`,
         `<input name="reviewItems" type="checkbox" value="listing:${listing.id}"`,
         `<input name="reviewItems" type="checkbox" value="news:${post.id}"`,
       ]);
+      expect(html).not.toContain("Linked items (");
+    }));
+
+  test("shows the three newest listings and hides the rest", () =>
+    withReviews(async (app) => {
+      const oldest = await createTestListing({ name: "Oldest link" });
+      const middle = await createTestListing({ name: "Middle link" });
+      const newer = await createTestListing({ name: "Newer link" });
+      const newest = await createTestListing({ name: "Newest link" });
+
+      const html = (await app.get("/admin/site/reviews/new")).html;
+      const positions = [newest, newer, middle, oldest].map((listing) =>
+        html.indexOf(`value="listing:${listing.id}"`),
+      );
+      for (const at of positions) expect(at).toBeGreaterThan(-1);
+      expect(positions).toEqual(
+        positions.toSorted((left, right) => left - right),
+      );
+
+      const moreAt = html.indexOf('<details class="linked-items-more">');
+      expect(moreAt).toBeGreaterThan(positions[2]!);
+      expect(positions[3]).toBeGreaterThan(moreAt);
+      expect(html).toContain("<summary>More listings</summary>");
+    }));
+
+  test("starts with linked listings and fills to three", () =>
+    withReviews(async (app) => {
+      const oldest = await createTestListing({ name: "Oldest link" });
+      const secondOldest = await createTestListing({ name: "Second oldest" });
+      const middle = await createTestListing({ name: "Middle link" });
+      const newer = await createTestListing({ name: "Newer link" });
+      const newest = await createTestListing({ name: "Newest link" });
+      await addLinkedReview(
+        app,
+        "Selected reviewer",
+        reviewUrl("selected"),
+        `listing:${oldest.id}`,
+      );
+
+      const html = (await app.get("/admin/site/reviews/1/edit")).html;
+      const moreAt = html.indexOf('<details class="linked-items-more">');
+      for (const listing of [oldest, newest, newer]) {
+        expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
+          moreAt,
+        );
+      }
+      expect(html.indexOf(`value="listing:${oldest.id}"`)).toBeLessThan(
+        html.indexOf(`value="listing:${newest.id}"`),
+      );
+      for (const listing of [middle, secondOldest]) {
+        expect(html.indexOf(`value="listing:${listing.id}"`)).toBeGreaterThan(
+          moreAt,
+        );
+      }
     }));
 
   test("moves a review from one product to another", () =>
@@ -139,6 +195,9 @@ describeWithEnv("linked reviews", { db: true }, () => {
       const edit = (await app.get("/admin/site/reviews/1/edit")).html;
       expect(edit).toContain(
         `checked name="reviewItems" type="checkbox" value="listing:${first.id}"`,
+      );
+      expect(edit).toContain(
+        "This review is linked to 1 item, appearing at the bottom of relevant pages on your site.",
       );
 
       await follow(

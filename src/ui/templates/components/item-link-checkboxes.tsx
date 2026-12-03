@@ -11,6 +11,9 @@ import {
 import {
   type LinkedItemGroup,
   LinkedItemsCheckboxes,
+  type LinkedItemsHeading,
+  type LinkedItemsMore,
+  type LinkedItemsNote,
 } from "#templates/components/linked-items.tsx";
 
 const itemLinkTypeLabels = (): Record<ItemLinkOption["type"], string> => ({
@@ -46,14 +49,23 @@ export const itemLinkGroups = (
 
 /** The link checkboxes one record's form shows. */
 export const ItemLinkCheckboxes = ({
+  heading,
   layout,
   links,
+  more,
   name,
+  note,
   typeOrder,
 }: {
+  /** Override the default "Linked …" heading wording. */
+  heading?: LinkedItemsHeading | undefined;
+  layout?: "rows" | "grid" | undefined;
+  /** In the grid layout, show this many options per type. */
+  more?: LinkedItemsMore | undefined;
+  /** Rendered below the grid heading. */
+  note?: LinkedItemsNote | undefined;
   /** The order the type groups render in. */
   typeOrder?: readonly ItemLinkOption["type"][] | undefined;
-  layout?: "rows" | "grid" | undefined;
   links: {
     options: readonly ItemLinkOption[];
     selected: ReadonlySet<string>;
@@ -61,5 +73,14 @@ export const ItemLinkCheckboxes = ({
   name: string;
 }): JSX.Element => {
   const groups = itemLinkGroups(links.options, links.selected, typeOrder);
-  return <LinkedItemsCheckboxes groups={groups} layout={layout} name={name} />;
+  return (
+    <LinkedItemsCheckboxes
+      groups={groups}
+      heading={heading}
+      layout={layout}
+      more={more}
+      name={name}
+      note={note}
+    />
+  );
 };

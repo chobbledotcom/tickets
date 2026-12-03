@@ -63,6 +63,11 @@ const reviewLinkTypes: readonly ItemLinkOption["type"][] = [
   "news",
 ];
 
+const reviewLinkColumns = 3;
+
+const reviewMoreLabel = (type: string): string =>
+  t("reviews.linked_items.more", { type: type.toLowerCase() });
+
 const renderFields = (links: ReviewLinkContent, review?: Review) => {
   const form = getReviewForm();
   const { options, selected } = links;
@@ -79,9 +84,12 @@ const renderFields = (links: ReviewLinkContent, review?: Review) => {
       {options.length === 0 ? <p>{t("linked_items.empty")}</p> : null}
       {options.length > 0 && (
         <ItemLinkCheckboxes
+          heading={() => t("reviews.linked_items.heading")}
           layout="grid"
           links={{ options, selected }}
+          more={{ columns: reviewLinkColumns, label: reviewMoreLabel }}
           name="reviewItems"
+          note={(count) => <p>{t("reviews.linked_items.count", { count })}</p>}
           typeOrder={reviewLinkTypes}
         />
       )}

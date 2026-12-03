@@ -36,6 +36,16 @@ export type LinkedItemsHeading = (args: {
   type: string | null;
 }) => Child;
 
+/** The disclosure that reveals the options past the initial block. `columns`
+ *  is both the block size and the grid width. */
+export type LinkedItemsMore = {
+  columns: number;
+  label: (type: string) => Child;
+};
+
+/** A sentence below the grid heading, for example the linked count. */
+export type LinkedItemsNote = (count: number) => Child;
+
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
  * options — the shared shape every simple (id-valued) caller feeds the list. */
 export const toLinkedItemOptions = (
@@ -77,9 +87,12 @@ const countLinked = (groups: readonly LinkedItemGroup[]): number =>
   groups.flatMap((group) => group.options).filter((option) => option.checked)
     .length;
 const optionCheckboxes =
-  (name: string) =>
+  (name: string, order: "linked-first" | "as-listed" = "linked-first") =>
   (options: readonly LinkedItemOption[]): JSX.Element[] =>
-    selectedFirst(activeFirst(options)).map((option) => (
+    (order === "linked-first"
+      ? selectedFirst(activeFirst(options))
+      : options
+    ).map((option) => (
       <CheckboxLabel
         checked={option.checked || undefined}
         className={option.active ? undefined : "muted"}
@@ -91,12 +104,60 @@ const optionCheckboxes =
         {option.blocked && <small class="muted">{option.blocked}</small>}
       </CheckboxLabel>
     ));
+/** One type's grid: its heading, the options it shows at first, and the
+ *  button that reveals the rest. */
+const LinkedItemsGridGroup = ({
+  checkboxes,
+  group,
+  leading,
+  more,
+}: {
+  checkboxes: (options: readonly LinkedItemOption[]) => JSX.Element[];
+  group: LinkedItemGroup;
+  leading?: Child | undefined;
+  more?: LinkedItemsMore | undefined;
+}): JSX.Element => {
+  const selected = group.options.filter((option) => option.checked);
+  const unselected = group.options.filter((option) => !option.checked);
+  const fillCount =
+    more === undefined
+      ? 0
+      : Math.max(
+          more.columns,
+          Math.ceil(selected.length / more.columns) * more.columns,
+        ) - selected.length;
+  const visibleOptions =
+    more === undefined
+      ? group.options
+      : [...selected, ...unselected.slice(0, fillCount)];
+  const hiddenOptions = more === undefined ? [] : unselected.slice(fillCount);
+  return (
+    <section>
+      <h3>{group.label}</h3>
+      {leading}
+      <div class="checkboxes linked-items-options">
+        {checkboxes(visibleOptions)}
+      </div>
+      {hiddenOptions.length > 0 && more !== undefined ? (
+        <details class="linked-items-more">
+          <summary>{more.label(group.label)}</summary>
+          <div class="checkboxes linked-items-options">
+            {checkboxes(hiddenOptions)}
+          </div>
+        </details>
+      ) : null}
+    </section>
+  );
+};
+
 export const LinkedItemsCheckboxes = ({
   groups,
   name,
   heading = defaultHeading,
   layout = "rows",
   leading,
+  more,
+  note,
 }: {
   groups: readonly LinkedItemGroup[];
   /** The checkbox input name shared by every option. */
@@ -109,6 +170,12 @@ export const LinkedItemsCheckboxes = ({
   /** Rendered inside a single-type list, before its checkboxes (e.g. a
    * "select all" toggle). */
   leading?: Child | undefined;
+  /** In the grid layout, start with the checked options, then add unchecked
+   *  options newest-first until the count is a multiple of `columns`. The rest
+   *  stay hidden in a disclosure whose summary `label(type)` supplies. */
+  more?: LinkedItemsMore | undefined;
+  /** Rendered below the grid heading. */
+  note?: LinkedItemsNote | undefined;
 }): JSX.Element => {
   const withOptions = groups.filter((group) => group.options.length > 0);
   const checkboxes = optionCheckboxes(name);
@@ -120,19 +187,24 @@ export const LinkedItemsCheckboxes = ({
     </p>
   );
   if (layout === "grid") {
+    const gridCheckboxes = optionCheckboxes(name, "as-listed");
     return (
-      <>
-        {allTypesHeading()}
+      <div class="linked-items-editor">
+        <div class="linked-items-heading">
+          <h2>{heading({ count, type: null })}</h2>
+          {note?.(count)}
+        </div>
         <div class="linked-items-grid">
           {withOptions.map((group) => (
-            <section>
-              <h3>{group.label}</h3>
-              {group === only ? leading : null}
-              <div class="checkboxes">{checkboxes(group.options)}</div>
-            </section>
+            <LinkedItemsGridGroup
+              checkboxes={gridCheckboxes}
+              group={group}
+              leading={group === only ? leading : undefined}
+              more={more}
+            />
           ))}
         </div>
-      </>
+      </div>
     );
   }
   if (only) {
