@@ -1,3 +1,4 @@
+import { compact } from "#fp";
 import { t } from "#i18n";
 import {
   LINE_KEY_PREFIX,
@@ -12,6 +13,7 @@ import {
   isPaymentLockedLine,
   isRetainedLine,
 } from "#routes/admin/attendee-form-model.ts";
+import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -25,6 +27,7 @@ import type {
   AttendeeFormTemplateData,
 } from "#templates/admin/attendee-form/types.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
+import { PriceInput } from "#templates/components/price-input.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { ListingWithCount } from "#types";
@@ -172,53 +175,99 @@ const listingNoticesCell = (
   </>
 );
 
-/** The create form's agreed-price box: blank applies the package path's or the
- *  listing's own price, so the placeholder names the price the row carries. */
-const listingPriceCell = listingCell((listing, line, _data, index) => {
-  const applies = line.packagePrice ?? listing.unitPrice;
-  return (
-    <input
-      aria-label={t("attendee_form.price_aria", { title: listing.name })}
-      class="line-price"
-      min="0"
-      name={`${PRICE_PREFIX}${index}`}
-      placeholder={String(applies)}
-      title={t("attendee_form.price_hint")}
-      type="number"
-      value={line.priceRaw}
-    />
+/** The usual per-unit price of a row: its package path's, or the listing's. */
+const usualPrice = (line: AttendeeFormLine): number =>
+  line.packagePrice ?? line.listing!.unitPrice;
+
+/** The create form's agreed-price box, in major units. Blank applies the
+ *  row's usual price, so the placeholder names it. */
+const listingPriceCell = listingCell((listing, line, _data, index) => (
+  <PriceInput
+    ariaLabel={t("attendee_form.price_aria", { title: listing.name })}
+    className="line-price"
+    min="0"
+    name={`${PRICE_PREFIX}${index}`}
+    placeholder={toMajorUnits(usualPrice(line))}
+    title={t("attendee_form.price_hint")}
+    value={line.priceRaw}
+  />
+));
+
+type EditorColumn = TableColumn<AttendeeFormLine, AttendeeFormTemplateData>;
+
+const nameColumn: EditorColumn = translatedTableColumn(
+  "listing",
+  "terms.listing",
+  listingNameCell,
+);
+const datesColumn: EditorColumn = translatedTableColumn(
+  "dates",
+  "attendee_form.col_dates",
+  listingDatesCell,
+);
+const quantityColumn: EditorColumn = translatedTableColumn(
+  "quantity",
+  "attendee_form.col_qty",
+  listingQuantityCell,
+  { className: "attendee-line-qty" },
+);
+const priceColumn: EditorColumn = translatedTableColumn(
+  "price",
+  "attendee_form.col_price",
+  listingPriceCell,
+  { className: "attendee-line-price" },
+);
+const noticesColumn: EditorColumn = {
+  cell: listingNoticesCell,
+  header: "",
+  key: "notices",
+};
+
+/** The editor's columns. The Dates column shows only when a daily listing is
+ *  in play, and the agreed-price box only on the create form. */
+const editorTable = (data: AttendeeFormTemplateData) =>
+  defineTable(
+    compact([
+      nameColumn,
+      data.hasDailyListings ? datesColumn : null,
+      quantityColumn,
+      data.mode === "create" ? priceColumn : null,
+      noticesColumn,
+    ]),
   );
+
+/** The row attributes: its class, and on the create form the facts that the
+ *  running total reads. */
+const editorRowAttrs = (
+  line: AttendeeFormLine,
+  data: AttendeeFormTemplateData,
+) => ({
+  class: lineRowClass(
+    line,
+    isRetainedLine(line) || Boolean(line.existingBooking),
+  ),
+  ...(data.mode === "create"
+    ? {
+        "data-listing-id": String(line.listingId),
+        "data-usual-price": String(usualPrice(line)),
+      }
+    : {}),
 });
 
-const listingColumns: readonly TableColumn<
-  AttendeeFormLine,
-  AttendeeFormTemplateData
->[] = [
-  translatedTableColumn("listing", "terms.listing", listingNameCell),
-  translatedTableColumn("dates", "attendee_form.col_dates", listingDatesCell),
-  translatedTableColumn(
-    "quantity",
-    "attendee_form.col_qty",
-    listingQuantityCell,
-    { className: "attendee-line-qty" },
-  ),
-  {
-    cell: listingNoticesCell,
-    header: "",
-    key: "notices",
-  },
-];
-
-const listingEditorTable = defineTable(listingColumns);
-
-/** The create form's editor: the standard columns plus the agreed-price box. */
-const createListingEditorTable = defineTable([
-  ...listingColumns.slice(0, 3),
-  translatedTableColumn("price", "attendee_form.col_price", listingPriceCell, {
-    className: "attendee-line-price",
-  }),
-  ...listingColumns.slice(3),
-]);
+/** The create form's running total. It stays hidden until the script in
+ *  `client/admin/attendee-total.ts` fills it in. */
+const RunningTotal = ({ data }: AttendeeFormProps): JSX.Element | null =>
+  data.mode === "create" ? (
+    <p
+      class="attendee-total"
+      data-attendee-total
+      data-currency={data.currency}
+      data-tax-policy={JSON.stringify(data.taxPolicy)}
+      hidden
+    >
+      {t("attendee_form.running_total")} <output />
+    </p>
+  ) : null;
 
 /** The fixed listing editor with one quantity box per booking path. */
 export const ListingEditor = ({ data }: AttendeeFormProps): JSX.Element => {
@@ -246,20 +295,12 @@ export const ListingEditor = ({ data }: AttendeeFormProps): JSX.Element => {
           {t("attendee_form.show_package_paths")}
         </label>
       )}
-      {renderTable(
-        data.mode === "create" ? createListingEditorTable : listingEditorTable,
-        data.parsed.lines,
-        {
-          context: data,
-          rowAttrs: (line) => ({
-            class: lineRowClass(
-              line,
-              isRetainedLine(line) || Boolean(line.existingBooking),
-            ),
-          }),
-          tableClass: "line-editor",
-        },
-      )}
+      {renderTable(editorTable(data), data.parsed.lines, {
+        context: data,
+        rowAttrs: editorRowAttrs,
+        tableClass: "line-editor",
+      })}
+      <RunningTotal data={data} />
     </div>
   );
 };
