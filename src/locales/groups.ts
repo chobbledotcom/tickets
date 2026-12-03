@@ -54,6 +54,7 @@ export const ADMIN_API_MESSAGE_GROUPS = [
   "modifiers",
   "questions",
   "redirects",
+  "reviews",
   "site-pages",
   "statuses",
   "validation",

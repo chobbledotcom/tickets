@@ -110,6 +110,10 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
         ],
         [{ external_id: "X", link_id: 0, link_type: "listing" }, notAnId],
         [{ external_id: "X", link_id: "7", link_type: "listing" }, notAnId],
+        [
+          { ...listingLink("X", 7), exclusive_target: "true" },
+          "exclusive_target must be true or false",
+        ],
       ];
       for (const [body, error] of cases) {
         await expectApiError(
@@ -118,6 +122,38 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
           error,
         );
       }
+    });
+
+    test("allows only one exclusive claim across sources with the same name", async () => {
+      const first = await newSourceId();
+      const second = await newSourceId();
+      const listing = await addListing();
+      const claim = (sourceId: number, externalId: string) =>
+        sendLink("POST", linksPath(sourceId), {
+          ...listingLink(externalId, listing.id),
+          exclusive_target: true,
+        });
+      const results = await Promise.all([
+        claim(first, "A"),
+        claim(second, "B"),
+      ]);
+      expect(results.map((result) => result.status).toSorted()).toEqual([
+        201, 409,
+      ]);
+      const linked = await Promise.all(
+        [first, second].map((id) =>
+          assertJson<{ links: { external_id: string }[] }>(
+            apiRequest(linksPath(id)),
+            200,
+          ),
+        ),
+      );
+      const winner = results[0]?.status === 201 ? "A" : "B";
+      expect(externalIds(linked.flatMap(({ links }) => links))).toEqual([
+        winner,
+      ]);
+      const ordinary = await createLink(first, listingLink("C", listing.id));
+      expect(ordinary.link.external_id).toBe("C");
     });
 
     test("refuses the same record twice with one external id", async () => {
