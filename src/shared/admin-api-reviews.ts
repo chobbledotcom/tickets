@@ -14,6 +14,7 @@ import {
 import { reviewRule } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import {
+  NullableStringSchema,
   OptionalNullableStringSchema,
   stringFields,
 } from "#shared/validation/string.ts";
@@ -24,7 +25,7 @@ export const ReviewRowSchema = v.looseObject({
   rating: v.nullable(v.number()),
   ...stringFields("date", "name", "text"),
   ...ItemRefsRow,
-  url: v.nullable(v.string()),
+  url: NullableStringSchema,
 });
 
 const ratingField = sameViews(
