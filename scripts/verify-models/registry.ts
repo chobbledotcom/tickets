@@ -108,11 +108,17 @@ export const VERIFICATION_MODULES = [
       "scripts/verify-models/vat.ts",
       "src/shared/tax/assessment.ts",
       "src/shared/tax/machine-spec.ts",
+      "src/shared/tax/transitions.ts",
     ],
     controls: [
       {
         data: vat((m) => m.corruptVatData),
         name: "a changed historical assessment",
+        phase: "step",
+      },
+      {
+        data: vat((m) => m.corruptVatChargeData),
+        name: "a charge change on a refunded sale",
         phase: "step",
       },
     ],
