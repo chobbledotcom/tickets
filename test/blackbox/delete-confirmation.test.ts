@@ -7,11 +7,13 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import * as v from "valibot";
 import type { Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import {
+  addedThrough,
   addShopRecords,
+  childId,
+  createdId,
   loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
@@ -53,68 +55,6 @@ const apiMessage = (label: string): string =>
 /** The words of a page, without its tags. */
 const pageText = (html: string): string =>
   decodeEntities(html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " "));
-
-const IdRow = v.looseObject({ id: v.number() });
-
-/** The id of the `key` record in a create that answered 201. */
-const createdId = async (
-  api: Api,
-  path: string,
-  key: string,
-  body: unknown,
-): Promise<number> => {
-  const answer = await api.post(path, body);
-  if (answer.status !== 201) {
-    throw new Error(
-      `${path} answered ${answer.status}: ${JSON.stringify(answer.body)}`,
-    );
-  }
-  return v.parse(v.object({ [key]: IdRow }), answer.body)[key]!.id;
-};
-
-/** The id of the first child that a create of a child answered with. */
-const childId = async (
-  api: Api,
-  path: string,
-  parentKey: string,
-  childrenKey: string,
-  body: unknown,
-): Promise<number> => {
-  const answer = await api.post(path, body);
-  const parent = v.parse(
-    v.object({
-      [parentKey]: v.looseObject({ [childrenKey]: v.tuple([IdRow]) }),
-    }),
-    answer.body,
-  )[parentKey]!;
-  return parent[childrenKey]![0].id;
-};
-
-/** The numbers that the page links to under `prefix`. */
-const linkedIds = async (
-  app: App,
-  page: string,
-  prefix: string,
-): Promise<Set<number>> => {
-  const { html } = await app.get(page);
-  const links = html.matchAll(new RegExp(`href="${prefix}/(\\d+)[/"]`, "g"));
-  return new Set([...links].map((found) => Number(found[1])));
-};
-
-/** The one record that `add` puts on the list at `page`. */
-const addedThrough = async (
-  app: App,
-  page: string,
-  add: () => Promise<unknown>,
-): Promise<number> => {
-  const before = await linkedIds(app, page, page);
-  await add();
-  const added = [...(await linkedIds(app, page, page))].filter(
-    (id) => !before.has(id),
-  );
-  if (added.length !== 1) throw new Error(`${page} shows no one new record.`);
-  return added[0]!;
-};
 
 /** A record with a delete page and an API delete. */
 const both = (

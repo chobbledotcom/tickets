@@ -118,7 +118,6 @@ export const logisticsAgentPages = defineRecordPages(logisticsAgentRecord, {
     guide: true,
   },
   renderFields: formFields(getLogisticsAgentForm),
-  resource: "logistics",
 });
 
 export const logisticsAgentDeletePage = recordDeletePage<LogisticsAgent>(

@@ -135,7 +135,6 @@ export const modifierPages = defineRecordPages(modifierRecord, {
     guide: true,
   },
   renderFields: () => <Raw html={renderModifierFormFields()} />,
-  resource: "modifiers",
 });
 
 export const ModifierEditPanel = ({
