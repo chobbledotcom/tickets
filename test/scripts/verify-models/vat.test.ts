@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { vatModel, vatModelData } from "#scripts/verify-models/vat.ts";
+import { assessTax } from "#shared/tax/assessment.ts";
 import {
   TAX_EVENTS,
   type TaxEventId,
@@ -58,6 +59,45 @@ const corruptions: readonly Corruption[] = [
     },
   },
   {
+    eventId: "charge",
+    name: "charge basis",
+    run: (input, actual) => {
+      const output = actual(input);
+      const { assessment } = output.booking;
+      const charges = [{ gross: assessment.basis.charges[0]!.gross + 1 }];
+      return {
+        ...output,
+        booking: {
+          ...output.booking,
+          assessment: {
+            ...assessment,
+            basis: { ...assessment.basis, charges },
+          },
+        },
+      };
+    },
+  },
+  {
+    eventId: "charge_add",
+    name: "added charge at the setting",
+    run: (input, actual) => {
+      const output = actual(input);
+      return {
+        ...output,
+        booking: {
+          ...output.booking,
+          assessment: assessTax(output.booking.assessment.basis, input.setting),
+        },
+      };
+    },
+  },
+  {
+    eventId: "charge",
+    name: "refunded charge",
+    // Accept the change everywhere: a refunded sale must refuse it.
+    run: ({ booking, setting }) => ({ booking, setting }),
+  },
+  {
     eventId: "save",
     name: "rounding",
     run: (input, actual) => {
@@ -107,6 +147,32 @@ describe("VAT production-derived proof data", () => {
           : { ...attempt, assessmentCorrect: true, safe: true },
       ),
     ).toEqual(clean);
+  });
+
+  it("the refunded charge control violates refusal correctness", async () => {
+    const clean = records(await registeredVatData(), "VatAttempts");
+    const control = controls.find(
+      (candidate) => candidate.name === "a charge change on a refunded sale",
+    );
+    if (!control) throw new Error("Missing refunded charge control");
+    const corrupted = records(await control.data(), "VatAttempts");
+    const refusedRefundedCharges = clean.filter(
+      (attempt) =>
+        attempt.eventId === "charge" &&
+        attempt.sourceState === "refunded" &&
+        !attempt.accepted,
+    );
+    const unsafe = corrupted.filter((attempt) => !attempt.refusalCorrect);
+    // The facts form a TLA set, so equal verdicts share one record.
+    expect(refusedRefundedCharges).toHaveLength(1);
+    expect(unsafe).toEqual(
+      refusedRefundedCharges.map((attempt) => ({
+        ...attempt,
+        accepted: true,
+        refusalCorrect: false,
+        safe: false,
+      })),
+    );
   });
 
   for (const corruption of corruptions) {
