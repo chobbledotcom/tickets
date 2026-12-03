@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { importRow, runImport } from "#scripts/importers/etsy/listings.ts";
+import { runImport } from "#scripts/importers/etsy/listings.ts";
 import {
   existingState,
   imageRow,
@@ -63,6 +63,7 @@ describe("Etsy import", () => {
     expect(callPaths(calls)).toContain("POST /api/admin/external-sources");
     expect(callBody(calls, "POST /api/admin/external-sources/2/links")).toEqual(
       {
+        exclusive_target: true,
         external_id: "111",
         link_id: 100,
         link_type: "listing",
@@ -106,6 +107,7 @@ describe("Etsy import", () => {
     });
     expect(callBody(calls, "POST /api/admin/external-sources/2/links")).toEqual(
       {
+        exclusive_target: true,
         external_id: "111",
         link_id: 9,
         link_type: "listing",
@@ -115,6 +117,43 @@ describe("Etsy import", () => {
       description: "A calm box",
       unit_price: 1250,
     });
+  });
+
+  for (const plan of [true, false]) {
+    test(`refuses both claims on one listing with plan=${plan}`, async () => {
+      const { calls, report } = await run(
+        existingState({ links: [linkRow("111", 9)] }),
+        optionsOf({ plan }),
+        [rowOf(), rowOf({ id: "222" })],
+      );
+      expect(report.rows.map((row) => row.errors)).toEqual([
+        ["Etsy links 111, 222 point at listing 9. Keep one."],
+        ["Etsy links 111, 222 point at listing 9. Keep one."],
+      ]);
+      expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+    });
+  }
+
+  test("refuses two new matches on one listing before either can write", async () => {
+    const { calls, report } = await run(existingState(), optionsOf(), [
+      rowOf({ id: "222" }),
+      rowOf({ id: "111" }),
+    ]);
+    expect(report.rows.map((row) => row.action)).toEqual(["error", "error"]);
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
+  test("refuses a foreign currency before the first write", async () => {
+    const { calls, transport } = scriptedTransport(siteRoutes(stateOf()));
+    await expect(
+      runImport({
+        fetch: noFetch,
+        options: optionsOf({ currency: "USD" }),
+        rows: [usdRow()],
+        transport,
+      }),
+    ).rejects.toThrow("The site stores prices in GBP, not USD.");
+    expect(callPaths(calls)).toEqual(["GET /api/admin/listings"]);
   });
 
   test("leaves a price in another currency alone and updates the description", async () => {
@@ -280,24 +319,11 @@ describe("Etsy import", () => {
     });
   });
 
-  test("answers a row that has no Etsy source", async () => {
-    const { transport } = scriptedTransport(siteRoutes(stateOf()));
-    const report = await importRow(rowOf(), optionsOf(), {
-      images: [],
-      links: new Map(),
-      listings: [],
-      request: noFetch,
-      source: null,
-      transport,
-    });
-    expect(report.errors[0]).toContain("Etsy source is missing");
-  });
-
   test("skips images when the site does not serve the library", async () => {
     const skipped = await run(
       stateOf(),
-      optionsOf({ plan: true }),
-      [],
+      optionsOf(),
+      [rowOf({ images: ["https://i.etsystatic.com/1.jpg"] })],
       noFetch,
       {
         "GET /api/admin/images": () => ({
@@ -307,6 +333,11 @@ describe("Etsy import", () => {
       },
     );
     expect(skipped.report.imageError).toContain("image library");
+    expect(onlyRow(skipped.report)).toMatchObject({
+      action: "created",
+      errors: [],
+    });
+    expect(callPaths(skipped.calls)).not.toContain("POST /api/admin/images");
 
     const failed = await refusalOf(
       run(stateOf(), optionsOf({ plan: true }), [], noFetch, {
@@ -317,5 +348,22 @@ describe("Etsy import", () => {
       }),
     );
     expect(failed).toContain("status 500");
+  });
+
+  test("imports listings without images when storage is off", async () => {
+    const { calls, report } = await run(
+      stateOf(),
+      optionsOf(),
+      [rowOf({ images: ["https://i.etsystatic.com/1.jpg"] })],
+      noFetch,
+      {
+        "GET /api/admin/images": () => ({ images: [], storage_enabled: false }),
+      },
+    );
+    expect(report.imageError).toBe(
+      "The site has no image storage. Images were skipped.",
+    );
+    expect(onlyRow(report)).toMatchObject({ action: "created", errors: [] });
+    expect(callPaths(calls)).not.toContain("POST /api/admin/images");
   });
 });

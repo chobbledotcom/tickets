@@ -125,8 +125,8 @@ export const EXTERNAL_SOURCE_ENDPOINTS: EndpointDoc[] = [
       confirm_identifier: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK.external_id,
     },
     desc: [
-      "Link one record to its id at a source. link_type is attendee, listing, or group. Leave external_id out when the other system has not named the record yet. The record must exist. One source holds one external id for one record: a second link with that external id answers 409 and names the record that holds it.",
-      "Change one link. The body carries all three fields, and the same checks as a create run against them.",
+      "Link one record to its id at a source. link_type is attendee, listing, or group. Leave external_id out when the other system has not named the record yet. The record must exist. One source holds one external id for one record: a second link with that external id answers 409 and names the record that holds it. Set exclusive_target to true to refuse a record that already has an external id at a source of the same name.",
+      "Change one link. The body carries the record and its external id. Use exclusive_target only on create.",
       "Delete one link (requires the link reference confirmation: its external id, or the record it names when the id is absent)",
     ],
     updateBody: UPDATE_LINK_BODY,

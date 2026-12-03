@@ -1,8 +1,7 @@
-/** The Apify boundary of the Etsy listing importer.
+/** The Apify boundary of the Etsy importer.
  *
- *  The actor is `unfenced-group~etsy-scraper`. A scrape starts one run, waits
- *  for it, then reads its dataset. Every answer is checked before the importer
- *  sees it.
+ *  An asynchronous scrape starts one run, waits for it, then reads its
+ *  dataset. Every answer is checked before the importer sees it.
  */
 
 import * as v from "valibot";
@@ -46,14 +45,17 @@ const MARKETPLACE_BY_COUNTRY: Readonly<Record<string, string>> = {
 };
 /* jscpd:ignore-end */
 
-export type ScrapeOptions = {
-  readonly country: string;
+export type ApifyRunOptions = {
   readonly fetch: typeof fetch;
-  readonly maxItems: number;
   readonly pollIntervalMs?: number;
-  readonly shop: string;
   readonly sleep?: (milliseconds: number) => Promise<void>;
   readonly token: string;
+};
+
+export type ScrapeOptions = ApifyRunOptions & {
+  readonly country: string;
+  readonly maxItems: number;
+  readonly shop: string;
 };
 
 const dataSchema = <T>(entry: v.GenericSchema<T>) => v.object({ data: entry });
@@ -128,14 +130,14 @@ export const apifyRunSync = async (
   return parseOrThrow(itemsSchema, raw, () => new Error(refusal));
 };
 
-const getJson = (options: ScrapeOptions, path: string): Promise<unknown> =>
+const getJson = (options: ApifyRunOptions, path: string): Promise<unknown> =>
   requestJson(options.fetch, `${APIFY_API}${path}`, {
     headers: { Authorization: `Bearer ${options.token}` },
     method: "GET",
   });
 
 const waitForRun = async (
-  options: ScrapeOptions,
+  options: ApifyRunOptions,
   runId: string,
 ): Promise<void> => {
   const sleep = options.sleep ?? delay;
@@ -144,7 +146,12 @@ const waitForRun = async (
     const raw = await getJson(options, `/actor-runs/${runId}`);
     const status = parseAnswer(RunStatusSchema, raw, "run status").data.status;
     if (status === "SUCCEEDED") return;
-    if (status !== "READY" && status !== "RUNNING") {
+    if (
+      status !== "READY" &&
+      status !== "RUNNING" &&
+      status !== "TIMING-OUT" &&
+      status !== "ABORTING"
+    ) {
       throw new Error(`Apify run ${runId} ended with ${status}.`);
     }
     await sleep(interval);
@@ -152,8 +159,9 @@ const waitForRun = async (
 };
 
 const readDataset = async (
-  options: ScrapeOptions,
+  options: ApifyRunOptions,
   runId: string,
+  refusal: string,
 ): Promise<unknown[]> => {
   const run = await getJson(options, `/actor-runs/${runId}/dataset`);
   const datasetId = parseAnswer(IdDataSchema, run, "dataset").data.id;
@@ -161,32 +169,35 @@ const readDataset = async (
     options,
     `/datasets/${datasetId}/items?clean=true`,
   );
-  return parseOrThrow(
-    itemsSchema,
-    items,
-    () => new Error("The Apify dataset is not a list of items."),
-  );
+  return parseOrThrow(itemsSchema, items, () => new Error(refusal));
 };
 
-/** Run the Etsy actor for one shop and return its raw rows. */
-export const scrapeEtsyShop = async (
-  options: ScrapeOptions,
+/** Run an actor asynchronously and return its dataset only on success. */
+export const apifyRun = async (
+  options: ApifyRunOptions,
+  actor: string,
+  body: unknown,
+  refusal = "The Apify dataset is not a list of items.",
 ): Promise<unknown[]> => {
   if (options.token.trim() === "") {
     throw new Error("Set APIFY_TOKEN or APIFY_API_TOKEN to scrape Etsy.");
   }
   const raw = await apifyPost(
     options.fetch,
-    `/acts/${ETSY_ACTOR_ID}/runs`,
+    `/acts/${actor}/runs`,
     options.token,
-    {
-      fetchDetails: true,
-      marketplace: MARKETPLACE_BY_COUNTRY[options.country.trim().toUpperCase()],
-      maxItems: options.maxItems,
-      startUrls: [{ url: options.shop.trim() }],
-    },
+    body,
   );
   const runId = parseAnswer(IdDataSchema, raw, "run start").data.id;
   await waitForRun(options, runId);
-  return readDataset(options, runId);
+  return readDataset(options, runId, refusal);
 };
+
+/** Run the Etsy actor for one shop and return its raw rows. */
+export const scrapeEtsyShop = (options: ScrapeOptions): Promise<unknown[]> =>
+  apifyRun(options, ETSY_ACTOR_ID, {
+    fetchDetails: true,
+    marketplace: MARKETPLACE_BY_COUNTRY[options.country.trim().toUpperCase()],
+    maxItems: options.maxItems,
+    startUrls: [{ url: options.shop.trim() }],
+  });

@@ -57,7 +57,8 @@ describeWithEnv("review admin API", { db: true }, () => {
         .reviews,
     ).toEqual([review]);
 
-    const updated = await api.put(`/api/admin/reviews/${review.id}`, {
+    const reviewPath = `/api/admin/reviews/${review.id}`;
+    const updated = await api.put(reviewPath, {
       name: "Ada B",
     });
     expect(updated.status).toBe(200);
@@ -67,18 +68,34 @@ describeWithEnv("review admin API", { db: true }, () => {
       text: "Lovely winter box.",
     });
 
-    const relinked = await api.put(`/api/admin/reviews/${review.id}`, {
+    const refused = await api.put(reviewPath, {
+      items: [{ item_id: listing.id + 1, item_type: "listing" }],
+      name: "Must not be saved",
+    });
+    expect(refused.status).toBe(400);
+
+    const kept = await api.get(reviewPath);
+    expect(kept.status).toBe(200);
+    expect(reviewFrom(kept.body)).toMatchObject({
+      items: review.items,
+      name: "Ada B",
+    });
+
+    const cleared = await api.put(reviewPath, {
       items: [],
       rating: 4,
       url: "https://example.com/reviews/ada-b",
     });
-    expect(relinked.status).toBe(200);
-    expect(reviewFrom(relinked.body)).toMatchObject({
+    expect(cleared.status).toBe(200);
+    expect(reviewFrom(cleared.body)).toMatchObject({
       items: [],
       name: "Ada B",
       rating: 4,
       url: "https://example.com/reviews/ada-b",
     });
+    const persisted = await api.get(reviewPath);
+    expect(persisted.status).toBe(200);
+    expect(reviewFrom(persisted.body).items).toEqual([]);
   });
 
   test("accepts omitted optional review fields", async () => {

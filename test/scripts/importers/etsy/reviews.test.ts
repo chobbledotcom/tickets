@@ -1,15 +1,24 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import {
   REVIEW_ACTOR,
+  refreshReviews,
   reviewLinkTargets,
   scrapeEtsyReviews,
 } from "#scripts/importers/etsy/reviews.ts";
+import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import type {
   ItemLinkOption,
   ItemLinkTarget,
 } from "#shared/item-links/target.ts";
-import { answer, captureAnswer } from "./transport-support.ts";
+import {
+  existingState,
+  linkRow,
+  listingRow,
+  siteRoutes,
+} from "./import-support.ts";
+import { answer, callPaths, scriptedTransport } from "./transport-support.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const options: ItemLinkOption[] = [
@@ -24,41 +33,121 @@ const options: ItemLinkOption[] = [
 const keys = (targets: readonly ItemLinkTarget[]): string[] =>
   targets.map(({ id, kind }) => `${kind}:${id}`);
 
+const START_RUN = `/v2/acts/${REVIEW_ACTOR}/runs`;
+const RUN_STATUS = "/v2/actor-runs/run-1";
+const RUN_DATASET = `${RUN_STATUS}/dataset`;
+const DATASET_ITEMS = "/v2/datasets/dataset-1/items?clean=true";
+
+const reviewRun = (
+  dataset: unknown,
+  statuses: readonly string[] = ["SUCCEEDED"],
+) => {
+  const status = statuses.values();
+  const calls: {
+    authorization: string | null;
+    body: unknown;
+    method: string | undefined;
+    path: string;
+  }[] = [];
+  const fetch = (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.origin !== "https://api.apify.com") {
+      throw new Error(`Unexpected Apify origin: ${url.origin}`);
+    }
+    const path = `${url.pathname}${url.search}`;
+    // single-assignment-ignore: The fake records each request in order.
+    calls.push({
+      authorization: new Headers(init?.headers).get("authorization"),
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      method: init?.method,
+      path,
+    });
+    switch (path) {
+      case START_RUN:
+        return Promise.resolve(answer({ data: { id: "run-1" } }));
+      case RUN_STATUS:
+        return Promise.resolve(
+          answer({ data: { status: status.next().value } }),
+        );
+      case RUN_DATASET:
+        return Promise.resolve(answer({ data: { id: "dataset-1" } }));
+      case DATASET_ITEMS:
+        return Promise.resolve(answer(dataset));
+      default:
+        throw new Error(`Unexpected Apify request: ${path}`);
+    }
+  };
+  return { calls, fetch: fetch as typeof globalThis.fetch };
+};
+
+const scrapeOptions = (dataset: unknown, shop = "SomeShop") => ({
+  fetch: reviewRun(dataset).fetch,
+  maxReviews: 20,
+  shop,
+  token: "test-token",
+});
+
+const reviewData = (id: number | string) => ({
+  listing_id: 123,
+  listing_title: "Luxury Spa Box",
+  rating: 5,
+  review_id: id,
+  reviewed_at: "2026-11-01",
+  reviewer_name: "Ada",
+  text: "Found through the Etsy Shop",
+});
+
 describe("Etsy review scrape", () => {
-  test("reads reviews and drops run information", async () => {
-    const { fetch: fetchFn, sent } = captureAnswer([
-      { _type: "info", review_id: "info" },
-      {
-        listing_id: 123,
-        listing_title: "Winter Box",
-        rating: 5,
-        review_id: 99,
-        reviewed_at: "2026-11-01",
-        reviewer_name: "Ada",
-        text: " Lovely ",
-      },
-    ]);
+  test("skips run info before validation and polls until success", async () => {
+    const { calls, fetch } = reviewRun(
+      [
+        { _type: "info", rating: { ignored: true } },
+        {
+          ...reviewData(99),
+          shop_name: "SouthportBotanicals",
+          text: " Lovely ",
+        },
+      ],
+      ["READY", "RUNNING", "SUCCEEDED"],
+    );
+    const sleeps: number[] = [];
     const reviews = await scrapeEtsyReviews({
-      fetch: fetchFn,
+      fetch,
       maxReviews: 20,
+      pollIntervalMs: 3,
       shop: "southportbotanicals",
-      token: "secret",
+      sleep: (milliseconds) => {
+        // single-assignment-ignore: Record each poll interval.
+        sleeps.push(milliseconds);
+        return Promise.resolve();
+      },
+      token: "test-token",
     });
     expect(reviews).toEqual([
       {
         listingId: "123",
-        listingTitle: "Winter Box",
+        listingTitle: "Luxury Spa Box",
         rating: 5,
         reviewedAt: "2026-11-01",
         reviewerName: "Ada",
         reviewId: "99",
+        shopName: "SouthportBotanicals",
         text: "Lovely",
       },
     ]);
-    expect(sent()?.url).toBe(
-      `https://api.apify.com/v2/acts/${REVIEW_ACTOR}/run-sync-get-dataset-items?format=json`,
-    );
-    expect(JSON.parse(sent()?.body ?? "{}")).toEqual({
+    expect(sleeps).toEqual([3, 3]);
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `POST ${START_RUN}`,
+      `GET ${RUN_STATUS}`,
+      `GET ${RUN_STATUS}`,
+      `GET ${RUN_STATUS}`,
+      `GET ${RUN_DATASET}`,
+      `GET ${DATASET_ITEMS}`,
+    ]);
+    expect(
+      calls.every(({ authorization }) => authorization === "Bearer test-token"),
+    ).toBe(true);
+    expect(calls[0]?.body).toEqual({
       maxReviews: 20,
       shops: ["southportbotanicals"],
       sort: "most_recent",
@@ -66,23 +155,11 @@ describe("Etsy review scrape", () => {
   });
 
   test("keeps missing optional fields empty", async () => {
-    const fetchFn = () =>
-      Promise.resolve(
-        answer([
-          {
-            listing_id: null,
-            rating: null,
-            review_id: 1,
-            text: " ",
-          },
-        ]),
-      );
-    const reviews = await scrapeEtsyReviews({
-      fetch: fetchFn as typeof fetch,
-      maxReviews: 20,
-      shop: "shop",
-      token: "secret",
-    });
+    const reviews = await scrapeEtsyReviews(
+      scrapeOptions([
+        { listing_id: null, rating: null, review_id: 1, text: " " },
+      ]),
+    );
     expect(reviews[0]).toEqual({
       listingId: null,
       listingTitle: null,
@@ -90,44 +167,81 @@ describe("Etsy review scrape", () => {
       reviewedAt: null,
       reviewerName: null,
       reviewId: "1",
+      shopName: "SomeShop",
       text: null,
     });
   });
 
-  test("refuses a review row without its required fields", async () => {
-    const fetchFn = () => Promise.resolve(answer([{}]));
+  test("falls back only to validated Etsy shop inputs", async () => {
+    const inputs = [
+      ["SomeShop", "SomeShop"],
+      ["https://www.etsy.com/shop/SomeShop/reviews?ref=shop", "SomeShop"],
+      ["https://someshop.etsy.com/", "someshop"],
+    ] as const;
+    for (const [shop, expected] of inputs) {
+      const [row] = await scrapeEtsyReviews(
+        scrapeOptions([{ review_id: "1" }], shop),
+      );
+      expect(row?.shopName).toBe(expected);
+    }
     await expect(
-      scrapeEtsyReviews({
-        fetch: fetchFn as typeof fetch,
-        maxReviews: 20,
-        shop: "shop",
-        token: "secret",
-      }),
-    ).rejects.toThrow(/invalid review/);
+      scrapeEtsyReviews(
+        scrapeOptions(
+          [{ review_id: "1" }],
+          "https://example.com/shop/SomeShop",
+        ),
+      ),
+    ).rejects.toThrow(/no Etsy shop name/);
+  });
+
+  test("refuses malformed review rows and identities", async () => {
+    const invalid = [
+      {},
+      1,
+      { _type: "error" },
+      { review_id: "" },
+      { review_id: "not-an-id" },
+      { review_id: 1.5 },
+      { review_id: Number.MAX_SAFE_INTEGER + 1 },
+      { listing_id: "wrong", review_id: "1" },
+      { review_id: "1", shop_name: "../SomeShop" },
+      { review_id: "1", text: 123 },
+    ];
+    for (const row of invalid) {
+      await expect(scrapeEtsyReviews(scrapeOptions([row]))).rejects.toThrow(
+        /invalid review/,
+      );
+    }
   });
 
   test("refuses an answer that is not a review list", async () => {
-    const fetchFn = () => Promise.resolve(answer({ reviews: [] }));
     await expect(
-      scrapeEtsyReviews({
-        fetch: fetchFn as typeof fetch,
-        maxReviews: 20,
-        shop: "shop",
-        token: "secret",
-      }),
+      scrapeEtsyReviews(scrapeOptions({ reviews: [] })),
     ).rejects.toThrow(/not return a list/);
   });
 
-  test("refuses a dataset row that is not an object", async () => {
-    const fetchFn = () => Promise.resolve(answer([1]));
-    await expect(
-      scrapeEtsyReviews({
-        fetch: fetchFn as typeof fetch,
-        maxReviews: 20,
-        shop: "shop",
-        token: "secret",
-      }),
-    ).rejects.toThrow(/invalid review/);
+  test("does not read the dataset of a failed run", async () => {
+    const endings = [
+      ["TIMING-OUT", "TIMED-OUT"],
+      ["ABORTING", "ABORTED"],
+    ] as const;
+    for (const statuses of endings) {
+      const { calls, fetch } = reviewRun([], statuses);
+      await expect(
+        scrapeEtsyReviews({
+          fetch,
+          maxReviews: 20,
+          shop: "SomeShop",
+          sleep: () => Promise.resolve(),
+          token: "test-token",
+        }),
+      ).rejects.toThrow(`Apify run run-1 ended with ${statuses[1]}.`);
+      expect(calls.map(({ path }) => path)).toEqual([
+        START_RUN,
+        RUN_STATUS,
+        RUN_STATUS,
+      ]);
+    }
   });
 });
 
@@ -156,5 +270,155 @@ describe("Etsy review links", () => {
         }),
       ),
     ).toEqual(["page:2"]);
+  });
+});
+
+const storedReview = (id: number, url: string) => ({
+  date: "2026-11-01",
+  id,
+  items: [],
+  name: "Ada",
+  rating: 5,
+  text: "Lovely",
+  url,
+});
+
+const POST_REVIEW = "POST /api/admin/reviews";
+
+const reviewSite = (stored: readonly unknown[] = []) => {
+  const reviews = [...stored];
+  return scriptedTransport({
+    ...siteRoutes(
+      existingState({
+        links: [linkRow("123", 5)],
+        listings: [{ ...listingRow(5, "Luxury Spa Box"), group_ids: [1] }],
+      }),
+    ),
+    "GET /api/admin/item-links": () => ({ "item-links": options }),
+    "GET /api/admin/reviews": () => ({ reviews }),
+    [POST_REVIEW]: (body) => {
+      const review = {
+        ...(body as Record<string, unknown>),
+        id: reviews.length + 1,
+      };
+      // single-assignment-ignore: The fake remembers the created review for the next run.
+      reviews.push(review);
+      return { review };
+    },
+  });
+};
+
+const runReviews = (
+  transport: AdminApiTransport,
+  rows: readonly unknown[],
+  shop: string,
+  plan = false,
+) =>
+  refreshReviews({
+    deps: { fetch: reviewRun(rows).fetch, token: "test-token", transport },
+    options: {
+      command: "reviews",
+      maxReviews: 20,
+      plan,
+      shop,
+      tokenFile: null,
+    },
+  });
+
+describe("Etsy review import", () => {
+  test("deduplicates legacy and current Etsy URLs, in-run and on rerun", async () => {
+    using logged = stub(console, "log", () => {});
+    const site = reviewSite([
+      storedReview(1, "https://www.etsy.com/shop/OldShop/reviews#review-1"),
+      storedReview(2, "https://www.etsy.com/shop/shop/reviews#review-2"),
+      storedReview(
+        3,
+        "https://www.etsy.com.example.com/shop/NewShop/reviews#review-3",
+      ),
+      storedReview(4, "https://www.etsy.com/listing/3#review-3"),
+    ]);
+    const rows = [1, 2, 3, "3"].map((id) => ({
+      ...reviewData(id),
+      shop_name: "NewShop",
+    }));
+    expect(
+      await runReviews(site.transport, rows, "https://newshop.etsy.com"),
+    ).toBe(0);
+    expect(
+      await runReviews(
+        site.transport,
+        [reviewData(3)],
+        "https://www.etsy.com/shop/NewShop/reviews",
+      ),
+    ).toBe(0);
+
+    const posts = site.calls.filter(
+      ({ method, path }) => `${method} ${path}` === POST_REVIEW,
+    );
+    expect(posts.map(({ body }) => body)).toEqual([
+      {
+        date: "2026-11-01",
+        items: [
+          { item_id: 5, item_type: "listing" },
+          { item_id: 1, item_type: "group" },
+          { item_id: 2, item_type: "page" },
+        ],
+        name: "Ada",
+        rating: 5,
+        text: "Found through the Etsy Shop",
+        url: "https://www.etsy.com/shop/NewShop/reviews#review-3",
+      },
+    ]);
+    expect(logged.calls.map(({ args }) => JSON.parse(String(args[0])))).toEqual(
+      [
+        {
+          rows: [
+            { etsyId: "1", status: "existing" },
+            { etsyId: "2", status: "existing" },
+            { etsyId: "3", reviewId: 5, status: "created" },
+            { etsyId: "3", status: "existing" },
+          ],
+          summary: { created: 1, errors: 0, existing: 3, wouldCreate: 0 },
+        },
+        {
+          rows: [{ etsyId: "3", status: "existing" }],
+          summary: { created: 0, errors: 0, existing: 1, wouldCreate: 0 },
+        },
+      ],
+    );
+  });
+
+  test("plans one create per ID and reports incomplete reviews", async () => {
+    using logged = stub(console, "log", () => {});
+    const site = reviewSite();
+    expect(
+      await runReviews(
+        site.transport,
+        [reviewData("1"), reviewData(1), { review_id: "2" }],
+        "NewShop",
+        true,
+      ),
+    ).toBe(1);
+    expect(callPaths(site.calls)).not.toContain(POST_REVIEW);
+    expect(JSON.parse(String(logged.calls[0]?.args[0]))).toEqual({
+      rows: [
+        { etsyId: "1", status: "would-create" },
+        { etsyId: "1", status: "existing" },
+        {
+          error: "The review has no text, name, or date.",
+          etsyId: "2",
+          status: "error",
+        },
+      ],
+      summary: { created: 0, errors: 1, existing: 1, wouldCreate: 1 },
+    });
+  });
+
+  test("refuses the dataset before creating any review if a row is invalid", async () => {
+    const site = reviewSite();
+    await expect(
+      runReviews(site.transport, [reviewData(1), { review_id: "" }], "NewShop"),
+    ).rejects.toThrow(/invalid review/);
+    expect(callPaths(site.calls)).not.toContain(POST_REVIEW);
   });
 });

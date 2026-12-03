@@ -30,11 +30,21 @@ import { apiRequest } from "#test-utils/session.ts";
 describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
   describe("GET /api/admin/images", () => {
     test("lists nothing when the library is empty", async () => {
-      const body = await assertJson<{ images: unknown[] }>(
-        apiRequest(IMAGE_API_ROOT),
-        200,
+      const body = await assertJson<{
+        images: unknown[];
+        storage_enabled: boolean;
+      }>(apiRequest(IMAGE_API_ROOT), 200);
+      expect(body).toEqual({ images: [], storage_enabled: true });
+    });
+
+    test("reports disabled storage without hiding the library", async () => {
+      const body = await withStorageDisabled(() =>
+        assertJson<{ images: unknown[]; storage_enabled: boolean }>(
+          apiRequest(IMAGE_API_ROOT),
+          200,
+        ),
       );
-      expect(body.images).toEqual([]);
+      expect(body).toEqual({ images: [], storage_enabled: false });
     });
 
     test("lists every image in the library order with the records that show it", async () => {

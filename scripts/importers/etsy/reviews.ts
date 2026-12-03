@@ -1,13 +1,16 @@
 /** The Etsy review scrape, the links a review gets, and the review import.
  *
- *  The actor returns one row per review for a shop. Its `_type` rows are run
- *  information, not reviews, so they are dropped here. A review links to the
- *  reviewed listing, the groups that contain it, and any page or news post
- *  whose name appears in the review text.
+ *  The actor returns one row per review for a shop, plus a `_type: "info"`
+ *  row that is not a review. A review links to the reviewed listing, the
+ *  groups that contain it, and any page or news post whose name appears in
+ *  the review text.
  */
 
 import * as v from "valibot";
-import { apifyRunSync } from "#scripts/importers/etsy/apify.ts";
+import {
+  type ApifyRunOptions,
+  apifyRun,
+} from "#scripts/importers/etsy/apify.ts";
 import type { ReviewOptions } from "#scripts/importers/etsy/flags.ts";
 import { printReport } from "#scripts/importers/etsy/report.ts";
 import {
@@ -34,11 +37,9 @@ import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
 /** The Apify actor that reads shop reviews. */
 export const REVIEW_ACTOR = "themineworks~etsy-reviews-scraper";
 
-export type ScrapeReviewOptions = {
-  readonly fetch: typeof fetch;
+export type ScrapeReviewOptions = ApifyRunOptions & {
   readonly maxReviews: number;
   readonly shop: string;
-  readonly token: string;
 };
 
 export type EtsyReview = {
@@ -48,42 +49,89 @@ export type EtsyReview = {
   readonly reviewerName: string | null;
   readonly reviewedAt: string | null;
   readonly reviewId: string;
+  readonly shopName: string;
   readonly text: string | null;
 };
 
-const ReviewRowSchema = v.looseObject({
+const ETSY_ID = /^[1-9]\d*$/;
+const SHOP_HANDLE = /^[a-z0-9]+$/i;
+const EtsyIdSchema = v.union([
+  v.pipe(v.string(), v.regex(ETSY_ID)),
+  v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.transform(String)),
+]);
+
+const ReviewRowSchema = v.object({
   _type: v.optional(v.string()),
-  listing_id: v.optional(v.nullable(v.union([v.string(), v.number()]))),
+  listing_id: v.optional(v.nullable(EtsyIdSchema)),
   listing_title: OptionalNullableStringSchema,
   rating: v.optional(v.nullable(v.number())),
-  review_id: v.union([v.string(), v.number()]),
+  review_id: EtsyIdSchema,
   reviewed_at: OptionalNullableStringSchema,
   reviewer_name: OptionalNullableStringSchema,
+  shop_name: v.optional(v.pipe(v.string(), v.regex(SHOP_HANDLE))),
   text: OptionalNullableStringSchema,
 });
+
+const etsyUrl = (input: string): URL | null => {
+  const url = URL.parse(input);
+  return url !== null &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    !url.username &&
+    !url.password &&
+    !url.port &&
+    (url.hostname === "etsy.com" || url.hostname.endsWith(".etsy.com"))
+    ? url
+    : null;
+};
+
+/** Accept the shop address forms the actor can resolve. */
+const etsyShopName = (input: string): string | null => {
+  if (SHOP_HANDLE.test(input)) return input;
+  const url = etsyUrl(input);
+  if (url === null) return null;
+  if (url.hostname === "etsy.com" || url.hostname === "www.etsy.com") {
+    return (
+      /^\/(?:[a-z]{2}\/)?shop\/([a-z0-9]+)(?:\/reviews)?\/?$/i.exec(
+        url.pathname,
+      )?.[1] ?? null
+    );
+  }
+  return /^\/(?:reviews\/?)?$/.test(url.pathname)
+    ? (/^([a-z0-9]+)\.etsy\.com$/.exec(url.hostname)?.[1] ?? null)
+    : null;
+};
 
 const textOf = (value: string | null | undefined): string | null =>
   value === undefined || value === null || value.trim() === ""
     ? null
     : value.trim();
 
-const reviewOf = (row: v.InferOutput<typeof ReviewRowSchema>): EtsyReview => ({
-  listingId:
-    row.listing_id === undefined || row.listing_id === null
-      ? null
-      : String(row.listing_id),
-  listingTitle: textOf(row.listing_title),
-  rating:
-    row.rating !== undefined &&
-    row.rating !== null &&
-    Number.isFinite(row.rating)
-      ? row.rating
-      : null,
-  reviewedAt: textOf(row.reviewed_at),
-  reviewerName: textOf(row.reviewer_name),
-  reviewId: String(row.review_id),
-  text: textOf(row.text),
-});
+const reviewOf = (
+  row: v.InferOutput<typeof ReviewRowSchema>,
+  inputShop: string | null,
+): EtsyReview => {
+  const shopName = row.shop_name ?? inputShop;
+  if (shopName === null) {
+    throw new Error(
+      "The review actor returned an invalid review: no Etsy shop name.",
+    );
+  }
+  return {
+    listingId: row.listing_id ?? null,
+    listingTitle: textOf(row.listing_title),
+    rating:
+      row.rating !== undefined &&
+      row.rating !== null &&
+      Number.isFinite(row.rating)
+        ? row.rating
+        : null,
+    reviewedAt: textOf(row.reviewed_at),
+    reviewerName: textOf(row.reviewer_name),
+    reviewId: row.review_id,
+    shopName,
+    text: textOf(row.text),
+  };
+};
 
 const REFUSAL = "The review actor did not return a list of reviews.";
 
@@ -91,25 +139,35 @@ const REFUSAL = "The review actor did not return a list of reviews.";
 export const scrapeEtsyReviews = async (
   options: ScrapeReviewOptions,
 ): Promise<EtsyReview[]> => {
-  const raw = await apifyRunSync(
+  const shop = options.shop.trim();
+  const raw = await apifyRun(
     options,
     REVIEW_ACTOR,
     {
       maxReviews: options.maxReviews,
-      shops: [options.shop],
+      shops: [shop],
       sort: "most_recent",
     },
     REFUSAL,
   );
   const parsed = parseOrThrow(
     v.array(ReviewRowSchema),
-    raw,
+    raw.filter(
+      (row) =>
+        !(
+          typeof row === "object" &&
+          row !== null &&
+          "_type" in row &&
+          row._type === "info"
+        ),
+    ),
     (issues) =>
       new Error(
         `The review actor returned an invalid review: ${v.summarize(issues)}`,
       ),
   );
-  return parsed.filter((row) => row._type !== "info").map(reviewOf);
+  const inputShop = etsyShopName(shop);
+  return parsed.map((row) => reviewOf(row, inputShop));
 };
 
 export type ReviewLinkFacts = {
@@ -154,17 +212,17 @@ export const reviewLinkTargets = ({
   return itemLinkTargets.unique(targets);
 };
 
-const shopName = (shop: string): string => {
-  const parts = new URL(shop).pathname.split("/").filter(Boolean);
-  return parts[parts.length - 1] ?? "shop";
-};
-
-const reviewUrl = (shop: string, reviewId: string): string =>
-  `https://www.etsy.com/shop/${encodeURIComponent(shopName(shop))}/reviews#review-${encodeURIComponent(reviewId)}`;
-
-export type SiteReview = {
-  readonly id: number;
-  readonly url: string | null;
+/** Recognize the importer's URLs even if their shop path was wrong or renamed. */
+const etsyReviewId = (input: string): string | null => {
+  const url = etsyUrl(input);
+  if (
+    url === null ||
+    !/^\/shop\/[^/]+\/reviews\/?$/.test(url.pathname) ||
+    !url.hash.startsWith("#review-")
+  )
+    return null;
+  const reviewId = url.hash.slice("#review-".length);
+  return ETSY_ID.test(reviewId) ? reviewId : null;
 };
 
 export type ReviewRowReport = {
@@ -175,18 +233,30 @@ export type ReviewRowReport = {
 };
 
 type ReviewContext = {
-  readonly existingUrls: ReadonlySet<string>;
+  readonly existingReviewIds: ReadonlySet<string>;
   readonly listingByEtsyId: ReadonlyMap<string, number>;
   readonly listingGroups: ReadonlyMap<number, readonly number[]>;
   readonly options: readonly ItemLinkOption[];
 };
 
-const siteReviews = async (
+const siteReviewIds = async (
   transport: AdminApiTransport,
-): Promise<SiteReview[]> =>
-  (await adminApiList(transport, ADMIN_API_RESOURCES.reviews)).reviews.map(
-    ({ id, url }) => ({ id, url }),
+): Promise<Set<string>> => {
+  const { reviews } = await adminApiList(
+    transport,
+    ADMIN_API_RESOURCES.reviews,
   );
+  const ids = new Set<string>();
+  for (const { url } of reviews) {
+    if (url === null) continue;
+    const reviewId = etsyReviewId(url);
+    if (reviewId !== null) {
+      // single-assignment-ignore: Index each stored Etsy review ID once.
+      ids.add(reviewId);
+    }
+  }
+  return ids;
+};
 
 const itemLinkOptions = async (
   transport: AdminApiTransport,
@@ -212,8 +282,7 @@ const reviewRow = async (
       status: "error",
     };
   }
-  const url = reviewUrl(options.shop, review.reviewId);
-  if (context.existingUrls.has(url)) {
+  if (context.existingReviewIds.has(review.reviewId)) {
     return { etsyId: review.reviewId, status: "existing" };
   }
   const listingId =
@@ -240,7 +309,7 @@ const reviewRow = async (
       name,
       rating: review.rating,
       text,
-      url,
+      url: `https://www.etsy.com/shop/${review.shopName}/reviews#review-${review.reviewId}`,
     },
     "review",
   );
@@ -260,16 +329,13 @@ export const refreshReviews = async ({
   const listingByEtsyId = new Map(
     links.map((link) => [link.etsyId, link.listingId] as const),
   );
-  const reads = await Promise.all([
+  const [groups, optionsByTarget, existingReviewIds] = await Promise.all([
     listingGroups(deps.transport),
     itemLinkOptions(deps.transport),
-    siteReviews(deps.transport),
+    siteReviewIds(deps.transport),
   ]);
-  const [groups, optionsByTarget, existing] = reads;
   const context: ReviewContext = {
-    existingUrls: new Set(
-      existing.flatMap((review) => (review.url === null ? [] : [review.url])),
-    ),
+    existingReviewIds,
     listingByEtsyId,
     listingGroups: groups,
     options: optionsByTarget,
@@ -282,8 +348,13 @@ export const refreshReviews = async ({
   });
   const rows: ReviewRowReport[] = [];
   for (const review of reviews) {
+    const row = await reviewRow(review, context, options, deps.transport);
+    if (row.status === "created" || row.status === "would-create") {
+      // single-assignment-ignore: Reserve this ID for later rows in the run.
+      existingReviewIds.add(row.etsyId);
+    }
     // single-assignment-ignore: The report keeps every review row.
-    rows.push(await reviewRow(review, context, options, deps.transport));
+    rows.push(row);
   }
   const errors = rows.filter((row) => row.status === "error").length;
   const summary = {

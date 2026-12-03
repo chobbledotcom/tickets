@@ -40,13 +40,13 @@ describe("review API input", () => {
     });
   });
 
-  test("keeps stored fields an update leaves out", () => {
-    const input = updateReviewInput({ name: "Grace" }, existing, [listing]);
+  test("keeps stored fields and links when omitted", () => {
+    const input = updateReviewInput({ name: "Grace" }, existing, null);
     expect(input).toEqual({
       ok: true,
       value: {
         date: "2026-11-01",
-        items: [listing],
+        items: null,
         name: "Grace",
         rating: 5,
         text: "Lovely",
@@ -55,8 +55,8 @@ describe("review API input", () => {
     });
   });
 
-  test("keeps every stored field for an empty update", () => {
-    const input = updateReviewInput({}, existing, []);
+  test("clears links without changing omitted fields for empty items", () => {
+    const input = updateReviewInput({ items: [] }, existing, []);
     expect(input).toEqual({
       ok: true,
       value: {
@@ -74,6 +74,7 @@ describe("review API input", () => {
     const input = updateReviewInput(
       {
         date: "2026-11-03",
+        items: [{ item_id: listing.id, item_type: "listing" }],
         name: "Grace",
         rating: 4,
         text: "Better",

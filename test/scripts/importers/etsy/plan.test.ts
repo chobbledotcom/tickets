@@ -6,6 +6,7 @@ import {
   listingRow,
   onlyRow,
   optionsOf,
+  refusalOf,
   rowOf,
   run,
   stateOf,
@@ -64,14 +65,9 @@ describe("Etsy import plan", () => {
     };
     expect(await priceOf("EUR", null, "EUR")).toBe("updated");
     expect(await priceOf(null, "GBP", "GBP")).toBe("updated");
-    const refused = await run(
-      existingState({ currency: null }),
-      optionsOf({ currency: null, plan: true }),
-      [rowOf()],
-    ).then(
-      () => null,
-      (error: unknown) => error,
+    const refused = await refusalOf(
+      run(existingState({ currency: null }), optionsOf({ currency: null })),
     );
-    expect(String(refused)).toContain("did not name its currency");
+    expect(refused).toContain("did not name its currency");
   });
 });

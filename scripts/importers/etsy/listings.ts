@@ -15,6 +15,7 @@ import {
   type ListingRef,
 } from "#scripts/importers/etsy/match.ts";
 import {
+  attempt,
   emptyImageReport,
   type ImportReport,
   type RowImageReport,
@@ -22,10 +23,11 @@ import {
   summarize,
 } from "#scripts/importers/etsy/report.ts";
 import {
+  createEtsySource,
   createRecordId,
   ETSY_SOURCE_NAME,
-  ETSY_URL_PATTERN,
   etsySourceOrNull,
+  listingClaimConflict,
   requiredEtsySource,
   resolveCurrency,
   type SiteImage,
@@ -37,14 +39,12 @@ import {
 } from "#scripts/importers/etsy/site.ts";
 import type { EtsySnapshotRow } from "#scripts/importers/etsy/snapshot.ts";
 import {
-  AdminApiError,
   type AdminApiTransport,
   adminApiChildCreate,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { toMinorUnits } from "#shared/currency.ts";
-import { errorMessage } from "#shared/error-message.ts";
 import type {
   CreateListingBody,
   UpdateListingBody,
@@ -185,15 +185,6 @@ const errorRow = (row: EtsySnapshotRow, message: string): RowReport => ({
   via: null,
 });
 
-/** Run one write and answer its value, or the fault that stopped it. */
-type Attempted<T> = { readonly value: T } | { readonly error: string };
-
-const attempt = <T>(run: () => Promise<T>): Promise<Attempted<T>> =>
-  run().then(
-    (value) => ({ value }),
-    (error: unknown) => ({ error: errorMessage(error) }),
-  );
-
 /** The handles one row's decisions need. */
 type RowSite = {
   readonly images: readonly SiteImage[];
@@ -217,7 +208,12 @@ const linkRow = async (
       ADMIN_API_RESOURCES["external-sources"],
       "links",
       requiredEtsySource(site.source).id,
-      { external_id: etsyId, link_id: listingId, link_type: "listing" },
+      {
+        exclusive_target: true,
+        external_id: etsyId,
+        link_id: listingId,
+        link_type: "listing",
+      },
     );
   });
   return "error" in linked ? linked.error : null;
@@ -358,18 +354,14 @@ const updateRow = async (run: RowRun): Promise<RowReport> => {
   );
 };
 
-/** Import one snapshot row. */
-export const importRow = async (
+const rowChoice = (
   row: EtsySnapshotRow,
   options: ImportOptions,
-  site: RowSite,
-): Promise<RowReport> => {
+  site: Pick<RowSite, "links" | "listings">,
+): ImportableChoice | string => {
   const link = site.links.get(row.id);
   if (link !== undefined && link.linkType !== "listing") {
-    return errorRow(
-      row,
-      `The Etsy link for ${row.id} points at a ${link.linkType}.`,
-    );
+    return `The Etsy link for ${row.id} points at a ${link.linkType}.`;
   }
   const choice = chooseListing({
     fuzzy: options.fuzzy,
@@ -379,55 +371,54 @@ export const importRow = async (
     minScore: options.minScore,
     title: row.title,
   });
-  if (!isImportable(choice)) return errorRow(row, choiceError(choice));
+  return isImportable(choice) ? choice : choiceError(choice);
+};
+
+type RowDecision = {
+  readonly row: EtsySnapshotRow;
+  readonly choice: ImportableChoice | string;
+};
+
+const importRow = async (
+  { row, choice }: RowDecision,
+  options: ImportOptions,
+  site: RowSite,
+  conflicts: ReadonlyMap<number, string>,
+): Promise<RowReport> => {
+  if (typeof choice === "string") return errorRow(row, choice);
+  const conflict =
+    choice.kind === "create" ? undefined : conflicts.get(choice.listing.id);
+  if (conflict !== undefined) return errorRow(row, conflict);
   const price = priceOf(row, options.currency);
   if (options.plan) return planReport(row, choice, price);
   const runRow = choice.kind === "create" ? createRow : updateRow;
   return await runRow({ choice, options, price, row, site });
 };
 
-/** Read the image library. Image storage is optional, so a site without it
- *  still imports listings. */
-const loadImages = async (
-  transport: AdminApiTransport,
-): Promise<{ readonly error: string | null; readonly images: SiteImage[] }> => {
-  try {
-    return { error: null, images: await siteImages(transport) };
-  } catch (error) {
-    if (
-      error instanceof AdminApiError &&
-      (error.status === 403 || error.status === 404)
-    ) {
-      return {
-        error:
-          "The site does not serve the image library. Images were skipped.",
-        images: [],
-      };
-    }
-    throw error;
-  }
-};
-
-/** The one Etsy source, created in a real run when it is absent. */
-const etsySource = async (
-  transport: AdminApiTransport,
-  plan: boolean,
-): Promise<SiteSource | null> => {
-  const source = await etsySourceOrNull(transport);
-  if (source !== null) return source;
-  if (plan) return null;
-  const { source: created } = await adminApiWrite(
-    transport,
-    ADMIN_API_RESOURCES["external-sources"],
-    "create",
-    undefined,
-    { name: ETSY_SOURCE_NAME, url_pattern: ETSY_URL_PATTERN },
+const claimErrors = (
+  decisions: readonly RowDecision[],
+  links: ReadonlyMap<string, SiteLink>,
+): ReadonlyMap<number, string> => {
+  const stored = [...links].flatMap(([etsyId, link]) =>
+    link.linkType === "listing" ? [{ etsyId, listingId: link.linkId }] : [],
   );
-  return {
-    id: created.id,
-    name: created.name,
-    urlPattern: created.url_pattern,
-  };
+  const planned = decisions.flatMap(({ row, choice }) =>
+    typeof choice === "string" || choice.kind === "create"
+      ? []
+      : [{ etsyId: row.id, listingId: choice.listing.id }],
+  );
+  const byListing = Map.groupBy(
+    [...stored, ...planned],
+    (claim) => claim.listingId,
+  );
+  return new Map(
+    [...byListing].flatMap(([listingId, claims]) => {
+      const ids = [...new Set(claims.map((claim) => claim.etsyId))];
+      return ids.length > 1
+        ? [[listingId, listingClaimConflict(listingId, ids)] as const]
+        : [];
+    }),
+  );
 };
 
 /** The site and network handles one import uses. */
@@ -448,23 +439,34 @@ export const runImport = async ({
 }: ImportDeps): Promise<ImportReport> => {
   const catalog = await siteListings(transport);
   const currency = resolveCurrency(catalog.currency, options.currency);
-  const siteOptions = { ...options, currency };
-  const source = await etsySource(transport, options.plan);
-  const links = await sourceLinks(transport, source);
-  const loaded = await loadImages(transport);
+  const existingSource = await etsySourceOrNull(transport);
+  const links = await sourceLinks(transport, existingSource);
+  const loaded = await siteImages(transport);
+  const source = options.plan
+    ? existingSource
+    : (existingSource ?? (await createEtsySource(transport)));
+  const site: RowSite = {
+    images: loaded.images,
+    links,
+    listings: catalog.listings,
+    request: fetch,
+    source,
+    transport,
+  };
+  const siteOptions = {
+    ...options,
+    currency,
+    imageLimit: loaded.error === null ? options.imageLimit : 0,
+  };
+  const decisions = rows.map((row) => ({
+    choice: rowChoice(row, siteOptions, site),
+    row,
+  }));
+  const conflicts = claimErrors(decisions, links);
   const reports: RowReport[] = [];
-  for (const row of rows) {
+  for (const decision of decisions) {
     // single-assignment-ignore: The reports accumulate in row order.
-    reports.push(
-      await importRow(row, siteOptions, {
-        images: loaded.images,
-        links,
-        listings: catalog.listings,
-        request: fetch,
-        source,
-        transport,
-      }),
-    );
+    reports.push(await importRow(decision, siteOptions, site, conflicts));
   }
   return {
     imageError: loaded.error,

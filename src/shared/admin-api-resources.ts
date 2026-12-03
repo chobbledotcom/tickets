@@ -397,6 +397,10 @@ export const ADMIN_API_RESOURCES = {
   images: {
     createBodySchema: CreateImageBodySchema,
     ...resourceTableRow("Image", "images", ImageRowSchema),
+    listSchema: v.looseObject({
+      images: v.array(ImageRowSchema),
+      storage_enabled: v.optional(v.boolean()),
+    }),
     updateBodySchema: UpdateImageBodySchema,
   },
   "item-links": {

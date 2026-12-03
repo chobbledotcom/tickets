@@ -41,11 +41,14 @@ const PriceItemSchema = v.object({
 
 const REFUSAL = "The price actor did not return a list of prices.";
 
-/** Read the buyer-facing price for each listing. A listing the actor skips
+/** A validated price in minor units, or a diagnostic for a currency mismatch. */
+type PriceQuote = number | string;
+
+/** Read the buyer-facing prices and row faults. A listing the actor skips
  *  is absent from the map. */
 export const fetchEtsyPrices = async (
   options: PriceRefreshOptions,
-): Promise<ReadonlyMap<string, number>> => {
+): Promise<ReadonlyMap<string, PriceQuote>> => {
   const ids = [...new Set(options.ids)];
   if (ids.length === 0) return new Map();
   const raw = await apifyRunSync(
@@ -66,17 +69,14 @@ export const fetchEtsyPrices = async (
     raw,
     () => new Error(REFUSAL),
   );
-  return new Map(
+  return new Map<string, PriceQuote>(
     items.map((item) => {
-      if (item.currency !== options.currency) {
-        throw new Error(
-          `The price actor returned ${item.currency} for ${String(item.listingId)}, not ${options.currency}.`,
-        );
-      }
-      return [
-        String(item.listingId),
-        toMinorUnits(item.priceInclVat ?? item.price, options.currency),
-      ] as const;
+      const id = String(item.listingId);
+      const quote =
+        item.currency === options.currency
+          ? toMinorUnits(item.priceInclVat ?? item.price, options.currency)
+          : `The price actor returned ${item.currency} for ${id}, not ${options.currency}.`;
+      return [id, quote];
     }),
   );
 };
@@ -93,13 +93,13 @@ type PriceRow = {
 const priceRow = async (
   transport: AdminApiTransport,
   link: EtsyListingLink,
-  prices: ReadonlyMap<string, number>,
+  prices: ReadonlyMap<string, PriceQuote>,
   plan: boolean,
 ): Promise<PriceRow> => {
   const unitPrice = prices.get(link.etsyId);
-  if (unitPrice === undefined) {
+  if (typeof unitPrice !== "number") {
     return {
-      error: "The price actor returned no price.",
+      error: unitPrice ?? "The price actor returned no price.",
       etsyId: link.etsyId,
       listingId: link.listingId,
     };
@@ -115,7 +115,7 @@ const priceRow = async (
 };
 
 /** Refresh the price of every linked listing, or plan it, and print the
- *  report. The exit code is 1 when any listing has no price. */
+ *  report. The exit code is 1 when any listing has no usable price. */
 export const refreshPrices = async (
   options: PriceOptions,
   deps: CommandDeps,

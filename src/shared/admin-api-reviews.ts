@@ -64,20 +64,18 @@ export const createReviewInput = (
     url: body.url ?? null,
   });
 
-/** Build the update input from one wire body, its stored row, and its links.
- *  An absent field keeps the stored value. */
+/** Build the update input from one wire body and its stored row. An absent
+ *  field keeps the stored value, including links when items is null. */
 export const updateReviewInput = (
   body: UpdateReviewBody,
   existing: Review,
-  items: readonly ItemLinkTarget[],
+  items: readonly ItemLinkTarget[] | null,
 ) =>
-  createReviewInput(
-    {
-      date: body.date ?? existing.date,
-      name: body.name ?? existing.name,
-      rating: body.rating === undefined ? existing.rating : body.rating,
-      text: body.text ?? existing.text,
-      url: body.url === undefined ? existing.url : body.url,
-    },
+  reviewRule({
+    date: body.date ?? existing.date,
     items,
-  );
+    name: body.name ?? existing.name,
+    rating: body.rating === undefined ? existing.rating : body.rating,
+    text: body.text ?? existing.text,
+    url: body.url === undefined ? existing.url : body.url,
+  });

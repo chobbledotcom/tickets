@@ -24,7 +24,7 @@ export type ScrapeOptions = {
 
 export type ImportOptions = {
   readonly command: "import";
-  /** A snapshot currency to accept instead of the site's own. */
+  /** The site currency if the API does not report it. */
   readonly currency: string | null;
   readonly fuzzy: boolean;
   readonly imageLimit: number;

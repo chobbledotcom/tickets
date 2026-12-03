@@ -3,8 +3,8 @@
  *  input and hydrates the links on every answer. */
 
 import {
-  getItemTargetsForReview,
   getItemTargetsForReviews,
+  getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { wireItemTargets } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -30,8 +30,11 @@ type WireItem = { readonly item_id: number; readonly item_type: ItemLinkType };
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map((item) => itemLinkTargets.of(item.item_type)(item.item_id));
 
-const reviewExtras = (rows: readonly Review[]): Promise<HydratedRows> =>
-  hydrateById(rows, getItemTargetsForReviews, (_row, targets) => ({
+const reviewExtras = (
+  rows: readonly Review[],
+  load = getItemTargetsForReviews,
+): Promise<HydratedRows> =>
+  hydrateById(rows, load, (_row, targets) => ({
     items: wireItemTargets(targets ?? []),
   }));
 
@@ -40,15 +43,14 @@ export const reviewApiRoutes = recordApi<
   RecordShapeOf<Review, ReviewInput>
 >(reviewRecord, {
   hydrate: reviewExtras,
-  hydrateAfterWrite: reviewExtras,
+  hydrateAfterWrite: (rows) =>
+    reviewExtras(rows, getItemTargetsForReviewsOnPrimary),
   stripKeys: ["url_index"],
   toCreateInput: (body) => createReviewInput(body, targetsOf(body.items)),
-  toUpdateInput: async (body, existing) =>
+  toUpdateInput: (body, existing) =>
     updateReviewInput(
       body,
       existing,
-      body.items === undefined
-        ? await getItemTargetsForReview(existing.id)
-        : targetsOf(body.items),
+      body.items === undefined ? null : targetsOf(body.items),
     ),
 });

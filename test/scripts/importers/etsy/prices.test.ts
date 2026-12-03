@@ -1,10 +1,22 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import {
   fetchEtsyPrices,
   PRICE_ACTOR,
+  refreshPrices,
 } from "#scripts/importers/etsy/prices.ts";
-import { answer, captureAnswer } from "./transport-support.ts";
+import {
+  existingState,
+  linkRow,
+  listingRow,
+  siteRoutes,
+} from "./import-support.ts";
+import {
+  answer,
+  captureAnswer,
+  scriptedTransport,
+} from "./transport-support.ts";
 
 const optionsOf = (fetchFn: typeof fetch, ids = ["1", "2", "1", "3"]) => ({
   country: "GB",
@@ -53,12 +65,55 @@ describe("Etsy price refresh", () => {
     ).toEqual(new Map());
   });
 
-  test("refuses a price in another currency", async () => {
-    const fetchFn = () =>
-      Promise.resolve(answer([{ currency: "USD", listingId: 1, price: 70 }]));
-    await expect(
-      fetchEtsyPrices(optionsOf(fetchFn as typeof fetch)),
-    ).rejects.toThrow(/returned USD/);
+  test("writes the GBP quote and reports the sold-out USD quote", async () => {
+    const site = existingState({
+      links: [linkRow("1", 9), linkRow("2", 10)],
+      listings: [
+        listingRow(9, "Organic Face Cream"),
+        listingRow(10, "Sold-out Face Oil"),
+      ],
+    });
+    const { calls, transport } = scriptedTransport(siteRoutes(site));
+    const { fetch } = captureAnswer([
+      { currency: "USD", isSoldOut: true, listingId: 2, price: 70 },
+      { currency: "GBP", listingId: 1, price: 50, priceInclVat: 60 },
+    ]);
+    using logs = stub(console, "log");
+
+    const status = await refreshPrices(
+      {
+        command: "prices",
+        country: "GB",
+        currency: null,
+        plan: false,
+        tokenFile: null,
+      },
+      { fetch, token: "secret", transport },
+    );
+
+    expect(status).toBe(1);
+    expect(calls.filter(({ method }) => method !== "GET")).toEqual([
+      {
+        body: { unit_price: 6000 },
+        method: "PUT",
+        path: "/api/admin/listings/9",
+      },
+    ]);
+    expect(logs.calls).toHaveLength(1);
+    expect(JSON.parse(String(logs.calls[0]?.args[0]))).toEqual({
+      country: "GB",
+      currency: "GBP",
+      plan: false,
+      rows: [
+        { etsyId: "1", listingId: 9, unit_price: 6000 },
+        {
+          error: "The price actor returned USD for 2, not GBP.",
+          etsyId: "2",
+          listingId: 10,
+        },
+      ],
+      summary: { missing: 1, priced: 1 },
+    });
   });
 
   test("refuses an answer that is not a price list", async () => {

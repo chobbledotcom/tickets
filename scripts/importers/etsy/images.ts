@@ -8,7 +8,10 @@
 
 import type * as v from "valibot";
 import { cleanListingName } from "#scripts/importers/etsy/match.ts";
-import type { RowImageReport } from "#scripts/importers/etsy/report.ts";
+import {
+  attempt,
+  type RowImageReport,
+} from "#scripts/importers/etsy/report.ts";
 import type { SiteImage } from "#scripts/importers/etsy/site.ts";
 import type { EtsySnapshotRow } from "#scripts/importers/etsy/snapshot.ts";
 import {
@@ -18,7 +21,6 @@ import {
 import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { errorMessage } from "#shared/error-message.ts";
 import { isSafeServerFetchUrl } from "#shared/url-safety.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
@@ -98,11 +100,10 @@ const outcomeOf = async (
   name: string,
   run: () => Promise<ImageOutcome>,
 ): Promise<ImageResult> => {
-  try {
-    return { error: null, name, outcome: await run() };
-  } catch (error) {
-    return { error: errorMessage(error), name, outcome: "failed" };
-  }
+  const result = await attempt(run);
+  return "error" in result
+    ? { error: result.error, name, outcome: "failed" }
+    : { error: null, name, outcome: result.value };
 };
 
 /** Set the image's links, then answer the outcome for the report. */

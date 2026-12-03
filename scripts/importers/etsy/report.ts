@@ -5,6 +5,18 @@
  */
 
 import { sumOf } from "#fp";
+import { errorMessage } from "#shared/error-message.ts";
+
+/** Keep an item fault in the report so other items can continue. */
+export const attempt = async <T>(
+  run: () => Promise<T>,
+): Promise<{ value: T } | { error: string }> => {
+  try {
+    return { value: await run() };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+};
 
 export type RowAction =
   | "created"

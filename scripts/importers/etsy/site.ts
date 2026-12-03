@@ -4,6 +4,7 @@
 
 import * as v from "valibot";
 import {
+  AdminApiError,
   type AdminApiTransport,
   adminApiCustomRoute,
   adminApiList,
@@ -55,6 +56,12 @@ export type EtsyListingLink = {
   readonly listingId: number;
 };
 
+export const listingClaimConflict = (
+  listingId: number,
+  etsyIds: readonly string[],
+): string =>
+  `Etsy links ${etsyIds.join(", ")} point at listing ${listingId}. Keep one.`;
+
 /** The links that name an external id. */
 export const linksWithExternalId = (
   links: readonly SiteLink[],
@@ -95,7 +102,7 @@ export const etsyListingLinksOf = (
     listingLinks,
     (link) => link.linkId,
     (previous, next) =>
-      `Etsy links ${previous.externalId} and ${next.externalId} both point at listing ${next.linkId}. Keep one.`,
+      listingClaimConflict(next.linkId, [previous.externalId, next.externalId]),
   );
   indexUnique(
     listingLinks,
@@ -160,12 +167,16 @@ export const requiredEtsySource = (source: SiteSource | null): SiteSource => {
   return source;
 };
 
-/** The site currency, or the operator's override. A site with neither is a
- *  configuration fault. */
+/** An override only supplies a currency that the site did not report. */
 export const resolveCurrency = (
   siteCurrency: string | null,
   override: string | null,
 ): string => {
+  if (siteCurrency !== null && override !== null && siteCurrency !== override) {
+    throw new Error(
+      `The site stores prices in ${siteCurrency}, not ${override}.`,
+    );
+  }
   const currency = override ?? siteCurrency;
   if (currency === null) {
     throw new Error(
@@ -202,12 +213,36 @@ export const siteSources = async (
     urlPattern: source.url_pattern,
   }));
 
+/** The image library, or the reason why the site cannot accept images. */
 export const siteImages = async (
   transport: AdminApiTransport,
-): Promise<SiteImage[]> =>
-  (await adminApiList(transport, ADMIN_API_RESOURCES.images)).images.map(
-    ({ id, items, name }) => ({ id, items, name }),
-  );
+): Promise<{ error: string | null; images: SiteImage[] }> => {
+  try {
+    const { images, storage_enabled } = await adminApiList(
+      transport,
+      ADMIN_API_RESOURCES.images,
+    );
+    if (storage_enabled === false) {
+      return {
+        error: "The site has no image storage. Images were skipped.",
+        images: [],
+      };
+    }
+    return { error: null, images };
+  } catch (error) {
+    if (
+      error instanceof AdminApiError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      return {
+        error:
+          "The site does not serve the image library. Images were skipped.",
+        images: [],
+      };
+    }
+    throw error;
+  }
+};
 
 export const siteListings = async (
   transport: AdminApiTransport,
@@ -282,6 +317,19 @@ export const etsySourceOrNull = async (
   transport: AdminApiTransport,
 ): Promise<SiteSource | null> =>
   oneEtsySource(etsySourceMatches(await siteSources(transport)));
+
+export const createEtsySource = async (
+  transport: AdminApiTransport,
+): Promise<SiteSource> => {
+  const { source } = await adminApiWrite(
+    transport,
+    ADMIN_API_RESOURCES["external-sources"],
+    "create",
+    undefined,
+    { name: ETSY_SOURCE_NAME, url_pattern: ETSY_URL_PATTERN },
+  );
+  return { id: source.id, name: source.name, urlPattern: source.url_pattern };
+};
 
 /** The Etsy listing links, or a refusal when the site has no Etsy source. */
 export const etsyListingLinks = async (

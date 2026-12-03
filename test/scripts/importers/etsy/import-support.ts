@@ -207,9 +207,10 @@ export const manualRun = (rows: EtsySnapshotRow[] = [rowOf()]) =>
 
 /** The refusal of a promise, as text, or "null" when it fulfilled. */
 export const refusalOf = async (action: Promise<unknown>): Promise<string> => {
-  const error = await action.then(
-    () => null,
-    (cause: unknown) => cause,
-  );
-  return String(error);
+  try {
+    await action;
+    return "null";
+  } catch (error) {
+    return String(error);
+  }
 };

@@ -50,9 +50,12 @@ describe("Etsy site lookups", () => {
     );
   });
 
-  test("resolves the site currency or the override", () => {
+  test("uses the override only when the site does not report a currency", () => {
     expect(resolveCurrency("GBP", null)).toBe("GBP");
-    expect(resolveCurrency("GBP", "EUR")).toBe("EUR");
+    expect(resolveCurrency("GBP", "GBP")).toBe("GBP");
+    expect(() => resolveCurrency("GBP", "EUR")).toThrow(
+      "The site stores prices in GBP, not EUR.",
+    );
     expect(resolveCurrency(null, "USD")).toBe("USD");
     expect(() => resolveCurrency(null, null)).toThrow(
       "The site did not name its currency. Pass --currency to set it.",
@@ -73,7 +76,7 @@ describe("Etsy site lookups", () => {
       "Etsy id 111 points at listings 1 and 2. Keep one.",
     );
     expect(() => etsyListingLinksOf([link("111", 1), link("222", 1)])).toThrow(
-      "Etsy links 111 and 222 both point at listing 1. Keep one.",
+      "Etsy links 111, 222 point at listing 1. Keep one.",
     );
   });
 

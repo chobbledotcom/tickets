@@ -334,6 +334,7 @@ export const imageApiRoutes: Record<string, RouteHandlerFn> = recordApi<
 >(imageRecord, {
   hydrate: hydrateImages,
   hydrateAfterWrite: hydrateImageAfterWrite,
+  listExtras: () => ({ storage_enabled: isStorageEnabled() }),
   overrides: { delete: handleDelete, update: handleUpdate },
   stripKeys: ["filename", "filename_thumb"],
   toCreateInput,
