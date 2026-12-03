@@ -35,7 +35,6 @@ import {
   ExternalLinkKindSchema,
   type ExternalLinkWrite,
   type ExternalSource,
-  type ExternalSourceInput,
   type ExternalSourceLink,
 } from "#db/external-sources/types.ts";
 import { externalLinkUrl } from "#db/external-sources/url.ts";
@@ -47,7 +46,6 @@ import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { ExclusiveExternalTargetSchema } from "#shared/admin-api-external-sources.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -58,7 +56,6 @@ import {
   requireEntityField,
 } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
@@ -348,10 +345,7 @@ const handleLinkDelete = withExistingLink(async ({ body, link, source }) => {
   return jsonResponse({ status: "ok" });
 });
 
-export const externalSourceApiRoutes = recordApi<
-  (typeof ADMIN_API_RESOURCES)["external-sources"],
-  RecordShapeOf<ExternalSource, ExternalSourceInput>
->(externalSourceRecord, {
+export const externalSourceApiRoutes = recordApi(externalSourceRecord, {
   childHandlers: {
     links: {
       create: handleLinkCreate,

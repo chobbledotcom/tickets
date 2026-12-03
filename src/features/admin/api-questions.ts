@@ -1,8 +1,4 @@
-import type {
-  Answer,
-  Question,
-  QuestionWithAnswers,
-} from "#db/question-types.ts";
+import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import {
   getAnswerSelectionTotals,
   getAnswerSelectionTotalsOnPrimary,
@@ -13,14 +9,11 @@ import {
   getQuestionWithAnswersOnPrimary,
   requireQuestionWithAnswersOnPrimary,
 } from "#db/questions/queries.ts";
-import type { QuestionInput } from "#db/questions/tables.ts";
-
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -37,7 +30,6 @@ import {
   withRequiredText,
 } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -169,10 +161,7 @@ const handleQuestionBookings: RouteHandlerFn = (request, params) =>
     recordJsonPolicy(questionRecord),
   );
 
-export const questionApiRoutes = recordApi<
-  typeof ADMIN_API_RESOURCES.questions,
-  RecordShapeOf<Question, QuestionInput, QuestionWithAnswers>
->(questionRecord, {
+export const questionApiRoutes = recordApi(questionRecord, {
   childHandlers: { answers: answerHandlers },
   customHandlers: { bookings: handleQuestionBookings },
   hydrate: hydrateAnswerStats,

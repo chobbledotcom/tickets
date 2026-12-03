@@ -5,7 +5,6 @@
  */
 
 import {
-  type Attribute,
   type AttributeOption,
   type AttributeWithOptions,
   getAttributeWithOptionsOnPrimary,
@@ -28,7 +27,6 @@ import {
 } from "#shared/rest/child-surface.ts";
 import { withRequiredText } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 
 /** JSON body accepted by POST /api/admin/attributes */
@@ -89,10 +87,7 @@ const optionHandlers = childTextConfig(
   },
 );
 
-export const attributeApiRoutes = recordApi<
-  typeof ADMIN_API_RESOURCES.attributes,
-  RecordShapeOf<Attribute, { name: string }, AttributeWithOptions>
->(attributeRecord, {
+export const attributeApiRoutes = recordApi(attributeRecord, {
   childHandlers: { options: optionHandlers },
   ...bodyMappers(ATTRIBUTE_FIELDS),
   // The record API renames only the top-level keys. The row came from an

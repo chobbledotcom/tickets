@@ -13,7 +13,7 @@ import {
   recordJsonDeletePolicy,
   recordJsonPolicy,
 } from "#shared/rest/record-api.ts";
-import { okResult } from "#shared/result.ts";
+import { errorResult, okResult } from "#shared/result.ts";
 import { unused, widgetRoutes } from "#test-utils/record-api.ts";
 
 type HolidayShape = RecordShapeOf<Holiday, HolidayInput>;
@@ -28,13 +28,20 @@ const holidayFields = {
   surface: "holidays",
 } as const;
 
+const refuseWrite = (errorResult<string>).bind(
+  null,
+  "The fixture does not accept writes.",
+);
+const holidayMappers = {
+  toCreateInput: refuseWrite,
+  toUpdateInput: refuseWrite,
+};
+
 test("refuses a record with no JSON resource", () => {
   const record = defineRecord<HolidayShape>()(holidayFields);
   expect(() =>
-    recordApi<typeof ADMIN_API_RESOURCES.holidays, HolidayShape>(
-      record,
-      {} as never,
-    ),
+    // @ts-expect-error A page-only record cannot declare JSON routes.
+    recordApi(record, holidayMappers),
   ).toThrow("The record for holidays declares no JSON resource");
 });
 
@@ -43,10 +50,7 @@ test("recordApi takes a record that names its display-name column", () => {
     ...holidayFields,
     api: ADMIN_API_RESOURCES.holidays,
   });
-  const routes = recordApi<typeof ADMIN_API_RESOURCES.holidays, HolidayShape>(
-    record,
-    { toCreateInput: okResult, toUpdateInput: okResult } as never,
-  );
+  const routes = recordApi(record, holidayMappers);
 
   expect(record.nameField).toBe("name");
   expect(typeof routes["DELETE /api/admin/holidays/:holidayId"]).toBe(
@@ -133,10 +137,7 @@ test("a resource with no children or custom routes serves the five routes", () =
     api: ADMIN_API_RESOURCES.holidays,
     nameField: "name",
   });
-  const routes = recordApi<typeof ADMIN_API_RESOURCES.holidays, HolidayShape>(
-    record,
-    { toCreateInput: okResult, toUpdateInput: okResult } as never,
-  );
+  const routes = recordApi(record, holidayMappers);
 
   expect(Object.keys(routes)).toEqual([
     "GET /api/admin/holidays",

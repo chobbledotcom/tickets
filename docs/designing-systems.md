@@ -43,6 +43,8 @@ mechanisms to copy:
   and the page route that gives both doors their audience. `recordPages`
   (`src/shared/rest/record-pages.ts`) builds the six HTML routes, and
   `recordApi` (`src/shared/rest/record-api.ts`) builds the five JSON routes.
+  Pass the record to `recordApi`. The record supplies the body schemas and
+  handler keys. The validator supplies the type of the data for the write.
   Both doors call the same generated write and read the actor from the same
   declaration. The callers to copy are `src/shared/records/holidays.ts` and
   `src/shared/records/statuses.ts`.
