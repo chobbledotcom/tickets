@@ -9,6 +9,7 @@
 
 import { setupPanel } from "./admin/address-lookup.ts";
 import { initAttendeeDates } from "./admin/attendee-dates.ts";
+import { initAttendeeTotal } from "./admin/attendee-total.ts";
 import { initAvailabilityChecker } from "./admin/availability-checker.ts";
 import { initCharCounters } from "./admin/char-counter.ts";
 import { initCheckoutPopup } from "./admin/checkout-popup.ts";
@@ -49,6 +50,7 @@ initShareButtons();
 initNavSelect();
 initAvailabilityChecker();
 initAttendeeDates();
+initAttendeeTotal();
 initMultiBookingBuilder();
 initFillDefaultTemplate();
 initClosesAtAutofill();

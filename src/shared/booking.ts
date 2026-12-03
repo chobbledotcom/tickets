@@ -14,7 +14,10 @@ import {
   type CheckoutOutcome,
   startActiveCheckout,
 } from "#payment/checkout-outcome.ts";
-import { apiCreateLedgerPoster } from "#shared/checkout-complete.ts";
+import {
+  apiCreateLedgerPoster,
+  NO_RECEIPTS,
+} from "#shared/checkout-complete.ts";
 import { listPriceOrder } from "#shared/checkout-pricing.ts";
 import type { EmailEntry } from "#shared/email.ts";
 import { singleListingAnswerIds } from "#shared/payment-helpers.ts";
@@ -95,7 +98,7 @@ const reserveListing = async (
       remainingBalance,
       statusId: await requirePublicStatusId(),
     },
-    apiCreateLedgerPoster(order, { adjustments: [], payments: [] }),
+    apiCreateLedgerPoster(order, NO_RECEIPTS),
   );
 
   if (!result.success) {

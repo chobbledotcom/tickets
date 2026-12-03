@@ -17,19 +17,12 @@ import type {
   ListingBooking,
 } from "#db/attendee-types.ts";
 import { settings } from "#db/settings.ts";
-import { range } from "#fp";
 import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
   type PackagePricesByListingId,
   parseLines,
 } from "#routes/admin/attendee-form-lines.ts";
-import { isValidAdjustmentAmount } from "#shared/booking-inputs.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
-import {
-  type CreateAdjustment,
-  type CreateReceipts,
-  taxableChargeAmounts,
-} from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import {
   CONTACT_INFO_FIELDS,
@@ -37,12 +30,9 @@ import {
   pickContactInfo,
 } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { billedUnitPrice } from "#shared/manual-add-bill.ts";
 import { START_DATE_BOX } from "#shared/order-select.ts";
-import {
-  isPositiveSafeInteger,
-  parseNonNegativeInt,
-  parseSignedInt,
-} from "#shared/validation/number.ts";
+import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
 import {
   type ContactInfo,
   clampDurationDays,
@@ -99,20 +89,6 @@ export type AttendeeFormLine = {
   error: string | null;
 };
 
-/** One submitted adjustment slot: its raw description and signed amount, and
- *  whether the operator ticked its tax box. A slot the operator left entirely
- *  blank is null. */
-export type SubmittedAdjustment = {
-  amount: string;
-  description: string;
-  taxable?: boolean;
-};
-
-/** The fixed payment slots the create form renders. A blank slot is null. */
-export const PAYMENT_SLOTS = 3;
-/** The fixed adjustment slots the create form renders. */
-export const ADJUSTMENT_SLOTS = 3;
-
 /** The full parsed form — attendee fields, the shared range, and line items. */
 export type ParsedAttendeeForm = ContactInfo & {
   /** Selected attendee status id, or null for "no status". */
@@ -123,12 +99,6 @@ export type ParsedAttendeeForm = ContactInfo & {
   dayCount: number;
   lines: AttendeeFormLine[];
   returnUrl: string;
-  /** Payments already received, one raw amount per rendered slot (null when
-   *  the slot is blank). Validation turns these into recorded amounts. */
-  payments: (string | null)[];
-  /** Named one-off adjustments, one raw entry per rendered slot (null when
-   *  the slot is blank). */
-  adjustments: (SubmittedAdjustment | null)[];
 };
 
 // ---------------------------------------------------------------------------
@@ -165,25 +135,6 @@ export const isRetainedLine = (line: AttendeeFormLine): boolean =>
 const clampDayCount = (raw: number | null): number =>
   clampDurationDays(raw ?? 1);
 
-/** The submitted payment slots, blank-aligned: null marks a blank slot, so a
- *  re-render keeps it blank and the operator's typing never shifts slots. */
-const paymentSlots = (form: FormParams): (string | null)[] =>
-  range(0, PAYMENT_SLOTS).map((slot) => {
-    const raw = form.getString(`paymentAmount${slot}`);
-    return raw === "" ? null : raw;
-  });
-
-/** The submitted adjustment slots, blank-aligned the same way. */
-const adjustmentSlots = (form: FormParams): (SubmittedAdjustment | null)[] =>
-  range(0, ADJUSTMENT_SLOTS).map((slot) => {
-    const amount = form.getString(`adjustmentAmount${slot}`);
-    const description = form.getString(`adjustmentDescription${slot}`);
-    const taxable = form.getFlag(`adjustmentTaxable${slot}`);
-    return amount === "" && description === ""
-      ? null
-      : { amount, description, taxable };
-  });
-
 /**
  * The status an attendee resolves to: their submitted choice, or the public
  * default (the status new bookings start in) when none was given. The form
@@ -204,7 +155,6 @@ export const parseAttendeeForm = (
   const statusIdRaw = form.getOptionalInt(STATUS_FIELD);
   return {
     ...contactInfoFrom((key) => form.getString(CONTACT_INFO_FIELDS[key].form)),
-    adjustments: adjustmentSlots(form),
     dayCount: clampDayCount(form.getOptionalInt(DAY_COUNT_FIELD)),
     lines: parseLines(
       form,
@@ -217,7 +167,6 @@ export const parseAttendeeForm = (
       },
       packagesByListingId,
     ),
-    payments: paymentSlots(form),
     returnUrl: form.getString("returnUrl"),
     startDate: form.getString(START_DATE_BOX),
     statusId: statusIdRaw !== null && statusIdRaw > 0 ? statusIdRaw : null,
@@ -279,60 +228,26 @@ export const toCreateInput = (
 });
 
 /**
- * Build the gross priced order for a manual add's ledger legs, one line per
- * booked path at its current list price × quantity. A package-path line uses
- * that package's per-unit override, and an explicit 0 is a free member. Any
- * other line uses the listing's own price. The add form captures no amount
- * paid and no booking fee, so this carries no extras and a zero total.
- * `owedOrderForLedger`/`bookingFactsFromOrder` then recognise each line's
- * gross as a `sale` leg (income) with no `payment`/`fee` leg. The manual-add
- * poster reconciles the owner-entered outstanding balance on top. The
- * taxable adjustments join the tax basis.
+ * Build the gross priced order for a manual add's ledger legs: one line for
+ * each booked row, at the price that {@link billedUnitPrice} picks. The add form
+ * captures no amount paid and no booking fee, so this carries no extras and a
+ * zero total. `owedOrderForLedger`/`bookingFactsFromOrder` then recognise each
+ * line's gross as a `sale` leg (income) with no `payment`/`fee` leg.
  */
-export const toLedgerOrder = (
-  parsed: ParsedAttendeeForm,
-  adjustments: CreateAdjustment[],
-): PricedOrder =>
+export const toLedgerOrder = (parsed: ParsedAttendeeForm): PricedOrder =>
   listPriceOrder(
-    parsed.lines.filter(isBookedLine).map((line) => {
-      const agreedPrice = parseNonNegativeInt(line.priceRaw);
-      return {
-        listing: line.listing!,
-        quantity: line.quantity!,
-        // The operator's agreed price wins. A package path's override is
-        // next. The listing's own list price is the default. Validation has
-        // already refused malformed agreed prices.
-        ...(line.packagePrice === null ? {} : { unitPrice: line.packagePrice }),
-        ...(agreedPrice === null ? {} : { unitPrice: agreedPrice }),
-      };
-    }),
+    parsed.lines.filter(isBookedLine).map((line) => ({
+      listing: line.listing!,
+      quantity: line.quantity!,
+      // Validation has already refused a malformed agreed price, so a blank
+      // is the only null.
+      unitPrice: billedUnitPrice({
+        agreedPrice: parseOptionalMinorUnits(line.priceRaw),
+        usualPrice: line.packagePrice ?? line.listing!.unitPrice,
+      }),
+    })),
     settings.tax,
-    taxableChargeAmounts(adjustments),
   );
-
-/** The recorded receipts behind a validated form: the payments and named
- *  adjustments as the ledger poster takes them. Only a validated form reaches
- *  this, so every kept slot converts. */
-export const receiptsOf = (parsed: ParsedAttendeeForm): CreateReceipts => ({
-  adjustments: parsed.adjustments.flatMap((slot) => {
-    if (slot === null || slot.description === "") return [];
-    const amount = parseSignedInt(slot.amount);
-    return amount !== null && isValidAdjustmentAmount(amount)
-      ? [
-          {
-            amount,
-            description: slot.description,
-            ...(slot.taxable === true ? { taxable: true } : {}),
-          },
-        ]
-      : [];
-  }),
-  payments: parsed.payments.flatMap((raw) => {
-    if (raw === null) return [];
-    const amount = parseNonNegativeInt(raw);
-    return amount !== null && isPositiveSafeInteger(amount) ? [amount] : [];
-  }),
-});
 
 /**
  * Desired final-state lines for the atomic edit — one per retained editor
