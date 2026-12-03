@@ -5,6 +5,7 @@
 
 import type { GenericSchema } from "valibot";
 import {
+  type ApiClient,
   type ApiClientFetch,
   type ApiRequestInit,
   defineApiClient,
@@ -26,11 +27,6 @@ export type BunnyApiError = {
 };
 
 export type BunnyApiResult = { ok: true } | BunnyApiError;
-
-/** The AccessKey header every Bunny API request carries. */
-const bunnyHeaders = (): Record<string, string> => ({
-  AccessKey: getBunnyApiKey(),
-});
 
 /** The site-build dry-run fetch every Bunny API client uses: inside a build
  * it answers canned bodies, otherwise it delegates to the real fetch. The
@@ -57,18 +53,31 @@ const parseBunnyError = (
   errorKey: extractBunnyErrorKey(response.text),
 });
 
-/** The shared Bunny client: base URL, AccessKey header, and the bunny error
- * shape (message plus ErrorKey) for every request. */
-export const bunnyClient = defineApiClient<BunnyApiError>({
-  baseUrl: BUNNY_API_BASE,
-  fetchImpl: bunnyDryRunFetch,
-  headers: bunnyHeaders,
-  parseError: parseBunnyError,
-  unreadableError: (label) => ({
-    error: `${label} returned an invalid response`,
-    ok: false,
-  }),
-});
+/** A Bunny client for one account key and one fetch step. The site client
+ *  reads the key from its settings when a request needs it, so a dry run
+ *  never reads a key that is absent. A preview job reads the staging key. */
+export const bunnyClientFor = (
+  accessKey: string | (() => string),
+  fetchImpl: ApiClientFetch = bunnyDryRunFetch,
+): ApiClient<BunnyApiError> => {
+  const keyOf = typeof accessKey === "function" ? accessKey : () => accessKey;
+  return defineApiClient<BunnyApiError>({
+    baseUrl: BUNNY_API_BASE,
+    fetchImpl,
+    headers: () => ({ AccessKey: keyOf() }),
+    parseError: parseBunnyError,
+    unreadableError: (label) => ({
+      error: `${label} returned an invalid response`,
+      ok: false,
+    }),
+  });
+};
+
+/** The shared site Bunny client. */
+export const bunnyClient = bunnyClientFor(
+  () => getBunnyApiKey(),
+  bunnyDryRunFetch,
+);
 
 /** The init of one Bunny call. The POST/PUT calls send a JSON body. The
  * plain GET/DELETE calls carry none. */

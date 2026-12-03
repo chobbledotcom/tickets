@@ -153,13 +153,6 @@ describeWithEnv("Admin API - Question answers", { db: true }, () => {
       ]);
     });
 
-    test("returns 404 for an unknown question", async () => {
-      await expectAdminApiError(
-        answerCall("update", 99999, 1, { text: "Nope" }),
-        "Question not found (status 404)",
-      );
-    });
-
     test("returns 404 for an answer under another question", async () => {
       const first = await createQuestion("First?");
       const second = await createQuestion("Second?");

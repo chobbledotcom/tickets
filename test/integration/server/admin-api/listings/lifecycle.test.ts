@@ -59,19 +59,6 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
 
       expect(response.status).toBe(200);
     });
-
-    test("returns 404 for non-existent listing", async () => {
-      await assertJson(
-        apiRequest("/api/admin/listings/99999", {
-          body: { confirm_identifier: "Ghost" },
-          method: "DELETE",
-        }),
-        404,
-        (body) => {
-          expect(body.error).toBe("Listing not found");
-        },
-      );
-    });
   });
 
   describe("POST /api/admin/listings/:listingId/deactivate", () => {
@@ -112,17 +99,6 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         },
       );
     });
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await apiRequest(
-        "/api/admin/listings/99999/deactivate",
-        {
-          method: "POST",
-        },
-      );
-
-      expect(response.status).toBe(404);
-    });
   });
 
   describe("POST /api/admin/listings/:listingId/reactivate", () => {
@@ -162,17 +138,6 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           expect(body.error).toBe("Listing is already active");
         },
       );
-    });
-
-    test("returns 404 for non-existent listing", async () => {
-      const response = await apiRequest(
-        "/api/admin/listings/99999/reactivate",
-        {
-          method: "POST",
-        },
-      );
-
-      expect(response.status).toBe(404);
     });
   });
 

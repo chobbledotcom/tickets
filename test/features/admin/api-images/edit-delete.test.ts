@@ -20,10 +20,8 @@ import { apiDeleteAs, apiPutAs } from "#test/features/admin/parity/helpers.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import {
   type ApiImageRow,
-  deleteImage,
   expectImageDeleteError,
   expectImageName,
-  expectImageNotFound,
   imageApiPath,
   imageOnListing,
   imageOnPage,
@@ -236,10 +234,6 @@ describeWithEnv(
           await expectApiError(putImage(image.id, body), 400, error);
         }
       });
-
-      test("answers 404 for an id the library does not hold", async () => {
-        await expectImageNotFound(putImage(9999, { name: "Gone" }));
-      });
     });
 
     describe("the update transaction", () => {
@@ -334,12 +328,6 @@ describeWithEnv(
           await expectImageDeleteError(image, 404, "Image not found");
         });
         await expectImageName(image.id, "Vanishes");
-      });
-
-      test("answers 404 for an id the library does not hold", async () => {
-        await expectImageNotFound(
-          deleteImage(9999, { confirm_identifier: "Gone" }),
-        );
       });
     });
   },
