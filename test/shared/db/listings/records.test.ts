@@ -4,7 +4,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { getListingDayPrices } from "#db/listing-prices.ts";
-import { getAllListingOptions } from "#db/listings/catalog.ts";
+import { getAllListingLinkOptions } from "#db/listings/catalog.ts";
 import {
   createListing,
   getAllListings,
@@ -78,7 +78,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
   });
 
   describe("bounded name lookups", () => {
-    test("getAllListingOptions returns every listing's decrypted name and active flag through the narrow projection", async () => {
+    test("getAllListingLinkOptions returns every listing's name, active flag, and admin place", async () => {
       const alpha = await createTestListing({
         maxAttendees: 10,
         name: "Alpha",
@@ -88,20 +88,20 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
 
       await withRequestContext(async () => {
         enableQueryLog();
-        const options = await getAllListingOptions();
+        const options = await getAllListingLinkOptions();
 
         expect(options).toEqual([
-          { active: true, id: alpha.id, name: "Alpha" },
-          { active: false, id: beta.id, name: "Beta" },
+          { active: true, id: alpha.id, name: "Alpha", sortOrder: 0 },
+          { active: false, id: beta.id, name: "Beta", sortOrder: 0 },
         ]);
         expect(getQueryLog().map((entry) => entry.sql)).toEqual([
-          "SELECT listing.id AS id, listing.name AS name, listing.active AS active FROM listings AS listing ORDER BY listing.id",
+          "SELECT listing.id AS id, listing.name AS name, listing.active AS active, listing.sort_order AS sortOrder FROM listings AS listing ORDER BY listing.sort_order, listing.id",
         ]);
       });
     });
 
-    test("getAllListingOptions returns an empty list with no listings", async () => {
-      expect(await getAllListingOptions()).toEqual([]);
+    test("getAllListingLinkOptions returns an empty list with no listings", async () => {
+      expect(await getAllListingLinkOptions()).toEqual([]);
     });
 
     test("listingNamesByIds returns decrypted names only for the given ids", async () => {

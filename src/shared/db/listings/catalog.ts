@@ -46,10 +46,6 @@ const listingsInIdOrder = from(tables.listings).sortedBy("id");
  *  order because they are encrypted there. */
 const listingsInAdminOrder = from(tables.listings).sortedBy("sortOrder", "id");
 
-/** Read the id, name and active flag of every listing, for item pickers. */
-export const getAllListingOptions = (): Promise<ListingOption[]> =>
-  readRows(listingsInIdOrder.pick("id", "name", "active"));
-
 /** The id, name, active flag, and operator place of every listing, for item
  *  link pickers. Names are decrypted, so the caller can sort them in memory. */
 export type ListingLinkOption = Pick<
