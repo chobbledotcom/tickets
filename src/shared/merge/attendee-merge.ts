@@ -5,6 +5,10 @@ import { transfersByEventGroup } from "#accounting/queries.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
+  type BookingSlotValues,
+  slotOfRow,
+} from "#db/attendees/booking-slot.ts";
+import {
   attendeesRemoval,
   checkoutStageDeleteStatements,
   repointAttendeeDependents,
@@ -87,10 +91,7 @@ type AnswerMap = Map<number, { answerId: number; answerText: string }>;
  * the same listing booked through two packages (or a package plus its own
  * standalone row) keys as two rows, never colliding in the diff. */
 export const bookingKey = (
-  listingId: number,
-  startAt: string | null,
-  parentListingId: number,
-  packageGroupId: number,
+  ...[listingId, startAt, parentListingId, packageGroupId]: BookingSlotValues
 ): string =>
   `${listingId}:${startAt ?? "null"}:${parentListingId}:${packageGroupId}`;
 
@@ -149,9 +150,11 @@ const joinAnswerEntries = joinMapped(
   (e: [number, { answerId: number }]) => `${e[0]}=${e[1].answerId}`,
 );
 
-const joinBookingKeys = joinMapped((b: ListingAttendeeRow) =>
-  bookingKey(b.listing_id, b.start_at, b.parent_listing_id, b.package_group_id),
-);
+/** Booking key for a stored row */
+const rowBookingKey = (row: ListingAttendeeRow): string =>
+  bookingKey(...slotOfRow(row));
+
+const joinBookingKeys = joinMapped(rowBookingKey);
 
 /** Compute a simple version string from diff inputs for stale-preview detection */
 const computeVersion = (
@@ -304,31 +307,14 @@ const buildBookingDiffItems = (
   sourceBookings: ListingAttendeeRow[],
 ): Promise<AttendeeMergeDiffBookingItem[]> => {
   const targetByKey = new Map(
-    map(
-      (b: ListingAttendeeRow) =>
-        [
-          bookingKey(
-            b.listing_id,
-            b.start_at,
-            b.parent_listing_id,
-            b.package_group_id,
-          ),
-          b,
-        ] as const,
-    )(targetBookings),
+    map((b: ListingAttendeeRow) => [rowBookingKey(b), b] as const)(
+      targetBookings,
+    ),
   );
 
   return mapParallel(
     async (sb: ListingAttendeeRow): Promise<AttendeeMergeDiffBookingItem> => {
-      const tb =
-        targetByKey.get(
-          bookingKey(
-            sb.listing_id,
-            sb.start_at,
-            sb.parent_listing_id,
-            sb.package_group_id,
-          ),
-        ) ?? null;
+      const tb = targetByKey.get(rowBookingKey(sb)) ?? null;
       const conflictClass = classifyBooking(sb, tb);
       // A moveable booking moves with its own money (no decision, no
       // double-count); only a conflict needs the amounts at stake.
