@@ -37,7 +37,6 @@ export const getRedirectPages = (): AdminResourcePages<Redirect> =>
       intro: catalogParagraph("redirects.intro"),
     },
     renderFields: formFields(getRedirectForm),
-    resource: "redirects",
   });
 
 export const redirectDeletePage = recordDeletePage<Redirect>("redirectDelete", {

@@ -162,7 +162,6 @@ export const statusPages = defineRecordPages(statusRecord, {
     reorder: ORDERED_LISTS.status.column(),
   },
   renderFields: () => statusFields(undefined),
-  resource: "statuses",
 });
 
 export const statusDeletePage = recordDeletePage("statusDelete", STATUS_DELETE);
