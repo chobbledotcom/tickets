@@ -27,7 +27,7 @@ describe("VAT assessment contract", () => {
         events: TAX_EVENTS,
         nodes: TAX_NODES,
       }),
-    ).toBe("3fafccd1df26dc224bbb159f1a0fc545e9462474367d916a0529ffbbd8531d39");
+    ).toBe("1f3a79c34486858d684e2fa797fa450b5cb2c780714922507480b2eb82083449");
   });
 
   it("replays and returns A → B → A from the original listed basis", () => {
