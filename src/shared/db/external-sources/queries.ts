@@ -13,7 +13,7 @@ import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
 import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { among } from "#db/select/expression.ts";
+import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
@@ -250,6 +250,28 @@ const prepareLinkWrite = async (
   return okResult(input);
 };
 
+/** A second source row with the same name can exist after parallel imports. */
+const targetAlreadyClaimed = async (
+  tx: TxScope,
+  input: ExternalLinkInput,
+  sourceName: string,
+): Promise<boolean> => {
+  const query = from(tables.external_source_links)
+    .as("link")
+    .join("source", tables.external_sources, (link) =>
+      equal(link.sourceId, link.source.id),
+    )
+    .where((link) => [
+      equal(link.linkId, input.linkId),
+      equal(link.linkType, input.linkType),
+      notEqual(link.externalIdIndex, null),
+    ])
+    .select((link) => ({ sourceName: link.source.name }));
+  return resultRows(await tx.execute(query)).some(
+    (row) => row.sourceName === sourceName,
+  );
+};
+
 /** Run one link write inside the transaction that checks it. The callback
  *  stores the prepared columns and answers with the value to return. */
 const withPreparedLinkWrite = <T>(
@@ -257,33 +279,50 @@ const withPreparedLinkWrite = <T>(
   write: ExternalLinkWrite,
   excludingId: number,
   store: (tx: TxScope, input: ExternalLinkInput) => Promise<T>,
+  exclusiveSourceName?: string,
 ): Promise<Result<T, LinkRefusal>> =>
   withTransaction(async (tx) => {
     const prepared = await prepareLinkWrite(tx, sourceId, write, excludingId);
     if (!prepared.ok) return errorResult(prepared.error);
+    if (
+      exclusiveSourceName !== undefined &&
+      (await targetAlreadyClaimed(tx, prepared.value, exclusiveSourceName))
+    ) {
+      return errorResult({
+        message: `This source already links ${write.linkType} ${write.linkId} to another external id`,
+        status: 409,
+      });
+    }
     return okResult(await store(tx, prepared.value));
   });
 
 export const createExternalSourceLink = (
   sourceId: number,
   write: ExternalLinkWrite,
+  exclusiveSourceName?: string,
 ): Promise<Result<ExternalSourceLink, LinkRefusal>> =>
-  withPreparedLinkWrite(sourceId, write, 0, async (tx, input) => {
-    // A write needs no session, so it must not open the value it sealed.
-    // The row is the input, plus the keys that SQLite made.
-    const statement = insertInto(
-      tables.external_source_links,
-      await encoded(tables.external_source_links, {
-        ...input,
-        created: nowIso(),
-      }),
-    ).returning("created", "id");
-    const row = requireValue(
-      resultRows(await tx.execute(statement))[0],
-      "The external source link insert returned no row",
-    );
-    return { ...input, ...row };
-  });
+  withPreparedLinkWrite(
+    sourceId,
+    write,
+    0,
+    insertExternalLink,
+    exclusiveSourceName,
+  );
+
+const insertExternalLink = async (tx: TxScope, input: ExternalLinkInput) => {
+  const statement = insertInto(
+    tables.external_source_links,
+    await encoded(tables.external_source_links, {
+      ...input,
+      created: nowIso(),
+    }),
+  ).returning("created", "id");
+  const row = requireValue(
+    resultRows(await tx.execute(statement))[0],
+    "The external source link insert returned no row",
+  );
+  return { ...input, ...row };
+};
 
 /** Store a changed link. The caller re-reads the row it answers with. Like
  *  the create, the write needs no session, so it reads back no sealed value. */

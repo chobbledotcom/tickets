@@ -108,6 +108,9 @@ describe("admin api resource table", () => {
       groups: declared("Group", "groups"),
       holidays: declared("Holiday", "holidays"),
       images: declared("Image", "images"),
+      "item-links": declared("Item link", "item-links", {
+        serves: { list: true },
+      }),
       listings: declared("Listing", "listings", {
         custom: {
           attendees: route("GET", ":listingId/attendees"),
@@ -123,6 +126,7 @@ describe("admin api resource table", () => {
       redirects: declared("Redirect", "redirects", {
         serves: { create: true, delete: true, list: true },
       }),
+      reviews: declared("Review", "reviews"),
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),
