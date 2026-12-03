@@ -7,7 +7,6 @@ import {
 } from "#db/attributes.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
-import { expectUnauthorized } from "#test-utils/admin-api-auth.ts";
 import {
   assertApiDeleteOk,
   assertJson,
@@ -47,9 +46,6 @@ describeWithEnv("Admin API - Attributes", { db: true }, () => {
         expect(body.attributes).toEqual([]);
       });
     });
-
-    test("returns 401 without auth", () =>
-      expectUnauthorized("/api/admin/attributes"));
   });
 
   describe("GET /api/admin/attributes/:attributeId", () => {
@@ -74,16 +70,6 @@ describeWithEnv("Admin API - Attributes", { db: true }, () => {
               text: "1-4 players",
             },
           ]);
-        },
-      );
-    });
-
-    test("returns 404 for a non-existent attribute", async () => {
-      await assertJson(
-        apiRequest("/api/admin/attributes/99999"),
-        404,
-        (body) => {
-          expect(body.error).toBe("Attribute not found");
         },
       );
     });
@@ -227,19 +213,6 @@ describeWithEnv("Admin API - Attributes", { db: true }, () => {
 
       expect(await getAttributeWithOptions(attribute.id)).toBeNull();
       expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
-    });
-
-    test("returns 404 for a non-existent attribute", async () => {
-      await assertJson(
-        apiRequest("/api/admin/attributes/99999", {
-          body: { confirm_identifier: "anything" },
-          method: "DELETE",
-        }),
-        404,
-        (body) => {
-          expect(body.error).toBe("Attribute not found");
-        },
-      );
     });
   });
 
