@@ -5,7 +5,7 @@
  * redirect: the caller reads the address that the site names.
  */
 
-import { replacing } from "#shared/replacements.ts";
+import { decodeHtmlEntities } from "#shared/html-entities.ts";
 
 export type Send = (request: Request) => Promise<Response>;
 
@@ -28,16 +28,6 @@ const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
 const INPUT_PATTERN = /<input\b[^>]*>/gi;
 const SKIPPED_INPUT_TYPES = ["button", "file", "image", "reset", "submit"];
 const TICKED_INPUT_TYPES = ["checkbox", "radio"];
-
-/** The text of an attribute value, with the entities that the app writes
- * turned back into their characters. The ampersand goes last. */
-const decodeEntities = replacing(
-  [/&lt;/g, "<"],
-  [/&gt;/g, ">"],
-  [/&quot;/g, '"'],
-  [/&(?:#39|#x27);/g, "'"],
-  [/&amp;/g, "&"],
-);
 
 /** The value of one attribute of a tag, or undefined when the tag has none. */
 const attributeOf = (tag: string, name: string): string | undefined =>
@@ -72,7 +62,7 @@ const inputEntries = (form: string): [string, string][] =>
     const ticked = TICKED_INPUT_TYPES.includes(type);
     if (ticked && !hasFlag(tag, "checked")) return [];
     const value = attributeOf(tag, "value") ?? (ticked ? "on" : "");
-    return [[decodeEntities(name), decodeEntities(value)]];
+    return [[decodeHtmlEntities(name), decodeHtmlEntities(value)]];
   });
 
 /** The entries with each named field replaced, and the new names added. */
