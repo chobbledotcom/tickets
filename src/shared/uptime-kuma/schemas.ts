@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
+import { NullableStringSchema } from "#shared/validation/string.ts";
 import { authorizationForOrNull } from "./authorization.ts";
 import { UptimeKumaError } from "./error.ts";
 
@@ -39,10 +40,10 @@ export interface UptimeKumaMonitor {
 const RawMonitorSchema = v.object({
   accepted_statuscodes: v.array(v.string()),
   active: ActiveSchema,
-  authMethod: v.nullable(v.string()),
-  bearer_token: v.nullable(v.string()),
+  authMethod: NullableStringSchema,
+  bearer_token: NullableStringSchema,
   conditions: v.array(v.unknown()),
-  headers: v.nullable(v.string()),
+  headers: NullableStringSchema,
   id: integerAtLeast(1),
   interval: integerAtLeast(1),
   method: v.string(),
@@ -51,7 +52,7 @@ const RawMonitorSchema = v.object({
   timeout: integerAtLeast(1),
   type: v.string(),
   upsideDown: ActiveSchema,
-  url: v.nullable(v.string()),
+  url: NullableStringSchema,
 });
 
 const MonitorSchema = v.pipe(

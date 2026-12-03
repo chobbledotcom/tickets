@@ -13,7 +13,8 @@ import { isWebAddress } from "#shared/validation/web-address.ts";
 /** One review as a write carries it. The table module computes the URL
  *  index. */
 export type ReviewInput = FieldsInput<typeof REVIEW_FIELDS> & {
-  items: readonly ItemLinkTarget[];
+  /** On update, null leaves the stored links alone. [] clears them. */
+  items: readonly ItemLinkTarget[] | null;
 };
 
 /** One review before the rule checks its date. */

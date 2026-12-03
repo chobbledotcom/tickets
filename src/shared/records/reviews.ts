@@ -8,6 +8,7 @@ import {
   reviewWrites,
 } from "#db/reviews.ts";
 import { t } from "#i18n";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { CAPPED_REVIEW_FIELDS } from "#shared/records/review-form-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -39,6 +40,7 @@ export const reviewRecord = defineNamedRowRecord<
   RecordShapeOf<Review, ReviewInput>
 >()({
   activityName: "Review",
+  api: ADMIN_API_RESOURCES.reviews,
   fields: CAPPED_REVIEW_FIELDS,
   getAll: getAllReviews,
   load: getReviewById,
