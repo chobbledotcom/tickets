@@ -8,6 +8,7 @@ import { assessTax } from "#shared/tax/assessment.ts";
 import {
   reassessTax,
   refundTax,
+  reviseTaxCharge,
   TAX_STATE_KINDS,
   type TaxState,
 } from "#shared/tax/transitions.ts";
@@ -45,11 +46,22 @@ export const TAX_POLICIES = [
   },
 ] as const satisfies readonly { id: string; policy: TaxPolicy }[];
 
-/** Half-cent, allocation ties, signed discounts/surcharges and empty totals. */
+/** Half-cent, allocation ties, signed discounts/surcharges, empty totals and a
+ * taxed charge. Every basis holds one charge, so the charge event applies to
+ * each of them. */
+/* jscpd:ignore-start -- static data, not code */
 export const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
-  { basis: { lines: [{ gross: 3, listingId: 1 }], modifiers: [] }, id: "half" },
   {
     basis: {
+      charges: [{ gross: 0 }],
+      lines: [{ gross: 3, listingId: 1 }],
+      modifiers: [],
+    },
+    id: "half",
+  },
+  {
+    basis: {
+      charges: [{ gross: 0 }],
       lines: [
         { gross: 1, listingId: 1 },
         { gross: 1, listingId: 2 },
@@ -60,6 +72,7 @@ export const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
   },
   {
     basis: {
+      charges: [{ gross: 0 }],
       lines: [
         { gross: 1001, listingId: 1 },
         { gross: 499, listingId: 2 },
@@ -71,18 +84,38 @@ export const TAX_BASES: readonly { id: string; basis: TaxBasisInput }[] = [
     },
     id: "discount",
   },
-  { basis: { lines: [{ gross: 0, listingId: 1 }], modifiers: [] }, id: "zero" },
+  {
+    basis: {
+      charges: [{ gross: 0 }],
+      lines: [{ gross: 0, listingId: 1 }],
+      modifiers: [],
+    },
+    id: "zero",
+  },
+  {
+    basis: {
+      charges: [{ gross: 333 }],
+      lines: [{ gross: 1000, listingId: 1 }],
+      modifiers: [],
+    },
+    id: "charge",
+  },
 ];
+/* jscpd:ignore-end */
+
+/** The amount the charge event sets. It is odd, so a split of included tax
+ * has a remainder. */
+export const REVISED_CHARGE_GROSS = 7;
 
 type SettingEventId = `setting_${(typeof TAX_POLICIES)[number]["id"]}`;
+/** The events that change the booking itself, each with a stale copy. */
+type BookingAction = "save" | "refund" | "charge";
 export type TaxEventId =
   | SettingEventId
-  | "save"
-  | "save_stale"
-  | "refund"
-  | "refund_stale";
+  | BookingAction
+  | `${BookingAction}_stale`;
 export type TaxMachineEvent = MachineEvent<TaxMachineState, TaxEventId> & {
-  action: "setting" | "save" | "refund";
+  action: "setting" | BookingAction;
   stale: boolean;
   policy?: TaxPolicy;
 };
@@ -102,6 +135,18 @@ const event = (
   run,
   stale,
 });
+/** An event that changes the booking. A stale copy offers the revision before
+ * the stored one. */
+const bookingEvent = (
+  action: BookingAction,
+  stale: boolean,
+  change: (state: TaxMachineState, seen: number) => TaxState,
+): TaxMachineEvent =>
+  event(stale ? `${action}_stale` : action, action, stale, (state) => ({
+    ...state,
+    booking: change(state, state.booking.revision - Number(stale)),
+  }));
+
 export const TAX_EVENTS: readonly TaxMachineEvent[] = [
   ...TAX_POLICIES.map(({ id, policy }) =>
     event(
@@ -113,18 +158,20 @@ export const TAX_EVENTS: readonly TaxMachineEvent[] = [
     ),
   ),
   ...([false, true] as const).flatMap((stale) => [
-    event(stale ? "save_stale" : "save", "save", stale, (state) => ({
-      ...state,
-      booking: reassessTax(
-        state.booking,
-        state.setting,
-        state.booking.revision - Number(stale),
-      ).after,
-    })),
-    event(stale ? "refund_stale" : "refund", "refund", stale, (state) => ({
-      ...state,
-      booking: refundTax(state.booking, state.booking.revision - Number(stale)),
-    })),
+    bookingEvent(
+      "save",
+      stale,
+      (state, seen) => reassessTax(state.booking, state.setting, seen).after,
+    ),
+    bookingEvent("refund", stale, (state, seen) =>
+      refundTax(state.booking, seen),
+    ),
+    bookingEvent(
+      "charge",
+      stale,
+      (state, seen) =>
+        reviseTaxCharge(state.booking, 0, REVISED_CHARGE_GROSS, seen).after,
+    ),
   ]),
 ];
 
