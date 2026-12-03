@@ -6,6 +6,7 @@ import { targetRowsRemoval } from "#db/child-rows.ts";
 import { type TxScope, useTransaction } from "#db/client.ts";
 import { recordsOf } from "#db/record-table.ts";
 import {
+  among,
   and,
   type Condition,
   equal,
@@ -28,16 +29,21 @@ type LinkStatements = (
   tx: TxScope,
 ) => readonly SqlStatement[] | Promise<readonly SqlStatement[]>;
 
-/** The links one owner holds, in item order. The caller picks the columns. */
+/** The links one owner or many owners hold, in item order. The caller picks
+ *  the columns. */
 export const itemLinksOfOwner = (
   table: TableHandle,
   ownerTable: TableHandle<TableWithId>,
-  ownerId: number,
+  ownerIds: number | readonly number[],
 ) => {
   const ownerColumn = `${ownerTable.singular}_id`;
   const owner = named<number>(`${table.singular}.${ownerColumn}`);
   return from(table)
-    .where(() => equal(owner, ownerId))
+    .where(() =>
+      typeof ownerIds === "number"
+        ? equal(owner, ownerIds)
+        : among(owner, ownerIds),
+    )
     .orderBy(() => [
       named<string>(`${table.singular}.item_type`),
       named<number>(`${table.singular}.item_id`),

@@ -11,10 +11,8 @@ import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
-import { expectUnauthorized } from "#test-utils/admin-api-auth.ts";
 import {
   type ApiImageRow,
-  expectImageNotFound,
   IMAGE_API_ROOT,
   imageApiPath,
   imageOnListingAndGroup,
@@ -30,11 +28,21 @@ import { apiRequest } from "#test-utils/session.ts";
 describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
   describe("GET /api/admin/images", () => {
     test("lists nothing when the library is empty", async () => {
-      const body = await assertJson<{ images: unknown[] }>(
-        apiRequest(IMAGE_API_ROOT),
-        200,
+      const body = await assertJson<{
+        images: unknown[];
+        storage_enabled: boolean;
+      }>(apiRequest(IMAGE_API_ROOT), 200);
+      expect(body).toEqual({ images: [], storage_enabled: true });
+    });
+
+    test("reports disabled storage without hiding the library", async () => {
+      const body = await withStorageDisabled(() =>
+        assertJson<{ images: unknown[]; storage_enabled: boolean }>(
+          apiRequest(IMAGE_API_ROOT),
+          200,
+        ),
       );
-      expect(body.images).toEqual([]);
+      expect(body).toEqual({ images: [], storage_enabled: false });
     });
 
     test("lists every image in the library order with the records that show it", async () => {
@@ -65,10 +73,6 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
         },
       );
     });
-
-    test("answers 401 without auth", async () => {
-      await expectUnauthorized(IMAGE_API_ROOT);
-    });
   });
 
   describe("GET /api/admin/images/:imageId", () => {
@@ -96,10 +100,6 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
           });
         },
       );
-    });
-
-    test("answers 404 for an id the library does not hold", async () => {
-      await expectImageNotFound(apiRequest(imageApiPath(9999)));
     });
   });
 

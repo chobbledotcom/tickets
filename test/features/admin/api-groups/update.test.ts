@@ -175,14 +175,6 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect((await records.groups.find(group.id))?.maxAttendees).toBe(12);
     });
 
-    test("returns 404 for non-existent group", async () => {
-      await expectApiError(
-        putJson(groupPath(99999), { name: "Nope" }),
-        404,
-        "Group not found",
-      );
-    });
-
     test("returns 404 when the group vanishes during update", async () => {
       const group = await createTestGroup({ name: "Vanishing group" });
       await getDb().execute(

@@ -9,8 +9,21 @@ export const ENTRIES: [FieldKind, Entry][] = Object.entries(FIELD_KINDS).map(
   ([kind, entry]) => [kind as FieldKind, entry],
 );
 
-/** One field of the kind, keyed "boxName". */
+/** One field of the kind, keyed "boxName". A select needs choices, so it
+ *  takes two unless the test gives its own. */
 export const boxOf = (
   kind: FieldKind,
   facts: Partial<FieldSpec> = {},
-): FieldSpec => ({ key: "boxName", kind, ...facts });
+): FieldSpec => ({
+  ...(kind === "select"
+    ? {
+        choices: [
+          { label: "a", value: "a" },
+          { label: "b", value: "b" },
+        ],
+      }
+    : {}),
+  key: "boxName",
+  kind,
+  ...facts,
+});

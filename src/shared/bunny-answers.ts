@@ -17,3 +17,7 @@ export const databasePageSchema = <Row extends v.ObjectEntries>(row: Row) =>
     databases: v.array(v.object(row)),
     page_info: v.object({ has_more_items: v.boolean() }),
   });
+
+/** The storage region Bunny's database API needs. Bunny exposes only
+ *  `eu-west-1` and `us-east-1`. */
+export const BUNNY_DB_STORAGE_REGION = "eu-west-1";

@@ -11,7 +11,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmForm } from "#templates/components/save-form.tsx";
 import type { AdminSession } from "#types";
 
@@ -97,37 +97,39 @@ export const ConfirmPage = ({
   prompt,
   children,
 }: ConfirmPageProps): string =>
-  renderAdminPage(
+  renderAdminPageSpec({
+    body: (
+      <>
+        {prefix}
+        <Flash error={error} />
+        {disabled ? (
+          children
+        ) : (
+          <ConfirmForm
+            action={action}
+            buttonText={buttonText}
+            {...(danger !== undefined ? { danger } : {})}
+            {...(confirmName !== undefined ? { confirmName } : {})}
+            {...(hiddenFields === undefined ? {} : { hiddenFields })}
+            label={label}
+            name={name}
+            returnUrl={returnUrl}
+          >
+            {warning}
+            {heading !== undefined && <h1>{heading}</h1>}
+            {confirm && (
+              <p>
+                <Raw html={t(confirm.key, confirm.args)} />
+              </p>
+            )}
+            {note && <p>{t(note.key, note.args)}</p>}
+            {prompt && <p>{t(prompt.key, prompt.args)}</p>}
+            {children}
+          </ConfirmForm>
+        )}
+      </>
+    ),
     route,
     session,
     title,
-    <>
-      {prefix}
-      <Flash error={error} />
-      {disabled ? (
-        children
-      ) : (
-        <ConfirmForm
-          action={action}
-          buttonText={buttonText}
-          {...(danger !== undefined ? { danger } : {})}
-          {...(confirmName !== undefined ? { confirmName } : {})}
-          {...(hiddenFields === undefined ? {} : { hiddenFields })}
-          label={label}
-          name={name}
-          returnUrl={returnUrl}
-        >
-          {warning}
-          {heading !== undefined && <h1>{heading}</h1>}
-          {confirm && (
-            <p>
-              <Raw html={t(confirm.key, confirm.args)} />
-            </p>
-          )}
-          {note && <p>{t(note.key, note.args)}</p>}
-          {prompt && <p>{t(prompt.key, prompt.args)}</p>}
-          {children}
-        </ConfirmForm>
-      )}
-    </>,
-  );
+  });

@@ -20,7 +20,10 @@ import type {
   TableColumn,
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { errorAdminPage, flashFormPage } from "#templates/admin/admin-page.tsx";
+import {
+  type FlashPageRenderer,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   imageFields,
@@ -165,17 +168,18 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
       render: imageGrid,
       ...(isStorageEnabled() ? {} : { unavailable: storageDisabledNotice() }),
     },
-    resource: "images",
   });
 
-export const adminImageNewPage = flashFormPage(
-  "images.new.heading",
-  "images",
-  () =>
-    isStorageEnabled()
+export const adminImageNewPage: FlashPageRenderer = (session, error, success) =>
+  renderAdminPageSpec({
+    body: isStorageEnabled()
       ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
       : storageDisabledNotice(),
-);
+    flash: { error, success },
+    route: "images",
+    session,
+    title: t("images.new.heading"),
+  });
 
 /** Everything the image edit form needs, whichever presentation shows it. */
 export type ImageEditContent = {
@@ -235,13 +239,13 @@ export const adminImageEditPage = ({
   error,
   ...content
 }: ImageEditPageProps): string =>
-  errorAdminPage(
-    t("images.edit.heading", { name: content.image.name }),
-    "images",
-  )(
+  renderAdminPageSpec({
+    body: imageEditBody(content),
+    flash: { error },
+    route: "images",
     session,
-    error,
-  )(imageEditBody(content));
+    title: t("images.edit.heading", { name: content.image.name }),
+  });
 
 export const adminImageDeletePage = recordDeletePage<Image>("imageDelete", {
   name: recordName,

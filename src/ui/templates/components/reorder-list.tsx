@@ -14,7 +14,7 @@ import type {
   TableColumn,
 } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { errorAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -98,20 +98,27 @@ export const reorderableListPage = <T,>(
     columns: readonly TableColumn<T>[];
   },
 ): string =>
-  errorAdminPage(opts.title, opts.route, true)(opts.session, opts.error)(
-    <>
-      <WritableOnly>
-        <CsrfForm action={adminPattern(opts.route)} id={opts.newFormId}>
-          <Raw html={opts.addFormHtml} />
-          <SubmitButton icon="plus">{opts.addLabel}</SubmitButton>
-        </CsrfForm>
-      </WritableOnly>
+  renderAdminPageSpec({
+    body: (
+      <>
+        <WritableOnly>
+          <CsrfForm action={adminPattern(opts.route)} id={opts.newFormId}>
+            <Raw html={opts.addFormHtml} />
+            <SubmitButton icon="plus">{opts.addLabel}</SubmitButton>
+          </CsrfForm>
+        </WritableOnly>
 
-      {itemsOrEmptyReorderTable(
-        opts.items,
-        opts.emptyText,
-        opts.reorder,
-        opts.columns,
-      )}
-    </>,
-  );
+        {itemsOrEmptyReorderTable(
+          opts.items,
+          opts.emptyText,
+          opts.reorder,
+          opts.columns,
+        )}
+      </>
+    ),
+    flash: { error: opts.error },
+    guide: true,
+    route: opts.route,
+    session: opts.session,
+    title: opts.title,
+  });
