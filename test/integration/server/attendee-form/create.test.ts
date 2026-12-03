@@ -66,32 +66,28 @@ describeWithEnv(
         expect(attendees[0]!.quantity).toBe(2);
       });
 
-      test("records a payment and an adjustment against the new attendee", async () => {
-        // Gross 4000 minus the payment 1500 plus the writeoff 500 leaves 2000.
+      test("ignores payment and charge fields that the form no longer shows", async () => {
+        // Two places at 20.00 each. Nothing comes off and nothing is added.
         expect(
           await owedAfterCreate({
             adjustmentAmount0: "-500",
             adjustmentDescription0: "Delivery credit",
             paymentAmount0: "1500",
           }),
-        ).toBe(2000);
+        ).toBe(4000);
       });
 
-      test("a taxed charge adds its tax to the balance and an untaxed one does not", async () => {
+      test("reads the agreed price in pounds and pence", async () => {
+        expect(await owedAfterCreate({ price0: "12.50" })).toBe(2500);
+      });
+
+      test("adds tax on top of the agreed price", async () => {
         await settings.update.tax({
           mode: "add_to_total",
           rateBasisPoints: 2000,
         });
-        // (4000 + 1000 delivery) plus 20% tax is 6000. Handling adds 500.
-        expect(
-          await owedAfterCreate({
-            adjustmentAmount0: "1000",
-            adjustmentAmount1: "500",
-            adjustmentDescription0: "Delivery",
-            adjustmentDescription1: "Handling",
-            adjustmentTaxable0: "1",
-          }),
-        ).toBe(6500);
+        // Two places at 12.50 make 25.00. 20% tax brings it to 30.00.
+        expect(await owedAfterCreate({ price0: "12.50" })).toBe(3000);
       });
 
       test("a no-quantity-only create persists the line and clears any balance", async () => {

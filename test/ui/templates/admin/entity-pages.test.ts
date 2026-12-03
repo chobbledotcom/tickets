@@ -141,7 +141,7 @@ describe("actions section", () => {
       ),
     );
     expectIncludesAll(html, [
-      '<span class="muted small">Optional, in pence or cents.',
+      '<span class="muted small">Optional. Blank uses this row\'s usual price.',
       // Each action sits in its own entity-action row.
       '<div class="entity-action">',
     ]);
