@@ -104,7 +104,6 @@ export const listingInfoColumns = <T>(
 ];
 
 type LineAnswerIndex = {
-  mostTickets: number;
   texts: Map<number, Map<Attendee, Map<number, string>>>;
 };
 
@@ -128,23 +127,39 @@ const indexLineAnswers = (
       ],
     ),
   );
-  const mostTickets = attendees.reduce(
-    (most, row) => Math.max(most, row.quantity),
-    1,
-  );
-  return { mostTickets, texts };
+  return { texts };
+};
+
+/** Highest ticket count among rows that a per-ticket question applies to.
+ * When assignment data is absent (single-listing export), every row applies. */
+const maxTicketsForQuestion = (
+  q: QuestionWithAnswers,
+  attendees: readonly Attendee[],
+  questionListingMap: ReadonlyMap<number, number[]> | undefined,
+): number => {
+  const assigned = q.assignAll ? undefined : questionListingMap?.get(q.id);
+  const rows =
+    assigned === undefined
+      ? attendees
+      : attendees.filter((row) => assigned.includes(row.listing_id));
+  return rows.reduce((most, row) => Math.max(most, row.quantity), 1);
 };
 
 /** The columns of a line question. A question for each ticket takes one
- * column for each ticket, up to the most tickets that a row holds. A question
- * for each line takes one column, with the answer of the row's line. */
+ * column for each ticket, up to the most tickets that an assigned row holds.
+ * A question for each line takes one column, with the answer of the row's line. */
 const lineQuestionColumns = (
   q: QuestionWithAnswers,
-  { mostTickets, texts }: LineAnswerIndex,
+  attendees: readonly Attendee[],
+  { texts }: LineAnswerIndex,
+  questionListingMap: ReadonlyMap<number, number[]> | undefined,
 ): Column<Attendee>[] => {
   const rows = texts.get(q.id);
   const perTicket = q.answerLevel === "quantity";
-  return Array.from({ length: perTicket ? mostTickets : 1 }, (_, unit) => ({
+  const count = perTicket
+    ? maxTicketsForQuestion(q, attendees, questionListingMap)
+    : 1;
+  return Array.from({ length: count }, (_, unit) => ({
     header: perTicket
       ? t("csv.col.ticket_answer", { number: unit + 1, question: q.text })
       : q.text,
@@ -170,7 +185,7 @@ const questionColumns = (
     : undefined;
   return questions.flatMap((q) =>
     lineAnswers && asksEachLine(q)
-      ? lineQuestionColumns(q, lineAnswers)
+      ? lineQuestionColumns(q, attendees, lineAnswers, data?.questionListingMap)
       : [
           {
             header: q.text,

@@ -13,7 +13,7 @@ describeWithEnv("db > migrations > checkout bundles", { db: true }, () => {
       "Keep the whole order of a card checkout in a sealed row, so the provider's metadata only holds the key",
     );
     expect(migration().requires).toEqual({
-      indexes: [],
+      indexes: ["idx_checkout_bundles_created_at"],
       newTables: ["checkout_bundles"],
     });
   });

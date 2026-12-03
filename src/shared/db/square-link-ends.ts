@@ -74,30 +74,38 @@ export const getDueSquareLinkEnds = async (): Promise<DueSquareLinkEnd[]> => {
   }));
 };
 
-/**
- * Stage the cancel handle for a checkout the moment Square accepts it. The
- * first attempt lands exactly at the window, so no claim can end a link the
- * buyer can still pay. A retried checkout is a new order, so a new row — no
- * conflict can name an existing one.
- */
-export const stageSquareLinkEnd = async (
+/** Arguments that stage a cancel handle once Square accepts a checkout. */
+type StageSquareLinkEndArgs = [
   sessionId: string,
   linkId: string,
   linkEndsAt: string,
-): Promise<void> => {
+];
+
+/** Statement that stages the cancel handle for a checkout once Square accepts
+ * it. The first attempt lands at the window, so no claim can end a link the
+ * buyer can still pay. A retried checkout is a new order, so no conflict can
+ * name an existing row. */
+export const stageSquareLinkEndStatement = async (
+  ...[sessionId, linkId, linkEndsAt]: StageSquareLinkEndArgs
+): Promise<SqlStatement> => {
   const sessionIndex = await hmacHash(sessionId);
   const sealedHandle = await encrypt(linkId);
   const state = squareLinkEndMoveTo("unwritten", "checkout_created");
-  await execute(
-    insertInto(tables.square_link_ends, {
-      createdAt: nowIso(),
-      linkEndsAt,
-      nextAttemptAt: linkEndsAt,
-      sealedHandle,
-      sessionIndex,
-      state,
-    }),
-  );
+  return insertInto(tables.square_link_ends, {
+    createdAt: nowIso(),
+    linkEndsAt,
+    nextAttemptAt: linkEndsAt,
+    sealedHandle,
+    sessionIndex,
+    state,
+  });
+};
+
+/** Stage the cancel handle for a checkout once Square accepts it. */
+export const stageSquareLinkEnd = async (
+  ...args: StageSquareLinkEndArgs
+): Promise<void> => {
+  await execute(await stageSquareLinkEndStatement(...args));
 };
 
 /** Write a state and an attempt time to a row that is still as this worker

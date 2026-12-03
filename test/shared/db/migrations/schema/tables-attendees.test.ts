@@ -9,7 +9,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 
 test("keeps the complete attendee schema declaration exact", async () => {
   expect(await jsonHash(sqlText(attendeeTables))).toBe(
-    "483ab4b8b41424e15d8a685a0c2c1a985025d1a94e6c014f3e654a5711551bde",
+    "fba700245ac92a06e7dd8413bed43155972f3bfb86ce915cd6446ab62cd2a7f6",
   );
 });
 
@@ -76,6 +76,12 @@ describe("attendee schema tables", () => {
     expect(sqlText(columnNamed("checkout_bundles", "session_index"))).toBe(
       "TEXT",
     );
+  });
+
+  test("indexes sealed orders by created_at for scheduled pruning", () => {
+    expect(
+      indexColumns("checkout_bundles", "idx_checkout_bundles_created_at"),
+    ).toEqual(["created_at"]);
   });
 
   test("keys a staged checkout by the one-way code for its reference", () => {

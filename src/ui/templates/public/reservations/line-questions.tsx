@@ -215,9 +215,11 @@ const ticketField = (
       data-source={line.source}
       data-unit={String(unit)}
     >
-      {question.answerLevel === "quantity"
-        ? t(TICKET_LABEL, { line: line.label, number: unit + 1 })
-        : line.label}
+      <span data-ticket-label="">
+        {question.answerLevel === "quantity"
+          ? t(TICKET_LABEL, { line: line.label, number: unit + 1 })
+          : line.label}
+      </span>
       <input
         maxlength={MAX_TEXTAREA_LENGTH}
         name={name}

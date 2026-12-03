@@ -273,6 +273,7 @@ export const attendeesWithChangedAnswers = async (
             AND given.unit_index = booked.unit_index
           LEFT JOIN strings AS givenString ON givenString.id = given.string_id
           WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+            AND booked.unit_index < line.quantity
             AND booked.free_text_index IS NOT givenString.text_index`,
         )
     ).map((row) => row.attendee_id),

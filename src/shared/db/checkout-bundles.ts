@@ -18,7 +18,7 @@ import { sealUnderToken } from "#crypto/token-seal.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { stringRecordJson } from "#shared/validation/stored-json.ts";
@@ -74,18 +74,24 @@ export const rewriteCheckoutBundle = async (
   );
 };
 
-/** After Square creates the link, start its retention clock. The seal
- * predates the link and must not shorten the link's retry window. */
+/** Statement that starts a Square order's retention clock once Square creates
+ * the link. The seal predates the link and must not shorten the link's retry
+ * window. */
+export const linkCheckoutBundleToSessionStatement = async (
+  token: string,
+  sessionId: string,
+): Promise<SqlStatement> =>
+  update(tables.checkout_bundles, {
+    createdAt: nowIso(),
+    sessionIndex: await hmacHash(sessionId),
+  }).where({ tokenIndex: await hmacHash(token) });
+
+/** After Square creates the link, start its retention clock. */
 export const linkCheckoutBundleToSession = async (
   token: string,
   sessionId: string,
 ): Promise<void> => {
-  await execute(
-    update(tables.checkout_bundles, {
-      createdAt: nowIso(),
-      sessionIndex: await hmacHash(sessionId),
-    }).where({ tokenIndex: await hmacHash(token) }),
-  );
+  await execute(await linkCheckoutBundleToSessionStatement(token, sessionId));
 };
 
 type SealedBundle = { sealed: KeyEncrypted; wrapped_key: WrappedKey };

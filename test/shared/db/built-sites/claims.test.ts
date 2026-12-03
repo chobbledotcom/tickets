@@ -182,4 +182,9 @@ describeWithEnv("reading the sites of a list of buyers", { db: true }, () => {
 
     expect(plan).toContain("USING COVERING INDEX idx_built_sites_buyer");
   });
+
+  test("returns an empty map without querying when either id list is empty", async () => {
+    expect(await assignedSiteListings([], [7])).toEqual(new Map());
+    expect(await assignedSiteListings([42], [])).toEqual(new Map());
+  });
 });

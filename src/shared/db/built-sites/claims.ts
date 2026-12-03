@@ -62,14 +62,17 @@ export const hasAssignedBuiltSite: BuyerPlanRead<Promise<boolean>> = async (
 export const assignedSiteListings: BuyersPlanRead<
   Map<number, Set<number>>
 > = async (attendeeIds, listingIds) => {
-  const rows = await queryAll<{
-    assigned_attendee_id: number;
-    assigned_listing_id: number;
-  }>(
-    sql`SELECT assigned_attendee_id, assigned_listing_id FROM built_sites
-     WHERE assigned_attendee_id IN (${sqlList(attendeeIds)})
-       AND assigned_listing_id IN (${sqlList(listingIds)})`,
-  );
+  const rows =
+    attendeeIds.length > 0 && listingIds.length > 0
+      ? await queryAll<{
+          assigned_attendee_id: number;
+          assigned_listing_id: number;
+        }>(
+          sql`SELECT assigned_attendee_id, assigned_listing_id FROM built_sites
+           WHERE assigned_attendee_id IN (${sqlList(attendeeIds)})
+             AND assigned_listing_id IN (${sqlList(listingIds)})`,
+        )
+      : [];
   return new Map(
     [...Map.groupBy(rows, (row) => row.assigned_attendee_id)].map(
       ([attendeeId, sites]) => [

@@ -189,9 +189,13 @@ const duplicateKey = (answer: ApiAnswer): string =>
 
 /** The array cannot name the same booking question or scoped answer twice. */
 const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
-  const keys = answers.map(duplicateKey);
+  const firstByKey = new Map(
+    answers
+      .map((answer, index): [string, number] => [duplicateKey(answer), index])
+      .toReversed(),
+  );
   const repeat = [...answers.entries()].find(
-    ([index, answer]) => keys.indexOf(duplicateKey(answer)) < index,
+    ([index, answer]) => firstByKey.get(duplicateKey(answer)) !== index,
   );
   if (repeat === undefined) return okResult(undefined);
   const [index, answer] = repeat;

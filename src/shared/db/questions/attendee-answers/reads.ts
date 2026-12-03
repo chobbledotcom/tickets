@@ -194,6 +194,9 @@ export type AttendeeQuestionData = {
   /** attendeeId → the line and ticket answers on the loaded listings' booking
    * rows, in line and ticket order. Present with the free-text answers. */
   lineAnswerMap?: Map<number, LineAnswer[]>;
+  /** questionId → listing ids assigned to the question. Present when loaded
+   * across multiple listings, so CSV ticket columns scope to assigned rows. */
+  questionListingMap?: Map<number, number[]>;
 };
 
 /** Loads the questions of these listings with the answers of these
@@ -210,16 +213,29 @@ type QuestionDataLoader = (
  * listing answers on the listings. The listing answers are read only when a
  * question asks once for each listing. */
 export const answeredQuestionData =
-  (loadQuestions: () => Promise<QuestionWithAnswers[]>): QuestionDataLoader =>
+  (
+    loadQuestions: () => Promise<{
+      questionListingMap?: Map<number, number[]>;
+      questions: QuestionWithAnswers[];
+    }>,
+  ): QuestionDataLoader =>
   async (listingIds, attendeeIds, privateKey) => {
-    const [questions, attendeeAnswerMap, changedAttendeeIds] =
-      await Promise.all([
-        loadQuestions(),
-        choiceAnswerIdsBatch(attendeeIds),
-        attendeesWithChangedAnswers(attendeeIds),
-      ]);
+    const [
+      { questionListingMap, questions },
+      attendeeAnswerMap,
+      changedAttendeeIds,
+    ] = await Promise.all([
+      loadQuestions(),
+      choiceAnswerIdsBatch(attendeeIds),
+      attendeesWithChangedAnswers(attendeeIds),
+    ]);
     if (questions.length === 0) return;
-    const loaded = { attendeeAnswerMap, changedAttendeeIds, questions };
+    const loaded: AttendeeQuestionData = {
+      attendeeAnswerMap,
+      changedAttendeeIds,
+      ...(questionListingMap ? { questionListingMap } : {}),
+      questions,
+    };
     if (privateKey === undefined) return loaded;
     const [textAnswerMap, lineAnswerMap] = await Promise.all([
       getAttendeeTextAnswersBatch(attendeeIds, privateKey),
@@ -242,10 +258,11 @@ export const loadAttendeeQuestionData: QuestionDataLoader = async (
   privateKey,
 ) => {
   if (attendeeIds.length === 0 || listingIds.length === 0) return;
-  return answeredQuestionData(async () => {
-    const { questions } = await getQuestionsWithListingIds(listingIds);
-    return questions;
-  })(listingIds, attendeeIds, privateKey);
+  return answeredQuestionData(() => getQuestionsWithListingIds(listingIds))(
+    listingIds,
+    attendeeIds,
+    privateKey,
+  );
 };
 
 /** Free-text answers keyed by question id, as a list of answers. */

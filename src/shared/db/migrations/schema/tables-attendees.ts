@@ -412,6 +412,7 @@ export const attendeeTables = declaredTables([
         ["created_at", text],
         ["session_index", textOrNull],
       ],
+      indexes: [plainIndex("idx_checkout_bundles_created_at", "created_at")],
     },
     /* jscpd:ignore-end */
   ],

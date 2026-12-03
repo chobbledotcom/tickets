@@ -133,6 +133,33 @@ describeWithEnv(
       ]).toEqual([true, true]);
     });
 
+    test("lowering a line's quantity does not mark a cleared hidden ticket as changed on the attendee table", async () => {
+      const { setQuantity, shop } = await bookedTwo();
+      const [id] = await attendeeIds(shop.api, shop.discoA);
+      await shop.api.put(`/api/admin/attendees/${id}`, {
+        answers: [
+          {
+            freeText: "",
+            line: { listing_id: shop.discoA.id, ticket: 1 },
+            questionId: shop.question,
+          },
+        ],
+      });
+      expect(
+        textOf(
+          (await shop.owner.get(`/admin/listing/${shop.discoA.id}/attendees`))
+            .html,
+        ),
+      ).toContain("(changed)");
+
+      await setQuantity("1");
+      const table = textOf(
+        (await shop.owner.get(`/admin/listing/${shop.discoA.id}/attendees`))
+          .html,
+      );
+      expect(table).not.toContain("(changed)");
+    });
+
     test("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
       const { setQuantity, shop } = await bookedTwo();
       const raised = await setQuantity("3");

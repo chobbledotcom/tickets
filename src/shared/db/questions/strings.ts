@@ -36,7 +36,8 @@ export const prepareStringRows = async (
   );
 };
 
-/** Insert the strings that the answer save finds by blind index. */
+/** Insert strings for an answer save that attaches them in the same batch.
+ * Callers must not intern rows standalone, because `created` is not refreshed. */
 export const internWriteStatements = (
   rows: PreparedStringRow[],
 ): SqlStatement[] => {

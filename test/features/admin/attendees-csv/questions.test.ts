@@ -424,4 +424,34 @@ describe("CSV with custom questions", () => {
       ]);
     });
   }
+  test("scopes per-ticket columns to listings that ask the question", () => {
+    const lines = generateAttendeesCsv(
+      [
+        testAttendee({ id: 1, listing_id: 1, name: "Alice", quantity: 2 }),
+        testAttendee({ id: 2, listing_id: 2, name: "Bob", quantity: 5 }),
+      ],
+      false,
+      undefined,
+      {
+        attendeeAnswerMap: new Map(),
+        lineAnswerMap: new Map([
+          [
+            1,
+            [
+              lineAnswer(4, "Ava", { quantity: 2 }),
+              lineAnswer(4, "Amy", { quantity: 2, unit: 1 }),
+            ],
+          ],
+        ]),
+        questionListingMap: new Map([[4, [1]]]),
+        questions: [TICKET_Q],
+      },
+    ).split("\n");
+
+    expect(
+      lines[0]!.endsWith(",Pupil name (ticket 1),Pupil name (ticket 2)"),
+    ).toBe(true);
+    expect(lines[1]!.endsWith(",Ava,Amy")).toBe(true);
+    expect(lines[2]!.endsWith(",,")).toBe(true);
+  });
 });

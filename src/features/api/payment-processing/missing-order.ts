@@ -17,6 +17,7 @@ import {
   type LostOrderReason,
   reportLostOrder,
 } from "#routes/api/payment-processing/lost-order.ts";
+import { requireSignedListingId } from "#routes/api/payment-processing/metadata.ts";
 import type { SessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { PaymentFailureResult } from "#routes/api/webhook-types.ts";
 import { paymentErrorResponse } from "#routes/payment-response.ts";
@@ -162,7 +163,7 @@ export const missingOrderCallback = async (
   const { session } = missing;
   if (outcome.kind === "unreadable") return { kind: "unreadable", session };
   const { kind, result } = outcome;
-  return { kind, listingId: undefined, result, session };
+  return { kind, listingId: requireSignedListingId(session), result, session };
 };
 
 /** The buyer's return page answer to a session with no readable order. */

@@ -28,7 +28,6 @@ import { byId } from "#fp";
 import { t } from "#i18n";
 import { heldFreeTexts } from "#shared/email/answers.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { parseEach } from "#shared/rest/crud-parsers.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -111,17 +110,21 @@ type AnswerFields = {
   slotsByField: ReadonlyMap<string, { target: AnswerSlot }[]>;
 };
 
-/** One edited answer, checked, or the refusal of its field. */
+/** One edited answer, checked, or a dropped-ticket refusal awaiting names. */
 type ResolvedAnswer = Result<{
   answer: AttendeeLineAnswerWrite;
   label: string;
 }>;
 
+type DroppedTicketRefusal = {
+  dropped: { question: QuestionWithAnswers; slot: AnswerSlot; unit: number };
+};
+
 /** Validate changed text against the question and the row after the edit. */
-const resolveEditedAnswer = async (
+const resolveEditedAnswer = (
   { line, questionId, text }: EditedAnswerField,
   { questionsById, questionListingMap, slotsByField }: AnswerFields,
-): Promise<ResolvedAnswer> => {
+): ResolvedAnswer | DroppedTicketRefusal => {
   const slots = slotsByField.get(rowKey(line));
   const slot = slots?.length === 1 ? slots[0]?.target : undefined;
   const question = questionsById.get(questionId);
@@ -141,12 +144,7 @@ const resolveEditedAnswer = async (
     );
   }
   if (!slotAsksUnit(slot, question, line.unit)) {
-    const name = datedTicketAnswerName(
-      question,
-      { slot, startAt: slot.startAt, unit: line.unit },
-      await loadAnswerLineNames([slot]),
-    );
-    return errorResult(t("attendee_form.dropped_ticket_answer", { name }));
+    return { dropped: { question, slot, unit: line.unit } };
   }
   const lengthError = lineAnswerLengthError(text, label);
   if (lengthError !== null) return errorResult(lengthError);
@@ -190,28 +188,42 @@ export const parseEditLineAnswers = async (
     ({ field }) => field,
   );
   const fields = { questionListingMap, questionsById, slotsByField };
-  const resolved = await Promise.all(
-    edited
-      // Lowering the quantity or removing an answered line posts the old text
-      // from the still-visible field. That is not an edit to the answer.
-      .filter(({ name, text }) => (saved.get(name)?.trim() ?? "") !== text)
-      .map((field) => resolveEditedAnswer(field, fields)),
+  const evaluated = edited
+    // Lowering the quantity or removing an answered line posts the old text
+    // from the still-visible field. That is not an edit to the answer.
+    .filter(({ name, text }) => (saved.get(name)?.trim() ?? "") !== text)
+    .map((field) => resolveEditedAnswer(field, fields));
+  const firstByKey = new Map(
+    evaluated
+      .flatMap((item, at): [string, number][] =>
+        "dropped" in item || !item.ok
+          ? []
+          : [[lineAnswerWriteKey(item.value.answer), at]],
+      )
+      .toReversed(),
   );
-  const keys = resolved.map((result) =>
-    result.ok ? lineAnswerWriteKey(result.value.answer) : "",
+  for (const [at, item] of evaluated.entries()) {
+    if ("dropped" in item) {
+      const { question, slot, unit } = item.dropped;
+      const name = datedTicketAnswerName(
+        question,
+        { slot, startAt: slot.startAt, unit },
+        await loadAnswerLineNames([slot]),
+      );
+      return errorResult(t("attendee_form.dropped_ticket_answer", { name }));
+    }
+    if (!item.ok) return item;
+    if (firstByKey.get(lineAnswerWriteKey(item.value.answer)) !== at) {
+      return errorResult(
+        t("attendee_form.duplicate_line_answer", {
+          name: item.value.label,
+        }),
+      );
+    }
+  }
+  return okResult(
+    evaluated.flatMap((item) =>
+      !("dropped" in item) && item.ok ? [item.value.answer] : [],
+    ),
   );
-  // A repeated field, or two rows that the edit moves onto one row. The first
-  // refusal in field order answers.
-  const checked = parseEach((result: ResolvedAnswer, at: number) =>
-    !result.ok || keys.indexOf(lineAnswerWriteKey(result.value.answer)) === at
-      ? result
-      : errorResult(
-          t("attendee_form.duplicate_line_answer", {
-            name: result.value.label,
-          }),
-        ),
-  )(resolved);
-  return checked.ok
-    ? okResult(checked.value.map(({ answer }) => answer))
-    : checked;
 };

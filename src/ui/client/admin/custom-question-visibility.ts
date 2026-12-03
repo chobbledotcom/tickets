@@ -91,7 +91,7 @@ const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
   // single-assignment-ignore: the new page element holds this state
   field.dataset.unit = String(unit);
   // single-assignment-ignore: the new page element holds this state
-  field.firstChild!.textContent = group.dataset
+  field.querySelector("[data-ticket-label]")!.textContent = group.dataset
     .label!.replace("{number}", String(unit + 1))
     .replace("{line}", () => group.dataset.lineLabel!);
   const input = field.querySelector("input")!;

@@ -142,11 +142,9 @@ export const loadListingQuestionData = async (
   listingId: number,
   attendeeIds: number[],
 ): Promise<AttendeeQuestionData | undefined> =>
-  answeredQuestionData(() => getQuestionsForListing(listingId))(
-    [listingId],
-    attendeeIds,
-    await requireRequestPrivateKey(),
-  );
+  answeredQuestionData(async () => ({
+    questions: await getQuestionsForListing(listingId),
+  }))([listingId], attendeeIds, await requireRequestPrivateKey());
 
 /** Fetch group + current usage when the listing sits in a capped group, so the
  *  detail page can render a row for the shared cap. Returns undefined for
