@@ -9,7 +9,10 @@ import {
 } from "#db/checkout-bundles.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
-import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
+import {
+  forgetSquareLinkEnd,
+  stageSquareLinkEnd,
+} from "#db/square-link-ends.ts";
 import {
   PRUNE_PAYMENTS_RETENTION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
@@ -153,6 +156,41 @@ describeWithEnv(
         sql`SELECT session_index FROM checkout_pending_answers ORDER BY session_index`,
         kept.toSorted().map((index) => ({ session_index: index })),
       );
+    });
+
+    test("text that a released Square checkout staged waits through the webhook retries after a late payment takes its handle away", async () => {
+      const start = nowMs();
+      const index = await hmacHash("sq_late");
+      const staged = sql`SELECT session_index FROM checkout_pending_answers WHERE session_index = ${index}`;
+      const pruneAt = async (clock: number) => {
+        using _clock = stub(Date, "now", () => clock);
+        await runDatabasePruning();
+      };
+      {
+        using _clock = stub(Date, "now", () => start);
+        const createdAt = new Date(
+          start - PRUNE_PAYMENTS_RETENTION_MS - 1,
+        ).toISOString();
+        // The released build projected the end one checkout window after
+        // the start. This payment lands long after that end.
+        const projectedEnd = new Date(
+          start - PRUNE_PAYMENTS_RETENTION_MS + DAY_MS,
+        ).toISOString();
+        await seedReleasedCheckoutText(
+          "sq_late",
+          { "7": "Late" },
+          createdAt,
+          projectedEnd,
+        );
+        await seedReleasedSquareHandle("sq_late", "link_sq_late", createdAt);
+        await forgetSquareLinkEnd("sq_late");
+      }
+
+      await pruneAt(start + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS);
+      await expectQueryRows(staged, [{ session_index: index }]);
+
+      await pruneAt(start + (WEBHOOK_RETRY_WINDOW_DAYS + 1) * DAY_MS);
+      await expectQueryRows(staged, []);
     });
   },
 );
