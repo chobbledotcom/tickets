@@ -105,6 +105,40 @@ select[data-package-members] {
   padding: 0;
 }
 
+/* Linked-items grid: each type becomes a heading, and its tick boxes sit in
+   three columns beneath. A long item title ends in an ellipsis. */
+.linked-items-grid {
+  @include stack;
+}
+
+.linked-items-grid section {
+  @include stack-tight;
+}
+
+.linked-items-grid h3 {
+  margin: 0;
+}
+
+.linked-items-grid .checkboxes {
+  display: grid;
+  gap: var(--space-s) var(--space-m);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.linked-items-grid .checkboxes label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .linked-items-grid .checkboxes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .checkboxes label,
 .radios label {
   display: inline-block;

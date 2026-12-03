@@ -95,6 +95,7 @@ export const LinkedItemsCheckboxes = ({
   groups,
   name,
   heading = defaultHeading,
+  layout = "rows",
   leading,
 }: {
   groups: readonly LinkedItemGroup[];
@@ -102,6 +103,9 @@ export const LinkedItemsCheckboxes = ({
   name: string;
   /** Override the default "Linked …" heading wording. */
   heading?: LinkedItemsHeading | undefined;
+  /** Each type becomes a heading, and its tick boxes sit in a three-column
+   *  grid. Defaults to one row per type. */
+  layout?: "rows" | "grid" | undefined;
   /** Rendered inside a single-type list, before its checkboxes (e.g. a
    * "select all" toggle). */
   leading?: Child | undefined;
@@ -110,6 +114,27 @@ export const LinkedItemsCheckboxes = ({
   const checkboxes = optionCheckboxes(name);
   const count = countLinked(withOptions);
   const only = withOptions.length === 1 ? withOptions[0] : undefined;
+  const allTypesHeading = (): JSX.Element => (
+    <p>
+      <strong>{heading({ count, type: null })}</strong>
+    </p>
+  );
+  if (layout === "grid") {
+    return (
+      <>
+        {allTypesHeading()}
+        <div class="linked-items-grid">
+          {withOptions.map((group) => (
+            <section>
+              <h3>{group.label}</h3>
+              {group === only ? leading : null}
+              <div class="checkboxes">{checkboxes(group.options)}</div>
+            </section>
+          ))}
+        </div>
+      </>
+    );
+  }
   if (only) {
     return (
       <fieldset class="checkboxes">
@@ -121,9 +146,7 @@ export const LinkedItemsCheckboxes = ({
   }
   return (
     <>
-      <p>
-        <strong>{heading({ count, type: null })}</strong>
-      </p>
+      {allTypesHeading()}
       <ul class="linked-items">
         {withOptions.map((group) => (
           <li class="checkboxes">

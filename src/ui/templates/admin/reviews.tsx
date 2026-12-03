@@ -55,6 +55,14 @@ export type ReviewLinkContent = {
   selected: ReadonlySet<string>;
 };
 
+/** The order the review editor lists the kinds of record a review can link. */
+const reviewLinkTypes: readonly ItemLinkOption["type"][] = [
+  "group",
+  "page",
+  "listing",
+  "news",
+];
+
 const renderFields = (links: ReviewLinkContent, review?: Review) => {
   const form = getReviewForm();
   const { options, selected } = links;
@@ -70,7 +78,12 @@ const renderFields = (links: ReviewLinkContent, review?: Review) => {
       />
       {options.length === 0 ? <p>{t("linked_items.empty")}</p> : null}
       {options.length > 0 && (
-        <ItemLinkCheckboxes links={{ options, selected }} name="reviewItems" />
+        <ItemLinkCheckboxes
+          layout="grid"
+          links={{ options, selected }}
+          name="reviewItems"
+          typeOrder={reviewLinkTypes}
+        />
       )}
     </>
   );

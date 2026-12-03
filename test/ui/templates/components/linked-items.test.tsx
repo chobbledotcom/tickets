@@ -59,6 +59,53 @@ describe("LinkedItemsCheckboxes", () => {
     expect(group).toBeGreaterThan(groupsRow);
   });
 
+  test("renders each type as a heading above a three-column grid", () => {
+    const html = String(
+      LinkedItemsCheckboxes({
+        groups: [
+          { label: "Groups", options: [option("group:1", { checked: true })] },
+          { label: "Pages", options: [option("page:2")] },
+        ],
+        layout: "grid",
+        name: "linked",
+      }),
+    );
+
+    expectIncludesAll(html, [
+      "<p><strong>Linked items (1):</strong></p>",
+      '<div class="linked-items-grid">',
+      "<h3>Groups</h3>",
+      "<h3>Pages</h3>",
+      '<div class="checkboxes">',
+      'checked name="linked" type="checkbox" value="group:1"',
+    ]);
+    expect(html.indexOf("<h3>Groups</h3>")).toBeLessThan(
+      html.indexOf("<h3>Pages</h3>"),
+    );
+  });
+
+  test("renders the leading control under the only grid heading", () => {
+    const html = String(
+      LinkedItemsCheckboxes({
+        groups: [{ label: "Groups", options: [option("group:1")] }],
+        layout: "grid",
+        leading: (
+          <label>
+            <input name="all" type="checkbox" />
+            All
+          </label>
+        ),
+        name: "linked",
+      }),
+    );
+
+    const heading = html.indexOf("<h3>Groups</h3>");
+    const leading = html.indexOf('name="all"');
+    const firstOption = html.indexOf('name="linked"');
+    expect(leading).toBeGreaterThan(heading);
+    expect(firstOption).toBeGreaterThan(leading);
+  });
+
   test("renders a single populated type as one line without a list", () => {
     const html = render([
       {

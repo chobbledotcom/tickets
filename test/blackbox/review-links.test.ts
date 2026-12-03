@@ -99,6 +99,33 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect((await app.get("/reviews")).status).toBe(404);
     }));
 
+  test("orders the link kinds and shows each kind as a heading", () =>
+    withReviews(async (app) => {
+      const group = await createTestGroup({ name: "Linkable category" });
+      const listing = await createTestListing({
+        groupIds: [group.id],
+        name: "Linkable product",
+      });
+      const post = await createTestNewsPost("Linkable news");
+      const page = await createTestSitePage("linkable-page");
+
+      const html = (await app.get("/admin/site/reviews/new")).html;
+      const headings = ["Groups", "Pages", "Listings", "News"].map((label) =>
+        html.indexOf(`<h3>${label}</h3>`),
+      );
+      for (const at of headings) expect(at).toBeGreaterThan(-1);
+      expect(headings).toEqual(
+        headings.toSorted((left, right) => left - right),
+      );
+      expectIncludesAll(html, [
+        '<div class="linked-items-grid">',
+        `<input name="reviewItems" type="checkbox" value="group:${group.id}"`,
+        `<input name="reviewItems" type="checkbox" value="page:${page.id}"`,
+        `<input name="reviewItems" type="checkbox" value="listing:${listing.id}"`,
+        `<input name="reviewItems" type="checkbox" value="news:${post.id}"`,
+      ]);
+    }));
+
   test("moves a review from one product to another", () =>
     withReviews(async (app) => {
       const first = await linkedProduct(
