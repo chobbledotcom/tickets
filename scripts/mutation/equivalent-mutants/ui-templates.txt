@@ -135,13 +135,16 @@ src/ui/templates/admin/attendee-detail.tsx::AttendeeBookingsTable.names~0we8ikd 
 
 # attendee-form listing editor — column keys the editor table never reads
 # back, and two fallbacks whose left side can never be falsy-but-non-null.
-src/ui/templates/admin/attendee-form/listing-editor.tsx::createListingEditorTable~0ugd1r3  price → "" audited:1vdep4w # the create editor table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/attendee-form/listing-editor.tsx::listingColumns~0b4eb34  listing → "" audited:1vdep4w # the listing editor table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/attendee-form/listing-editor.tsx::listingColumns~1pp18xr  dates → "" audited:1vdep4w # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-form/listing-editor.tsx::listingColumns~0pvuhzr  quantity → "" audited:1vdep4w # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-form/listing-editor.tsx::listingColumns.key~0s9jed5  notices → "" audited:1vdep4w # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8  ?? → || audited:1vdep4w # parentNamesById holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the falsy fallback cannot occur
-src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNoticesCell~0s46002  ?? → || audited:1vdep4w # lineWarnings.get() returns string[]|undefined, and an array is always truthy, so ?? and || keep exactly the same entry
+src/ui/templates/admin/attendee-form/listing-editor.tsx::nameColumn~1atxr96  listing → "" audited:0pxn7e8 # the editor table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
+src/ui/templates/admin/attendee-form/listing-editor.tsx::datesColumn~008ukrh  dates → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
+src/ui/templates/admin/attendee-form/listing-editor.tsx::quantityColumn~03jcc13  quantity → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
+src/ui/templates/admin/attendee-form/listing-editor.tsx::priceColumn~0gnuw7d  price → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
+src/ui/templates/admin/attendee-form/listing-editor.tsx::noticesColumn.key~0s9jed5  notices → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
+src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.checkedIn~120c3fp  ?? → || audited:0pxn7e8 # checked_in is a number, so a missing booking and a booking with none checked in both give 0 either way
+src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.quantity~0qpkr8t  ?? → || audited:0pxn7e8 # quantity is a number, so a missing booking and a quantity-0 booking both give 0 either way
+src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.quantity~0qpkr8t  0 → 1 audited:0pxn7e8 # with no booking, checkedIn is 0, and BookingStatusBadges reads quantity only when checkedIn is above 0
+src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8  ?? → || audited:0pxn7e8 # parentNamesById holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the falsy fallback cannot occur
+src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNoticesCell~0s46002  ?? → || audited:0pxn7e8 # lineWarnings.get() returns string[]|undefined, and an array is always truthy, so ?? and || keep exactly the same entry
 
 # servicing pages (features/admin/servicing) — three tables whose column keys
 # nothing reads back (each renderTable call passes no columnKeys, hiddenKeys,

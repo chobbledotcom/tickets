@@ -188,3 +188,18 @@ form.listing-form--templated.listing-form--no-daily:not(
 .attendee-line-qty:has(.no-quantity-toggle:checked) .line-qty {
   display: none;
 }
+
+// The "No quantity" box stays on one line with its text, also when a narrow
+// screen squeezes the column.
+.attendee-line-qty label {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.line-editor input.line-price {
+  width: 7em;
+}
+
+.attendee-total output {
+  font-weight: bold;
+}
