@@ -2168,7 +2168,6 @@
   "test/ui/templates/admin/activity-log.test.ts": 2,
   "test/ui/templates/admin/admin-page-spec/facets.test.tsx": 1,
   "test/ui/templates/admin/admin-page-spec/shell.test.tsx": 2,
-  "test/ui/templates/admin/admin-page/openers.test.tsx": 1,
   "test/ui/templates/admin/admin-page/page.test.tsx": 1,
   "test/ui/templates/admin/admin-page/panels.test.tsx": 1,
   "test/ui/templates/admin/aggregate-owners.test.tsx": 1,

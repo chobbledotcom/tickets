@@ -234,3 +234,16 @@ export const buildTaxSavePlan = async (
     },
   };
 };
+
+/** The save plan, or null when the tax changes and `confirmedToken` is not the
+ *  token of the preview that showed the change. A caller with no preview to
+ *  confirm passes null. */
+export const confirmedTaxSavePlanOrNull = async (
+  attendeeId: number,
+  confirmedToken: string | null,
+): Promise<TaxSavePlan | null> => {
+  const plan = await buildTaxSavePlan(attendeeId);
+  return plan.preview.changed && plan.preview.token !== confirmedToken
+    ? null
+    : plan;
+};

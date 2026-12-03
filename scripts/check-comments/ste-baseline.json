@@ -1512,10 +1512,6 @@
     "long-sentence": 4,
     "semicolon": 2
   },
-  "src/ui/templates/admin/admin-page.tsx": {
-    "long-sentence": 4,
-    "semicolon": 4
-  },
   "src/ui/templates/admin/attendee-detail.tsx": {
     "long-sentence": 3,
     "semicolon": 2

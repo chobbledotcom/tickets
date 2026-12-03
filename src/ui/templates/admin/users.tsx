@@ -4,7 +4,7 @@
 
 import { t } from "#i18n";
 import { defineTable } from "#shared/tables/definition.ts";
-import { errorAdminPage, flashOptsPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
 import {
   CheckboxFieldset,
@@ -111,23 +111,28 @@ export const adminUsersPage = (
   session: AdminSession,
   opts: UsersPageOpts,
 ): string =>
-  flashOptsPage(t("terms.users"), "users", true)(
-    session,
-    opts,
-    <>
-      {opts.inviteLink && (
-        <div class="success" role="alert">
-          <p>{t("users.invite_link_label")}</p>
-          <code>{opts.inviteLink}</code>
-          <p>
-            <small>{t("users.invite_expires")}</small>
-          </p>
-        </div>
-      )}
+  renderAdminPageSpec({
+    body: (
+      <>
+        {opts.inviteLink && (
+          <div class="success" role="alert">
+            <p>{t("users.invite_link_label")}</p>
+            <code>{opts.inviteLink}</code>
+            <p>
+              <small>{t("users.invite_expires")}</small>
+            </p>
+          </div>
+        )}
 
-      {renderTable(usersTable, users)}
-    </>,
-  );
+        {renderTable(usersTable, users)}
+      </>
+    ),
+    flash: opts,
+    guide: true,
+    route: "users",
+    session,
+    title: t("terms.users"),
+  });
 
 /**
  * Admin delete user confirmation page
@@ -145,19 +150,25 @@ export const adminUserNewPage = (
   agents: LogisticsAgent[],
   error?: string,
 ): string =>
-  errorAdminPage(t("users.invite.title"), "userNew")(session, error)(
-    <NewResourceForm
-      action="/admin/users"
-      fieldsHtml={getInviteUserForm().render()}
-      submitIcon="user-plus"
-      submitLabel={t("users.invite.submit")}
-      title={t("users.invite.heading")}
-    >
-      {agents.length > 0 && (
-        <AgentSelector agents={agents} selected={new Set()} />
-      )}
-    </NewResourceForm>,
-  );
+  renderAdminPageSpec({
+    body: (
+      <NewResourceForm
+        action="/admin/users"
+        fieldsHtml={getInviteUserForm().render()}
+        submitIcon="user-plus"
+        submitLabel={t("users.invite.submit")}
+        title={t("users.invite.heading")}
+      >
+        {agents.length > 0 && (
+          <AgentSelector agents={agents} selected={new Set()} />
+        )}
+      </NewResourceForm>
+    ),
+    flash: { error },
+    route: "userNew",
+    session,
+    title: t("users.invite.title"),
+  });
 
 export interface UserAgentsPanelProps {
   action: string;

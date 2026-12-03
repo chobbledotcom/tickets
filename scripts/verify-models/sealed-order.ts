@@ -11,7 +11,6 @@ import {
   receiptServes,
   standingOf,
 } from "#routes/api/payment-processing/session-standing.ts";
-import type { PaymentResult } from "#routes/api/webhook-types.ts";
 import {
   corruptOneFact,
   type ModelDataSource,
@@ -26,6 +25,14 @@ import {
   replayFields,
   retentionFields,
 } from "#scripts/verify-models/sealed-order-observed.ts";
+import {
+  REJECTED_RECEIPT_ROWS,
+  type Receipts,
+  ROW_STATES,
+  type RowState,
+  receiptsWith,
+  receiptTables,
+} from "#scripts/verify-models/sealed-order-receipts.ts";
 
 /** What the sealed row holds for one session. `order` is the whole order,
  * `receipt` is the copy with no personal details that a settled session
@@ -41,11 +48,6 @@ const BUNDLE_FOR_READ: Record<BundleRead["status"], readonly BundleState[]> = {
 
 const BUNDLE_STATES = ["order", "receipt", "gone"] as const;
 type BundleState = (typeof BUNDLE_STATES)[number];
-
-/** The processed_payments row. `finalized` holds a booking, `failed` holds a
- * final handled outcome such as a refunded placeholder. */
-const ROW_STATES = ["none", "reserved", "finalized", "failed"] as const;
-type RowState = (typeof ROW_STATES)[number];
 
 /** Whether the ledger holds any leg in the session's event groups. Both a
  * booking and a refunded placeholder write legs. */
@@ -310,65 +312,11 @@ type DeliveriesFrom = (observed: Observed) => readonly Delivery[];
 const productionDeliveries: DeliveriesFrom = (observed) =>
   deliveriesWith(PRODUCTION_DECISIONS, observed);
 
-/** The results that `processPaymentSession` can hold when it leaves each row
- * state, and so decide whether to write the receipt. This table is a
- * transcription: each row state names results that index.ts gives. The
- * receipt itself is observed only through `settlesSession`. The outcome
- * table in sealed-order-settled.test.ts checks which sessions keep a receipt
- * end to end, so it fails when a result here no longer leaves its row. */
-const RESULTS_FOR_ROW: Record<RowState, readonly PaymentResult[]> = {
-  failed: [
-    // A refund that went through, such as a refunded placeholder.
-    { error: "The payment was refunded.", refunded: true, success: false },
-    // A session that the ledger already holds with no live booking. It
-    // names no refund at all.
-    {
-      error: "This payment has already been processed.",
-      status: 200,
-      success: false,
-    },
-  ],
-  // A booking.
-  finalized: [
-    { attendee: { id: 1 }, listingId: 1, success: true, ticketTokens: [] },
-  ],
-  // A refund that did not go through. The row is released for the retry.
-  none: [{ error: "The refund failed.", refunded: false, success: false }],
-  // Another delivery holds the reservation.
-  reserved: [
-    { error: "Another delivery is at work.", status: 409, success: false },
-  ],
-};
-
-/** Whether the order gives way to a receipt after a row state. Every result
- * that leaves the same row must agree, so a rule that splits them stops the
- * producer. */
-const writesReceiptAfter =
-  (settles: OrderDecisions["settles"]) =>
-  (row: RowState): boolean => {
-    const answers = new Set(RESULTS_FOR_ROW[row].map(settles));
-    if (answers.size !== 1) {
-      throw new Error(
-        `The results that leave a ${row} row disagree on the receipt.`,
-      );
-    }
-    return answers.has(true);
-  };
-
-/** The row states after which the order gives way to a receipt, observed
- * from the production rule. */
-const receiptRowsWith = (settles: OrderDecisions["settles"]): RowState[] =>
-  ROW_STATES.filter(writesReceiptAfter(settles));
-
-const RECEIPT_ROWS: readonly RowState[] = receiptRowsWith(
-  PRODUCTION_DECISIONS.settles,
-);
-
-const receiptFields = { rowBefore: "Str" } as const;
+const RECEIPTS = receiptsWith(PRODUCTION_DECISIONS.settles);
 
 const moduleFor = async (
   deliveriesFrom: DeliveriesFrom,
-  receiptRows: readonly RowState[],
+  receipts: Receipts,
   changeRetention?: (
     facts: readonly TlaFact<typeof retentionFields>[],
   ) => readonly TlaFact<typeof retentionFields>[],
@@ -387,11 +335,7 @@ const moduleFor = async (
       deliveryFields,
       deliveriesFrom({ claims: reservationClaims, rowReplays }),
     ),
-    tlaRecords(
-      "ReceiptFacts",
-      receiptFields,
-      receiptRows.map((rowBefore) => ({ rowBefore })),
-    ),
+    ...receiptTables(receipts),
     tlaRecords(
       "RetentionFacts",
       retentionFields,
@@ -411,13 +355,13 @@ export const sealedOrderDataWithFault = (
   return async () =>
     moduleFor(
       (observed) => deliveriesWith(decisions, observed),
-      receiptRowsWith(decisions.settles),
+      receiptsWith(decisions.settles),
     );
 };
 
 /** The clean proof data. The check must pass. */
 export const sealedOrderModelData: ModelDataSource = () =>
-  moduleFor(productionDeliveries, RECEIPT_ROWS);
+  moduleFor(productionDeliveries, RECEIPTS);
 
 /** Admit a receipt that only the ledger or the receipt itself settles to
  * the modeled booking path. */
@@ -448,7 +392,7 @@ const onLostOrder =
         productionDeliveries(observed).map((delivery) =>
           delivery.alarms ? change(delivery) : delivery,
         ),
-      RECEIPT_ROWS,
+      RECEIPTS,
     );
 
 /** The negative control for a refund on a lost order. */
@@ -470,7 +414,7 @@ export const recordedOrderRefundData: ModelDataSource = () =>
         "No missing order with only a ledger leg exists.",
         (fact) => ({ ...fact, refunds: true }),
       ),
-    RECEIPT_ROWS,
+    RECEIPTS,
   );
 
 export const lostOrderAckData = onLostOrder((delivery) => ({
@@ -479,7 +423,7 @@ export const lostOrderAckData = onLostOrder((delivery) => ({
 }));
 
 export const earlyBundlePruneData: ModelDataSource = () =>
-  moduleFor(productionDeliveries, RECEIPT_ROWS, (facts) =>
+  moduleFor(productionDeliveries, RECEIPTS, (facts) =>
     corruptOneFact(
       facts,
       (fact) => fact.provider === "stripe" && fact.age === fact.deadline,
@@ -489,11 +433,22 @@ export const earlyBundlePruneData: ModelDataSource = () =>
   );
 
 export const pendingRefundAckData: ModelDataSource = () =>
-  moduleFor(productionDeliveries, RECEIPT_ROWS, undefined, (facts) =>
+  moduleFor(productionDeliveries, RECEIPTS, undefined, (facts) =>
     corruptOneFact(
       facts,
       (fact) => fact.scenario === "refund" && fact.pass === 2,
       "No interrupted refund fact to corrupt.",
       (fact) => ({ ...fact, answer: "settled" }),
     ),
+  );
+
+/** A delivery that finds a racing hold with no stored outcome replaces the
+ * order with a receipt. The holder then stores its ghost from the receipt. */
+export const racingRejectedReceiptData: ModelDataSource = () =>
+  moduleFor(
+    productionDeliveries,
+    receiptsWith(PRODUCTION_DECISIONS.settles, [
+      ...REJECTED_RECEIPT_ROWS,
+      "reserved",
+    ]),
   );

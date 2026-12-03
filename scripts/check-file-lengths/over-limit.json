@@ -7,7 +7,7 @@
   "src/shared/db/migrations/schema-sync.ts": 622,
   "src/shared/db/modifier-resolve.ts": 603,
   "src/shared/limits.ts": 668,
-  "src/shared/merge/attendee-merge.ts": 659,
+  "src/shared/merge/attendee-merge.ts": 645,
   "src/shared/payment/refund-machine-spec.ts": 534,
   "src/shared/storage.ts": 527,
   "src/shared/types.ts": 584,

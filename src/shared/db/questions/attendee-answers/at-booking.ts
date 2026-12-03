@@ -7,6 +7,7 @@
  */
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import type { BookingSlotValues } from "#db/attendees/booking-slot.ts";
 import {
   type AttendeeCreationWork,
   attendeeByToken,
@@ -168,12 +169,7 @@ export const answersCreationWork = async (
 export const moveLineAnswerHistory = (
   sourceId: number,
   targetId: number,
-  slots: readonly (readonly [
-    listingId: number,
-    startAt: string | null,
-    parentListingId: number,
-    packageGroupId: number,
-  ])[],
+  slots: readonly BookingSlotValues[],
 ): SqlStatement =>
   sql`WITH moved(listing_id, start_at, parent_listing_id, package_group_id) AS (
         VALUES ${sqlRows(slots)}
