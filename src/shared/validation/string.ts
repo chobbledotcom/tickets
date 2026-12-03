@@ -18,7 +18,8 @@ export const NonEmptyStringSchema = v.pipe(
   v.brand("NonEmptyString"),
 );
 export const OptionalStringSchema = v.optional(v.string());
-export const OptionalNullableStringSchema = v.optional(v.nullable(v.string()));
+export const NullableStringSchema = v.nullable(v.string());
+export const OptionalNullableStringSchema = v.optional(NullableStringSchema);
 
 /** A piece of text that can be left out, but has to pass the test when it is
  *  there. */

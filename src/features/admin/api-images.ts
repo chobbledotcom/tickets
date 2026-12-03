@@ -20,6 +20,7 @@ import type { AuthPolicy } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { UpdateImageBodySchema } from "#shared/admin-api-images.ts";
+import { wireItemRefs } from "#shared/admin-api-item-links.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
@@ -49,6 +50,7 @@ import {
   parseApiBody,
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
+import { hydrateById } from "#shared/rest/hydrate.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
   recordApi,
@@ -73,10 +75,11 @@ type ImageEntry = typeof ADMIN_API_RESOURCES.images;
 
 /** The links a row carries, as every image endpoint answers with them. */
 const imageItems = (uses: readonly ImageUse[]) =>
-  uses.map(({ itemId, itemType }) => ({
-    item_id: itemId,
-    item_type: itemType,
-  }));
+  wireItemRefs(
+    uses,
+    (use) => use.itemId,
+    (use) => use.itemType,
+  );
 
 /** The two proxy URLs a row carries. */
 const imageUrls = (image: Image) => ({
@@ -105,12 +108,10 @@ const imageExtras: ImageResponseRow = (image, uses) => ({
   ...imageUrls(image),
 });
 
-const hydrateImages = async (rows: Image[]): Promise<HydratedRows> => {
-  const usesById = await getImageUsesForImages(rows.map(({ id }) => id));
-  return new Map(
-    rows.map((row) => [row.id, imageExtras(row, usesById.get(row.id) ?? [])]),
+const hydrateImages = (rows: readonly Image[]): Promise<HydratedRows> =>
+  hydrateById(rows, getImageUsesForImages, (row, uses) =>
+    imageExtras(row, uses ?? []),
   );
-};
 
 /** The rows a write answered, hydrated from the primary: a write's answer must
  *  show the links it just stored, not a lagging replica's. */
@@ -333,6 +334,7 @@ export const imageApiRoutes: Record<string, RouteHandlerFn> = recordApi<
 >(imageRecord, {
   hydrate: hydrateImages,
   hydrateAfterWrite: hydrateImageAfterWrite,
+  listExtras: () => ({ storage_enabled: isStorageEnabled() }),
   overrides: { delete: handleDelete, update: handleUpdate },
   stripKeys: ["filename", "filename_thumb"],
   toCreateInput,
