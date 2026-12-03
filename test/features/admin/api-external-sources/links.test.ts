@@ -105,8 +105,12 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       const cases: [Record<string, unknown>, string][] = [
         [listingLink("INV-404", 999_999), "No listing has id 999999"],
         [
+          { external_id: "REVIEW-404", link_id: 999_999, link_type: "review" },
+          "No review has id 999999",
+        ],
+        [
           { external_id: "X", link_id: 7, link_type: "invoice" },
-          "link_type must be one of: attendee, listing, group",
+          "link_type must be one of: attendee, listing, group, review",
         ],
         [{ external_id: "X", link_id: 0, link_type: "listing" }, notAnId],
         [{ external_id: "X", link_id: "7", link_type: "listing" }, notAnId],
@@ -268,7 +272,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
         ["link_type=listing", "link_type and link_id go together"],
         [
           "link_type=invoice&link_id=7",
-          "link_type must be one of: attendee, listing, group",
+          "link_type must be one of: attendee, listing, group, review",
         ],
         [
           "link_type=listing&link_id=seven",

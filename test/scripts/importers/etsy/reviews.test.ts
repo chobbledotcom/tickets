@@ -13,12 +13,16 @@ import type {
   ItemLinkTarget,
 } from "#shared/item-links/target.ts";
 import {
+  answer,
+  callPaths,
+  scriptedTransport,
+} from "#test/scripts/importers/transport-support.ts";
+import {
   existingState,
   linkRow,
   listingRow,
   siteRoutes,
 } from "./import-support.ts";
-import { answer, callPaths, scriptedTransport } from "./transport-support.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const options: ItemLinkOption[] = [

@@ -13,6 +13,7 @@ import { isWebAddress } from "#shared/validation/web-address.ts";
 /** One review as a write carries it. The table module computes the URL
  *  index. */
 export type ReviewInput = FieldsInput<typeof REVIEW_FIELDS> & {
+  externalLink?: { externalId: string; sourceId: number };
   /** On update, null leaves the stored links alone. [] clears them. */
   items: readonly ItemLinkTarget[] | null;
 };
@@ -45,6 +46,9 @@ export const reviewRule = (
   if (url !== "" && !isWebAddress(url)) return errorResult("urlInvalid");
   return okResult({
     date,
+    ...(input.externalLink === undefined
+      ? {}
+      : { externalLink: input.externalLink }),
     items: input.items,
     name,
     rating: input.rating,

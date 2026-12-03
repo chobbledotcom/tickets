@@ -48,11 +48,10 @@ import {
   MAX_DURATION_DAYS,
 } from "#types";
 import type { AttendeeBody } from "./api-attendee-body.ts";
-
 import {
   type ApiExternalLink,
   parseExternalLink,
-} from "./api-attendees-external.ts";
+} from "./api-external-sources.ts";
 
 /** One validated booking line: its listing, the quantities the caller chose,
  * and the optional per-unit price override (minor units) they agreed. */

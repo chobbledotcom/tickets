@@ -14,10 +14,19 @@ import {
 import {
   executeBatch,
   queryAllPrimary,
+  resultRows,
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
+import {
+  ExternalIdTaken,
+  linkNewRecord,
+} from "#db/external-sources/new-record-link.ts";
+import {
+  clearExternalLinksStatement,
+  externalLinkTargets,
+} from "#db/external-sources/target.ts";
 import type { FillableRead } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
@@ -38,7 +47,11 @@ import { errorResult, type Result } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 
-export type ReviewWriteError = "itemsMissing" | "urlTaken";
+export type ReviewWriteError =
+  | "externalIdTaken"
+  | "externalSourceMissing"
+  | "itemsMissing"
+  | "urlTaken";
 
 const newestFirstOrder = (review: {
   date: Expr<string>;
@@ -148,7 +161,8 @@ export const setItemsForReview = reviewLinks.replace;
 
 /** The indexed writes of a review. A review without a URL has no URL index. */
 const indexedReviewWrites = indexedWrites({
-  columns: ({ items: _items, ...values }) => values,
+  columns: ({ externalLink: _externalLink, items: _items, ...values }) =>
+    values,
   index: {
     field: "urlIndex",
     of: (input: ReviewInput) =>
@@ -180,14 +194,42 @@ const withReviewLinks = async <Refusal extends string>(
     return saved;
   });
 
-/** Add or change one review. A URL another review holds answers `urlTaken`,
- *  an update of a review that is gone answers `notFound`, and a link to a
- *  record that is gone answers `itemsMissing`. */
+const createReview = async (
+  input: ReviewInput,
+): Promise<Result<Review, ReviewWriteError>> => {
+  const { externalLink } = input;
+  try {
+    return await withReviewLinks(
+      input.items,
+      async (tx): Promise<Result<Review, ReviewWriteError>> => {
+        if (externalLink !== undefined) {
+          const source = from(tables.external_sources)
+            .where({ id: externalLink.sourceId })
+            .probe();
+          if (resultRows(await tx.execute(source)).length === 0) {
+            return errorResult("externalSourceMissing");
+          }
+        }
+        const saved = await indexedReviewWrites.create(input, undefined, tx);
+        if (saved.ok && externalLink !== undefined) {
+          await linkNewRecord(
+            tx,
+            externalLink.sourceId,
+            externalLink.externalId,
+            externalLinkTargets.of("review")(saved.value.id),
+          );
+        }
+        return saved;
+      },
+    );
+  } catch (error) {
+    if (error instanceof ExternalIdTaken) return errorResult("externalIdTaken");
+    throw error;
+  }
+};
+
 export const reviewWrites = {
-  create: (input: ReviewInput): Promise<Result<Review, ReviewWriteError>> =>
-    withReviewLinks(input.items, (tx) =>
-      indexedReviewWrites.create(input, undefined, tx),
-    ),
+  create: createReview,
   update: (
     id: number,
     input: ReviewInput,
@@ -197,9 +239,10 @@ export const reviewWrites = {
     ),
 };
 
-/** Remove one review and its item links. */
+/** Remove the review with its attached records and external IDs. */
 export const deleteReview = (id: number): Promise<void> =>
   executeBatch([
     reviewLinks.clearStatement(id),
+    clearExternalLinksStatement(externalLinkTargets.of("review")(id)),
     deleteFrom(tables.reviews).where({ id }),
   ]);

@@ -90,7 +90,9 @@ describeWithEnv(
       // The custom CSS Bunny fonts backfill is data-only and covered by its
       // own migration test. The listing-fields trim backfill is data-only and
       // covered by its own migration test.
-      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 28);
+      // The external review links migration only widens a CHECK. Its upgrade
+      // test covers preserving rows and indexes while rebuilding the table.
+      expect(additiveMigrations.length).toBe(MIGRATIONS.length - 29);
     });
 
     test("restores triggers attached to a dropped table", async () => {

@@ -7,14 +7,10 @@
  */
 
 import * as v from "valibot";
-import {
-  type ApifyRunOptions,
-  apifyRun,
-} from "#scripts/importers/etsy/apify.ts";
+import { type ApifyRunOptions, apifyRun } from "#scripts/importers/apify.ts";
+import { type CommandDeps, printReport } from "#scripts/importers/command.ts";
 import type { ReviewOptions } from "#scripts/importers/etsy/flags.ts";
-import { printReport } from "#scripts/importers/etsy/report.ts";
 import {
-  type CommandDeps,
   etsyListingLinks,
   listingGroups,
 } from "#scripts/importers/etsy/site.ts";

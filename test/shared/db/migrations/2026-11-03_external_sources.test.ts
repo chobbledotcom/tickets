@@ -103,5 +103,56 @@ describeWithEnv(
       });
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
+
+    test("widens installed link kinds without losing stored links or indexes", async () => {
+      await execute(sql`DROP TABLE external_source_links`);
+      await execute(sql`
+        CREATE TABLE external_source_links (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          created TEXT NOT NULL,
+          source_id INTEGER NOT NULL,
+          link_type TEXT NOT NULL CHECK (link_type IN ('attendee', 'listing', 'group')),
+          link_id INTEGER NOT NULL,
+          external_id TEXT,
+          external_id_index TEXT CHECK ((external_id_index IS NULL) = (external_id IS NULL))
+        )
+      `);
+      await syncIndexes();
+      await execute(sql`
+        INSERT INTO external_source_links
+          (id, created, source_id, link_type, link_id, external_id, external_id_index)
+        VALUES
+          (13, '2026-11-03', 2, 'attendee', 3, 'hyb:1:sealed', 'blind-index'),
+          (14, '2026-11-04', 2, 'listing', 4, NULL, NULL),
+          (15, '2026-11-05', 2, 'group', 5, 'hyb:1:other', 'other-index')
+      `);
+      const oldLinks = sql`SELECT * FROM external_source_links ORDER BY id`;
+      const previous = await execute(oldLinks);
+      const addReviewLink = sql`
+        INSERT INTO external_source_links (created, source_id, link_type, link_id)
+        VALUES ('2026-12-03', 2, 'review', 7)
+      `;
+      await expect(execute(addReviewLink)).rejects.toThrow("CHECK constraint");
+      await simulateUpgradeFromRelease(
+        "Add the external sources directory, its links to records, and the feature that shows it.",
+        "2026-12-03_external_review_links",
+      );
+
+      await initDb();
+
+      expect((await execute(oldLinks)).rows).toEqual(previous.rows);
+      const indexes = await execute(sql`
+        SELECT name FROM sqlite_master
+        WHERE tbl_name = 'external_source_links' AND type = 'index' ORDER BY name
+      `);
+      expect(indexes.rows.map((row) => row.name)).toEqual([
+        "idx_external_source_links_external",
+        "idx_external_source_links_lookup",
+        "idx_external_source_links_target",
+      ]);
+      await execute(addReviewLink);
+      expect((await execute(oldLinks)).rows.at(-1)?.link_type).toBe("review");
+      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
+    });
   },
 );
