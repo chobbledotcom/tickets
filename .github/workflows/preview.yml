@@ -162,9 +162,9 @@ jobs:
         run: |
           deno run \
             --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STAGING_STORAGE_ZONE_NAME,STAGING_STORAGE_ZONE_KEY,HOST_EMAIL_PROVIDER,HOST_EMAIL_API_KEY,HOST_EMAIL_FROM_ADDRESS,LIBSQL_JS_DEV \
-            --allow-read=bunny-script.ts \
+            --allow-read \
             --allow-net=api.bunny.net \
-            --allow-sys=cpus \
+            --allow-sys \
             scripts/preview.ts ensure "$BRANCH" bunny-script.ts >> "$GITHUB_OUTPUT"
 
       - name: Deploy the build to the existing preview
@@ -195,8 +195,9 @@ jobs:
           site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"
           deno run \
             --allow-env=PREVIEW_OWNER_USERNAME,PREVIEW_OWNER_PASSWORD,STRIPE_SECRET_KEY,SQUARE_ACCESS_TOKEN,SQUARE_LOCATION_ID,SUMUP_API_KEY,SUMUP_MERCHANT_CODE,LIBSQL_JS_DEV \
+            --allow-read \
             --allow-net="$site_hosts" \
-            --allow-sys=cpus \
+            --allow-sys \
             scripts/preview.ts configure "$SITE_URL"
 
       - name: Show the preview address
@@ -244,8 +245,9 @@ jobs:
         run: |
           deno run \
             --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY,LIBSQL_JS_DEV \
+            --allow-read \
             --allow-net=api.bunny.net,api.stripe.com \
-            --allow-sys=cpus \
+            --allow-sys \
             scripts/preview.ts remove "$BRANCH"
 
   # Deletes the preview of one branch that a person names. It reads the
@@ -285,6 +287,7 @@ jobs:
         run: |
           deno run \
             --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY,LIBSQL_JS_DEV \
+            --allow-read \
             --allow-net=api.bunny.net,api.stripe.com \
-            --allow-sys=cpus \
+            --allow-sys \
             scripts/preview.ts remove "$BRANCH"
