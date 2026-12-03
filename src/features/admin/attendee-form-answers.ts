@@ -193,13 +193,15 @@ export const parseEditLineAnswers = async (
     // from the still-visible field. That is not an edit to the answer.
     .filter(({ name, text }) => (saved.get(name)?.trim() ?? "") !== text)
     .map((field) => resolveEditedAnswer(field, fields));
+  const valid = evaluated.flatMap((item, at) =>
+    "dropped" in item || !item.ok ? [] : [{ ...item.value, at }],
+  );
   const firstByKey = new Map(
-    evaluated
-      .flatMap((item, at): [string, number][] =>
-        "dropped" in item || !item.ok
-          ? []
-          : [[lineAnswerWriteKey(item.value.answer), at]],
-      )
+    valid
+      .map(({ answer, at }): [string, number] => [
+        lineAnswerWriteKey(answer),
+        at,
+      ])
       .toReversed(),
   );
   for (const [at, item] of evaluated.entries()) {
@@ -221,9 +223,5 @@ export const parseEditLineAnswers = async (
       );
     }
   }
-  return okResult(
-    evaluated.flatMap((item) =>
-      !("dropped" in item) && item.ok ? [item.value.answer] : [],
-    ),
-  );
+  return okResult(valid.map(({ answer }) => answer));
 };
