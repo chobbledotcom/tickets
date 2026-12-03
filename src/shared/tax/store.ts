@@ -77,6 +77,19 @@ export const taxStateInsert = async (
     }),
   );
 
+/** The row of a booking's next tax revision. */
+export const taxRevisionInsert = async (
+  record: StoredTaxAssessment,
+  state: TaxState,
+  occurredAt: string,
+): Promise<SqlStatement> =>
+  taxStateInsert({
+    ...record,
+    eventGroup: await taxRevisionGroup(record.bookingGroup, state.revision),
+    occurredAt,
+    state,
+  });
+
 export const initialTaxAssessmentStatement = async (
   bookingGroup: string,
   assessment: TaxAssessment,
@@ -128,12 +141,7 @@ export const taxRefundStatements = async (
           record.attendeeId,
         ),
       ),
-      await taxStateInsert({
-        ...record,
-        eventGroup: await taxRevisionGroup(record.bookingGroup, state.revision),
-        occurredAt,
-        state,
-      }),
+      await taxRevisionInsert(record, state, occurredAt),
     );
   }
   return statements;
@@ -142,3 +150,14 @@ export const taxRefundStatements = async (
 export const isTaxAssessmentConflict = notNullGuardFailureAt(
   "booking_tax_assessments.booking_group",
 );
+
+/** The work's result, or `onConflict` when a tax guard refused its batch. Any
+ * other failure throws. */
+export const onTaxConflict = <T, R>(
+  work: Promise<T>,
+  onConflict: R,
+): Promise<T | R> =>
+  work.catch((error: unknown) => {
+    if (isTaxAssessmentConflict(error)) return onConflict;
+    throw error;
+  });

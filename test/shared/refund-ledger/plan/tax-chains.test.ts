@@ -36,9 +36,13 @@ import {
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createBooking } from "#test-utils/db-helpers/attendees.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 
 const basis = { lines: [{ gross: 1000, listingId: 1 }], modifiers: [] };
 
@@ -306,6 +310,47 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     );
     await expectAllAssessmentsActive();
     expect(await bookingRefunded()).toBe(0);
+  });
+
+  test("a refunded booking keeps its taxed charge as it is", async () => {
+    await updateTaxPolicy({ mode: "add_to_total", rateBasisPoints: 2000 });
+    const listing = await createTestListing({
+      maxAttendees: 10,
+      unitPrice: 1000,
+    });
+    const created = await createBooking(listing.id, {
+      adjustments: [{ amount: 500, description: "Delivery", taxable: true }],
+    });
+    const attendeeId = ((await created.json()) as { attendee: { id: number } })
+      .attendee.id;
+    // A closed refund writes the next revision as refunded.
+    await execute(
+      sql`INSERT INTO booking_tax_assessments (booking_group, revision, attendee_id, event_group, state, assessment, occurred_at) SELECT booking_group, revision + 1, attendee_id, 'refund-closed', 'refunded', assessment, occurred_at FROM booking_tax_assessments WHERE attendee_id = ${attendeeId}`,
+    );
+    const charge = (await transfersByAccount(attendeeAccount(attendeeId))).find(
+      (leg) => leg.kind === "manual_attendee_charge",
+    );
+    if (!charge) throw new Error("The booking holds no charge");
+    const { response } = await adminFormPost(
+      `/admin/ledger/entries/${charge.id}/edit`,
+      {
+        amount: "9.00",
+        occurredAt: "2026-06-23T10:15",
+        returnUrl: "/admin/ledger",
+        taxRevision: "1",
+      },
+    );
+    await expectFlashRedirect(
+      `/admin/ledger/entries/${charge.id}/edit?return_url=%2Fadmin%2Fledger`,
+      "This booking was refunded, so its taxed charges cannot change.",
+      false,
+    )(response);
+    expect(
+      await queryAll<{ revision: number }>(
+        sql`SELECT revision FROM booking_tax_assessments WHERE attendee_id = ${attendeeId} ORDER BY revision`,
+      ),
+    ).toEqual([{ revision: 0 }, { revision: 1 }]);
+    expect(await accountBalance(attendeeAccount(attendeeId))).toBe(-1800);
   });
 
   test("reports signed tax income without altering cash, and refunds the corrected income", async () => {
