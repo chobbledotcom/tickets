@@ -19,10 +19,10 @@ import {
   adminReviewEditPage,
   adminReviewNewPage,
   getReviewPages,
-  type ReviewLinkContent,
   reviewDeletePage,
   reviewListIntro,
 } from "#templates/admin/reviews.tsx";
+import type { ItemLinks } from "#templates/components/item-link-checkboxes.tsx";
 import { getReviewForm } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
 
@@ -30,7 +30,7 @@ import type { AdminSession } from "#types";
 const linkContent = async (
   session: AdminSession,
   reviewId?: number,
-): Promise<ReviewLinkContent> => {
+): Promise<ItemLinks> => {
   const [options, targets] = await Promise.all([
     itemLinkOptions(session.adminLevel),
     reviewId === undefined
