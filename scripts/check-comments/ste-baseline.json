@@ -1399,7 +1399,7 @@
     "present-perfect": 1
   },
   "src/shared/validation/money.ts": {
-    "long-sentence": 3,
+    "long-sentence": 2,
     "banned-modal": 1,
     "semicolon": 2,
     "wordy": 1
@@ -1517,7 +1517,7 @@
     "semicolon": 2
   },
   "src/ui/templates/admin/attendee-form.tsx": {
-    "long-sentence": 5,
+    "long-sentence": 4,
     "contraction": 2,
     "semicolon": 3
   },
