@@ -105,50 +105,37 @@ select[data-package-members] {
   padding: 0;
 }
 
-/* The heading block and the type grid stay tighter than the surrounding
-   form sections. */
 .linked-items-editor {
   @include stack-tight;
 }
 
-/* The "Linked items" heading and its count sentence sit close together. */
-.linked-items-heading {
-  @include stack-tight;
-  gap: 0;
+.linked-items-heading > * {
+  margin: 0;
 }
 
-.linked-items-heading h2 {
-  margin: 5px 0;
-}
-
-/* Linked-items grid: each type becomes a heading, and its tick boxes sit in
-   three columns beneath. A long item title ends in an ellipsis. */
 .linked-items-grid {
   @include stack;
 }
 
-.linked-items-grid section {
+.linked-items-type {
   @include stack-tight;
   gap: 0;
 }
 
-.linked-items-grid h3 {
-  margin: 8px 0;
+.linked-items-type > legend {
+  font-weight: bold;
+  margin-bottom: var(--space-s);
+  padding: 0;
 }
 
-/* Both the visible options and the options a disclosure reveals use this
-   grid, so both stay in three columns. */
 .checkboxes.linked-items-options {
   display: grid;
-  gap: var(--space-s) var(--space-m);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
 }
 
-/* The link that opens the remaining options under a type heading. */
 .linked-items-more summary {
   color: var(--color-link);
-  cursor: pointer;
-  font-weight: bold;
   text-decoration: underline;
 }
 
@@ -160,16 +147,20 @@ select[data-package-members] {
   margin-top: var(--space-s);
 }
 
-.checkboxes.linked-items-options .linked-item-title {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+@media (min-width: 769px) {
+  .checkboxes.linked-items-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 
-.checkboxes.linked-items-options .linked-item-title label {
-  display: inline;
+  .linked-item-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .checkboxes .linked-item-title label {
+    display: inline;
+  }
 }
 
 .checkboxes label,

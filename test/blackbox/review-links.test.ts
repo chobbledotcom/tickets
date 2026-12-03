@@ -6,7 +6,10 @@ import { it as test } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createDailyTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import {
   createTestNewsPost,
   createTestSitePage,
@@ -23,17 +26,11 @@ import {
 const reviewUrl = (kind: string): string =>
   `https://example.com/reviews/${kind}`;
 
-/** Seven saved listings in creation order. */
-const sevenListings = async () => {
-  const first = await createTestListing({ name: "Listing 1" });
-  const second = await createTestListing({ name: "Listing 2" });
-  const third = await createTestListing({ name: "Listing 3" });
-  const fourth = await createTestListing({ name: "Listing 4" });
-  const fifth = await createTestListing({ name: "Listing 5" });
-  const sixth = await createTestListing({ name: "Listing 6" });
-  const seventh = await createTestListing({ name: "Listing 7" });
-  return [first, second, third, fourth, fifth, sixth, seventh] as const;
-};
+const linkValues = (html: string) =>
+  Array.from(
+    html.matchAll(/name="reviewItems" type="checkbox" value="([^"]+)"/g),
+    ([, value]) => value,
+  );
 
 describeWithEnv("linked reviews", { db: true }, () => {
   test("shows a linked review on each kind of page", () =>
@@ -111,7 +108,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect((await app.get("/reviews")).status).toBe(404);
     }));
 
-  test("orders the link kinds and shows each kind as a heading", () =>
+  test("groups the link choices in review editor order", () =>
     withReviews(async (app) => {
       const group = await createTestGroup({ name: "Linkable category" });
       const listing = await createTestListing({
@@ -122,68 +119,50 @@ describeWithEnv("linked reviews", { db: true }, () => {
       const page = await createTestSitePage("linkable-page");
 
       const html = (await app.get("/admin/site/reviews/new")).html;
-      const headings = ["Groups", "Pages", "Listings", "News"].map((label) =>
-        html.indexOf(`<h3>${label}</h3>`),
+      const headings = Array.from(
+        html.matchAll(/<legend>(Groups|Pages|Listings|News)<\/legend>/g),
+        ([, label]) => label,
       );
-      for (const at of headings) expect(at).toBeGreaterThan(-1);
-      expect(headings).toEqual(
-        headings.toSorted((left, right) => left - right),
-      );
+      expect(headings).toEqual(["Groups", "Pages", "Listings", "News"]);
       expectIncludesAll(html, [
         "<h2>Linked items</h2>",
-        "This review is linked to 0 items, appearing at the bottom of relevant pages on your site.",
-        '<div class="linked-items-grid">',
-        `<input name="reviewItems" type="checkbox" value="group:${group.id}"`,
-        `<input name="reviewItems" type="checkbox" value="page:${page.id}"`,
-        `<input name="reviewItems" type="checkbox" value="listing:${listing.id}"`,
-        `<input name="reviewItems" type="checkbox" value="news:${post.id}"`,
+        "This review is linked to 0 items.",
       ]);
-      expect(html).not.toContain("Linked items (");
+      expect(linkValues(html)).toEqual([
+        `group:${group.id}`,
+        `page:${page.id}`,
+        `listing:${listing.id}`,
+        `news:${post.id}`,
+      ]);
     }));
 
-  test("shows six listings in admin order and hides the rest", () =>
+  test("starts with linked listings and keeps extra choices in More listings", () =>
     withReviews(async (app) => {
-      const [first, second, third, fourth, fifth, sixth, seventh] =
-        await sevenListings();
-
-      const html = (await app.get("/admin/site/reviews/new")).html;
-      const shown = [first, second, third, fourth, fifth, sixth];
-      const moreAt = html.indexOf('<details class="linked-items-more">');
-      for (const listing of shown) {
-        expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
-          moreAt,
-        );
-      }
-      expect(html.indexOf(`value="listing:${seventh.id}"`)).toBeGreaterThan(
-        moreAt,
+      const initial = await Array.fromAsync([1, 2, 3, 4, 5, 6], (number) =>
+        createTestListing({ name: `Listing ${number}` }),
       );
-      expect(html).toContain("<summary>More listings</summary>");
-    }));
+      const extra = await createTestListing({ name: "Listing 7" });
+      const extraValue = `listing:${extra.id}`;
+      const firstValues = initial.map(({ id }) => `listing:${id}`);
+      const disclosure = "<summary>More listings</summary>";
 
-  test("starts with linked listings and fills to six", () =>
-    withReviews(async (app) => {
-      const [first, second, third, fourth, fifth, sixth, seventh] =
-        await sevenListings();
+      const add = await app.get("/admin/site/reviews/new");
+      expect(add.html.split(disclosure).map(linkValues)).toEqual([
+        firstValues,
+        [extraValue],
+      ]);
+
       await addLinkedReview(
         app,
         "Selected reviewer",
         reviewUrl("selected"),
-        `listing:${seventh.id}`,
+        extraValue,
       );
-
-      const html = (await app.get("/admin/site/reviews/1/edit")).html;
-      const moreAt = html.indexOf('<details class="linked-items-more">');
-      for (const listing of [seventh, first, second, third, fourth, fifth]) {
-        expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
-          moreAt,
-        );
-      }
-      expect(html.indexOf(`value="listing:${seventh.id}"`)).toBeLessThan(
-        html.indexOf(`value="listing:${first.id}"`),
-      );
-      expect(html.indexOf(`value="listing:${sixth.id}"`)).toBeGreaterThan(
-        moreAt,
-      );
+      const edit = await app.get("/admin/site/reviews/1/edit");
+      expect(edit.html.split(disclosure).map(linkValues)).toEqual([
+        [extraValue, ...firstValues.slice(0, 5)],
+        firstValues.slice(5),
+      ]);
     }));
 
   test("orders groups and news newest first", () =>
@@ -194,9 +173,12 @@ describeWithEnv("linked reviews", { db: true }, () => {
       const newsB = await createTestNewsPost("News B");
 
       const html = (await app.get("/admin/site/reviews/new")).html;
-      const at = (value: string): number => html.indexOf(`value="${value}"`);
-      expect(at(`group:${groupB.id}`)).toBeLessThan(at(`group:${groupA.id}`));
-      expect(at(`news:${newsB.id}`)).toBeLessThan(at(`news:${newsA.id}`));
+      expect(linkValues(html)).toEqual([
+        `group:${groupB.id}`,
+        `group:${groupA.id}`,
+        `news:${newsB.id}`,
+        `news:${newsA.id}`,
+      ]);
     }));
 
   test("uses the admin order for listings and pages", () =>
@@ -225,14 +207,32 @@ describeWithEnv("linked reviews", { db: true }, () => {
       );
 
       const html = (await app.get("/admin/site/reviews/1/edit")).html;
-      const at = (value: string): number => html.indexOf(`value="${value}"`);
-      expect(at(`listing:${bravo.id}`)).toBeLessThan(
-        at(`listing:${charlie.id}`),
+      expect(linkValues(html)).toEqual([
+        `page:${pageB.id}`,
+        `page:${pageA.id}`,
+        `listing:${bravo.id}`,
+        `listing:${charlie.id}`,
+        `listing:${alpha.id}`,
+      ]);
+    }));
+
+  test("uses the listing date tiers before names at the same admin place", () =>
+    withReviews(async (app) => {
+      const daily = await createDailyTestListing({ name: "A daily listing" });
+      const later = await createTestListing({
+        date: "2030-06-12",
+        name: "B dated listing",
+      });
+      const earlier = await createTestListing({
+        date: "2030-06-10",
+        name: "C dated listing",
+      });
+      const undated = await createTestListing({ name: "D undated listing" });
+
+      const { html } = await app.get("/admin/site/reviews/new");
+      expect(linkValues(html)).toEqual(
+        [undated, earlier, later, daily].map(({ id }) => `listing:${id}`),
       );
-      expect(at(`listing:${charlie.id}`)).toBeLessThan(
-        at(`listing:${alpha.id}`),
-      );
-      expect(at(`page:${pageB.id}`)).toBeLessThan(at(`page:${pageA.id}`));
     }));
 
   test("moves a review from one product to another", () =>
@@ -249,9 +249,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect(edit).toContain(
         `checked name="reviewItems" type="checkbox" value="listing:${first.id}"`,
       );
-      expect(edit).toContain(
-        "This review is linked to 1 item, appearing at the bottom of relevant pages on your site.",
-      );
+      expect(edit).toContain("This review is linked to 1 item.");
 
       await follow(
         app,

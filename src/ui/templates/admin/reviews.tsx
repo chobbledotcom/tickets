@@ -4,7 +4,6 @@
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
-import type { ItemLinkOption } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -19,7 +18,10 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
-import { ItemLinkCheckboxes } from "#templates/components/item-link-checkboxes.tsx";
+import {
+  ItemLinkCheckboxes,
+  type ItemLinks,
+} from "#templates/components/item-link-checkboxes.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
@@ -49,29 +51,8 @@ const reviewColumns = (): TableColumn<Review>[] => [
   deleteLinkColumn((review) => `/admin/site/reviews/${review.id}/delete`),
 ];
 
-/** The linked records a review edit form shows. */
-export type ReviewLinkContent = {
-  options: readonly ItemLinkOption[];
-  selected: ReadonlySet<string>;
-};
-
-/** The order the review editor lists the kinds of record a review can link. */
-const reviewLinkTypes: readonly ItemLinkOption["type"][] = [
-  "group",
-  "page",
-  "listing",
-  "news",
-];
-
-const reviewLinkColumns = 3;
-const reviewLinkMinimum = 6;
-
-const reviewMoreLabel = (type: string): string =>
-  t("reviews.linked_items.more", { type: type.toLowerCase() });
-
-const renderFields = (links: ReviewLinkContent, review?: Review) => {
+const renderFields = (links: ItemLinks, review?: Review) => {
   const form = getReviewForm();
-  const { options, selected } = links;
   return (
     <>
       <FormSections
@@ -82,22 +63,17 @@ const renderFields = (links: ReviewLinkContent, review?: Review) => {
           },
         ]}
       />
-      {options.length === 0 ? <p>{t("linked_items.empty")}</p> : null}
-      {options.length > 0 && (
-        <ItemLinkCheckboxes
-          heading={() => t("reviews.linked_items.heading")}
-          layout="grid"
-          links={{ options, selected }}
-          more={{
-            columns: reviewLinkColumns,
-            label: reviewMoreLabel,
-            minimum: reviewLinkMinimum,
-          }}
-          name="reviewItems"
-          note={(count) => <p>{t("reviews.linked_items.count", { count })}</p>}
-          typeOrder={reviewLinkTypes}
-        />
-      )}
+      <ItemLinkCheckboxes
+        empty={t("linked_items.empty")}
+        grid={{
+          heading: t("reviews.linked_items.heading"),
+          more: (type) =>
+            t("reviews.linked_items.more", { type: type.toLowerCase() }),
+          note: (count) => t("reviews.linked_items.count", { count }),
+        }}
+        links={links}
+        name="reviewItems"
+      />
     </>
   );
 };
@@ -158,7 +134,7 @@ const reviewPage = (
 /** One review form page, with its own action and field heading. */
 const reviewFormPage = (
   session: AdminSession,
-  links: ReviewLinkContent,
+  links: ItemLinks,
   config: {
     action: string;
     heading: string;
@@ -200,7 +176,7 @@ const reviewPageConfig = (review?: Review) => ({
 /** The page that starts a new review, with the records it can link to. */
 export const adminReviewNewPage = (
   session: AdminSession,
-  links: ReviewLinkContent,
+  links: ItemLinks,
   error?: string | undefined,
 ): string => {
   const config = reviewPageConfig();
@@ -210,7 +186,7 @@ export const adminReviewNewPage = (
 /** One review's edit page. */
 export const adminReviewEditPage = (
   review: Review,
-  links: ReviewLinkContent,
+  links: ItemLinks,
   session: AdminSession,
   error?: string | undefined,
 ): string => reviewFormPage(session, links, reviewPageConfig(review), error);

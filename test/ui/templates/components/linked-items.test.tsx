@@ -5,7 +5,7 @@ import {
   type LinkedItemGroup,
   type LinkedItemOption,
   LinkedItemsCheckboxes,
-  type LinkedItemsMore,
+  LinkedItemsGrid,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -23,49 +23,6 @@ const option = (
 
 const render = (groups: LinkedItemGroup[]): string =>
   String(LinkedItemsCheckboxes({ groups, name: "linked" }));
-
-const moreListings: LinkedItemsMore = {
-  columns: 3,
-  label: (type) => `More ${type}`,
-};
-
-const moreListingsSix: LinkedItemsMore = { ...moreListings, minimum: 6 };
-
-const renderListings = (
-  options: readonly LinkedItemOption[],
-  more?: LinkedItemsMore,
-): string =>
-  String(
-    LinkedItemsCheckboxes({
-      groups: [{ label: "Listings", options }],
-      layout: "grid",
-      ...(more !== undefined ? { more } : {}),
-      name: "linked",
-    }),
-  );
-
-const valuesIn = (html: string): string[] =>
-  [...html.matchAll(/value="(listing:\d+)"/g)].map((match) => match[1]!);
-
-const listings = (
-  values: readonly string[],
-  checked: readonly string[] = [],
-): LinkedItemOption[] =>
-  values.map((value) => option(value, { checked: checked.includes(value) }));
-
-/** The listing values the grid shows at first, and the ones inside the
- *  disclosure. */
-const initialAndHidden = (
-  options: readonly LinkedItemOption[],
-  more: LinkedItemsMore = moreListings,
-): { hidden: string[]; initial: string[] } => {
-  const html = renderListings(options, more);
-  const moreAt = html.indexOf('<details class="linked-items-more">');
-  return {
-    hidden: moreAt < 0 ? [] : valuesIn(html.slice(moreAt)),
-    initial: valuesIn(moreAt < 0 ? html : html.slice(0, moreAt)),
-  };
-};
 
 describe("LinkedItemsCheckboxes", () => {
   test("renders one labelled checkbox row per type with the linked count", () => {
@@ -103,220 +60,61 @@ describe("LinkedItemsCheckboxes", () => {
     expect(group).toBeGreaterThan(groupsRow);
   });
 
-  test("renders each type as a heading above a three-column grid", () => {
-    const html = String(
-      LinkedItemsCheckboxes({
-        groups: [
-          { label: "Groups", options: [option("group:1", { checked: true })] },
-          { label: "Pages", options: [option("page:2")] },
-        ],
-        layout: "grid",
-        name: "linked",
-      }),
-    );
+  const gridCases = [
+    {
+      blocks: [[1, 2, 3, 4, 5, 6]],
+      checked: [],
+      name: "six visible choices need no disclosure",
+    },
+    {
+      blocks: [
+        [8, 1, 2, 3, 4, 5],
+        [6, 7, 9, 10],
+      ],
+      checked: [8],
+      name: "one checked choice leads and unselected choices fill to six",
+    },
+    {
+      blocks: [
+        [4, 5, 6, 7, 8, 9],
+        [1, 2, 3, 10],
+      ],
+      checked: [4, 5, 6, 7, 8, 9],
+      name: "six checked choices leave all other choices in the disclosure",
+    },
+    {
+      blocks: [[4, 5, 6, 7, 8, 9, 10, 1, 2], [3]],
+      checked: [4, 5, 6, 7, 8, 9, 10],
+      name: "seven checked choices expand the first block to nine",
+    },
+  ];
 
-    expectIncludesAll(html, [
-      "<h2>Linked items (1):</h2>",
-      '<div class="linked-items-grid">',
-      "<h3>Groups</h3>",
-      "<h3>Pages</h3>",
-      '<div class="checkboxes linked-items-options">',
-      'checked name="linked" type="checkbox" value="group:1"',
-    ]);
-    expect(html.indexOf("<h3>Groups</h3>")).toBeLessThan(
-      html.indexOf("<h3>Pages</h3>"),
-    );
-  });
-
-  test("renders a custom heading and note and keeps the listed order", () => {
-    const html = String(
-      LinkedItemsCheckboxes({
-        groups: [
-          {
-            label: "Listings",
-            options: [
-              option("listing:3"),
-              option("listing:2", { checked: true }),
-              option("listing:1"),
-            ],
+  for (const { name, checked, blocks } of gridCases) {
+    test(name, () => {
+      const options = Array.from({ length: blocks.flat().length }, (_, index) =>
+        option(String(index + 1), { checked: checked.includes(index + 1) }),
+      );
+      const html = String(
+        LinkedItemsGrid({
+          groups: [{ label: "Listings", options }],
+          labels: {
+            heading: "Linked items",
+            more: (type) => `More ${type}`,
+            note: (count) => `Linked to ${count}.`,
           },
-        ],
-        heading: () => "Linked items",
-        layout: "grid",
-        name: "linked",
-        note: (count) => <p>Linked to {count}.</p>,
-      }),
-    );
-
-    expectIncludesAll(html, ["<h2>Linked items</h2>", "<p>Linked to 1.</p>"]);
-    expect(html.indexOf('value="listing:3"')).toBeLessThan(
-      html.indexOf('value="listing:2"'),
-    );
-    expect(html.indexOf('value="listing:2"')).toBeLessThan(
-      html.indexOf('value="listing:1"'),
-    );
-  });
-
-  test("shows three newest options and hides the rest behind a more link", () => {
-    const options = listings([
-      "listing:4",
-      "listing:3",
-      "listing:2",
-      "listing:1",
-    ]);
-    const html = renderListings(options, moreListings);
-
-    expectIncludesAll(html, [
-      '<details class="linked-items-more">',
-      "<summary>More Listings</summary>",
-    ]);
-    expect(valuesIn(html)).toEqual([
-      "listing:4",
-      "listing:3",
-      "listing:2",
-      "listing:1",
-    ]);
-    expect(initialAndHidden(options)).toEqual({
-      hidden: ["listing:1"],
-      initial: ["listing:4", "listing:3", "listing:2"],
+          name: "linked",
+        }),
+      );
+      const actual = html
+        .split("<summary>More Listings</summary>")
+        .map((part) =>
+          Array.from(part.matchAll(/value="(\d+)"/g), ([, value]) =>
+            Number(value),
+          ),
+        );
+      expect(actual).toEqual(blocks);
     });
-  });
-
-  test("starts with checked options then fills to a multiple of three", () => {
-    expect(
-      initialAndHidden(
-        listings(
-          ["listing:5", "listing:4", "listing:3", "listing:2", "listing:1"],
-          ["listing:1"],
-        ),
-      ),
-    ).toEqual({
-      hidden: ["listing:3", "listing:2"],
-      initial: ["listing:1", "listing:5", "listing:4"],
-    });
-  });
-
-  test("adds no fill when the checked count is a multiple of three", () => {
-    expect(
-      initialAndHidden(
-        listings(
-          [
-            "listing:6",
-            "listing:5",
-            "listing:4",
-            "listing:3",
-            "listing:2",
-            "listing:1",
-          ],
-          ["listing:3", "listing:2", "listing:1"],
-        ),
-      ),
-    ).toEqual({
-      hidden: ["listing:6", "listing:5", "listing:4"],
-      initial: ["listing:3", "listing:2", "listing:1"],
-    });
-  });
-
-  test("rounds four checked options up to six", () => {
-    expect(
-      initialAndHidden(
-        listings(
-          [
-            "listing:8",
-            "listing:7",
-            "listing:6",
-            "listing:5",
-            "listing:4",
-            "listing:3",
-            "listing:2",
-            "listing:1",
-          ],
-          ["listing:4", "listing:3", "listing:2", "listing:1"],
-        ),
-      ),
-    ).toEqual({
-      hidden: ["listing:6", "listing:5"],
-      initial: [
-        "listing:4",
-        "listing:3",
-        "listing:2",
-        "listing:1",
-        "listing:8",
-        "listing:7",
-      ],
-    });
-  });
-
-  test("shows no more link when a type has at most three options", () => {
-    const options = listings(["listing:3", "listing:2", "listing:1"]);
-    const html = renderListings(options, moreListings);
-
-    expect(html).not.toContain("<details");
-    expect(html).not.toContain("More Listings");
-    expect(initialAndHidden(options)).toEqual({
-      hidden: [],
-      initial: ["listing:3", "listing:2", "listing:1"],
-    });
-  });
-
-  test("uses six as the smallest first block", () => {
-    expect(
-      initialAndHidden(
-        listings([
-          "listing:7",
-          "listing:6",
-          "listing:5",
-          "listing:4",
-          "listing:3",
-          "listing:2",
-          "listing:1",
-        ]),
-        moreListingsSix,
-      ),
-    ).toEqual({
-      hidden: ["listing:1"],
-      initial: [
-        "listing:7",
-        "listing:6",
-        "listing:5",
-        "listing:4",
-        "listing:3",
-        "listing:2",
-      ],
-    });
-  });
-
-  test("gives each label and checkbox the full title", () => {
-    const title = "A very long listing title that truncates";
-    const html = renderListings([option("listing:2", { label: title })]);
-
-    expectIncludesAll(html, [
-      `<span class="linked-item-title" title="${title}">`,
-      '<label><input name="linked" type="checkbox" value="listing:2"',
-    ]);
-  });
-
-  test("renders the leading control under the only grid heading", () => {
-    const html = String(
-      LinkedItemsCheckboxes({
-        groups: [{ label: "Groups", options: [option("group:1")] }],
-        layout: "grid",
-        leading: (
-          <label>
-            <input name="all" type="checkbox" />
-            All
-          </label>
-        ),
-        name: "linked",
-      }),
-    );
-
-    const heading = html.indexOf("<h3>Groups</h3>");
-    const leading = html.indexOf('name="all"');
-    const firstOption = html.indexOf('name="linked"');
-    expect(leading).toBeGreaterThan(heading);
-    expect(firstOption).toBeGreaterThan(leading);
-  });
+  }
 
   test("renders a single populated type as one line without a list", () => {
     const html = render([

@@ -12,7 +12,6 @@ import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp-records.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
-import type { ItemLinkOption } from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import type {
@@ -40,7 +39,10 @@ import {
   type IconName,
   SaveChangesButton,
 } from "#templates/components/actions.tsx";
-import { ItemLinkCheckboxes } from "#templates/components/item-link-checkboxes.tsx";
+import {
+  ItemLinkCheckboxes,
+  type ItemLinks,
+} from "#templates/components/item-link-checkboxes.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
@@ -182,10 +184,8 @@ export const adminImageNewPage: FlashPageRenderer = (session, error, success) =>
   });
 
 /** Everything the image edit form needs, whichever presentation shows it. */
-export type ImageEditContent = {
+export type ImageEditContent = ItemLinks & {
   image: Image;
-  options: readonly ItemLinkOption[];
-  selected: ReadonlySet<string>;
 };
 
 /** The image's own delete action. A read-only session gets none, because the
@@ -216,11 +216,11 @@ export const imageEditBody = ({
     <div class="image-library-preview">{thumbnail(image, 0)}</div>
     <CsrfForm action={adminPath("imageEdit", { id: image.id })}>
       <Raw html={renderFields(imageFields(), imageValue(image))} />
-      {options.length === 0 ? (
-        <p>{t("images.linked_items.empty")}</p>
-      ) : (
-        <ItemLinkCheckboxes links={{ options, selected }} name="imageItems" />
-      )}
+      <ItemLinkCheckboxes
+        empty={t("images.linked_items.empty")}
+        links={{ options, selected }}
+        name="imageItems"
+      />
       {SaveChangesButton()}
     </CsrfForm>
     {isReadOnly() ? null : imageDeleteZone(image)}

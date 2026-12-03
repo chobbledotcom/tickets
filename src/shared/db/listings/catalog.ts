@@ -42,19 +42,23 @@ const OFFER_FLAG_COLUMNS = [
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
-/** Every listing in the operator's place order. Names stay out of the SQL
- *  order because they are encrypted there. */
-const listingsInAdminOrder = from(tables.listings).sortedBy("sortOrder", "id");
-
-/** The id, name, active flag, and operator place of every listing, for item
- *  link pickers. Names are decrypted, so the caller can sort them in memory. */
-export type ListingLinkOption = Pick<
-  DecodedRowOf<"listings">,
-  "active" | "id" | "name" | "sortOrder"
->;
-
-export const getAllListingLinkOptions = (): Promise<ListingLinkOption[]> =>
-  readRows(listingsInAdminOrder.pick("id", "name", "active", "sortOrder"));
+/** Read the choices and their sort fields for the admin item picker. */
+export const getAllListingLinkOptions = () =>
+  readRows(
+    listingsInIdOrder.pick(
+      "id",
+      "name",
+      "active",
+      "sortOrder",
+      "listingType",
+      "date",
+      "bookableDays",
+      "customisableDays",
+      "durationDays",
+      "maximumDaysAfter",
+      "minimumDaysBefore",
+    ),
+  );
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (

@@ -78,7 +78,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
   });
 
   describe("bounded name lookups", () => {
-    test("getAllListingLinkOptions returns every listing's name, active flag, and admin place", async () => {
+    test("reads the listing choices and their sort fields, including inactive listings", async () => {
       const alpha = await createTestListing({
         maxAttendees: 10,
         name: "Alpha",
@@ -90,12 +90,12 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
         enableQueryLog();
         const options = await getAllListingLinkOptions();
 
-        expect(options).toEqual([
+        expect(options).toMatchObject([
           { active: true, id: alpha.id, name: "Alpha", sortOrder: 0 },
           { active: false, id: beta.id, name: "Beta", sortOrder: 0 },
         ]);
         expect(getQueryLog().map((entry) => entry.sql)).toEqual([
-          "SELECT listing.id AS id, listing.name AS name, listing.active AS active, listing.sort_order AS sortOrder FROM listings AS listing ORDER BY listing.sort_order, listing.id",
+          "SELECT listing.id AS id, listing.name AS name, listing.active AS active, listing.sort_order AS sortOrder, listing.listing_type AS listingType, listing.date AS date, listing.bookable_days AS bookableDays, listing.customisable_days AS customisableDays, listing.duration_days AS durationDays, listing.maximum_days_after AS maximumDaysAfter, listing.minimum_days_before AS minimumDaysBefore FROM listings AS listing ORDER BY listing.id",
         ]);
       });
     });
