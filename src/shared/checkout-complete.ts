@@ -156,6 +156,9 @@ export type CreateReceipts = {
   payments: number[];
 };
 
+/** The receipts of a create that records no money beyond its priced lines. */
+export const NO_RECEIPTS: CreateReceipts = { adjustments: [], payments: [] };
+
 /** One receipt leg (a payment or an adjustment) in its event group. A distinct
  * per-leg reference keeps each independent for refunds and display. */
 const receiptLeg = async (
