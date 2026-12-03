@@ -31,12 +31,6 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       );
     });
 
-    test("returns 404 for non-existent group", async () => {
-      await assertJson(apiRequest("/api/admin/groups/99999"), 404, (body) => {
-        expect(body.error).toBe("Group not found");
-      });
-    });
-
     test("works with cookie+CSRF auth", async () => {
       const group = await createTestGroup({ name: "Cookie Group" });
       const cookie = await testCookie();

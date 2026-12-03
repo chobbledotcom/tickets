@@ -7,14 +7,17 @@
 
 import * as v from "valibot";
 import {
-  bunnyRequest,
   deployScriptCode,
   formatBunnyError,
 } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
-import { parseAnswer } from "#scripts/preview/answers.ts";
 import { mapped } from "#scripts/preview/steps.ts";
-import { databasePageSchema, edgeScriptSchema } from "#shared/bunny-answers.ts";
+import {
+  BUNNY_DB_STORAGE_REGION,
+  databasePageSchema,
+  edgeScriptSchema,
+} from "#shared/bunny-answers.ts";
+import { bunnyClientFor, bunnyInit } from "#shared/bunny-api.ts";
 import { databaseTokenFromResponse } from "#shared/provider-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
@@ -40,9 +43,6 @@ export type DatabaseRef = { id: DatabaseId; name: string };
 
 const SCRIPTS_PER_PAGE = 100;
 const DATABASES_PER_PAGE = 50;
-/** The storage region Bunny's database API needs. The site builder uses the
- * same value. */
-const STORAGE_REGION = "eu-west-1";
 
 const ScriptListSchema = v.object({
   HasMoreItems: v.boolean(),
@@ -75,9 +75,20 @@ const DatabaseConfigSchema = v.object({
   primary_regions: v.array(v.object({ id: v.string() })),
 });
 
-/** The JSON text of a request body, or nothing for a call with no body. */
-const bodyText = (body: unknown): string | undefined =>
-  body === undefined ? undefined : JSON.stringify(body);
+/** The shared client over the injected fetch step. The script's fetch result
+ *  carries no headers, and the Bunny client reads only the status and text. */
+const NO_HEADERS = new Headers();
+
+const clientFor = (io: BunnyIo) =>
+  bunnyClientFor(io.accessKey, async (url, buildInit) => {
+    const answer = await io.fetchText(url, buildInit());
+    return {
+      headers: NO_HEADERS,
+      ok: answer.ok,
+      status: answer.status,
+      text: answer.text,
+    };
+  });
 
 /** One request whose JSON answer must match a schema. */
 const read = async <T>(
@@ -88,8 +99,13 @@ const read = async <T>(
   schema: v.GenericSchema<unknown, T>,
   body?: unknown,
 ): Promise<Result<T>> => {
-  const response = await bunnyRequest(io, path, method, bodyText(body));
-  return parseAnswer(response, label, schema);
+  const answer = await clientFor(io).request(
+    path,
+    bunnyInit(method, body === undefined ? undefined : JSON.stringify(body)),
+    schema,
+    label,
+  );
+  return answer.ok ? okResult(answer.value) : errorResult(answer.error.error);
 };
 
 /** One request whose answer carries nothing to read. A missing thing counts
@@ -101,12 +117,19 @@ const act = async (
   path: string,
   options: { body?: unknown; missingIsDone?: boolean } = {},
 ): Promise<Result<void>> => {
-  const response = await bunnyRequest(io, path, method, bodyText(options.body));
-  const done =
-    response.ok || (options.missingIsDone === true && response.status === 404);
-  return done
-    ? okResult(undefined)
-    : errorResult(formatBunnyError(label, response));
+  const client = clientFor(io);
+  const init = bunnyInit(
+    method,
+    options.body === undefined ? undefined : JSON.stringify(options.body),
+  );
+  if (options.missingIsDone === true) {
+    const response = await client.raw(path, init);
+    return response.ok || response.status === 404
+      ? okResult(undefined)
+      : errorResult(formatBunnyError(label, response));
+  }
+  const answer = await client.send(path, init, label);
+  return answer.ok ? okResult(undefined) : errorResult(answer.error.error);
 };
 
 /** A delete. A thing that is already gone counts as deleted. */
@@ -281,7 +304,7 @@ const createDatabase = async (
         name,
         primary_regions: [region.id],
         replicas_regions: [],
-        storage_region: STORAGE_REGION,
+        storage_region: BUNNY_DB_STORAGE_REGION,
       },
     ),
     (answer) => answer.db_id,
@@ -306,11 +329,12 @@ const databaseUrl: DatabaseCall<string> = async (io, id) =>
 
 /** One new full-access token. A reply with no token throws. */
 const issueDatabaseToken: DatabaseCall<string> = async (io, id) => {
-  const response = await bunnyRequest(
-    io,
+  const response = await clientFor(io).raw(
     databasePath(id, "/auth/generate"),
-    "PUT",
-    JSON.stringify({ authorization: "full-access", expires_at: null }),
+    bunnyInit(
+      "PUT",
+      JSON.stringify({ authorization: "full-access", expires_at: null }),
+    ),
   );
   return response.ok
     ? okResult(databaseTokenFromResponse(response.text, "token"))

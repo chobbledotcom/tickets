@@ -21,7 +21,7 @@ const KEY_SHOWN_ONCE = /<pre><code>([A-Za-z0-9_-]+)<\/code><\/pre>/;
 
 /** The owner makes an API key on the keys page and keeps the one copy that the
  * page shows. The owner must be logged in on `app`. */
-export const openApi = async (app: App, name = "seed"): Promise<Api> => {
+export const openApiKey = async (app: App, name = "seed"): Promise<string> => {
   const made = await app.submit("/admin/api-keys", { name });
   if (made.status !== 302 || made.location === null) {
     throw new Error(
@@ -30,8 +30,12 @@ export const openApi = async (app: App, name = "seed"): Promise<Api> => {
   }
   const key = (await app.get(made.location)).html.match(KEY_SHOWN_ONCE)?.[1];
   if (key === undefined) throw new Error(`The keys page shows no ${name} key.`);
-  return createApi(app.target, key);
+  return key;
 };
+
+/** A client that sends one of the owner's API keys. */
+export const openApi = async (app: App, name = "seed"): Promise<Api> =>
+  createApi(app.target, await openApiKey(app, name));
 
 /** The body of an answer with the `expected` status. Any other answer fails
  * and shows what the API said. */

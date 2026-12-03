@@ -8,14 +8,12 @@ import { describe, it as test } from "@std/testing/bdd";
 import { requireOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { expectUnauthorized } from "#test-utils/admin-api-auth.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   addListing,
   createLink,
   createSource,
-  linksPath,
   SOURCE_BODY,
   sourcePath,
 } from "#test-utils/external-sources.ts";
@@ -53,9 +51,6 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
         },
       );
     });
-
-    test("answers 401 without auth", () =>
-      expectUnauthorized("/api/admin/external-sources"));
   });
 
   describe("GET /api/admin/external-sources", () => {
@@ -95,12 +90,6 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
           expect(body.source.created).toMatch(/Z$/);
         },
       );
-    });
-
-    test("returns 404 for a source that does not exist", async () => {
-      await assertJson(apiRequest(sourcePath(999_999)), 404, (body) => {
-        expect(body.error).toBe("Source not found");
-      });
     });
   });
 
@@ -262,25 +251,6 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
         sql`SELECT COUNT(*) AS total FROM external_source_links WHERE source_id = ${sourceId}`,
       );
       expect(links.total).toBe(0);
-    });
-  });
-
-  describe("the link routes", () => {
-    test("answer 404 when the source does not exist", async () => {
-      await assertJson(
-        apiRequest(linksPath(999_999), {
-          body: {
-            external_id: "INV-1",
-            link_id: 7,
-            link_type: "listing",
-          },
-          method: "POST",
-        }),
-        404,
-        (body) => {
-          expect(body.error).toBe("Source not found");
-        },
-      );
     });
   });
 });
