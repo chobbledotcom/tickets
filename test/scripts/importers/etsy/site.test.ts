@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
+  etsyListingLinks,
   etsyListingLinksOf,
   etsySourceMatches,
   freshReads,
@@ -109,13 +110,27 @@ describe("Etsy site lookups", () => {
     await expect(siteLinks(transport, 2)).rejects.toThrow(/answer is invalid/);
   });
 
+  test("requires an Etsy source to refresh listing links", async () => {
+    const { calls, transport } = scriptedTransport({
+      "GET /api/admin/external-sources": () => ({ "external-sources": [] }),
+    });
+    await expect(etsyListingLinks(transport)).rejects.toThrow(
+      "The Etsy source is missing.",
+    );
+    expect(calls.map(({ path }) => path)).toEqual([
+      "/api/admin/external-sources",
+    ]);
+  });
+
   test("reads the listings answer and leaves the currency null when absent", async () => {
     const { transport } = scriptedTransport({
-      "GET /api/admin/listings": () => ({ listings: [] }),
+      "GET /api/admin/listings": () => ({
+        listings: [{ id: 7, name: "Winter box", slug: "winter" }],
+      }),
     });
     expect(await siteListings(transport)).toEqual({
       currency: null,
-      listings: [],
+      listings: [{ groupIds: [], id: 7, name: "Winter box" }],
     });
   });
 

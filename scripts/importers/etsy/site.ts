@@ -12,10 +12,7 @@ import {
 } from "#shared/admin-api-client.ts";
 import { ExternalSourceLinkRowSchema } from "#shared/admin-api-external-sources.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import {
-  ADMIN_API_RESOURCES,
-  type AdminApiResource,
-} from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
@@ -132,33 +129,6 @@ export const oneEtsySource = (
     );
   }
   return sources[0] ?? null;
-};
-
-/** The id of one record the client just created. The answer wraps the row
- *  under the record's name. */
-export const createRecordId = async (
-  transport: AdminApiTransport,
-  entry: AdminApiResource,
-  body: unknown,
-  envelope: string,
-): Promise<number> => {
-  const answer = await adminApiWrite(
-    transport,
-    entry,
-    "create",
-    undefined,
-    body,
-  );
-  const created = (answer as Record<string, unknown>)[envelope];
-  if (
-    typeof created !== "object" ||
-    created === null ||
-    !("id" in created) ||
-    typeof created.id !== "number"
-  ) {
-    throw new Error(`The ${entry.path} create answer has no ${envelope}.`);
-  }
-  return created.id;
 };
 
 /** The one Etsy source, or a refusal when the site has none. */

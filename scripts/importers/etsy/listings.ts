@@ -24,7 +24,6 @@ import {
 } from "#scripts/importers/etsy/report.ts";
 import {
   createEtsySource,
-  createRecordId,
   ETSY_SOURCE_NAME,
   etsySourceOrNull,
   listingClaimConflict,
@@ -289,15 +288,16 @@ type RowRun = {
 const createRow = async (run: RowRun): Promise<RowReport> => {
   const { choice, options, price, row, site } = run;
   const created = await attempt(() =>
-    createRecordId(
+    adminApiWrite(
       site.transport,
       ADMIN_API_RESOURCES.listings,
+      "create",
+      undefined,
       listingBody(row, price),
-      "listing",
     ),
   );
   if ("error" in created) return errorRow(row, created.error);
-  const listingId = created.value;
+  const listingId = created.value.listing.id;
   const status = priceStatusOf(price);
   const linkError = await linkRow(site, listingId, row.id);
   if (linkError !== null) {
@@ -319,10 +319,9 @@ const createRow = async (run: RowRun): Promise<RowReport> => {
 };
 
 /** Link or update an existing listing, then mirror its images. */
-const updateRow = async (run: RowRun): Promise<RowReport> => {
-  if (run.choice.kind === "create") {
-    throw new Error("The create choice reached the update step.");
-  }
+const updateRow = async (
+  run: RowRun & { choice: Exclude<ImportableChoice, { kind: "create" }> },
+): Promise<RowReport> => {
   const listingId = run.choice.listing.id;
   const linkError =
     run.choice.kind === "linked"
@@ -391,8 +390,10 @@ const importRow = async (
   if (conflict !== undefined) return errorRow(row, conflict);
   const price = priceOf(row, options.currency);
   if (options.plan) return planReport(row, choice, price);
-  const runRow = choice.kind === "create" ? createRow : updateRow;
-  return await runRow({ choice, options, price, row, site });
+  const run = { choice, options, price, row, site };
+  return choice.kind === "create"
+    ? createRow(run)
+    : updateRow({ ...run, choice });
 };
 
 const claimErrors = (

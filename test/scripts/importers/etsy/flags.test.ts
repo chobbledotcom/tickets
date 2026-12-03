@@ -24,6 +24,7 @@ const refusal = (args: readonly string[]): string => {
 /* jscpd:ignore-start -- static data, not code */
 const REFUSALS: readonly (readonly [readonly string[], string])[] = [
   [["scrape"], "--shop"],
+  [["scrape", "--shop", " \t "], "--shop needs the Etsy shop address."],
   [["other"], "import, prices, reviews, or scrape"],
   [["import", "--shop"], "Unknown argument"],
   [["import", "--snapshot"], "needs a value"],

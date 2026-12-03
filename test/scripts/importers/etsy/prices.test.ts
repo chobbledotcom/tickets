@@ -65,12 +65,13 @@ describe("Etsy price refresh", () => {
     ).toEqual(new Map());
   });
 
-  test("writes the GBP quote and reports the sold-out USD quote", async () => {
+  test("writes the GBP quote and reports wrong-currency and missing quotes", async () => {
     const site = existingState({
-      links: [linkRow("1", 9), linkRow("2", 10)],
+      links: [linkRow("1", 9), linkRow("2", 10), linkRow("3", 11)],
       listings: [
         listingRow(9, "Organic Face Cream"),
         listingRow(10, "Sold-out Face Oil"),
+        listingRow(11, "Unquoted Face Serum"),
       ],
     });
     const { calls, transport } = scriptedTransport(siteRoutes(site));
@@ -111,8 +112,13 @@ describe("Etsy price refresh", () => {
           etsyId: "2",
           listingId: 10,
         },
+        {
+          error: "The price actor returned no price.",
+          etsyId: "3",
+          listingId: 11,
+        },
       ],
-      summary: { missing: 1, priced: 1 },
+      summary: { missing: 2, priced: 1 },
     });
   });
 

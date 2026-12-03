@@ -11,7 +11,6 @@ import {
   noFetch,
   onlyRow,
   optionsOf,
-  refusalOf,
   rowOf,
   run,
   siteRoutes,
@@ -201,15 +200,14 @@ describe("Etsy import", () => {
     const { calls, transport } = scriptedTransport(
       siteRoutes(stateOf({ sources: [sourceRow(), sourceRow(3)] })),
     );
-    const error = await refusalOf(
+    await expect(
       runImport({
         fetch: noFetch,
         options: optionsOf(),
         rows: [rowOf()],
         transport,
       }),
-    );
-    expect(error).toContain("more than one Etsy source");
+    ).rejects.toThrow("more than one Etsy source");
     expect(callPaths(calls)).toEqual([
       "GET /api/admin/listings",
       "GET /api/admin/external-sources",
@@ -217,18 +215,14 @@ describe("Etsy import", () => {
   });
 
   test("reports an image failure and keeps the created listing", async () => {
-    const failingFetch = (() => {
-      throw new Error("image failed");
-    }) as typeof fetch;
-    const { report } = await run(
-      stateOf(),
-      optionsOf({ imageLimit: 1 }),
-      [rowOf({ images: ["https://i.etsystatic.com/1.jpg"] })],
-      failingFetch,
-    );
+    const { report } = await run(stateOf(), optionsOf(), [
+      rowOf({ images: ["https://i.etsystatic.com/1.jpg"] }),
+    ]);
     const row = onlyRow(report);
     expect(row.action).toBe("created");
-    expect(row.errors[0]).toMatch(/image failed/);
+    expect(row.errors).toEqual([
+      "Image etsy-111-1: The image host is unavailable.",
+    ]);
     expect(row.images.failed).toBe(1);
     expect(report.summary.imageFailures).toBe(1);
   });
@@ -243,22 +237,20 @@ describe("Etsy import", () => {
   });
 
   test("reports external link conflicts", async () => {
-    const two = await refusalOf(
+    await expect(
       run(existingState({ links: [linkRow("111", 9), linkRow("111", 10)] })),
-    );
-    expect(two).toContain("more than one link");
+    ).rejects.toThrow("more than one link");
 
     const wrong = await run(
       existingState({ links: [linkRow("111", 9, "group")] }),
     );
     expect(onlyRow(wrong.report).errors[0]).toContain("points at a group");
 
-    const lookup = await refusalOf(
+    await expect(
       run(existingState(), optionsOf(), [rowOf()], noFetch, {
         "GET /api/admin/external-sources/2/links": fail("lookup failed"),
       }),
-    );
-    expect(lookup).toContain("lookup failed");
+    ).rejects.toThrow("lookup failed");
   });
 
   test("ignores a link without an external id", async () => {
@@ -339,15 +331,14 @@ describe("Etsy import", () => {
     });
     expect(callPaths(skipped.calls)).not.toContain("POST /api/admin/images");
 
-    const failed = await refusalOf(
+    await expect(
       run(stateOf(), optionsOf({ plan: true }), [], noFetch, {
         "GET /api/admin/images": () => ({
           data: { error: "no library" },
           status: 500,
         }),
       }),
-    );
-    expect(failed).toContain("status 500");
+    ).rejects.toThrow("status 500");
   });
 
   test("imports listings without images when storage is off", async () => {

@@ -172,11 +172,13 @@ describe("Etsy review scrape", () => {
     });
   });
 
-  test("falls back only to validated Etsy shop inputs", async () => {
+  test("falls back to the handle from a supported Etsy shop address", async () => {
     const inputs = [
       ["SomeShop", "SomeShop"],
       ["https://www.etsy.com/shop/SomeShop/reviews?ref=shop", "SomeShop"],
+      ["http://etsy.com/uk/shop/SomeShop/", "SomeShop"],
       ["https://someshop.etsy.com/", "someshop"],
+      ["https://someshop.etsy.com/reviews", "someshop"],
     ] as const;
     for (const [shop, expected] of inputs) {
       const [row] = await scrapeEtsyReviews(
@@ -184,15 +186,25 @@ describe("Etsy review scrape", () => {
       );
       expect(row?.shopName).toBe(expected);
     }
-    await expect(
-      scrapeEtsyReviews(
-        scrapeOptions(
-          [{ review_id: "1" }],
-          "https://example.com/shop/SomeShop",
-        ),
-      ),
-    ).rejects.toThrow(/no Etsy shop name/);
   });
+
+  for (const shop of [
+    "Not a shop address",
+    "ftp://www.etsy.com/shop/SomeShop",
+    "https://seller@www.etsy.com/shop/SomeShop",
+    "https://:secret@www.etsy.com/shop/SomeShop",
+    "https://www.etsy.com:8443/shop/SomeShop",
+    "https://example.com/shop/SomeShop",
+    "https://www.etsy.com/listing/123",
+    "https://someshop.etsy.com/listing/123",
+    "https://eu.someshop.etsy.com/",
+  ]) {
+    test(`does not take a shop name from ${shop}`, async () => {
+      await expect(
+        scrapeEtsyReviews(scrapeOptions([{ review_id: "1" }], shop)),
+      ).rejects.toThrow(/no Etsy shop name/);
+    });
+  }
 
   test("refuses malformed review rows and identities", async () => {
     const invalid = [
@@ -273,7 +285,7 @@ describe("Etsy review links", () => {
   });
 });
 
-const storedReview = (id: number, url: string) => ({
+const storedReview = (id: number, url: string | null) => ({
   date: "2026-11-01",
   id,
   items: [],
@@ -285,12 +297,15 @@ const storedReview = (id: number, url: string) => ({
 
 const POST_REVIEW = "POST /api/admin/reviews";
 
-const reviewSite = (stored: readonly unknown[] = []) => {
+const reviewSite = (
+  stored: readonly unknown[] = [],
+  links = [linkRow("123", 5)],
+) => {
   const reviews = [...stored];
   return scriptedTransport({
     ...siteRoutes(
       existingState({
-        links: [linkRow("123", 5)],
+        links,
         listings: [{ ...listingRow(5, "Luxury Spa Box"), group_ids: [1] }],
       }),
     ),
@@ -336,6 +351,9 @@ describe("Etsy review import", () => {
         "https://www.etsy.com.example.com/shop/NewShop/reviews#review-3",
       ),
       storedReview(4, "https://www.etsy.com/listing/3#review-3"),
+      storedReview(5, null),
+      storedReview(6, "https://www.etsy.com/shop/NewShop/reviews#review-03"),
+      storedReview(7, "https://www.etsy.com/shop/NewShop/reviews#comment-3"),
     ]);
     const rows = [1, 2, 3, "3"].map((id) => ({
       ...reviewData(id),
@@ -375,7 +393,7 @@ describe("Etsy review import", () => {
           rows: [
             { etsyId: "1", status: "existing" },
             { etsyId: "2", status: "existing" },
-            { etsyId: "3", reviewId: 5, status: "created" },
+            { etsyId: "3", reviewId: 8, status: "created" },
             { etsyId: "3", status: "existing" },
           ],
           summary: { created: 1, errors: 0, existing: 3, wouldCreate: 0 },
@@ -386,6 +404,52 @@ describe("Etsy review import", () => {
         },
       ],
     );
+  });
+
+  test("writes reviews without a matching listing or listing groups", async () => {
+    using _logged = stub(console, "log", () => {});
+    const site = reviewSite([], [linkRow("456", 6)]);
+    const review = {
+      ...reviewData(1),
+      listing_id: null,
+      listing_title: null,
+      text: "Lovely gift",
+    };
+    const rows = [
+      review,
+      { ...review, listing_id: 999, review_id: 2 },
+      {
+        ...review,
+        listing_id: 456,
+        listing_title: "Winter News",
+        review_id: 3,
+      },
+    ];
+    expect(await runReviews(site.transport, rows, "NewShop")).toBe(0);
+
+    const body = {
+      date: "2026-11-01",
+      items: [],
+      name: "Ada",
+      rating: 5,
+      text: "Lovely gift",
+    };
+    const url = "https://www.etsy.com/shop/NewShop/reviews#review-";
+    const posts = site.calls.filter(
+      ({ method, path }) => `${method} ${path}` === POST_REVIEW,
+    );
+    expect(posts.map((post) => post.body)).toEqual([
+      { ...body, url: `${url}1` },
+      { ...body, url: `${url}2` },
+      {
+        ...body,
+        items: [
+          { item_id: 6, item_type: "listing" },
+          { item_id: 3, item_type: "news" },
+        ],
+        url: `${url}3`,
+      },
+    ]);
   });
 
   test("plans one create per ID and reports incomplete reviews", async () => {

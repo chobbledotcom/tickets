@@ -1,5 +1,6 @@
 /** Shared fakes for the Etsy importer tests. */
 
+import { assertExists } from "@std/assert";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 
 export type ApiCall = {
@@ -9,9 +10,9 @@ export type ApiCall = {
 };
 
 /** An answer that names its own status, for a refusal the test needs. */
-export type Routed = { readonly data: unknown; readonly status?: number };
+type Routed = { readonly data: unknown; readonly status: number };
 
-export type Routes = Record<string, (body: unknown) => unknown | Routed>;
+export type Routes = Record<string, (body: unknown) => unknown>;
 
 const isRouted = (value: unknown): value is Routed =>
   typeof value === "object" && value !== null && "data" in value;
@@ -33,12 +34,10 @@ export const scriptedTransport = (
       path: options.path,
     });
     const handler = routes[key];
-    if (handler === undefined) throw new Error(`Unexpected request: ${key}`);
+    assertExists(handler, `Unexpected request: ${key}`);
     const answer = handler(options.body);
     return Promise.resolve(
-      isRouted(answer)
-        ? { data: answer.data, status: answer.status ?? 200 }
-        : { data: answer, status: 200 },
+      isRouted(answer) ? answer : { data: answer, status: 200 },
     );
   };
   return { calls, transport };
@@ -53,7 +52,7 @@ export const callBody = (calls: readonly ApiCall[], key: string): unknown => {
     (candidate) =>
       `${candidate.method} ${candidate.path.split("?")[0]}` === key,
   );
-  if (call === undefined) throw new Error(`No call to ${key}`);
+  assertExists(call, `No call to ${key}`);
   return call.body;
 };
 

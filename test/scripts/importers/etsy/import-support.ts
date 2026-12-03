@@ -1,5 +1,7 @@
 /** The site and snapshot fixtures the Etsy import tests share. */
 
+import { assertExists } from "@std/assert";
+
 import type { ImportOptions } from "#scripts/importers/etsy/flags.ts";
 import { runImport } from "#scripts/importers/etsy/listings.ts";
 import type { ImportReport } from "#scripts/importers/etsy/report.ts";
@@ -146,7 +148,7 @@ export const rowOf = (
 export const usdRow = () => rowOf({ price: { amount: 12.5, currency: "USD" } });
 
 export const noFetch = (() => {
-  throw new Error("The importer fetched an image when it should not.");
+  throw new Error("The image host is unavailable.");
 }) as typeof fetch;
 
 export const siteRoutes = (site: SiteState): Routes => ({
@@ -163,14 +165,9 @@ export const siteRoutes = (site: SiteState): Routes => ({
   "POST /api/admin/external-sources/2/links": () => ({
     link: linkRow("111", 100),
   }),
-  "POST /api/admin/images": () => ({
-    image: imageRow(7, "etsy-111-1", []),
-  }),
   "POST /api/admin/listings": () => ({
     listing: listingRow(100, "Organic Face Cream"),
   }),
-  "PUT /api/admin/images/7": () => ({ image: imageRow(7, "etsy-111-1", []) }),
-  "PUT /api/admin/images/50": () => ({ image: imageRow(50, "etsy-111-1", []) }),
   "PUT /api/admin/listings/9": () => ({
     listing: listingRow(9, "Organic Face Cream"),
   }),
@@ -193,7 +190,7 @@ export const run = async (
 
 export const onlyRow = (report: ImportReport) => {
   const [row] = report.rows;
-  if (row === undefined) throw new Error("The report has no row.");
+  assertExists(row, "The report has no row.");
   return row;
 };
 
@@ -204,13 +201,3 @@ export const listingUpdate = (calls: readonly ApiCall[]): unknown =>
 /** A run with the one manual link from Etsy id 111 to listing 9. */
 export const manualRun = (rows: EtsySnapshotRow[] = [rowOf()]) =>
   run(existingState(), optionsOf({ links: new Map([["111", 9]]) }), rows);
-
-/** The refusal of a promise, as text, or "null" when it fulfilled. */
-export const refusalOf = async (action: Promise<unknown>): Promise<string> => {
-  try {
-    await action;
-    return "null";
-  } catch (error) {
-    return String(error);
-  }
-};

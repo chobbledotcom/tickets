@@ -15,13 +15,13 @@ import type { ReviewOptions } from "#scripts/importers/etsy/flags.ts";
 import { printReport } from "#scripts/importers/etsy/report.ts";
 import {
   type CommandDeps,
-  createRecordId,
   etsyListingLinks,
   listingGroups,
 } from "#scripts/importers/etsy/site.ts";
 import {
   type AdminApiTransport,
   adminApiList,
+  adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { wireItemTargets } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -55,6 +55,8 @@ export type EtsyReview = {
 
 const ETSY_ID = /^[1-9]\d*$/;
 const SHOP_HANDLE = /^[a-z0-9]+$/i;
+const SHOP_PATH = /^\/(?:[a-z]{2}\/)?shop\/([a-z0-9]+)(?:\/reviews)?\/?$/i;
+const SHOP_SUBDOMAIN = /^([a-z0-9]+)\.etsy\.com$/;
 const EtsyIdSchema = v.union([
   v.pipe(v.string(), v.regex(ETSY_ID)),
   v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.transform(String)),
@@ -74,14 +76,13 @@ const ReviewRowSchema = v.object({
 
 const etsyUrl = (input: string): URL | null => {
   const url = URL.parse(input);
-  return url !== null &&
-    (url.protocol === "https:" || url.protocol === "http:") &&
-    !url.username &&
-    !url.password &&
-    !url.port &&
-    (url.hostname === "etsy.com" || url.hostname.endsWith(".etsy.com"))
-    ? url
-    : null;
+  if (url === null) return null;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password || url.port) return null;
+  if (url.hostname !== "etsy.com" && !url.hostname.endsWith(".etsy.com")) {
+    return null;
+  }
+  return url;
 };
 
 /** Accept the shop address forms the actor can resolve. */
@@ -90,15 +91,10 @@ const etsyShopName = (input: string): string | null => {
   const url = etsyUrl(input);
   if (url === null) return null;
   if (url.hostname === "etsy.com" || url.hostname === "www.etsy.com") {
-    return (
-      /^\/(?:[a-z]{2}\/)?shop\/([a-z0-9]+)(?:\/reviews)?\/?$/i.exec(
-        url.pathname,
-      )?.[1] ?? null
-    );
+    return SHOP_PATH.exec(url.pathname)?.[1] ?? null;
   }
-  return /^\/(?:reviews\/?)?$/.test(url.pathname)
-    ? (/^([a-z0-9]+)\.etsy\.com$/.exec(url.hostname)?.[1] ?? null)
-    : null;
+  if (!/^\/(?:reviews\/?)?$/.test(url.pathname)) return null;
+  return SHOP_SUBDOMAIN.exec(url.hostname)?.[1] ?? null;
 };
 
 const textOf = (value: string | null | undefined): string | null =>
@@ -285,24 +281,26 @@ const reviewRow = async (
   if (context.existingReviewIds.has(review.reviewId)) {
     return { etsyId: review.reviewId, status: "existing" };
   }
-  const listingId =
-    review.listingId === null
-      ? null
-      : (context.listingByEtsyId.get(review.listingId) ?? null);
-  const groupIds =
-    listingId === null ? [] : (context.listingGroups.get(listingId) ?? []);
+  const { listingByEtsyId: listings, listingGroups: groups } = context;
+  const { listingId: etsyId, listingTitle } = review;
+  const listingId = etsyId === null ? undefined : listings.get(etsyId);
+  const groupIds = listingId === undefined ? undefined : groups.get(listingId);
   const targets = reviewLinkTargets({
-    groupIds,
-    listingId,
+    groupIds: groupIds ?? [],
+    listingId: listingId ?? null,
     options: context.options,
-    text: `${text} ${review.listingTitle ?? ""}`,
+    text: `${text} ${listingTitle ?? ""}`,
   });
   if (options.plan) {
     return { etsyId: review.reviewId, status: "would-create" };
   }
-  const reviewId = await createRecordId(
+  const {
+    review: { id: reviewId },
+  } = await adminApiWrite(
     transport,
     ADMIN_API_RESOURCES.reviews,
+    "create",
+    undefined,
     {
       date,
       items: wireItemTargets(targets),
@@ -311,7 +309,6 @@ const reviewRow = async (
       text,
       url: `https://www.etsy.com/shop/${review.shopName}/reviews#review-${review.reviewId}`,
     },
-    "review",
   );
   return { etsyId: review.reviewId, reviewId, status: "created" };
 };

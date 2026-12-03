@@ -32,6 +32,13 @@ const reviewFrom = (body: unknown) =>
   v.parse(v.object({ review: ReviewRowSchema }), body).review;
 
 describeWithEnv("review admin API", { db: true }, () => {
+  test("lists no reviews on a site with none", async () => {
+    const api = await apiFor();
+    const listed = await api.get("/api/admin/reviews");
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ reviews: [] });
+  });
+
   test("creates a review with item links and lists it", async () => {
     const { api, listing } = await setupListing("Winter box");
 
