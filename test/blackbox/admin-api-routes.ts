@@ -40,43 +40,104 @@ export const declaredRoutes = RESOURCE_ENTRIES.flatMap(([, entry]) => {
   const base = `/api/admin/${entry.path}`;
   const idParam = adminApiIdParam(entry.label);
   const one = `${base}/:${idParam}`;
-  const routes: DeclaredRoute[] = [];
-  const add = (
-    method: JsonMethod,
-    pattern: string,
-    record: boolean,
-    write: boolean,
-  ): void => {
-    routes.push({ entry, method, pattern, record, write });
-  };
-  if (adminApiServes(entry, "list")) add("GET", base, false, false);
-  if (adminApiServes(entry, "get")) add("GET", one, true, false);
-  if (adminApiServes(entry, "create")) add("POST", base, false, true);
-  if (adminApiServes(entry, "update")) add("PUT", one, true, true);
-  if (adminApiServes(entry, "delete")) add("DELETE", one, true, true);
-  for (const child of Object.values(entry.children ?? {})) {
+  const standard: DeclaredRoute[] = [
+    ...(adminApiServes(entry, "list")
+      ? [
+          {
+            entry,
+            method: "GET" as const,
+            pattern: base,
+            record: false,
+            write: false,
+          },
+        ]
+      : []),
+    ...(adminApiServes(entry, "get")
+      ? [
+          {
+            entry,
+            method: "GET" as const,
+            pattern: one,
+            record: true,
+            write: false,
+          },
+        ]
+      : []),
+    ...(adminApiServes(entry, "create")
+      ? [
+          {
+            entry,
+            method: "POST" as const,
+            pattern: base,
+            record: false,
+            write: true,
+          },
+        ]
+      : []),
+    ...(adminApiServes(entry, "update")
+      ? [
+          {
+            entry,
+            method: "PUT" as const,
+            pattern: one,
+            record: true,
+            write: true,
+          },
+        ]
+      : []),
+    ...(adminApiServes(entry, "delete")
+      ? [
+          {
+            entry,
+            method: "DELETE" as const,
+            pattern: one,
+            record: true,
+            write: true,
+          },
+        ]
+      : []),
+  ];
+  const childRoutes = Object.values(entry.children ?? {}).flatMap((child) => {
     const parent = `${base}/:${idParam}/${child.path}`;
-    add("POST", parent, true, true);
-    add("PUT", `${parent}/:${child.idParam}`, true, true);
-    add("DELETE", `${parent}/:${child.idParam}`, true, true);
-  }
-  for (const custom of Object.values(
-    entry.custom ?? {},
-  ) as AdminApiCustomRoute[]) {
-    add(
-      custom.method,
-      `${base}/${custom.subpath}`,
-      adminApiCustomRouteTakesId(entry, custom),
-      custom.method !== "GET",
-    );
-  }
-  const seen = new Set<string>();
-  return routes.filter(({ method, pattern }) => {
-    const key = `${method} ${pattern}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
+    return [
+      {
+        entry,
+        method: "POST" as const,
+        pattern: parent,
+        record: true,
+        write: true,
+      },
+      {
+        entry,
+        method: "PUT" as const,
+        pattern: `${parent}/:${child.idParam}`,
+        record: true,
+        write: true,
+      },
+      {
+        entry,
+        method: "DELETE" as const,
+        pattern: `${parent}/:${child.idParam}`,
+        record: true,
+        write: true,
+      },
+    ];
   });
+  const customRoutes = (
+    Object.values(entry.custom ?? {}) as AdminApiCustomRoute[]
+  ).map((custom) => ({
+    entry,
+    method: custom.method,
+    pattern: `${base}/${custom.subpath}`,
+    record: adminApiCustomRouteTakesId(entry, custom),
+    write: custom.method !== "GET",
+  }));
+  const byKey = new Map(
+    [...standard, ...childRoutes, ...customRoutes].map(
+      (route) => [`${route.method} ${route.pattern}`, route] as const,
+    ),
+  );
+  return [...byKey.values()];
 });
 
 /** The path a record route serves with an id no record holds. */

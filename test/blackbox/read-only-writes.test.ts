@@ -82,15 +82,16 @@ const pageBlocked = (page: {
 
 /** Why the listed pages were not redirected to the read-only page. */
 const getFailures = async (app: App): Promise<string[]> => {
-  const failures: string[] = [];
-  for (const pattern of BLOCKED_GETS) {
-    const path = oneServedPath(pattern);
-    const page = await app.get(path);
-    if (!pageBlocked(page)) {
-      failures.push(`GET ${path} answered ${page.status} ${page.location}`);
-    }
-  }
-  return failures;
+  const failures = await Promise.all(
+    BLOCKED_GETS.map(async (pattern) => {
+      const path = oneServedPath(pattern);
+      const page = await app.get(path);
+      return pageBlocked(page)
+        ? null
+        : `GET ${path} answered ${page.status} ${page.location}`;
+    }),
+  );
+  return failures.filter((failure): failure is string => failure !== null);
 };
 
 /** The writes one mode blocks. */
@@ -106,36 +107,41 @@ const writeFailures = async (
   app: App,
   writes: readonly (typeof WRITES)[number][],
 ): Promise<string[]> => {
-  const failures: string[] = [];
-  for (const { pattern } of writes) {
-    const path = oneServedPath(pattern);
-    for (const method of ["POST", "DELETE"] as const) {
-      const answer = await app.target(formRequest(path, method));
-      const page = {
-        location: answer.headers.get("location"),
-        status: answer.status,
-      };
-      if (!pageBlocked(page)) {
-        failures.push(
-          `${method} ${path} answered ${page.status} ${page.location}`,
-        );
-      }
-    }
-  }
-  return failures;
+  const checked = await Promise.all(
+    writes.map(async ({ pattern }) => {
+      const path = oneServedPath(pattern);
+      const answers = await Promise.all(
+        (["POST", "DELETE"] as const).map(async (method) => {
+          const answer = await app.target(formRequest(path, method));
+          const page = {
+            location: answer.headers.get("location"),
+            status: answer.status,
+          };
+          return pageBlocked(page)
+            ? null
+            : `${method} ${path} answered ${page.status} ${page.location}`;
+        }),
+      );
+      return answers.filter((failure): failure is string => failure !== null);
+    }),
+  );
+  return checked.flat();
 };
 
 /** Why the listed admin API writes were not refused with `status`. */
 const apiFailures = async (app: App, status: number): Promise<string[]> => {
-  const failures: string[] = [];
-  for (const route of declaredRoutes.filter(({ write }) => write)) {
-    const path = oneServedPath(route.pattern);
-    const answer = await app.target(jsonRequest(route, path));
-    if (answer.status !== status) {
-      failures.push(`${route.method} ${path} answered ${answer.status}`);
-    }
-  }
-  return failures;
+  const failures = await Promise.all(
+    declaredRoutes
+      .filter(({ write }) => write)
+      .map(async (route) => {
+        const path = oneServedPath(route.pattern);
+        const answer = await app.target(jsonRequest(route, path));
+        return answer.status === status
+          ? null
+          : `${route.method} ${path} answered ${answer.status}`;
+      }),
+  );
+  return failures.filter((failure): failure is string => failure !== null);
 };
 
 for (const mode of MODES) {

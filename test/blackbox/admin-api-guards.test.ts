@@ -40,13 +40,15 @@ const sendRaw = async (
   body: string | undefined,
   contentType: string | null = "application/json",
 ): Promise<{ body: string; status: number }> => {
-  const headers = new Headers({
-    authorization: `Bearer ${key}`,
-    host: "localhost",
-  });
-  if (body !== undefined && contentType !== null) {
-    headers.set("content-type", contentType);
-  }
+  const entries: [string, string][] = [
+    ["authorization", `Bearer ${key}`],
+    ["host", "localhost"],
+  ];
+  const headers = new Headers(
+    body !== undefined && contentType !== null
+      ? [...entries, ["content-type", contentType]]
+      : entries,
+  );
   const response = await target(
     new Request(`http://localhost${path}`, {
       body: body ?? null,
@@ -88,14 +90,10 @@ const collectFailures = async <Item>(
   items: readonly Item[],
   check: (item: Item) => Promise<string | readonly string[] | null>,
 ): Promise<string[]> => {
-  const failures: string[] = [];
-  for (const item of items) {
-    const failure = await check(item);
-    if (failure !== null) {
-      failures.push(...(Array.isArray(failure) ? failure : [failure]));
-    }
-  }
-  return failures;
+  const checked = await Promise.all(items.map(check));
+  return checked.flatMap((failure) =>
+    failure === null ? [] : Array.isArray(failure) ? failure : [failure],
+  );
 };
 
 /** Why one write route failed to refuse each bad body, or nothing when every
