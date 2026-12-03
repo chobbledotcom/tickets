@@ -81,9 +81,10 @@ export const dropStagedCheckoutAnswers = async (
   );
 };
 
-/** The write of now as the end of a Square link whose handle the expiry task
- * drops. A paid link also drops its handle, so the prune keeps the staged
- * text through the webhook retries after this end. */
+/** The write of now as the end of a Square link whose handle goes, through
+ * the expiry task or a payment. A paid link drops its handle before the
+ * callback settles, so the prune keeps the staged text through the webhook
+ * retries after this end. */
 export const stagedLinkEndStatement = (sessionIndex: string): SqlStatement =>
   update(tables.checkout_pending_answers, { linkEndsAt: nowIso() }).where({
     sessionIndex,

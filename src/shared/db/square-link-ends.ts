@@ -13,7 +13,12 @@
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { stagedLinkEndStatement } from "#db/checkout-pending-answers.ts";
-import { execute, executeBatchWithResults, queryAll } from "#db/client.ts";
+import {
+  execute,
+  executeBatch,
+  executeBatchWithResults,
+  queryAll,
+} from "#db/client.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
@@ -177,8 +182,13 @@ const handleDelete = (
  * Take the handle row away when a payment completes. Conditional on
  * `pending`, so a row the task already claimed stays with the task: its own
  * delete refusal will name the paid order. A Square link dies with its first
- * payment either way.
+ * payment either way, so the staged text keeps this moment as its end. A
+ * delivery that does not settle leaves that text for a webhook retry.
  */
 export const forgetSquareLinkEnd = async (sessionId: string): Promise<void> => {
-  await execute(handleDelete(await hmacHash(sessionId), "pending"));
+  const sessionIndex = await hmacHash(sessionId);
+  await executeBatch([
+    handleDelete(sessionIndex, "pending"),
+    stagedLinkEndStatement(sessionIndex),
+  ]);
 };

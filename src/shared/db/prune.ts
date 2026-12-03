@@ -123,11 +123,11 @@ const pruneStatements = (): PruneStatement[] => [
   // Text staged by a checkout from the earlier release. The payments cutoff
   // covers the short checkouts. That release wrote `link_ends_at` for Stripe
   // too, so only the handle row marks a live Square link. When the expiry
-  // task drops the handle, it writes the end it saw into `link_ends_at`. The
-  // row then waits for the webhook retries after that end, because a paid
-  // link also drops its handle before the callback arrives. Past Square's own
-  // page lifetime plus the webhook window, no link can take payment, so the
-  // text goes even if the handle row remains.
+  // task or a payment drops the handle, it writes that moment into
+  // `link_ends_at`. The row then waits for the webhook retries after that
+  // end, because a paid link drops its handle before the callback settles.
+  // Past Square's own page lifetime plus the webhook window, no link can
+  // take payment, so the text goes even if the handle row remains.
   boundedDelete(
     "checkout_pending_answers",
     sql`created_at < ${isoBefore(PRUNE_PAYMENTS_RETENTION_MS)}
