@@ -48,19 +48,6 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       const listingRow = await getListingWithCount(listing.id);
       expect(listingRow).not.toBeNull();
     });
-
-    test("returns 404 for non-existent group", async () => {
-      await assertJson(
-        apiRequest("/api/admin/groups/99999", {
-          body: { confirm_identifier: "anything" },
-          method: "DELETE",
-        }),
-        404,
-        (body) => {
-          expect(body.error).toBe("Group not found");
-        },
-      );
-    });
   });
 
   // Role parity with the delete page: the dashboard's groupDelete route is

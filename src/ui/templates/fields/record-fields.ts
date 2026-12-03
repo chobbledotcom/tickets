@@ -8,18 +8,26 @@ import type {
   InputField,
   TextareaField,
 } from "#shared/forms/field.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import { MAX_RATING } from "#shared/validation/rating.ts";
-import { validateDate } from "#templates/fields/validators.ts";
+import {
+  validateDate,
+  wholeNumberFieldShape,
+} from "#templates/fields/validators.ts";
 
 /** The text kinds and the box type each one shows. */
-type TextKind = Exclude<FormFieldKind, "switch">;
+type TextKind = Exclude<FormFieldKind, "select" | "switch">;
 
+/* jscpd:ignore-start -- static data, not code */
 const BOX_TYPES = {
+  count: "number",
   date: "date",
   name: "text",
   optionalUrl: "url",
+  price: "text",
+  privateText: "text",
   rating: "number",
   sealedText: "text",
   text: "text",
@@ -31,20 +39,38 @@ const BOX_RULES: Record<
   TextKind,
   Pick<InputField, "max" | "min" | "required" | "validate">
 > = {
+  count: {},
   date: { validate: validateDate },
   name: {},
   optionalUrl: { required: false },
+  price: {},
+  privateText: {},
   rating: { max: MAX_RATING, min: 1, required: false },
   sealedText: {},
   text: {},
 };
+/* jscpd:ignore-end */
 
-/** One box: a text input, a text area, or a one-option checkbox group worth
- *  "1". */
-type FieldBox<Key extends string> =
-  | TextBox<Key>
-  | TextareaField<Key>
-  | ChoiceField<"checkbox-group", "1", Key>;
+/** One box: a text input, a text area, a one-option checkbox group worth
+ *  "1", or a select of the field's choices. */
+type FieldBox<
+  Key extends string,
+  Kind extends FormFieldKind = FormFieldKind,
+> = Kind extends "switch"
+  ? ChoiceField<"checkbox-group", "1", Key>
+  : Kind extends "select"
+    ? ChoiceField<"select", string, Key>
+    : Kind extends "count" | "price"
+      ? TextBox<Key>
+      : TextBox<Key> | TextareaField<Key>;
+
+/** The box of each field, keyed by its own kind. */
+type FieldBoxes<Fields extends readonly FormField[]> = {
+  readonly [Index in keyof Fields]: FieldBox<
+    Fields[Index]["key"],
+    Fields[Index]["kind"]
+  >;
+};
 
 /** The translated hint, after its literal prefix, and where it shows. Nothing
  *  when the field declares neither text. */
@@ -70,14 +96,41 @@ const boxExclusive = (field: FormField): Pick<InputField, "exclusive"> =>
       };
 
 /** A switch box: the one-option checkbox group the status page uses. Its
- *  label travels on the option, so the group needs no separate legend. */
+ *  label travels on the option unless the field declares a legend. */
 const switchBox = (field: FormField): ChoiceField<"checkbox-group", "1"> => ({
   ...boxExclusive(field),
-  label: "",
+  label: field.legendLabel === undefined ? "" : t(field.legendLabel),
   name: field.key,
-  options: [{ label: t(field.label), value: "1" }],
+  options: [{ label: t(field.optionLabel ?? field.label), value: "1" }],
   type: "checkbox-group",
 });
+
+/** A select box of the field's own choices. */
+const selectBox = (
+  field: FormField & { kind: "select" },
+): ChoiceField<"select"> => {
+  const options = firstOf(
+    field.choices!.map(({ label, value }) => ({
+      label: t(label),
+      value,
+    })),
+    `The select field ${field.key} declares no choices`,
+  );
+  return {
+    ...boxHint(field),
+    ...whenDefined("defaultValue", defaultText(field)),
+    ...whenDefined(
+      "invalidMessage",
+      field.invalidMessageKey === undefined
+        ? undefined
+        : t(field.invalidMessageKey),
+    ),
+    label: t(field.label),
+    name: field.key,
+    options,
+    type: "select",
+  };
+};
 
 /** The box's maxlength: the cap that the record's write checks. */
 const boxCap = (field: FormField): Pick<InputField, "maxlength"> => {
@@ -90,27 +143,58 @@ type TextBox<Key extends string> = InputField<Key> & {
   readonly type: (typeof BOX_TYPES)[TextKind];
 };
 
+/** One optional fact, or nothing when the field leaves it out. */
+const whenDefined = <Key extends string, Value>(
+  key: Key,
+  value: Value | undefined,
+): Partial<Record<Key, Value>> =>
+  (value === undefined ? {} : { [key]: value }) as Partial<Record<Key, Value>>;
+
+/** The text of a declared default, or nothing when the field declares none. */
+const defaultText = (field: FormField): string | undefined =>
+  field.default === undefined ? undefined : String(field.default);
+
 /** The facts every text box takes from its field: required unless the field
  *  declares a default, with the texts and rule the field declares. */
 const textFacts = (field: FormField & { kind: TextKind }) => ({
-  ...(field.autocomplete === undefined
-    ? {}
-    : { autocomplete: field.autocomplete }),
+  ...whenDefined("autocomplete", field.autocomplete),
   ...boxHint(field),
-  ...(field.default === undefined
-    ? {}
-    : { defaultValue: String(field.default) }),
+  ...whenDefined("hintHtml", field.hintHtml),
+  ...whenDefined("defaultValue", defaultText(field)),
   label: t(field.label),
   ...boxCap(field),
   name: field.key,
-  ...(field.placeholder === undefined
-    ? {}
-    : { placeholder: t(field.placeholder) }),
-  required: field.default === undefined,
-  ...(field.requiredMessageKey === undefined
-    ? {}
-    : { requiredMessage: t(field.requiredMessageKey) }),
+  ...whenDefined("parse", field.parse),
+  ...whenDefined(
+    "placeholder",
+    field.placeholder === undefined ? undefined : t(field.placeholder),
+  ),
+  required: field.required ?? field.default === undefined,
+  ...whenDefined(
+    "requiredMessage",
+    field.requiredMessageKey === undefined
+      ? undefined
+      : t(field.requiredMessageKey),
+  ),
+  ...whenDefined("validate", field.validate),
   ...BOX_RULES[field.kind],
+});
+
+/** A whole-number box. Its kind's own rule applies unless the field declares
+ *  a parse or a check. */
+const countBox = (field: FormField & { kind: "count" }): TextBox<string> => ({
+  ...textFacts(field),
+  ...wholeNumberFieldShape(t(field.label)),
+  min: field.min ?? 0,
+  ...whenDefined("parse", field.parse),
+  ...whenDefined("validate", field.validate),
+});
+
+/** A money box. The field supplies its parse and its check. */
+const priceBox = (field: FormField & { kind: "price" }): TextBox<string> => ({
+  ...textFacts(field),
+  inputmode: "decimal",
+  type: "text",
 });
 
 /** A text box of the type its kind shows. A Markdown field takes a text
@@ -122,17 +206,25 @@ const textBox = (
     ? { ...textFacts(field), markdown: true, type: "textarea" }
     : { ...textFacts(field), type: BOX_TYPES[field.kind] };
 
-/** The box of one field. */
-const fieldBox = (field: FormField): FieldBox<string> => {
-  if (field.kind === "switch") return switchBox(field);
-  return textBox(field as FormField & { kind: TextKind });
+/** The builders that do more than a text box. */
+const OTHER_BOXES: Partial<
+  Record<FormFieldKind, (field: FormField) => FieldBox<string>>
+> = {
+  count: (field) => countBox(field as FormField & { kind: "count" }),
+  price: (field) => priceBox(field as FormField & { kind: "price" }),
+  select: (field) => selectBox(field as FormField & { kind: "select" }),
+  switch: switchBox,
 };
+
+/** The box of one field. */
+const fieldBox = (field: FormField): FieldBox<string> =>
+  (OTHER_BOXES[field.kind] ?? textBox)(field as FormField & { kind: TextKind });
 
 /** The boxes of every field, in declaration order. */
 const fieldBoxes = <const Fields extends readonly FormField[]>(
   fields: Fields,
-): readonly FieldBox<Fields[number]["key"]>[] =>
-  fields.map((field) => fieldBox(field) as FieldBox<Fields[number]["key"]>);
+): FieldBoxes<Fields> =>
+  fields.map((field) => fieldBox(field)) as FieldBoxes<Fields>;
 
 /** The per-request form of one field declaration. */
 export const fieldsForm = <const Fields extends readonly FormField[]>(

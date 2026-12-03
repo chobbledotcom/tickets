@@ -91,6 +91,7 @@ type KindCodecs = {
   rating: Typed<number | null>;
   recurringInterval: Typed<RecurringIntervalChoice>;
   sealedText: Codec<EnvKeyEncrypted, string>;
+  select: Typed<string>;
   switch: Codec<number, boolean>;
   text: Typed<string>;
   weekdays: Codec<string, string[]>;
@@ -126,6 +127,7 @@ const KIND_CODECS: {
   rating: () => typed(),
   recurringInterval: () => typed(),
   sealedText: () => sealed,
+  select: () => typed(),
   switch: () => yesNo,
   text: () => typed(),
   weekdays: (field, table) =>

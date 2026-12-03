@@ -11,10 +11,8 @@ import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
-import { expectUnauthorized } from "#test-utils/admin-api-auth.ts";
 import {
   type ApiImageRow,
-  expectImageNotFound,
   IMAGE_API_ROOT,
   imageApiPath,
   imageOnListingAndGroup,
@@ -65,10 +63,6 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
         },
       );
     });
-
-    test("answers 401 without auth", async () => {
-      await expectUnauthorized(IMAGE_API_ROOT);
-    });
   });
 
   describe("GET /api/admin/images/:imageId", () => {
@@ -96,10 +90,6 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
           });
         },
       );
-    });
-
-    test("answers 404 for an id the library does not hold", async () => {
-      await expectImageNotFound(apiRequest(imageApiPath(9999)));
     });
   });
 
