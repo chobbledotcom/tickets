@@ -24,6 +24,15 @@ import {
   UpdateImageBodySchema,
 } from "#shared/admin-api-images.ts";
 import {
+  ItemLinkOptionSchema,
+  ItemLinksAnswerSchema,
+} from "#shared/admin-api-item-links.ts";
+import {
+  CreateReviewBodySchema,
+  ReviewRowSchema,
+  UpdateReviewBodySchema,
+} from "#shared/admin-api-reviews.ts";
+import {
   CreateSitePageBodySchema,
   FIXED_PAGE_ROUTES,
   SitePageRowSchema,
@@ -149,6 +158,7 @@ const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
  *  callers read. The server owns the rest of the stored row. */
 export const ListingRowSchema = v.looseObject({
   ...IdNameRow,
+  group_ids: v.optional(v.array(v.number())),
   slug: v.string(),
 });
 
@@ -388,7 +398,18 @@ export const ADMIN_API_RESOURCES = {
   images: {
     createBodySchema: CreateImageBodySchema,
     ...resourceTableRow("Image", "images", ImageRowSchema),
+    listSchema: v.looseObject({
+      images: v.array(ImageRowSchema),
+      storage_enabled: v.optional(v.boolean()),
+    }),
     updateBodySchema: UpdateImageBodySchema,
+  },
+  "item-links": {
+    label: "Item link",
+    listSchema: ItemLinksAnswerSchema,
+    path: "item-links",
+    serves: { list: true },
+    singleSchema: v.looseObject({ itemLink: ItemLinkOptionSchema }),
   },
   listings: {
     createBodySchema: CreateListingBodySchema,
@@ -411,6 +432,11 @@ export const ADMIN_API_RESOURCES = {
       },
     },
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
+    /** The list answer carries the site currency beside the rows. */
+    listSchema: v.looseObject({
+      currency: v.optional(v.string()),
+      listings: v.array(ListingRowSchema),
+    }),
     updateBodySchema: UpdateListingBodySchema,
   },
   questions: {
@@ -437,6 +463,11 @@ export const ADMIN_API_RESOURCES = {
     // An operator adds and deletes a redirect. Nothing reads or edits one by
     // its id.
     serves: { create: true, delete: true, list: true },
+  },
+  reviews: {
+    createBodySchema: CreateReviewBodySchema,
+    ...resourceTableRow("Review", "reviews", ReviewRowSchema),
+    updateBodySchema: UpdateReviewBodySchema,
   },
   "site-pages": {
     createBodySchema: CreateSitePageBodySchema,

@@ -313,6 +313,7 @@ describe("documented request fields", () => {
     const link = rowsOf("POST", "/api/admin/external-sources/:sourceId/links");
 
     expect(link.map((row) => [row.key, row.required])).toEqual([
+      ["exclusive_target", false],
       ["external_id", false],
       ["link_id", true],
       ["link_type", true],
