@@ -165,6 +165,7 @@ jobs:
             --allow-read \
             --allow-net=api.bunny.net \
             --allow-sys \
+            --allow-ffi \
             scripts/preview.ts ensure "$BRANCH" bunny-script.ts >> "$GITHUB_OUTPUT"
 
       - name: Deploy the build to the existing preview
@@ -198,6 +199,7 @@ jobs:
             --allow-read \
             --allow-net="$site_hosts" \
             --allow-sys \
+            --allow-ffi \
             scripts/preview.ts configure "$SITE_URL"
 
       - name: Show the preview address
@@ -248,6 +250,7 @@ jobs:
             --allow-read \
             --allow-net=api.bunny.net,api.stripe.com \
             --allow-sys \
+            --allow-ffi \
             scripts/preview.ts remove "$BRANCH"
 
   # Deletes the preview of one branch that a person names. It reads the
@@ -290,4 +293,5 @@ jobs:
             --allow-read \
             --allow-net=api.bunny.net,api.stripe.com \
             --allow-sys \
+            --allow-ffi \
             scripts/preview.ts remove "$BRANCH"
