@@ -17,6 +17,10 @@ import type {
 import { adminPath } from "#shared/admin-surface.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import {
+  deleteDestinationFor,
+  type RecordSurface,
+} from "#shared/rest/record-contract.ts";
+import {
   type ConfirmPageProps,
   entityDeletePage,
 } from "#templates/admin/confirm-page.tsx";
@@ -150,6 +154,22 @@ const DELETE_PAGES = {
 
 /** A delete route that has a page. */
 export type DeleteRoute = keyof typeof DELETE_PAGES;
+
+/** The catalog stem of a record: the `resource` of its delete page. */
+export const catalogStemOf = (record: RecordSurface): string => {
+  const route = deleteDestinationFor(record);
+  const pages: Readonly<Partial<Record<AdminDestinationId, DeletePageData>>> =
+    DELETE_PAGES;
+  const page = pages[route];
+  if (page === undefined) {
+    throw new Error(`The delete route ${route} has no delete page`);
+  }
+  return page.resource;
+};
+
+/** The key of the delete button on a record's Actions tab. */
+export const deleteLabelKeyOf = (record: RecordSurface): string =>
+  `${catalogStemOf(record)}.delete.submit`;
 
 /** The values that a catalog sentence fills in. */
 type MessageArgs = Readonly<Record<string, string | number>>;
