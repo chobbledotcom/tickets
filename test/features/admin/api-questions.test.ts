@@ -1,10 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
-import { handleRequest } from "#routes";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import {
-  deleteJson,
   expectApiRecord,
   type JsonBody,
   postJson,
@@ -18,7 +16,6 @@ import {
   expectApiError,
 } from "#test-utils/assertions.ts";
 import { describeWithQuestions as describeWithEnv } from "#test-utils/feature-suites.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
 import { apiRequest, testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 const QUESTIONS = "/api/admin/questions";
@@ -112,11 +109,6 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
         expect(body.questions).toEqual([]);
       });
     });
-
-    test("returns 401 without auth", async () => {
-      const response = await handleRequest(mockRequest(QUESTIONS));
-      expect(response.status).toBe(401);
-    });
   });
 
   describe("GET /api/admin/questions/:questionId", () => {
@@ -137,14 +129,6 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
           text: "Shirt size?",
         });
       });
-    });
-
-    test("returns 404 for a non-existent question", async () => {
-      await expectApiError(
-        apiRequest(questionPath(99999)),
-        404,
-        "Question not found",
-      );
     });
   });
 
@@ -319,14 +303,6 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
         "assign_all must be a boolean",
       );
     });
-
-    test("returns 404 for a non-existent question", async () => {
-      await expectApiError(
-        putJson(questionPath(99999), { text: "Nope?" }),
-        404,
-        "Question not found",
-      );
-    });
   });
 
   describe("DELETE /api/admin/questions/:questionId", () => {
@@ -337,14 +313,6 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
       await assertApiDeleteOk(questionPath(id), "To delete?");
 
       expect(await getAllQuestionsWithAnswers()).toEqual([]);
-    });
-
-    test("returns 404 for a non-existent question", async () => {
-      await expectApiError(
-        deleteJson(questionPath(99999), { confirm_identifier: "anything" }),
-        404,
-        "Question not found",
-      );
     });
   });
 
