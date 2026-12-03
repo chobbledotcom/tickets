@@ -109,7 +109,7 @@ const renderRows = ({
     rows,
     singlePackagePage,
     standaloneRowIds,
-  });
+  }).html;
 };
 
 const rowListing = (id: number, name: string, slug: string): TicketListing =>

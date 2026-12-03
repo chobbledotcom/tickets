@@ -15,6 +15,7 @@ const [
   lostOrderAckData,
   earlyBundlePruneData,
   pendingRefundAckData,
+  racingRejectedReceiptData,
 ] = controls.map((control) => control.data);
 
 type Fields = Record<string, string | number | boolean>;
@@ -161,6 +162,12 @@ describe("sealed order checker data", () => {
       { rowBefore: "finalized" },
       { rowBefore: "failed" },
     ]);
+  });
+
+  test("writes a rejected charge receipt only after a durable ghost or a released row, never beside a racing hold", async () => {
+    expect(
+      records(await sealedOrderModelData(), "RejectedReceiptFacts"),
+    ).toEqual([{ rowBefore: "failed" }, { rowBefore: "none" }]);
   });
 
   test("pruning keeps both orders through the provider deadline and removes them after it", async () => {
@@ -314,6 +321,18 @@ describe("sealed order checker data", () => {
           ? { ...delivery, refunds: true }
           : delivery,
       ),
+    );
+  });
+
+  test("the racing-hold control adds only a rejected receipt beside a reserved row", async () => {
+    const data = await racingRejectedReceiptData!();
+    expect(records(data, "RejectedReceiptFacts")).toEqual([
+      { rowBefore: "failed" },
+      { rowBefore: "none" },
+      { rowBefore: "reserved" },
+    ]);
+    expect(records(data, "ReceiptFacts")).toEqual(
+      records(await sealedOrderModelData(), "ReceiptFacts"),
     );
   });
 });

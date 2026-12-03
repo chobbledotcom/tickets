@@ -290,7 +290,7 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
     AttendeeAnswersTable(await loadQuestionsForExisting(attendee.id, existing)),
   ),
   customSection(async ({ attendee }) =>
-    AttendeeLineAnswersTable(await loadLineAnswerRows(attendee.id)),
+    AttendeeLineAnswersTable(await loadLineAnswerRows(attendee.id, "booked")),
   ),
   {
     kind: "custom",

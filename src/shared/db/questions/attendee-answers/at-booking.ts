@@ -7,6 +7,7 @@
  */
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import type { BookingSlotValues } from "#db/attendees/booking-slot.ts";
 import {
   type AttendeeCreationWork,
   attendeeByToken,
@@ -168,12 +169,7 @@ export const answersCreationWork = async (
 export const moveLineAnswerHistory = (
   sourceId: number,
   targetId: number,
-  slots: readonly (readonly [
-    listingId: number,
-    startAt: string | null,
-    parentListingId: number,
-    packageGroupId: number,
-  ])[],
+  slots: readonly BookingSlotValues[],
 ): SqlStatement =>
   sql`WITH moved(listing_id, start_at, parent_listing_id, package_group_id) AS (
         VALUES ${sqlRows(slots)}
@@ -374,7 +370,7 @@ export async function getBookedAnswers(
 export type BookedLineAnswer = BookedAnswer &
   LineTicket & {
     answerLevel: QuestionAnswerLevel;
-    id: number | null;
+    bookingRowId: number;
     lineRemoved: boolean;
     startAt: string | null;
     stringId: number | null;
@@ -383,7 +379,7 @@ export type BookedLineAnswer = BookedAnswer &
 type ComparedLineRow = ComparedTextRow &
   AnswerBookingColumns & {
     answer_level: QuestionAnswerLevel;
-    id: number | null;
+    booking_row_id: number;
     line_removed: number;
     string_id: number | null;
     unit_index: number;
@@ -393,10 +389,13 @@ const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
 type LineAnswerScope = "booked" | "hidden";
 
+const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`;
+
+/** A hidden row can hold only its original, when staff cleared the answer
+ * before the ticket stopped being booked. */
 const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
-  booked: sql`(line.id IS NULL OR pair.unit_index < line.quantity)
-    AND (booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`,
-  hidden: sql`given.id IS NOT NULL AND pair.unit_index >= line.quantity`,
+  booked: sql`(line.id IS NULL OR pair.unit_index < line.quantity) AND ${HAS_TEXT}`,
+  hidden: sql`pair.unit_index >= line.quantity AND ${HAS_TEXT}`,
 };
 
 const comparedLineAnswers = (
@@ -411,7 +410,7 @@ const comparedLineAnswers = (
       WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
     )
     SELECT pair.question_id, pair.unit_index, ${COMPARED_LINE_TEXTS.list},
-      given.id, given.string_id,
+      pair.booking_row_id, given.string_id,
       COALESCE(booked.answer_level, question.answer_level) AS answer_level,
       COALESCE(line.listing_id, booked.listing_id) AS listing_id,
       COALESCE(line.parent_listing_id, booked.parent_listing_id) AS parent_listing_id,
@@ -449,8 +448,8 @@ export const getBookedLineAnswers = async (
       ...lineSlotOfRow(row),
       ...(await comparedTexts(row, readFreeText)),
       answerLevel: row.answer_level,
+      bookingRowId: row.booking_row_id,
       changesPrice: false,
-      id: row.id,
       lineRemoved: row.line_removed === 1,
       startAt: row.start_at,
       stringId: row.string_id,

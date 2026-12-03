@@ -3,6 +3,7 @@ import type {
   ListingAttendeeRow,
 } from "#db/attendee-types.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type {
   AnswerRowDate,
   AnswerRowIdentity,
@@ -170,8 +171,10 @@ export const parseEditLineAnswers = async (
     return field ? [{ ...field, name, text }] : [];
   });
   if (edited.length === 0) return okResult([]);
+  // The parse skips a field whose text matches the stored text. A replica can
+  // lag behind a recent save, so this read uses the primary.
   const [saved, { questionListingMap, questions }] = await Promise.all([
-    savedTexts(attendeeId),
+    runWithPrimaryReads(() => savedTexts(attendeeId)),
     questionsForAnswerSlots(desired),
   ]);
   const questionsById = byId(questions);

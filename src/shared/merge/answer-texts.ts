@@ -2,6 +2,7 @@
  * read before the merge batch deletes the source's rows. */
 
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { TextAnswer } from "#db/question-types.ts";
 import {
   getAttendeeLineAnswers,
@@ -50,13 +51,17 @@ export const mergedFreeTexts = async (
   textAnswers: TextAnswer[];
 }> => {
   const ownerKey = () => Promise.resolve(privateKey);
+  // The merge replaces the target's answers with this set. A replica can lag
+  // behind a recent save, so these reads use the primary.
   const [targetTexts, sourceTexts, targetLines, sourceLines] =
-    await Promise.all([
-      getAttendeeTextAnswers(targetId, privateKey),
-      getAttendeeTextAnswers(sourceId, privateKey),
-      getAttendeeLineAnswers(targetId, ownerKey),
-      getAttendeeLineAnswers(sourceId, ownerKey),
-    ]);
+    await runWithPrimaryReads(() =>
+      Promise.all([
+        getAttendeeTextAnswers(targetId, privateKey),
+        getAttendeeTextAnswers(sourceId, privateKey),
+        getAttendeeLineAnswers(targetId, ownerKey),
+        getAttendeeLineAnswers(sourceId, ownerKey),
+      ]),
+    );
   return {
     lineAnswers: keptLineAnswers(targetLines, sourceLines, copiedRows),
     textAnswers: textAnswersOf(new Map([...sourceTexts, ...targetTexts])),

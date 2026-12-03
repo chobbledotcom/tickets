@@ -13,6 +13,7 @@ import {
 } from "#db/payment-references.ts";
 import {
   type ProcessedPayment,
+  releaseReservation,
   reserveSession,
 } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
@@ -81,6 +82,11 @@ export const finalizeReservedPayment = async (
 export const reservedPayment = async (sessionId: string): Promise<void> => {
   await reserveSession(sessionId);
 };
+
+/** The delivery that held the payment row failed before it stored anything,
+ * and gave the row back. */
+export const releasedPayment = (sessionId: string): Promise<void> =>
+  releaseReservation(sessionId);
 
 /** Reserve and finalize a payment row for tests that only need completed state. */
 export const finalizeProcessedPayment = async (

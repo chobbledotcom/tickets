@@ -21,7 +21,7 @@ import { nowIso } from "#shared/now.ts";
 import { newReceiptLegs } from "#shared/receipt-replay.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
+import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import { toApiAttendee } from "./api-attendees.ts";
 import {
   type AttendeeToUpdate,
@@ -65,8 +65,8 @@ const updateFromParsed = async (
   if (!receipts.ok) return apiErrorResponse(receipts.error);
   // A tax change needs the operator to confirm it, as the Edit tab asks. The
   // API has no preview to confirm, so it refuses the update.
-  const taxPlan = await buildTaxSavePlan(attendee.id);
-  if (taxPlan.preview.changed) return apiErrorResponse(REFUSALS.tax_changed);
+  const taxPlan = await confirmedTaxSavePlanOrNull(attendee.id, null);
+  if (taxPlan === null) return apiErrorResponse(REFUSALS.tax_changed);
   const saved = await saveAttendeeEdit({
     activity: `Attendee '${parsed.contact.name}' updated via API`,
     answers: parsed.answers,

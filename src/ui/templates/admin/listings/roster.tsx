@@ -5,6 +5,7 @@ import {
   attendeeListOrder,
 } from "#shared/attendee-list-controls.ts";
 import {
+  type AttendeeTableRow,
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
@@ -16,7 +17,7 @@ import {
   calculateTotalRevenue,
   getCheckedInStats,
 } from "#templates/admin/detail-rows.tsx";
-import { type Attendee, type AttendeeTableRow, isPaidListing } from "#types";
+import { type Attendee, isPaidListing } from "#types";
 import {
   AddAttendeeSection,
   AttendeesSection,

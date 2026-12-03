@@ -1,6 +1,6 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { bookingRowDelete } from "#db/attendees/booking-rows.ts";
-import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import { bookingSlotKey, slotOfRow } from "#db/attendees/booking-slot.ts";
 import {
   moveLineAnswerHistory,
   moveRemovedLineAnswerHistory,
@@ -23,8 +23,6 @@ const bookingInsertStatement = (
     // A quantity-0 line carries no check-in, so a ghost cannot arrive checked in.
     checkedIn: booking.quantity > 0 ? booking.checked_in : 0,
   });
-
-type HistorySlot = Parameters<typeof moveLineAnswerHistory>[2][number];
 
 /** What the merge does with one source booking. */
 type BookingMove = "moved" | "replaced" | "skipped";
@@ -59,12 +57,7 @@ export const mergeBookingWrites = (
   const kinds = moves.map(({ move }) => move);
   const replaced = moves.filter(({ move }) => move === "replaced");
   const copied = moves.filter(({ move }) => move !== "skipped");
-  const movedSlots: HistorySlot[] = copied.map(({ row }) => [
-    row.listing_id,
-    row.start_at,
-    row.parent_listing_id,
-    row.package_group_id,
-  ]);
+  const movedSlots = copied.map(({ row }) => slotOfRow(row));
   return {
     bookingsMoved: kinds.filter((kind) => kind === "moved").length,
     bookingsReplacedTarget: replaced.length,

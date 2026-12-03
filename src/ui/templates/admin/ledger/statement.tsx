@@ -4,7 +4,7 @@ import { sameAccount } from "#shared/ledger/account.ts";
 import type { StatementLine } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { ledgerEntryAddHref } from "#shared/ledger-links.ts";
-import { renderAdminPage } from "#templates/admin/admin-page.tsx";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   type AccountCell,
   humanDescription,
@@ -179,12 +179,14 @@ export const adminAccountStatementPage = (
   names: LedgerNames,
   session: AdminSession,
 ): string =>
-  renderAdminPage(
-    "ledger",
+  renderAdminPageSpec({
+    body: (
+      <AccountStatementSection
+        ledger={{ account, lines, names }}
+        returnUrl={`/admin/ledger/${account.type}/${account.id}`}
+      />
+    ),
+    route: "ledger",
     session,
-    t("admin.ledger.statement_heading"),
-    <AccountStatementSection
-      ledger={{ account, lines, names }}
-      returnUrl={`/admin/ledger/${account.type}/${account.id}`}
-    />,
-  );
+    title: t("admin.ledger.statement_heading"),
+  });

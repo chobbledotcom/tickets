@@ -33,20 +33,67 @@ test("the payable-link control removes a pending link's cancellation handle", as
   ).toEqual(clean);
 });
 
-test("keeps checkout answers through the retry deadline measured from the Square link bind", async () => {
-  const clean = records(await squareModelData(), "PaidAnswerFacts");
-  expect(clean).toEqual([
-    { ageState: "native_before", answersKept: true, handleGone: true },
-    { ageState: "margin_at", answersKept: true, handleGone: true },
-    { ageState: "margin_after", answersKept: false, handleGone: true },
-  ]);
-  const control = requireValue(controls[1], "No early answer cleanup control.");
-  expect(records(await control.data(), "PaidAnswerFacts")).toEqual([
-    clean[0],
-    { ageState: "margin_at", answersKept: false, handleGone: true },
-    clean[2],
+test("keeps a sealed order through the retry deadline measured from the Square link bind, and removes it after", async () => {
+  expect(records(await squareModelData(), "PaidOrderFacts")).toEqual([
+    { at: "native_before", handleGone: true, kept: true },
+    { at: "margin_at", handleGone: true, kept: true },
+    { at: "margin_after", handleGone: true, kept: false },
   ]);
 });
+
+test("keeps released text through the retries after the end that the expiry task saw, and removes it after them and the payments retention", async () => {
+  expect(records(await squareModelData(), "ReleasedTextFacts")).toEqual([
+    {
+      at: "retry_at",
+      endRetryElapsed: false,
+      handleGone: true,
+      kept: true,
+      paymentsRetentionElapsed: false,
+    },
+    {
+      at: "hold_after",
+      endRetryElapsed: true,
+      handleGone: true,
+      kept: false,
+      paymentsRetentionElapsed: true,
+    },
+  ]);
+});
+
+const answerControls = [
+  [1, "lost answers before Square settlement", "PaidOrderFacts", "margin_at"],
+  [
+    2,
+    "answers kept after the Square retry deadline",
+    "PaidOrderFacts",
+    "margin_after",
+  ],
+  [
+    3,
+    "released text lost inside the retries after the link end",
+    "ReleasedTextFacts",
+    "retry_at",
+  ],
+  [
+    4,
+    "released text kept after its retries and payments retention",
+    "ReleasedTextFacts",
+    "hold_after",
+  ],
+] as const;
+
+for (const [index, name, table, at] of answerControls) {
+  test(`the control "${name}" flips only the ${at} sample`, async () => {
+    const clean = records(await squareModelData(), table);
+    const control = requireValue(controls[index], `No control ${name}.`);
+    expect(control.name).toBe(name);
+    expect(records(await control.data(), table)).toEqual(
+      clean.map((fact) =>
+        fact.at === at ? { ...fact, kept: !fact.kept } : fact,
+      ),
+    );
+  });
+}
 
 const eventOf = (id: string) =>
   requireValue(

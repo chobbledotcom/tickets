@@ -17,10 +17,13 @@ import {
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   bookedThree,
+  confirmDelete,
+  deletePath,
   HIDDEN,
   hidden,
   type Shop,
   setQuantity,
+  tabText,
   withBooking,
 } from "#test/blackbox/hidden-answers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -57,13 +60,6 @@ const flashesOf = (html: string): [string, string][] =>
     ),
   ].map(([, style = "", text = ""]) => [style, text.trim()]);
 
-/** The text of one tab of the attendee page. */
-const tabText = async (shop: Shop & { id: number }, tab = "") =>
-  textOf((await shop.owner.get(`/admin/attendees/${shop.id}${tab}`)).html);
-
-const deletePath = (id: number) =>
-  `/admin/attendees/${id}/delete-hidden-answers`;
-
 /** The value of one hidden field of the owner's delete page. */
 const ownerFormValue = async (
   shop: Shop & { id: number },
@@ -79,14 +75,6 @@ const ownerFormValue = async (
 /** The answers that the delete page offers to delete. */
 const offeredIds = (shop: Shop & { id: number }): Promise<string> =>
   ownerFormValue(shop, "answer_ids");
-
-/** The owner confirms the delete page. `answerIds` replaces the answers that
- * the page offers, as a page opened earlier sends them. */
-const confirmDelete = (shop: Shop & { id: number }, answerIds?: string) =>
-  shop.owner.submit(deletePath(shop.id), {
-    confirmIdentifier: "PTA Parent",
-    ...(answerIds === undefined ? {} : { answer_ids: answerIds }),
-  });
 
 /** Each role below staff, as a visitor with its session. */
 const rolesBelowStaff = async (): Promise<[string, App][]> => [

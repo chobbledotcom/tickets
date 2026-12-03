@@ -376,8 +376,9 @@ export const attendeeTables = declaredTables([
     // between checkout creation and payment. A current checkout keeps its
     // text in the sealed order instead. Sealed with DB_ENCRYPTION_KEY and
     // keyed by the HMAC of the session id that the checkout had. Settlement
-    // deletes the row. Survivors prune on the payments clock, and a Square
-    // row also waits for Square's own link lifetime and the webhook retries.
+    // deletes the row. Survivors prune on the payments clock. A Square row
+    // also waits while its handle row stays, and for the webhook retries
+    // after the end that the expiry task saw.
     // Drop the table in a later release, once no checkout from before this
     // release can still be paid.
     "checkout_pending_answers",

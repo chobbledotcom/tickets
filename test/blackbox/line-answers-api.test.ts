@@ -7,10 +7,11 @@ import * as v from "valibot";
 import type { Api } from "#test/blackbox/api.ts";
 import {
   addQuestion,
+  answerOnDate,
   attendeeIds,
   BookedLine,
   type Discos,
-  linesOnDates,
+  datedBuyer,
   openChildNote,
   openDailyFair,
   openDiscos,
@@ -294,22 +295,13 @@ describeWithEnv(
         fair,
         question: note,
       } = await openDailyFair("Day note", "listing");
-      const dates = ["2027-01-02", "2027-01-04"];
-      const onDay = (date: string, freeText: string) => ({
-        freeText,
-        line: { listing_id: fair.id, start_at: `${date}T00:00:00Z` },
-        questionId: note,
-      });
-      const id = await created(api, {
-        answers: dates.map((date, day) => onDay(date, `Day ${day + 1}`)),
-        lines: linesOnDates(fair, dates),
-      });
+      const id = await created(api, datedBuyer(note, fair));
 
       const ambiguous = await api.put(`${CREATE}/${id}`, {
         answers: [lineAnswer(note, fair, "Either day")],
       });
       const dated = await api.put(`${CREATE}/${id}`, {
-        answers: [onDay("2027-01-04", "Second day")],
+        answers: [answerOnDate(note, fair, "2027-01-04", "Second day")],
       });
 
       expect([ambiguous.status, ambiguous.body]).toEqual([

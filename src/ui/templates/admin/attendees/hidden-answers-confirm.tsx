@@ -1,7 +1,7 @@
 /** The page that deletes the answers no booked ticket shows. */
 
 import { t } from "#i18n";
-import type { HiddenLineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import type { KeyedLineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { HiddenAnswerList } from "#templates/admin/attendee-warnings.tsx";
 import { attendeeRouteConfirm } from "#templates/admin/attendees.tsx";
 import type { Attendee } from "#types";
@@ -18,12 +18,15 @@ const hiddenAnswersConfirm = {
  * answers that the operator saw, so the delete never takes another one. */
 export const adminHiddenAnswersPage = attendeeRouteConfirm<{
   attendee: Attendee;
-  hiddenAnswers: HiddenLineAnswerRow[];
+  hiddenAnswers: KeyedLineAnswerRow[];
 }>("delete-hidden-answers", hiddenAnswersConfirm, ({ hiddenAnswers }) => ({
   body: <HiddenAnswerList answers={hiddenAnswers} />,
   hiddenFields: {
     answer_ids: hiddenAnswers
-      .map(({ id, stringId }) => `${id}:${stringId}`)
+      .map(
+        ({ bookingRowId, questionId, stringId, unit }) =>
+          `${bookingRowId}:${questionId}:${unit}:${stringId ?? ""}`,
+      )
       .join(","),
   },
 }));

@@ -6,12 +6,12 @@ import {
   type ConfirmedAnswer,
   deleteHiddenLineAnswers,
 } from "#db/questions/attendee-answers/hidden.ts";
+import { isNotNullish } from "#fp";
 import { t } from "#i18n";
-import { loadHiddenLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
+import { loadLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import {
   adminHiddenAnswersPage,
   adminNoHiddenAnswersPage,
@@ -25,22 +25,41 @@ const ACTION = "delete-hidden-answers";
 
 const PATTERN = "/admin/attendees/:attendeeId/delete-hidden-answers";
 
-/** The stored row and text IDs from the confirmation page. */
-const confirmedAnswersOrNull = (form: FormParams): ConfirmedAnswer[] | null => {
-  const values = form.getString("answer_ids").split(",");
-  const answers = values.map((value) => value.split(":").map(Number));
-  return answers.every(isAnswerPair) ? answers : null;
-};
+/** A stored id: a whole number from 1, short enough to stay exact. */
+const ID = "[1-9]\\d{0,14}";
 
-const isAnswerPair = (pair: number[]): pair is ConfirmedAnswer =>
-  pair.length === 2 && pair.every(isPositiveSafeInteger);
+/** One confirmed answer: its line, question and ticket (from 0), then its
+ * current text, which is empty when only the original was left. */
+const CONFIRMED_ANSWER = new RegExp(`^(${ID}):(${ID}):(\\d{1,15}):(${ID})?$`);
+
+const toConfirmedAnswer = ([
+  ,
+  bookingRowId,
+  questionId,
+  unitIndex,
+  stringId,
+]: RegExpExecArray): ConfirmedAnswer => [
+  Number(bookingRowId),
+  Number(questionId),
+  Number(unitIndex),
+  stringId === undefined ? null : Number(stringId),
+];
+
+/** The answers from the confirmation page, or null when one is not valid. */
+const confirmedAnswersOrNull = (form: FormParams): ConfirmedAnswer[] | null => {
+  const matches = form
+    .getString("answer_ids")
+    .split(",")
+    .map((value) => CONFIRMED_ANSWER.exec(value));
+  return matches.every(isNotNullish) ? matches.map(toConfirmedAnswer) : null;
+};
 
 /** Only the page reads the hidden answers. The POST takes the answers that
  * the page sent. */
 const handleHiddenAnswersGet = attendeeActions[ACTION].page(
   PATTERN,
   async ({ attendee }) => {
-    const hiddenAnswers = await loadHiddenLineAnswerRows(attendee.id);
+    const hiddenAnswers = await loadLineAnswerRows(attendee.id, "hidden");
     return hiddenAnswers.length === 0
       ? {
           reason: t("attendee_warnings.no_hidden_answers"),

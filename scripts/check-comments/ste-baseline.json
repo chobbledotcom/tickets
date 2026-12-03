@@ -1368,7 +1368,7 @@
     "long-sentence": 7,
     "wordy": 2,
     "contraction": 2,
-    "semicolon": 7,
+    "semicolon": 6,
     "banned-modal": 9
   },
   "src/shared/update.ts": {
@@ -1511,10 +1511,6 @@
   "src/ui/templates/admin/activity-log.tsx": {
     "long-sentence": 4,
     "semicolon": 2
-  },
-  "src/ui/templates/admin/admin-page.tsx": {
-    "long-sentence": 4,
-    "semicolon": 4
   },
   "src/ui/templates/admin/attendee-detail.tsx": {
     "long-sentence": 3,

@@ -267,8 +267,8 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   broken, such as an uploaded file, uses `requiredMapValueWithMessage`. A
   whole-number form field parses with `parseSignedInt` and names its rule with
   `validateWholeNumber`. A page opens
-  through `renderAdminPage` or `renderAdminPageSpec` at its own call site, not
-  through a local wrapper. `src/features/admin/built-site-form.ts`,
+  through `renderAdminPageSpec` at its own call site, not through a local
+  wrapper. `src/features/admin/built-site-form.ts`,
   `src/features/admin/images.ts` and `src/ui/templates/fields/modifier.ts` are
   the shapes to copy.
 - **Adopt a new pattern everywhere it fits**: When you write a helper or a

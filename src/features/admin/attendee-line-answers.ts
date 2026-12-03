@@ -18,10 +18,11 @@ export type LineAnswerRow = {
   notes: string[];
 };
 
-export type HiddenLineAnswerRow = LineAnswerRow & {
-  id: number;
-  stringId: number;
-};
+/** An answer row with the line, question and ticket that key it. `stringId`
+ * is the text that the answer has now, or null when only the original is
+ * left. */
+export type KeyedLineAnswerRow = LineAnswerRow &
+  Pick<BookedLineAnswer, "bookingRowId" | "questionId" | "stringId" | "unit">;
 
 /** A removed line already shows its original as the answer, not as a change. */
 const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
@@ -31,10 +32,13 @@ const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
   ...(answer.lineRemoved ? [t("attendee_detail.no_longer_booked")] : []),
 ];
 
-const loadAnswerRows = async (
+/** The answers of one scope: `booked` gives the answers on booked tickets and
+ * the original answers of removed lines. `hidden` gives the answers on
+ * tickets that the booking no longer holds. */
+export const loadLineAnswerRows = async (
   attendeeId: number,
   scope: Parameters<typeof getBookedLineAnswers>[2],
-) => {
+): Promise<KeyedLineAnswerRow[]> => {
   const answers = await getBookedLineAnswers(
     attendeeId,
     requireRequestPrivateKey,
@@ -51,31 +55,16 @@ const loadAnswerRows = async (
     const text = showOriginal ? answer.answerAtBooking : answer.answer;
     return {
       answer: text ?? t("attendee_form.no_answer"),
-      id: answer.id,
+      bookingRowId: answer.bookingRowId,
       name: datedTicketAnswerName(
         { answerLevel: answer.answerLevel, text: wording },
         { slot: answer, startAt: answer.startAt, unit: answer.unit },
         names,
       ),
       notes: lineAnswerNotes(answer),
+      questionId: answer.questionId,
       stringId: answer.stringId,
+      unit: answer.unit,
     };
   });
 };
-
-/** Answers on booked tickets and the original answers of removed lines. */
-export const loadLineAnswerRows = (
-  attendeeId: number,
-): Promise<LineAnswerRow[]> => loadAnswerRows(attendeeId, "booked");
-
-/** Answers on tickets that the booking no longer holds. */
-export const loadHiddenLineAnswerRows = async (
-  attendeeId: number,
-): Promise<HiddenLineAnswerRow[]> =>
-  (await loadAnswerRows(attendeeId, "hidden")).map(
-    ({ id, stringId, ...row }) => ({
-      ...row,
-      id: requireValue(id, "A hidden answer has no stored row"),
-      stringId: requireValue(stringId, "A hidden answer has no stored text"),
-    }),
-  );
