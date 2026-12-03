@@ -19,7 +19,6 @@ import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
 import {
   ATTENDEE_FORM_ID,
   type ParsedAttendeeForm,
-  receiptsOf,
   toCreateInput,
   toLedgerOrder,
 } from "#routes/admin/attendee-form-model.ts";
@@ -34,7 +33,7 @@ import { redirect } from "#routes/response.ts";
 import { createdBookingEntries } from "#shared/booking.ts";
 import {
   apiCreateLedgerPoster,
-  remainingBalanceOf,
+  NO_RECEIPTS,
 } from "#shared/checkout-complete.ts";
 import type { TaxSavePlan } from "#shared/tax/save.ts";
 import { queueManualAddWebhooks } from "#shared/webhook/delivery.ts";
@@ -89,12 +88,10 @@ export const applyCreate = async (
     return { ok: false, saveError: t("attendee_form.error_no_lines") };
   }
   // Admin manual add can deliberately overbook (a warning shows, the system
-  // does not block). The poster records the sale legs at the lines' prices
-  // plus the payment and adjustment legs in the same create transaction. The
-  // input carries the projected net as remainingBalance, so the attendee owes
-  // the tax-inclusive total minus what was paid or written off.
-  const receipts = receiptsOf(parsed);
-  const order = toLedgerOrder(parsed, receipts.adjustments);
+  // does not block). The poster records the sale legs at the lines' prices in
+  // the same create transaction, so the attendee owes the tax-inclusive total.
+  // Money received later goes through the Ledger tab.
+  const order = toLedgerOrder(parsed);
   // The form takes no answers, but the record keeps the questions asked.
   const answerWork = await answersCreationWork(
     null,
@@ -105,10 +102,10 @@ export const applyCreate = async (
       ...input,
       allowOverbook: true,
       emailPending: emailPendingForAdminLines(parsed.lines.map(adminLineSend)),
-      remainingBalance: remainingBalanceOf(order, receipts),
+      remainingBalance: order.tax.total,
       source: "admin",
     },
-    creationWorkInOrder(apiCreateLedgerPoster(order, receipts), answerWork),
+    creationWorkInOrder(apiCreateLedgerPoster(order, NO_RECEIPTS), answerWork),
   );
   if (!createResult.success) {
     return { ok: false, saveError: t("attendee_form.error_capacity") };
