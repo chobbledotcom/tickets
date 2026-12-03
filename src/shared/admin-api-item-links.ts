@@ -1,0 +1,59 @@
+// effects: pure
+/** The wire shape of a record link: the kind of record and its id. Images,
+ *  reviews, and the link options endpoint share it. */
+
+import * as v from "valibot";
+import {
+  type ItemLinkTarget,
+  type ItemLinkType,
+  ItemLinkTypeSchema,
+} from "#shared/item-links/target.ts";
+
+/** One malformed link answers the same sentence, whichever field names it. */
+const ITEM_REFUSAL =
+  "Each link needs an item_type of listing, group, news, page, and a whole item_id";
+
+/** One record a link points at. */
+export const ItemRefSchema = v.object({
+  item_id: v.number(ITEM_REFUSAL),
+  item_type: v.picklist(ItemLinkTypeSchema.options, ITEM_REFUSAL),
+});
+
+/** One link option the admin can pick. */
+export const ItemLinkOptionSchema = v.object({
+  active: v.boolean(),
+  id: v.number(),
+  label: v.string(),
+  type: ItemLinkTypeSchema,
+});
+
+/** The list answer the item-links endpoint sends. */
+export const ItemLinksAnswerSchema = v.looseObject({
+  "item-links": v.array(ItemLinkOptionSchema),
+});
+
+/** The id and links every record row that carries links answers with. */
+export const ItemRefsRow = {
+  id: v.number(),
+  items: v.array(ItemRefSchema),
+};
+
+/** One record link as the wire carries it. */
+const wireItemRef = (
+  id: number,
+  itemType: ItemLinkType,
+): { item_id: number; item_type: ItemLinkType } => ({
+  item_id: id,
+  item_type: itemType,
+});
+
+/** Map source links into the wire shape, with one id and type accessor. */
+export const wireItemRefs = <T>(
+  items: readonly T[],
+  id: (item: T) => number,
+  type: (item: T) => ItemLinkType,
+) => items.map((item) => wireItemRef(id(item), type(item)));
+
+/** Map link targets into the wire shape. */
+export const wireItemTargets = (targets: readonly ItemLinkTarget[]) =>
+  targets.map(({ id, kind }) => wireItemRef(id, kind));

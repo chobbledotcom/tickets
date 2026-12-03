@@ -11,7 +11,12 @@ import {
   indexedWrites,
   unclaimedIndexCondition,
 } from "#db/blind-index-writes.ts";
-import { executeBatch, type TxScope, withTransaction } from "#db/client.ts";
+import {
+  executeBatch,
+  queryAllPrimary,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
 import type { FillableRead } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
@@ -23,6 +28,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
+import { groupToMap } from "#fp";
 import {
   type ItemLinkTarget,
   type ItemLinkType,
@@ -48,20 +54,46 @@ export const getAllReviews = (): Promise<Review[]> =>
 /** One review by id, or null when it is gone. */
 export const getReviewById = (id: number) => records.reviews.find(id);
 
+/** The item links of many reviews, keyed by review id. A review with no links
+ *  is absent from the map. */
+type ReviewLinkRow = {
+  itemId: number;
+  itemType: ItemLinkType;
+  reviewId: number;
+};
+
+const getItemTargetsForReviewsWith =
+  (read: typeof readRows) =>
+  async (
+    reviewIds: readonly number[],
+  ): Promise<ReadonlyMap<number, readonly ItemLinkTarget[]>> => {
+    if (reviewIds.length === 0) return new Map();
+    const rows: ReviewLinkRow[] = await read(
+      itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
+        (use) => ({
+          itemId: use.itemId,
+          itemType: use.itemType as Expr<ItemLinkType>,
+          reviewId: use.reviewId,
+        }),
+      ),
+    );
+    return groupToMap(
+      (row: ReviewLinkRow) => row.reviewId,
+      (row: ReviewLinkRow) => itemLinkTargets.of(row.itemType)(row.itemId),
+    )(rows);
+  };
+
+export const getItemTargetsForReviews = getItemTargetsForReviewsWith(readRows);
+
+/** Read a successful write's links without relying on replica freshness. */
+export const getItemTargetsForReviewsOnPrimary =
+  getItemTargetsForReviewsWith(queryAllPrimary);
+
 /** The item links of one review. */
 export const getItemTargetsForReview = async (
   reviewId: number,
-): Promise<ItemLinkTarget[]> => {
-  const rows = await readRows(
-    itemLinksOfOwner(tables.review_uses, tables.reviews, reviewId).select(
-      (use) => ({
-        itemId: use.itemId,
-        itemType: use.itemType as Expr<ItemLinkType>,
-      }),
-    ),
-  );
-  return rows.map((use) => itemLinkTargets.of(use.itemType)(use.itemId));
-};
+): Promise<readonly ItemLinkTarget[]> =>
+  (await getItemTargetsForReviews([reviewId])).get(reviewId) ?? [];
 
 /** The reviews linked to one record, newest first. The public page shows them.
  *  A record with no links gives an empty list. */
@@ -130,18 +162,21 @@ const indexedReviewWrites = indexedWrites({
   table: tables.reviews,
 });
 
-/** Run one indexed write and replace that review's links in its transaction. */
+/** Run one indexed write and replace links only when supplied. */
 const withReviewLinks = async <Refusal extends string>(
-  input: ReviewInput,
+  items: ReviewInput["items"],
   write: (tx: TxScope) => Promise<Result<Review, Refusal>>,
 ): Promise<Result<Review, Refusal | "itemsMissing">> =>
   withTransaction(async (tx) => {
-    if ((await missingItemLinkTargets(tx, input.items)).length > 0) {
+    if (
+      items !== null &&
+      (await missingItemLinkTargets(tx, items)).length > 0
+    ) {
       return errorResult("itemsMissing");
     }
     const saved = await write(tx);
     if (!saved.ok) return saved;
-    await reviewLinks.replace(saved.value.id, input.items, tx);
+    if (items !== null) await reviewLinks.replace(saved.value.id, items, tx);
     return saved;
   });
 
@@ -150,14 +185,16 @@ const withReviewLinks = async <Refusal extends string>(
  *  record that is gone answers `itemsMissing`. */
 export const reviewWrites = {
   create: (input: ReviewInput): Promise<Result<Review, ReviewWriteError>> =>
-    withReviewLinks(input, (tx) =>
+    withReviewLinks(input.items, (tx) =>
       indexedReviewWrites.create(input, undefined, tx),
     ),
   update: (
     id: number,
     input: ReviewInput,
   ): Promise<Result<Review, ReviewWriteError | "notFound">> =>
-    withReviewLinks(input, (tx) => indexedReviewWrites.update(id, input, tx)),
+    withReviewLinks(input.items, (tx) =>
+      indexedReviewWrites.update(id, input, tx),
+    ),
 };
 
 /** Remove one review and its item links. */
