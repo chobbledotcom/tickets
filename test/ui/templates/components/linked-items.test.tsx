@@ -29,6 +29,8 @@ const moreListings: LinkedItemsMore = {
   label: (type) => `More ${type}`,
 };
 
+const moreListingsSix: LinkedItemsMore = { ...moreListings, minimum: 6 };
+
 const renderListings = (
   options: readonly LinkedItemOption[],
   more?: LinkedItemsMore,
@@ -55,8 +57,9 @@ const listings = (
  *  disclosure. */
 const initialAndHidden = (
   options: readonly LinkedItemOption[],
+  more: LinkedItemsMore = moreListings,
 ): { hidden: string[]; initial: string[] } => {
-  const html = renderListings(options, moreListings);
+  const html = renderListings(options, more);
   const moreAt = html.indexOf('<details class="linked-items-more">');
   return {
     hidden: moreAt < 0 ? [] : valuesIn(html.slice(moreAt)),
@@ -254,6 +257,43 @@ describe("LinkedItemsCheckboxes", () => {
       hidden: [],
       initial: ["listing:3", "listing:2", "listing:1"],
     });
+  });
+
+  test("uses six as the smallest first block", () => {
+    expect(
+      initialAndHidden(
+        listings([
+          "listing:7",
+          "listing:6",
+          "listing:5",
+          "listing:4",
+          "listing:3",
+          "listing:2",
+          "listing:1",
+        ]),
+        moreListingsSix,
+      ),
+    ).toEqual({
+      hidden: ["listing:1"],
+      initial: [
+        "listing:7",
+        "listing:6",
+        "listing:5",
+        "listing:4",
+        "listing:3",
+        "listing:2",
+      ],
+    });
+  });
+
+  test("gives each label and checkbox the full title", () => {
+    const title = "A very long listing title that truncates";
+    const html = renderListings([option("listing:2", { label: title })]);
+
+    expectIncludesAll(html, [
+      `<span class="linked-item-title" title="${title}">`,
+      '<label><input name="linked" type="checkbox" value="listing:2"',
+    ]);
   });
 
   test("renders the leading control under the only grid heading", () => {

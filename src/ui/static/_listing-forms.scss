@@ -160,12 +160,16 @@ select[data-package-members] {
   margin-top: var(--space-s);
 }
 
-.checkboxes.linked-items-options label {
+.checkboxes.linked-items-options .linked-item-title {
   display: block;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.checkboxes.linked-items-options .linked-item-title label {
+  display: inline;
 }
 
 .checkboxes label,

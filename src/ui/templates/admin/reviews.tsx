@@ -64,6 +64,7 @@ const reviewLinkTypes: readonly ItemLinkOption["type"][] = [
 ];
 
 const reviewLinkColumns = 3;
+const reviewLinkMinimum = 6;
 
 const reviewMoreLabel = (type: string): string =>
   t("reviews.linked_items.more", { type: type.toLowerCase() });
@@ -87,7 +88,11 @@ const renderFields = (links: ReviewLinkContent, review?: Review) => {
           heading={() => t("reviews.linked_items.heading")}
           layout="grid"
           links={{ options, selected }}
-          more={{ columns: reviewLinkColumns, label: reviewMoreLabel }}
+          more={{
+            columns: reviewLinkColumns,
+            label: reviewMoreLabel,
+            minimum: reviewLinkMinimum,
+          }}
           name="reviewItems"
           note={(count) => <p>{t("reviews.linked_items.count", { count })}</p>}
           typeOrder={reviewLinkTypes}

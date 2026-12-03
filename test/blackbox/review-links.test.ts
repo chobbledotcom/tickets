@@ -23,6 +23,18 @@ import {
 const reviewUrl = (kind: string): string =>
   `https://example.com/reviews/${kind}`;
 
+/** Seven saved listings in creation order. */
+const sevenListings = async () => {
+  const first = await createTestListing({ name: "Listing 1" });
+  const second = await createTestListing({ name: "Listing 2" });
+  const third = await createTestListing({ name: "Listing 3" });
+  const fourth = await createTestListing({ name: "Listing 4" });
+  const fifth = await createTestListing({ name: "Listing 5" });
+  const sixth = await createTestListing({ name: "Listing 6" });
+  const seventh = await createTestListing({ name: "Listing 7" });
+  return [first, second, third, fourth, fifth, sixth, seventh] as const;
+};
+
 describeWithEnv("linked reviews", { db: true }, () => {
   test("shows a linked review on each kind of page", () =>
     withReviews(async (app) => {
@@ -129,57 +141,49 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect(html).not.toContain("Linked items (");
     }));
 
-  test("shows the three newest listings and hides the rest", () =>
+  test("shows the six newest listings and hides the rest", () =>
     withReviews(async (app) => {
-      const oldest = await createTestListing({ name: "Oldest link" });
-      const middle = await createTestListing({ name: "Middle link" });
-      const newer = await createTestListing({ name: "Newer link" });
-      const newest = await createTestListing({ name: "Newest link" });
+      const [first, second, third, fourth, fifth, sixth, seventh] =
+        await sevenListings();
 
       const html = (await app.get("/admin/site/reviews/new")).html;
-      const positions = [newest, newer, middle, oldest].map((listing) =>
-        html.indexOf(`value="listing:${listing.id}"`),
-      );
-      for (const at of positions) expect(at).toBeGreaterThan(-1);
-      expect(positions).toEqual(
-        positions.toSorted((left, right) => left - right),
-      );
-
+      const shown = [seventh, sixth, fifth, fourth, third, second];
       const moreAt = html.indexOf('<details class="linked-items-more">');
-      expect(moreAt).toBeGreaterThan(positions[2]!);
-      expect(positions[3]).toBeGreaterThan(moreAt);
-      expect(html).toContain("<summary>More listings</summary>");
-    }));
-
-  test("starts with linked listings and fills to three", () =>
-    withReviews(async (app) => {
-      const oldest = await createTestListing({ name: "Oldest link" });
-      const secondOldest = await createTestListing({ name: "Second oldest" });
-      const middle = await createTestListing({ name: "Middle link" });
-      const newer = await createTestListing({ name: "Newer link" });
-      const newest = await createTestListing({ name: "Newest link" });
-      await addLinkedReview(
-        app,
-        "Selected reviewer",
-        reviewUrl("selected"),
-        `listing:${oldest.id}`,
-      );
-
-      const html = (await app.get("/admin/site/reviews/1/edit")).html;
-      const moreAt = html.indexOf('<details class="linked-items-more">');
-      for (const listing of [oldest, newest, newer]) {
+      for (const listing of shown) {
         expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
           moreAt,
         );
       }
-      expect(html.indexOf(`value="listing:${oldest.id}"`)).toBeLessThan(
-        html.indexOf(`value="listing:${newest.id}"`),
+      expect(html.indexOf(`value="listing:${first.id}"`)).toBeGreaterThan(
+        moreAt,
       );
-      for (const listing of [middle, secondOldest]) {
-        expect(html.indexOf(`value="listing:${listing.id}"`)).toBeGreaterThan(
+      expect(html).toContain("<summary>More listings</summary>");
+    }));
+
+  test("starts with linked listings and fills to six", () =>
+    withReviews(async (app) => {
+      const [first, second, third, fourth, fifth, sixth, seventh] =
+        await sevenListings();
+      await addLinkedReview(
+        app,
+        "Selected reviewer",
+        reviewUrl("selected"),
+        `listing:${first.id}`,
+      );
+
+      const html = (await app.get("/admin/site/reviews/1/edit")).html;
+      const moreAt = html.indexOf('<details class="linked-items-more">');
+      for (const listing of [first, seventh, sixth, fifth, fourth, third]) {
+        expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
           moreAt,
         );
       }
+      expect(html.indexOf(`value="listing:${first.id}"`)).toBeLessThan(
+        html.indexOf(`value="listing:${seventh.id}"`),
+      );
+      expect(html.indexOf(`value="listing:${second.id}"`)).toBeGreaterThan(
+        moreAt,
+      );
     }));
 
   test("moves a review from one product to another", () =>

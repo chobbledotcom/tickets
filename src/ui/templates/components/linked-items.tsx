@@ -37,10 +37,12 @@ export type LinkedItemsHeading = (args: {
 }) => Child;
 
 /** The disclosure that reveals the options past the initial block. `columns`
- *  is both the block size and the grid width. */
+ *  is both the block size and the grid width. `minimum` is the smallest first
+ *  block and defaults to `columns`. */
 export type LinkedItemsMore = {
   columns: number;
   label: (type: string) => Child;
+  minimum?: number | undefined;
 };
 
 /** A sentence below the grid heading, for example the linked count. */
@@ -86,6 +88,7 @@ const selectedFirst = matchingFirst((option) => option.checked);
 const countLinked = (groups: readonly LinkedItemGroup[]): number =>
   groups.flatMap((group) => group.options).filter((option) => option.checked)
     .length;
+
 const optionCheckboxes =
   (name: string, order: "linked-first" | "as-listed" = "linked-first") =>
   (options: readonly LinkedItemOption[]): JSX.Element[] =>
@@ -93,16 +96,18 @@ const optionCheckboxes =
       ? selectedFirst(activeFirst(options))
       : options
     ).map((option) => (
-      <CheckboxLabel
-        checked={option.checked || undefined}
-        className={option.active ? undefined : "muted"}
-        {...(option.blocked ? { disabled: true } : {})}
-        label={option.label}
-        name={name}
-        value={option.value}
-      >
-        {option.blocked && <small class="muted">{option.blocked}</small>}
-      </CheckboxLabel>
+      <span class="linked-item-title" title={option.label}>
+        <CheckboxLabel
+          checked={option.checked || undefined}
+          className={option.active ? undefined : "muted"}
+          {...(option.blocked ? { disabled: true } : {})}
+          label={option.label}
+          name={name}
+          value={option.value}
+        >
+          {option.blocked && <small class="muted">{option.blocked}</small>}
+        </CheckboxLabel>
+      </span>
     ));
 /** One type's grid: its heading, the options it shows at first, and the
  *  button that reveals the rest. */
@@ -123,7 +128,7 @@ const LinkedItemsGridGroup = ({
     more === undefined
       ? 0
       : Math.max(
-          more.columns,
+          more.minimum ?? more.columns,
           Math.ceil(selected.length / more.columns) * more.columns,
         ) - selected.length;
   const visibleOptions =
