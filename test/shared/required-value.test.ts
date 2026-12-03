@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 
 describe("requireValue", () => {
   test("returns a present value", () => {
@@ -23,5 +23,17 @@ describe("requireValue", () => {
     expect(
       [0, false, ""].map((value) => requireValue(value, "missing")),
     ).toEqual([0, false, ""]);
+  });
+});
+
+describe("firstOf", () => {
+  test("returns the first item and the rest", () => {
+    expect(firstOf(["a", "b"], "empty")).toEqual(["a", "b"]);
+  });
+
+  test("throws the supplied message for an empty list", () => {
+    expect(() => firstOf([], "Expected a first item")).toThrow(
+      "Expected a first item",
+    );
   });
 });

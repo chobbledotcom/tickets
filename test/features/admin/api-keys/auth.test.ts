@@ -63,6 +63,7 @@ describeWithEnv("API key authentication", { db: true }, () => {
       const { apiKey } = await createTestApiKeyFull("Rate Limited");
       // Saturate the failed-attempt limit for the test's "direct" IP. Once
       // locked, even a valid key is rejected until the lockout expires.
+      // single-assignment-ignore: The test walks the retry attempts once.
       for (let i = 0; i < MAX_APIKEY_ATTEMPTS; i++) {
         await apiKeyLimiter.record("direct");
       }
@@ -85,6 +86,7 @@ describeWithEnv("API key authentication", { db: true }, () => {
         (body) => {
           expect(body.listings.length).toBeGreaterThan(0);
           expect(body.admin_level).toBe("owner");
+          expect(body.currency).toBe("GBP");
         },
       );
 

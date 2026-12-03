@@ -70,7 +70,7 @@ export const IMAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
   createResponse: ADMIN_API_EXAMPLE_CREATED_IMAGE,
   deleteBody: ADMIN_API_IMAGE_DELETE_BODY,
   desc: [
-    "List every image in the library, each with the records that show it. The list is in the library's own order: image name A to Z, with the older upload first when two images share a name.",
+    "List every image in the library, each with the records that show it. The list also says if the site can store files (storage_enabled). The list sorts by name, with the older upload first for images of the same name.",
     "Get one image by ID, with its two URLs and the records that show it.",
     "Upload an image (all content admins). The body carries the file's bytes as base64 text and the type the caller declares for them, and the server checks that type against the file's own bytes. The image shows nowhere until a record is linked to it.",
     "Update an image's name, alt text, or the records that show it (all fields optional). The records in items replace the stored links. An image on a news post or a page belongs to the site editors, so a manager cannot change it.",
@@ -78,5 +78,6 @@ export const IMAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
   ],
   entry: ADMIN_API_RESOURCES.images,
   example: ADMIN_API_EXAMPLE_IMAGE,
+  listExtras: { storage_enabled: true },
   updateBody: ADMIN_API_IMAGE_UPDATE_BODY,
 });

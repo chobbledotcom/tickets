@@ -29,5 +29,4 @@ export const groupPages = defineRecordPages(groupRecord, {
     guide: true,
   },
   renderFields: groupCreateFields,
-  resource: "groups",
 });

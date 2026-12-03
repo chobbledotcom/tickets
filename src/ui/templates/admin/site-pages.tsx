@@ -158,7 +158,6 @@ const sitePagePages = (nested: NestedPageRow[]) =>
       render: (roots) => pageTables(roots, nested),
     },
     renderFields: formFields(() => sitePageForm),
-    resource: "site.pages",
   });
 
 export const adminSitePagesListPage = (

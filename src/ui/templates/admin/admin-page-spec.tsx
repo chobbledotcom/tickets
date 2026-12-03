@@ -4,6 +4,7 @@
  * page opens through `renderAdminPageSpec`.
  */
 
+import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import {
   guideOf,
@@ -232,14 +233,41 @@ const pageGuideFooter = <TItem, TContext>(
   );
 };
 
-/** The render function a flash-carrying admin page exposes: given the viewer's
- *  session and optional error/success notices, it returns the page HTML. Shared
- *  by the single-form pages and the resource pages. */
+/** The render function of a page with notices from its route. It takes the
+ *  viewer and the notices, and returns the HTML. */
 export type FlashPageRenderer = (
   session: AdminSession,
   error?: string,
   success?: string,
 ) => string;
+
+/** The render function of a page with loaded data and notices from its route. */
+type FlashDataRenderer<Data> = (
+  session: AdminSession,
+  data: Data,
+  error?: string,
+  success?: string,
+) => string;
+
+/** A page that shows loaded data. A route can pass notices after the data. A
+ *  route with none passes the data alone. The viewer and the notices are not
+ *  known when the page is defined. */
+export const dataPageRenderer =
+  <Data,>(
+    route: AdminDestinationId,
+    titleKey: string,
+    renderBody: (data: Data) => Child,
+    guide?: true,
+  ): FlashDataRenderer<Data> =>
+  (session, data, error, success) =>
+    renderAdminPageSpec({
+      body: renderBody(data),
+      flash: { error, success },
+      guide,
+      route,
+      session,
+      title: t(titleKey),
+    });
 
 /** Open an admin page from its spec — the one render function every admin
  *  page goes through. */

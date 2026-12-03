@@ -215,7 +215,7 @@ const ANSWERS: Answer[] = [
   },
   {
     expected: {
-      error: "List scripts gave an answer this script cannot read.",
+      error: "List scripts returned an invalid response",
       ok: false,
     },
     name: "refuses a script list that lacks a field",
@@ -224,7 +224,7 @@ const ANSWERS: Answer[] = [
   },
   {
     expected: {
-      error: "List databases gave an answer this script cannot read.",
+      error: "List databases returned an invalid response",
       ok: false,
     },
     name: "refuses an answer that is not JSON",

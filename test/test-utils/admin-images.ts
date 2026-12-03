@@ -203,11 +203,6 @@ export const putImage = imageWrite("PUT");
 /** DELETE one image's JSON route as an owner API key. */
 export const deleteImage = imageWrite("DELETE");
 
-/** Assert the image library answers its 404 for this request. */
-export const expectImageNotFound = (
-  request: Promise<Response>,
-): Promise<unknown> => expectApiError(request, 404, "Image not found");
-
 /** Assert one image delete's answer: its status and error text. The
  *  confirmation defaults to the image's own name. */
 export const expectImageDeleteError = (

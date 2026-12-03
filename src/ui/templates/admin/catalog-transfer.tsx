@@ -5,35 +5,45 @@
  */
 
 import { t } from "#i18n";
-import { flashFormPage } from "#templates/admin/admin-page.tsx";
+import {
+  type FlashPageRenderer,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 
-export const adminCatalogImportPage = flashFormPage(
-  "catalog_transfer.page_title",
-  "catalogImport",
-  () => (
-    <>
-      <ProseHeading heading={t("catalog_transfer.heading")}>
-        <p>{t("catalog_transfer.description")}</p>
-      </ProseHeading>
-      <SaveForm
-        action="/admin/catalog/import"
-        enctype="multipart/form-data"
-        id="catalog-import"
-        submitLabel={t("catalog_transfer.upload_button")}
-      >
-        <label>
-          {t("catalog_transfer.file_label")}
-          <input
-            accept=".json,application/json"
-            name="catalogFile"
-            required
-            type="file"
-          />
-        </label>
-      </SaveForm>
-    </>
-  ),
-  true,
-);
+export const adminCatalogImportPage: FlashPageRenderer = (
+  session,
+  error,
+  success,
+) =>
+  renderAdminPageSpec({
+    body: (
+      <>
+        <ProseHeading heading={t("catalog_transfer.heading")}>
+          <p>{t("catalog_transfer.description")}</p>
+        </ProseHeading>
+        <SaveForm
+          action="/admin/catalog/import"
+          enctype="multipart/form-data"
+          id="catalog-import"
+          submitLabel={t("catalog_transfer.upload_button")}
+        >
+          <label>
+            {t("catalog_transfer.file_label")}
+            <input
+              accept=".json,application/json"
+              name="catalogFile"
+              required
+              type="file"
+            />
+          </label>
+        </SaveForm>
+      </>
+    ),
+    flash: { error, success },
+    guide: true,
+    route: "catalogImport",
+    session,
+    title: t("catalog_transfer.page_title"),
+  });

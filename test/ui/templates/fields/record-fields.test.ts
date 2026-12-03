@@ -129,6 +129,37 @@ describe("fieldsForm", () => {
     });
   });
 
+  test("a select takes its choices, a count its minimum, and a price its decimal hint", () => {
+    const [select, count, price] = fieldsForm([
+      {
+        choices: [{ label: "common.name", value: "one" }],
+        key: "choice",
+        kind: "select",
+        label: "common.name",
+      },
+      { key: "count", kind: "count", label: "common.name" },
+      { key: "price", kind: "price", label: "common.name" },
+    ] as const satisfies readonly FormField[])().fields;
+    expect(select).toEqual({
+      label: t("common.name"),
+      name: "choice",
+      options: [{ label: t("common.name"), value: "one" }],
+      type: "select",
+    });
+    expect(count).toMatchObject({
+      min: 0,
+      name: "count",
+      required: true,
+      type: "number",
+    });
+    expect(price).toMatchObject({
+      inputmode: "decimal",
+      name: "price",
+      required: true,
+      type: "text",
+    });
+  });
+
   test("a required box keeps the field's own refusal", () => {
     const form = fieldsForm([
       {

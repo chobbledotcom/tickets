@@ -208,6 +208,10 @@ describe("adminAttributeOptionEditPage", () => {
     );
   });
 
+  test("frames the listings count in the prose block", () => {
+    assertStringIncludes(html(), '<div class="prose"><h2>');
+  });
+
   test("omits the options column and texts (showOptions is false)", () => {
     // Only the Listing header, no Options column and no joined-texts cell.
     assertStringIncludes(html(), "<thead><tr><th>Listing</th></tr></thead>");
