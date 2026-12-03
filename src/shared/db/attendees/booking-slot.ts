@@ -11,7 +11,31 @@
  * it without dragging in the rest of the DB layer.
  */
 
+import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { seenBefore } from "#shared/seen-before.ts";
+
+/** The columns that name the booking slot of a row. */
+export type BookingSlotColumns = Pick<
+  ListingAttendeeRow,
+  "listing_id" | "package_group_id" | "parent_listing_id" | "start_at"
+>;
+
+/** The values that name a booking slot, in the column order of the
+ * `listing_attendees` unique index. */
+export type BookingSlotValues = readonly [
+  listingId: number,
+  startAt: string | null,
+  parentListingId: number,
+  packageGroupId: number,
+];
+
+/** The slot values of a stored booking row. */
+export const slotOfRow = (row: BookingSlotColumns): BookingSlotValues => [
+  row.listing_id,
+  row.start_at,
+  row.parent_listing_id,
+  row.package_group_id,
+];
 
 /** Identity of a booking slot:
  * `${listingId}|${date}|${parentListingId}|${packageGroupId}`. Two rows with

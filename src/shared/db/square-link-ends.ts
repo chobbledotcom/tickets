@@ -12,10 +12,16 @@
 
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { execute, queryAll } from "#db/client.ts";
+import { stagedLinkEndStatement } from "#db/checkout-pending-answers.ts";
+import {
+  execute,
+  executeBatch,
+  executeBatchWithResults,
+  queryAll,
+} from "#db/client.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlList } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import {
   LINK_END_CHECKABLE_NODES,
@@ -148,32 +154,41 @@ export const applySquareLinkEndEvent = async (
 ): Promise<boolean> => {
   const to = squareLinkEndMoveTo(row.state, event);
   if (to === "gone") {
-    return deleteSquareLinkEnd(row.sessionIndex, row.state, row.claimedAt);
+    // Text that the earlier release staged keeps the end the task saw, in
+    // the same batch that takes the handle away.
+    const [removed] = await executeBatchWithResults([
+      handleDelete(row.sessionIndex, row.state, row.claimedAt),
+      stagedLinkEndStatement(row.sessionIndex),
+    ]);
+    return removed!.rowsAffected > 0;
   }
   return moveRowAsRead(row, to, nextAttemptFor(event));
 };
 
-/** Delete one row by its index, fenced on the state — and, for a claimed
- * row, the attempt time — it was read with. */
-const deleteSquareLinkEnd = async (
+/** The delete of one row by its index, fenced on the state — and, for a
+ * claimed row, the attempt time — it was read with. */
+const handleDelete = (
   sessionIndex: string,
   state: string,
   claimedAt?: string,
-): Promise<boolean> =>
-  executeChangedRow(
-    deleteFrom(tables.square_link_ends).where({
-      sessionIndex,
-      state,
-      ...(claimedAt === undefined ? {} : { nextAttemptAt: claimedAt }),
-    }),
-  );
+): SqlStatement =>
+  deleteFrom(tables.square_link_ends).where({
+    sessionIndex,
+    state,
+    ...(claimedAt === undefined ? {} : { nextAttemptAt: claimedAt }),
+  });
 
 /**
  * Take the handle row away when a payment completes. Conditional on
  * `pending`, so a row the task already claimed stays with the task: its own
  * delete refusal will name the paid order. A Square link dies with its first
- * payment either way.
+ * payment either way, so the staged text keeps this moment as its end. A
+ * delivery that does not settle leaves that text for a webhook retry.
  */
 export const forgetSquareLinkEnd = async (sessionId: string): Promise<void> => {
-  await deleteSquareLinkEnd(await hmacHash(sessionId), "pending");
+  const sessionIndex = await hmacHash(sessionId);
+  await executeBatch([
+    handleDelete(sessionIndex, "pending"),
+    stagedLinkEndStatement(sessionIndex),
+  ]);
 };

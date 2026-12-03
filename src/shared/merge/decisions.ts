@@ -7,6 +7,7 @@ import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
+  MergeAnswerChoice,
 } from "#shared/merge/attendee-merge-types.ts";
 
 /** The contact fields the operator takes from the source. `updateTargetPii`
@@ -29,26 +30,26 @@ type AnswerChoice =
  * choice, the default choice, or no conflict all reach it. */
 const KEEP_TARGET_ANSWER: AnswerChoice = { kind: "kept" };
 
+/** Whether the target takes the source answer: the operator chose it in a
+ * conflict, or only the source has an answer. */
+const takesSourceAnswer = (
+  item: AttendeeMergeDiffAnswerItem,
+  choice: MergeAnswerChoice | undefined,
+): boolean =>
+  item.conflict ? choice === "source" : item.targetAnswerId === null;
+
 const answerChoice = (
   item: AttendeeMergeDiffAnswerItem,
   decision: AttendeeMergeDecisionInput,
 ): AnswerChoice => {
   const choice = decision.answers[String(item.questionId)];
-
-  if (item.conflict) {
-    if (choice === "source" && item.sourceAnswerId !== null) {
-      return { answerId: item.sourceAnswerId, kind: "taken" };
-    }
-    // "target" or default — keep target
-    return choice === "clear" ? { kind: "cleared" } : KEEP_TARGET_ANSWER;
-  }
-  if (item.sourceAnswerId !== null && item.targetAnswerId === null) {
-    // Only the source has an answer, so the target adopts it.
+  if (item.sourceAnswerId !== null && takesSourceAnswer(item, choice)) {
     return { answerId: item.sourceAnswerId, kind: "taken" };
   }
-  // Target has an answer (diff items require at least one side non-null and
-  // the conflict/source-only branches are exhausted).
-  return KEEP_TARGET_ANSWER;
+  // Only a conflict can clear. Every other case keeps the target answer.
+  return item.conflict && choice === "clear"
+    ? { kind: "cleared" }
+    : KEEP_TARGET_ANSWER;
 };
 
 /** Apply all answer decisions — returns final answer map and summary counts */

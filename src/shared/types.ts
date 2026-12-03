@@ -2,7 +2,6 @@
 /** Types for the ticket reservation system. */
 
 import * as v from "valibot";
-import type { PairBooking } from "#booking/ticket-moves.ts";
 import type {
   BlindIndex,
   EnvKeyEncrypted,
@@ -583,12 +582,3 @@ export type DisplayAttendee = Pick<
   | "ticket_token"
   | "webhooks_pending"
 >;
-
-/** A single row in the attendee table: an attendee plus the listings the row
- * covers, in display order. Roster/check-in tables render one row per booking
- * line; the browsing tables group an attendee's lines into one row. */
-export type AttendeeTableRow = {
-  attendee: DisplayAttendee;
-  booking?: PairBooking;
-  listings: NamedRecord[];
-};

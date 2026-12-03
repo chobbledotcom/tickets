@@ -100,14 +100,15 @@ const newTicketField = (group: HTMLElement, unit: number): HTMLElement => {
   return field;
 };
 
-/** Give a `.line-tickets` group one field for each ticket that its line
+/** Give a `.line-tickets` group a field for each ticket that its line
  * takes. The page sends a field only for each ticket that the line takes
  * when it opens. The fields of a group are its first tickets in order, so a
- * group adds or removes only at its end. */
+ * group adds only at its end. A lower count keeps each field and its typed
+ * answer, because a date change can set a count to zero for a moment.
+ * {@link showLine} hides and disables the extra fields. */
 const matchTickets = (group: HTMLElement) => {
   const wanted = sourceQty(group.dataset.source!);
-  const fields = [...group.querySelectorAll<HTMLElement>(LINE_FIELDS)];
-  for (const field of fields.slice(wanted)) field.remove();
+  const fields = group.querySelectorAll(LINE_FIELDS);
   const template = group.querySelector("template")!;
   for (const unit of range(fields.length, wanted)) {
     template.before(newTicketField(group, unit));

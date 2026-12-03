@@ -2,6 +2,7 @@ import { filter, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeFilter } from "#shared/attendee-list-controls.ts";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
@@ -19,7 +20,6 @@ import { TableScroll } from "#templates/components/table-scroll.tsx";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
   type Attendee,
-  type AttendeeTableRow,
   availableDayCounts,
   hasTicketQuantity,
   isPaidListing,

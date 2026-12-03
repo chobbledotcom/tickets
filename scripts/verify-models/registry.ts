@@ -71,6 +71,25 @@ const MODAL_FOCUS_CONTROLS = [
     "stuckFocusData",
   ],
 ] as const;
+const SQUARE_LINK_END_CONTROLS = [
+  ["a payable link without its handle", "step", "corruptSquareData"],
+  ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
+  [
+    "answers kept after the Square retry deadline",
+    "step",
+    "lateAnswerPruneData",
+  ],
+  [
+    "released text lost inside the retries after the link end",
+    "step",
+    "earlyTextPruneData",
+  ],
+  [
+    "released text kept after its retries and payments retention",
+    "step",
+    "lateTextPruneData",
+  ],
+] as const;
 /* jscpd:ignore-end */
 
 /** The source inventory, review context, and checks share this declaration. */
@@ -107,15 +126,14 @@ export const VERIFICATION_MODULES = [
       "scripts/verify-models/square.ts",
       "scripts/verify-models/square-answers.ts",
       "src/shared/db/checkout-bundles.ts",
+      "src/shared/db/checkout-pending-answers.ts",
       "src/shared/db/prune.ts",
+      "src/shared/db/square-link-ends.ts",
       "src/shared/payment/square-link-end-machine-spec.ts",
       "src/shared/square/link-end.ts",
       "src/shared/square/link-expiry-run.ts",
     ],
-    controls: [
-      ["a payable link without its handle", "step", "corruptSquareData"],
-      ["lost answers before Square settlement", "step", "earlyAnswerPruneData"],
-    ],
+    controls: SQUARE_LINK_END_CONTROLS,
     data: "squareModelData",
     module: "SquareLinkEnd",
   }),
@@ -247,6 +265,7 @@ export const VERIFICATION_MODULES = [
       "verification/ModelRules.tla",
       "scripts/verify-models/sealed-order.ts",
       "scripts/verify-models/sealed-order-observed.ts",
+      "scripts/verify-models/sealed-order-receipts.ts",
       "scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts",
       "scripts/verify-models/subscriptions/environment.ts",
       "src/features/api/payment-callback.ts",
@@ -255,6 +274,7 @@ export const VERIFICATION_MODULES = [
       "src/features/api/payment-processing/lost-order.ts",
       "src/features/api/payment-processing/missing-order.ts",
       "src/features/api/payment-processing/placeholder-resume.ts",
+      "src/features/api/payment-processing/rejected-target.ts",
       "src/features/api/payment-processing/session-standing.ts",
       "src/features/api/payment-processing/settled-order.ts",
       "src/shared/db/attendees/delete.ts",
@@ -284,6 +304,11 @@ export const VERIFICATION_MODULES = [
         "an acknowledgement of an unfinished refund",
         "step",
         "pendingRefundAckData",
+      ],
+      [
+        "a rejected charge receipt beside a racing hold",
+        "step",
+        "racingRejectedReceiptData",
       ],
     ],
     data: "sealedOrderModelData",

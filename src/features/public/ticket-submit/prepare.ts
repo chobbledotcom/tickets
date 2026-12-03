@@ -14,7 +14,8 @@ import { answerModifierQuantities } from "#db/modifier-resolve.ts";
 import {
   type AnswerLine,
   asksEachLine,
-  inHiddenPackage,
+  buyerSeesLine,
+  type LineNames,
   lineLabel,
   orderLineQuantities,
   pageLineNames,
@@ -59,23 +60,19 @@ import {
   type SubmissionPricingParams,
 } from "./pricing.ts";
 
-/** The booking lines of an order that the buyer can see, with their words. A
- * line of a concealed listing or of a hidden package owes no answer. */
+/** The booking lines of an order that the buyer can see, with their words.
+ * `shownIds` holds the listings that the order books through a row on the
+ * page. */
 const namedLines = (
   ctx: TicketCtx,
   items: readonly CheckoutItem[],
   allocations: ChildAllocation[],
-  namedListingIds: ReadonlySet<number>,
-): AnswerLine[] => {
-  const names = pageLineNames(ctx);
-  return orderLineQuantities(items, allocations)
-    .filter(
-      (line) =>
-        namedListingIds.has(line.listingId) &&
-        !inHiddenPackage(line, ctx.packages),
-    )
+  shownIds: ReadonlySet<number>,
+  names: LineNames,
+): AnswerLine[] =>
+  orderLineQuantities(items, allocations)
+    .filter(buyerSeesLine(ctx.packages, shownIds))
     .map((line) => ({ ...line, label: lineLabel(line, names) }));
-};
 
 /** A parsed-and-priced submission, or the message explaining why it could not
  * be priced. `prepareOrder` runs every step shared by the booking submit and
@@ -237,9 +234,10 @@ export const prepareOrder = async (
   );
   if (!answersResult.ok) return { error: answersResult.error, ok: false };
   // A concealed package member has no field, so it owes no answer.
+  const names = pageLineNames(ctx, shownListingIds(tree.nodes));
   const lineAnswersResult = parseLineTextAnswers(form, {
-    lines: namedLines(ctx, items, fold.allocations, namedListingIds),
-    names: pageLineNames(ctx),
+    lines: namedLines(ctx, items, fold.allocations, shownSelectedIds, names),
+    names,
     questionListingMap: foldedCtx.questionListingMap,
     questions: activeQuestions,
   });

@@ -13,17 +13,18 @@ import {
   type BookingNode,
   type BookingTree,
   isMemberNodeOf,
+  shownListingIds,
 } from "#booking/tree.ts";
 import type { LineSlot, QuestionWithAnswers } from "#db/question-types.ts";
 import {
-  inHiddenPackage,
+  buyerSeesLine,
   lineFieldName,
   lineKey,
   lineLabel,
   pageLineNames,
   unitsAsked,
 } from "#db/questions/line-answers.ts";
-import { requiredMapValue, sum } from "#fp";
+import { requiredMapValue, sum, uniqueBy } from "#fp";
 import { t, tWithHoles } from "#i18n";
 import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -63,6 +64,9 @@ export type LinePageInput = {
   listings: readonly TicketListing[];
   packageLimits: readonly PackageBundleLimit<PagePackage>[];
   prefill: BookingPrefill | undefined;
+  /** The most tickets that the quantity control of a listing's own row
+   * offers, as the page's listing area clamps it to its children. */
+  quantityMaxFor: (info: TicketListing) => number;
   tree: BookingTree;
 };
 
@@ -80,19 +84,23 @@ const packageOf = (
   packageLimits.find(({ pkg }) => isMemberNodeOf(pkg.groupId)(node));
 
 /** The count that a listing's own row opens with, as its control restores
- * it. A page that hides the count books one ticket of each row that has
- * space. */
-const ownSelected = (info: TicketListing, page: TopLevelPage): number =>
+ * it up to `most`. A page that hides the count books one ticket of each row
+ * that has space. */
+const ownSelected = (
+  info: TicketListing,
+  most: number,
+  page: TopLevelPage,
+): number =>
   page.hideQuantity
     ? Math.min(1, info.maxPurchasable)
     : restoredQuantity(
         info.listing.id,
         page.prefill?.listings.get(info.listing.id),
-        info.maxPurchasable,
+        most,
         info.listing.minQuantity,
       );
 
-/** The slot, cap and opening count of one shown top-level node. */
+/** The slot, cap and opening count of one top-level node. */
 const topLevelLine = (node: BookingNode, page: TopLevelPage): LineShape => {
   const bundle = packageOf(node, page.packageLimits);
   const info = requiredMapValue(page.listingById, node.listingId);
@@ -100,14 +108,15 @@ const topLevelLine = (node: BookingNode, page: TopLevelPage): LineShape => {
     bundle === undefined || node.quantityRule.kind !== "FIXED"
       ? null
       : { ...bundle, qty: node.quantityRule.qty };
+  const most = page.quantityMaxFor(info);
   return {
-    cap: fixed === null ? info.maxPurchasable : fixed.qty * fixed.limit,
+    cap: fixed === null ? most : fixed.qty * fixed.limit,
     listingId: node.listingId,
     packageGroupId: bundle === undefined ? 0 : bundle.pkg.groupId,
     parentListingId: 0,
     selected:
       fixed === null
-        ? ownSelected(info, page)
+        ? ownSelected(info, most, page)
         : fixed.qty *
           restoredPackageQuantity(
             fixed.pkg.groupId,
@@ -156,9 +165,9 @@ const childLines = (
 };
 
 /** The booking lines a buyer can make on the page, in page order. First come
- * the shown paths, then each child under each parent that can carry it. Each
- * parent ticket carries one child. A line of a hidden package is never
- * named. */
+ * the top-level paths that {@link buyerSeesLine} keeps, as the booking form
+ * does. Then come the children under each parent of those paths. Each parent
+ * ticket carries one child. */
 export const pageAnswerLines = (input: LinePageInput): PageLine[] => {
   const { childrenByParentId, listings, packageLimits, tree } = input;
   const page: TopLevelPage = {
@@ -169,15 +178,18 @@ export const pageAnswerLines = (input: LinePageInput): PageLine[] => {
     ),
   };
   const packages = packageLimits.map(({ pkg }) => pkg);
-  const topLevel = tree.nodes
-    .filter((node) => node.visibility === "SHOWN")
-    .map((node) => topLevelLine(node, page))
-    .filter((line) => !inHiddenPackage(line, packages));
+  const shownIds = shownListingIds(tree.nodes);
+  const topLevel = uniqueBy<LineShape>(lineKey)(
+    tree.nodes.map((node) => topLevelLine(node, page)),
+  ).filter(buyerSeesLine(packages, shownIds));
   const parents = Map.groupBy(topLevel, ({ listingId }) => listingId);
   const children = [...parents].flatMap(([parentId, parentLines]) =>
     childLines(parentId, parentLines, childrenByParentId.get(parentId) ?? []),
   );
-  const names = pageLineNames({ childrenByParentId, listings, packages });
+  const names = pageLineNames(
+    { childrenByParentId, listings, packages },
+    shownIds,
+  );
   return [...topLevel, ...children].map((line) => ({
     ...line,
     label: lineLabel(line, names),

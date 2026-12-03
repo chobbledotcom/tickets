@@ -65,7 +65,7 @@ import {
   selectedListingQuantities,
   selectedStartDate,
 } from "#shared/order-select.ts";
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
+import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import {
   AttendeeFormPanel,
@@ -187,11 +187,11 @@ const submitEdit = async (
           replaceBookingAnswers: bookingQuestions.map(({ id }) => id),
           textAnswers: bookingAnswers.textAnswers,
         };
-  const taxPlan = await buildTaxSavePlan(attendee.id);
-  if (
-    taxPlan.preview.changed &&
-    form.getString("taxPreview") !== taxPlan.preview.token
-  ) {
+  const taxPlan = await confirmedTaxSavePlanOrNull(
+    attendee.id,
+    form.getString("taxPreview"),
+  );
+  if (taxPlan === null) {
     return showErrors({ saveError: t("attendee_form.tax_changed") });
   }
   const outcome = await applyEdit(
