@@ -59,27 +59,35 @@ export const reassessTax = (
     : reassessedTax(state, assessTax(state.assessment.basis, policy));
 };
 
-/** An operator sets one taxed charge to a new amount. The booking keeps its
- * own policy, so a later tax setting needs its own save. A removed charge stays
- * in its place as zero, because a charge is named by its position. */
-export const reviseTaxCharge = (
+/** True when both lists hold the same charges in the same places. */
+const sameCharges = (
+  left: TaxAssessment["basis"]["charges"],
+  right: readonly { gross: number }[],
+): boolean =>
+  left.length === right.length &&
+  left.every((charge, index) => charge.gross === right[index]!.gross);
+
+/** An operator changes the booking's taxed charges: one charge to a new
+ * amount, or one more charge at the end. The booking keeps its own policy, so
+ * a later tax setting needs its own save. A charge is named by its position,
+ * so a removed charge stays in its place as zero. */
+export const setTaxCharges = (
   state: TaxState,
-  index: number,
-  gross: number,
+  charges: readonly { gross: number }[],
   expectedRevision: number,
 ): TaxTransition => {
   requireRevision(state, expectedRevision);
   if (state.kind === "refunded")
     throw new Error("A refunded booking keeps its tax.");
   const { basis, policy } = state.assessment;
-  const current = basis.charges[index];
-  if (current === undefined)
-    throw new Error(`The booking holds no taxed charge ${index}.`);
-  if (current.gross === gross) return unchangedTax(state);
-  const charges = basis.charges.map((charge, at) =>
-    at === index ? { gross } : charge,
-  );
-  return reassessedTax(state, assessTax({ ...basis, charges }, policy));
+  if (charges.length < basis.charges.length)
+    throw new Error("A taxed charge keeps its place in the booking's tax.");
+  return sameCharges(basis.charges, charges)
+    ? unchangedTax(state)
+    : reassessedTax(
+        state,
+        assessTax({ ...basis, charges: [...charges] }, policy),
+      );
 };
 
 /** A completed refund closes the assessment without a new price calculation. */

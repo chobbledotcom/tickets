@@ -176,6 +176,21 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       vat: await accountBalance(account("tax", "vat")),
     };
   };
+  /** The booking owes `owed`, the VAT holds `vat`, and its newest stored tax
+   * is `revision` with charges of these gross amounts. */
+  const expectBooking = async (
+    id: number,
+    grosses: number[],
+    owed: number,
+    revision: number,
+    vat: number,
+  ) =>
+    expect(await bookingState(id)).toEqual({
+      charges: grosses.map((gross) => ({ gross })),
+      owed,
+      revision,
+      vat,
+    });
   const entry = (legId: number, action: "edit" | "delete") =>
     `/admin/ledger/entries/${legId}/${action}`;
   const editPage = (legId: number) =>
@@ -264,12 +279,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     await changeFromFirstPage((await chargeLeg(id, 1000)).id, "edit", {
       amount: "10.00",
     });
-    expect(await bookingState(id)).toEqual({
-      charges: [{ gross: 1000 }],
-      owed: 14300,
-      revision: 0,
-      vat: 2200,
-    });
+    await expectBooking(id, [1000], 14300, 0, 2200);
   });
 
   test("editing one taxed charge keeps the booking's other taxed charges", async () => {
@@ -320,5 +330,77 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       "Warning: This sets the charge to zero.",
       "Type the exact amount &quot;£20&quot; to confirm.",
     ]);
+  });
+
+  /** Post a new Ledger-tab entry for the attendee. */
+  const addEntry = (id: number, fields: Record<string, string>) =>
+    adminFormPost(`/admin/ledger/attendee/${id}/add`, {
+      amount: "10.00",
+      entryType: "manual_attendee_charge",
+      occurredAt: "2026-06-23T10:15",
+      returnUrl: "/admin/ledger",
+      ...fields,
+    });
+  const addPage = (id: number) =>
+    `/admin/ledger/attendee/${id}/add?return_url=%2Fadmin%2Fledger`;
+  /** The booking order of the attendee's one stored tax. */
+  const orderOf = async (id: number) =>
+    (await readTaxAssessments([id]))[0]!.bookingGroup;
+
+  test("adds a taxed extra amount at the booking's own tax, not today's setting", async () => {
+    const id = await bookedId(added, 10000, [], 12000);
+    await settings.update.tax({ mode: "none" });
+    const order = await orderOf(id);
+    expectIncludesAll(await (await adminGet(addPage(id))).text(), [
+      "Tax on this amount",
+      '<option selected value="">No tax</option>',
+      `<option value="${order}">Tax at 20.00%, as on the booking made `,
+    ]);
+    const { response } = await addEntry(id, { taxOrder: order });
+    await expectFlashRedirect("/admin/ledger", "Money change added.")(response);
+    await expectBooking(id, [1000], 13200, 1, 2200);
+    // The new charge is a taxed charge, so its edit works out the tax again.
+    await editCharge((await chargeLeg(id, 1000)).id, {
+      amount: "20.00",
+      taxRevision: "1",
+    });
+    expect((await bookingState(id)).owed).toBe(14400);
+  });
+
+  test("a taxed extra amount inside tax-inclusive prices holds its share of the tax", async () => {
+    const id = await bookedId(
+      { mode: "calculate_from_total", rateBasisPoints: 2000 },
+      10000,
+      [],
+      10000,
+    );
+    await addEntry(id, { amount: "12.00", taxOrder: await orderOf(id) });
+    expect((await chargeLeg(id, 1000)).kind).toBe("manual_attendee_charge");
+    await expectBooking(id, [1200], 11200, 1, 1867);
+  });
+
+  test("refuses tax on another kind of entry, and an order that is not on offer", async () => {
+    const id = await bookedId(added, 10000, [], 12000);
+    const order = await orderOf(id);
+    for (const [fields, message] of [
+      [
+        { entryType: "manual_attendee_payment", taxOrder: order },
+        "Only an extra amount this attendee needs to pay can carry tax. Choose No tax, or change the type.",
+      ],
+      [
+        { taxOrder: "no-such-order" },
+        "This booking's tax changed after you opened this page. Check the amount, then try again.",
+      ],
+    ] as const) {
+      const { response } = await addEntry(id, fields);
+      await expectFlashRedirect(addPage(id), message, false)(response);
+    }
+    expect((await bookingState(id)).revision).toBe(0);
+  });
+
+  test("offers no tax choice when no booking order charges tax", async () => {
+    const id = await bookedId({ mode: "none" }, 10000, [], 10000);
+    const html = await (await adminGet(addPage(id))).text();
+    expect(html).not.toContain("Tax on this amount");
   });
 });

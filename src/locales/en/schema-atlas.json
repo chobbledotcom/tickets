@@ -18,6 +18,8 @@
   "schema.vat.edge.refund_stale": "Refuse a refund with a stale revision",
   "schema.vat.edge.charge": "Change a taxed charge at the booking's own tax",
   "schema.vat.edge.charge_stale": "Refuse a charge change with a stale revision",
+  "schema.vat.edge.charge_add": "Add a taxed charge at the booking's own tax",
+  "schema.vat.edge.charge_add_stale": "Refuse a new charge with a stale revision",
   "schema.title": "System map",
   "schema.intro": "This page shows how the site's money records move between states. It reads its shape from the same code the site runs, so it updates itself whenever the real rules change. Nothing here is linked to a real payment.",
   "schema.list.heading": "What can happen next",
