@@ -42,6 +42,7 @@ import {
   jsonAudienceFor,
   type RecordAnswers,
   type RecordShape,
+  type RecordShapeSource,
   type RecordSurface,
   type StateOf,
   type WritePlan,
@@ -174,7 +175,7 @@ type ApiRecord<Shape extends RecordShape> = Omit<
     RecordAnswers<FullRowOf<Shape>>,
     keyof FullRowOf<Shape> & string
   >,
-  "getAll"
+  "api" | "getAll"
 > & {
   getAll: GetAllCommand<FullRowOf<Shape>>;
 };
@@ -187,8 +188,9 @@ export const recordApi = <
   Shape extends RecordShape,
   Prepared = void,
 >(
-  record: ApiRecord<Shape>,
-  config: RecordApiConfig<Entry, Shape, Prepared>,
+  record: ApiRecord<NoInfer<Shape>> &
+    RecordShapeSource<Shape> & { readonly api: Entry },
+  config: RecordApiConfig<NoInfer<Entry>, NoInfer<Shape>, Prepared>,
 ): Record<string, RouteHandlerFn> => {
   const entry = record.api;
   if (!entry) {

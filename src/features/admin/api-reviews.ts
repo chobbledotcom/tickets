@@ -7,7 +7,6 @@ import {
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { wireItemTargets } from "#shared/admin-api-item-links.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   createReviewInput,
   updateReviewInput,
@@ -20,9 +19,7 @@ import {
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
-import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 
 type WireItem = { readonly item_id: number; readonly item_type: ItemLinkType };
@@ -38,10 +35,7 @@ const reviewExtras = (
     items: wireItemTargets(targets ?? []),
   }));
 
-export const reviewApiRoutes = recordApi<
-  typeof ADMIN_API_RESOURCES.reviews,
-  RecordShapeOf<Review, ReviewInput>
->(reviewRecord, {
+export const reviewApiRoutes = recordApi(reviewRecord, {
   hydrate: reviewExtras,
   hydrateAfterWrite: (rows) =>
     reviewExtras(rows, getItemTargetsForReviewsOnPrimary),

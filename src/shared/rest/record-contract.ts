@@ -212,6 +212,13 @@ export type RecordShapeOf<
   state: State;
 };
 
+declare const declaredRecordShape: unique symbol;
+
+/** Retains the declared shape for type inference. It has no runtime field. */
+export interface RecordShapeSource<Shape extends RecordShape> {
+  readonly [declaredRecordShape]?: Shape;
+}
+
 export type RowOf<Shape extends RecordShape> = Shape["row"];
 export type InputOf<Shape extends RecordShape> = Shape["input"];
 export type FullRowOf<Shape extends RecordShape> = Shape extends {
@@ -329,7 +336,7 @@ export interface RecordSpec<
   ) => Promise<void>;
   /** The admin API entry: its path, envelopes, and wire schemas. Absent for a
    * page-only record. */
-  readonly api?: AdminApiResource;
+  readonly api?: AdminApiResource | undefined;
   /** A guard inside the row write's transaction, before the row statement. */
   readonly checkTx?: CheckTxHook<InputOf<Shape>>;
   /** A refusal the JSON delete answers beyond the confirmation check. The
@@ -399,6 +406,13 @@ export interface RecordSpec<
     | WritesFromRecord<InputOf<Shape>, FullRowOf<Shape>>;
 }
 
+/** A record with a JSON resource must declare its API entry. */
+export type RecordApiDeclaration<Entry extends AdminApiResource | undefined> = {
+  readonly api?: Entry;
+} & (undefined extends NoInfer<Entry>
+  ? unknown
+  : { readonly api: NoInfer<Entry> });
+
 /** One admin record, with its write commands. `Answers` is what its
  * declaration says each command can answer. `Surface` is the declared home:
  * an area id, or the ids of a record outside a record area. */
@@ -412,6 +426,7 @@ export interface AdminRecord<
     | undefined,
   Surface extends RecordAreaId | RecordSurface = RecordAreaId | RecordSurface,
 > extends RecordSpec<Shape, NameField, Surface>,
+    RecordShapeSource<Shape>,
     RecordSurface {
   /** The words the activity log uses: the declared name, else the label of
    * the API entry. */

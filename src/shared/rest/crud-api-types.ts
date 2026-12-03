@@ -39,7 +39,7 @@ export type PreparedResult<Prepared> = { error: string } | { value: Prepared };
  *  create or update: `validate` runs before the write and either rejects or
  *  yields a prepared value, and `persist` runs in the row's transaction. */
 export interface CrudSideEffect<Input, FullRow, Prepared, State = never> {
-  persist: PersistStep<Prepared, State>;
+  persist: PersistStep<NoInfer<Prepared>, State>;
   validate: CrudSideEffectValidate<Input, FullRow, Prepared>;
 }
 

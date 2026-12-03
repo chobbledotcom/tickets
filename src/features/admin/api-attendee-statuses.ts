@@ -4,15 +4,10 @@
  * declares the owner-only audience.
  */
 
-import type {
-  AttendeeStatus,
-  AttendeeStatusWriteInput,
-} from "#db/attendee-statuses.ts";
-import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type { AttendeeStatusWriteInput } from "#db/attendee-statuses.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 
@@ -39,10 +34,7 @@ const withAmountRule = (
  *  update keeps the stored value. The record's rule runs after this. */
 const statusBodies = bodyMappers(STATUS_FIELDS);
 
-export const attendeeStatusApiRoutes = recordApi<
-  (typeof ADMIN_API_RESOURCES)["attendee-statuses"],
-  RecordShapeOf<AttendeeStatus, AttendeeStatusWriteInput>
->(statusRecord, {
+export const attendeeStatusApiRoutes = recordApi(statusRecord, {
   stripKeys: ["sort_order"],
   toCreateInput: (body) =>
     withAmountRule(body, statusBodies.toCreateInput(body)),

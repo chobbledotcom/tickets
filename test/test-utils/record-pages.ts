@@ -9,11 +9,7 @@ import { it as test } from "@std/testing/bdd";
 import type { RouteTable } from "#routes/admin/route-tables.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type {
-  AdminRecord,
-  RecordShapeOf,
-  RecordSpec,
-} from "#shared/rest/record.ts";
+import type { RecordShapeOf, RecordSpec } from "#shared/rest/record.ts";
 import {
   type RecordPagesConfig,
   recordPages,
@@ -32,6 +28,7 @@ export type Shape = RecordShapeOf<Row, Input>;
 export type Values = { name: string };
 export type WriteSet = NonNullable<RecordSpec<Shape>["write"]>;
 export type PagesConfig = RecordPagesConfig<Shape, Values, Values, string>;
+type PageSpec = Partial<Omit<RecordSpec<Shape>, "api">>;
 
 export const form = (name: string): FormSchema<Values> => ({
   fields: [],
@@ -46,8 +43,8 @@ const WIDGET = { id: 7, name: "Widget" };
 /** The widget record. Row 7 is stored, and the writes answer as written. */
 export const recordWith = (
   write: Partial<WriteSet> = {},
-  spec: Partial<RecordSpec<Shape>> = {},
-): AdminRecord<Shape> =>
+  spec: PageSpec = {},
+) =>
   defineNamedRowRecord<Shape>()({
     activityName: "Widget",
     getAll: () => Promise.resolve([WIDGET]),
@@ -56,10 +53,16 @@ export const recordWith = (
     ...spec,
     write: {
       create: () =>
-        Promise.resolve({ kind: "written", row: { id: 9, name: "New" } }),
-      remove: () => Promise.resolve({ kind: "deleted" }),
+        Promise.resolve({
+          kind: "written" as const,
+          row: { id: 9, name: "New" },
+        }),
+      remove: () => Promise.resolve({ kind: "deleted" as const }),
       update: () =>
-        Promise.resolve({ kind: "written", row: { id: 7, name: "Edited" } }),
+        Promise.resolve({
+          kind: "written" as const,
+          row: { id: 7, name: "Edited" },
+        }),
       ...write,
     },
   });
@@ -71,7 +74,7 @@ export const pagesFor = (
   recordPages(recordWith(write), { form: form("Widget"), toInput, ...config });
 
 /** The default pages over a widget record that declares `spec`. */
-export const pagesForRecord = (spec: Partial<RecordSpec<Shape>>): RouteTable =>
+export const pagesForRecord = (spec: PageSpec): RouteTable =>
   recordPages(recordWith({}, spec), { form: form("Widget"), toInput });
 
 /** A guarded form POST from the test owner's session. */

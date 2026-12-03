@@ -33,7 +33,9 @@ import type { IdNameInput, IdNameRow } from "#test-utils/rest-fixtures.ts";
 const table = tables.logistics_agents;
 
 const widgetRecord = (
-  overrides: Partial<RecordSpec<RecordShapeOf<IdNameRow, IdNameInput>>> = {},
+  overrides: Partial<
+    Omit<RecordSpec<RecordShapeOf<IdNameRow, IdNameInput>>, "api">
+  > = {},
 ) =>
   defineRecord<RecordShapeOf<IdNameRow, IdNameInput>>()({
     activityName: "Widget",
@@ -331,7 +333,7 @@ describeWithEnv("the admin record write path", { db: true }, () => {
 
 describe("the record read defaults", () => {
   type Widget = RecordShapeOf<IdNameRow, IdNameInput>;
-  const bareRecord = (spec: Partial<RecordSpec<Widget>> = {}) =>
+  const bareRecord = (spec: Partial<Omit<RecordSpec<Widget>, "api">> = {}) =>
     defineRecord<Widget>()({
       activityName: "Widget",
       logName: (input) => input.name,
