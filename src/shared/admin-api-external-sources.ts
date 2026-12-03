@@ -53,10 +53,15 @@ export type AdminApiExternalSourceLink = v.InferOutput<
   typeof ExternalSourceLinkRowSchema
 >;
 
+export const ExclusiveExternalTargetSchema = v.optional(
+  v.boolean("exclusive_target must be true or false"),
+);
+
 /** The body a link write carries: the kind of record, which one, and its id at
  *  the source. The same shape serves the link's create and its update. Leave
  *  external_id out when the other system has not named the record yet. */
 export const CreateExternalLinkBodySchema = v.object({
+  exclusive_target: ExclusiveExternalTargetSchema,
   external_id: v.optional(v.string()),
   link_id: integerAtLeast(1),
   link_type: ExternalLinkKindSchema,

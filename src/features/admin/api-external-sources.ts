@@ -46,6 +46,7 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import { ExclusiveExternalTargetSchema } from "#shared/admin-api-external-sources.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
@@ -300,7 +301,18 @@ const withLinkWrite = async (
 
 const handleLinkCreate = underSource(({ body, source }) =>
   withLinkWrite(body, async (write) => {
-    const created = await createExternalSourceLink(source.id, write);
+    const exclusive = v.safeParse(
+      ExclusiveExternalTargetSchema,
+      body.exclusive_target,
+    );
+    if (!exclusive.success) {
+      return apiErrorResponse(exclusive.issues[0].message);
+    }
+    const created = await createExternalSourceLink(
+      source.id,
+      write,
+      exclusive.output ? source.name : undefined,
+    );
     if (!created.ok) {
       return apiErrorResponse(created.error.message, created.error.status);
     }
