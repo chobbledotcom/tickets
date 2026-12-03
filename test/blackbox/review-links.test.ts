@@ -141,20 +141,20 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect(html).not.toContain("Linked items (");
     }));
 
-  test("shows the six newest listings and hides the rest", () =>
+  test("shows six listings in admin order and hides the rest", () =>
     withReviews(async (app) => {
       const [first, second, third, fourth, fifth, sixth, seventh] =
         await sevenListings();
 
       const html = (await app.get("/admin/site/reviews/new")).html;
-      const shown = [seventh, sixth, fifth, fourth, third, second];
+      const shown = [first, second, third, fourth, fifth, sixth];
       const moreAt = html.indexOf('<details class="linked-items-more">');
       for (const listing of shown) {
         expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
           moreAt,
         );
       }
-      expect(html.indexOf(`value="listing:${first.id}"`)).toBeGreaterThan(
+      expect(html.indexOf(`value="listing:${seventh.id}"`)).toBeGreaterThan(
         moreAt,
       );
       expect(html).toContain("<summary>More listings</summary>");
@@ -168,22 +168,58 @@ describeWithEnv("linked reviews", { db: true }, () => {
         app,
         "Selected reviewer",
         reviewUrl("selected"),
-        `listing:${first.id}`,
+        `listing:${seventh.id}`,
       );
 
       const html = (await app.get("/admin/site/reviews/1/edit")).html;
       const moreAt = html.indexOf('<details class="linked-items-more">');
-      for (const listing of [first, seventh, sixth, fifth, fourth, third]) {
+      for (const listing of [seventh, first, second, third, fourth, fifth]) {
         expect(html.indexOf(`value="listing:${listing.id}"`)).toBeLessThan(
           moreAt,
         );
       }
-      expect(html.indexOf(`value="listing:${first.id}"`)).toBeLessThan(
-        html.indexOf(`value="listing:${seventh.id}"`),
+      expect(html.indexOf(`value="listing:${seventh.id}"`)).toBeLessThan(
+        html.indexOf(`value="listing:${first.id}"`),
       );
-      expect(html.indexOf(`value="listing:${second.id}"`)).toBeGreaterThan(
+      expect(html.indexOf(`value="listing:${sixth.id}"`)).toBeGreaterThan(
         moreAt,
       );
+    }));
+
+  test("uses the admin order for listings and pages", () =>
+    withReviews(async (app) => {
+      const alpha = await createTestListing({ name: "Alpha" });
+      const bravo = await createTestListing({ name: "Bravo" });
+      const charlie = await createTestListing({ name: "Charlie" });
+      const pageA = await createTestSitePage("page-a");
+      const pageB = await createTestSitePage("page-b");
+
+      await app.submit(
+        "/admin/listings",
+        { anchor: String(alpha.id) },
+        `/admin/listing/${charlie.id}/move-before`,
+      );
+      await app.submit(
+        "/admin/site/pages",
+        { anchor: String(pageA.id) },
+        `/admin/site/pages/${pageB.id}/move-before`,
+      );
+      await addLinkedReview(
+        app,
+        "Order reviewer",
+        reviewUrl("order"),
+        `listing:${bravo.id}`,
+      );
+
+      const html = (await app.get("/admin/site/reviews/1/edit")).html;
+      const at = (value: string): number => html.indexOf(`value="${value}"`);
+      expect(at(`listing:${bravo.id}`)).toBeLessThan(
+        at(`listing:${charlie.id}`),
+      );
+      expect(at(`listing:${charlie.id}`)).toBeLessThan(
+        at(`listing:${alpha.id}`),
+      );
+      expect(at(`page:${pageB.id}`)).toBeLessThan(at(`page:${pageA.id}`));
     }));
 
   test("moves a review from one product to another", () =>
