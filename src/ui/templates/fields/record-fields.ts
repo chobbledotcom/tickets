@@ -5,6 +5,7 @@ import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import type {
   ChoiceField,
+  Field,
   InputField,
   TextareaField,
 } from "#shared/forms/field.ts";
@@ -99,6 +100,7 @@ const boxExclusive = (field: FormField): Pick<InputField, "exclusive"> =>
  *  label travels on the option unless the field declares a legend. */
 const switchBox = (field: FormField): ChoiceField<"checkbox-group", "1"> => ({
   ...boxExclusive(field),
+  ...boxHint(field),
   label: field.legendLabel === undefined ? "" : t(field.legendLabel),
   name: field.key,
   options: [{ label: t(field.optionLabel ?? field.label), value: "1" }],
@@ -221,12 +223,17 @@ const fieldBox = (field: FormField): FieldBox<string> =>
   (OTHER_BOXES[field.kind] ?? textBox)(field as FormField & { kind: TextKind });
 
 /** The boxes of every field, in declaration order. */
-const fieldBoxes = <const Fields extends readonly FormField[]>(
+export const fieldsToBoxes = <const Fields extends readonly FormField[]>(
   fields: Fields,
 ): FieldBoxes<Fields> =>
   fields.map((field) => fieldBox(field)) as FieldBoxes<Fields>;
 
+/** The per-request form of a builder that makes a fresh box list. */
+export const fieldsFormFrom = <const Fields extends readonly Field[]>(
+  getFields: () => Fields,
+) => defineFieldsForm(getFields);
+
 /** The per-request form of one field declaration. */
 export const fieldsForm = <const Fields extends readonly FormField[]>(
   fields: Fields,
-) => defineFieldsForm(() => fieldBoxes(fields));
+) => defineFieldsForm(() => fieldsToBoxes(fields));
