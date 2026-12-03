@@ -10,6 +10,7 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import * as v from "valibot";
 import { getDb } from "#db/client.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -348,6 +349,29 @@ describe("the record read defaults", () => {
     );
     expect(() => record.load(1)).toThrow(
       "The record for holidays declares no load read",
+    );
+  });
+
+  test("the activity name is the API label unless the record states one", () => {
+    const api = {
+      label: "Holiday",
+      path: "holidays",
+      singleSchema: v.unknown(),
+    };
+    const unnamed = (spec: Partial<RecordSpec<Widget>> = {}) =>
+      defineRecord<Widget>()({
+        logName: (input) => input.name,
+        nameOf: (row) => row.name,
+        surface: "holidays",
+        ...spec,
+      });
+
+    expect(unnamed({ api }).activityName).toBe("Holiday");
+    expect(unnamed({ activityName: "Day off", api }).activityName).toBe(
+      "Day off",
+    );
+    expect(() => unnamed()).toThrow(
+      "The record for holidays declares no activity name",
     );
   });
 
