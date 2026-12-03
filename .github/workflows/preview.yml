@@ -161,7 +161,7 @@ jobs:
           HOST_EMAIL_FROM_ADDRESS: ${{ secrets.HOST_EMAIL_FROM_ADDRESS }}
         run: |
           deno run \
-            --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STAGING_STORAGE_ZONE_NAME,STAGING_STORAGE_ZONE_KEY,HOST_EMAIL_PROVIDER,HOST_EMAIL_API_KEY,HOST_EMAIL_FROM_ADDRESS \
+            --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STAGING_STORAGE_ZONE_NAME,STAGING_STORAGE_ZONE_KEY,HOST_EMAIL_PROVIDER,HOST_EMAIL_API_KEY,HOST_EMAIL_FROM_ADDRESS,LIBSQL_JS_DEV \
             --allow-read=bunny-script.ts \
             --allow-net=api.bunny.net \
             scripts/preview.ts ensure "$BRANCH" bunny-script.ts >> "$GITHUB_OUTPUT"
@@ -193,7 +193,7 @@ jobs:
         run: |
           site_hosts="$(deno run scripts/update-mode-hosts.ts "$SITE_URL")"
           deno run \
-            --allow-env=PREVIEW_OWNER_USERNAME,PREVIEW_OWNER_PASSWORD,STRIPE_SECRET_KEY,SQUARE_ACCESS_TOKEN,SQUARE_LOCATION_ID,SUMUP_API_KEY,SUMUP_MERCHANT_CODE \
+            --allow-env=PREVIEW_OWNER_USERNAME,PREVIEW_OWNER_PASSWORD,STRIPE_SECRET_KEY,SQUARE_ACCESS_TOKEN,SQUARE_LOCATION_ID,SUMUP_API_KEY,SUMUP_MERCHANT_CODE,LIBSQL_JS_DEV \
             --allow-net="$site_hosts" \
             scripts/preview.ts configure "$SITE_URL"
 
@@ -241,7 +241,7 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: |
           deno run \
-            --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY \
+            --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY,LIBSQL_JS_DEV \
             --allow-net=api.bunny.net,api.stripe.com \
             scripts/preview.ts remove "$BRANCH"
 
@@ -281,6 +281,6 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: |
           deno run \
-            --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY \
+            --allow-env=BUNNY_ACCESS_KEY,BUNNY_API_KEY,STRIPE_SECRET_KEY,LIBSQL_JS_DEV \
             --allow-net=api.bunny.net,api.stripe.com \
             scripts/preview.ts remove "$BRANCH"
