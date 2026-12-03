@@ -16,7 +16,6 @@ import { recordEditPage } from "./record-edit-page.ts";
 export const holidayPage: EditEntityPage<Holiday> = recordEditPage(
   holidayRecord,
   {
-    deleteLabelKey: "holidays.delete.submit",
     edit: (holiday, _ctx, rejected) =>
       Promise.resolve(
         HolidayEditPanel({ holiday, ...submittedValueProps(rejected) }),
