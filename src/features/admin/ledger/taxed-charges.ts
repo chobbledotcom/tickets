@@ -4,14 +4,20 @@ import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { nowIso } from "#shared/now.ts";
 import {
+  addedTaxedChargeStatements,
   type TaxedCharge,
   type TaxedChargeRefusal,
+  type TaxedOrder,
   taxedChargeRevision,
 } from "#shared/tax/charges.ts";
 import { onTaxConflict } from "#shared/tax/store.ts";
 
 /** The hidden field that carries the tax revision that the page showed. */
 export const TAX_REVISION_FIELD = "taxRevision";
+
+/** The add form's choice of the booking order whose tax a new charge joins.
+ * A blank value adds no tax. */
+export const TAX_ORDER_FIELD = "taxOrder";
 
 const REFUSAL_KEYS: Record<TaxedChargeRefusal, string> = {
   changed: "admin.ledger.taxed_charge.changed",
@@ -44,8 +50,36 @@ export const saveTaxedCharge = async (
     nowIso(),
   );
   if (statements === "refunded") return statements;
-  return onTaxConflict(
-    nothingRefused(executeBatch([...statements, ...extra])),
-    "changed" as const,
-  );
+  return savedOrChanged([...statements, ...extra]);
+};
+
+/** Run a guarded tax batch. The answer is null when it saved, or "changed"
+ * when a tax guard refused it. */
+const savedOrChanged = (
+  statements: SqlStatement[],
+): Promise<"changed" | null> =>
+  onTaxConflict(nothingRefused(executeBatch(statements)), "changed" as const);
+
+/** Add a taxed charge of `gross` to the order that the form chose from
+ * `orders`. The answer is null when it saved, or "changed" when that order is
+ * no longer on offer or a tax guard refused the batch. */
+export const addTaxedCharge = async (
+  orders: readonly TaxedOrder[],
+  form: FormParams,
+  gross: number,
+  occurredAt: string,
+  postedBy: string,
+): Promise<"changed" | null> => {
+  const chosen = form.getString(TAX_ORDER_FIELD);
+  const order = orders.find(({ record }) => record.bookingGroup === chosen);
+  return order === undefined
+    ? "changed"
+    : savedOrChanged(
+        await addedTaxedChargeStatements(
+          order.record,
+          gross,
+          occurredAt,
+          postedBy,
+        ),
+      );
 };

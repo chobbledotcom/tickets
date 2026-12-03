@@ -38,7 +38,7 @@ export const vatLedger: ModelGuide = {
     },
   ],
   claim:
-    "This page follows one booking's saved tax assessment. A settings change alone does not rewrite a recorded sale. An accepted save uses the setting at that moment. A change to a taxed charge keeps the sale's own policy. A refund keeps the recorded amounts and closes the sale.",
+    "This page follows one booking's saved tax assessment. A settings change alone does not rewrite a recorded sale. An accepted save uses the setting at that moment. A change to a taxed charge, or a new one, keeps the sale's own policy. A refund keeps the recorded amounts and closes the sale.",
   limits: [
     "The examples use five small bases with one charge each, seven policies, and revisions zero and two.",
     "They do not prove every price, every production input, or a concurrent save.",
@@ -47,7 +47,7 @@ export const vatLedger: ModelGuide = {
   ],
   module: "VatLedger",
   safety:
-    "Every accepted event keeps the recorded basis, except that a charge event sets its one charge. A save uses the current setting. A charge change uses the sale's own policy. A save changes the revision only on an active sale with a new policy, and a charge change only on an active sale with a new amount. An accepted refund changes it only on an active sale. A refunded sale refuses a charge change. A refusal changes nothing. A refunded sale stays refunded.",
+    "Every accepted event keeps the recorded basis, except that a charge event sets its one charge and a charge_add event adds one charge. A save uses the current setting. A charge change uses the sale's own policy. A save changes the revision only on an active sale with a new policy, and a charge change only on an active sale with a new amount. An accepted refund changes it only on an active sale. A refunded sale refuses a charge change and a new charge. A refusal changes nothing. A refunded sale stays refunded.",
   steps: [
     {
       code: [
@@ -153,7 +153,7 @@ export const vatLedger: ModelGuide = {
       code: [
         {
           path: "src/shared/tax/transitions.ts",
-          symbol: "reviseTaxCharge",
+          symbol: "setTaxCharges",
         },
         {
           path: "scripts/verify-models/vat.ts",
@@ -171,7 +171,7 @@ export const vatLedger: ModelGuide = {
           value: "accepted FALSE, nothing changes",
         },
       ],
-      what: "The charge event calls reviseTaxCharge. The producer expects assessTax on the basis with the new charge, at the policy that the sale already holds. A refunded sale refuses the change, and a stale revision refuses it too.",
+      what: "The charge event calls setTaxCharges. The producer expects assessTax on the basis with the new charge, at the policy that the sale already holds. A refunded sale refuses the change, and a stale revision refuses it too.",
     },
     {
       code: [

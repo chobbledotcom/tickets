@@ -28,11 +28,11 @@ EXTENDS Apalache, ModelRules, VatLedgerData
 \* Together these checks cover any finite sequence within this abstraction.
 \*
 \* Keep a recorded tax assessment stable until an explicit save, a change to
-\* one of its taxed charges, or a refund.
+\* one of its taxed charges, a new taxed charge, or a refund.
 \* For example, a new VAT setting must not rewrite a past refunded sale.
 \* scripts/verify-models/vat.ts: vatModel executes TAX_EVENTS over TAX_NODES
 \* from src/shared/tax/machine-spec.ts. Those events call reassessTax,
-\* reviseTaxCharge and refundTax in src/shared/tax/transitions.ts. Initial assessments come from
+\* setTaxCharges and refundTax in src/shared/tax/transitions.ts. Initial assessments come from
 \* assessTax in src/shared/tax/assessment.ts.
 \* VatLedgerData supplies state names, initial arithmetic verdicts and every
 \* attempted event, with concrete equality tests before state abstraction.
@@ -57,14 +57,15 @@ TypeOK == bookingState \in VatStates /\ allAttemptsSafe \in BOOLEAN
 
 \* Each field is a true/false producer check, not an amount or a stored column.
 \* Arithmetic checks totals, tax, allocations and identity on the small bases.
-\* The basis changes only at the charge that a charge event sets.
+\* The basis changes only at the charge that a charge event sets, or by the
+\* one charge that a charge_add event appends.
 \* Only a setting event changes the current policy.
-\* Accepted saves use the current setting. A charge change keeps the booking's
+\* Accepted saves use the current setting. Charge events keep the booking's
 \* own policy. Refunds retain the assessment.
 \* Revisions change only for accepted refunds, active saves with a new policy,
-\* and active charge changes to a new amount. Refunded sales stay terminal.
-\* Stale revisions, and a charge change on a refunded sale, must refuse
-\* without mutation.
+\* active charge changes to a new amount, and active new charges. Refunded
+\* sales stay terminal. Stale revisions, and charge events on a refunded sale,
+\* must refuse without mutation.
 \* Events declare no provider money call. safe also retains the combined verdict.
 \* @type: ($vatAttemptsFact) => Bool;
 SafeAttempt(attempt) ==
