@@ -45,6 +45,24 @@ const confirmRemoval = async (
   );
 };
 
+/** The one-save membership post: the ticked ids. */
+const saveMembership = async (
+  groupId: number,
+  listingIds: number[],
+): Promise<Response> => {
+  const session = await getTestSession();
+  return handleRequest(
+    mockFormRequest(
+      `/admin/groups/${groupId}/set-listings`,
+      {
+        csrfToken: session.csrfToken,
+        listingIds: listingIds.join(","),
+      },
+      session.cookie,
+    ),
+  );
+};
+
 describeWithEnv("admin group listing removal", { db: true }, () => {
   test("the confirmation page lists the chosen members and their stakes", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
@@ -107,6 +125,16 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     const response = await confirmRemoval(setup.group.id, setup.group.name, [
       setup.parent.id,
     ]);
+
+    expectFlashError(response);
+    expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
+  });
+
+  test("the one save refuses to orphan an add-on", async () => {
+    const setup = await groupScopedAddOn();
+    await listingChildren.setIds(setup.parent.id, [setup.child.id]);
+
+    const response = await saveMembership(setup.group.id, [setup.child.id]);
 
     expectFlashError(response);
     expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);

@@ -52,7 +52,7 @@ export const MoneySummary = ({
 }: {
   ledgerHref?: string | undefined;
   ledgerLabel: string;
-  note?: string | undefined;
+  note: string;
   rows: MoneySummaryRow[];
   title: string;
 }): JSX.Element => (
@@ -62,19 +62,15 @@ export const MoneySummary = ({
         <tbody>{rows.map(SummaryRow)}</tbody>
       </table>
     </div>
-    {(note || ledgerHref) && (
-      <div class="money-summary-footer">
-        {note && (
-          <p>
-            <small>{note}</small>
-          </p>
-        )}
-        {ledgerHref && (
-          <p class="actions">
-            <ActionButton href={ledgerHref}>{ledgerLabel}</ActionButton>
-          </p>
-        )}
-      </div>
-    )}
+    <div class="money-summary-footer">
+      <p>
+        <small>{note}</small>
+      </p>
+      {ledgerHref && (
+        <p class="actions">
+          <ActionButton href={ledgerHref}>{ledgerLabel}</ActionButton>
+        </p>
+      )}
+    </div>
   </ListingSectionFieldset>
 );

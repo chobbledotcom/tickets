@@ -34,12 +34,9 @@ type LinkedItemsHeading = (args: {
 }) => Child;
 
 export type LinkedItemsGridLabels = {
-  /** Omitted when the caller supplies its own heading, for example the group
-   * forms. */
-  heading?: string;
+  heading: string;
   more: (type: string) => string;
-  /** Omitted when a count sentence says nothing useful. */
-  note?: (count: number) => string;
+  note: (count: number) => string;
 };
 
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
@@ -161,14 +158,10 @@ export const LinkedItemsGrid = ({
   name: string;
 }): JSX.Element => (
   <div class="linked-items-editor">
-    {labels.heading !== undefined || labels.note !== undefined ? (
-      <div class="linked-items-heading">
-        {labels.heading !== undefined ? <h2>{labels.heading}</h2> : null}
-        {labels.note !== undefined ? (
-          <p>{labels.note(countLinked(groups))}</p>
-        ) : null}
-      </div>
-    ) : null}
+    <div class="linked-items-heading">
+      <h2>{labels.heading}</h2>
+      <p>{labels.note(countLinked(groups))}</p>
+    </div>
     <div class="linked-items-grid">
       {groups.map((group) => (
         <GridGroup group={group} moreLabel={labels.more} name={name} />
