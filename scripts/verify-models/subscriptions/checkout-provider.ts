@@ -127,7 +127,6 @@ export const observeCheckout = async (
     amount_total: 1000 * quantity + 137,
     created: Date.parse(now) / 1000,
     currency: "gbp",
-    expires_at: Date.parse(now) / 1000 + 3600,
     id: sessionId,
     invoice: firstInvoice,
     metadata: {

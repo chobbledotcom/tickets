@@ -19,7 +19,14 @@ import {
   classifySessionIntent,
   type SessionIntentResult,
 } from "#routes/api/payment-processing/classify.ts";
-import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
+import {
+  isHeldResult,
+  processPaymentSession,
+} from "#routes/api/payment-processing/index.ts";
+import {
+  type MissingOrder,
+  missingOrderCallback,
+} from "#routes/api/payment-processing/missing-order.ts";
 import {
   type RejectedCharge,
   settleRejectedCharge,
@@ -47,11 +54,13 @@ type ProcessedBooking = FoundSession & {
   readonly listingId: number | undefined;
 };
 
-/** A booking the engine did not book. `result.error` is what the provider is
- * told. `failureDetail(result)` is diagnostic and is never shown to a buyer. */
-type EngineFailure = ProcessedBooking & {
-  readonly result: PaymentFailureResult;
-};
+/** A session that was not booked. `result.error` is what the provider is
+ * told. `failureDetail(result)` is diagnostic and is never shown to a buyer.
+ * A session whose sealed order is gone names no listing. */
+type EngineFailure = FoundSession &
+  Pick<ProcessedBooking, "listingId"> & {
+    readonly result: PaymentFailureResult;
+  };
 
 /** One arm for each kind, each carrying the same fields. */
 type Arms<Kind extends string, Fields = unknown> = Kind extends string
@@ -102,6 +111,11 @@ type FoundOutcome =
  * amounted to, and every other read stands as the answer. */
 type Settled<Read> = Exclude<Read, { kind: "found" }> | FoundOutcome;
 
+/** A paid session of ours whose sealed order is gone or does not open. Where
+ * the session stands decides what each caller answers. A callback answers it
+ * as one of the other kinds. */
+type MissingOutcome = Arms<"missing", MissingOrder>;
+
 /** What one webhook or recovery callback amounted to. The provider can also
  * give an answer nothing can use (`refused`: ask again), or say plainly that
  * the payment is not complete (`not_yet`). */
@@ -110,7 +124,7 @@ export type CallbackOutcome =
   | Settled<SessionRead>;
 
 /** What one success redirect amounted to. */
-export type RedirectOutcome = Settled<ReadById>;
+export type RedirectOutcome = Settled<ReadById> | MissingOutcome;
 
 /** A paid charge the boundary cannot read is returned rather than
  * acknowledged into limbo, because the money was captured. */
@@ -136,10 +150,10 @@ const processedOutcome = (
   booking: ProcessedBooking,
 ): FoundOutcome => {
   if (result.success) return { ...booking, kind: "booked", result };
-  // A transient lock, not a money answer: nobody decided anything yet.
-  if (result.status === 409 && result.refunded === undefined) {
-    return { ...booking, kind: "held", result };
+  if (result.status === 503) {
+    return { kind: "unreadable", session: booking.session };
   }
+  if (isHeldResult(result)) return { ...booking, kind: "held", result };
   // A return was required and did not go through. Guarded on a payment
   // reference so a session with nothing to return cannot ask forever.
   if (result.refunded === false && booking.session.paymentReference) {
@@ -151,14 +165,18 @@ const processedOutcome = (
 const classifiedOutcome = async (
   classified: SessionIntentResult,
   session: ValidatedPaymentSession,
-): Promise<FoundOutcome> => {
+): Promise<FoundOutcome | MissingOutcome> => {
   if (classified.kind === "unverifiable") {
     return { kind: "unverifiable", session };
   }
   if (classified.kind === "unreadable") return { kind: "unreadable", session };
-  const { intent, verdict } = classified;
+  if (classified.kind === "missing") {
+    return { ...classified.missing, kind: "missing" };
+  }
+  const { intent, receipt, verdict } = classified;
   const result = await processPaymentSession(session.id, {
     intent,
+    receipt,
     session,
     verdict,
   });
@@ -175,7 +193,7 @@ const classifiedOutcome = async (
  * classified. */
 const settleFound = async (
   session: ValidatedPaymentSession,
-): Promise<FoundOutcome> => {
+): Promise<FoundOutcome | MissingOutcome> => {
   if (session.paymentStatus === "failed") return { kind: "failed", session };
   if (session.paymentStatus !== "paid") return { kind: "unpaid", session };
   return await classifiedOutcome(await classifySessionIntent(session), session);
@@ -184,7 +202,7 @@ const settleFound = async (
 /** Carry what the provider resolved as far as it goes. */
 const settleResolved = async (
   resolved: RetrieveSessionResult,
-): Promise<Settled<SessionRead>> => {
+): Promise<Settled<SessionRead> | MissingOutcome> => {
   const read = await readResolved(resolved);
   if (read.kind !== "found") return read;
   return await settleFound(read.session);
@@ -202,7 +220,9 @@ export const settlePaymentCallback = async (
 ): Promise<CallbackOutcome> => {
   if (resolved === "retry") return { kind: "refused" };
   if (resolved === "skip") return { kind: "not_yet" };
-  return await settleResolved(resolved);
+  const outcome = await settleResolved(resolved);
+  if (outcome.kind !== "missing") return outcome;
+  return await missingOrderCallback(outcome);
 };
 
 /**

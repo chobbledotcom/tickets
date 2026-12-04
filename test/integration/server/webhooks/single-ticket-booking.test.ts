@@ -1,9 +1,8 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
-import { setupStripe } from "#test-utils/settings.ts";
 import {
   checkoutSessionEvent,
   expectWebhookProcessed,
@@ -11,11 +10,7 @@ import {
 
 describeWithEnv("server webhooks > single-ticket booking", { db: true }, () => {
   test("dates booking ledger legs from the checkout time, not now", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
 
     // Stripe stamps `created` (Unix seconds) when the checkout is made. Even a
     // webhook that arrives a day late must book the revenue on the day the

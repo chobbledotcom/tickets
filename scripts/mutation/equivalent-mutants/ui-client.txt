@@ -156,6 +156,9 @@ src/ui/client/dom.ts::createHiddenInput.input%2evalue~1t6bjgm =→+= audited:0ig
 
 # The offline queue and UI: the settled rows are bare list items, so their
 # class writes start from the empty string.
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.kind~17n3p4g   → "mutated" audited:00gnc97 # split always answers at least one part, so the default for the kind never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.first~11pqcbm   → "mutated" audited:00gnc97 # the page writes every source as a kind and an id (q:<listing>, p:<package>:<fixed>, c:<parent>:<child>), so the default for the first part never applies
+src/ui/client/admin/custom-question-visibility.ts::sourceQty.second~03bn5zi   → "mutated" audited:00gnc97 # a q: source never reads its second part, and the page writes p: and c: sources with one, so the default never reaches a read
 
 # The offline store: page start-up catches the unreadable queue by its type
 # and shows its own words, and a later read reaches the door as the page

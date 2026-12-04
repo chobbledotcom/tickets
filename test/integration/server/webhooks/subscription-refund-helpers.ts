@@ -14,6 +14,7 @@ import type {
 } from "#shared/stripe/schemas.ts";
 import { type StripeApi, stripeApi } from "#shared/stripe.ts";
 import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
+import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
@@ -21,9 +22,11 @@ import {
   singleItem,
   type TestListingOverrides,
 } from "#test-utils/factories.ts";
-import { mockRequest } from "#test-utils/mocks.ts";
-import { setupStripe } from "#test-utils/settings.ts";
+import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
+import { withProof } from "#test-utils/sealed-checkout.ts";
+import { setupStripe, stubWebhookVerify } from "#test-utils/settings.ts";
 import {
+  stripeCheckoutSession,
   stripeSubscription,
   subscriptionItems,
 } from "#test-utils/stripe/fixtures.ts";
@@ -36,6 +39,24 @@ import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 export const SESSION_ID = "cs_failed_subscription";
 export const SUBSCRIPTION_ID = "sub_failed_subscription";
 
+export const stubSubscriptionCheckoutWebhook = (started: StartedSubscription) =>
+  stubWebhookVerify({
+    data: {
+      object: stripeCheckoutSession({
+        ...started.session,
+        invoice: "in_first",
+        mode: "subscription",
+        payment_intent: null,
+        subscription: started.subscription.id,
+      }),
+    },
+    id: "evt_failed_subscription",
+    type: "checkout.session.completed",
+  });
+
+export const deliverSubscriptionCheckoutWebhook = () =>
+  handleRequest(mockWebhookRequest({}, { "stripe-signature": "sig_valid" }));
+
 export const EXPECTED_PLACEHOLDER = {
   quantity: 0,
   recurring_interval: "month",
@@ -45,7 +66,12 @@ export const EXPECTED_PLACEHOLDER = {
   subscription_status: "trialing",
 };
 
-export const startedCheckout = (listingId: number): StartedSubscription => ({
+/** A paid subscription checkout for `listingId`. The fields of `session`
+ * replace the matching fields of the session. */
+export const startedCheckout = (
+  listingId: number,
+  session: Partial<StripeCheckoutSession> = {},
+): StartedSubscription => ({
   session: {
     amount_total: 2000,
     id: SESSION_ID,
@@ -61,6 +87,7 @@ export const startedCheckout = (listingId: number): StartedSubscription => ({
       },
       2000,
     ),
+    ...session,
   },
   subscription: {
     id: SUBSCRIPTION_ID,
@@ -161,20 +188,41 @@ export const withRejectedCheckout = (
   reason: "malformed charge" | "unpaid malformed charge",
   foreign: boolean,
   body: (session: Partial<StripeCheckoutSession>) => Promise<void>,
+  metadata?: Record<string, string>,
 ): Promise<void> => {
   const started = startedCheckout(listingId);
-  started.session.amount_total = null;
-  if (foreign) {
-    requireValue(
-      started.session.metadata,
-      "Checkout metadata not found",
-    ).price_proof = `2000.${"A".repeat(44)}`;
-  }
-  if (reason === "unpaid malformed charge") {
-    started.session.payment_status = "unpaid";
-  }
-  return withSubscriptionStarted(started, () => body(started.session));
+  const sent =
+    metadata ??
+    requireValue(started.session.metadata, "Checkout metadata not found");
+  const session: Partial<StripeCheckoutSession> = {
+    ...started.session,
+    amount_total: null,
+    metadata: foreign
+      ? { ...sent, price_proof: `2000.${"A".repeat(44)}` }
+      : sent,
+    ...(reason === "unpaid malformed charge"
+      ? { payment_status: "unpaid" as const }
+      : {}),
+  };
+  return withSubscriptionStarted({ ...started, session }, () => body(session));
 };
+
+/** The metadata of the same order as `startedCheckout`, sealed in a bundle
+ * the way a Stripe checkout carries it. */
+export const sealedCheckoutMetadata = async (
+  listingId: number,
+): Promise<Record<string, string>> =>
+  (
+    await withProof(
+      checkoutIntent({
+        email: "member@example.com",
+        items: [checkoutItem({ listingId, quantity: 2, unitPrice: 1000 })],
+        name: "Member",
+        taxPolicy: { mode: "calculate_from_total", rateBasisPoints: 2000 },
+      }),
+      "stripe",
+    )
+  ).wire;
 
 export const withUntouchedSubscription = async (
   body: (listingId: number) => Promise<void>,

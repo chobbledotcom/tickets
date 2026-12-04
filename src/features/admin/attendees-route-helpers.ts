@@ -338,6 +338,7 @@ const defineAttendeeActions = <
  * once. Its route loader and page visibility then share that decision. */
 export const attendeeActions = defineAttendeeActions({
   delete: attendeeAction("delete"),
+  "delete-hidden-answers": attendeeAction("delete-hidden-answers"),
   "payment-review": scopedAction(
     "attendee",
     loadPaymentReviewActionData,

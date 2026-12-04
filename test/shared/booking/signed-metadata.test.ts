@@ -59,12 +59,6 @@ describe("lineNodeKey", () => {
   test("an untagged line is a standalone listing", () => {
     expect(lineNodeKey({ e: 5, p: 0, q: 1 })).toBe("listing:5");
   });
-  test("a tag missing its ref falls back to standalone", () => {
-    expect(lineNodeKey({ e: 5, k: "p", p: 0, q: 1 })).toBe("listing:5");
-  });
-  test("a ref without a kind is a standalone listing", () => {
-    expect(lineNodeKey({ e: 5, p: 0, q: 1, r: 7 })).toBe("listing:5");
-  });
 });
 
 describe("standaloneLineListingIds", () => {

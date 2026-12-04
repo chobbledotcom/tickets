@@ -158,7 +158,11 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
     const asked = await withStubbedCheckout(async () => {
       expect(
         await processBooking(listing, CONTACT, 2, null, "http://localhost"),
-      ).toEqual({ checkoutUrl: CHECKOUT_URL, kind: "checkout" });
+      ).toEqual({
+        checkoutUrl: CHECKOUT_URL,
+        kind: "checkout",
+        sessionId: "cs_test",
+      });
     });
     expect(subscriptionLines(asked)).toEqual({
       lines: [

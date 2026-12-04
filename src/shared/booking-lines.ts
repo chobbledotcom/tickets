@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Build the booking rows shared by paid and free checkout completion.
  * Checkout items keep each listing path separate, while the order details add
@@ -9,7 +10,7 @@ import {
   stampChildRowPackages,
 } from "#booking/page-packages.ts";
 import type { ChildAllocation, ListingBooking } from "#db/attendee-types.ts";
-import { expandChildAllocations } from "#db/attendees/order-parents.ts";
+import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
 import { requiredMapValue } from "#fp";
 import {
   type BookingDateSource,

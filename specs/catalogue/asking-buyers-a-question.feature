@@ -62,6 +62,66 @@ Feature: An owner decides what buyers are asked
       Given the owner asks buyers to write "Anything we should know?"
       Then the owner is offered no way to add answer choices
 
+  @rule:catalogue.a-question-can-ask-once-for-each-listing
+  @surface:admin
+  @surface:public
+  Rule: A written question can ask once for each listing
+    A parent booking several things in one order can answer for each of them.
+    The question shows one box under each listing, and the owner reads each
+    answer beside the listing it belongs to.
+
+    @case:buyer-questions.a-name-for-each-listing
+    Scenario: A parent names a pupil for each of two things
+      Given the site sells a Pottery
+      And the site sells a Kiln
+      And the owner asks Pottery and Kiln buyers to write "Pupil name" for each listing they book
+      When a visitor books the Pottery and the Kiln together, writing "Ava" for the Pottery and "Ben" for the Kiln
+      Then the owner reads "Ava" for the Pottery and "Ben" for the Kiln on that booking
+
+  @rule:catalogue.a-question-can-ask-once-for-each-ticket
+  @surface:admin
+  @surface:public
+  Rule: A written question can ask once for each ticket
+    A buyer booking several tickets of one listing answers separately for each
+    ticket. The owner reads each ticket's answer on the booking page and in the
+    list download.
+
+    @case:buyer-questions.a-name-for-each-ticket
+    Scenario: A parent names a pupil for each of two tickets
+      Given the site sells a Pottery
+      And the owner asks Pottery buyers to write "Pupil name" for each ticket they book
+      When a visitor books 2 places on the Pottery, writing "Ava" and "Ben"
+      Then the owner reads "Ava" for ticket 1 and "Ben" for ticket 2 on the Pottery booking
+      And the list download for Pottery holds "Ava" and "Ben"
+
+  @rule:catalogue.organiser-can-edit-line-answers-keeping-originals
+  @surface:admin
+  Rule: Editing or removing a listing keeps what the buyer wrote at booking
+    Changing a listing's answer on the booking form saves the new answer and
+    still notes what the buyer typed at booking. Removing a listing that holds
+    answers asks the organiser to confirm deleting those answers first, and
+    still keeps what was written at booking as no longer booked.
+
+    @case:buyer-questions.editing-a-line-answer-keeps-what-was-written-at-booking
+    Scenario: The organiser edits one listing's answer on a two-listing booking
+      Given the site sells a Pottery
+      And the site sells a Kiln
+      And the owner asks Pottery and Kiln buyers to write "Pupil name" for each listing they book
+      And a visitor books the Pottery and the Kiln together, writing "Ava" for the Pottery and "Ben" for the Kiln
+      When the organiser edits the Pottery answer on that booking to "Amelia"
+      Then the booking page shows "Amelia" for the Pottery and notes that it was "Ava" at booking
+
+    @case:buyer-questions.removing-an-answered-listing-needs-confirmation
+    Scenario: Removing an answered listing asks for confirmation before deleting its answers
+      Given the site sells a Pottery
+      And the site sells a Kiln
+      And the owner asks Pottery and Kiln buyers to write "Pupil name" for each listing they book
+      And a visitor books the Pottery and the Kiln together, writing "Ava" for the Pottery and "Ben" for the Kiln
+      When the organiser removes the Kiln from that booking without confirming its answers
+      Then the organiser is told that a removed listing still has answers
+      When the organiser removes the Kiln from that booking and confirms deleting its answers
+      Then the booking page shows "Ben" for the Kiln as no longer booked
+
   @rule:catalogue.taking-a-question-away-needs-its-exact-text
   Rule: Taking a question away needs its exact text
     Deleting a question is deliberate: the owner types the question's text to

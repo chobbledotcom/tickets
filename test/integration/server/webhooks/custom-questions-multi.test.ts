@@ -4,7 +4,6 @@ import {
   getAttendeeAnswersBatch,
   getAttendeeTextAnswers,
 } from "#db/questions/attendee-answers/reads.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { handleRequest } from "#routes";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -206,8 +205,7 @@ describeWithEnv(
       const [q1] = await freeTextQuestionsOn(listing1.id, ["Access needs?"]);
       const [q2] = await freeTextQuestionsOn(listing2.id, ["Dietary needs?"]);
 
-      // Drive the real checkout so ticket-submit parses the free-text answers and
-      // packs them into the checkout intent (encrypting the strings on the way).
+      // Submit to make sure both questions are accepted on the real form.
       const slug = `${listing1.slug}+${listing2.slug}`;
       await submitMultiTicketFormWithStubbedCheckout(
         slug,
@@ -222,33 +220,24 @@ describeWithEnv(
         "cs_text_q_stub",
       );
 
-      // The encrypted strings now exist; resolve their ids to reference them in
-      // the webhook metadata exactly as the real checkout would have.
-      const stringIds = await getOrCreateStringIds([
-        "Wheelchair access",
-        "Vegan",
-      ]);
-
       await expectWebhookProcessed(
         checkoutSessionEvent({
           amountTotal: 1000,
           eventId: "evt_text_q",
           metadata: signedMeta(
             {
+              checkout_text_answers: JSON.stringify({
+                booking: [
+                  { questionId: q1.id, text: "Wheelchair access" },
+                  { questionId: q2.id, text: "Vegan" },
+                ],
+              }),
               email: "textbuyer@example.com",
               items: JSON.stringify([
                 { e: listing1.id, p: 1000, q: 1 },
                 { e: listing2.id, p: 0, q: 1 },
               ]),
               name: "Text Buyer",
-              text_answer_ids: JSON.stringify({
-                [String(listing1.id)]: [
-                  { q: q1.id, s: stringIds.get("Wheelchair access") },
-                ],
-                [String(listing2.id)]: [
-                  { q: q2.id, s: stringIds.get("Vegan") },
-                ],
-              }),
             },
             1000,
           ),

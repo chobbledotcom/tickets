@@ -24,7 +24,7 @@ import { bookComplexOrder, verifyComplexOrder } from "#e2e/order-flow.ts";
 import { pageTextCount, pageTextIncludes } from "#e2e/page-text.ts";
 import {
   lastLoggedMatch,
-  readSumupReturnReference,
+  readSumupReturnSessionId,
 } from "#e2e/providers/shared.ts";
 import {
   deliverGenuineCallbackTwice,
@@ -212,10 +212,10 @@ When(
 When(
   "the visitor opens the payment return before paying",
   async function (this: LiveWorld): Promise<void> {
-    const reference = await readSumupReturnReference(
+    const sessionId = await readSumupReturnSessionId(
       this.resources.server.logPath,
     );
-    const url = `/payment/success?session_id=${reference}`;
+    const url = `/payment/success?session_id=${encodeURIComponent(sessionId)}`;
     const page = await this.resources.visitor.openKeptPage();
     await page.goto(url, { waitUntil: "domcontentloaded" });
     this.rememberPendingReturn(page, url);

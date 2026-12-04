@@ -15,3 +15,20 @@ export const seenBefore = (): ((key: string) => boolean) => {
     return false;
   };
 };
+
+/** The first item (and its index) whose key already appeared earlier, or
+ * null when every key is distinct. */
+export const firstDuplicateOrNull = <T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+): { index: number; item: T } | null => {
+  const firstByKey = new Map(
+    items
+      .map((item, index): [string, number] => [keyOf(item), index])
+      .toReversed(),
+  );
+  const index = items.findIndex(
+    (item, at) => firstByKey.get(keyOf(item)) !== at,
+  );
+  return index === -1 ? null : { index, item: items[index]! };
+};

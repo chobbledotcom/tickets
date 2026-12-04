@@ -17,7 +17,6 @@ import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import {
   getSealedSumupCheckout,
-  getSumupCheckout,
   openSumupCheckout,
   setSumupCheckoutId,
   storeSumupCheckout,
@@ -49,20 +48,20 @@ const rawRow = async (): Promise<Record<string, unknown>> => {
 describeWithEnv("db > sumup-checkouts", { db: true }, () => {
   describe("round-trip", () => {
     test("returns the exact metadata that was stored", async () => {
-      await storeSumupCheckout(REFERENCE, METADATA);
-
-      const result = await getSumupCheckout(REFERENCE);
-
-      expect(result!.metadata).toEqual(METADATA);
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      const result = await getSealedSumupCheckout({ referenceIndex });
+      expect((await openSumupCheckout(result!, REFERENCE))!.metadata).toEqual(
+        METADATA,
+      );
       expect(result!.sumupId).toBe("");
     });
 
-    test("returns null for an unknown reference", async () => {
+    test("returns null for an unknown session id", async () => {
       await storeSumupCheckout(REFERENCE, METADATA);
 
-      const result = await getSumupCheckout(crypto.randomUUID());
-
-      expect(result).toBeNull();
+      expect(
+        await getSealedSumupCheckout({ referenceIndex: crypto.randomUUID() }),
+      ).toBeNull();
     });
 
     test("rejects non-string metadata before storing it", async () => {
@@ -76,7 +75,7 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
     });
 
     test("identifies corrupt metadata without exposing its reference", async () => {
-      await storeSumupCheckout(REFERENCE, METADATA);
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
       const row = await rawRow();
       const dataKey = await unwrapKeyWithToken(
         row.wrapped_key as WrappedKey,
@@ -87,7 +86,8 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
         sql`UPDATE sumup_checkouts SET metadata = ${malformed} WHERE reference_index = ${row.reference_index as string}`,
       );
 
-      const error = await rejectedError(getSumupCheckout(REFERENCE));
+      const sealed = await getSealedSumupCheckout({ referenceIndex });
+      const error = await rejectedError(openSumupCheckout(sealed!, REFERENCE));
       assertStringIncludes(error.message, row.reference_index as string);
       assert(!error.message.includes(REFERENCE));
     });
@@ -95,31 +95,40 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
     test("keeps rows isolated per reference", async () => {
       const otherReference = crypto.randomUUID();
       const otherMetadata = { ...METADATA, name: "Bob Other" };
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await storeSumupCheckout(otherReference, otherMetadata);
+      const first = await storeSumupCheckout(REFERENCE, METADATA);
+      const second = await storeSumupCheckout(otherReference, otherMetadata);
+      const firstRow = await getSealedSumupCheckout({ referenceIndex: first });
+      const secondRow = await getSealedSumupCheckout({
+        referenceIndex: second,
+      });
 
-      expect((await getSumupCheckout(REFERENCE))!.metadata).toEqual(METADATA);
-      expect((await getSumupCheckout(otherReference))!.metadata).toEqual(
-        otherMetadata,
+      expect((await openSumupCheckout(firstRow!, REFERENCE))!.metadata).toEqual(
+        METADATA,
       );
+      expect(
+        (await openSumupCheckout(secondRow!, otherReference))!.metadata,
+      ).toEqual(otherMetadata);
     });
   });
 
   describe("sumup id mapping", () => {
     test("setSumupCheckoutId records the id for later lookups", async () => {
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await setSumupCheckoutId(REFERENCE, "co_abc123");
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      await setSumupCheckoutId(referenceIndex, "co_abc123");
 
-      expect((await getSumupCheckout(REFERENCE))!.sumupId).toBe("co_abc123");
-      expect(await getSealedSumupCheckout("co_abc123")).not.toBeNull();
+      const sealed = await getSealedSumupCheckout({ referenceIndex });
+      expect(sealed!.sumupId).toBe("co_abc123");
+      expect(await getSealedSumupCheckout({ sumupId: "co_abc123" })).toEqual(
+        sealed,
+      );
     });
 
     test("setSumupCheckoutId schedules the first check three hours out", async () => {
       // Joining the queue and waiting out the retry window are one act: the
       // first ask must not come before SumUp's own retries would have.
-      await storeSumupCheckout(REFERENCE, METADATA);
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
       const before = Date.now();
-      await setSumupCheckoutId(REFERENCE, "co_first_check");
+      await setSumupCheckoutId(referenceIndex, "co_first_check");
       const after = Date.now();
 
       const { rows } = await getDb().execute(
@@ -132,41 +141,46 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
 
     test("setSumupCheckoutId updates only the matching reference", async () => {
       const otherReference = crypto.randomUUID();
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await storeSumupCheckout(otherReference, METADATA);
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      const otherIndex = await storeSumupCheckout(otherReference, METADATA);
 
-      await setSumupCheckoutId(REFERENCE, "co_target");
+      await setSumupCheckoutId(referenceIndex, "co_target");
 
-      const target = await getSumupCheckout(REFERENCE);
+      const target = await getSealedSumupCheckout({ referenceIndex });
       expect(target!.sumupId).toBe("co_target");
-      // The id write must not clobber the row's encrypted metadata.
-      expect(target!.metadata).toEqual(METADATA);
-      // The other row keeps its unset id.
-      expect((await getSumupCheckout(otherReference))!.sumupId).toBe("");
+      expect((await openSumupCheckout(target!, REFERENCE))!.metadata).toEqual(
+        METADATA,
+      );
+      const other = await getSealedSumupCheckout({
+        referenceIndex: otherIndex,
+      });
+      expect(other!.sumupId).toBe("");
     });
 
     test("getSealedSumupCheckout rejects ids we never created", async () => {
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await setSumupCheckoutId(REFERENCE, "co_abc123");
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      await setSumupCheckoutId(referenceIndex, "co_abc123");
 
-      expect(await getSealedSumupCheckout("co_spam")).toBeNull();
+      expect(await getSealedSumupCheckout({ sumupId: "co_spam" })).toBeNull();
     });
 
     test("openSumupCheckout opens a sealed row with its own reference", async () => {
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await setSumupCheckoutId(REFERENCE, "co_abc123");
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      await setSumupCheckoutId(referenceIndex, "co_abc123");
 
-      const sealed = await getSealedSumupCheckout("co_abc123");
-      expect(await openSumupCheckout(sealed!, REFERENCE)).toEqual(METADATA);
+      const sealed = await getSealedSumupCheckout({ sumupId: "co_abc123" });
+      expect((await openSumupCheckout(sealed!, REFERENCE))!.metadata).toEqual(
+        METADATA,
+      );
     });
 
     test("openSumupCheckout refuses a reference that names another row", async () => {
       // The row's own index is the proof: a different booking's reference
       // must not decrypt this row's metadata.
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await setSumupCheckoutId(REFERENCE, "co_abc123");
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      await setSumupCheckoutId(referenceIndex, "co_abc123");
 
-      const sealed = await getSealedSumupCheckout("co_abc123");
+      const sealed = await getSealedSumupCheckout({ sumupId: "co_abc123" });
       expect(
         await openSumupCheckout(sealed!, "some-other-reference"),
       ).toBeNull();
@@ -175,7 +189,7 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
     test("setSumupCheckoutId throws when no staged row matches", async () => {
       // Creation must fail before the hosted URL is exposed: with no staged
       // id, every callback for this checkout would be refused as unknown.
-      await expect(setSumupCheckoutId(REFERENCE, "co_lost")).rejects.toThrow(
+      await expect(setSumupCheckoutId("missing", "co_lost")).rejects.toThrow(
         "expected exactly 1",
       );
     });
@@ -195,13 +209,16 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
     });
 
     test("stores no plaintext checkout reference in any column", async () => {
-      await storeSumupCheckout(REFERENCE, METADATA);
-      await setSumupCheckoutId(REFERENCE, "co_abc123");
+      const referenceIndex = await storeSumupCheckout(REFERENCE, METADATA);
+      await setSumupCheckoutId(referenceIndex, "co_abc123");
 
       const row = await rawRow();
 
       assert(!JSON.stringify(row).includes(REFERENCE));
-      expect(row.reference_index).not.toBe(REFERENCE);
+      expect(row.reference_index).toBe(referenceIndex);
+      await expect(
+        unwrapKeyWithToken(row.wrapped_key as WrappedKey, referenceIndex),
+      ).rejects.toThrow();
     });
 
     test("encrypts the same metadata differently per row (fresh data keys)", async () => {

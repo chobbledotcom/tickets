@@ -28,6 +28,7 @@ const SAMPLES: Record<FieldKind, [good: unknown, ...bad: unknown[]]> = {
   optionalUrl: ["https://example.com", "ftp://example.com"],
   price: [0, -1],
   privateText: ["", 4],
+  questionAnswerLevel: ["listing", "line"],
   questionDisplayType: ["radio", "checkbox"],
   rating: [5, 6],
   recurringInterval: ["", "fortnight"],
@@ -106,6 +107,11 @@ describe("FIELD_KINDS rules", () => {
       ],
       price: [0, "Invalid value: Expected >=0 but received -1", true],
       privateText: ["", "Invalid type: Expected string but received 4", true],
+      questionAnswerLevel: [
+        "listing",
+        'Invalid type: Expected ("booking" | "listing" | "quantity") but received "line"',
+        true,
+      ],
       questionDisplayType: [
         "radio",
         'Invalid type: Expected ("radio" | "select" | "free_text") but received "checkbox"',
@@ -190,6 +196,11 @@ describe("FIELD_KINDS rules", () => {
         undefined,
         "box_name has an invalid value",
         "box_name has an invalid value",
+      ],
+      questionAnswerLevel: [
+        undefined,
+        "box_name must be booking, listing, or quantity",
+        "box_name must be booking, listing, or quantity",
       ],
       questionDisplayType: [
         "box_name is required",

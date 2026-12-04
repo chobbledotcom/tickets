@@ -61,13 +61,18 @@ describe("documented example values", () => {
     });
   });
 
-  test("the attendee create carries a line, a payment, an adjustment, and two answers", () => {
+  test("the attendee create carries a line, a payment, an adjustment, and answers", () => {
     expect(bodiesOf("POST", "/api/admin/attendees").request).toEqual({
       address: "12 Main Street, Springfield",
       adjustments: [{ amount: 250, description: "Delivery", taxable: true }],
       answers: [
         { answerId: 3, questionId: 2 },
         { freeText: "Vegetarian", questionId: 5 },
+        {
+          freeText: "Blue badge",
+          line: { listing_id: 4, ticket: 0 },
+          questionId: 6,
+        },
       ],
       created: "2026-06-01T09:00:00.000Z",
       email: "jane@example.com",

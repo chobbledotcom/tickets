@@ -28,9 +28,7 @@ src/features/public/ticket-payment.ts::getTicketContext.packages~0yyoaiz ??→||
 
 # attendee-form-model: `?? → ||` where the left operand can never be a
 # falsy-but-non-null value, so the two operators always agree.
-src/features/admin/attendee-form-model.ts::parseAttendeeForm.lines.existingBooking~1genp17  ?? → || audited:15wuo35 # existingByKey.get(key): ListingAttendeeRow|undefined — an object is always truthy
 src/features/admin/attendee-form-model.ts::parseAttendeeForm.lines.listing~1y7j49h  ?? → || audited:15wuo35 # listingsById.get(id): ListingWithCount|undefined — an object is always truthy
-src/features/admin/booking-warnings.ts::computeWarnings.warns~1e9bm1v  ?? → || audited:0wzoevf # incompleteParents stores only a non-empty translated warning string, otherwise get returns undefined
 
 # Ticket form parsing (ticket-form.ts): `?? → ||` where the operand is an array,
 # an object, a Map.get number (only falsy-non-null is 0, 0??0===0||0), or a
@@ -95,7 +93,7 @@ src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moog
 # question answers (features/admin/questions/answers.ts) — the ordered-insert
 # placeholder and a throw-only label that can never throw.
 src/features/admin/questions/answers.ts::addAnswerWithLog.sortOrder~1g336tf  0 → 1 audited:1hox5zn # the inserted sortOrder is a placeholder: insertScopedOrderedRow runs order.append in the same transaction, and append sets sort_order from MAX over siblings that explicitly exclude the row itself, then overwrites it unconditionally before commit — the placeholder value is never read by anything
-src/features/admin/questions/forms.ts::questionTextForm.fields.options~0y51s1u  Display as → "" audited:1prcbvl # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_DISPLAY_TYPES is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
+src/features/admin/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
 # guaranteed present, and a nullable-object fallback.
@@ -178,15 +176,6 @@ src/features/admin/booking-warnings.ts::listingBookingFor.durationDays~1vg0u7m  
 src/features/admin/attendee-page-data.ts::assembleTemplateData.balanceNotice~0gnct02  ?? → || audited:1rvpn7i # the fallback is 0 and remaining balances are non-negative money, so 0 || 0 = 0 ?? 0
 src/features/admin/attendee-page-data.ts::assembleTemplateData.balanceNotice~0ec14e6  0 → 1 audited:1rvpn7i # the depositPaid fallback only feeds owed = max(fullPrice, listed) - paid on a path where orderSummary is absent, so fullPrice and listed are both 0 and owed stays ≤ 0 under either value
 
-# Rejected-charge resume guard (rejected-target.ts): the guard runs only when
-# reserveSession returned an existing row, and a stored session row is in
-# exactly one of three shapes — finalized (attendee set, empty failure), a
-# fresh hold (both empty), or failed (both set, the resume case). An anchor
-# row is written in the same transaction as the session's failure_data
-# (storeClaimedPlaceholder), so a fresh hold never coexists with a held anchor.
-src/features/api/payment-processing/rejected-target.ts::resumeRejectedTarget~09wjg6v ||→&&  audited:0l77mdn   # on a fresh hold the mutant falls through to findHeldAnchor, but no anchor can be held then (atomic store above), so that path returns as the guard does; finalized and failed rows agree under both operators
-src/features/api/payment-processing/rejected-target.ts::resumeRejectedTarget~18fdbdr →"mutated"  audited:0l77mdn   # failureData is encrypted row state that is never the literal "mutated", so the skip dies only for a fresh hold, whose atomic store leaves no held anchor for findHeldAnchor to find — the resume returns as the real guard does
-
 # Success-redirect ticket URLs (payment-success.ts): the join separator never
 # appears because every producer of result.ticketTokens hands over at most one
 # token — a fresh booking stores [firstAttendee.token] (batchFinalizeStatements
@@ -222,10 +211,9 @@ src/features/admin/settings-domains.ts::runGuardedTask.run~0zdzaus  ?? → || au
 src/features/admin/guide.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~0fwsjhh  ?? → || audited:0vr6gxg # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~00ncc9m  ?? → || audited:0vr6gxg # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?? → || audited:0vr6gxg # getHostEmailConfigFromEnv gates on parseEmail-valid fields, and the sole guide consumer renders the value inside <code>: renderChild returns "" for null and for the empty string alike, so no override makes the two operators observable
-src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  ?? → || audited:15wuo35 # clampDurationDays clamps into [1, MAX_DURATION_DAYS], so raw values 0 and 1 both clamp to 1 — no input distinguishes the two operators
-src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  1 → 0 audited:15wuo35 # same clamp: a null raw clamps to 1 whether the fallback is 0 or 1, because clampDurationDays floors at 1
-src/features/admin/attendee-form-model.ts::resolveStatusId~11ecdpr  ?? → || audited:15wuo35 # the two operators differ only at statusId 0, and the sole production caller (parseAttendeeForm) maps a non-positive raw to null before calling, so 0 never reaches the function
-src/features/admin/attendee-form-dates.ts::resolveSharedDates.dated.duration~04xi3o1  ?? → || audited:0g0gch9 # bookingDurationDays returns null or a span of at least one whole day, never 0, so the nullish and falsy arms agree on every reachable value
+src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  ?? → || audited:0pict2t # clampDurationDays clamps into [1, MAX_DURATION_DAYS], so raw values 0 and 1 both clamp to 1 — no input distinguishes the two operators
+src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  1 → 0 audited:0pict2t # same clamp: a null raw clamps to 1 whether the fallback is 0 or 1, because clampDurationDays floors at 1
+src/features/admin/attendee-form-model.ts::resolveStatusId~11ecdpr  ?? → || audited:0pict2t # the two operators differ only at statusId 0, and the sole production caller (parseAttendeeForm) maps a non-positive raw to null before calling, so 0 never reaches the function
 src/features/admin/attendees-route-helpers.ts::loadPaymentReviewActionData.listingId~1glbb8m  ?? → || audited:09nlv1i # getFirstBooking returns a listing_attendees row, whose listingId comes from an AUTOINCREMENT key that starts at 1, so 0 never occurs and the nullish and falsy arms agree on every reachable value
 # Door-safe check-in projection: the fields it blanks are contact columns the
 # fixed DOOR_SAFE_COLUMNS layout never renders, so no rendered page can carry
@@ -248,12 +236,11 @@ src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4
 # Admin API attendee create (features/admin/api-attendees-parse.ts): the
 # daily-line count is clamped to the booking range, and a site always has a
 # public default status.
-src/features/admin/api-attendees.ts::answersCreationWork.prepared~1kj2wva  0 → 1 audited:0edk5ha # the key is a placeholder: prepareAttendeeAnswerSave only carries it through, and bindPreparedSaveToAttendee rebuilds the map from the values alone under the real attendee id, so any key writes the same rows
-src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:0wgjzt5   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
-src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:0wgjzt5   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
-src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:0wgjzt5   # the line schema admits undefined or a whole number from 1, never a falsy non-null
-src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  1 → 0  audited:0wgjzt5   # the fallback feeds clampDurationDays, whose floor is 1
-src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 → 0  audited:0wgjzt5   # the non-daily arm's count never escapes: a non-daily line's date is null, and the bookings map carries durationDays only for dated lines
+src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:15qmp5i   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
+src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:15qmp5i   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
+src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:15qmp5i   # the line schema admits undefined or a whole number from 1, never a falsy non-null
+src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  1 → 0  audited:15qmp5i   # the fallback feeds clampDurationDays, whose floor is 1
+src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 → 0  audited:15qmp5i   # the non-daily arm's count never escapes: a non-daily line's date is null, and the bookings map carries durationDays only for dated lines
 # Shared record-note routes (features/admin/record-notes.ts): the loader
 # answers a Record object (always truthy) or null, so both operators send
 # null to the 404 response and agree on every object.
@@ -272,9 +259,21 @@ src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || aud
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:0j106r7 # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard
 src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:0j106r7 # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
-src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1b9mfdv # storedBookingSource answers "admin", "public" or null, and neither word is falsy, so both operators give the same source
-src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1b9mfdv # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
+src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1xmp44j # storedBookingSource answers "admin", "public" or null, and neither word is falsy, so both operators give the same source
+src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1xmp44j # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
 src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:1xflyo4 # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:1xflyo4 # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
 src/features/admin/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:1ps1lwj # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
 src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:1t2kkfd # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
+
+# Sealed checkout orders (payment-processing).
+src/features/api/payment-processing/metadata.ts::businessTime~1e2tdds  ?? → || audited:147hlk6 # createdAt is absent or an ISO time that a provider adapter builds with isoFromUnixSeconds or toCanonicalIso, and neither gives the empty string
+src/features/api/payment-processing/session-standing.ts::sessionStanding.row~1pgpjxc  A session-standing read gives one row → "" audited:01tyr1b # unreachable: the read selects scalar subqueries with no FROM, so it always returns one row and requireValue never raises this message
+
+# rejected subscription checkout (features/api/payment-processing/rejected-subscription.ts)
+src/features/api/payment-processing/rejected-subscription.ts::storeNoChargePlan.stored.allowOverbook~12twlt7 true→false  audited:0oju2lp   # every line the no-charge plan books is a dateless ghost line of quantity 0 (datelessGhostBookings), and the capacity guard admits a quantity-0 line whenever its listing exists (roomFor in capacity/checks.ts), so overbooking changes nothing
+src/features/api/payment-processing/rejected-subscription.ts::storeRejectedPlan.plan.bookings~17okbap Parsed booking has no tax policy→""  audited:0oju2lp   # orderFrom reads an empty tax_policy as NO_TAX (jsonMetaField(NO_TAX) in metadata.ts), so every parsed intent carries a tax policy and the throw cannot run
+src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan.failure~181hxwm Rejected subscription session has no stored failure→""  audited:0oju2lp   # settleRejectedSubscription returns before the resume when the row is booked or its failure slot is empty, and parseSessionFailure gives null only for an empty slot, so the throw cannot run
+src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan~0ni2jxd true→false  audited:0oju2lp   # the mutant marks a session refunded again when its stored failure already says refunded, and advanceSessionFailure returns at once when the stored outcome already equals its target, so nothing changes
+src/features/api/payment-processing/rejected-subscription.ts::settleOwnedRejection.work.occurredAt~1wpfuyp Stripe subscription checkout has no creation time→""  audited:0oju2lp   # a subscription checkout comes only from Stripe, and the Stripe adapter always sets createdAt from the session's required created time (stripe-provider.ts), so the throw cannot run
+src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan.refunded~0292hcl true→false  audited:0oju2lp   # placeholderFailure stores refunded only as true and leaves it out otherwise, so the mutant's `failure.refunded === false` never holds and it reads `completed` alone. That differs only for a stored refunded outcome with no completed row, and markRejectionRefunded writes refunded only after a completed refund (refundStoredRejection after the completed return, the resume only on a completed row)

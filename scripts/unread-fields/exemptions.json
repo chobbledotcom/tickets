@@ -173,6 +173,13 @@
       "evidence": "Liquid reads each listing field by its template name"
     }
   ],
+  "src/shared/email/answers.ts": [
+    {
+      "path": [{ "name": "AnswerLine" }],
+      "kind": "dynamic-read",
+      "evidence": "The default admin email templates in src/ui/templates/email/defaults.ts read answer.line_scoped in Liquid"
+    }
+  ],
   "src/shared/invoices/body.ts": [
     {
       "path": [{ "name": "InvoiceBodyData" }],

@@ -243,8 +243,13 @@ export const {
 /** Longest provider webhook retry window (days). Pruned payment rows must outlive this. */
 export const WEBHOOK_RETRY_WINDOW_DAYS = 3;
 
-/** Reject payments retention shorter than the provider webhook retry window. */
-export const assertPaymentsRetentionSafe = (days: number): number => {
+/** Days to keep a sealed card order: 24-hour Stripe checkout, retries, and one extra day. */
+const CHECKOUT_BUNDLE_RETENTION_DAYS = 1 + WEBHOOK_RETRY_WINDOW_DAYS + 1;
+export const CHECKOUT_BUNDLE_RETENTION_MS =
+  CHECKOUT_BUNDLE_RETENTION_DAYS * DAY_MS;
+
+/** Payments retention that the prune uses. Rejects values below the retry window. */
+export const paymentsRetentionDays = (days: number): number => {
   if (days < WEBHOOK_RETRY_WINDOW_DAYS) {
     throw new Error(
       `PRUNE_PAYMENTS_RETENTION_DAYS=${days} is below the ${WEBHOOK_RETRY_WINDOW_DAYS}-day ` +
@@ -254,12 +259,12 @@ export const assertPaymentsRetentionSafe = (days: number): number => {
         `${WEBHOOK_RETRY_WINDOW_DAYS} (the default is 90).`,
     );
   }
-  return days;
+  return Math.max(days, CHECKOUT_BUNDLE_RETENTION_DAYS);
 };
 
 /** Retention (days) for resolved processed_payments rows (default: 90). */
 export const PRUNE_PAYMENTS_RETENTION_DAYS = computedLimit(
-  assertPaymentsRetentionSafe(readLimit("PRUNE_PAYMENTS_RETENTION_DAYS", 90)),
+  paymentsRetentionDays(readLimit("PRUNE_PAYMENTS_RETENTION_DAYS", 90)),
   90,
   "PRUNE_PAYMENTS_RETENTION_DAYS",
   "Prune: payments retention",

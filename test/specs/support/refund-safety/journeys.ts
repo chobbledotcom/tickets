@@ -1,7 +1,7 @@
 /** Real customer and owner journeys used by the refund safety stories. */
 
 import { expect } from "@std/expect";
-import { stub } from "@std/testing/mock";
+import { spy, stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
@@ -113,6 +113,7 @@ const completeStripePayment: CompletePublicPayment = async (filled, name) => {
 const sumupCheckoutRequest = v.object({
   amount: v.number(),
   checkout_reference: v.string(),
+  redirect_url: v.string(),
 });
 
 /** The buyer presses the public page's real Continue button; the site hands
@@ -126,31 +127,30 @@ export const openSumupHostedCheckout = async (
   amountMinor: number;
   browser: TestBrowser;
   reference: string;
+  sessionId: string;
 }> => {
-  let amount: number | null = null;
-  let reference: string | null = null;
-  let browser: TestBrowser | null = null;
-  await withSumupClient(
-    makeSumupClient({
-      create: (body) => {
-        const request = v.parse(sumupCheckoutRequest, body);
-        amount = Math.round(request.amount * 100);
-        reference = request.checkout_reference;
-        return Promise.resolve({
-          hosted_checkout_url: HOSTED_CHECKOUT_URL,
-          id: checkoutId,
-        });
-      },
+  const create = spy((_body: unknown) =>
+    Promise.resolve({
+      hosted_checkout_url: HOSTED_CHECKOUT_URL,
+      id: checkoutId,
     }),
-    async () => {
-      browser = await startHostedCheckout(filled);
-    },
+  );
+  const browser = await withSumupClient(makeSumupClient({ create }), () =>
+    startHostedCheckout(filled),
   );
   const missingCheckout = "The public booking never reached SumUp";
+  const request = v.parse(
+    sumupCheckoutRequest,
+    requireValue(create.calls.at(-1), missingCheckout).args[0],
+  );
   return {
-    amountMinor: requireValue<number>(amount, missingCheckout),
-    browser: requireValue<TestBrowser>(browser, missingCheckout),
-    reference: requireValue<string>(reference, missingCheckout),
+    amountMinor: Math.round(request.amount * 100),
+    browser,
+    reference: request.checkout_reference,
+    sessionId: requireValue(
+      new URL(request.redirect_url).searchParams.get("session_id"),
+      missingCheckout,
+    ),
   };
 };
 
@@ -170,6 +170,7 @@ const completeSumupPayment: CompletePublicPayment = async (filled, name) => {
     amountMinor: paidAmount,
     browser: completedBrowser,
     reference: checkoutReference,
+    sessionId,
   } = await openSumupHostedCheckout(filled, checkoutId);
   const transactionId = `txn_safety_${name}`;
   const readCheckout = stub(sumupApi, "readCheckoutById", (id) => {
@@ -202,7 +203,7 @@ const completeSumupPayment: CompletePublicPayment = async (filled, name) => {
     amount: paidAmount,
     browser: completedBrowser,
     paymentReference: transactionId,
-    sessionId: checkoutReference,
+    sessionId,
   };
 };
 

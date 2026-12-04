@@ -61,7 +61,7 @@ When(
     await copyLoaded("payment");
     this.paymentLinkSaid = (
       await openAsNewcomer(
-        `/payment/success?session_id=${lostPayment(this).reference}`,
+        `/payment/success?session_id=${encodeURIComponent(lostPayment(this).sessionId)}`,
       )
     ).pageText;
   },

@@ -90,6 +90,7 @@ const buildAttendeeResult = (input: BuildAttendeeInput): Attendee => ({
   lat: "",
   lng: "",
   package_group_id: input.packageGroupId,
+  parent_listing_id: input.parentListingId,
   payment_id: input.paymentId,
   pii_blob: "",
   price_paid: String(input.pricePaid),
@@ -129,10 +130,9 @@ const prepareAttendeeWrite = async (
     };
   }
 
-  const bookings = await annotateOrderParents(
-    rawBookings,
-    input.parentIdsByChild,
-  );
+  const bookings = input.orderParentsAnnotated
+    ? rawBookings
+    : await annotateOrderParents(rawBookings, input.parentIdsByChild);
   const contactInfo = contactInfoFromInput(input);
   const enc = await encryptAttendeeFields(
     {
@@ -206,6 +206,7 @@ const finishAttendeeWrite = (
         emailPending: input.emailPending,
         kind: input.kind ?? ATTENDEE_KIND,
         packageGroupId: booking.packageGroupId ?? 0,
+        parentListingId: booking.parentListingId ?? 0,
         paymentId: input.paymentId ?? "",
         pricePaid: booking.pricePaid ?? 0,
         quantity: booking.quantity ?? 1,

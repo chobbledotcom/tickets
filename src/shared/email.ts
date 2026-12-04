@@ -17,7 +17,7 @@ import {
 } from "#shared/validation/email.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import type { WebhookAttendee, WebhookListing } from "#shared/webhook.ts";
-import type { ListingWithCount } from "#types";
+import type { Attendee, ListingWithCount } from "#types";
 
 export type EmailListing = WebhookListing &
   Pick<
@@ -33,7 +33,7 @@ export type EmailListing = WebhookListing &
   >;
 
 export interface EmailEntry {
-  attendee: WebhookAttendee;
+  attendee: WebhookAttendee & Partial<Pick<Attendee, "parent_listing_id">>;
   listing: EmailListing;
 }
 

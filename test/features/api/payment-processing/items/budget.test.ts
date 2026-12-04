@@ -7,9 +7,10 @@
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { invalidateListingsCache } from "#db/listings/records.ts";
-import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
+import type { BookingIntent } from "#shared/booking-intent.ts";
 import {
   bookingIntent,
+  buildBookingItems,
   paymentSession,
 } from "#test/features/api/payment-processing/index/helpers.ts";
 import { validateAllItems } from "#test/features/api/payment-processing/items/helpers.ts";
@@ -23,18 +24,17 @@ const ORDER_CALL_LIMIT = 8;
 const orderIntent = async (
   label: string,
   lineCount: number,
-): Promise<BookingIntent> => {
-  const items: BookingItem[] = [];
-  for (let index = 0; index < lineCount; index++) {
-    const listing = await createTestListing({
-      maxAttendees: 20,
-      name: `${label} listing ${index}`,
-      unitPrice: 500,
-    });
-    items.push({ e: listing.id, p: 500, q: 1 });
-  }
-  return bookingIntent(items);
-};
+): Promise<BookingIntent> =>
+  bookingIntent(
+    await buildBookingItems(lineCount, async (index) => {
+      const listing = await createTestListing({
+        maxAttendees: 20,
+        name: `${label} listing ${index}`,
+        unitPrice: 500,
+      });
+      return { e: listing.id, p: 500, q: 1 };
+    }),
+  );
 
 /** Validate the order from a cold listing cache, under a hard call allowance. */
 const coldValidationCalls = (intent: BookingIntent): Promise<number> => {

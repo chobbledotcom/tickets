@@ -22,6 +22,7 @@ export const paymentsSections = (): GuideSection[] => [
       "paid_ticket_booking_flow",
       "why_don_t_we_hold_places_during",
       "listing_sells_out_while_paying",
+      "paid_but_no_booking",
       custom(
         "checkout_window",
         <>
@@ -34,6 +35,10 @@ export const paymentsSections = (): GuideSection[] => [
             Stripe and Square both close the checkout at the end of that time:
             the site closes a Square payment link itself, and Stripe closes its
             checkout page. A SumUp checkout always closes after 30 minutes.
+          </p>
+          <p>
+            Answers typed at checkout stay locked with the order until the site
+            records the payment or clears the old checkout.
           </p>
         </>,
       ),

@@ -20,6 +20,7 @@ import {
 /** Example question response: the question and its answers in display order,
  *  each answer with its stored selection total. */
 const ADMIN_API_EXAMPLE_QUESTION = {
+  answer_level: "booking",
   answers: [
     {
       active: true,
@@ -45,6 +46,7 @@ const ADMIN_API_EXAMPLE_QUESTION = {
 };
 
 const ADMIN_API_QUESTION_CREATE_BODY = {
+  answer_level: "booking",
   assign_all: false,
   display_type: "radio",
   text: "What is your T-shirt size?",
@@ -71,6 +73,7 @@ const ADMIN_API_EXAMPLE_QUESTION_BOOKINGS = {
       attendee_id: 7,
       created: "2026-06-01T09:00:00.000Z",
       free_text: null,
+      line: null,
       listing_ids: [4],
       question_id: 9,
     },
@@ -80,6 +83,7 @@ const ADMIN_API_EXAMPLE_QUESTION_BOOKINGS = {
       attendee_id: 12,
       created: "2026-05-28T16:30:00.000Z",
       free_text: null,
+      line: null,
       listing_ids: [4, 6],
       question_id: 9,
     },
@@ -93,8 +97,8 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
     desc: [
       "List all questions with their answers and each answer's selection total (owner only)",
       "Get a single question by ID, with its answers and their selection totals (owner only)",
-      "Create a question (owner only)",
-      "Update a question (owner only, all fields optional)",
+      "Create a question (owner only). Free text can ask once per booking, listing, or ticket.",
+      "Update a question (owner only). Its answer level cannot change.",
       "Delete a question (owner only, requires the question text as confirmation)",
     ],
     entry: ADMIN_API_RESOURCES.questions,
@@ -106,7 +110,7 @@ export const QUESTION_ENDPOINTS: EndpointDoc[] = [
   }),
   {
     description:
-      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave.",
+      "List the bookings that answered a question, newest booking first (owner only). A row names the booking, the listings it holds, and the answer it gave. A line question gives one row for each line or ticket, and `line` names that line. An answer for a ticket that is no longer booked is left out. `line` is null for an answer to the booking.",
     method: "GET",
     path: `${QUESTIONS_BASE}/:questionId/bookings`,
     response: json(ADMIN_API_EXAMPLE_QUESTION_BOOKINGS),

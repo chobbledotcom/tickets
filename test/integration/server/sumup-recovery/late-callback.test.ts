@@ -49,7 +49,8 @@ describeWithEnv("server > SumUp callback after recovery", { db: true }, () => {
   });
 
   test("the buyer returning to the page after the check sees their booking", async () => {
-    const { reference } = await stageSignedSumupCheckout("co_late_return");
+    const { reference, sessionId } =
+      await stageSignedSumupCheckout("co_late_return");
     await makeSumupCheckoutDue("co_late_return");
     const restore = withSumupCheckoutStatus(reference, "PAID", "txn_return");
     try {
@@ -57,7 +58,7 @@ describeWithEnv("server > SumUp callback after recovery", { db: true }, () => {
 
       const response = await handleRequest(
         new Request(
-          `https://example.com/payment/success?session_id=${reference}`,
+          `https://example.com/payment/success?session_id=${encodeURIComponent(sessionId)}`,
         ),
       );
 

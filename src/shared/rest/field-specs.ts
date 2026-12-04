@@ -28,6 +28,7 @@ export type FieldKind =
   | "optionalUrl"
   | "price"
   | "privateText"
+  | "questionAnswerLevel"
   | "questionDisplayType"
   | "rating"
   | "recurringInterval"

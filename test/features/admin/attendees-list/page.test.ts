@@ -158,7 +158,7 @@ describeWithEnv("the attendees browser page", { db: true }, () => {
       // attendee's name links to their edit page — proving the notes-loading
       // path (which derives the owner private key only once notes exist) ran.
       expectIncludesAll(html, [
-        "1 attendee has notes",
+        "1 attendee on this page has notes",
         "Refunded — follow up tomorrow.",
         'href="/admin/attendees/',
       ]);

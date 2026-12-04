@@ -21,8 +21,8 @@ import { nowIso } from "#shared/now.ts";
 import { newReceiptLegs } from "#shared/receipt-replay.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
-import { toAnswerSet, toApiAttendee } from "./api-attendees.ts";
+import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
+import { toApiAttendee } from "./api-attendees.ts";
 import {
   type AttendeeToUpdate,
   type ParsedApiUpdate,
@@ -35,6 +35,8 @@ import {
 
 /** What a caller reads when an update is not saved. */
 const REFUSALS: Record<AttendeeEditFailure, string> = {
+  answers_held:
+    "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",
   capacity_exceeded: "Two lines book the same slot",
   no_lines: "Add at least one booking line",
   subscription_live:
@@ -63,16 +65,17 @@ const updateFromParsed = async (
   if (!receipts.ok) return apiErrorResponse(receipts.error);
   // A tax change needs the operator to confirm it, as the Edit tab asks. The
   // API has no preview to confirm, so it refuses the update.
-  const taxPlan = await buildTaxSavePlan(attendee.id);
-  if (taxPlan.preview.changed) return apiErrorResponse(REFUSALS.tax_changed);
+  const taxPlan = await confirmedTaxSavePlanOrNull(attendee.id, null);
+  if (taxPlan === null) return apiErrorResponse(REFUSALS.tax_changed);
   const saved = await saveAttendeeEdit({
     activity: `Attendee '${parsed.contact.name}' updated via API`,
-    answers: parsed.answers === null ? null : toAnswerSet(parsed.answers),
+    answers: parsed.answers,
     attendee,
     contact: parsed.contact,
     desired: parsed.desired,
     existingByKey: new Map(existing.map((line) => [line.key, line.booking])),
     extraWork: insertIfNewStatements(receipts.value, nowIso()),
+    removedLineAnswers: parsed.removedLineAnswers,
     statusId: parsed.statusId,
     taxPlan,
   });

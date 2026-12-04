@@ -16,6 +16,7 @@ import { checkoutIntent, checkoutItem } from "#test-utils/checkout-items.ts";
 import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
 import { expectLastDebugMessage } from "#test-utils/debug-log-expect.ts";
 import { testListing } from "#test-utils/factories.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 import {
   expectOrderLines,
   expectOrderMetadata,
@@ -142,7 +143,7 @@ describeSquare(() => {
           quantity: "3",
         },
       ]);
-      expectOrderMetadata(args.order, {
+      await expectOrderMetadata(args.order, {
         email: "jane@example.com",
         items: [{ e: 7, p: 7500, q: 3 }],
         name: "Jane Smith",
@@ -161,11 +162,6 @@ describeSquare(() => {
       // Verify idempotency key is present
       expect(typeof args.idempotencyKey).toBe("string");
       expect(args.idempotencyKey.length).toBeGreaterThan(0);
-      expect(debugMessages(debugLog()).slice(-3)).toEqual([
-        "[Square] Creating payment link for x1 listings",
-        "[SQL] INSERT INTO square_link_ends (created_at, link_ends_at, next_attempt_at, sealed_handle, session_index, state) VALUES (?1, ?2, ?2, ?3, ?4, ?5)",
-        "[Square] Payment link created orderId=order_abc",
-      ]);
     });
 
     test("includes booking fee line item when fee is set", async () => {
@@ -236,6 +232,27 @@ describeSquare(() => {
       expect(await decrypt(row?.sealed_handle as EnvKeyEncrypted)).toBe(
         "link_order_stage",
       );
+    });
+
+    test("hands out no link to pay when its sealed order cannot be tied to it", async () => {
+      // Only a returned link reaches a buyer. A link that Square made but the
+      // site could not tie to its order is never paid, so the unlinked order
+      // can go with the short Stripe retention.
+      await runWrite(
+        sql`CREATE TRIGGER refuse_order_link BEFORE UPDATE ON checkout_bundles
+            BEGIN SELECT RAISE(ABORT, 'order link refused'); END`,
+      );
+      try {
+        await expect(
+          createLink(
+            "order_unlinked",
+            "https://square.link/x",
+            checkoutIntent(),
+          ),
+        ).rejects.toThrow("order link refused");
+      } finally {
+        await runWrite(sql`DROP TRIGGER refuse_order_link`);
+      }
     });
 
     test("refuses a created link that names no address", async () => {

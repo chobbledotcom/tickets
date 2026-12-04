@@ -372,12 +372,8 @@ describeWithEnv(
           "answers[0].freeText only applies to free-text questions",
         ],
         [
-          { answers: [{ freeText: "", questionId: freeText.id }] },
-          "answers[0].freeText must be non-empty text",
-        ],
-        [
           { answers: [{ freeText: 5, questionId: freeText.id }] },
-          "answers[0].freeText must be non-empty text",
+          "answers[0].freeText must be text",
         ],
         [
           {
@@ -393,6 +389,15 @@ describeWithEnv(
             ],
           },
           `answers[1] answers question ${freeText.id} twice`,
+        ],
+        [
+          {
+            answers: [
+              { answerId: veggie.id, questionId: meal.id },
+              { answerId: veggie.id, questionId: meal.id },
+            ],
+          },
+          `answers[1] answers question ${meal.id} twice`,
         ],
       ] as const) {
         await assertJson(createBooking(listing.id, body), 400, (parsed) =>

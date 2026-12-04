@@ -49,10 +49,9 @@ export const handleAdminListingExport: TypedRouteHandler<
           ),
         );
 
-        const attendeeIds = exported.map((a) => a.id);
         const questionData = await loadListingQuestionData(
           listing.id,
-          attendeeIds,
+          exported.map((a) => a.id),
         );
 
         const csv = generateAttendeesCsv(

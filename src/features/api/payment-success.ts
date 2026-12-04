@@ -12,6 +12,7 @@ import {
 } from "#routes/api/payment-callback.ts";
 import { cancelPageResponse } from "#routes/api/payment-processing/cancel.ts";
 import { formatPaymentError } from "#routes/api/payment-processing/index.ts";
+import { missingOrderReturnPage } from "#routes/api/payment-processing/missing-order.ts";
 import { failureDetail } from "#routes/api/payment-processing/refunds.ts";
 import {
   answerRejectedSession,
@@ -93,11 +94,13 @@ const singleListingThankYou = async (
 
 /** The success page for a booked session. The ticket token is finalized
  * atomically with the booking, so a racing webhook and redirect always
- * resolve the same attendee and token. */
-const bookedResponse = async (
-  { intent, result }: Extract<RedirectOutcome, { kind: "booked" }>,
-  { sessionId }: RedirectVisit,
-): Promise<Response> => {
+ * resolve the same attendee and token. The provider names the session: a
+ * return URL can carry an older name for it. */
+const bookedResponse = async ({
+  intent,
+  result,
+  session,
+}: Extract<RedirectOutcome, { kind: "booked" }>): Promise<Response> => {
   // A parent booking carries an explicit thank-you URL through its signed
   // metadata so folding a child (which makes the order multi-listing) doesn't
   // drop the parent's configured redirect. The token-derive render keys off the
@@ -132,7 +135,7 @@ const bookedResponse = async (
   // (consumed now via the redirect URL), then redirect.
   // encodeURIComponent preserves + as %2B so URLSearchParams.get() decodes it back correctly
   if (result.ticketTokens.length > 0) {
-    await clearSessionTokens(sessionId);
+    await clearSessionTokens(session.id);
     return redirectResponse(
       `/payment/success?tokens=${encodeURIComponent(
         result.ticketTokens.join("+"),
@@ -255,6 +258,18 @@ const REDIRECT_ANSWERS: KindAnswers<
   // cancel/try-again page, not a "contact support" error.
   failed: ({ session }) => cancelPageResponse(session, logRedirectError),
   held: notBookedPage,
+  // The sealed order is gone or does not open: where the session stands
+  // decides the page.
+  missing: (missing, { request, sessionId }) =>
+    missingOrderReturnPage(missing, {
+      refuse: (message, status) =>
+        refusalPage(
+          request,
+          message,
+          sessionFacts(missing.session, sessionId),
+          status,
+        ),
+    }),
   no_provider: (_outcome, { request, sessionId }) => {
     logRedirectError(`No payment provider configured (session=${sessionId})`);
     return refusalPage(request, t("payment.error.provider_not_configured"), {

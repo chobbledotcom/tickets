@@ -329,27 +329,6 @@
       "fields": [
         "qty"
       ]
-    },
-    {
-      "path": [
-        {
-          "name": "ListingAnswerRefs"
-        }
-      ],
-      "fields": [
-        "listingAnswerIds",
-        "listingTextAnswerIds"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "TextAnswerRef"
-        }
-      ],
-      "fields": [
-        "s"
-      ]
     }
   ],
   "src/shared/booking/cart-conflicts.ts": [
@@ -1041,7 +1020,6 @@
       "fields": [
         "currencies",
         "label",
-        "metadata",
         "refundCapability",
         "secretField",
         "webhook"

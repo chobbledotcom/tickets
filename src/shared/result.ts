@@ -1,4 +1,6 @@
 // effects: pure
+import { reduce } from "#fp";
+
 /** The shared success/error contract for operations that return one value. */
 export type Result<T, E = string> =
   | { ok: true; value: T }
@@ -30,6 +32,25 @@ export const parseOptionalResult = <T>(
   parse: (value: unknown) => Result<T>,
 ): Result<T | undefined> =>
   value === undefined ? okResult(undefined) : parse(value);
+
+/** Parse every item with one shared first-error traversal. The parser sees the
+ * item's index, so a refusal can name its place. */
+export const parseEach =
+  <Input, Output>(parseItem: (item: Input, index: number) => Result<Output>) =>
+  (items: readonly Input[]): Result<Output[]> =>
+    reduce(
+      (
+        result: Result<Output[]>,
+        [index, item]: readonly [number, Input],
+      ): Result<Output[]> => {
+        if (!result.ok) return result;
+        const parsed = parseItem(item, index);
+        if (!parsed.ok) return parsed;
+        result.value.push(parsed.value);
+        return result;
+      },
+      okResult<Output[]>([]),
+    )([...items.entries()]);
 
 const objectErrorMessage = (error: object): string | null => {
   const values = error as Record<string, unknown>;

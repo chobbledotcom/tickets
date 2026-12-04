@@ -41,7 +41,7 @@ export const completeRejectedMoney =
       attendeeId: target.attendeeId,
       dueAuthority:
         facts.returned.local === "due" ? facts.returned.authority : null,
-      listingId: facts.intent.items[0]!.e,
+      listingId: facts.intent.items[0].e,
       occurredAt: target.occurredAt,
       onLedgerMiss: "throw",
       referenceIndexes: [await paymentReferenceIndex(facts.reference)],

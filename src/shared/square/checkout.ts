@@ -1,5 +1,7 @@
+import { linkCheckoutBundleToSessionStatement } from "#db/checkout-bundles.ts";
+import { executeBatch } from "#db/client.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
-import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
+import { stageSquareLinkEndStatement } from "#db/square-link-ends.ts";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
@@ -16,6 +18,7 @@ import { createWithClient, PaymentUserError } from "#shared/payment-helpers.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { normalizePhone } from "#shared/phone.ts";
 import { buildProviderLineItems } from "#shared/provider-line-items.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type {
   CreatePaymentLinkInput,
   GetSquareClient,
@@ -162,10 +165,21 @@ export const createSquarePaymentLink = async (
     // checkout window unless somebody ends it, so only Square's create stages
     // one. The first attempt lands exactly at the window, so no claim can end
     // a link the buyer can still pay.
-    await stageSquareLinkEnd(
-      result.orderId,
-      result.linkId,
-      squareLinkEndsAt(result.createdAt),
+    await executeBatch(
+      await Promise.all([
+        stageSquareLinkEndStatement(
+          result.orderId,
+          result.linkId,
+          squareLinkEndsAt(result.createdAt),
+        ),
+        linkCheckoutBundleToSessionStatement(
+          requireValue(
+            metadata.bundle,
+            "A Square checkout holds a sealed order",
+          ),
+          result.orderId,
+        ),
+      ]),
     );
   }
   logDebug(

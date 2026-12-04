@@ -1,27 +1,45 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
-import { queryAll } from "#db/client.ts";
+import { spy, stub } from "@std/testing/mock";
+import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { requireValue } from "#shared/required-value.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { attendeeIds } from "#test/blackbox/discos.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { addListing, openApi } from "#test/blackbox/seed.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
+} from "#test-utils/assertions.ts";
+import { bookWithTypedNotes } from "#test-utils/checkout-text.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 import { logLogged, useDebugLogSpy } from "#test-utils/debug-log.ts";
+import { configureTestEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { mockRequest, mockWebhookRequest } from "#test-utils/mocks.ts";
 import {
   chargeMoney,
   foundCharge,
   fullyRefundedMoney,
 } from "#test-utils/payment-state.ts";
+import { setupSumUp } from "#test-utils/settings.ts";
 import {
   expectBookedExactlyOnce,
+  makeSumupClient,
+  readSumupOrder,
   stageSignedSumupCheckout,
+  withSumupCheckoutStatus,
+  withSumupClient,
 } from "#test-utils/sumup.ts";
+
+const paymentReturn = (sessionId: string) =>
+  mockRequest(`/payment/success?session_id=${encodeURIComponent(sessionId)}`);
 
 describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   // The waiting page speaks through debug output, and a normal provider
@@ -40,31 +58,9 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     id: "co_e2e",
   };
 
-  /** Stub SumUp's checkout lookup for the staged `reference` with the given
-   * outcome — the end-to-end and cancel-page tests share everything but the
-   * status/transactionId. */
-  const stubRetrieveCheckoutById = (
-    reference: string,
-    status: "FAILED" | "PAID" | "PENDING",
-    transactionId: string,
-    currency = "GBP",
-  ) =>
-    stub(sumupApi, "readCheckoutById", () =>
-      Promise.resolve({
-        resource: {
-          amountMinor: 1000,
-          currency,
-          reference,
-          status,
-          transactionId,
-        },
-        status: "found" as const,
-      }),
-    );
-
   test("processes an unsigned SumUp webhook end to end, idempotently", async () => {
     const { reference } = await stageSumupCheckout();
-    const restore = stubRetrieveCheckoutById(reference, "PAID", "txn_e2e");
+    const restore = withSumupCheckoutStatus(reference, "PAID", "txn_e2e");
     try {
       const response = await handleRequest(
         mockWebhookRequest(sumupWebhookEvent),
@@ -77,6 +73,135 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       expect((await retry.json()).processed).toBe(true);
     } finally {
       restore.restore();
+    }
+  });
+
+  test("acknowledges a verified pending webhook without decrypting its order", async () => {
+    const { reference } = await stageSumupCheckout();
+    await execute(
+      sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
+    );
+    const restore = withSumupCheckoutStatus(reference, "PENDING", "");
+    try {
+      const response = await postSumupWebhook();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "pending" });
+    } finally {
+      restore.restore();
+    }
+  });
+
+  test("keeps typed answers sealed until the callback writes a receipt", async () => {
+    const owner = createApp(inProcess);
+    await owner.logIn();
+    await setupSumUp();
+    const api = await openApi(owner);
+    const listing = await addListing(api, {
+      fields: "email",
+      max_attendees: 10,
+      max_quantity: 4,
+      name: "Typed answers",
+      unit_price: 1000,
+    });
+    const hostedUrl = "https://pay.sumup.com/sealed";
+    const create = spy((_body: unknown) =>
+      Promise.resolve({ hosted_checkout_url: hostedUrl, id: "co_e2e" }),
+    );
+    const texts = await withSumupClient(
+      makeSumupClient({ create }),
+      async () => {
+        const { sent, texts: notes } = await bookWithTypedNotes(
+          owner,
+          listing,
+          ["booking", "listing"],
+        );
+        expect(sent.location).toBe(hostedUrl);
+        return notes;
+      },
+    );
+    const request = requireValue(create.calls.at(-1), "No SumUp checkout")
+      .args[0] as Record<string, unknown>;
+    const reference = String(request.checkout_reference);
+    const returnUrl = String(request.redirect_url);
+
+    const sessionId = new URL(returnUrl).searchParams.get("session_id");
+    assert(sessionId);
+    expect(reference).toMatch(/^[a-f\d-]{36}$/u);
+    expect(returnUrl).not.toContain(reference);
+    expect(
+      logLogged(debugSpy, `Checkout created id=co_e2e sessionId=${sessionId}`),
+    ).toBe(true);
+    expect(logLogged(debugSpy, reference)).toBe(false);
+    const stagedRows = await queryAll(
+      sql`SELECT reference_index, wrapped_key, metadata, sumup_id FROM sumup_checkouts`,
+    );
+    expect(stagedRows).toEqual([
+      expect.objectContaining({
+        reference_index: sessionId,
+        sumup_id: "co_e2e",
+      }),
+    ]);
+    expect(await queryAll(sql`SELECT id FROM strings`)).toEqual([]);
+    const atRest = JSON.stringify(stagedRows);
+    for (const secret of [
+      reference,
+      ...texts.booking.map(({ text }) => text),
+    ]) {
+      expect(atRest).not.toContain(secret);
+    }
+    expect(atRest).not.toContain("Ask for Ava");
+    expect(await readSumupOrder("co_e2e", sessionId)).toBeNull();
+    expect(await readSumupOrder("co_e2e", reference)).toMatchObject({
+      checkout_text_answers: JSON.stringify(texts),
+    });
+
+    await configureTestEmail();
+    const mail = stubFetch((url) => {
+      expect(url).toBe("https://api.resend.com/emails");
+      return new Response();
+    });
+    const emails = (): string[] =>
+      mail.calls.map(({ args: [, init] }) => String(init?.body));
+    const paid = withSumupCheckoutStatus(reference, "PAID", "txn_sealed");
+    try {
+      const first = await postSumupWebhook();
+      expect(first.status).toBe(200);
+      expect(await first.json()).toMatchObject({ processed: true });
+      assertEquals(emails().length, 1, errors.lastMessage());
+      for (const { text } of texts.booking) expect(emails()[0]).toContain(text);
+      expect(emails()[0]).toContain("Ask for Ava");
+
+      const receipt = await readSumupOrder("co_e2e", reference);
+      expect(receipt).toEqual({
+        _origin: "localhost",
+        _receipt: "1",
+        items: JSON.stringify([{ e: listing.id, p: 1000, q: 1 }]),
+        listing: String(listing.id),
+        price_proof: expect.any(String),
+      });
+      expect(
+        await queryAll(
+          sql`SELECT reference_index, sumup_id FROM sumup_checkouts`,
+        ),
+      ).toEqual([{ reference_index: sessionId, sumup_id: "co_e2e" }]);
+      expect(
+        await queryAll(sql`SELECT payment_session_id FROM processed_payments`),
+      ).toEqual([{ payment_session_id: sessionId }]);
+
+      const replay = await postSumupWebhook();
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toMatchObject({ processed: true });
+      expect(await readSumupOrder("co_e2e", reference)).toEqual(receipt);
+      expect(emails()).toHaveLength(1);
+      await expectBookedExactlyOnce();
+      const [id] = await attendeeIds(api, listing);
+      expectIncludesAll((await owner.get(`/admin/attendees/${id}`)).html, [
+        "Call my parent",
+        "Ask for Ava",
+      ]);
+    } finally {
+      paid.restore();
+      mail.restore();
     }
   });
 
@@ -112,12 +237,10 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     expectRefusedLocally("co_spam"));
 
   test("shows the cancel page when a SumUp payment fails", async () => {
-    const { reference } = await stageSumupCheckout();
-    const restore = stubRetrieveCheckoutById(reference, "FAILED", "");
+    const { reference, sessionId } = await stageSumupCheckout();
+    const restore = withSumupCheckoutStatus(reference, "FAILED", "");
     try {
-      const response = await handleRequest(
-        mockRequest(`/payment/success?session_id=${reference}`),
-      );
+      const response = await handleRequest(paymentReturn(sessionId));
       await expectHtmlResponse(response, 200, "Payment Cancelled");
     } finally {
       restore.restore();
@@ -125,12 +248,10 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   });
 
   test("renders the waiting page when the return lands before payment confirms", async () => {
-    const { reference } = await stageSumupCheckout();
-    const restore = stubRetrieveCheckoutById(reference, "PENDING", "");
+    const { reference, sessionId } = await stageSumupCheckout();
+    const restore = withSumupCheckoutStatus(reference, "PENDING", "");
     try {
-      const response = await handleRequest(
-        mockRequest(`/payment/success?session_id=${reference}`),
-      );
+      const response = await handleRequest(paymentReturn(sessionId));
 
       expect(response.status).toBe(200);
       // The page's copy and link contract live with the classify and
@@ -148,7 +269,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   });
 
   test("the same return books successfully once the callback completes it", async () => {
-    const { reference } = await stageSumupCheckout();
+    const { reference, sessionId } = await stageSumupCheckout();
     let status: "PAID" | "PENDING" = "PENDING";
     const restore = stub(sumupApi, "readCheckoutById", () =>
       Promise.resolve({
@@ -163,9 +284,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
       }),
     );
     try {
-      const waiting = await handleRequest(
-        mockRequest(`/payment/success?session_id=${reference}`),
-      );
+      const waiting = await handleRequest(paymentReturn(sessionId));
       // Nothing booked yet: the payment is unconfirmed, so the buyer is
       // still waiting rather than holding a ticket.
       expect(waiting.status).toBe(200);
@@ -178,9 +297,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
 
       // Re-checking the exact same return now books for the browser: it
       // redirects to the ticket tokens and the success page behind them.
-      const returned = await handleRequest(
-        mockRequest(`/payment/success?session_id=${reference}`),
-      );
+      const returned = await handleRequest(paymentReturn(sessionId));
       expect(returned.status).toBe(302);
       const tokensLocation = returned.headers.get("location") ?? "";
       assertStringIncludes(tokensLocation, "/payment/success?tokens=");
@@ -218,12 +335,9 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     transactionId: string,
     currency = "GBP",
   ): Promise<void> => {
-    const checkout = stubRetrieveCheckoutById(
-      reference,
-      "PAID",
-      transactionId,
+    const checkout = withSumupCheckoutStatus(reference, "PAID", transactionId, {
       currency,
-    );
+    });
     let returned = false;
     const refund = installRefundObservation(() => returned);
     try {
@@ -239,6 +353,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
         body: await settled.text(),
         status: settled.status,
       }).toMatchObject({ status: 200 });
+      expect((await postSumupWebhook()).status).toBe(200);
       expect(refund.send.calls).toHaveLength(1);
     } finally {
       refund.send.restore();
@@ -248,8 +363,31 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   };
 
   test("does not send a rejected SumUp charge twice while its first refund is not yet visible", async () => {
-    const { reference } = await stageSumupCheckout();
+    const text = "Call my parent";
+    const { listing, reference } = await stageSignedSumupCheckout(
+      "co_e2e",
+      1000,
+      { booking: [{ questionId: 7, text }] },
+    );
+    expect(await readSumupOrder("co_e2e", reference)).toMatchObject({
+      checkout_text_answers: expect.stringContaining(text),
+    });
+
     await expectOneRefundAcrossRetries(reference, "txn_rejected_once", "GB");
+
+    const { price_proof: proof, ...receipt } = requireValue(
+      await readSumupOrder("co_e2e", reference),
+      "The receipt does not open",
+    );
+    expect(receipt).toEqual({
+      _origin: "localhost",
+      _receipt: "1",
+      allocations: "",
+      balance_attendee_id: "",
+      items: JSON.stringify([{ e: listing.id, p: 1000, q: 1 }]),
+      thank_you_url: "",
+    });
+    expect(proof).toMatch(/^1000\./);
   });
 
   test("does not release a reserved failed booking into a second SumUp refund", async () => {
@@ -259,17 +397,19 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   });
 
   test("shares one SumUp refund between a browser return and webhook", async () => {
-    const { reference } = await stageSumupCheckout();
-    const checkout = stubRetrieveCheckoutById(
+    const { reference, sessionId } = await stageSumupCheckout();
+    const checkout = withSumupCheckoutStatus(
       reference,
       "PAID",
       "txn_callback_race",
-      "GB",
+      {
+        currency: "GB",
+      },
     );
     const refund = installRefundObservation(() => false);
     try {
       const [browser, webhook] = await Promise.all([
-        handleRequest(mockRequest(`/payment/success?session_id=${reference}`)),
+        handleRequest(paymentReturn(sessionId)),
         postSumupWebhook(),
       ]);
       expect([browser.status, webhook.status]).toEqual([503, 503]);
@@ -293,11 +433,11 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
   ] as const) {
     test(`does not repeat a keyless refund after crashing ${name}`, async () => {
       const { reference } = await stageSumupCheckout();
-      const checkout = stubRetrieveCheckoutById(
+      const checkout = withSumupCheckoutStatus(
         reference,
         "PAID",
         `txn_crash_${providerCallLanded}`,
-        "GB",
+        { currency: "GB" },
       );
       let returned = false;
       let attempts = 0;

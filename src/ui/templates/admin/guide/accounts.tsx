@@ -12,6 +12,7 @@ import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
+  faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
@@ -20,17 +21,14 @@ import { PricedJsonExample } from "#templates/admin/guide/integrations.tsx";
 const lockoutLength = <strong>{durationWords(LOGIN_LOCKOUT_MS / 1000)}</strong>;
 
 export const accountsSections = (): GuideSection[] => [
-  {
-    entries: [
-      "owner_vs_manager",
-      "editor_role",
-      "agent_role",
-      "scanner_role",
-      "invite_admin",
-      "invite_link_expiry",
-    ],
-    ...sectionHeading("user-classes"),
-  },
+  faqSection("user-classes", [
+    "owner_vs_manager",
+    "editor_role",
+    "agent_role",
+    "scanner_role",
+    "invite_admin",
+    "invite_link_expiry",
+  ]),
   {
     entries: [
       custom(
@@ -77,17 +75,15 @@ export const accountsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("login-security"),
   },
-  {
-    entries: [
-      "attendee_data_protection",
-      "encryption_overview",
-      "privacy_first_by_default",
-      "lost_password",
-      "export_attendee_data",
-      "reset_database",
-    ],
-    ...sectionHeading("data-privacy"),
-  },
+  faqSection("data-privacy", [
+    "attendee_data_protection",
+    "encryption_overview",
+    "privacy_first_by_default",
+    "checkout_details_kept",
+    "lost_password",
+    "export_attendee_data",
+    "reset_database",
+  ]),
   {
     entries: [
       "what_are_webhooks",
@@ -148,12 +144,6 @@ export const accountsSections = (): GuideSection[] => [
     ],
     ...sectionHeading("login"),
   },
-  {
-    entries: ["what_is_calendar"],
-    ...sectionHeading("calendar"),
-  },
-  {
-    entries: ["what_is_activity_log"],
-    ...sectionHeading("activity-log"),
-  },
+  faqSection("calendar", ["what_is_calendar"]),
+  faqSection("activity-log", ["what_is_activity_log"]),
 ];

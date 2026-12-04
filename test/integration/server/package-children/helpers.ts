@@ -93,7 +93,6 @@ export const packageChildSession = (
   stubCheckoutSession({
     amount_total: 1800,
     currency: "gbp",
-    expires_at: 456,
     id: sessionId,
     metadata: signMeta(
       {

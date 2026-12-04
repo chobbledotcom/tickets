@@ -71,8 +71,8 @@ export type CheckoutStart = { kind: "no_provider" } | CheckoutOutcome;
 const checkoutNotes = (
   label: string,
 ): KindAnswers<CheckoutStart, string[]> => ({
-  checkout: ({ checkoutUrl }) => [
-    `Checkout result for ${label}: url=${checkoutUrl}`,
+  checkout: ({ sessionId }) => [
+    `Checkout result for ${label}: session=${sessionId}`,
   ],
   checkout_failed: () => [
     `Checkout result for ${label}: null`,

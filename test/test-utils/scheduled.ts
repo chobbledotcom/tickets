@@ -3,6 +3,8 @@ import { stub } from "@std/testing/mock";
 import { toBase64Url } from "#crypto/utils.ts";
 import { insertBuiltSite } from "#db/built-sites.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
+import { serveFromBunny } from "#test-utils/entry.ts";
+import { mockRequest } from "#test-utils/mocks.ts";
 
 export const TEST_SCHEDULED_KEY = toBase64Url(new Uint8Array(32).fill(7));
 
@@ -15,6 +17,14 @@ export const SCHEDULED_OWNER_ENV = {
 export const scheduledAuthorization = (
   key = TEST_SCHEDULED_KEY,
 ): Record<string, string> => ({ authorization: `Bearer ${key}` });
+
+export const scheduledRequest = (key = TEST_SCHEDULED_KEY): Promise<Response> =>
+  serveFromBunny(
+    mockRequest("/scheduled", {
+      headers: scheduledAuthorization(key),
+      method: "POST",
+    }),
+  );
 
 export const expectScheduledResponse = async (
   response: Response,
