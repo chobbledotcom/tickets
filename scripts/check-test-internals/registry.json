@@ -1977,7 +1977,7 @@
   "test/ui/templates/fields/patterns.test.ts": 5,
   "test/ui/templates/fields/record-fields.test.ts": 3,
   "test/ui/templates/fields/seeds.test.ts": 2,
-  "test/ui/templates/fields/ticket.test.ts": 4,
+  "test/ui/templates/fields/ticket.test.ts": 3,
   "test/ui/templates/fields/validators.test.ts": 1,
   "test/ui/templates/fields/validators/whole-number-shape.test.ts": 1,
   "test/ui/templates/helpers.ts": 1,
