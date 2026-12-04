@@ -31,6 +31,11 @@ const FLAGGED: readonly (readonly [MutationKind, string])[] = [
   ["in-place-sort", "xs.sort();"],
   ["in-place-sort", "xs.reverse();"],
   ["collection-mutator", "m.set(1, 2);"],
+  ["collection-mutator", "getMap().set(1, 2);"],
+  [
+    "collection-mutator",
+    "class C { #m = new Map(); run(): void { this.#m.set(1, 2); } }",
+  ],
   ["collection-mutator", "s.add(1);"],
   ["collection-mutator", "m.delete(1);"],
   ["collection-mutator", "m.clear();"],

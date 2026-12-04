@@ -116,18 +116,16 @@ const PLATFORM_MUTABLE_RECEIVERS: ReadonlySet<string> = new Set([
   "searchParams",
 ]);
 
-/** The trailing identifier name of a call's receiver (`a.b.headers.set` → `"headers"`). */
-const receiverName = (callee: ProgramNode): string | undefined => {
-  const receiver = callee.object as ProgramNode | undefined;
-  if (!receiver) return;
+/** The trailing identifier name of a call's receiver (`a.b.headers.set` → `"headers"`),
+ * or `""` when the receiver is neither a plain identifier nor a plain member. */
+const receiverName = (callee: ProgramNode): string => {
+  const receiver = callee.object as ProgramNode;
   if (receiver.type === "Identifier") return receiver.name as string;
   if (receiver.type === "MemberExpression" && receiver.computed !== true) {
     const property = receiver.property as ProgramNode;
-    return property.type === "Identifier"
-      ? (property.name as string)
-      : undefined;
+    if (property.type === "Identifier") return property.name as string;
   }
-  return;
+  return "";
 };
 
 /** The method a call names when it calls a member by a plain name, such as
@@ -140,7 +138,7 @@ const calledMethod = (call: ProgramNode): string | undefined => {
   const name = property.name as string;
   if (
     METHOD_KINDS.get(name) === "collection-mutator" &&
-    PLATFORM_MUTABLE_RECEIVERS.has(receiverName(callee) ?? "")
+    PLATFORM_MUTABLE_RECEIVERS.has(receiverName(callee))
   ) {
     return;
   }
