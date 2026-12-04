@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import {
-  bookedDeleteData,
-  hiddenAnswersModelData,
-  missedHiddenWarningData,
-  observeHiddenAnswers,
-  staleSnapshotDeleteData,
-} from "#scripts/verify-models/hidden-answers.ts";
+import { observeHiddenAnswers } from "#scripts/verify-models/hidden-answers.ts";
+import { registeredModel } from "./registered-model.ts";
+
+const { data: hiddenAnswersModelData, controls } =
+  registeredModel("HiddenAnswers");
+const [bookedDeleteData, staleSnapshotDeleteData, missedHiddenWarningData] =
+  controls.map((control) => control.data);
 
 describe("hidden answers model producer", () => {
   test("observes every state and snapshot with consistent warning and delete outcomes", async () => {
@@ -62,9 +62,9 @@ describe("hidden answers model producer", () => {
 
   test("emits the HiddenAnswersData TLA module and distinct negative controls", async () => {
     const clean = await hiddenAnswersModelData();
-    const booked = await bookedDeleteData();
-    const stale = await staleSnapshotDeleteData();
-    const missed = await missedHiddenWarningData();
+    const booked = await bookedDeleteData!();
+    const stale = await staleSnapshotDeleteData!();
+    const missed = await missedHiddenWarningData!();
 
     expect(clean).toContain("MODULE HiddenAnswersData");
     expect(clean).toContain("WarningFacts ==");

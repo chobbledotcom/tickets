@@ -390,6 +390,15 @@ describeWithEnv(
           },
           `answers[1] answers question ${freeText.id} twice`,
         ],
+        [
+          {
+            answers: [
+              { answerId: veggie.id, questionId: meal.id },
+              { answerId: veggie.id, questionId: meal.id },
+            ],
+          },
+          `answers[1] answers question ${meal.id} twice`,
+        ],
       ] as const) {
         await assertJson(createBooking(listing.id, body), 400, (parsed) =>
           expect(parsed.error).toBe(error),

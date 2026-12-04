@@ -108,8 +108,7 @@ const seedBase = async (): Promise<SeededContext> => {
     const row = await queryOne<{ id: number }>(
       sql`SELECT id FROM strings WHERE text_index = ${textIndex}`,
     );
-    if (row === null) throw new Error("Seeded string row missing");
-    return row.id;
+    return row!.id;
   };
   const v1Row = prepared.find((row) => row.text === TEXT_VALUES.v1)!;
   const v2Row = prepared.find((row) => row.text === TEXT_VALUES.v2)!;
