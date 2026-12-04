@@ -124,14 +124,14 @@ const isEquivalentOperatorSwap = (
     if (right.type === "Literal") {
       return right.value === "" || right.value === 0 || right.value === false;
     }
-    return EQUIVALENT_FALLBACK_TYPES.has(right.type ?? "");
+    return EQUIVALENT_FALLBACK_TYPES.has(right.type as string);
   }
   return (
     operator === "=" &&
     newOperator === "+=" &&
     left.type === "MemberExpression" &&
     left.property?.type === "Identifier" &&
-    FRESH_DOM_TEXT_PROPS.has(left.property.name ?? "")
+    FRESH_DOM_TEXT_PROPS.has(left.property.name as string)
   );
 };
 
