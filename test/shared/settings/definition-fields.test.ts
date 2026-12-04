@@ -101,8 +101,14 @@ describe("settingsDefinitionFields", () => {
     ]);
   });
 
-  test("guards no box of a form that posts only choices and flags", () => {
-    expect(settingsDefinitionFields(SETTINGS_FORMS.theme)).toEqual([]);
+  test("lists the free-text boxes a form posts", () => {
+    expect(settingsDefinitionFields(SETTINGS_FORMS.theme)).toEqual([
+      {
+        label: en["settings.book_now_text_label"],
+        name: "bookNowText",
+        type: "text",
+      },
+    ]);
     expect(settingsDefinitionFields(SETTINGS_FORMS.tax)).toEqual([]);
     expect(settingsDefinitionFields(SETTINGS_FORMS.showPublicApi)).toEqual([]);
   });

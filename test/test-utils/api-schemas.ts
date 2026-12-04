@@ -150,6 +150,7 @@ export const AdminListingSchema = v.strictObject({
     ],
     v.string(),
   ),
+  book_now_text: v.string(),
   ...v.entriesFromList(
     [
       "attendee_count",
