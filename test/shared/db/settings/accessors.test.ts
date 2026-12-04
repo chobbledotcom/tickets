@@ -11,6 +11,7 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withSetting } from "#test-utils/settings.ts";
 
 /** Whether the generated getters and updaters hold an accessor of this name. */
 const accessorParts = (name: string) => ({
@@ -19,27 +20,19 @@ const accessorParts = (name: string) => ({
 });
 
 describe("db > settings accessors getters", () => {
-  test("reads the generated getter from the snapshot at read time", () => {
-    settings.setForTest({ sms_gateway_base_url: "https://gw.example" });
-    try {
+  test("reads the generated getter from the snapshot at read time", async () => {
+    await withSetting({ sms_gateway_base_url: "https://gw.example" }, () => {
       expect(settingsRead.smsGatewayBaseUrl).toBe("https://gw.example");
       settings.setForTest({ sms_gateway_base_url: "https://other.example" });
-
-      // The getter reads at read time. A frozen copy would keep the first
-      // value here.
+      // The getter reads at read time. A frozen copy would keep the first value.
       expect(settingsRead.smsGatewayBaseUrl).toBe("https://other.example");
-    } finally {
-      settings.clearTestOverrides();
-    }
+    });
   });
 
-  test("keeps every generated getter on its own snapshot field", () => {
-    settings.setForTest({ business_email: "owner@example.com" });
-    try {
+  test("keeps every generated getter on its own snapshot field", async () => {
+    await withSetting({ business_email: "owner@example.com" }, () => {
       expect(settingsRead.businessEmail).toBe("owner@example.com");
-    } finally {
-      settings.clearTestOverrides();
-    }
+    });
   });
 
   test("splits the registry keys into encrypted and plaintext sets", () => {
@@ -60,17 +53,14 @@ describe("db > settings accessors getters", () => {
     });
   });
 
-  test("names a switch or a choice accessor from its config key", () => {
-    settings.setForTest({
-      calendar_feeds_group_by: "listings",
-      welcome_enabled: true,
-    });
-    try {
-      expect(settingsRead.calendarFeedsGroupBy).toBe("listings");
-      expect(settingsRead.welcomeEnabled).toBe(true);
-    } finally {
-      settings.clearTestOverrides();
-    }
+  test("names a switch or a choice accessor from its config key", async () => {
+    await withSetting(
+      { calendar_feeds_group_by: "listings", welcome_enabled: true },
+      () => {
+        expect(settingsRead.calendarFeedsGroupBy).toBe("listings");
+        expect(settingsRead.welcomeEnabled).toBe(true);
+      },
+    );
   });
 });
 
