@@ -135,7 +135,7 @@ describe("adminListingPage failed payments", () => {
     );
     expectIncludesAll(html, [
       "Failed Payments",
-      "1 attendee(s) with unresolved payments",
+      "1 customer(s) with unresolved payments",
       "/delete-incomplete",
     ]);
   });
@@ -240,7 +240,7 @@ describe("adminListingPage failed payments", () => {
       },
     );
     const failedSection =
-      html.split("Failed Payments")[1]?.split("Add Attendee")[0] ?? "";
+      html.split("Failed Payments")[1]?.split("Add Customer")[0] ?? "";
     expectIncludesAll(failedSection, [
       "Jane Stuck",
       "Delete",

@@ -296,7 +296,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
     test("labels a target whose listing has since been deleted", async () => {
       useResend();
       const html = await staleListingDraftHtml();
-      assertStringIncludes(html, "Listing attendees");
+      assertStringIncludes(html, "Listing customers");
     });
   });
 });

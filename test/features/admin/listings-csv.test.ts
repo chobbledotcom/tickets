@@ -11,7 +11,7 @@ describe("generateListingsCsv", () => {
 
   test("emits the header row when there are no listings", () => {
     expect(generateListingsCsv([])).toBe(
-      "Name,Status,Type,Attendees,Capacity,Tickets,Revenue,Price,Date,Location,Created,Description",
+      "Name,Status,Type,Customers,Capacity,Sales,Revenue,Price,Date,Location,Created,Description",
     );
   });
 

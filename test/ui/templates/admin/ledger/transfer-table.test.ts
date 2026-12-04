@@ -30,7 +30,7 @@ describe("LedgerTable", () => {
       refs,
       "dual",
     );
-    expectIncludesAll(html, ["table-scroll", "<th>Time</th>", "Booking made"]);
+    expectIncludesAll(html, ["table-scroll", "<th>Time</th>", "Order made"]);
     assert(!html.includes(">sale<"));
     // Both legs resolve to links, joined by an arrow (rendered as the glyph).
     expectIncludesAll(html, [
@@ -43,14 +43,14 @@ describe("LedgerTable", () => {
 
   test("explains a money change with no event type", () => {
     const html = renderLedger([transfer({})], names(), "dual");
-    assertStringIncludes(html, "<td>No event type</td>");
+    assertStringIncludes(html, "<td>No type</td>");
   });
 
   test("treats a synthetic empty event type as absent", () => {
     // The store maps a kindless stored row back to an omitted kind, so "" only
     // arises synthetically — it must still read as "no kind", never a blank cell.
     const html = renderLedger([transfer({ kind: "" })], names(), "dual");
-    assertStringIncludes(html, "<td>No event type</td>");
+    assertStringIncludes(html, "<td>No type</td>");
     assert(!html.includes("<td></td>"));
   });
 
@@ -67,23 +67,23 @@ describe("LedgerTable", () => {
   test("has a translated detailed-view label for every known event type", () => {
     const cases = [
       [KIND.adjustment, "Correction"],
-      [KIND.fee, "Booking fee"],
+      [KIND.fee, "Order fee"],
       [KIND.modifier, "Price change"],
       [KIND.payment, "Payment received"],
       [KIND.refundCash, "Refund paid"],
-      [KIND.refundFee, "Booking fee refunded"],
+      [KIND.refundFee, "Order fee refunded"],
       [KIND.refundManualAttendeeCharge, "Extra amount refunded"],
       [KIND.refundManualAttendeeWriteoff, "Amount owed again"],
       [KIND.refundModifier, "Price change refunded"],
-      [KIND.refundSale, "Booking refunded"],
+      [KIND.refundSale, "Order refunded"],
       [KIND.refundTaxModifier, "Option tax change reversed"],
-      [KIND.refundTaxSale, "Ticket tax change reversed"],
+      [KIND.refundTaxSale, "Sales tax change reversed"],
       [KIND.refundVat, "Tax refunded"],
       [KIND.reversal, "Change reversed"],
-      [KIND.sale, "Booking made"],
+      [KIND.sale, "Order made"],
       [KIND.serviceCost, "Service event cost"],
       [KIND.taxModifier, "Tax change to option income"],
-      [KIND.taxSale, "Tax change to ticket income"],
+      [KIND.taxSale, "Tax change to sales income"],
       [KIND.vat, "Tax"],
       [MANUAL_ATTENDEE_PAYMENT, "Payment received another way"],
       [MANUAL_ATTENDEE_CHARGE, "Extra amount owed"],

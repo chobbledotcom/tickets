@@ -56,7 +56,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
 
       await expectFlashRedirect(
         `/admin/attendees/${ctx.attendee.id}/refund`,
-        "This attendee has no payment to refund.",
+        "This customer has no payment to refund.",
         false,
       )(await submitRefund(ctx));
     });

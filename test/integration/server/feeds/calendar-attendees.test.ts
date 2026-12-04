@@ -153,7 +153,7 @@ describeWithEnv("calendar attendee feeds", { db: true }, () => {
     await createTestAttendeeDirect(dateless.id, "No Date", "nodate@test.com");
 
     await expectCalendarFeed(requestAsApiKey("/caldav/events.ics", apiKey), {
-      contains: ["SUMMARY:Attendee 1"],
+      contains: ["SUMMARY:Customer 1"],
       notContains: ["No Date"],
     });
   });

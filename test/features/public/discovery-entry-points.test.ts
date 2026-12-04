@@ -88,7 +88,7 @@ describeWithEnv(
         assert(!body.includes(`/ticket/${child.slug}/qr`));
         assertStringIncludes(
           body,
-          "it has no standalone booking link, embed, or QR code",
+          "it has no standalone order link, embed, or QR code",
         );
         // The public booking URL and both embed snippets are suppressed too — a
         // child has no standalone entry point to share or embed.

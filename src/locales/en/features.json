@@ -18,7 +18,7 @@
   "features.attributes.name": "Attributes",
   "features.attributes.description": "Show tools for adding reusable details to listings.",
   "features.questions.name": "Questions",
-  "features.questions.description": "Show tools for asking people questions when they book.",
+  "features.questions.description": "Show tools for asking people questions when they order.",
   "features.modifiers.name": "Modifiers",
   "features.modifiers.description": "Show tools for changing prices and adding optional extras.",
   "features.logistics.name": "Logistics",
@@ -41,7 +41,7 @@
   "features.external_sources.no_links": "No links yet.",
   "features.external_sources.not_named": "Not named yet",
   "features.invoices.name": "Invoices",
-  "features.invoices.description": "Show the invoices menu and the tools that invoice a booking.",
+  "features.invoices.description": "Show the invoices menu and the tools that invoice an order.",
   "features.subscriptions.name": "Subscriptions",
-  "features.subscriptions.description": "Let a ticket charge again every week, month, or year. This needs Stripe."
+  "features.subscriptions.description": "Let a subscription charge again every week, month, or year. This needs Stripe."
 }

@@ -94,7 +94,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
             200,
             "Thank you for your order",
             "https://example.com/thanks",
-            "View your ticket",
+            "View your order",
             'target="_blank"',
           );
 

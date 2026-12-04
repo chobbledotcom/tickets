@@ -28,7 +28,7 @@ export type ExternalSourceEntry = {
 
 /** The site's word for each kind of record a link can name. */
 const RECORD_KIND: Record<ExternalSourceLink["linkType"], string> = {
-  attendee: "Attendee",
+  attendee: "Customer",
   group: "Group",
   listing: "Listing",
 };

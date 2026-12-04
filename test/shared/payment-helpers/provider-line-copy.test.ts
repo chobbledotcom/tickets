@@ -37,14 +37,14 @@ describe("providerLineCopy", () => {
     ).toEqual({ description: "2 months", name: "Site plan: Monthly" });
   });
 
-  test("keeps ticket wording for ordinary lines", () => {
+  test("keeps item wording for ordinary lines", () => {
     expect(providerLineCopy(checkoutItem({ name: "Gala" }), 1)).toEqual({
-      description: "Tickets (x1)",
-      name: "Ticket: Gala",
+      description: "Items (x1)",
+      name: "Item: Gala",
     });
     expect(providerLineCopy(checkoutItem({ name: "Gala" }), 3)).toEqual({
-      description: "Tickets (x3)",
-      name: "Ticket: Gala",
+      description: "Items (x3)",
+      name: "Item: Gala",
     });
   });
 });

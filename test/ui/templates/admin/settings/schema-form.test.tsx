@@ -196,7 +196,7 @@ describe("settingsForm multi-field forms", () => {
       '<label for="calendarFeedsGroupBy">Group feed entries by</label>',
       '<select id="calendarFeedsGroupBy" name="calendarFeedsGroupBy">',
       '<option selected value="listings">Listings</option>',
-      '<option value="attendees">Attendees</option>',
+      '<option value="attendees">Customers</option>',
       '<input checked name="calendarFeedsEnabled" type="checkbox" value="true">',
     ]);
   });

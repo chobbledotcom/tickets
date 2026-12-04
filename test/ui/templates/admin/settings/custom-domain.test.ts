@@ -62,7 +62,7 @@ describe("CustomDomainForm", () => {
     if (domainInput === null) return;
     assertStringIncludes(
       domainInput[0] ?? "",
-      'placeholder="tickets.example.co.uk"',
+      'placeholder="shop.example.co.uk"',
     );
     assertStringIncludes(domainInput[0] ?? "", 'type="text"');
     assertStringIncludes(domainInput[0] ?? "", 'value="tickets.example.com"');

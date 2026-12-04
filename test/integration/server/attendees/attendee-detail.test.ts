@@ -49,7 +49,7 @@ describeWithEnv(
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         expect(response.status).toBe(200);
         const html = await response.text();
-        assertStringIncludes(html, "Attendee: John Doe");
+        assertStringIncludes(html, "Customer: John Doe");
         assert(
           !html.includes(`/admin/attendee/${attendee.id}/note?return_url=`),
         );
@@ -115,7 +115,7 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Save Attendee",
+          "Save Customer",
           "John Doe",
           "john@example.com",
           "555-1234",
@@ -158,7 +158,7 @@ describeWithEnv(
           "Edit Page Listing",
         );
         // The editor renders a quantity box per listing.
-        expectIncludesAll(html, ["Save Attendee", 'name="qty']);
+        expectIncludesAll(html, ["Save Customer", 'name="qty']);
       });
 
       test("edit page shows checked-in badge for checked-in attendee", async () => {

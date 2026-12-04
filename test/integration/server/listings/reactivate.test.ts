@@ -23,7 +23,7 @@ describeWithEnv("server listings > reactivate", { db: true }, () => {
       await assertAdminHtml(
         "/admin/listing/1/reactivate",
         "Reactivate Listing",
-        "available for registrations",
+        "available for sale again",
         'name="confirmIdentifier"',
         "type its name",
       );

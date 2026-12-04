@@ -14,6 +14,6 @@
   "notes.delete_submit": "Delete note",
   "notes.cancel": "Cancel",
   "notes.deleted": "Note deleted.",
-  "notes.summary": "{count, plural, one {# attendee has notes} other {# attendees have notes}}",
-  "notes.summary_page": "{count, plural, one {# attendee on this page has notes} other {# attendees on this page have notes}}"
+  "notes.summary": "{count, plural, one {# customer has notes} other {# customers have notes}}",
+  "notes.summary_page": "{count, plural, one {# customer on this page has notes} other {# customers on this page have notes}}"
 }

@@ -57,14 +57,14 @@ describeWithEnv("deleting a status", { db: true }, () => {
   });
 
   test("writes the removal to the activity log by its full name", async () => {
-    // The log says "Attendee status", not the shorter word the page uses, so
+    // The log says "Customer status", not the shorter word the page uses, so
     // an entry read months later is not mistaken for a listing's status.
     const id = await create("Logged Removal");
 
     await remove(id, "Logged Removal");
 
     assertArrayIncludes(await activityMessages(), [
-      "Attendee status 'Logged Removal' deleted",
+      "Customer status 'Logged Removal' deleted",
     ]);
   });
 
@@ -119,7 +119,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
 
     await expectFlashRedirect(
       `${PATH}/${id}/delete`,
-      "Choose another status for its attendees before deleting",
+      "Choose another status for its customers before deleting",
       false,
     )(response);
     assertArrayIncludes(await names(), ["In Use"]);
@@ -158,7 +158,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
 
     expectIncludesAll(html, [
       "Busy",
-      "1 attendee holds this status.",
+      "1 customer holds this status.",
       'name="reassignStatusId"',
       "Landing Status",
     ]);
@@ -234,7 +234,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
     assertArrayIncludes(await names(), ["Landing Status"]);
     assert(!(await names()).includes("Busy"));
     assertArrayIncludes(await activityMessages(), [
-      "1 attendee(s) moved from status 'Busy' to 'Landing Status'",
+      "1 customer(s) moved from status 'Busy' to 'Landing Status'",
     ]);
   });
 
@@ -247,7 +247,7 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
 
     await expectFlashRedirect(
       `${PATH}/${busyId}/delete`,
-      "Choose another status for its attendees before deleting",
+      "Choose another status for its customers before deleting",
       false,
     )(response);
     assertArrayIncludes(await names(), ["Busy"]);

@@ -232,7 +232,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     min: 0,
     name: "bookingFee",
     required: true,
-    routeLabel: "Booking fee",
+    routeLabel: "Order fee",
     stateField: "bookingFee",
     step: "0.1",
   }),

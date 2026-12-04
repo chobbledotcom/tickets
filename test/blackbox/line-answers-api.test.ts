@@ -108,7 +108,7 @@ const REFUSALS: Refusal[] = [
       answers: [{ freeText: "Ava", questionId: pupil }],
       lines: oneEach(discoA),
     }),
-    "answers[0] names a question this booking does not ask",
+    "answers[0] names a question this order does not ask",
   ],
   [
     "a line on a question that asks once for the booking",

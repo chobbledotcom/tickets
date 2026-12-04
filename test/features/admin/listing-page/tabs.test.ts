@@ -48,9 +48,9 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
       "": "Overview",
       actions: "Actions",
       activity: "Activity",
-      attendees: "Attendees",
+      attendees: "Customers",
       edit: "Edit",
-      qr: "Booking QR",
+      qr: "Order QR",
       scanner: "Scanner",
     });
   });
@@ -150,7 +150,7 @@ describeWithEnv("the tabs a listing does not offer", { db: true }, () => {
     await listingChildren.setIds(parent.id, [child.id]);
 
     expect(await tabsOf(child.id)).not.toHaveProperty("qr");
-    expect((await tabsOf(parent.id)).qr).toBe("Booking QR");
+    expect((await tabsOf(parent.id)).qr).toBe("Order QR");
   });
 
   test("a package member keeps its standalone booking QR", async () => {
@@ -161,6 +161,6 @@ describeWithEnv("the tabs a listing does not offer", { db: true }, () => {
       name: "Collapsed",
     });
 
-    expect((await tabsOf(member.id)).qr).toBe("Booking QR");
+    expect((await tabsOf(member.id)).qr).toBe("Order QR");
   });
 });

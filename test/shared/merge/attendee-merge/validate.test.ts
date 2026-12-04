@@ -237,7 +237,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
       expectInvalid(
         result,
-        "Listing #5: This booking has a subscription that still charges. Cancel the subscription first.",
+        "Listing #5: This order has a subscription that still charges. Cancel the subscription first.",
       );
     });
 

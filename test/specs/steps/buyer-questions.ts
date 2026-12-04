@@ -174,7 +174,7 @@ Then(
   step((world, original: string, listingName: string) =>
     expectBookingPageIncludes(world, "Pottery", (q) => [
       `${q} (${listingName}) ${original}`,
-      "No longer booked",
+      "No longer in the order",
     ]),
   ),
 );

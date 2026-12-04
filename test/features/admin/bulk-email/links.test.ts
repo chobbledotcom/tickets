@@ -25,7 +25,7 @@ describeWithEnv("server bulk email > links", { db: true }, () => {
       ).text();
       expectIncludesAll(html, [
         `/admin/emails?attendee=${encodeURIComponent(token)}`,
-        "Send an email to this attendee",
+        "Send an email to this customer",
       ]);
     });
 

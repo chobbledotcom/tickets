@@ -173,10 +173,10 @@ const refundConfirm: Omit<AttendeeConfirmConfig, "action"> = {
   buttonText: t("admin.attendees.refund_submit"),
   confirmKey: "admin.attendees.refund_confirm",
   showAmountPaid: true,
-  titleAction: "Refund Attendee",
+  titleAction: "Refund Customer",
   warningPrefix: "Warning",
   warningText:
-    "This will issue a full refund for this attendee's payment. The attendee will remain registered.",
+    "This will issue a full refund for this customer's payment. The customer will remain on the list.",
 };
 
 export const adminRefundAttendeePage = attendeeRouteConfirm(

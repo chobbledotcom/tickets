@@ -1,10 +1,10 @@
 {
   "admin.seeds.title": "Example data",
   "admin.seeds.heading": "Example data",
-  "admin.seeds.intro": "Fill the empty site with example listings and attendees. Useful for testing and trying things out.",
+  "admin.seeds.intro": "Fill the empty site with example listings and customers. Useful for testing and trying things out.",
   "admin.seeds.submit": "Create example data",
   "admin.seeds.back": "Back to dashboard",
-  "admin.seeds.created": "Created {listings, plural, one {# listing} other {# listings}} with {attendees, plural, one {# attendee} other {# attendees}}.",
+  "admin.seeds.created": "Created {listings, plural, one {# listing} other {# listings}} with {attendees, plural, one {# customer} other {# customers}}.",
   "admin.seeds.listing_count_label": "Number of listings",
-  "admin.seeds.attendees_label": "Attendees per listing"
+  "admin.seeds.attendees_label": "Customers per listing"
 }

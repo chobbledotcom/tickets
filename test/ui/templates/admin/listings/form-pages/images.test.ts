@@ -89,7 +89,7 @@ describeWithEnv(
           const html = adminListingNewPage([], OWNER_SESSION);
           expectIncludesAll(html, [
             'name="assignBuiltSite"',
-            "Assign a site on booking",
+            "Assign a site on purchase",
           ]);
         });
       });

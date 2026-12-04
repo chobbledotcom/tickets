@@ -195,13 +195,13 @@ describe("MergeDecisionTables", () => {
       "<strong>Duplicate</strong> Current quantity: 5. Source quantity: 2.",
       '<input checked name="booking' +
         paidKey +
-        '" type="radio" value="keep_target"> Keep current booking',
+        '" type="radio" value="keep_target"> Keep current order',
       '<input name="booking' +
         paidKey +
-        '" type="radio" value="take_source"> Use source booking',
+        '" type="radio" value="take_source"> Use source order',
       '<input name="booking' +
         paidKey +
-        '" type="radio" value="skip_source"> Skip source booking',
+        '" type="radio" value="skip_source"> Skip source order',
       `Source payment: ${formatCurrency(1234)}. Current payment: ${formatCurrency(567)}.`,
       `<input name="money${paidKey}" type="radio" value="credit"> Keep it as credit for this person`,
       `<input name="money${paidKey}" type="radio" value="writeoff"> Write it off`,

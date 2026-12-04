@@ -214,7 +214,7 @@ describeWithEnv(
         `name="childQty${parent.id}_${childB.id}"`,
         // The live hint supplies the exact target after the buyer chooses a parent
         // quantity, so the initial note stays true before that choice.
-        "Choose add-ons to match your ticket quantity",
+        "Choose add-ons to match your quantity",
         "Choose an option for Daily base unit",
         "Add-on Alpha",
         "Add-on Beta",

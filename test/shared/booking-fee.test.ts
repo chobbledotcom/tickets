@@ -102,7 +102,7 @@ describe("reservation booking fee", () => {
         special_instructions: "",
       });
       expect(order.extras).toEqual([
-        { amount: 150, key: "fee", name: "Booking fee", quantity: 1 },
+        { amount: 150, key: "fee", name: "Order fee", quantity: 1 },
       ]);
     },
   );

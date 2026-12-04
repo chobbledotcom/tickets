@@ -313,20 +313,19 @@ export const LISTING_FIELDS = [
     type: "checkbox-group",
   },
   {
-    hint: "The text on this listing's booking button. Leave it blank to use the site button text.",
+    hint: "The text on this listing's checkout button. Leave it blank to use the site button text.",
     label: "Button text",
     name: "bookNowText",
     section: "options",
     type: "text",
   },
   {
-    hint: "Only matters when this listing is offered under one or more parents. Keeps its own booking page, catalogue entry and API eligibility so it can be sold on its own, as well as folded into its parents. Off (the default) means being a child hides its standalone page.",
-    label: "Can be booked by itself",
+    hint: "Only matters when this listing is offered under one or more parents. Keeps its own listing page, catalogue entry and API eligibility so it can be sold on its own, as well as folded into its parents. Off (the default) means being a child hides its standalone page.",
+    label: "Can be bought by itself",
     name: "bookableAlone",
     options: [
       {
-        label:
-          "Keep this listing's own booking page while it is offered under others",
+        label: "Keep this listing's own page while it is offered under others",
         value: "1",
       },
     ],
@@ -339,7 +338,7 @@ export const LISTING_FIELDS = [
     name: "usesLogistics",
     options: [
       {
-        label: "Assign agents to this listing's bookings",
+        label: "Assign agents to this listing's orders",
         value: "1",
       },
     ],
@@ -372,12 +371,12 @@ export const LISTING_FIELDS = [
     visible: false,
   },
   {
-    hint: "Automatically assign a site when someone books this listing. Quantity buys months, not extra sites.",
+    hint: "Automatically assign a site when someone buys this item. Quantity buys months, not extra sites.",
     label: "Assign built site",
     name: "assignBuiltSite",
     options: [
       {
-        label: "Assign a site on booking",
+        label: "Assign a site on purchase",
         value: "1",
       },
     ],

@@ -7,10 +7,10 @@ import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 const deleteConfirm = {
   buttonText: t("admin.attendees.delete_submit"),
   confirmKey: "admin.attendees.delete_confirm",
-  titleAction: "Delete Attendee",
+  titleAction: "Delete Customer",
   warningPrefix: "Warning",
   warningText:
-    "This will permanently remove this attendee from the listing and delete any associated payment records.",
+    "This will permanently remove this customer from the listing and delete any associated payment records.",
 };
 
 /** Admin delete attendee confirmation page. */

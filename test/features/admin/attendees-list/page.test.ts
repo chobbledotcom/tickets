@@ -68,7 +68,7 @@ describeWithEnv("the attendees browser page", { db: true }, () => {
     test("shows an empty state when no attendees exist", async () => {
       await makeListing("Empty Listing");
 
-      await assertAdminHtml("/admin/attendees", "No attendees yet");
+      await assertAdminHtml("/admin/attendees", "No customers yet");
     });
 
     test("links to the spreadsheet of every attendee", async () => {
@@ -158,7 +158,7 @@ describeWithEnv("the attendees browser page", { db: true }, () => {
       // attendee's name links to their edit page — proving the notes-loading
       // path (which derives the owner private key only once notes exist) ran.
       expectIncludesAll(html, [
-        "1 attendee on this page has notes",
+        "1 customer on this page has notes",
         "Refunded — follow up tomorrow.",
         'href="/admin/attendees/',
       ]);

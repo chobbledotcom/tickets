@@ -76,7 +76,7 @@ describe("adminListingPage roster and attendees", () => {
       attendees: [],
       listing,
     });
-    assertStringIncludes(html, "No attendees yet");
+    assertStringIncludes(html, "No customers yet");
   });
 
   test("renders attendees table", () => {
@@ -165,13 +165,13 @@ describe("adminListingPage roster and attendees", () => {
     const html = String(ListingDeactivatedBanner({ active: false }));
     expectIncludesAll(html, [
       'class="error"',
-      "This listing is deactivated and cannot be booked",
+      "This listing is deactivated and cannot be bought",
     ]);
   });
 
   test("does not show deactivated alert for active listings", () => {
     const html = String(ListingDeactivatedBanner({ active: true }));
-    assert(!html.includes("This listing is deactivated and cannot be booked"));
+    assert(!html.includes("This listing is deactivated and cannot be bought"));
   });
 
   test("shows ticket column header", () => {
@@ -180,7 +180,7 @@ describe("adminListingPage roster and attendees", () => {
       attendees: [],
       listing,
     });
-    assertStringIncludes(html, "<th>Ticket</th>");
+    assertStringIncludes(html, "<th>Order</th>");
   });
 
   test("shows ticket token as link to public ticket URL", () => {

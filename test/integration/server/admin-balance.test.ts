@@ -129,7 +129,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     const response = await adminGet(`/admin/attendees/${attendeeId}/ledger`);
     const html = await response.text();
     // The fully-paid note renders in its own prose block.
-    assertStringIncludes(html, 'class="prose"><p>This booking is fully paid');
+    assertStringIncludes(html, 'class="prose"><p>This order is fully paid');
     // No payment link when nothing is outstanding.
     assert(!html.includes("/pay/bal1."));
   });
@@ -165,7 +165,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     const attendeeId = await owedAttendee(listing.id, null, 1);
     await expectHtml(await adminGet(`/admin/attendees/${attendeeId}/ledger`), {
       contains: ["Collect this balance directly"],
-      notContains: ["This booking is fully paid"],
+      notContains: ["This order is fully paid"],
       status: 200,
     });
   });

@@ -126,7 +126,7 @@ describeWithEnv(
         expect(updated.maxAttendees).toBe(30);
       });
 
-      test("detail page shows Group Attendees with cap when set", async () => {
+      test("detail page shows Group Customers with cap when set", async () => {
         const group = await createTestGroup({
           maxAttendees: 100,
           name: "Detail Max",
@@ -135,12 +135,12 @@ describeWithEnv(
 
         await assertAdminHtml(
           `/admin/groups/${group.id}`,
-          "Group Attendees",
+          "Group Customers",
           "0 / 100",
         );
       });
 
-      test("detail page shows Group Attendees with no-cap note when uncapped", async () => {
+      test("detail page shows Group Customers with no-cap note when uncapped", async () => {
         const group = await createTestGroup({
           name: "Detail No Max",
           slug: "detail-no-max",
@@ -148,7 +148,7 @@ describeWithEnv(
 
         await assertAdminHtml(
           `/admin/groups/${group.id}`,
-          "Group Attendees",
+          "Group Customers",
           "(no group cap)",
         );
       });

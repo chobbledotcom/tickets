@@ -41,7 +41,7 @@ attendeeTableSuite(() => {
         showCheckin: false,
       }),
     );
-    expect(headersOf(html)).toEqual(["Name", "Qty", "Registered"]);
+    expect(headersOf(html)).toEqual(["Name", "Qty", "Ordered"]);
   });
 
   test("rejects an invalid template before rendering", () => {

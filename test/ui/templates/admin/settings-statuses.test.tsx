@@ -49,7 +49,7 @@ describe("attendee status templates", () => {
     );
 
     expectIncludesAll(html, [
-      "<title>Attendee statuses</title>",
+      "<title>Customer statuses</title>",
       'href="/admin/settings/statuses/new"',
       'href="/admin/settings/statuses/7"',
       '<span class="badge">Public default</span><span class="badge">Paid</span><span class="badge">Reservation: 25%</span>',
@@ -91,8 +91,8 @@ describe("attendee status templates", () => {
     expect(inputNamed(html, "isPaidDefault")).not.toContain("checked");
     expect(html).toMatch(/name="reservationAmount"[^>]*value="0"/);
     expectIncludesAll(html, [
-      "<h1>Add attendee status</h1>",
-      "<title>Add attendee status</title>",
+      "<h1>Add customer status</h1>",
+      "<title>Add customer status</title>",
       "Create status",
     ]);
   });
@@ -189,8 +189,8 @@ describe("attendee status templates", () => {
     expectIncludesAll(html, [
       "Status is still in use",
       'action="/admin/settings/statuses/7/delete"',
-      "<h1>Delete attendee status</h1>",
-      "<title>Delete attendee status</title>",
+      "<h1>Delete customer status</h1>",
+      "<title>Delete customer status</title>",
       '<p>Type the status name "Reserved" to confirm deletion:</p>',
       'name="confirmIdentifier"',
       "Delete status",
@@ -223,7 +223,7 @@ describe("the delete page of a status attendees hold", () => {
     const html = render({ count: 1, others: [OTHER_STATUS] });
 
     expectIncludesAll(html, [
-      "1 attendee holds this status.",
+      "1 customer holds this status.",
       t("statuses.delete.warning"),
     ]);
     expect(html).toMatch(/<select[^>]*name="reassignStatusId"[^>]*required/);

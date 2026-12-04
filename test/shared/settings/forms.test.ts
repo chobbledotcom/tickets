@@ -150,7 +150,7 @@ const EXPECTED_FORM_ROWS = [
     "/admin/settings/booking-fee",
     "settings-booking-fee",
     "bookingFee",
-    "Booking fee",
+    "Order fee",
     "bookingFee",
   ),
   single(

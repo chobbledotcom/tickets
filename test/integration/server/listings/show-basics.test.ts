@@ -84,7 +84,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
       const html = await getListingDetailHtml(listing.id, cookie);
       expectIncludesAll(html, [
         "Money in and out",
-        "Gross ticket sales",
+        "Gross sales",
         "Total income earned",
         "Net after refunds and costs",
         // Recognised income £70 differs from the net ledger balance £50 by the £20

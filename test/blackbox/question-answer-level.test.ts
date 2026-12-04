@@ -51,9 +51,9 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
 
     const page = await discos.owner.get(`/admin/questions/${note}`);
 
-    expect(form.html).toMatch(/<option value="booking"[^>]*>One per booking</);
+    expect(form.html).toMatch(/<option value="booking"[^>]*>One per order</);
     expect(form.html).toMatch(/<option value="listing"[^>]*>One per listing</);
-    expect(page.html).toContain("This question asks: One per booking.");
+    expect(page.html).toContain("This question asks: One per order.");
   });
 
   test("the add form refuses an unknown answer level", async () => {
@@ -72,7 +72,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     );
     const page = await owner.get(location);
     expect(page.html).toContain(
-      "Ask must be one per booking, one per listing, or one per ticket.",
+      "Ask must be one per order, one per listing, or one per item.",
     );
   });
 
@@ -89,7 +89,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
       if (location === null) throw new Error("The form did not redirect.");
       const page = await owner.get(location);
       expect(page.html).toContain(
-        "Only a free-text question can ask once for each listing or ticket. Choose free text, or ask one per booking.",
+        "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",
       );
       expect((await owner.get("/admin/questions")).html).not.toContain(
         "Shirt size",
@@ -107,7 +107,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
       expect(refused.status).toBe(400);
       expect(refused.body).toMatchObject({
         error:
-          "Only a free-text question can ask once for each listing or ticket. Choose free text, or ask one per booking.",
+          "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",
       });
     });
   }

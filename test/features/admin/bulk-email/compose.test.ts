@@ -46,7 +46,7 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       const html = await (
         await adminGet(`/admin/emails?listing=${listing.id}`)
       ).text();
-      assertStringIncludes(html, "Recipients:</strong> Attendees of Gig");
+      assertStringIncludes(html, "Recipients:</strong> Customers of Gig");
     });
 
     testStatus(404, {
@@ -97,7 +97,7 @@ describeWithEnv("server bulk email > compose", { db: true }, () => {
       ).text();
       assertStringIncludes(
         html,
-        "Recipients:</strong> Attendees of Term on Monday 2 March 2026",
+        "Recipients:</strong> Customers of Term on Monday 2 March 2026",
       );
     });
 

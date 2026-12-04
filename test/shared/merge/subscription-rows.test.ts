@@ -12,7 +12,7 @@ import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 
 const LIVE_ERROR =
-  "Listing #5: This booking has a subscription that still charges. Cancel the subscription first.";
+  "Listing #5: This order has a subscription that still charges. Cancel the subscription first.";
 
 const row = (status: SubscriptionStatus | ""): ListingAttendeeRow =>
   bookingRow({

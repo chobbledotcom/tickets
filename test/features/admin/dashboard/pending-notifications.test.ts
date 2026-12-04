@@ -19,7 +19,7 @@ describeWithEnv(
 
       await expectHtml(await adminGet("/admin"), {
         contains: [
-          "2 attendees have emails or webhooks that were not sent",
+          "2 customers have emails or webhooks that were not sent",
           'href="/admin/attendees"',
         ],
       });

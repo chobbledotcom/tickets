@@ -32,7 +32,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
       "Total income earned",
       "Customer balances due",
       "Total refunded",
-      "Booking fees",
+      "Order fees",
       // Two range pickers with unique anchor ids, plus the by-listing select.
       'id="ledger-from"',
       'id="ledger-to"',
@@ -58,7 +58,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     const html = await response.text();
     // The stats switch to the per-listing breakdown, headed by the listing name.
     expectIncludesAll(html, [
-      "Gross ticket sales",
+      "Gross sales",
       "Total income earned",
       "Net after refunds and costs",
       // The by-listing select is preselected to this listing.
@@ -167,7 +167,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     );
     const html = await response.text();
     expectIncludesAll(html, [
-      "Gross ticket sales",
+      "Gross sales",
       "+£30",
       "−£12",
       "Total refunded",
@@ -213,7 +213,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     const html = await response.text();
     // Falls back to the business-wide totals rather than a listing breakdown.
     assertStringIncludes(html, "Total income");
-    assert(!html.includes("Gross ticket sales"));
+    assert(!html.includes("Gross sales"));
   });
 
   test("a valid listing takes precedence over a valid group", async () => {
@@ -260,7 +260,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
 
     expect(response.status).toBe(200);
     expectIncludesAll(html, ["Total income earned", "+£25"]);
-    assert(!html.includes("Gross ticket sales"));
+    assert(!html.includes("Gross sales"));
     assertStringIncludes(
       html,
       '<option selected value="/admin/ledger">Everything</option>',

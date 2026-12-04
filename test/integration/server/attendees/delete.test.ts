@@ -38,7 +38,7 @@ import {
 
 const expectAttendeeDeleted = expectFlashRedirect(
   "/admin/attendees",
-  "Attendee deleted",
+  "Customer deleted",
 );
 
 /** A listing plus "John Doe" attendee, with the thank-you URL set — the
@@ -79,7 +79,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       await dropAttendeeBookings(attendee.id);
 
       const response = await adminGet(`/admin/attendees/${attendee.id}/delete`);
-      await expectHtmlResponse(response, 200, "Delete Attendee", "John Doe");
+      await expectHtmlResponse(response, 200, "Delete Customer", "John Doe");
     });
 
     test("shows delete confirmation page when authenticated", async () => {
@@ -89,11 +89,11 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       await expectHtmlResponse(
         response,
         200,
-        "Delete Attendee",
+        "Delete Customer",
         "John Doe",
         "type their name",
         'checked name="releaseBookings" type="checkbox" value="1"',
-        "Release their bookings into the pool",
+        "Release their orders into the pool",
       );
     });
 
@@ -117,7 +117,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
         "A refund for this person is still in progress. Finish or re-run the refund, then try again.",
       );
       assert(!html.includes('name="confirmIdentifier"'));
-      assert(!html.includes("Delete Attendee</button>"));
+      assert(!html.includes("Delete Customer</button>"));
     });
 
     test("includes return_url as hidden field when provided", async () => {
@@ -152,7 +152,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       expect(response.status).toBe(302);
       expectFlash(
         response,
-        "Attendee name does not match. Please type the exact attendee name to confirm deletion.",
+        "Customer name does not match. Please type the exact customer name to confirm deletion.",
         false,
       );
       // The bounce-back confirm page must keep the caller's return_url so a

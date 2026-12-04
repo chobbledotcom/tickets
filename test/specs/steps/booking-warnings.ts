@@ -111,11 +111,11 @@ Then(
 for (const [phrase, expected] of [
   [
     "the organiser is told the attendee name does not match",
-    "Attendee name does not match.",
+    "Customer name does not match.",
   ],
   [
     "the organiser is told the hidden answers were deleted",
-    "Deleted the answers for tickets that are no longer booked.",
+    "Deleted the answers for items that are no longer in the order.",
   ],
 ] as const) {
   Then(

@@ -236,7 +236,7 @@ const seededShop = async (): Promise<Shop> => {
     {
       name: "Ann Lee",
       page: {
-        label: "Attendee name",
+        label: "Customer name",
         path: `/admin/attendees/${attendeeId}/delete`,
       },
     },

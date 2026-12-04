@@ -303,7 +303,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
 
       await assertAdminHtml(
         `/admin/listing/${listing.id}/attendees`,
-        "Add Attendee",
+        "Add Customer",
         `/admin/listing/${listing.id}/attendee`,
         "Your Name",
         "Quantity",

@@ -91,7 +91,7 @@ describe("admin api resource table", () => {
   test("declares every resource's label, path, routes, and children", () => {
     expect(declaredTable()).toEqual({
       "attendee-statuses": declared("Status", "attendee-statuses"),
-      attendees: declared("Attendee", "attendees", {
+      attendees: declared("Customer", "attendees", {
         serves: { create: true, update: true },
       }),
       attributes: declared("Attribute", "attributes", {

@@ -50,8 +50,8 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expectIncludesAll(html, [
       "Add money change",
       "Payment received another way",
-      "Extra amount this attendee needs to pay",
-      "Waive or reduce what this attendee owes",
+      "Extra amount this customer needs to pay",
+      "Waive or reduce what this customer owes",
       `/admin/attendees/${attendeeId}`,
     ]);
   });
@@ -70,7 +70,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
       "Income received another way",
       "Listing cost paid another way",
     ]);
-    assert(!html.includes("Extra amount this attendee needs to pay"));
+    assert(!html.includes("Extra amount this customer needs to pay"));
   });
 
   test("renders modifier add choices for modifier-specific changes", async () => {

@@ -225,7 +225,7 @@ Then(
 Then(
   "{word}'s Actions page does not offer Delete while payment work remains",
   async function (this: TicketsWorld, who: string): Promise<void> {
-    assert(!(await ownerActionNames(this, who)).includes("Delete attendee"));
+    assert(!(await ownerActionNames(this, who)).includes("Delete customer"));
   },
 );
 
@@ -264,7 +264,7 @@ Then(
   "the owner can delete {word} now that the payment work is finished",
   async function (this: TicketsWorld, who: string): Promise<void> {
     const browser = await ownerDeletesAttendee(this, who);
-    assertStringIncludes(browser.pageText, "Attendee deleted");
+    assertStringIncludes(browser.pageText, "Customer deleted");
   },
 );
 

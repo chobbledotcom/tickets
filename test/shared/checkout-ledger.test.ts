@@ -17,7 +17,7 @@ describe("bookingFactsFromOrder", () => {
   test("maps listings, modifiers, fee, and cash taken now", () => {
     const facts = bookingFactsFromOrder(
       order({
-        extras: [{ amount: 300, key: "fee", name: "Booking fee", quantity: 1 }],
+        extras: [{ amount: 300, key: "fee", name: "Order fee", quantity: 1 }],
         lines: [line(1, 5000, 2)],
         modifierApplications: [
           {

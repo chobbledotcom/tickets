@@ -129,19 +129,19 @@ export const registerStagedAnswerTests = ({
         [
           {
             line_scoped: true,
-            question: "Pupil name (Disco A, ticket 1)",
+            question: "Pupil name (Disco A, item 1)",
             text: "Sam",
           },
           {
             line_scoped: true,
-            question: "Pupil name (Disco A, ticket 2)",
+            question: "Pupil name (Disco A, item 2)",
             text: "Sam",
           },
         ],
         [
           {
             line_scoped: true,
-            question: "Pupil name (Disco B, ticket 1)",
+            question: "Pupil name (Disco B, item 1)",
             text: "Ben",
           },
         ],
@@ -216,20 +216,20 @@ export const registerStagedAnswerTests = ({
       expect(plain).toEqual([
         {
           line_scoped: true,
-          question: "Pupil name (Disco A, ticket 1)",
+          question: "Pupil name (Disco A, item 1)",
           text: "Sam",
         },
       ]);
       expect(packaged).toEqual([
         {
-          concealedQuestion: "Pupil name (Party Pack, ticket 1)",
+          concealedQuestion: "Pupil name (Party Pack, item 1)",
           line_scoped: true,
-          question: "Pupil name (Disco A in Party Pack, ticket 1)",
+          question: "Pupil name (Disco A in Party Pack, item 1)",
           text: "Ben",
         },
       ]);
       expect(packaged?.map(withoutMemberNames)).toEqual([
-        { question: "Pupil name (Party Pack, ticket 1)", text: "Ben" },
+        { question: "Pupil name (Party Pack, item 1)", text: "Ben" },
       ]);
     });
 
@@ -245,7 +245,7 @@ export const registerStagedAnswerTests = ({
       expect(lines).toEqual([
         {
           line_scoped: true,
-          question: "Pupil name (Disco A, ticket 1)",
+          question: "Pupil name (Disco A, item 1)",
           text: "Sam",
         },
       ]);

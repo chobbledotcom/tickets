@@ -45,8 +45,8 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       await expectHtmlResponse(
         response,
         400,
-        "No attendees have payments to refund",
-        "0 attendee(s) with payments",
+        "No customers have payments to refund",
+        "0 customer(s) with payments",
       );
     });
 
@@ -72,7 +72,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
         response,
         200,
         "Refund All",
-        "1 attendee(s) with payments",
+        "1 customer(s) with payments",
         "type the listing name",
       );
     });
@@ -138,7 +138,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       );
       await expectFlashRedirect(
         `/admin/listing/${listing.id}/refund-all`,
-        expect.stringContaining("No attendees have payments to refund"),
+        expect.stringContaining("No customers have payments to refund"),
         false,
       )(response);
     });
@@ -175,7 +175,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
         const response = await postRefundAll(listing);
         await expectFlashRedirect(
           `/admin/listing/${listing.id}`,
-          "All attendees refunded",
+          "All customers refunded",
         )(response);
         expect(mockRefund.calls.length).toBe(2);
       });
@@ -188,7 +188,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       ).toBe(true);
       expect(
         activity.some((entry) =>
-          entry.message.includes("Bulk refund: all 1 attendee(s) refunded"),
+          entry.message.includes("Bulk refund: all 1 customer(s) refunded"),
         ),
       ).toBe(true);
     });

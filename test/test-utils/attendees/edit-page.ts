@@ -8,10 +8,5 @@ export const expectEditPageRegistrations = async (
   listingName: string,
 ): Promise<string> => {
   const response = await adminGet(`/admin/attendees/${attendeeId}/edit`);
-  return await expectHtmlResponse(
-    response,
-    200,
-    listingName,
-    "Listing Registrations",
-  );
+  return await expectHtmlResponse(response, 200, listingName, "Listings");
 };

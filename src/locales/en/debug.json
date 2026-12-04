@@ -53,7 +53,7 @@
   "debug.field.country": "Country",
   "debug.field.currency": "Currency",
   "debug.field.timezone": "Timezone",
-  "debug.field.booking_fee": "Booking fee",
+  "debug.field.booking_fee": "Order fee",
   "debug.field.write_access": "Write access",
   "debug.field.read_only_from": "Read-only from",
   "debug.field.renewal_url": "Renewal URL",

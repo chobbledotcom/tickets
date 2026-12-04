@@ -124,7 +124,7 @@ describe("adminListingNewPage", () => {
           "Tickets &amp; Pricing",
           "Ticket price",
           "Max tickets per purchase",
-          "Displayed to attendees on the ticket page",
+          "Displayed to customers on the ticket page",
         ],
         templateId: "one-off-event",
       },

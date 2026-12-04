@@ -211,7 +211,7 @@ describe("endpoint docs", () => {
   test("a resource with no field list and no pair of body schemas stops the docs", () => {
     const { attendees } = ADMIN_API_RESOURCES;
     const oneSchema = v.object({});
-    const refusal = "Attendee has no declared field list and no body schemas";
+    const refusal = "Customer has no declared field list and no body schemas";
 
     for (const entry of [
       attendees,

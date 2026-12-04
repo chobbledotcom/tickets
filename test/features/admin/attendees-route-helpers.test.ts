@@ -86,7 +86,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
 
     expect(response.status).toBe(400);
     assertStringIncludes(html, "Refresh payment status");
-    assert(!html.includes("Refund Attendee</button>"));
+    assert(!html.includes("Refund Customer</button>"));
     assert(!html.includes('name="confirmIdentifier"'));
   });
 
@@ -107,7 +107,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
 
     await expectFlashRedirect(
       attendeeActionUrlWithReturn(ctx.attendee.id, "refund", returnUrl),
-      "Attendee name does not match. Please type the exact attendee name to confirm refund.",
+      "Customer name does not match. Please type the exact customer name to confirm refund.",
       false,
     )(response);
   });

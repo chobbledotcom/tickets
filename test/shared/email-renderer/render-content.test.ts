@@ -230,8 +230,8 @@ describeEmailRenderer(() => {
       const { result } = await renderConfirmation();
 
       expect(result.subject).toBe("Custom Subject: Test Listing");
-      assertStringIncludes(result.html, "Thanks for registering!");
-      assertStringIncludes(result.text, "Thanks for registering!");
+      assertStringIncludes(result.html, "Thanks for your order!");
+      assertStringIncludes(result.text, "Thanks for your order!");
     });
 
     test("collects non-Error thrown values", async () => {

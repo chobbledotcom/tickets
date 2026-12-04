@@ -49,8 +49,8 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       await expectHtmlResponse(
         response,
         200,
-        "Merge Attendee",
-        "Search by Ticket Token",
+        "Merge Customer",
+        "Search by Order Token",
       );
     });
 
@@ -62,7 +62,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
         `/admin/attendees/${attendee.id}/actions?token=invalid-token`,
       );
       const html = await response.text();
-      assertStringIncludes(html, ">Ticket token not found</div>");
+      assertStringIncludes(html, ">Order token not found</div>");
     });
 
     test("shows error when token matches same attendee", async () => {
@@ -77,7 +77,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       const html = await response.text();
       assertStringIncludes(
         html,
-        ">Cannot merge an attendee with themselves</div>",
+        ">Cannot merge a customer with themselves</div>",
       );
     });
 
@@ -90,7 +90,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
         "Merge Preview",
         "Jane Doe",
         "John Smith",
-        "Merge and delete source attendee",
+        "Merge and delete source customer",
         "Keep current: Jane Doe",
         "Use source: John Smith",
         '<th scope="row">Name</th>',
@@ -208,9 +208,9 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
         200,
         "Duplicate",
         "Current quantity: 1. Source quantity: 1.",
-        "Keep current booking",
-        "Use source booking",
-        "Skip source booking",
+        "Keep current order",
+        "Use source order",
+        "Skip source order",
       );
     });
 

@@ -114,14 +114,14 @@ export const addAttendee = async (
 ): Promise<void> => {
   const id = browser.currentUrl.match(/\/admin\/listing\/(\d+)/)?.[1];
   if (id) await browser.visit(`/admin/listing/${id}/attendees`);
-  await browser.submitForm({ quantity: "1", ...fields }, "Add Attendee");
+  await browser.submitForm({ quantity: "1", ...fields }, "Add Customer");
 };
 
 /** Follow the first attendee-edit link on the current page to its editor. */
 export const openAttendeeEditor = async (
   browser: TestBrowser,
 ): Promise<void> => {
-  // A numeric id specifically — the admin nav's own "Add Attendee" link
+  // A numeric id specifically — the admin nav's own "Add Customer" link
   // (/admin/attendees/new) also matches a bare "/admin/attendees/" substring.
   const link = browser.links.find((l) =>
     /\/admin\/attendees\/\d+/.test(l.href),

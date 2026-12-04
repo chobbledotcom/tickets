@@ -101,7 +101,7 @@ const ERROR_DEFS = {
   KEY_DERIVATION: ["E_KEY_DERIVATION", "Key derivation failed"],
   // Ledger errors
   LEDGER_POST: ["E_LEDGER_POST", "Ledger post failed"],
-  NOT_FOUND_ATTENDEE: ["E_NOT_FOUND_ATTENDEE", "Attendee not found"],
+  NOT_FOUND_ATTENDEE: ["E_NOT_FOUND_ATTENDEE", "Customer not found"],
 
   // Not found
   NOT_FOUND_LISTING: ["E_NOT_FOUND_LISTING", "Listing not found"],

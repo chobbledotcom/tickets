@@ -201,7 +201,7 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
         );
       }
       await logActivity(
-        `Attendee '${values.name}' added manually`,
+        `Customer '${values.name}' added manually`,
         params.listingId,
         createResult.attendees[0]!.id,
       );

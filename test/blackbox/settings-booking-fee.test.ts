@@ -42,11 +42,11 @@ const save = (app: App, value: string | null): Promise<string> =>
 
 /** Each value that the form refuses, with the reason that the page gives. */
 const REFUSED: [value: string | null, reason: string][] = [
-  ["15", "Booking Fee (%) must be 10 or fewer"],
-  ["-1", "Booking Fee (%) must be 0 or greater"],
-  ["abc", "Booking Fee (%) is invalid."],
-  ["1e3", "Booking Fee (%) must be 10 or fewer"],
-  [null, "Booking fee must be a number between 0 and 10"],
+  ["15", "Order Fee (%) must be 10 or fewer"],
+  ["-1", "Order Fee (%) must be 0 or greater"],
+  ["abc", "Order Fee (%) is invalid."],
+  ["1e3", "Order Fee (%) must be 10 or fewer"],
+  [null, "Order fee must be a number between 0 and 10"],
 ];
 
 describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
@@ -56,7 +56,7 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     expect(before).not.toContain('id="settings-booking-fee"');
 
     const after = (await (await withProvider()).get(BOOKING_FEE.page)).html;
-    expect(after).toContain("Booking Fee");
+    expect(after).toContain("Order Fee");
     expect(boxText(after, BOOKING_FEE.field)).toBe("0");
   });
 
@@ -65,17 +65,15 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     const sent = await send(app, BOOKING_FEE, { bookingFee: "1.5" });
     const to = new URL(redirectOf(sent), "http://localhost");
     expect(to.searchParams.get("form")).toBe("settings-booking-fee");
-    expect((await followed(app, sent)).html).toContain(
-      "Booking fee set to 1.5%",
-    );
+    expect((await followed(app, sent)).html).toContain("Order fee set to 1.5%");
     expect(await feeNow(app)).toBe("1.5");
-    expect(await activityLog(app)).toContain("Booking fee set to 1.5%");
+    expect(await activityLog(app)).toContain("Order fee set to 1.5%");
   });
 
   test("a fee of zero saves after another fee", async () => {
     const app = await withProvider();
     await save(app, "2.5");
-    expect(await save(app, "0")).toContain("Booking fee set to 0%");
+    expect(await save(app, "0")).toContain("Order fee set to 0%");
     expect(await feeNow(app)).toBe("0");
   });
 
@@ -90,7 +88,7 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
 
   test("number text in another base saves as the number that the limits checked", async () => {
     const app = await withProvider();
-    expect(await save(app, "0xA")).toContain("Booking fee set to 10%");
+    expect(await save(app, "0xA")).toContain("Order fee set to 10%");
     expect(await feeNow(app)).toBe("10");
   });
 

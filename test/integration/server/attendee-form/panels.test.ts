@@ -56,7 +56,7 @@ describeWithEnv(
         const html = await expectHtmlResponse(
           response,
           200,
-          "Bookings",
+          "Orders",
           "Kayak Trip",
           "Canoe Trip",
         );
@@ -84,7 +84,7 @@ describeWithEnv(
         ]);
 
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
-        const html = await expectHtmlResponse(response, 200, "Bookings");
+        const html = await expectHtmlResponse(response, 200, "Orders");
         // Assert the rendered badge markup, not just the words "Checked in",
         // so a mutant that drops the badge styling/element is still caught.
         assertStringIncludes(html, '<span class="badge">Checked in</span>');

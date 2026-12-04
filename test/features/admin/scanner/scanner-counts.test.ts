@@ -74,7 +74,7 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
 
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 2 }]);
     assertArrayIncludes(await activityMessages(), [
-      "Attendee checked in 2 tickets via scanner for 'Doors'",
+      "Customer checked in 2 tickets via scanner for 'Doors'",
     ]);
   });
 

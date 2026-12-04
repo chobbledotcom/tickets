@@ -25,7 +25,7 @@ describe("public balance templates", () => {
 
     expectIncludesAll(html, [
       "<h1>Pay your balance</h1>",
-      "Here's a summary of your booking.",
+      "Here's a summary of your order.",
       "First item",
       "Second item",
       "Full order price:",
@@ -44,7 +44,7 @@ describe("public balance templates", () => {
 
     expectIncludesAll(html, [
       "<title>Nothing to pay</title>",
-      "This booking has no outstanding balance.",
+      "This order has no outstanding balance.",
     ]);
   });
 
@@ -62,9 +62,9 @@ describe("public balance templates", () => {
     const html = balanceNoItemsPage();
 
     expectIncludesAll(html, [
-      "<title>No tickets to pay for</title>",
-      "This booking has no tickets to pay for",
-      "This reservation has no bookable tickets",
+      "<title>No items to pay for</title>",
+      "This order has no items to pay for",
+      "This order has no items to pay for",
     ]);
   });
 });

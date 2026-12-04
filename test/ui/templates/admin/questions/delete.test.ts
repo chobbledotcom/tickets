@@ -37,7 +37,7 @@ describe("adminQuestionDeletePage", () => {
   });
 
   test("warns about cascading deletes", () => {
-    expectIncludesAll(html, ["all its answers", "attendee responses"]);
+    expectIncludesAll(html, ["all its answers", "customer responses"]);
   });
 
   test("renders error message when provided", () => {

@@ -487,7 +487,7 @@ describeWithEnv("server (admin debug)", { db: true }, () => {
         "Country",
         "Currency",
         "Timezone",
-        "Booking fee",
+        "Order fee",
         "GBP",
         "UTC",
         "0%",

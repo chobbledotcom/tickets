@@ -244,9 +244,9 @@ const renderQuote = async (
       ? orderSummaryMessage(
           `No online payment is needed now — you'll owe ${formatCurrency(
             pricedOrder.tax.total,
-          )} for this booking.`,
+          )} for this order.`,
         )
-      : orderSummaryMessage("No payment required for this booking."),
+      : orderSummaryMessage("No payment required for this order."),
   );
 };
 

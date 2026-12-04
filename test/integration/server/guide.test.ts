@@ -20,7 +20,7 @@ const guideChecks: readonly GuideCheck[] = [
   ],
   [
     "contains booking questions section",
-    "Booking questions",
+    "Checkout questions",
     "question with set answers",
   ],
   [
@@ -39,7 +39,7 @@ const guideChecks: readonly GuideCheck[] = [
     "scalpers",
     "money back automatically",
   ],
-  ["contains add attendee info", "Add Attendee"],
+  ["contains add attendee info", "Add Customer"],
   [
     "contains payment setup section with Stripe instructions",
     "Payment setup",
@@ -101,7 +101,7 @@ const guideChecks: readonly GuideCheck[] = [
   [
     "states that email sending waits inside the booking reply",
     "What are email notifications?",
-    "Emails are sent after the booking is saved",
+    "Emails are sent after the order is saved",
     "The site waits for sending to finish before it replies",
   ],
   [
@@ -117,8 +117,8 @@ const guideChecks: readonly GuideCheck[] = [
   ],
   [
     "says attendee deletion keeps the Money records",
-    "How do I delete an attendee?",
-    "removes the attendee and their payment record for good",
+    "How do I delete a customer?",
+    "removes the customer and their payment record for good",
     "checkout and refund records cannot be changed or deleted",
   ],
   ["contains calendar and activity log sections", "Calendar", "Activity log"],
@@ -172,9 +172,9 @@ const guideChecks: readonly GuideCheck[] = [
   ],
   [
     "contains merge attendees info",
-    "merge duplicate attendees",
-    "ticket token",
-    "the second attendee is deleted",
+    "merge duplicate customers",
+    "order token",
+    "the second customer is deleted",
   ],
   [
     "contains resend notification info",
@@ -189,8 +189,8 @@ const guideChecks: readonly GuideCheck[] = [
   ],
   [
     "contains attendee editing info",
-    "edit an attendee",
-    "Listing Registrations",
+    "edit a customer",
+    "Listings",
     "Add to Listing",
   ],
   [
@@ -211,12 +211,12 @@ const guideChecks: readonly GuideCheck[] = [
     "contains hidden listings info",
     "hide a listing",
     "Hidden Listing",
-    "search engines are told to leave their ticket pages alone",
+    "search engines are told to leave their listing pages alone",
   ],
   [
     "contains testing your system section",
     "Testing your system",
-    "make a test booking from start to finish",
+    "make a test order from start to finish",
     "This project is new",
     "hello@chobble.com",
   ],
@@ -259,7 +259,7 @@ const guideChecks: readonly GuideCheck[] = [
   ],
   [
     "explains the address priority order for generated links",
-    "Which address is used for ticket links and emails?",
+    "Which address is used for order links and emails?",
     "once it has passed validation",
     "host subdomain",
   ],

@@ -80,7 +80,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     "settings.column_order.attendee_updated",
   ),
   bookingFee: {
-    log: (value) => `Booking fee set to ${bookingFeeOf(value)}%`,
+    log: (value) => `Order fee set to ${bookingFeeOf(value)}%`,
     save: (value) => settings.update.bookingFee(String(bookingFeeOf(value))),
     // The declared 0..10 bounds refuse an out-of-range number before this
     // check. This check refuses the blank.

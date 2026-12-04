@@ -37,7 +37,7 @@ describe("AttendeeMergePanel", () => {
 
     expectIncludesAll(html, [
       '<form action="/admin/attendees/42/actions" class="inline-row" method="get">',
-      '<input autofocus id="token" name="token" placeholder="Enter ticket token…" required type="text" value="">',
+      '<input autofocus id="token" name="token" placeholder="Enter order token…" required type="text" value="">',
       "<span>Search</span>",
     ]);
     assert(!html.includes("Merge Preview"));
@@ -78,9 +78,9 @@ describe("AttendeeMergePanel", () => {
       '<input name="mergeVersion" type="hidden" value="merge-version-9">',
       "Keep current: Target &lt;Person&gt;",
       "Use source: Source &amp; Person",
-      "<strong>Warning:</strong> This will permanently delete the source attendee. This cannot be undone.",
+      "<strong>Warning:</strong> This will permanently delete the source customer. This cannot be undone.",
       '<button class="danger" type="submit"><svg aria-hidden="true"',
-      "<span>Merge and delete source attendee</span></button>",
+      "<span>Merge and delete source customer</span></button>",
     ]);
   });
 });

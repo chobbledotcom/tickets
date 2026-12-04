@@ -32,7 +32,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
       const html = await response.text();
       expectIncludesAll(html, [
         "Current",
-        "From attendee data",
+        "From customer data",
         // Stored 9 and 5 beside the one booking's 1 and 1, or the operator
         // cannot see what they are about to change.
         "<td>9</td><td>1</td>",

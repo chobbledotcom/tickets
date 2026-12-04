@@ -52,11 +52,11 @@ type RefundFormTarget = "attendee" | "listing";
 
 const REFUND_FORM_BY_TARGET = {
   attendee: {
-    buttonText: "Refund Attendee",
+    buttonText: "Refund Customer",
     page: (id: number) => `/admin/attendees/${id}/refund`,
   },
   listing: {
-    buttonText: "Refund All Attendees",
+    buttonText: "Refund All Customers",
     page: (id: number) => `/admin/listing/${id}/refund-all`,
   },
 } satisfies Record<
@@ -186,7 +186,7 @@ export const openRefundEveryone: ActOnTheStory = async (world) => {
 /** The blocked page explains the state but cannot submit a refund. */
 export const expectRefundEveryoneUnavailable = (world: TicketsWorld): void => {
   const html = browserSeenBy(world, ORGANISER).currentHtml;
-  assert(!html.includes("Refund All Attendees"));
+  assert(!html.includes("Refund All Customers"));
   assert(
     !html.includes(
       `action="${REFUND_FORM_BY_TARGET.listing.page(theListing(world))}"`,

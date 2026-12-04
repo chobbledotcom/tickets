@@ -71,7 +71,7 @@ describe("CLI describe", () => {
       "site-pages",
     ]);
     // The attendee resource describes only the create and the update verbs.
-    expect(doc.resources.attendees!.label).toBe("Attendee");
+    expect(doc.resources.attendees!.label).toBe("Customer");
     expect(doc.resources.attendees!.verbs).toEqual({
       create: { body: { kind: "server" } },
       update: { body: { kind: "server" } },

@@ -269,7 +269,7 @@ describe("EditQuestions", () => {
     });
     assertStringIncludes(
       html,
-      "<small>Changed. At booking: &quot;Then&quot;.</small>",
+      "<small>Changed. At order: &quot;Then&quot;.</small>",
     );
     expect(html.match(/<small>/g)?.length).toBe(1);
   });

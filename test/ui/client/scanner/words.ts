@@ -19,7 +19,7 @@ export const PAGE_WORDS: ScannerWords = {
   networkError:
     "Could not reach the server. Check your connection, then try again.",
   noDoor: "This ticket has no door to check in at.",
-  notFound: "This ticket was not found. Check that it is for this event.",
+  notFound: "This ticket was not found. Check that it is for this listing.",
   offlineAlreadyQueued:
     "This ticket is already queued. Do not let them in again.",
   offlineBannerAuto:

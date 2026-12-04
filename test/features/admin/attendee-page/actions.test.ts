@@ -272,7 +272,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
         html,
         "A refund for this person is still in progress",
       );
-      assert(!html.includes("Merge and delete source attendee"));
+      assert(!html.includes("Merge and delete source customer"));
       assert(!html.includes(`/admin/attendees/${attendeeId}/merge`));
     });
 
@@ -300,7 +300,7 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
         }),
         REVIEW_MIRROR,
       );
-      assertStringIncludes(await preview(), "Merge and delete source attendee");
+      assertStringIncludes(await preview(), "Merge and delete source customer");
 
       await putRowState(
         sessionId,
@@ -309,11 +309,11 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
         }),
         UNRECORDED_MIRROR,
       );
-      assertStringIncludes(await preview(), "Merge and delete source attendee");
+      assertStringIncludes(await preview(), "Merge and delete source customer");
 
       await putRowState(sessionId, await rowStateSlot({}), "");
       await addProviderRefundTestCase(paymentId);
-      assertStringIncludes(await preview(), "Merge and delete source attendee");
+      assertStringIncludes(await preview(), "Merge and delete source customer");
     });
 
     test("looks up the ticket the caller named, and says when there is none", async () => {
@@ -323,13 +323,13 @@ describeWithEnv("the attendee Actions tab", { db: true }, () => {
           query: new URLSearchParams({ token: "no-such-ticket" }),
         }),
       );
-      assertStringIncludes(await response.text(), "Ticket token not found");
+      assertStringIncludes(await response.text(), "Order token not found");
     });
 
     test("looks nothing up when the caller named no ticket", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "actions");
-      assert(!html.includes("Ticket token not found"));
+      assert(!html.includes("Order token not found"));
     });
   });
 });

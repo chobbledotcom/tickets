@@ -366,9 +366,9 @@ const queueRegistrationNotifications = async (
   );
 };
 
-/** The activity line a registration writes: one per booked listing. */
+/** The activity line an order writes: one per booked listing. */
 export const registeredActivityMessage = (listingName: string): string =>
-  `Attendee registered for '${listingName}'`;
+  `Customer registered for '${listingName}'`;
 
 /** Report background work that died after a booking was already paid for.
  * The pending-work queue settles rejections silently. Without this, the

@@ -149,7 +149,7 @@ describeWithEnv(
 );
 
 describeWithEnv(
-  "attendee Logistics tab — Other attendees",
+  "attendee Logistics tab — Other customers",
   { db: true },
   () => {
     test("lists overlapping attendees with links to their Logistics tabs", async () => {
@@ -166,7 +166,7 @@ describeWithEnv(
 
       const html = await logisticsTabHtml(current);
       expectIncludesAll(html, [
-        "Other attendees",
+        "Other customers",
         "Overlap Person",
         `/admin/attendees/${overlapping}/logistics`,
       ]);
@@ -236,7 +236,7 @@ describeWithEnv(
         { date: "2030-01-10", durationDays: 1, listingId: daily.id },
       ]);
       const html = await logisticsTabHtml(alone);
-      assert(!html.includes("Other attendees"));
+      assert(!html.includes("Other customers"));
     });
 
     test("the section is hidden for a date-less booking", async () => {
@@ -249,7 +249,7 @@ describeWithEnv(
         { listingId: listing.id },
       ]);
       const html = await logisticsTabHtml(dateless);
-      assert(!html.includes("Other attendees"));
+      assert(!html.includes("Other customers"));
     });
   },
 );

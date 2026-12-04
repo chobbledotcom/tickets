@@ -147,7 +147,7 @@ Then(
   "the customer can open a ticket for Summer Concert",
   async function (this: TicketsWorld): Promise<void> {
     const browser = customerBrowser(this);
-    await browser.clickLink("View your ticket");
+    await browser.clickLink("View your order");
     expect(browser.currentUrl).toMatch(/^\/t\//);
     expect(browser.containsText(LISTING)).toBe(true);
   },

@@ -146,7 +146,7 @@ describeWithEnv(
         (body) => {
           assertStringIncludes(
             String(body.error),
-            "sold tickets that hide listing names",
+            "sold items that hide listing names",
           );
         },
       );

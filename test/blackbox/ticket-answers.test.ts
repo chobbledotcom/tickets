@@ -45,13 +45,13 @@ const REFUSED: [string, [number, number], string[], string][] = [
     "leaves out a ticket's answer",
     [2, 0],
     ["Ava"],
-    "Please answer: Pupil name (Disco A, ticket 2)",
+    "Please answer: Pupil name (Disco A, item 2)",
   ],
   [
     "answers a ticket that the order does not take",
     [1, 0],
     ["Ava", "Amy"],
-    "You did not book this, so clear its answer: Pupil name (Disco A, ticket 2)",
+    "You did not order this, so clear its answer: Pupil name (Disco A, item 2)",
   ],
 ];
 
@@ -65,7 +65,7 @@ describeWithEnv(
       await book(shop, [2, 0], ticketNames(shop, ["Sam", "Sam"]));
 
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco A, ticket 1) Sam Pupil name (Disco A, ticket 2) Sam",
+        "Pupil name (Disco A, item 1) Sam Pupil name (Disco A, item 2) Sam",
       );
     });
 
@@ -91,7 +91,7 @@ describeWithEnv(
 
       expect(sent.status).toBe(302);
       expect(await attendeePage(shop)).toContain(
-        `${HEADING} Pupil name (Disco A, ticket 1) Ava`,
+        `${HEADING} Pupil name (Disco A, item 1) Ava`,
       );
     });
 
@@ -113,7 +113,7 @@ describeWithEnv(
         false,
       ]);
       expect([
-        header?.endsWith(",Pupil name (ticket 1)"),
+        header?.endsWith(",Pupil name (item 1)"),
         row?.endsWith(",Ava"),
       ]).toEqual([true, true]);
     });
@@ -130,7 +130,7 @@ describeWithEnv(
 
       expect(
         header?.endsWith(
-          ",Pupil name (ticket 1),Pupil name (ticket 2),Pupil name (ticket 3)",
+          ",Pupil name (item 1),Pupil name (item 2),Pupil name (item 3)",
         ),
       ).toBe(true);
       expect(row?.endsWith(",Ava,Amy,")).toBe(true);

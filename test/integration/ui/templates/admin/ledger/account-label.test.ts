@@ -58,7 +58,7 @@ describe("money account labels", () => {
     );
     expectIncludesAll(html, [
       "Card / bank",
-      "Booking fees",
+      "Order fees",
       "Tax",
       "Corrections",
     ]);
@@ -155,7 +155,7 @@ describe("money account labels", () => {
       names(),
       "dual",
     );
-    expectIncludesAll(html, ["Attendee #42", "Listing #9", "Modifier #8"]);
+    expectIncludesAll(html, ["Customer #42", "Listing #9", "Modifier #8"]);
     expectExcludesAll(html, ["/admin/attendees/42", "/admin/modifiers/8"]);
   });
 });

@@ -172,7 +172,7 @@ export const taxBasisOfOrder = (
 const feeExtras = (fullSubtotal: number): ExtraLine[] => {
   const amount = getBookingFeeAmount(fullSubtotal);
   return amount > 0
-    ? [{ amount, key: "fee", name: "Booking fee", quantity: 1 }]
+    ? [{ amount, key: "fee", name: "Order fee", quantity: 1 }]
     : [];
 };
 

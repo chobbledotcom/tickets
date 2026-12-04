@@ -331,7 +331,7 @@ describeWithEnv(
         listings: [buildTicketListing(listing, false, undefined)],
         slugs: [listing.slug],
       });
-      assertStringIncludes(html, "Registration closed.");
+      assertStringIncludes(html, "This listing is closed.");
       assert(!html.includes("Continue"));
     });
   },
