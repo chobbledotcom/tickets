@@ -32,7 +32,7 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     const token = await signBalanceToken(attendeeId);
     const response = await postPay(token);
     expect(response.status).toBe(200);
-    assertStringIncludes(await response.text(), "no tickets to pay for");
+    assertStringIncludes(await response.text(), "no items to pay for");
   });
 
   test("POST rejects an invalid csrf token", async () => {

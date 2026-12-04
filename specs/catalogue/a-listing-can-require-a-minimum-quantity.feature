@@ -48,7 +48,7 @@ Feature: A listing can require a minimum quantity
     Scenario: A purchase smaller than the minimum buys nothing
       Given the site sells a Pottery selling at least 3 and at most 10 per purchase
       When a buyer tries to book 2 of the Pottery anyway
-      Then the buyer is told the Pottery sells at least 3 tickets per booking
+      Then the buyer is told the Pottery sells at least 3 per order
       And nobody is booked on the Pottery
 
     @case:minimum-quantity.fewer-places-left-than-the-minimum

@@ -349,7 +349,7 @@ export const ADMIN_API_RESOURCES = {
     // The create and the update are the standard routes this surface serves.
     // A booking needs the server's full validation, so the table declares no
     // client body schema. The server owns the request shape.
-    label: "Customer",
+    label: "Attendee",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),

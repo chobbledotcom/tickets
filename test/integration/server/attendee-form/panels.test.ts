@@ -218,8 +218,8 @@ describeWithEnv(
         const html = await editPageHtml(result);
         // Per-listing warnings (singular + plural) and a top-of-page summary.
         expectIncludesAll(html, [
-          "One Day is designed for up to 1 day, but the booking spans 3.",
-          "Two Day is designed for up to 2 days, but the booking spans 3.",
+          "One Day is designed for up to 1 day, but the order spans 3.",
+          "Two Day is designed for up to 2 days, but the order spans 3.",
           "Please double-check",
         ]);
       });

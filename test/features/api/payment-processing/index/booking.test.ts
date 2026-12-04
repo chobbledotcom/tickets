@@ -249,7 +249,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       ).not.toBeNull();
       assertStringIncludes(
         fetch.getFetchJsonBody().text,
-        `Pupil name (${listing.name}, ticket 1): Ava`,
+        `Pupil name (${listing.name}, item 1): Ava`,
       );
     });
   }
