@@ -1,3 +1,4 @@
+// effects: pure
 import type { ListingAttributesById } from "#db/attributes.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";

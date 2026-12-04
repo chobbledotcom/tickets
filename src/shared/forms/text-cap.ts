@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one refusal of a text past its length cap. A form box, a record field,
  * and a JSON route all answer with it. So every door uses the same words.

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The typed admin API client, built from the resource table
  * (src/shared/admin-api-resources.ts). One flat function per verb. Each takes

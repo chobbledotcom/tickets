@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A labelled text input — `<label>{label}<input autocomplete="off" …/></label>`.
  * The admin settings forms hand-wrote this same wrapper for every

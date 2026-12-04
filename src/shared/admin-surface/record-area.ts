@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The destinations every record area declares. It gives the list, the record
  * page, the edit and delete writes, and the create write. An area names each

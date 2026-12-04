@@ -22,13 +22,13 @@ import {
 import type { FetchResult } from "#shared/fetch.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
-import { DAY_MS } from "#shared/now.ts";
 import { movesIn } from "#shared/schema-atlas/machine-spec.ts";
 import {
   SQUARE_LINK_RETENTION_MS,
   SQUARE_NATIVE_LIFETIME_MS,
 } from "#shared/square/limits.ts";
 import { squareLinkEndEventOf } from "#shared/square/link-end.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 const linkRepresentativeFields = {
   ...representativeFields,

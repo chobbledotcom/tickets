@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Request body buffering for the Bunny Edge runtime.
  */

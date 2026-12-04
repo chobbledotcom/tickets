@@ -1,11 +1,6 @@
 /**
- * Resolve which modifiers apply to a checkout, and rebuild them in the webhook.
- *
- * A modifier's stored `calc_value` is the positive magnitude the owner entered;
- * this layer turns it into the signed value the pricing engine expects (fixed
- * amounts converted from major to minor units, discounts negated, multipliers
- * left as the literal factor). The webhook re-fetches modifiers by id and
- * rebuilds the same specs, so provider metadata amounts are never trusted.
+ * Resolve modifiers for checkout and rebuild them from stored rows in webhooks.
+ * Stored `calc_value` is a positive magnitude converted here to signed pricing.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -35,10 +30,7 @@ import {
 } from "#shared/price-modifier.ts";
 import type { Modifier } from "#types";
 
-/** Resolve the listing ids each "groups"-scoped modifier covers. The default
- * resolves the group→listing membership live (the DB join); the would-be variant
- * passes a resolver that expands against in-memory listings, and an optional
- * transaction reads the resolver's rows through it. */
+/** Resolve listing ids covered by each group-scoped modifier. */
 type GroupScopeResolver = (
   groupScopedIds: number[],
   tx?: TxScope,
@@ -47,21 +39,16 @@ type GroupScopeResolver = (
 const liveGroupScopeResolver: GroupScopeResolver =
   getModifierGroupListingIdsByModifierId;
 
-/** Per-modifier in-scope listing ids: null = whole order, an array = scoped. */
+/** Per-modifier in-scope listing ids: null means whole order. */
 type ListingScopes = Map<number, number[] | null>;
 
-/** The resolved scope of a modifier whose id the scope map always holds. */
 const scopeOf = (scopes: ListingScopes, modifier: Modifier): number[] | null =>
   requiredMapValue(scopes, modifier.id);
 
-/** The active opt-in add-on modifiers plus each one's resolved listing scopes —
- * the shared starting point for the add-on and child-reachability checks. */
+/** Active opt-in add-on modifiers paired with their resolved listing scopes. */
 export type OptionalAddOns = { optional: Modifier[]; scopes: ListingScopes };
 
-/** Batched listing scopes for modifiers: null = whole order, array = scoped.
- * `resolveGroupScopes` chooses how a "groups"-scoped modifier's member listing
- * ids are resolved (live join by default; in-memory for the would-be check),
- * and the optional transaction reads every scope row through it. */
+/** Batched listing scopes for modifiers (null means whole order). */
 const listingIdsByModifierId = async (
   modifiers: Modifier[],
   resolveGroupScopes: GroupScopeResolver = liveGroupScopeResolver,
@@ -105,8 +92,7 @@ const toSpec = (
   value: signedModifierValue(modifier),
 });
 
-/** Subtotal of the items a modifier is scoped to (the whole cart when its
- * listing ids are null), used for the minimum-subtotal and "alongside" checks. */
+/** Subtotal of items covered by a modifier scope (whole cart when null). */
 const inScopeSubtotal = (
   items: CheckoutItem[],
   listingIds: number[] | null,
@@ -117,17 +103,14 @@ const inScopeSubtotal = (
       : items.filter((i) => listingIds.includes(i.listingId)),
   );
 
-/** A modifier eligible by scope and minimum subtotal, with the quantity the
- * buyer asked for (1 for automatic/code modifiers; the chosen count for an
- * opt-in add-on). Stock is clamped after candidates are gathered. */
+/** Eligible modifier candidate before stock clamping. */
 type Candidate = {
   modifier: Modifier;
   listingIds: number[] | null;
   quantity: number;
 };
 
-/** How many units of a modifier can actually be applied, capping the requested
- * quantity at the remaining stock. Unlimited stock grants the full request. */
+/** Clamp requested modifier quantity to remaining stock (unlimited when null). */
 const stockedQuantity = (
   modifier: Modifier,
   requested: number,
@@ -138,12 +121,7 @@ const stockedQuantity = (
   return Math.max(0, Math.min(requested, remaining));
 };
 
-/** A stored `max_per_order` the resolve path may apply, read only when the
- * modifier is actually requested. The column has no CHECK constraint, so a
- * repaired or imported row can carry a cap the admin form refuses. A cap of
- * 0 would silently drop the charge from the order, so refuse it loudly — but
- * only on the orders the cap would charge, so one corrupt row cannot break
- * pricing for carts that picked no linked answer. */
+/** Validate stored max_per_order when a modifier actually applies to a cart. */
 const checkedPerOrderCap = (modifier: Modifier, cap: number): number => {
   if (!Number.isInteger(cap) || cap < 1) {
     throw new Error(
@@ -153,13 +131,7 @@ const checkedPerOrderCap = (modifier: Modifier, cap: number): number => {
   return cap;
 };
 
-/** How many times a modifier is requested for a cart: automatic modifiers
- * apply once, a "code" modifier applies once when the entered code matches, an
- * opt-in add-on applies as many times as the buyer chose, and an "answer"
- * modifier applies once per selected answer linked to it (0 = none chosen) —
- * capped at `max_per_order` when set, so a once-per-order answer surcharge
- * such as a delivery fee applies however many tickets picked the answer. A
- * result below 1 means the modifier doesn't trigger at all. */
+/** Requested count for one modifier on a cart (below 1 means not triggered). */
 const triggerQuantity = (
   modifier: Modifier,
   codeIndex: string | null,
@@ -179,14 +151,10 @@ const triggerQuantity = (
   return 1;
 };
 
-/** All active modifiers keyed by id, for the re-fetch-by-id lookups that
- * rebuild specs from refs and resolve answer-trigger scopes. */
 const activeModifiersById = async (): Promise<Map<number, Modifier>> =>
   byId(await getActiveModifiers());
 
-/** Resolve the in-scope listing ids (null = whole order) of every active
- * answer-trigger modifier among `ids`. Ids that aren't an active answer
- * modifier are omitted, so a stale link never contributes a quantity. */
+/** Resolve in-scope listing ids for active answer-triggered modifiers. */
 const answerModifierScopes = async (ids: number[]): Promise<ListingScopes> => {
   const byId = await activeModifiersById();
   return listingIdsByModifierId(
@@ -198,23 +166,13 @@ const answerModifierScopes = async (ids: number[]): Promise<ListingScopes> => {
   );
 };
 
-/** Whether a resolved scope covers a listing: null = whole order (always),
- * an array = only its listings, undefined = not an eligible modifier (never). */
 const scopeCoversListing = (
   scope: number[] | null | undefined,
   listingId: number,
 ): boolean =>
   scope === null || (Array.isArray(scope) && scope.includes(listingId));
 
-/**
- * Total quantity each "answer"-triggered modifier is requested for, respecting
- * the modifier's own scope. A linked answer counts only when it was selected on
- * a listing the modifier applies to (every booked listing, for a whole-order
- * modifier), so a listing/group-scoped answer modifier is never inflated by the
- * same shared answer being picked on a listing outside its scope. Each in-scope
- * selection adds that listing's ticket quantity, so one "Large size +£5"
- * modifier wired to several answers is applied once per matching ticket.
- */
+/** Total requested quantity per answer-triggered modifier within its scope. */
 export const answerModifierQuantities = async (
   listingAnswerIds: Record<string, number[]> | undefined,
   listingQuantities: Map<number, number>,
@@ -271,18 +229,7 @@ export type ResolveOptions = {
   ctx?: PricingContext;
 };
 
-/**
- * Active modifiers eligible for a cart, each with the quantity the buyer asked
- * for, *before* any stock clamp: past the visit gate, actually triggered
- * (quantity >= 1), in scope, and past the minimum subtotal. Automatic modifiers
- * always trigger; a "code" modifier triggers only on a matching code; an
- * "optional" add-on triggers per chosen unit (`opts.addOns`); an "answer"
- * modifier triggers per linked answer selected (`opts.answerQuantities`).
- *
- * `resolveModifiers` clamps these to the stock remaining; the sold-out check
- * reads the requested quantity straight off them, so both share one eligibility
- * pass and agree on which modifiers apply.
- */
+/** Active modifiers eligible for a cart before stock clamping. */
 const eligibleCandidates = async (
   items: CheckoutItem[],
   opts: ResolveOptions,
@@ -325,13 +272,7 @@ type CartRead<Out> = (
   opts?: ResolveOptions,
 ) => Promise<Out>;
 
-/**
- * Build a stock-aware cart read: gather the {@link eligibleCandidates} that
- * pass `keep`, load how many units of each stock-limited one are already used
- * (one batched lookup; none when nothing is stock-limited), and let `project`
- * turn the pair into the caller's result. The shared first pass of the stock
- * clamp and the sold-out check, so they agree on which modifiers apply.
- */
+/** Shared eligibility and stock-usage loader for resolve and sold-out checks. */
 const stockAwareCartRead =
   <Out>(
     keep: (candidate: Candidate) => boolean,
@@ -347,12 +288,7 @@ const stockAwareCartRead =
     return project(candidates, used);
   };
 
-/**
- * The modifiers that apply to a cart: {@link eligibleCandidates} with their
- * quantities clamped to the stock remaining (a candidate clamped to zero drops
- * out). Each surviving modifier is applied its (possibly clamped) number of
- * times.
- */
+/** Resolve modifiers for a cart, clamping quantities to remaining stock. */
 export const resolveModifiers: CartRead<ModifierSpec[]> = stockAwareCartRead(
   () => true,
   (candidates, used) =>
@@ -367,18 +303,7 @@ export const resolveModifiers: CartRead<ModifierSpec[]> = stockAwareCartRead(
       ),
 );
 
-/**
- * Names of answer-triggered modifiers the buyer over-subscribed: tiers that
- * would actually apply to this cart — the same eligibility `resolveModifiers`
- * uses (scope, minimum subtotal, visit gate) — and are stock-limited, but whose
- * requested quantity exceeds the stock remaining. Because an answer is recorded
- * on every ticket that picked it (it can't be partially fulfilled like an
- * opt-in add-on), the submission is blocked rather than silently clamped.
- *
- * Gating on eligibility, not stock alone, means a tier the cart is too small
- * for — or that the buyer lacks the visits for — isn't reported sold out when
- * no surcharge would apply.
- */
+/** Names of stock-limited answer modifiers whose requested quantity exceeds stock. */
 export const oversubscribedAnswerTiers: CartRead<string[]> = stockAwareCartRead(
   (c) => c.modifier.trigger === "answer" && c.modifier.stock !== null,
   (limited, used) =>
@@ -422,11 +347,7 @@ const addOnPriceLabel = (modifier: Modifier): string => {
 const addOnCanRequirePayment = (modifier: Modifier): boolean =>
   modifier.calcKind === "fixed" && signedModifierValue(modifier) > 0;
 
-/** Active opt-in ("optional") add-on modifiers paired with their resolved
- * listing scopes (null = whole order), the shared starting point for the add-on
- * listing and the child-reachability hard block. `resolveGroupScopes` chooses how
- * group scopes resolve (live join by default; in-memory for the would-be
- * pre-save check). */
+/** Active opt-in add-on modifiers paired with their resolved listing scopes. */
 export const optionalAddOnsWithScopes = async (
   resolveGroupScopes?: GroupScopeResolver,
   tx?: TxScope,
@@ -440,11 +361,7 @@ export const optionalAddOnsWithScopes = async (
   };
 };
 
-/**
- * The opt-in add-ons offered for a page's listings: active "optional"
- * modifiers whose scope covers the whole order or overlaps the page, with
- * stock left. Each carries the quantity ceiling the selector should allow.
- */
+/** Opt-in add-ons offered for a page's listings with remaining stock. */
 export const getOptionalAddOns = async (
   pageListingIds: number[],
 ): Promise<AddOnOption[]> => {
@@ -471,17 +388,7 @@ export const getOptionalAddOns = async (
     }));
 };
 
-/**
- * A direct `/ticket/<parent>` page loads add-ons from **only the parent's own
- * listing id**, never its group siblings. So `parentPageListingIds` is the
- * parent's *actual* page id set, not the wider group. An add-on scoped to
- * {child, parent-sibling} but not the parent is a dead end that page cannot
- * reach, and must block.
- *
- * The test is **reachability**, not "the child appears in the scope". An add-on
- * scoped to the child *and also* to the parent still loads through the parent's
- * page ids and must NOT block the edge.
- */
+/** First active opt-in add-on that dead-ends through `childId`, or null. */
 export const childOnlyAddOnName = async (
   childId: number,
   parentPageListingIds: readonly number[],
@@ -492,11 +399,7 @@ export const childOnlyAddOnName = async (
     parentPageListingIds,
   );
 
-/** The reachability loop shared by the live-scope {@link childOnlyAddOnName} and
- * the would-be-scope {@link childOnlyAddOnNameForListings} (a listing save that
- * changes `group_id`): the name of the first active opt-in add-on whose resolved
- * scope dead-ends through `childId` for a parent page of `parentPageListingIds`,
- * or null. */
+/** Shared reachability check for live and would-be add-on scopes. */
 export const childOnlyAddOnNameWithScopes = (
   { optional, scopes }: OptionalAddOns,
   childId: number,
@@ -510,19 +413,14 @@ export const childOnlyAddOnNameWithScopes = (
   return blocking?.name ?? null;
 };
 
-/** A listing plus the ids of the groups it belongs to — the in-memory shape the
- * would-be-scope reachability checks reason over. Built from `getAllListings`
- * plus a `group_listings` membership map, with the saved listing's would-be
- * group set applied. `active` is only consulted by the deactivation check. */
+/** Listing id with its group memberships for would-be reachability checks. */
 export type ListingGroupMembership = {
   id: number;
   groupIds: number[];
   active?: boolean;
 };
 
-/** Build the in-memory membership view of one listing from the complete
- * listingId→groupIds map returned for its listing set. Shared by the
- * would-be-scope builders so they agree on the shape. */
+/** Build in-memory group membership view for one listing. */
 export const toListingGroupMembership = (
   listing: { id: number; active: boolean },
   membership: Map<number, number[]>,
@@ -532,10 +430,7 @@ export const toListingGroupMembership = (
   id: listing.id,
 });
 
-/** The ids of the supplied listings that belong to ANY of `groupIds` — the
- * in-memory expansion of a "groups"-scoped modifier (or any group → its member
- * listings resolution). A listing in several groups matches if any of them is in
- * scope. Shared so the live and would-be scope resolutions agree. */
+/** Listing ids belonging to any of `groupIds`. */
 export const listingIdsInGroups = (
   groupIds: number[],
   allListings: ListingGroupMembership[],
@@ -546,9 +441,7 @@ export const listingIdsInGroups = (
     .map((listing) => listing.id);
 };
 
-/** The post-save shape of an opt-in add-on whose child-reachability must hold:
- * its trigger/active state and its **already-resolved** listing scope (null =
- * whole order; for a group scope, every listing in the linked groups). */
+/** Post-save opt-in add-on shape for child-reachability validation. */
 export type AddOnReachabilityCheck = {
   active: boolean;
   trigger: ModifierTrigger;
@@ -556,16 +449,7 @@ export type AddOnReachabilityCheck = {
   scope: number[] | null;
 };
 
-/**
- * The modifier-side mirror of {@link childOnlyAddOnName}, over the same
- * reachability core, so the two blocks cannot drift.
- *
- * Only an **active, opt-in** add-on is gated. An inactive or non-`optional`
- * modifier never loads on a booking page, so it cannot dead-end.
- *
- * `reachablePageIds` is the **active, non-child** listings, because only those
- * serve a public booking page that loads add-ons.
- */
+/** Error message when an active opt-in add-on cannot be reached by any public page. */
 export const childUnreachableAddOnError = (
   candidate: AddOnReachabilityCheck,
   childListingIds: Set<number>,
@@ -577,19 +461,7 @@ export const childUnreachableAddOnError = (
     : null;
 };
 
-/**
- * Re-checks the *whole* add-on set, not just edges touching the saved listing.
- * A plain non-child page can be the only thing rescuing a child-scoped add-on,
- * and it has no edge of its own, so an edge-touching traversal misses it.
- *
- * `allListings` carries the save's would-be state, with the deactivated listing
- * already marked inactive. A deactivation of the sole reachable page therefore
- * drops it from the set and surfaces the dead end.
- */
-/** The ids of listings that can still offer an add-on to a booker: an active
- *  listing that isn't one of the suppressed children (only those serve their
- *  own public booking page). Shared by the in-memory save re-check and the
- *  modifier save guard. */
+/** Active non-child listing ids that serve a public booking page. */
 export const reachablePageIds = (
   listings: ReadonlyArray<{ id: number; active?: boolean }>,
   suppressedChildIds: Set<number>,

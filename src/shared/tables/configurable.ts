@@ -1,3 +1,4 @@
+// effects: pure
 /** Pure configurable-table schemas. UI modules attach cell renderers to these. */
 
 import * as v from "valibot";

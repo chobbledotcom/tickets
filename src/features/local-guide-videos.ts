@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The local guide video route. A development run reports each recorded MP4 at
  * `/guide-videos/<slug>`, and this route reads it from `reports/guides/`. A

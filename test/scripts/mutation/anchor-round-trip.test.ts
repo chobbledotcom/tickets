@@ -22,14 +22,14 @@ const SAMPLES = [
 /** Legal TypeScript whose text reaches into a registry line — a name or a
  * literal holding a character the line itself uses. */
 const AWKWARD = [
-  ['class R { "read it"(x) { return x ?? 0; } }\n', "a name holding a space"],
+  ['class R { "read it"(x) { return x ?? 1; } }\n', "a name holding a space"],
   [
-    'class R { "a#b"(x) { return x ?? 0; } }\n',
+    'class R { "a#b"(x) { return x ?? 1; } }\n',
     "a name holding a comment mark",
   ],
-  ['class R { "a→b"(x) { return x ?? 0; } }\n', "a name holding an arrow"],
+  ['class R { "a→b"(x) { return x ?? 1; } }\n', "a name holding an arrow"],
   ['const o = { "x y": () => 1 ?? 2 };\n', "an object key holding a space"],
-  ["export default (globalThis.x ?? 0);\n", "code inside no declaration"],
+  ["export default (globalThis.x ?? 1);\n", "code inside no declaration"],
   ["const f = () => () => () => 1 ?? 2;\n", "nesting with no names"],
   ['const s = "left → right";\n', "a string holding the arrow"],
   ['const s = "a#b";\n', "a string holding a comment mark"],

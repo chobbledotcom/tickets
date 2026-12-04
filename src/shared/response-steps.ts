@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Small building blocks for route steps that produce a Response.
  */

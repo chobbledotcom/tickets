@@ -1,3 +1,4 @@
+// effects: pure
 /** The booking rows of an attendee: on one listing, and in one slot. */
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";

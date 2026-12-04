@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What a site page points at: a listing, a group, or another page.
  *

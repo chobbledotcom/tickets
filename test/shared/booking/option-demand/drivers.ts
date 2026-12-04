@@ -57,7 +57,6 @@ export const formFold = (
   const tree = buildBookingTree({
     childrenByParentId: built.childrenByParentId,
     listings: built.parents,
-    slugs: built.parents.map((parent) => parent.listing.slug),
   });
   const resolved = resolvedByNodeKey(
     built.parents,

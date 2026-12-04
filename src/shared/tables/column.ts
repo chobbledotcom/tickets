@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Typed, keyed table column: the one declaration every rectangular admin table
  * renders from.

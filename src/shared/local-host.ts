@@ -1,3 +1,4 @@
+// effects: pure
 /** Hosts that can use cleartext http for a credential-carrying request.
  * Loopback is one. The rest are ranges no packet can leave the operator's
  * network for. These are the private blocks, the CGNAT space where VPNs such

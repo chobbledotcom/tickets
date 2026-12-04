@@ -1,3 +1,4 @@
+// effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 
 /** One row of a details table: a heading cell for the label, then the value

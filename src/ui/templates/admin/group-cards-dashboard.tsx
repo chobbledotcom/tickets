@@ -9,12 +9,12 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
 import {
   type GroupCard,
   type GroupCards,
   LISTINGS_TABLE_VIEW,
 } from "#shared/group-cards.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   DashboardQuickActions,
   DashboardTail,

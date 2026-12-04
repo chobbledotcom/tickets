@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What a link points at.
  *

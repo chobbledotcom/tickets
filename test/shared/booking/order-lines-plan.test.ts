@@ -17,7 +17,6 @@ describe("buildOrderLines: plan and renewal unit terms", () => {
           unitPrice: 4500,
         }),
       ],
-      slugs: ["plan3"],
     });
     const lines = buildOrderLines(
       tree,
@@ -54,7 +53,6 @@ describe("buildOrderLines: plan and renewal unit terms", () => {
           unitPrice: 700,
         }),
       ],
-      slugs: ["monthl"],
     });
     const lines = buildOrderLines(
       tree,

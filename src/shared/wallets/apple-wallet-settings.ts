@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Apple Wallet settings — host config (env vars) and settings namespace factories.
  *

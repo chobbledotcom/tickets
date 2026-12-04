@@ -1,3 +1,4 @@
+// effects: pure
 /** The column types the schema stores, and how SQLite spells each one.
 
 Every table names its columns' types through this file, so a spelling lives in

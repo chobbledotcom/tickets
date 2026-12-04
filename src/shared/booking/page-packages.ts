@@ -36,7 +36,6 @@ export type TreePackage = {
  * the group's display fields. */
 export type PagePackage = TreePackage & {
   readonly name: string;
-  readonly slug: string;
   readonly description: string;
   readonly terms: string;
 };
@@ -56,25 +55,8 @@ export const buildPagePackage = (
   name: group.name,
   prices: pricing.prices,
   quantities: pricing.quantities,
-  slug: group.slug,
   terms: group.termsAndConditions,
 });
-
-/** Each member listing id → the FIRST package on the page that books it.
- * Overlapping bundles may share a listing; the sole production caller
- * (single-package root detection) only reads this when the page has exactly
- * one package, where first-wins is exact. */
-export const packageByMemberListingId = <T extends TreePackage>(
-  packages: readonly T[],
-): Map<number, T> => {
-  const byMember = new Map<number, T>();
-  for (const pkg of packages) {
-    for (const listingId of pkg.memberListingIds) {
-      if (!byMember.has(listingId)) byMember.set(listingId, pkg);
-    }
-  }
-  return byMember;
-};
 
 /** The listing ids booked by any of the given packages. */
 export const packageMemberIds = (

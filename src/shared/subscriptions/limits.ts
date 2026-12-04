@@ -1,3 +1,4 @@
+// effects: pure
 /** Limits of the subscription status check. */
 
 /** The number of subscriptions that one check takes. Each costs two Stripe

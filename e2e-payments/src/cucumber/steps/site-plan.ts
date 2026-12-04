@@ -130,7 +130,7 @@ Then(
     // allowed on either side.
     const { addMonthsIso } = await import("#shared/dates.ts");
     const { formatDeadlineLabel } = await import("#shared/renewal-helpers.ts");
-    const { DAY_MS } = await import("#shared/now.ts");
+    const { DAY_MS } = await import("#shared/time-constants.ts");
     const deadline = Date.parse(addMonthsIso(new Date().toISOString(), 9));
     const creditLabels = [DAY_MS, 0, -DAY_MS].map((shift) =>
       formatDeadlineLabel(new Date(deadline + shift).toISOString()),

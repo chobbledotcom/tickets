@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Password hashing (PBKDF2), session token hashing, HMAC, and ticket token indexing
  */

@@ -1,3 +1,4 @@
+// effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 
 /** An article that opens with its heading (and any text that belongs with it)

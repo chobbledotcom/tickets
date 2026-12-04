@@ -1,3 +1,4 @@
+// effects: pure
 /** Nouns and person names that anchor generated band names. */
 
 /* jscpd:ignore-start -- a list of strings, not code */

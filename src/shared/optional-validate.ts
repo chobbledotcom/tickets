@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Run an optional validator and map any error string it returns through
  * `onError`. Returns null when there is no validator, or it reports no error —

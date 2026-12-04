@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The "Hidden" detail-table row, shown on a listing or group that is kept out of
  * the public listings list. Shared by the listing details table and the group

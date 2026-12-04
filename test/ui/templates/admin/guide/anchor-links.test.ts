@@ -50,7 +50,9 @@ const entryIds = (): Set<string> =>
   new Set(
     sections()
       .flatMap((section: GuideSection) => section.entries)
-      .map((entry: GuideEntry) => ("faq" in entry ? entry.faq : undefined))
+      .map((entry: GuideEntry) =>
+        typeof entry === "string" ? entry : undefined,
+      )
       .filter((id) => id !== undefined),
   );
 

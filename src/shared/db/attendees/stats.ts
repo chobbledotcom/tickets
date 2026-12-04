@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Aggregated statistics for attendees across listings.
  */

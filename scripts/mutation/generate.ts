@@ -65,10 +65,10 @@ interface AstNode {
   consequent?: { end: number; start: number };
   end?: number;
   expression?: { type?: string };
-  left?: { end: number };
+  left?: AstNode & { end: number };
   operator?: string;
   prefix?: boolean;
-  right?: { start: number };
+  right?: AstNode & { start: number };
   start?: number;
   test?: { end: number; start: number };
   type?: string;
@@ -113,15 +113,43 @@ const MUTABLE_NODES: Record<string, readonly [OperatorTable, OperatorTable]> = {
   LogicalExpression: [logicalOperators, logicalOperatorsExhaustive],
 };
 
+/** Whether `a ?? b` and `a || b` always evaluate to the same value based on
+ * syntax alone:
+ * - `b` is a literal `""`, `0`, or `false` (every non-nullish falsy value of
+ *   `a` of the same kind already matches `b`, and for `a ?? 0` / `a ?? ""` /
+ *   `a ?? false` the fallback is identical when `a` is that falsy literal)
+ * - `b` is an object or array literal (`{}` / `[]`) or `new ...` expression:
+ *   in well-typed TypeScript, `a ?? {}` / `a ?? []` / `a ?? new Map()` only
+ *   type-checks when `a` is an object/array/instance (which is always truthy)
+ *   or nullish, so `a ?? b` and `a || b` can never diverge. */
+const isEquivalentNullishFallback = (right: AstNode): boolean => {
+  if (right.type === "Literal") {
+    return right.value === "" || right.value === 0 || right.value === false;
+  }
+  return (
+    right.type === "ArrayExpression" ||
+    right.type === "ObjectExpression" ||
+    right.type === "NewExpression"
+  );
+};
+
 const operatorMutants: MutantFn = (node, content, exhaustive) => {
   const { left, operator, right, type } = node as AstNode & {
-    left: { end: number };
+    left: AstNode & { end: number };
     operator: string;
-    right: { start: number };
+    right: AstNode & { start: number };
     type: keyof typeof MUTABLE_NODES;
   };
   const tables = MUTABLE_NODES[type]!;
-  return tables[exhaustive ? 1 : 0][operator]!.map((newOperator) =>
+  const replacements = tables[exhaustive ? 1 : 0][operator]!.filter(
+    (newOperator) =>
+      !(
+        operator === "??" &&
+        newOperator === "||" &&
+        isEquivalentNullishFallback(right)
+      ),
+  );
+  return replacements.map((newOperator) =>
     spanMutant(content, left.end, right.start, operator, newOperator),
   );
 };

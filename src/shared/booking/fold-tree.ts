@@ -9,13 +9,11 @@ import {
 } from "#booking/model.ts";
 import { nodesDeepestFirst } from "#booking/node-order.ts";
 import type { OrderSpan } from "#booking/order-span.ts";
-import { priceRuleByListingId } from "#booking/price-tree.ts";
 import {
   type BookingNode,
   type BookingTree,
   childPriceFieldName,
   childQuantityFieldName,
-  type PriceRule,
 } from "#booking/tree.ts";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import type { Holiday } from "#db/holidays.ts";
@@ -96,10 +94,6 @@ export type FoldChildrenResult =
        * customisable child is priced for the inherited duration, not one day. */
       dayCount: number;
       allocations: ChildAllocation[];
-      /** Each booked listing's price rule (top-level wins over a child), so the
-       * item builder prices every line via {@link effectivePrice} — the package
-       * `OVERRIDE` scoped to the member line by construction. */
-      priceRuleByListingId: ReadonlyMap<number, PriceRule>;
     })
   | { ok: false; error: string };
 
@@ -480,7 +474,6 @@ export const foldBookingTree = (
       base.hasCustomisable || state.customisableDuration !== null,
     listings: state.listings,
     ok: true,
-    priceRuleByListingId: priceRuleByListingId(tree),
     quantities: state.quantities,
   };
 };

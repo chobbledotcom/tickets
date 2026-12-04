@@ -1,3 +1,4 @@
+// effects: pure
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 import type { UptimeKumaMonitorInput } from "./client.ts";

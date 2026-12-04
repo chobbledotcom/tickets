@@ -1,3 +1,4 @@
+// effects: pure
 import { range } from "#fp";
 
 /** One page of a paged read: its rows, and whether more pages follow. */

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The markdown preview's inert markup and copy, rendered once on each admin
  * page as a `<template>`. The client module in

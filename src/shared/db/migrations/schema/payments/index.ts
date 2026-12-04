@@ -1,3 +1,4 @@
+// effects: pure
 /** Durable payment aggregate: sessions, refundable charge legs, and cases. */
 
 import { declaredTables } from "#db/migrations/schema/types.ts";

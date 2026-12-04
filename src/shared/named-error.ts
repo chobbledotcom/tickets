@@ -1,3 +1,4 @@
+// effects: pure
 /** A base class for named `Error` subclasses.
  *
  * Returns an anonymous `Error` subclass whose instances carry `name`, so a

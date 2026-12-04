@@ -1,3 +1,4 @@
+// effects: pure
 /** The shared types the admin record write path and the JSON door read. */
 
 import type * as v from "valibot";

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Column-width schema, TS side. The widths and alignment live once in the
  * `$column-kinds` map in `src/ui/static/_tables.scss`, which generates a

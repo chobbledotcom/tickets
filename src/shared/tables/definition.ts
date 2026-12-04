@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The pure declaration of a typed table: its columns and, for configurable
  * tables, the keys the user may reference in a saved layout.

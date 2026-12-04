@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The calendar's "by logistics agent" filter. It covers the filter value,
  * parsing a raw query param into it, and matching a booking's assignment

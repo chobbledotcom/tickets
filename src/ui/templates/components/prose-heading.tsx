@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The `<div class="prose"><h1>{heading}</h1>{children}</div>` opener many admin
  * pages start with — a top-level heading in a prose block, optionally followed

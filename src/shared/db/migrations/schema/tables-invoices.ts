@@ -1,3 +1,4 @@
+// effects: pure
 /** The invoice table: one frozen rendered invoice per row. */
 
 import { sql } from "#db/sql.ts";

@@ -108,7 +108,6 @@ describe("fetchLatestRelease", () => {
       assetUrl:
         "https://github.com/chobbledotcom/tickets/releases/download/v2099-01-01-120000/bunny-script.ts",
       name: "2099-01-01 - Big Update",
-      publishedAt: "2099-01-01T12:00:00Z",
       tagName: "v2099-01-01-120000",
     });
   });

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Request-scoped session memoization via AsyncLocalStorage
  *

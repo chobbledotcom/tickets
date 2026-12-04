@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A `<div class="table-scroll"><table class="listing-details-table"><tbody>`
  * shell for the read-only key/value summary tables on admin detail pages

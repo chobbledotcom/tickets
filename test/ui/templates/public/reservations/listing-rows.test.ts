@@ -88,7 +88,6 @@ const renderRows = ({
     {
       listings: rest.listings,
       packages,
-      slugs: rest.listings.map((info) => info.listing.slug),
       ...(rest.standaloneListingIds
         ? { standaloneListingIds: rest.standaloneListingIds }
         : {}),

@@ -1,3 +1,4 @@
+// effects: pure
 /** The shared success/error contract for operations that return one value. */
 export type Result<T, E = string> =
   | { ok: true; value: T }

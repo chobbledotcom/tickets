@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Type declarations for static file imports with text type
  */

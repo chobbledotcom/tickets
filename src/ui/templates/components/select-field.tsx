@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A `<select>` whose options are declared as data, with the selected one found
  * by `option.value === value`.

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The alphabetical first half of the admin-area registry: the areas from
  * `apiKeys` through `listings`. See `areas.ts` for what a declaration means,

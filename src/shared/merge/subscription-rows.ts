@@ -1,3 +1,4 @@
+// effects: pure
 /** An attendee merge keeps each booking whose subscription still charges. */
 
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";

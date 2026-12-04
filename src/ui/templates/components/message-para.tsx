@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 
 /** A paragraph holding one translated sentence, with its named values. */

@@ -1,3 +1,4 @@
+// effects: pure
 /** What the ledger already records for a booking session (keyed on its event group). */
 export type BookingLedgerDisposition =
   | { status: "unrecorded" }

@@ -1,3 +1,4 @@
+// effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 
 export type AttendeeLinkTarget = {

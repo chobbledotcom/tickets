@@ -1,3 +1,4 @@
+// effects: pure
 /** Pure helper behind every admin reorder control: the arrows and a drop. */
 
 /** Where a moved item lands beside its anchor. */

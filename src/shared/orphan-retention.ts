@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Retention options for purging "orphaned" attendees — attendee records left
  * with no listing bookings (e.g. the only listing they were on was deleted).
@@ -9,7 +10,7 @@
  */
 
 import type { ChoiceOption } from "#shared/choice.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /**
  * The ages offered in the "purge orphaned attendees older than…" dropdown,

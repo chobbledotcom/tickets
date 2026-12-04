@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Naming the payment rows that stand in for a charge rather than record a
  * checkout. Pure, and deliberately depends on nothing: both the code that

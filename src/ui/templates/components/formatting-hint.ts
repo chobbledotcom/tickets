@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 
 /** Shared formatting hint linking to the standalone markdown help page. */

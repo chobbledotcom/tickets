@@ -56,7 +56,6 @@ const packageOver = (
     name: "Bundle",
     prices: new Map(Object.entries(prices).map(([id, p]) => [Number(id), p])),
     quantities: new Map(),
-    slug: "bundle",
     terms: "",
   }) satisfies PagePackage;
 

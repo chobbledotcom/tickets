@@ -1,3 +1,4 @@
+// effects: pure
 import { parseAcceptLanguage } from "#i18n";
 import { runWithPendingWork } from "#shared/pending-work.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";

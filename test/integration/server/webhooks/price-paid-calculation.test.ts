@@ -75,9 +75,7 @@ const expectPricePaid = (
 ): void => {
   expect(attendees.length).toBe(1);
   expect(attendees[0]?.quantity).toBe(quantity);
-  expect((attendees[0] as unknown as Record<string, unknown>).price_paid).toBe(
-    pricePaid,
-  );
+  expect(attendees[0]?.price_paid).toBe(pricePaid);
 };
 
 describeWithEnv("server webhooks > pricePaid calculation", { db: true }, () => {

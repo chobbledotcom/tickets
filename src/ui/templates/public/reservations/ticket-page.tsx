@@ -25,10 +25,10 @@ import {
 } from "#booking/page-packages.ts";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { ctxStandInNames } from "#shared/package-privacy.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Layout } from "#templates/layout.tsx";
@@ -183,7 +183,6 @@ export const ticketPage = ({
     childrenByParentId,
     listings,
     packages,
-    slugs,
     standaloneListingIds: explicitStandaloneIds(
       listings.map((info) => info.listing),
       packages,

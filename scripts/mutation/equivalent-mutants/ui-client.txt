@@ -3,14 +3,12 @@
 # --- Payment test buttons (src/ui/client/admin/payment-test-buttons.ts) --------
 # The CSRF input's value is a string or undefined and the fallback is the
 # empty string, so the only falsy operand value equals the fallback itself.
-src/ui/client/admin/payment-test-buttons.ts::setupTestButton.answer.body~1dlz3y3  ?? → || audited:06rhxtl # csrfInput?.value is a string or undefined; "" ?? "" === "" || ""
 
 # --- External order widget (src/ui/client/order.ts, src/ui/client/cart-dom.ts) --
 # URL matches and catalog entries are either non-empty strings/objects or absent,
 # so these nullish and truthy fallbacks have the same result.
 src/ui/client/order.ts::ticketSlug~1n6h8xd  ?? → || audited:189c89x # RegExp match group is a non-empty slug or undefined
 src/ui/client/order.ts::resolveEntry~18potx4  ?? → || audited:189c89x # catalogRecord returns an entry object or undefined
-src/ui/client/order.ts::CartController.reconcile~0ml52tv  ?? → || audited:189c89x # merged quantities are positive integers, so an existing sum is truthy
 src/ui/client/order.ts::parseAddQuantity~1lqvqq7  0 → 1 audited:189c89x # quantity 1 takes the fallback 1 instead of returning 1
 
 # reconcile runs once on a new controller whose notice starts empty. The only
@@ -52,16 +50,12 @@ src/ui/client/cart-dom.ts::buildButton.count%2etextContent~0nqcdm1  0 → "" aud
 
 # The widget owns this global registry: before init it is undefined, afterwards
 # it is an object. Both are mapped to the same object by these operators.
-src/ui/client/order.ts::init.registry~15huz79  ?? → ||  audited:1uojevh # registry is Record<string, unknown>|undefined
 
 # Dataset values are strings when present. At initial scan the selector requires
 # the attribute; after enhancement, an absent value and either fallback string
 # all fail both resolvers and preserve normal navigation.
-src/ui/client/order.ts::init.enhance.raw~03ascww  ?? → || audited:189c89x # present dataset string; empty maps to the same empty fallback
 src/ui/client/order.ts::init.enhance.raw~03ascww   → "mutated" audited:189c89x # fallback is unreachable for the matching selector
-src/ui/client/order.ts::init.enhance.current~03ascww  ?? → || audited:189c89x # present strings are truthy or empty; both operators keep the same value
 src/ui/client/order.ts::init.enhance.current~03ascww   → "mutated" audited:189c89x # absent fallback values resolve to neither listing nor package
-src/shared/site-pages/core.ts::buildNavModel.levelOf~0agplud  ?? → || audited:1jv6ua1 # levelOf: forest.itemsByPage.get() → SitePageItem[]|undefined — an array is always truthy
 
 # --- Rich markdown editor (src/ui/client/admin/markdown-editor*.ts) ------------
 # Browser DOM-construction code, same class of equivalents as order.ts above:
@@ -95,7 +89,6 @@ src/ui/client/admin/bundle-loader.ts::loadBundleWhen.script%2esrc~0zshzaj  = →
 
 # address-lookup client: panelText's "" fallback matches the only falsy dataset
 # value, and freshly created options start with empty value/text.
-src/ui/client/admin/address-lookup.ts::panelText~0c82ro8  ?? → || audited:09c3dqm # dataset[key]: string|undefined, only falsy string "" === fallback ""
 src/ui/client/admin/address-lookup.ts::addressOption.option%2evalue~1886fui  = → += audited:09c3dqm # a just-created <option>'s value is "", so append equals assign
 src/ui/client/admin/address-lookup.ts::addressOption.option%2etextContent~07nflld  = → += audited:09c3dqm # a just-created <option>'s textContent is "", so append equals assign
 
@@ -193,8 +186,6 @@ src/ui/client/scan-flow.ts::ANSWER_WORDS.other~1tcdw7w  ?? → || audited:0wyver
 # The dom helpers and the scanner service worker.
 src/ui/client/dom.ts::createHiddenInput.input%2ename~0c3eqyi =→+= audited:0igeesx # the new element's property starts empty, so adding to it equals setting it
 src/ui/client/dom.ts::createHiddenInput.input%2evalue~1t6bjgm =→+= audited:0igeesx # the new element's property starts empty, so adding to it equals setting it
-src/ui/client/dom.ts::csrfTokenFor~0yx2rmg ??→|| audited:0igeesx # the field's value is a string, so ?? and || differ only on the empty string, which gives the same empty answer
-src/ui/client/scanner-sw.ts::networkFirst~0gf3pm3 ??→|| audited:1jxp2qh # the cache answers a Response or nothing, and a Response is truthy, so ?? and || agree
 
 # The offline queue and UI: the settled rows are bare list items, so their
 # class writes start from the empty string.

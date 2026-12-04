@@ -1,3 +1,4 @@
+// effects: pure
 import { extname } from "@std/path";
 
 /** Common attachment types. Every other file stays safely downloadable. */

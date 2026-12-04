@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The shapes a settings form definition can take. The registry in
  * `forms.ts` declares the forms; the renderer in

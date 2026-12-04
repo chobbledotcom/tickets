@@ -25,24 +25,23 @@ import { handleSitemapXml } from "#routes/sitemap.ts";
 
 /** Static routes definition */
 const staticRoutes = defineRoutes({
-  "GET /admin.js": () => handleAdminJs(),
-  "GET /admin/scanner-sw.js": () => handleScannerSwJs(),
-  "GET /contact.js": () => handleContactJs(),
-  "GET /embed.js": () => handleEmbedJs(),
-  "GET /favicon.ico": () => handleFavicon(),
-  "GET /guide-videos/:slug": (request, params) =>
-    handleLocalGuideVideo(request, params),
-  "GET /health": (request) => handleHealthCheck(request),
-  "GET /icons.svg": () => handleIcons(),
-  "GET /iframe-resizer-child.js": () => handleIframeResizerChildJs(),
-  "GET /iframe-resizer-parent.js": () => handleIframeResizerParentJs(),
-  "GET /logistics-map.css": () => handleLogisticsMapCss(),
-  "GET /logistics-map.js": () => handleLogisticsMapJs(),
-  "GET /markdown-editor.js": () => handleMarkdownEditorJs(),
-  "GET /robots.txt": (request) => handleRobotsTxt(request),
-  "GET /scanner.js": () => handleScannerJs(),
-  "GET /sitemap.xml": (request) => handleSitemapXml(request),
-  "GET /style.css": () => handleStyleCss(),
+  "GET /admin.js": handleAdminJs,
+  "GET /admin/scanner-sw.js": handleScannerSwJs,
+  "GET /contact.js": handleContactJs,
+  "GET /embed.js": handleEmbedJs,
+  "GET /favicon.ico": handleFavicon,
+  "GET /guide-videos/:slug": handleLocalGuideVideo,
+  "GET /health": handleHealthCheck,
+  "GET /icons.svg": handleIcons,
+  "GET /iframe-resizer-child.js": handleIframeResizerChildJs,
+  "GET /iframe-resizer-parent.js": handleIframeResizerParentJs,
+  "GET /logistics-map.css": handleLogisticsMapCss,
+  "GET /logistics-map.js": handleLogisticsMapJs,
+  "GET /markdown-editor.js": handleMarkdownEditorJs,
+  "GET /robots.txt": handleRobotsTxt,
+  "GET /scanner.js": handleScannerJs,
+  "GET /sitemap.xml": handleSitemapXml,
+  "GET /style.css": handleStyleCss,
 });
 
 /** Route static asset requests */

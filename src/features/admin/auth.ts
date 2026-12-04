@@ -36,10 +36,11 @@ import {
   getSessionCookieName,
 } from "#shared/cookies.ts";
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
-import { DAY_MS, nowMs } from "#shared/now.ts";
+import { nowMs } from "#shared/now.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
 import { fail, ok } from "#shared/response.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { adminLogoutPage } from "#templates/admin/logout.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
 import type { AdminLevel } from "#types";

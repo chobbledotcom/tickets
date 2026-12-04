@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Example webhook payload for documentation.
  *

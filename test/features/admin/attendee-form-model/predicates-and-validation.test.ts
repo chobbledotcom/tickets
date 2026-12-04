@@ -105,7 +105,7 @@ describe("validateParsedForm", () => {
     );
     expect(result.valid).toBe(false);
     if (!result.valid) {
-      assertStringIncludes(result.lineErrors.get(0) ?? "", "at most 5");
+      assertStringIncludes(result.values.lines[0]!.error ?? "", "at most 5");
     }
   });
 

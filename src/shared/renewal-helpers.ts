@@ -3,7 +3,8 @@
  */
 
 import type { BuiltSite } from "#db/built-sites/types.ts";
-import { DAY_MS, nowMs } from "#shared/now.ts";
+import { nowMs } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /** Is a built site provisioned for renewals? (has a renewal token index) */
 export const isProvisioned = (site: BuiltSite): boolean =>

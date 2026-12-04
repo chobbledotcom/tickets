@@ -124,7 +124,6 @@ type LiveWorkEntry = (typeof PAYMENT_ROW_LIFECYCLE)[LiveWorkField];
 
 /** The status and its action are selected together from the live-work table. */
 export type PaymentWork = {
-  readonly recoveryAction: PaymentRecoveryAction | null;
   readonly status: PaymentWorkStatus;
 };
 
@@ -164,11 +163,9 @@ const paymentWorkFrom = (
 ): PaymentWork => {
   const work = WORST_FIRST.find(hasWork);
   if (providerRefundWork && work === undefined) {
-    return { recoveryAction: null, status: "needs_provider_recovery" };
+    return { status: "needs_provider_recovery" };
   }
-  return work === undefined
-    ? { recoveryAction: null, status: "clear" }
-    : { recoveryAction: work.recoveryAction, status: work.status };
+  return work === undefined ? { status: "clear" } : { status: work.status };
 };
 
 /** Summarize any number of rows using the same priority as every row guard. */

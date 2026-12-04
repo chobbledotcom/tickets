@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The reference table under a template settings box: one row per variable an
  * owner can type, with plain words about what it holds.

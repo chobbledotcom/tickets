@@ -1,3 +1,4 @@
+// effects: pure
 import { sql, sqlName } from "#db/sql.ts";
 import { TRIGGERS } from "./schema/triggers.ts";
 import type {

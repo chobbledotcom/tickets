@@ -1,3 +1,4 @@
+// effects: pure
 /** The external sources directory: places records are also kept, and the
  *  records' ids there. */
 

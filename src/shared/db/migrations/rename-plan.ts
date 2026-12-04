@@ -1,3 +1,4 @@
+// effects: pure
 import type { LegacyRenamePlan } from "./rename-utils.ts";
 
 /**

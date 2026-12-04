@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Sample data pools for demo mode and seeding.
  *

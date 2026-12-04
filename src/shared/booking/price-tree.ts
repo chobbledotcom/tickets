@@ -1,5 +1,4 @@
 import { childDaysFromParent, childSupportsDays } from "#booking/model.ts";
-import { nodesDeepestFirst } from "#booking/node-order.ts";
 import {
   type BookingNode,
   type BookingTree,
@@ -64,10 +63,8 @@ export type PriceRuleInputs = {
   readonly dayOverrides: ReadonlyMap<number, number> | undefined;
   /** Whether the listing prices per booked day count. */
   readonly customisableDays: boolean;
-  /** Pay-what-you-want bounds, present only for a `can_pay_more` listing. */
-  readonly payMore?:
-    | { readonly minMinor: number; readonly maxMinor: number }
-    | undefined;
+  /** Whether the listing is pay-what-you-want (`can_pay_more`). */
+  readonly payMore?: boolean | undefined;
 };
 
 /** What an evaluated price rule reads to resolve its per-ticket price. */
@@ -131,12 +128,8 @@ const PRICE_RULES: { [K in PriceRuleKind]: PriceRuleSpec<K> } = {
     evaluate: (rule) => rule.amountMinor,
   },
   PAY_MORE: {
-    appliesTo: (inputs) => inputs.payMore !== undefined,
-    build: (inputs) => ({
-      kind: "PAY_MORE",
-      maxMinor: inputs.payMore!.maxMinor,
-      minMinor: inputs.payMore!.minMinor,
-    }),
+    appliesTo: (inputs) => inputs.payMore === true,
+    build: () => ({ kind: "PAY_MORE" }),
     // The buyer's pay-what-you-want input (falls back to the minimum unit price).
     evaluate: (_rule, ctx) => submittedOrUnitPrice(ctx),
   },
@@ -258,19 +251,3 @@ export const packageBundleTotal = (
         nodeFixedQuantity(node)
     );
   }, 0);
-
-/** Each booked listing's price rule keyed by listing id, with a **top-level**
- * node's rule taking precedence over a child's. This scopes a package member's
- * `OVERRIDE` to the member line by construction — a child keeps its own base/
- * pay-more/day rule — exactly as the old `pageListingIds`-gated
- * `applyPackageOverrides` did, but as a facet of the tree rather than a separate
- * pass. */
-export const priceRuleByListingId = (
-  tree: BookingTree,
-): Map<number, PriceRule> =>
-  // Deepest (child) rules are written first and top-level rules last, so a
-  // top-level node overwrites a same-id descendant — top-level wins.
-  nodesDeepestFirst(tree).reduce((map, node) => {
-    map.set(node.listingId, node.priceRule);
-    return map;
-  }, new Map<number, PriceRule>());

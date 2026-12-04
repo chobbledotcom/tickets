@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one request context. One AsyncLocalStorage frame carries the facts a
  * request sets once at the boundary and reads anywhere below it (#2280).

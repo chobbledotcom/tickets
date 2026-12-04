@@ -1,3 +1,4 @@
+// effects: pure
 export const hiddenInputs = (
   entries: readonly (readonly [string, string])[],
 ): JSX.Element[] =>

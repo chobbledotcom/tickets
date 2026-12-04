@@ -1,3 +1,4 @@
+// effects: pure
 export interface ListingVisibility {
   active: boolean;
   hidden: boolean;

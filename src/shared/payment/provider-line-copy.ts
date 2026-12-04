@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { countedText } from "#shared/count-text.ts";
 import type { CheckoutItem } from "#shared/payments.ts";

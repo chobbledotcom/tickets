@@ -57,7 +57,6 @@ const GITHUB_LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO}/r
 export type ReleaseInfo = {
   tagName: string;
   name: string;
-  publishedAt: string;
   assetUrl: string | null;
 };
 
@@ -212,7 +211,6 @@ export const fetchLatestRelease = async (): Promise<ReleaseInfo> => {
     return {
       assetUrl: DRY_RUN_RELEASE_ASSET_URL,
       name: "Dry-run release",
-      publishedAt: "",
       tagName: "dry-run",
     };
   }
@@ -230,7 +228,6 @@ export const fetchLatestRelease = async (): Promise<ReleaseInfo> => {
   return {
     assetUrl: asset?.browser_download_url ?? null,
     name: data.name,
-    publishedAt: data.published_at,
     tagName: data.tag_name,
   };
 };

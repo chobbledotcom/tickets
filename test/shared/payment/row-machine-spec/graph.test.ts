@@ -64,7 +64,7 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.claim.refusal,
       merge: PAYMENT_ROW_LIFECYCLE.claim.refusal,
     },
-    work: { recoveryAction: "refresh-payment", status: "moving" },
+    work: { status: "moving" },
   },
   claim_review: {
     mirror: "claim",
@@ -72,7 +72,7 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.claim.refusal,
       merge: PAYMENT_ROW_LIFECYCLE.claim.refusal,
     },
-    work: { recoveryAction: "refresh-payment", status: "moving" },
+    work: { status: "moving" },
   },
   claim_review_unrecorded: {
     mirror: "claim",
@@ -80,7 +80,7 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.claim.refusal,
       merge: PAYMENT_ROW_LIFECYCLE.claim.refusal,
     },
-    work: { recoveryAction: "refresh-payment", status: "moving" },
+    work: { status: "moving" },
   },
   claim_unrecorded: {
     mirror: "claim",
@@ -88,12 +88,12 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.claim.refusal,
       merge: PAYMENT_ROW_LIFECYCLE.claim.refusal,
     },
-    work: { recoveryAction: "refresh-payment", status: "moving" },
+    work: { status: "moving" },
   },
   free: {
     mirror: "",
     refusals: { delete: null, merge: null },
-    work: { recoveryAction: null, status: "clear" },
+    work: { status: "clear" },
   },
   review: {
     mirror: "review",
@@ -101,7 +101,7 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.review.refusal,
       merge: null,
     },
-    work: { recoveryAction: "payment-review", status: "needs_review" },
+    work: { status: "needs_review" },
   },
   review_unrecorded: {
     mirror: "review",
@@ -109,12 +109,12 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.review.refusal,
       merge: null,
     },
-    work: { recoveryAction: "payment-review", status: "needs_review" },
+    work: { status: "needs_review" },
   },
   settled: {
     mirror: "",
     refusals: { delete: null, merge: null },
-    work: { recoveryAction: null, status: "clear" },
+    work: { status: "clear" },
   },
   unrecorded: {
     mirror: "unrecorded",
@@ -122,7 +122,7 @@ const NODE_FACTS: Readonly<
       delete: PAYMENT_ROW_LIFECYCLE.unrecorded.refusal,
       merge: null,
     },
-    work: { recoveryAction: "refresh-payment", status: "needs_money_record" },
+    work: { status: "needs_money_record" },
   },
 };
 

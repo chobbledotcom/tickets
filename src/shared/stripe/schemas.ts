@@ -1,3 +1,4 @@
+// effects: pure
 import type Stripe from "stripe";
 import * as v from "valibot";
 import { ResourceIdSchema } from "#payment/resource-id.ts";

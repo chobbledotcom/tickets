@@ -1,3 +1,4 @@
+// effects: pure
 import type { SettingChoice } from "#shared/settings/values.ts";
 
 /** How the public listings page presents each listing: the classic text

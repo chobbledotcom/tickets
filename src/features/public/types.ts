@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared types, constants, and tiny utilities for public ticket routes
  */

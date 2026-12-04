@@ -36,8 +36,19 @@ const holdsAField = (node: ts.Node): node is ts.NamedDeclaration =>
   (ts.isParameter(node) &&
     ts.isParameterPropertyDeclaration(node, node.parent));
 
+const isProhibitedProperty = (node: ts.Node): boolean =>
+  (ts.isPropertySignature(node) || ts.isPropertyDeclaration(node)) &&
+  node.type !== undefined &&
+  node.type.kind === ts.SyntaxKind.NeverKeyword;
+
 export const nameOf = (node: ts.Node): FieldName | undefined => {
-  if (isHidden(node) || ts.isSetAccessorDeclaration(node)) return;
+  if (
+    isHidden(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    isProhibitedProperty(node)
+  ) {
+    return;
+  }
   const { name } = node as ts.NamedDeclaration;
   const written = name && (quotedInBrackets(name) ?? name);
   return written && isFieldName(written) ? written : undefined;

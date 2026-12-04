@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Custom JSX runtime for server-side HTML string generation
  * No React required - just compiles JSX to string concatenation

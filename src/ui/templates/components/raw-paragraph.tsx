@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A `<p><Raw html={t(key, args)}/></p>` — renders an i18n'ed HTML fragment
  * (typically a markdown string run through `t()`) inside a paragraph.

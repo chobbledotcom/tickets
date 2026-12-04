@@ -1,3 +1,4 @@
+// effects: pure
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { sort } from "#fp";
 import { t } from "#i18n";

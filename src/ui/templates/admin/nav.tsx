@@ -27,7 +27,7 @@ import {
   isReadOnly,
   isReadOnlyWarning,
   isUpdateInProgress,
-} from "#shared/env.ts";
+} from "#shared/read-only-mode.ts";
 import { isStorageEnabled } from "#shared/storage.ts";
 import { isSupportEnabled } from "#shared/support.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";

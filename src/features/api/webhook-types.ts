@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Types for webhook route handlers (payment callbacks and provider webhooks)
  */

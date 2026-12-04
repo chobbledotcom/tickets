@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { Badge } from "#templates/components/badge.tsx";
 import { ItemList } from "#templates/components/item-list.tsx";

@@ -1,3 +1,4 @@
+// effects: pure
 /** The listing admin API write bodies. They sit beside the listing fields, so
  *  the server's field read and the CLI's body check read one shape. The field
  *  views come from {@link LISTING_FIELDS}. The id lists and the update slug

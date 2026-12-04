@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Field-length limits and helpers for settings whose stored value carries an
  * API-secret prefix. Kept narrow so callers that only need a limit (such as a

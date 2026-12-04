@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Blind-index for matching inbound SMS replies to an attendee.
  *

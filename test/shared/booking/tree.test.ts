@@ -87,7 +87,6 @@ describe("booking tree — nodeKey → field-name projection", () => {
   test("standalone / regular-group / parent nodes post quantity<id>", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 4, slug: "ab12c" })],
-      slugs: ["ab12c"],
     });
     expect(qtyField(tree.nodes[0]!)).toBe("quantity4");
   });
@@ -96,7 +95,6 @@ describe("booking tree — nodeKey → field-name projection", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([[4, [resolved({ id: 9, slug: "chld1" })]]]),
       listings: [resolved({ id: 4, slug: "ab12c" })],
-      slugs: ["ab12c"],
     });
     const child = tree.nodes[0]!.children[0]!;
     expect(qtyField(child)).toBe("childQty4_9");
@@ -106,7 +104,6 @@ describe("booking tree — nodeKey → field-name projection", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7, slug: "ab12c" })],
       packages: [pkg(3, [7], { quantities: new Map([[7, 2]]) })],
-      slugs: ["ab12c"],
     });
     expect(qtyField(tree.nodes[0]!)).toBeNull();
   });
@@ -114,8 +111,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
   test("a regular (non-package) group member DOES post quantity<id>", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7, slug: "ab12c" })],
-      root: { groupId: 3, kind: "group" },
-      slugs: ["ab12c"],
+      rootGroupId: 3,
     });
     expect(qtyField(tree.nodes[0]!)).toBe("quantity7");
   });
@@ -123,7 +119,6 @@ describe("booking tree — nodeKey → field-name projection", () => {
   test("pay-more price field mirrors the node's edge", () => {
     const standalone = buildBookingTree({
       listings: [resolved({ canPayMore: true, id: 4, maxPrice: 5000 })],
-      slugs: ["ab12c"],
     });
     expect(nodePriceFieldName(standalone.nodes[0]!)).toBe("customPrice4");
 
@@ -132,7 +127,6 @@ describe("booking tree — nodeKey → field-name projection", () => {
         [4, [resolved({ canPayMore: true, id: 9, maxPrice: 5000 })]],
       ]),
       listings: [resolved({ id: 4 })],
-      slugs: ["ab12c"],
     });
     expect(nodePriceFieldName(withChild.nodes[0]!.children[0]!)).toBe(
       "childPrice4_9",
@@ -142,73 +136,8 @@ describe("booking tree — nodeKey → field-name projection", () => {
   test("a non-pay-more node has no price field", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 4 })],
-      slugs: ["ab12c"],
     });
     expect(nodePriceFieldName(tree.nodes[0]!)).toBeNull();
-  });
-});
-
-describe("buildBookingTree — root identity", () => {
-  test("a single slug is a listing root carrying its slug list", () => {
-    const tree = buildBookingTree({
-      listings: [resolved({ slug: "ab12c" })],
-      slugs: ["ab12c"],
-    });
-    expect(tree.rootRef).toEqual({ kind: "listing", slugs: ["ab12c"] });
-  });
-
-  test("multiple slugs are one listing root (the ad-hoc cart)", () => {
-    const tree = buildBookingTree({
-      listings: [
-        resolved({ id: 1, slug: "ab12c" }),
-        resolved({ id: 2, slug: "cd34e" }),
-      ],
-      slugs: ["ab12c", "cd34e"],
-    });
-    expect(tree.rootRef).toEqual({
-      kind: "listing",
-      slugs: ["ab12c", "cd34e"],
-    });
-    expect(tree.nodes.map((n) => n.listingId)).toEqual([1, 2]);
-  });
-
-  test("a group root carries its group id", () => {
-    const tree = buildBookingTree({
-      listings: [resolved({ id: 7 })],
-      root: { groupId: 3, kind: "group" },
-      slugs: ["ab12c"],
-    });
-    expect(tree.rootRef).toEqual({ groupId: 3, kind: "group" });
-  });
-
-  test("a page that IS one package carries a package root", () => {
-    const tree = buildBookingTree({
-      listings: [resolved({ id: 7 })],
-      packages: [pkg(3, [7])],
-      slugs: ["ab12c"],
-    });
-    expect(tree.rootRef).toEqual({ groupId: 3, kind: "package" });
-  });
-
-  test("a cart mixing a package with other listings is a listing root", () => {
-    const tree = buildBookingTree({
-      listings: [resolved({ id: 7 }), resolved({ id: 8 })],
-      packages: [pkg(3, [7])],
-      slugs: ["pkg-3", "ab12c"],
-    });
-    expect(tree.rootRef).toEqual({
-      kind: "listing",
-      slugs: ["pkg-3", "ab12c"],
-    });
-  });
-
-  test("a cart of two packages is a listing root (no single package identity)", () => {
-    const tree = buildBookingTree({
-      listings: [resolved({ id: 7 }), resolved({ id: 8 })],
-      packages: [pkg(3, [7]), pkg(4, [8])],
-      slugs: ["a", "b"],
-    });
-    expect(tree.rootRef).toEqual({ kind: "listing", slugs: ["a", "b"] });
   });
 });
 
@@ -216,22 +145,19 @@ describe("buildBookingTree — node facets", () => {
   test("a standalone node: none edge, buyer-choice qty, own key, shown, no date", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 4, slug: "ab12c" })],
-      slugs: ["ab12c"],
     });
     const node = tree.nodes[0]!;
     expect(node.nodeKey).toBe("listing:4");
     expect(node.edgeRef).toEqual({ kind: "none" });
     expect(node.quantityRule).toEqual({ kind: "BUYER_CHOICE" });
     expect(node.visibility).toBe("SHOWN");
-    expect(node.dateSpan).toEqual({ kind: "NONE" });
     expect(node.children).toEqual([]);
   });
 
   test("a regular-group member carries its group_member edge and key", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 })],
-      root: { groupId: 3, kind: "group" },
-      slugs: ["ab12c"],
+      rootGroupId: 3,
     });
     const node = tree.nodes[0]!;
     expect(node.nodeKey).toBe("group:3/member:7");
@@ -244,7 +170,6 @@ describe("buildBookingTree — node facets", () => {
         [4, [resolved({ id: 9 }), resolved({ id: 10 })]],
       ]),
       listings: [resolved({ id: 4 })],
-      slugs: ["ab12c"],
     });
     const [child1, child2] = tree.nodes[0]!.children;
     expect(child1!.nodeKey).toBe("listing:4/child:9");
@@ -254,32 +179,10 @@ describe("buildBookingTree — node facets", () => {
     expect(child2!.nodeKey).toBe("listing:4/child:10");
   });
 
-  test("only a daily/customisable child inherits a span; a standard child is date-less", () => {
-    const tree = buildBookingTree({
-      childrenByParentId: new Map([
-        [
-          4,
-          [
-            resolved({ id: 9 }), // standard → date-less
-            resolved({ id: 10, listingType: "daily" }), // daily → inherits
-            resolved({ customisableDays: true, id: 11 }), // customisable → inherits
-          ],
-        ],
-      ]),
-      listings: [resolved({ id: 4 })],
-      slugs: ["ab12c"],
-    });
-    const [standard, daily, customisable] = tree.nodes[0]!.children;
-    expect(standard!.dateSpan).toEqual({ kind: "NONE" });
-    expect(daily!.dateSpan).toEqual({ kind: "INHERIT" });
-    expect(customisable!.dateSpan).toEqual({ kind: "INHERIT" });
-  });
-
   test("a hidden child is a HIDDEN node (kept, never named)", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([[4, [resolved({ hidden: true, id: 9 })]]]),
       listings: [resolved({ id: 4 })],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.children[0]!.visibility).toBe("HIDDEN");
   });
@@ -294,7 +197,6 @@ describe("buildBookingTree — price rule precedence", () => {
       priceOf({
         listings: [resolved({ canPayMore: true, id: 7, maxPrice: 9000 })],
         packages: [pkg(3, [7], { prices: new Map([[7, 500]]) })],
-        slugs: ["x"],
       }),
     ).toEqual({ amountMinor: 500, kind: "OVERRIDE" });
   });
@@ -311,16 +213,14 @@ describe("buildBookingTree — price rule precedence", () => {
             unitPrice: 1000,
           }),
         ],
-        slugs: ["x"],
       }),
-    ).toEqual({ kind: "PAY_MORE", maxMinor: 9000, minMinor: 1000 });
+    ).toEqual({ kind: "PAY_MORE" });
   });
 
   test("DAY_PRICE only for a customisable listing without pay-more", () => {
     expect(
       priceOf({
         listings: [resolved({ customisableDays: true, id: 7 })],
-        slugs: ["x"],
       }),
     ).toEqual({ kind: "DAY_PRICE" });
   });
@@ -331,13 +231,12 @@ describe("buildBookingTree — price rule precedence", () => {
     expect(
       priceOf({
         listings: [resolved({ id: 7, listingType: "daily" })],
-        slugs: ["x"],
       }),
     ).toEqual({ kind: "BASE" });
   });
 
   test("BASE for a plain standard listing", () => {
-    expect(priceOf({ listings: [resolved({ id: 7 })], slugs: ["x"] })).toEqual({
+    expect(priceOf({ listings: [resolved({ id: 7 })] })).toEqual({
       kind: "BASE",
     });
   });

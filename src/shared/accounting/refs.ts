@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Both keys are HMAC-SHA256 digests of a JSON-encoded tuple, which buys three
  * properties at once:

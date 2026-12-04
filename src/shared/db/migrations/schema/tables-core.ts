@@ -1,3 +1,4 @@
+// effects: pure
 /** Core schema tables: system config, auth, listings, assets, rate limits. */
 
 import { sql } from "#db/sql.ts";

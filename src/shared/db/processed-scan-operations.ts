@@ -18,7 +18,8 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { insertInto, update } from "#db/write.ts";
 import { limit } from "#shared/limits.ts";
-import { DAY_MS, nowIso } from "#shared/now.ts";
+import { nowIso } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /** What one claimed delivery keeps: the operation id and token digest
  * that name it, the listings its admission moved, and the places that

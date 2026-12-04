@@ -1,3 +1,4 @@
+// effects: pure
 /** The listing fields. The stored row, the write input, and the table columns
  *  derive from this one list. So do the API check and read, the form read,
  *  and the catalogue transfer. The listing pages keep their own form. */

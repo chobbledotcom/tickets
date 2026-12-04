@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The identity keys that maps and lookups go by. Neither function touches the
  * database, the clock, or the network, so a pure module can key its data with

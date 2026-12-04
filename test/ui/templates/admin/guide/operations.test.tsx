@@ -67,8 +67,8 @@ describe("operations guide schema", () => {
   test("keeps the two table references as custom entries between the FAQs", () => {
     expect(
       columnOrderSection().entries.map((entry) =>
-        "faq" in entry
-          ? { id: entry.faq, kind: "faq" }
+        typeof entry === "string"
+          ? { id: entry, kind: "faq" }
           : { id: entry.custom, kind: "custom" },
       ),
     ).toEqual([

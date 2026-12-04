@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Development and tests read the `.wasm` sidecars from the npm packages. A
  * single-file deploy bundle has no filesystem, so THE BUILD REPLACES THIS

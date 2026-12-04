@@ -32,7 +32,6 @@ const pageOf = (
     {
       listings,
       packages: [],
-      slugs: listings.map((info) => info.listing.slug),
     },
     0,
   );

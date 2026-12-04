@@ -7,7 +7,6 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   type GuideHostConfig,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -68,21 +67,21 @@ export const ticketsSections = (
 ): GuideSection[] => [
   {
     entries: [
-      faq("how_checkin_works"),
-      faq("qr_code_purpose"),
-      faq("use_qr_scanner"),
-      faq("scanner_no_checkout"),
-      faq("qr_different_listing"),
-      faq("scanner_status_messages"),
-      faq("scanner_offline_mode"),
-      faq("what_if_someone_doesn_t_have_their"),
-      faq("how_do_i_filter_attendees_by_check"),
+      "how_checkin_works",
+      "qr_code_purpose",
+      "use_qr_scanner",
+      "scanner_no_checkout",
+      "qr_different_listing",
+      "scanner_status_messages",
+      "scanner_offline_mode",
+      "what_if_someone_doesn_t_have_their",
+      "how_do_i_filter_attendees_by_check",
     ],
     ...sectionHeading("checkin"),
   },
   {
     entries: [
-      faq("what_is_apple_wallet"),
+      "what_is_apple_wallet",
       custom(
         "setup_apple_wallet",
         <WalletSetup
@@ -118,13 +117,13 @@ export const ticketsSections = (
           wallet="Apple Wallet"
         />,
       ),
-      faq("wallet_passes_update"),
+      "wallet_passes_update",
     ],
     ...sectionHeading("apple-wallet"),
   },
   {
     entries: [
-      faq("what_is_google_wallet_integration"),
+      "what_is_google_wallet_integration",
       custom(
         "setup_google_wallet",
         <WalletSetup
@@ -156,7 +155,7 @@ export const ticketsSections = (
           wallet="Google Wallet"
         />,
       ),
-      faq("do_google_wallet_passes_update_automatically"),
+      "do_google_wallet_passes_update_automatically",
     ],
     ...sectionHeading("google-wallet"),
   },

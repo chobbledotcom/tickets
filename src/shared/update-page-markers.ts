@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The head markers a built site's pages carry for the deploy waits. The
  * read-only page says whether its build understands update mode, which build

@@ -9,7 +9,7 @@ import { generateMutants } from "#scripts/mutation/generate.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 
-export const source = "export const value = maybe ?? 0;\n";
+export const source = "export const value = maybe ?? 1;\n";
 
 /** One audit fixture: a source file, its registry, and the entry line that
  * names the source's one nullish mutant with the file's current stamp. */

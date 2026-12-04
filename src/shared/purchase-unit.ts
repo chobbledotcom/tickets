@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The unit a purchase counts in: plain tickets, or the months one purchased
  * unit buys. Declared as data so every surface that names what a buyer is

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Repoint an attendee's ledger rows onto another attendee id — the one
  * sanctioned mutation of stored account ids (the ledger is append-only

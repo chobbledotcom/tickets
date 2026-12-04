@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * External order library — shared pure logic.
  *

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Render a run of labelled text inputs from a field list.
  *

@@ -1,3 +1,4 @@
+// effects: pure
 /** Ordering for records that carry a name. */
 
 /** The named records, in the order `compare` picks, without changing the

@@ -1,3 +1,4 @@
+// effects: pure
 import type { RecordChanges } from "#db/record-table.ts";
 import type { DecodedRowOf } from "#db/select/tables.ts";
 import type {

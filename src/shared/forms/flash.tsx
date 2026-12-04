@@ -1,3 +1,4 @@
+// effects: pure
 import { consumeFlash, getFlash } from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";

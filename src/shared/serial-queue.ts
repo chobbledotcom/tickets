@@ -1,3 +1,4 @@
+// effects: pure
 /** One job at a time, in the order the jobs were asked for. */
 export type SerialQueue = <T>(run: () => Promise<T>) => Promise<T>;
 

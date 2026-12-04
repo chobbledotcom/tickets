@@ -260,4 +260,23 @@ describe("generateMutants", () => {
     expect(mutant).not.toHaveProperty("replacement");
     expect(applyMutant(content, mutant)).toBe("const value = 1 * 2;");
   });
+
+  test("skips ?? -> || when the fallback makes them equivalent, and keeps non-trivial fallbacks", () => {
+    const skipped = mutationLabels(`
+      const a = x ?? "";
+      const b = x ?? 0;
+      const c = x ?? false;
+      const d = x ?? [];
+      const e = x ?? {};
+      const f = x ?? new Map();
+    `);
+    expect(skipped).not.toContain("?? -> ||");
+
+    const kept = mutationLabels(`
+      const a = x ?? "fallback";
+      const b = x ?? 1;
+      const c = x ?? true;
+    `);
+    expect(kept.filter((label) => label === "?? -> ||")).toHaveLength(3);
+  });
 });

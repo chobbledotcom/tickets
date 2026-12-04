@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Embed code generation - shared by single-listing and multi-booking views
  */

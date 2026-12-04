@@ -1,3 +1,4 @@
+// effects: pure
 /** Local payment-row review changes made while a refund fence is held. */
 
 import type { PaymentReviewReason } from "#payment/review.ts";

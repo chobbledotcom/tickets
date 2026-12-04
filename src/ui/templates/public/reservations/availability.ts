@@ -18,7 +18,7 @@ import {
 } from "#booking/tree.ts";
 import { reduce, requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { ListingWithCount } from "#types";
 
 /** Unavailability message shown when all listings are sold out or closed */

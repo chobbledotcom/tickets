@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Weekday name data — deliberately dependency-free. Early-loaded,
  * self-contained modules (like the catalog transfer schema) can read the day

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one outside origin the custom CSS can pull fonts from. When the
  * stylesheet loads fonts.bunny.net, the page CSP must name that origin. The

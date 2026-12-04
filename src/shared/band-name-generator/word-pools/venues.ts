@@ -1,3 +1,4 @@
+// effects: pure
 /** Venue names, weird venues, and building states. */
 
 /* jscpd:ignore-start -- a list of strings, not code */

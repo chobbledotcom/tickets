@@ -1,3 +1,4 @@
+// effects: pure
 /** Genres, festivals, listing types, and tour flavour for gig descriptions. */
 
 /* jscpd:ignore-start -- a list of strings, not code */

@@ -6,9 +6,9 @@
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { SupportMessageResult } from "#shared/site-support-message.ts";
 import { SiteActionForm } from "#templates/admin/built-sites/action-forms.tsx";
 import { TabErrorNote } from "#templates/admin/built-sites/panels.tsx";

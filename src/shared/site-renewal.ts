@@ -13,12 +13,13 @@ import {
 import { range } from "#fp";
 import { addMonthsIso } from "#shared/dates.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { nowIso, nowMs, parseDateMs } from "#shared/now.ts";
+import { nowIso, nowMs } from "#shared/now.ts";
 import { sendNtfyError } from "#shared/ntfy.ts";
 import { generateRenewalToken } from "#shared/renewal-token.ts";
 import type { Outcome } from "#shared/result.ts";
 import { serialQueue } from "#shared/serial-queue.ts";
 import { resolveHostingProvider } from "#shared/site-hosting.ts";
+import { parseDateMs } from "#shared/time-constants.ts";
 import { tokenUrl } from "#shared/token-url.ts";
 
 /** Parse a site's stored read-only deadline as milliseconds, or null when empty/invalid. */

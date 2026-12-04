@@ -21,23 +21,19 @@ const realFetch = globalThis.fetch;
 type FetchCall = { args: [string, RequestInit] };
 
 /** Answer every call with one response, and record what was asked. */
-const answerWith = (answer: () => unknown): { calls: FetchCall[] } => {
+const answerWith = (
+  answer: () => Promise<Response>,
+): { calls: FetchCall[] } => {
   const mock = spy((_url: string, _init: RequestInit) => answer());
-  globalThis.fetch = mock as unknown as typeof fetch;
-  return mock as unknown as { calls: FetchCall[] };
+  globalThis.fetch = ((url: string | URL | Request, init?: RequestInit) =>
+    mock(String(url), init ?? {})) as typeof fetch;
+  return mock;
 };
 
-const ok = (body: string) => ({
-  ok: true,
-  status: 200,
-  text: () => Promise.resolve(body),
-});
+const ok = (body: string): Response => new Response(body, { status: 200 });
 
-const refusal = (status: number, body = "") => ({
-  ok: false,
-  status,
-  text: () => Promise.resolve(body),
-});
+const refusal = (status: number, body = ""): Response =>
+  new Response(body, { status });
 
 const sumup = providerCaller(() => providerDetail.sumup());
 

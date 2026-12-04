@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Internationalization module using ICU MessageFormat
  *

@@ -6,7 +6,6 @@ import { t } from "#i18n";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   type GuideHostConfig,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -19,8 +18,8 @@ import {
 export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
   {
     entries: [
-      faq("what_are_email_notifications"),
-      faq("supported_email_providers"),
+      "what_are_email_notifications",
+      "supported_email_providers",
       custom(
         "setup_email",
         <>
@@ -65,16 +64,16 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
           </p>
         </>,
       ),
-      faq("test_email_working"),
-      faq("email_not_configured"),
-      faq("confirmation_email_content"),
-      faq("admin_notification_email_content"),
+      "test_email_working",
+      "email_not_configured",
+      "confirmation_email_content",
+      "admin_notification_email_content",
     ],
     ...sectionHeading("email"),
   },
   {
     entries: [
-      faq("customise_emails"),
+      "customise_emails",
       custom(
         "template_variables",
         <>
@@ -113,19 +112,19 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
           </ul>
         </>,
       ),
-      faq("template_error"),
+      "template_error",
     ],
     ...sectionHeading("email-templates"),
   },
   {
     entries: [
-      faq("how_do_i_email_a_group_of"),
-      faq("who_can_i_send_to"),
-      faq("why_do_i_need_my_own_email"),
-      faq("what_s_the_difference_between_a_marketing"),
-      faq("how_does_unsubscribing_work"),
-      faq("what_is_the_bcc_email_app_option"),
-      faq("can_i_see_how_often_i_ve"),
+      "how_do_i_email_a_group_of",
+      "who_can_i_send_to",
+      "why_do_i_need_my_own_email",
+      "what_s_the_difference_between_a_marketing",
+      "how_does_unsubscribing_work",
+      "what_is_the_bcc_email_app_option",
+      "can_i_see_how_often_i_ve",
     ],
     ...sectionHeading("bulk-email"),
   },

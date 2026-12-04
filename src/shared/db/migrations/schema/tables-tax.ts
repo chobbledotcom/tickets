@@ -1,3 +1,4 @@
+// effects: pure
 import { sql } from "#db/sql.ts";
 import { TAX_STATE_KINDS } from "#shared/tax/transitions.ts";
 import { attendeeIdColumn } from "./columns.ts";

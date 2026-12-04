@@ -2,14 +2,13 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
-  DAY_MS,
   expiresIn,
   isoAfter,
   isoBefore,
   nowIso,
   nowSeconds,
-  parseDateMs,
 } from "#shared/now.ts";
+import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
 import { expectConstantValue } from "#test-utils/assertions/constant.ts";
 
 describe("DAY_MS", () => {

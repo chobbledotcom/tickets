@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Limits of the Square link expiry task. The batch is derived, not set: the
  * edge subrequest budget decides how many links one run can take.
@@ -8,7 +9,7 @@ import {
   MAINTENANCE_TASK_CALL_LIMIT,
   TASK_RUNNER_CALL_RESERVE,
 } from "#shared/maintenance/definition.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /** What one link costs the task: one claim write, one Square delete, and one
  * move on the answer. The queue read is once per run. */

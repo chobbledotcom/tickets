@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The body text for a `<textarea>` that shows stored user content.
  *

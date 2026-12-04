@@ -73,7 +73,6 @@ const foldOneChild = (
     {
       childrenByParentId: new Map([[1, [tl(9, childOver)]]]),
       listings: [tl(1)],
-      slugs: ["p1"],
     },
     formFrom(formRecord),
     baseOrder(new Map([[1, parentQty]]), baseOver),
@@ -106,7 +105,7 @@ const SOLD_OUT = t("public.ticket.child_sold_out", { name: "Test Listing" });
 describe("foldBookingTree — walking the tree", () => {
   test("no parent with children returns the base order unchanged", () => {
     const fold = foldOf(
-      { listings: [tl(1), tl(2)], slugs: ["a"] },
+      { listings: [tl(1), tl(2)] },
       formFrom({}),
       baseOrder(new Map([[1, 2]])),
     );
@@ -154,7 +153,6 @@ describe("foldBookingTree — walking the tree", () => {
         childrenByParentId: new Map([[1, [tl(9, { maxQuantity: 9 })]]]),
         listings: [tl(1)],
         packages: [treePackage(3, [1])],
-        slugs: ["pkg3s", "p1"],
         standaloneListingIds: new Set([1]),
       },
       formFrom({ childQty1_9: "3" }),
@@ -182,7 +180,6 @@ describe("foldBookingTree — walking the tree", () => {
         [2, [child]],
       ]),
       listings: [tl(1), tl(2)],
-      slugs: ["p"],
     };
     const fold = foldOf(
       input,

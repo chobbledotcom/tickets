@@ -20,7 +20,6 @@ describe("buildBookingTree — package members", () => {
           quantities: new Map([[7, 1]]),
         }),
       ],
-      slugs: ["tent1"],
     });
 
   test("members are FIXED at their per-package quantity, priced by override", () => {
@@ -35,7 +34,6 @@ describe("buildBookingTree — package members", () => {
           quantities: new Map([[8, 4]]),
         }),
       ],
-      slugs: ["tent1"],
     });
     const [tent, chair] = tree.nodes;
     expect(tent!.nodeKey).toBe("package:3/member:7");
@@ -49,7 +47,6 @@ describe("buildBookingTree — package members", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 }), resolved({ id: 8 })],
       packages: [pkg(3, [7, 8], { hideListings: true })],
-      slugs: ["tent1"],
     });
     expect(tree.nodes.every((n) => n.visibility === "HIDDEN")).toBe(true);
   });
@@ -58,7 +55,6 @@ describe("buildBookingTree — package members", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 })],
       packages: [pkg(3, [7])],
-      slugs: ["tent1"],
     });
     expect(tree.nodes[0]!.visibility).toBe("SHOWN");
   });

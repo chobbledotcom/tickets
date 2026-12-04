@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The markdown preview's shared facts: the id of the `<template>` that holds
  * its markup and copy, and the names of the copy it clones. The admin shell

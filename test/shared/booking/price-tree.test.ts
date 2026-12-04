@@ -7,7 +7,6 @@ import {
   type PriceRuleInputs,
   packageBundleTotal,
   packageMemberPriceRule,
-  priceRuleByListingId,
   selectPriceRule,
 } from "#booking/price-tree.ts";
 import type { PriceRule } from "#booking/tree.ts";
@@ -44,7 +43,7 @@ describe("effectivePrice", () => {
   });
 
   test("PAY_MORE returns the buyer's custom price, honouring a genuine 0", () => {
-    const rule: PriceRule = { kind: "PAY_MORE", maxMinor: 5000, minMinor: 0 };
+    const rule: PriceRule = { kind: "PAY_MORE" };
     expect(
       effectivePrice(
         rule,
@@ -132,15 +131,15 @@ describe("selectPriceRule", () => {
     expect(selectPriceRule(inputs())).toEqual({ kind: "BASE" });
   });
 
-  test("PAY_MORE wins over DAY_PRICE and BASE, carrying its bounds", () => {
+  test("PAY_MORE wins over DAY_PRICE and BASE", () => {
     expect(
       selectPriceRule(
         inputs({
           customisableDays: true,
-          payMore: { maxMinor: 5000, minMinor: 100 },
+          payMore: true,
         }),
       ),
-    ).toEqual({ kind: "PAY_MORE", maxMinor: 5000, minMinor: 100 });
+    ).toEqual({ kind: "PAY_MORE" });
   });
 
   test("DAY_PRICE wins over BASE and carries its per-day overrides", () => {
@@ -155,7 +154,7 @@ describe("selectPriceRule", () => {
     const contested = inputs({
       customisableDays: true,
       dayOverrides: new Map([[1, 999]]),
-      payMore: { maxMinor: 5000, minMinor: 100 },
+      payMore: true,
     });
     expect(selectPriceRule({ ...contested, overrideMinor: 1200 })).toEqual({
       amountMinor: 1200,
@@ -200,7 +199,6 @@ describe("packageBundleTotal", () => {
   ) =>
     buildBookingTree({
       childrenByParentId: new Map([[5, [resolved({ id: 9, unitPrice: 300 })]]]),
-      slugs: ["pkg"],
       ...over,
     });
 
@@ -270,78 +268,9 @@ describe("packageBundleTotal", () => {
           }),
         ],
         packages: [treePackage(3, [5])],
-        slugs: ["pkg"],
       });
 
       expect(packageBundleTotal(tree, chosenDays, new Set([9]))).toBe(total);
     });
   }
-});
-
-describe("priceRuleByListingId", () => {
-  test("maps each node's rule — a parent and its child both appear", () => {
-    const tree = buildBookingTree({
-      childrenByParentId: new Map([
-        [
-          4,
-          [
-            resolved({
-              canPayMore: true,
-              id: 9,
-              maxPrice: 5000,
-              unitPrice: 100,
-            }),
-          ],
-        ],
-      ]),
-      listings: [resolved({ id: 4 })],
-      slugs: ["p"],
-    });
-    const map = priceRuleByListingId(tree);
-    expect(map.get(4)).toEqual({ kind: "BASE" });
-    expect(map.get(9)).toEqual({
-      kind: "PAY_MORE",
-      maxMinor: 5000,
-      minMinor: 100,
-    });
-  });
-
-  test("a top-level node's rule wins over a same-listing child's rule", () => {
-    // Package member 5 carries an OVERRIDE and is ALSO a child of member 6 (base).
-    // The member line must keep its override; the child copy must not shadow it.
-    const tree = buildBookingTree({
-      childrenByParentId: new Map([[6, [resolved({ id: 5 })]]]),
-      listings: [resolved({ id: 5 }), resolved({ id: 6 })],
-      packages: [treePackage(3, [5, 6], { prices: new Map([[5, 1200]]) })],
-      slugs: ["pkg"],
-    });
-    expect(priceRuleByListingId(tree).get(5)).toEqual({
-      amountMinor: 1200,
-      kind: "OVERRIDE",
-    });
-  });
-
-  test("a customisable member's DAY_PRICE rule carries its per-day package overrides", () => {
-    const tree = buildBookingTree({
-      listings: [
-        resolved({
-          customisableDays: true,
-          dayPrices: { 1: 1000, 2: 1800 },
-          durationDays: 2,
-          id: 5,
-          listingType: "daily",
-        }),
-      ],
-      packages: [
-        treePackage(3, [5], {
-          dayPrices: new Map([[5, new Map([[2, 1500]])]]),
-        }),
-      ],
-      slugs: ["pkg"],
-    });
-    expect(priceRuleByListingId(tree).get(5)).toEqual({
-      kind: "DAY_PRICE",
-      overrides: new Map([[2, 1500]]),
-    });
-  });
 });

@@ -8,7 +8,7 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { notFoundResponse, redirectResponse } from "#routes/response.ts";
 import { getPrefix } from "#routes/settings-bundles.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
-import { isReadOnly, isUpdateInProgress } from "#shared/env.ts";
+import { isReadOnly, isUpdateInProgress } from "#shared/read-only-mode.ts";
 import { missingPageRedirectOrNull } from "./missing-page-redirect.ts";
 import type { PrefixRoute } from "./prefix-fold.ts";
 import { prefixRoutes } from "./prefixes.ts";

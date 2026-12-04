@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The price-dimension keys every `listing_prices` row carries. The
  * base-mirror sync and the group overrides both read these values from here,

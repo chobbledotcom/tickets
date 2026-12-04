@@ -1,3 +1,4 @@
+// effects: pure
 import type { StatementClient } from "#db/statement-client.ts";
 
 /**

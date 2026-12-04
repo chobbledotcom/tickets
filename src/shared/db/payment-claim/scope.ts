@@ -1,3 +1,4 @@
+// effects: pure
 import { sortedNumbers } from "#fp";
 import type { ClaimRequest } from "#payment/claim.ts";
 

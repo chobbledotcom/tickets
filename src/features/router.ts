@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Declarative router with pattern matching and typed route params
  */

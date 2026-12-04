@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Asset paths with cache-busting support.
  * In dev, paths are plain. At build time, the build script
