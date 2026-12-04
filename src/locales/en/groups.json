@@ -77,9 +77,6 @@
   "error.package_child_is_member": "A listing that belongs to a package can't also be an add-on of another listing. Remove it from the package first.",
   "error.package_member_no_children": "a package member cannot require children while its package hides listing names",
   "error.sold_hidden_package": "This package has sold tickets that hide listing names. Show its listing names first if you want to un-package or delete it.",
-  "groups.candidate_type_blocked": "Every listing in this group is {type}. This listing is {candidate}.",
-  "groups.candidate_days_blocked_fixed": "Every listing in this group has a fixed number of days. This listing lets visitors choose theirs.",
-  "groups.candidate_days_blocked_customisable": "Every listing in this group lets visitors choose the number of days. This listing cannot.",
   "success.listings_added_to_group": "Listings added to group",
   "success.listings_removed_from_group": "Listings removed from group",
   "success.listings_saved_to_group": "Listings saved to group"

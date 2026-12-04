@@ -218,7 +218,8 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
       );
       expectIncludesAll(html, [
         `value="news:${post.id}"`,
-        "Linked news",
+        "<h2>Linked items</h2>",
+        "<legend>News</legend>",
         "Linkable post",
       ]);
     });
