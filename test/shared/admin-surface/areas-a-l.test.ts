@@ -133,6 +133,7 @@ describe("the A-L record areas", () => {
         groupNote: staffRoute("/admin/groups/:id/note"),
         groupNoteDelete: staffRoute("/admin/groups/:id/note/:noteId/delete"),
         groupRemoveListings: "/admin/groups/:id/remove-listings",
+        groupSetListings: "/admin/groups/:id/set-listings",
       },
     });
   });

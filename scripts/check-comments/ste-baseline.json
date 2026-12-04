@@ -561,12 +561,12 @@
     "semicolon": 1
   },
   "src/shared/db/groups.ts": {
-    "long-sentence": 23,
+    "long-sentence": 22,
     "banned-modal": 9,
     "present-perfect": 1,
     "wordy": 1,
     "semicolon": 12,
-    "contraction": 6
+    "contraction": 5
   },
   "src/shared/db/groups/candidates.ts": {
     "long-sentence": 2,
@@ -580,7 +580,7 @@
   },
   "src/shared/db/groups/membership/package-writes.ts": {
     "semicolon": 4,
-    "long-sentence": 6,
+    "long-sentence": 5,
     "banned-modal": 1
   },
   "src/shared/db/keyed-cache.ts": {
@@ -1711,8 +1711,8 @@
     "contraction": 1
   },
   "src/ui/templates/components/linked-items.tsx": {
-    "wordy": 3,
-    "participle": 1
+    "participle": 1,
+    "wordy": 1
   },
   "src/ui/templates/components/nav.tsx": {
     "semicolon": 4,

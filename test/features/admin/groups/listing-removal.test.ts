@@ -6,7 +6,6 @@ import { it as test } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { getListingsByGroupId, setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import {
   expectFlash,
@@ -157,7 +156,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await groupOverrideRows(listing.id, group.id)).toEqual([]);
   });
 
-  test("the removed listing is offered by the add form again", async () => {
+  test("the removed listing appears unchecked again", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "Saturday Gig",
     ]);
@@ -166,6 +165,12 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     await confirmRemoval(group.id, group.name, [listing.id]);
     const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
 
-    expectIncludesAll(html, ["Saturday Gig", t("groups.detail.no_listings")]);
+    expectIncludesAll(html, [
+      "Saturday Gig",
+      `<input name="listingIds" type="checkbox" value="${listing.id}"`,
+    ]);
+    expect(html).not.toContain(
+      `<input checked name="listingIds" type="checkbox" value="${listing.id}"`,
+    );
   });
 });

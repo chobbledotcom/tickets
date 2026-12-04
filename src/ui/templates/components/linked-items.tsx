@@ -20,23 +20,26 @@ export type LinkedItemOption = {
 };
 
 export type LinkedItemGroup = {
-  /** Plural type name shown before the row, e.g. t("terms.listings"). */
+  /** Plural type name shown before the row, for example t("terms.listings"). */
   label: string;
   options: readonly LinkedItemOption[];
 };
 
 /** Builds the heading from the linked count and the lowercased type name
  * (`type` is null for a multi-type list). Pass a custom one to change the
- * wording — e.g. an "Add {type}:" picker heading with no count. */
+ * wording, for example an "Add {type}:" picker heading with no count. */
 type LinkedItemsHeading = (args: {
   count: number;
   type: string | null;
 }) => Child;
 
 export type LinkedItemsGridLabels = {
-  heading: string;
+  /** Omitted when the caller supplies its own heading, for example the group
+   * forms. */
+  heading?: string;
   more: (type: string) => string;
-  note: (count: number) => string;
+  /** Omitted when a count sentence says nothing useful. */
+  note?: (count: number) => string;
 };
 
 /** Map plain `{id, name, active}` rows plus the set of linked ids into checkbox
@@ -124,8 +127,10 @@ const GridGroup = ({
   moreLabel: LinkedItemsGridLabels["more"];
   name: string;
 }): JSX.Element => {
-  const checked = group.options.filter((option) => option.checked);
-  const unchecked = group.options.filter((option) => !option.checked);
+  const checked = activeFirst(group.options.filter((option) => option.checked));
+  const unchecked = activeFirst(
+    group.options.filter((option) => !option.checked),
+  );
   const columns = 3;
   const firstCount = Math.max(6, Math.ceil(checked.length / columns) * columns);
   const fill = firstCount - checked.length;
@@ -156,10 +161,14 @@ export const LinkedItemsGrid = ({
   name: string;
 }): JSX.Element => (
   <div class="linked-items-editor">
-    <div class="linked-items-heading">
-      <h2>{labels.heading}</h2>
-      <p>{labels.note(countLinked(groups))}</p>
-    </div>
+    {labels.heading !== undefined || labels.note !== undefined ? (
+      <div class="linked-items-heading">
+        {labels.heading !== undefined ? <h2>{labels.heading}</h2> : null}
+        {labels.note !== undefined ? (
+          <p>{labels.note(countLinked(groups))}</p>
+        ) : null}
+      </div>
+    ) : null}
     <div class="linked-items-grid">
       {groups.map((group) => (
         <GridGroup group={group} moreLabel={labels.more} name={name} />

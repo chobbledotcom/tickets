@@ -51,6 +51,17 @@ const itemLinkGroups = (
   return mapNotNullish(groupFor)(order);
 };
 
+/** The labels every item-link grid shares. Only the heading and note keys
+ *  differ. */
+export const itemLinkGridLabels = (
+  headingKey: string,
+  noteKey: string,
+): LinkedItemsGridLabels => ({
+  heading: t(headingKey),
+  more: (type) => t("linked_items.more", { type: type.toLowerCase() }),
+  note: (count) => t(noteKey, { count }),
+});
+
 export const ItemLinkCheckboxes = ({
   empty,
   grid,

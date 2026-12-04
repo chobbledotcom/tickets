@@ -62,15 +62,19 @@ export const MoneySummary = ({
         <tbody>{rows.map(SummaryRow)}</tbody>
       </table>
     </div>
-    {note && (
-      <p>
-        <small>{note}</small>
-      </p>
-    )}
-    {ledgerHref && (
-      <p class="actions">
-        <ActionButton href={ledgerHref}>{ledgerLabel}</ActionButton>
-      </p>
+    {(note || ledgerHref) && (
+      <div class="money-summary-footer">
+        {note && (
+          <p>
+            <small>{note}</small>
+          </p>
+        )}
+        {ledgerHref && (
+          <p class="actions">
+            <ActionButton href={ledgerHref}>{ledgerLabel}</ActionButton>
+          </p>
+        )}
+      </div>
     )}
   </ListingSectionFieldset>
 );

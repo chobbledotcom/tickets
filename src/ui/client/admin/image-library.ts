@@ -1,8 +1,12 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 
-import { closeAdminModal, openAdminModal } from "#src/ui/client/admin/modal.ts";
-import { forEachMatch } from "#src/ui/client/dom.ts";
+import {
+  allowAdminModalLeave,
+  closeAdminModal,
+  openAdminModal,
+} from "#src/ui/client/admin/modal.ts";
+import { forEachMatch, requiredChild } from "#src/ui/client/dom.ts";
 
 const dataValue = (
   element: HTMLElement,
@@ -36,6 +40,10 @@ const loadEdit = async (
       throw new Error("The image edit request did not return the form");
     }
     content.innerHTML = await response.text();
+    requiredChild<HTMLFormElement>(content, "form").addEventListener(
+      "submit",
+      allowAdminModalLeave,
+    );
   } catch {
     // A failed load uses the full page, unless the operator closed the window.
     if (content.isConnected) {
@@ -64,6 +72,7 @@ export const initImageLibrary = (): void => {
           title: name,
         },
         content,
+        { dialogClass: "image-edit-modal" },
       );
       // A repeated open raises the existing window without a new request.
       if (modal !== content) return;

@@ -7,7 +7,11 @@ import { getListingsByGroupId } from "#db/groups.ts";
 import { t } from "#i18n";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import {
+  createGroupWithListings,
+  createTestGroup,
+  listingGroupIdsOf,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -169,5 +173,111 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
 
     await addListings(group.id, [0, 999_999]);
     expect(await getListingsByGroupId(group.id)).toEqual([]);
+  });
+
+  /** POST the one save that sets a group's whole member set. */
+  const setListings = async (
+    groupId: number,
+    listingIds: readonly number[],
+  ): Promise<Response> =>
+    (
+      await adminFormPost(`/admin/groups/${groupId}/set-listings`, {
+        listingIds: listingIds.map(String),
+      })
+    ).response;
+
+  const memberIds = async (groupId: number): Promise<number[]> =>
+    (await getListingsByGroupId(groupId))
+      .map((listing) => listing.id)
+      .toSorted();
+
+  /** Save one member set and check the set the group now holds. */
+  const expectSavedMembers = async (
+    group: { id: number },
+    listingIds: readonly number[],
+    expected: readonly number[],
+  ): Promise<void> => {
+    const response = await setListings(group.id, listingIds);
+    expectFlash(response, t("success.listings_saved_to_group"));
+    expect(await memberIds(group.id)).toEqual([...expected].toSorted());
+  };
+
+  test("saves the ticked listings as the whole membership", async () => {
+    const { group, listings } = await createGroupWithListings("Set group", [
+      "Keep me",
+      "Drop me",
+    ]);
+    const joined = await createTestListing({ name: "Join me" });
+
+    await expectSavedMembers(
+      group,
+      [listings[0]!.id, joined.id],
+      [listings[0]!.id, joined.id],
+    );
+  });
+
+  test("replaces a clashing member in the same save", async () => {
+    const { group } = await createGroupWithListings("Changing group", [
+      "Standard member",
+    ]);
+    const daily = await createDailyOutsider("Daily replacement");
+
+    await expectSavedMembers(group, [daily.id], [daily.id]);
+  });
+
+  test("refuses a mixed final set without changing a member", async () => {
+    const { group, listings } = await createGroupWithListings("Mixed group", [
+      "Standard member",
+    ]);
+    const daily = await createDailyOutsider("Daily outsider");
+
+    const response = await setListings(group.id, [listings[0]!.id, daily.id]);
+    expectFlash(
+      response,
+      t("error.group_listing_type_mismatch", { type: "standard" }),
+      false,
+    );
+    expect(await memberIds(group.id)).toEqual([listings[0]!.id]);
+  });
+
+  test("removes every member when nothing is ticked", async () => {
+    const { group } = await createGroupWithListings("Emptying group", [
+      "First",
+      "Second",
+    ]);
+
+    await expectSavedMembers(group, [], []);
+  });
+
+  test("refuses a selected listing that is gone", async () => {
+    const { group, listings } = await createGroupWithListings(
+      "Missing selection",
+      ["Still here"],
+    );
+
+    const response = await setListings(group.id, [999_999]);
+    expectFlash(response, t("error.selected_listing_deleted"), false);
+    expect(await memberIds(group.id)).toEqual([listings[0]!.id]);
+  });
+
+  test("saving the same members changes nothing", async () => {
+    const { group, listings } = await createGroupWithListings(
+      "Unchanged group",
+      ["Same member"],
+    );
+
+    await expectSavedMembers(group, [listings[0]!.id], [listings[0]!.id]);
+  });
+
+  test("keeps a listing's other groups when one group drops it", async () => {
+    const first = await createGroupWithListings("First group", [
+      "Shared listing",
+    ]);
+    const second = await createTestGroup({ name: "Second group" });
+    const listing = first.listings[0]!;
+    await expectSavedMembers(second, [listing.id], [listing.id]);
+
+    await expectSavedMembers(second, [], []);
+    expect(await listingGroupIdsOf(listing.id)).toEqual([first.group.id]);
   });
 });

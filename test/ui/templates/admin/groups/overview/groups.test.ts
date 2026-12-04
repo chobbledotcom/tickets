@@ -330,20 +330,47 @@ describe("group admin panels", () => {
       assert(!html.includes("Size?"));
     });
 
-    test("offers ungrouped listings as add-to-group candidates", () => {
-      const group = testGroup({ name: "Target" });
+    test("shows one save form with members checked and other listings unchecked", () => {
+      const group = testGroup({ id: 9, name: "Target" });
       const html = overviewHtml({
         group,
+        listings: [testListingWithCount({ id: 1, name: "Member" })],
         ungroupedListings: [testListingWithCount({ id: 7, name: "Joinable" })],
       });
       expectIncludesAll(html, [
-        "<strong>Add listings:</strong>",
-        'value="7"',
-        "Joinable",
+        `<form action="/admin/groups/${group.id}/set-listings" autocomplete="off" method="POST">`,
+        "<h2>Linked items</h2>",
+        "This group is linked to 1 item.",
+        "<legend>Listings</legend>",
+        '<input checked name="listingIds" type="checkbox" value="1"',
+        '<input name="listingIds" type="checkbox" value="7"',
+        "<span>Save</span>",
       ]);
+      assert(!html.includes("/add-listings"));
+      assert(!html.includes("/remove-listings"));
+      assert(!html.includes("<th>Listing name</th>"));
     });
 
-    test("shows deactivated candidates muted and last in the add-to-group list", () => {
+    test("shows six unchecked listings and hides the rest", () => {
+      const group = testGroup({ name: "Target" });
+      const html = overviewHtml({
+        group,
+        ungroupedListings: Array.from({ length: 7 }, (_, index) =>
+          testListingWithCount({
+            id: index + 1,
+            name: `Listing ${index + 1}`,
+          }),
+        ),
+      });
+      const moreAt = html.indexOf("<summary>More listings</summary>");
+      expect(moreAt).toBeGreaterThan(-1);
+      for (const id of [1, 2, 3, 4, 5, 6]) {
+        expect(html.indexOf(`value="${id}"`)).toBeLessThan(moreAt);
+      }
+      expect(html.indexOf('value="7"')).toBeGreaterThan(moreAt);
+    });
+
+    test("shows deactivated listings muted and last", () => {
       const group = testGroup({ name: "Target" });
       const html = overviewHtml({
         group,
@@ -360,15 +387,14 @@ describe("group admin panels", () => {
       expect(retired).toBeGreaterThan(live);
     });
 
-    test("greys out a candidate whose type clashes with the members, and says why", () => {
-      // The save would refuse this candidate with the group-homogeneity
-      // message; the picker says so before the save.
+    test("keeps a differently configured listing enabled for one save", () => {
+      // The final set decides the rules. The operator can clear the clashing
+      // member and tick this listing in the same save.
       const group = testGroup({ name: "Target" });
       const html = overviewHtml({
         group,
         listings: [testListingWithCount({ id: 1, listingType: "standard" })],
         ungroupedListings: [
-          testListingWithCount({ id: 7, name: "Joinable" }),
           testListingWithCount({
             id: 8,
             listingType: "daily",
@@ -376,54 +402,8 @@ describe("group admin panels", () => {
           }),
         ],
       });
-      const joinable = html.indexOf('value="7"');
-      const striker = html.indexOf(
-        '<input disabled name="listingIds" type="checkbox" value="8"',
-      );
-      expect(striker).toBeGreaterThan(joinable);
-      assertStringIncludes(
-        html,
-        t("groups.candidate_type_blocked", {
-          candidate: "daily",
-          type: "standard",
-        }),
-      );
-    });
-
-    test("greys out a candidate whose customisable-days setting clashes", () => {
-      const group = testGroup({ name: "Target" });
-      const html = overviewHtml({
-        group,
-        listings: [
-          testListingWithCount({
-            customisableDays: false,
-            id: 1,
-            listingType: "daily",
-          }),
-        ],
-        ungroupedListings: [
-          testListingWithCount({
-            customisableDays: true,
-            id: 9,
-            listingType: "daily",
-            name: "Flexible",
-          }),
-        ],
-      });
-      expect(html).toMatch(/<input disabled[^>]*value="9"/);
-      assertStringIncludes(html, t("groups.candidate_days_blocked_fixed"));
-    });
-
-    test("an enabled candidate carries no disabled marker", () => {
-      const group = testGroup({ name: "Bright" });
-      const html = overviewHtml({
-        group,
-        listings: [testListingWithCount({ id: 1, listingType: "daily" })],
-        ungroupedListings: [
-          testListingWithCount({ id: 5, listingType: "daily" }),
-        ],
-      });
-      expect(html).not.toMatch(/<input disabled[^>]*value="5"/);
+      assertStringIncludes(html, 'value="8"');
+      assert(!html.includes('<input disabled name="listingIds"'));
     });
   });
 });
