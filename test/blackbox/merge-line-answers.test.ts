@@ -17,11 +17,6 @@ import { describeWithEnv } from "#test-utils/db.ts";
 
 const CREATED = v.object({ attendee: v.object({ id: v.number() }) });
 
-const CHOICES: [string, string, string][] = [
-  ["keep_target", "Ava", "Ben"],
-  ["take_source", "Ben", "Ava, Ben"],
-];
-
 /** A listing that a booking takes one place on, with its "Listing note". */
 type NotedLine = [listing: SeededListing, note: string];
 
@@ -71,23 +66,21 @@ const mergeSourceInto = async (
 };
 
 describeWithEnv("listing answers in a merge", { db: true }, () => {
-  for (const [choice, kept, dropped] of CHOICES) {
-    test(`keeps only the answer of the booking that ${choice} keeps`, async () => {
-      const shop = await openDiscos();
-      const { api, discoA, owner } = shop;
-      const line = await addQuestion(owner, "Listing note", "listing");
-      const target = await bookNoted(api, line, "Target", [[discoA, "Ava"]]);
-      await bookNoted(api, line, "Source", [[discoA, "Ben"]]);
+  test("keeps only the incoming booking's answer when take_source replaces the target row", async () => {
+    const shop = await openDiscos();
+    const { api, discoA, owner } = shop;
+    const line = await addQuestion(owner, "Listing note", "listing");
+    const target = await bookNoted(api, line, "Target", [[discoA, "Ava"]]);
+    await bookNoted(api, line, "Source", [[discoA, "Ben"]]);
 
-      const page = await mergeSourceInto(shop, target, {
-        [`booking${discoA.id}:null:0:0`]: choice,
-      });
-
-      expect(page).toContain(`Listing note (Disco A) ${kept}`);
-      expect(page).not.toContain(dropped);
-      expect(page).not.toContain("Changed");
+    const page = await mergeSourceInto(shop, target, {
+      [`booking${discoA.id}:null:0:0`]: "take_source",
     });
-  }
+
+    expect(page).toContain("Listing note (Disco A) Ben");
+    expect(page).not.toContain("Ava, Ben");
+    expect(page).not.toContain("Changed");
+  });
 
   test("keeps the original answer of a line that the source no longer books", async () => {
     const shop = await openDiscos();

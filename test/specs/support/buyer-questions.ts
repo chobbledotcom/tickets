@@ -7,6 +7,11 @@
 import { assertStringIncludes } from "@std/assert";
 import { parse } from "@std/csv/parse";
 import {
+  bookingIdOnListing,
+  editAttendeeForm,
+  normalisedBookingPage,
+} from "#test/specs/support/attendee-pages.ts";
+import {
   adminBrowser,
   type OpensAtOneRow,
   ORGANISER,
@@ -29,6 +34,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { lineIndexOnPage } from "#test-utils/e2e.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** What the owner was last told, or a loud failure when nothing was said. */
@@ -48,7 +54,7 @@ const ownerWritesQuestion = (
   world: TicketsWorld,
   text: string,
   displayType: "radio" | "free_text",
-  answerLevel: "booking" | "listing" = "booking",
+  answerLevel: "booking" | "listing" | "quantity" = "booking",
 ): Promise<TestBrowser> =>
   withAdminPage(world, "/admin/questions", async (browser) => {
     await fillInAndSend(
@@ -112,14 +118,15 @@ export const ownerAsksWrittenQuestion = async (
   if (listingName) await ownerAssignsQuestionTo(world, listingName);
 };
 
-/** A written question that asks once for each listing a buyer books, asked of
- * each named listing's buyers. */
-export const ownerAsksQuestionForEachListing = async (
+/** A written question that asks at the chosen level (`listing` or `quantity`),
+ * assigned to each named listing. */
+export const ownerAsksScopedQuestion = async (
   world: TicketsWorld,
   text: string,
+  answerLevel: "listing" | "quantity",
   listingNames: readonly string[],
 ): Promise<void> => {
-  await ownerWritesQuestion(world, text, "free_text", "listing");
+  await ownerWritesQuestion(world, text, "free_text", answerLevel);
   for (const listingName of listingNames) {
     await ownerAssignsQuestionTo(world, listingName);
   }
@@ -198,53 +205,138 @@ export const visitorBooksEachListingAnswering = async (
   await sendOrder(browser, Object.fromEntries(fields));
 };
 
+/** Form entries for a sequence of per-ticket answers on one listing. */
+export const ticketAnswerEntries = (
+  world: TicketsWorld,
+  listingId: number,
+  answers: readonly string[],
+): Record<string, string> =>
+  Object.fromEntries(
+    answers.map((answer, unit) => [
+      `question${askedQuestion(world).id}_line${listingId}_0_0_ticket${unit}`,
+      answer,
+    ]),
+  );
+
+/** A visitor books two places on one listing, answering for each ticket. */
+export type BooksTwoTickets = (
+  world: TicketsWorld,
+  listingName: string,
+  first: string,
+  second: string,
+) => Promise<void>;
+
+/** A visitor books two places on one listing, typing one answer for each
+ * ticket into the boxes the served page renders for that count. */
+export const visitorBooksTicketsAnswering: BooksTwoTickets = async (
+  world,
+  listingName,
+  first,
+  second,
+) => {
+  const listing = listingNamed(world, listingName);
+  const fields = ticketAnswerEntries(world, listing.id, [first, second]);
+  const browser = await openAsNewcomer(
+    `/ticket/${listing.slug}?q_${listing.id}=2`,
+  );
+  for (const field of Object.keys(fields)) {
+    assertStringIncludes(browser.currentHtml, `name="${field}"`);
+  }
+  await sendOrder(browser, { [`quantity${listing.id}`]: "2", ...fields });
+};
+
 /** What the owner's page for the booking on a listing says about the
  * question, for each listing the booking holds. */
 export const answersOnTheBookingPage: ReadAboutOneThing = async (
   world,
   listingName,
-) => {
-  const browser = await adminBrowser(world);
-  await browser.visit(
-    `/admin/listing/${listingIdNamed(world, listingName)}/attendees`,
-  );
-  const attendeeId = browser.currentHtml.match(
-    /\/admin\/attendees\/(\d+)/,
-  )?.[1];
-  await browser.visit(
-    `/admin/attendees/${requiredWorldValue(attendeeId, "the booking in the list")}`,
-  );
-  return browser.pageText;
+) => normalisedBookingPage(world, await bookingIdOnListing(world, listingName));
+
+/** Read the booking page and assert every named ticket answer appears under
+ * the asked question for `listingName`. */
+export const expectTicketAnswersOnPage = async (
+  world: TicketsWorld,
+  listingName: string,
+  answers: readonly string[],
+): Promise<void> => {
+  const page = await answersOnTheBookingPage(world, listingName);
+  const question = askedQuestion(world).text;
+  for (const [index, answer] of answers.entries()) {
+    assertStringIncludes(
+      page,
+      `${question} (${listingName}, ticket ${index + 1}) ${answer}`,
+    );
+  }
 };
 
-/** What the owner's list download says this booking answered. The download is
- * where every answer ends up, whichever kind of question it came from. */
-export const answerInListDownload: ReadAboutOneThing = async (
-  world,
-  listingName,
-) => {
+/** The CSV download cells for every column matching the asked question on a
+ * listing's attendees list. */
+export const questionCellsInListDownload = async (
+  world: TicketsWorld,
+  listingName: string,
+): Promise<string[]> => {
   const attendeesPage = `/admin/listing/${listingIdNamed(world, listingName)}/attendees`;
   const browser = await adminBrowser(world);
   await browser.visit(attendeesPage);
   await browser.clickLink("Export CSV");
-  // A real CSV parse, so an answer holding a comma or a quote still lands in
-  // its own column rather than spilling into the next one.
   const rows = parse(browser.currentHtml);
   const columns = requiredWorldValue(rows[0], "list download header");
   const question = askedQuestion(world);
-  const answerColumn = columns.findIndex((column) =>
-    column.includes(question.text),
+  const matching = columns.flatMap((column, index) =>
+    column.includes(question.text) ? [index] : [],
   );
-  if (answerColumn === -1) {
+  if (matching.length === 0) {
     throw new Error(`The list download has no column for "${question.text}"`);
   }
   const values = requiredWorldValue(rows[1], "list download row");
-  return requiredWorldValue(
-    values[answerColumn],
-    `the answer to "${question.text}"`,
+  return matching.map((index) =>
+    requiredWorldValue(values[index], `the answer to "${question.text}"`),
   );
 };
 
+/** What the owner's list download says this booking answered. */
+export const answerInListDownload: ReadAboutOneThing = async (
+  world,
+  listingName,
+) => (await questionCellsInListDownload(world, listingName))[0]!;
+
+/** The organiser edits one listing's answer on the booking's real Edit tab. */
+export const organiserEditsLineAnswer = async (
+  world: TicketsWorld,
+  listingName: string,
+  newAnswer: string,
+): Promise<void> =>
+  editAttendeeForm(
+    world,
+    await bookingIdOnListing(world, listingName),
+    (browser) => {
+      const field = `question${askedQuestion(world).id}_line${listingIdNamed(world, listingName)}_0_0_ticket0_at`;
+      assertStringIncludes(browser.currentHtml, `name="${field}"`);
+      return { values: { [field]: newAnswer } };
+    },
+  );
+
+/** The organiser sets one listing's quantity to 0 on the booking's Edit tab,
+ * optionally ticking the box that confirms deleting its answers. */
+export const organiserRemovesListingOnEdit = async (
+  world: TicketsWorld,
+  anchorListing: string,
+  removedListing: string,
+  confirmDeleteAnswers: boolean,
+): Promise<void> =>
+  editAttendeeForm(
+    world,
+    await bookingIdOnListing(world, anchorListing),
+    (browser) => ({
+      ...(confirmDeleteAnswers
+        ? { ticked: { delete_removed_answers: ["1"] } }
+        : {}),
+      values: {
+        [`qty${lineIndexOnPage(browser, listingIdNamed(world, removedListing))}`]:
+          "0",
+      },
+    }),
+  );
 /** The question's own admin page, open. */
 const openQuestionPage = opensAdminPageAt(
   (world) => `/admin/questions/${askedQuestion(world).id}`,

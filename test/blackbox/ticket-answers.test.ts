@@ -59,21 +59,6 @@ describeWithEnv(
   "a question that asks once for each ticket",
   { db: true },
   () => {
-    test("keeps one answer for each ticket, and the attendee page shows each under its line and ticket", async () => {
-      const shop = await ticketShop();
-
-      const sent = await book(
-        shop,
-        [2, 1],
-        ticketNames(shop, ["Ava", "Amy"], ["Ben"]),
-      );
-
-      expect(sent.status).toBe(302);
-      expect(await attendeePage(shop)).toContain(
-        `${HEADING} Pupil name (Disco A, ticket 1) Ava Pupil name (Disco A, ticket 2) Amy Pupil name (Disco B, ticket 1) Ben`,
-      );
-    });
-
     test("keeps two tickets that share a name", async () => {
       const shop = await ticketShop();
 

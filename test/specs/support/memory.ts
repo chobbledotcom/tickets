@@ -10,9 +10,9 @@
 
 import { type CleanupTask, runCleanups } from "#scripts/cleanup.ts";
 import type { StripeCheckoutSessionCreateParams } from "#shared/stripe/client.ts";
+import type { FakeCheckout, FakeStripe } from "#test/blackbox/fake-stripe.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Group, Listing } from "#types";
-
 /** Every kind of thing a story can keep by name, and what each name holds. */
 export interface ThingsByKind {
   /** The addresses of the people a story booked onto one listing, in the order
@@ -52,6 +52,13 @@ export interface ThingsByKind {
   /** The number the site filed something under, kept by the story's name
    * for it — a news post, a holiday, anything made through a form. */
   record: number;
+  /** The active fake Stripe server and opened checkout for a sealed-order
+   * story. */
+  sealedCheckout: {
+    checkout?: FakeCheckout;
+    fake: FakeStripe;
+    returnHtml?: string;
+  };
   /** The code one person holds to get in. */
   ticket: string;
   /** What somebody was told the last time they did something. */

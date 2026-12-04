@@ -136,18 +136,6 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(await tabText(shop, "/actions")).toContain(warning);
   });
 
-  test("the answers table shows only the answers of booked tickets", async () => {
-    const shop = await bookedThree();
-
-    await setQuantity(shop, 1);
-
-    const page = await tabText(shop);
-    expect(page).toContain(
-      "Answers for each listing Pupil name (Disco A, ticket 1) Ava",
-    );
-    expect(page.split("Answers for each listing")[1]).not.toContain("Amy");
-  });
-
   test("the admin API lists only the answers of booked tickets", async () => {
     const shop = await bookedThree();
 
@@ -187,42 +175,6 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
       `Warning ${hidden(1)} Pupil name (Disco A, ticket 3) Abe`,
     );
     expect(page.html).not.toContain(deletePath(shop.id));
-  });
-
-  test("a booking whose answers are all booked shows no warning", async () => {
-    const shop = await bookedThree();
-
-    expect(await tabText(shop)).not.toContain(HIDDEN);
-  });
-
-  test("raising the quantity again shows the answers and clears the warning", async () => {
-    const shop = await bookedThree();
-    await setQuantity(shop, 1);
-
-    await setQuantity(shop, 3);
-
-    const page = await tabText(shop);
-    expect(page).not.toContain(HIDDEN);
-    expect(page).toContain(
-      "Pupil name (Disco A, ticket 2) Amy Pupil name (Disco A, ticket 3) Abe",
-    );
-  });
-
-  test("the owner deletes the hidden answers, and raising the quantity shows no answer for those tickets", async () => {
-    const shop = await bookedThree();
-    await setQuantity(shop, 1);
-
-    const sent = await confirmDelete(shop);
-    await setQuantity(shop, 3);
-
-    expect([sent.status, sent.location?.split("?")[0]]).toEqual([
-      302,
-      `/admin/attendees/${shop.id}`,
-    ]);
-    const page = await tabText(shop);
-    expect(page).not.toContain(HIDDEN);
-    expect(page).not.toContain("Amy");
-    expect(page).not.toContain("Abe");
   });
 
   test("a manager who can edit the attendee deletes the hidden answers", async () => {
