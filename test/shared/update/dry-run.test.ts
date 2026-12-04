@@ -37,7 +37,6 @@ describeWithEnv(
       expect(await fetchLatestRelease()).toEqual({
         assetUrl: "https://dry-run.invalid/bunny-script.ts",
         name: "Dry-run release",
-        publishedAt: "",
         tagName: "dry-run",
       });
     });
@@ -48,7 +47,6 @@ describeWithEnv(
       expect(await deployLatestReleaseToScript(1)).toEqual({
         assetUrl: "https://dry-run.invalid/bunny-script.ts",
         name: "Dry-run release",
-        publishedAt: "",
         tagName: "dry-run",
       });
     });

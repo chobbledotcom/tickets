@@ -173,10 +173,10 @@ describe("strict jscpd scans", () => {
         expect(config.exitCode, name).toBe(1);
         continue;
       }
-      expect(cpd, name).toContain(
-        `--config ${name} --counts ${COUNTS_PATH} --scan ${count} ` +
-          "--fail-on-new-clones",
+      const pattern = new RegExp(
+        `--config ${name.replaceAll(".", "\\.")} --counts ${COUNTS_PATH.replaceAll(".", "\\.")} --scan ${count}(?: --focus-tree \\S+)? --fail-on-new-clones`,
       );
+      expect(cpd, name).toMatch(pattern);
       expect(Object.keys(config), name).not.toContain("exitCode");
     }
   });

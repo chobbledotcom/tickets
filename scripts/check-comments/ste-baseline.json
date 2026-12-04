@@ -267,10 +267,9 @@
     "wordy": 1
   },
   "src/shared/booking/page-packages.ts": {
-    "long-sentence": 6,
+    "long-sentence": 5,
     "wordy": 1,
-    "semicolon": 3,
-    "banned-modal": 1
+    "semicolon": 2
   },
   "src/shared/booking/price-tree.ts": {
     "semicolon": 7,

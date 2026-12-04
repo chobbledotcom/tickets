@@ -58,22 +58,6 @@ export const buildPagePackage = (
   terms: group.termsAndConditions,
 });
 
-/** Each member listing id → the FIRST package on the page that books it.
- * Overlapping bundles may share a listing; the sole production caller
- * (single-package root detection) only reads this when the page has exactly
- * one package, where first-wins is exact. */
-export const packageByMemberListingId = <T extends TreePackage>(
-  packages: readonly T[],
-): Map<number, T> => {
-  const byMember = new Map<number, T>();
-  for (const pkg of packages) {
-    for (const listingId of pkg.memberListingIds) {
-      if (!byMember.has(listingId)) byMember.set(listingId, pkg);
-    }
-  }
-  return byMember;
-};
-
 /** The listing ids booked by any of the given packages. */
 export const packageMemberIds = (
   packages: readonly TreePackage[],

@@ -244,15 +244,18 @@ describeWithEnv(
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
     test("returns the secrets reported by the API", async () => {
-      const secrets = [
+      const apiSecrets = [
         { Id: 1, LastModified: "2026-01-01T00:00:00Z", Name: "DB_URL" },
         { Id: 2, LastModified: "2026-01-02T00:00:00Z", Name: "NTFY_URL" },
       ];
       await withMocks(
-        () => stubFetch(new Response(JSON.stringify({ Secrets: secrets }))),
+        () => stubFetch(new Response(JSON.stringify({ Secrets: apiSecrets }))),
         async () => {
           const result = await bunnyCdnApi.listEdgeScriptSecrets(42);
-          expect(result).toEqual({ ok: true, secrets });
+          expect(result).toEqual({
+            ok: true,
+            secrets: [{ Name: "DB_URL" }, { Name: "NTFY_URL" }],
+          });
         },
       );
     });
