@@ -11,6 +11,7 @@ import {
   postJson,
   requiredAttribute,
   requiredChild,
+  setButtonBusy,
   UnreadableAnswerError,
 } from "#src/ui/client/dom.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -35,6 +36,17 @@ describe("client dom helpers", () => {
       "csrfToken",
       "page-token",
     ]);
+  });
+
+  test("setButtonBusy toggles disabled and aria-busy together", () => {
+    dom.installDom("");
+    const button = createButton("save");
+    setButtonBusy(button, true);
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    setButtonBusy(button, false);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-busy")).toBeNull();
   });
 
   test("createThumbnail makes a picture with its source, hint, and no alt text", () => {

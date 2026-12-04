@@ -27,6 +27,7 @@ import {
   createButton,
   createThumbnail,
   requiredChild,
+  setButtonBusy,
 } from "#src/ui/client/dom.ts";
 
 /** The grid's states, as `data-state` names them. */
@@ -218,7 +219,7 @@ export const wireUploadForm = (
   parts.form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (parts.submit.disabled) return;
-    parts.submit.disabled = true;
+    setButtonBusy(parts.submit, true);
     parts.content.dataset.uploading = "true";
     void (async () => {
       try {
@@ -237,7 +238,7 @@ export const wireUploadForm = (
         parts.form.reset();
         await onUploaded({ id: result.id, name });
       } finally {
-        parts.submit.disabled = false;
+        setButtonBusy(parts.submit, false);
         delete parts.content.dataset.uploading;
       }
     })();

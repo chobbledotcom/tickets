@@ -65,12 +65,14 @@ describe("pressing a payment test-connection button", () => {
     open.button.click();
     await settle();
     expect(open.button.disabled).toBe(true);
+    expect(open.button.getAttribute("aria-busy")).toBe("true");
     expect(open.button.textContent).toBe("Testing...");
     expect(open.result.classList.contains("hidden")).toBe(true);
 
     hold.resolve();
     await settle();
     expect(open.button.disabled).toBe(false);
+    expect(open.button.getAttribute("aria-busy")).toBeNull();
     expect(open.button.textContent).toBe(SAVE_LABEL);
   });
 

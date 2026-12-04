@@ -143,6 +143,19 @@ export const requiredAttribute = (root: Element, name: string): string => {
 export const cloneContent = <T extends Node>(node: T): T =>
   document.importNode(node, true);
 
+/** Mark a button busy (disabled with an aria-busy spinner) or idle again. */
+export const setButtonBusy = (
+  button: HTMLButtonElement,
+  busy: boolean,
+): void => {
+  button.disabled = busy;
+  if (busy) {
+    button.setAttribute("aria-busy", "true");
+  } else {
+    button.removeAttribute("aria-busy");
+  }
+};
+
 /** Run `setUp` for every element in the document that matches `selector`.
  *  Every widget on a page starts this way: find the marked elements, then
  *  enhance each one. */
