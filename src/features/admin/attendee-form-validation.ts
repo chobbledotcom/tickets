@@ -63,7 +63,7 @@ export const validateAttendeeBlock = (
 
 /** True when a booked line targets a daily listing (needs the shared date). */
 const isBookedDaily = (line: AttendeeFormLine): boolean =>
-  isBookedLine(line) && countsPerDate(line.listing!.listingType);
+  isBookedLine(line) && countsPerDate(line.listing.listingType);
 
 /** Validate one line. Date/duration/overbooking concerns are surfaced as
  * non-blocking warnings elsewhere, not as errors. The paid-line no-quantity rule
@@ -82,8 +82,8 @@ const validateLine = (line: AttendeeFormLine): string | null => {
   }
   // isBookedLine already guarantees an integer quantity ≥ 1. The only quantity
   // error left is exceeding the listing's per-booking maximum.
-  if (quantityOverCap(line.quantity!, line.listing!.maxQuantity)) {
-    return t("attendee_form.qty_max", { max: line.listing!.maxQuantity });
+  if (quantityOverCap(line.quantity, line.listing.maxQuantity)) {
+    return t("attendee_form.qty_max", { max: line.listing.maxQuantity });
   }
   return null;
 };

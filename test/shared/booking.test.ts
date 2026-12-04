@@ -135,6 +135,7 @@ describeWithEnv("processBooking", { db: true, triggers: true }, () => {
         expect(result).toEqual({
           checkoutUrl: STUB_CHECKOUT_URL,
           kind: "checkout",
+          sessionId: "sess_test",
         });
       } finally {
         checkout.restore();

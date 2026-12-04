@@ -30,6 +30,12 @@ export type Index = {
   readonly where?: SqlStatement;
 };
 
+/** An index over the given columns, neither unique nor partial. */
+export const plainIndex = (name: string, ...columns: string[]): Index => ({
+  columns,
+  name,
+});
+
 export type Table = {
   readonly columns: readonly Column[];
   readonly indexes?: readonly Index[];

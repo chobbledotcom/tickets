@@ -9,7 +9,7 @@ import { sqlText } from "#test-utils/sql-text.ts";
 
 test("keeps the complete attendee schema declaration exact", async () => {
   expect(await jsonHash(sqlText(attendeeTables))).toBe(
-    "87d162e03f221f8d0aef43bd70f0150c8efb34d4364e3d29e3580696ce71f32b",
+    "fba700245ac92a06e7dd8413bed43155972f3bfb86ce915cd6446ab62cd2a7f6",
   );
 });
 
@@ -68,6 +68,20 @@ describe("attendee schema tables", () => {
     expect(
       indexColumns("sumup_checkouts", "idx_sumup_checkouts_sumup_id"),
     ).toEqual(["sumup_id"]);
+  });
+
+  test("lets a sealed order name no checkout at all", () => {
+    // Only a Square order names its checkout. A card order that Stripe
+    // expires on its own leaves the column empty.
+    expect(sqlText(columnNamed("checkout_bundles", "session_index"))).toBe(
+      "TEXT",
+    );
+  });
+
+  test("indexes sealed orders by created_at for scheduled pruning", () => {
+    expect(
+      indexColumns("checkout_bundles", "idx_checkout_bundles_created_at"),
+    ).toEqual(["created_at"]);
   });
 
   test("keys a staged checkout by the one-way code for its reference", () => {

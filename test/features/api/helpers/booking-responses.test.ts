@@ -28,6 +28,7 @@ describe("bookingResultResponse", () => {
     const response = bookingResultResponse({
       checkoutUrl: "https://pay.example/session",
       kind: "checkout",
+      sessionId: "cs_test",
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({

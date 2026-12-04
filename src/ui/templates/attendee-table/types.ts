@@ -1,9 +1,9 @@
 // effects: pure
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
-import type { AttendeeTableRow } from "#types";
 
 export type { AttendeeQuestionData };
 

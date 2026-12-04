@@ -15,12 +15,8 @@ import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
-import {
-  testAnswer,
-  testListingWithCount,
-  testModifier,
-  testQuestion,
-} from "#test-utils/factories.ts";
+import { testListingWithCount, testModifier } from "#test-utils/factories.ts";
+import { testAnswer, testQuestion } from "#test-utils/factories-questions.ts";
 import { setupQuestionPageTest } from "./questions/fixtures.ts";
 
 const setupModifierPageTest = setupFeaturePageTest("modifiers");

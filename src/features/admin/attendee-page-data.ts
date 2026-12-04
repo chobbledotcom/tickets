@@ -10,6 +10,7 @@ import { buildTaxSavePlan } from "#shared/tax/save.ts";
 import { getAttendeeActivityLog } from "#db/activity-log.ts";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
+  answeredListingIds,
   type ExistingLine,
   existingListingIds,
   loadExistingLines,
@@ -30,6 +31,7 @@ import {
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { filter, identity, mapById, requiredMapValue } from "#fp";
+import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
   AttendeeFormLine,
@@ -41,6 +43,7 @@ import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts"
 import { computeWarnings } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
@@ -340,6 +343,7 @@ interface BuildTemplateDataOpts {
   dateError?: string | null | undefined;
   formError?: string | null | undefined;
   hasMixedTimings?: boolean | undefined;
+  lineAnswerInput?: FormParams | undefined;
   questions?: QuestionWithAnswers[] | undefined;
   returnUrl?: string | undefined;
   saveError?: string | undefined;
@@ -431,6 +435,8 @@ const assembleTemplateData = (
       (l) => l.listing?.listingType === "daily",
     ),
     hasMixedTimings: opts.hasMixedTimings ?? false,
+    holdsLineAnswers: false,
+    lineAnswerFields: [],
     lineWarnings: warnings.byListing,
     logistics,
     mode,
@@ -448,6 +454,24 @@ const assembleTemplateData = (
   };
 };
 
+/** The parts of the page that only a stored booking has. */
+const storedParts = async (
+  attendee: Attendee,
+  parsed: ParsedAttendeeForm,
+  opts: BuildTemplateDataOpts,
+) => {
+  const rows = parsed.lines.flatMap(({ existingBooking }) =>
+    existingBooking === null ? [] : [existingBooking],
+  );
+  const [taxPlan, lineAnswerFields, answeredListings] = await Promise.all([
+    buildTaxSavePlan(attendee.id),
+    loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
+    answeredListingIds(attendee.id, rows),
+  ]);
+  const holdsLineAnswers = answeredListings.length > 0;
+  return { holdsLineAnswers, lineAnswerFields, taxPreview: taxPlan.preview };
+};
+
 /** Build the form template data: everything the editable form itself renders
  * (statuses, balance notice, warnings, logistics). It includes nothing the
  * other tabs own (log, ledger, notes, contact history). The question texts
@@ -459,12 +483,14 @@ export const buildTemplateData = async (
   attendee: Attendee | null,
   opts: BuildTemplateDataOpts = {},
 ): Promise<AttendeeFormTemplateData> => {
-  const data = assembleTemplateData(
+  const assembled = assembleTemplateData(
     { attendee, mode, opts, parsed },
     await loadTemplateParts(parsed, attendee),
   );
-  if (attendee !== null)
-    data.taxPreview = (await buildTaxSavePlan(attendee.id)).preview;
+  const data =
+    attendee === null
+      ? assembled
+      : { ...assembled, ...(await storedParts(attendee, parsed, opts)) };
   await addPageImageUrls(data.questions.map((q) => q.text));
   return data;
 };

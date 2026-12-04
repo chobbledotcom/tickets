@@ -123,6 +123,10 @@ describe("FIELD_KINDS", () => {
       ),
       price: plain({ form: "price" }, { ...DECLARED, formRead: "price" }),
       privateText: plain(TEXT, { newRow: ["", "", ""], nullValue: "" }),
+      questionAnswerLevel: plain(
+        { form: "one_of", names: ["booking", "listing", "quantity"] },
+        { refusal: "box_name must be booking, listing, or quantity" },
+      ),
       questionDisplayType: plain({
         form: "one_of",
         names: ["radio", "select", "free_text"],

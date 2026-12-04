@@ -90,14 +90,15 @@ const rebuildFromMetadata = async (
             VALUES (${await hashEmail(buyer.email)}, ${ctx.visits})
             ON CONFLICT(contact_hash) DO UPDATE SET visits = excluded.visits`);
   }
+  const [first, ...rest] = items.map((item) => ({
+    e: item.listingId,
+    p: item.unitPrice * item.quantity,
+    q: item.quantity,
+  }));
   const intent: BookingIntent = {
     ...buyer,
     date: null,
-    items: items.map((item) => ({
-      e: item.listingId,
-      p: item.unitPrice * item.quantity,
-      q: item.quantity,
-    })),
+    items: [first!, ...rest],
     modifiers: fromMetadata,
   };
   return (await loadPaidOrderSnapshot("pricing-consistency", intent))

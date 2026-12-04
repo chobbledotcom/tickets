@@ -11,21 +11,23 @@
 
 import {
   getSealedSumupCheckout,
+  matchesSumupCheckoutReference,
   openSumupCheckout,
+  type SealedSumupCheckout,
 } from "#db/sumup-checkouts.ts";
 import {
-  isSessionRejection,
   type SessionRejection,
   validatedPaymentSession,
 } from "#payment/validated-session.ts";
+import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import { type LogCategory, logDebug } from "#shared/logger.ts";
 import { toCanonicalIso } from "#shared/payment-helpers.ts";
 import type {
   PaymentStatus,
-  SessionMetadata,
   ValidatedPaymentSession,
   WebhookSessionResult,
 } from "#shared/payments.ts";
+import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import type { SumupCheckoutReading } from "#shared/sumup/recovery.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import type {
@@ -59,25 +61,42 @@ const refuseRetryably = (why: string, category: LogCategory): "retry" => {
   return "retry";
 };
 
-/** Build a validated session from a fetched checkout and its staged metadata.
- * The metadata was written by our own buildItemsMetadata, so it always carries
- * the required fields. Returns a rejection when the checkout's charge or
- * resource id is malformed (the boundary validates both), so a paid charge the
- * boundary cannot read still reaches the refund path. */
-export const buildSumupSession = (
+/**
+ * The name of a SumUp session. The released build named a session by its raw
+ * reference, and keyed its payment row, ledger and refund work by it. A
+ * session that the released build already holds keeps that name, so a later
+ * delivery finds its result and books nothing again. Every other session is
+ * named by the reference index, which cannot open the order. Remove the raw
+ * name with the staged answers table, once no checkout from the released
+ * build can still be delivered.
+ */
+const sumupSessionId = async (
+  reference: string,
+  referenceIndex: string,
+): Promise<string> =>
+  (await sessionStanding(reference, false)).kind === "open"
+    ? referenceIndex
+    : reference;
+
+/** Use the verified reference to open the order, not to name the session. */
+export const buildSumupSession = async (
   checkout: SumupCheckout,
-  metadata: Record<string, string>,
-): ValidatedPaymentSession | SessionRejection =>
-  validatedPaymentSession({
+  sealed: SealedSumupCheckout,
+): Promise<ValidatedPaymentSession | SessionRejection | null> => {
+  const order = await openSumupCheckout(sealed, checkout.reference);
+  if (order === null) return null;
+  const session = validatedPaymentSession({
     amountTotal: checkout.amountMinor,
     createdAt: toCanonicalIso(checkout.createdAt),
     currency: checkout.currency,
-    id: checkout.reference,
-    metadata: metadata as SessionMetadata,
+    id: await sumupSessionId(checkout.reference, sealed.referenceIndex),
+    metadata: extractSessionMetadata(order.metadata),
     paymentReference: checkout.transactionId,
     paymentStatus: toSumupPaymentStatus(checkout.status),
     provider: "sumup",
   });
+  return { ...session, replaceOrder: order.replaceOrder };
+};
 
 /** What SumUp said about a checkout, and the session that came of it. The
  * webhook only wants the session; the recovery task needs SumUp's own word
@@ -121,7 +140,7 @@ export const resolveSumupCheckoutById = async (
   // refused retryably rather than acknowledged, because the same answer
   // covers a real callback racing our own staging write, and one fixed
   // refusal tells a forger nothing about whether an id exists.
-  const sealed = await getSealedSumupCheckout(sumupId);
+  const sealed = await getSealedSumupCheckout({ sumupId });
   if (sealed === null) {
     return unusable("checkout is not one we staged", category);
   }
@@ -138,17 +157,18 @@ export const resolveSumupCheckoutById = async (
     );
   }
   const checkout = read.resource;
-  // From here SumUp has told us what the checkout is, so its own word is
-  // carried out even when the rest of the read cannot be used.
   const reading = checkout.status;
-  // The reference SumUp echoes back must be the one we generated for this
-  // checkout and staged under this id — the sealed row only opens with it. If
-  // it is unknown or another booking's, SumUp has contradicted itself about a
-  // checkout we created: the booking is encrypted under that reference, so
-  // without a match we can neither read it nor prove the charge is ours to
-  // refund.
-  const metadata = await openSumupCheckout(sealed, checkout.reference);
-  if (metadata === null) {
+  if (reading !== "PAID") {
+    // A terminal status can close the recovery row, so verify the reference
+    // even when there is no reason to open the order.
+    return (await matchesSumupCheckoutReference(sealed, checkout.reference))
+      ? { reading, resolved: "skip" }
+      : unusable("reference does not match the staged row", category);
+  }
+  // Keep the paid reading even on a reference mismatch so recovery records
+  // a contradiction rather than treating the charge as unpaid or missing.
+  const session = await buildSumupSession(checkout, sealed);
+  if (session === null) {
     return {
       reading,
       resolved: refuseRetryably(
@@ -157,13 +177,6 @@ export const resolveSumupCheckoutById = async (
       ),
     };
   }
-  const session = buildSumupSession(checkout, metadata);
-  // A charge the boundary could not read: surface the rejection so a paid
-  // one still reaches the refund path.
-  if (isSessionRejection(session)) return { reading, resolved: session };
-  // Not yet (or never) paid: acknowledge without processing.
-  return {
-    reading,
-    resolved: session.paymentStatus === "paid" ? session : "skip",
-  };
+  // A malformed paid charge still reaches the refund path.
+  return { reading, resolved: session };
 };

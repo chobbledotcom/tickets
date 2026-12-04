@@ -6,11 +6,11 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
+import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { AttendeesSection } from "#templates/admin/listings/attendees.tsx";
 import { testRosterListSetup } from "#test-utils/attendee-list.ts";
 import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
-import type { AttendeeTableRow } from "#types";
 
 describe("AttendeesSection", () => {
   test("keeps the order the caller chose, newest first", () => {

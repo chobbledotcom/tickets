@@ -121,6 +121,7 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
         expect(question).toEqual({
           // Each child create answers the whole question; the new answer
           // is the list's last.
+          answer_level: "booking",
           answers: [small.question.answers[0], large.question.answers.at(-1)],
           assign_all: false,
           display_type: "radio",
@@ -168,6 +169,20 @@ describeWithEnv("Admin API - Questions", { db: true }, () => {
           expect(question.answers).toEqual([]);
         },
       );
+    });
+
+    test("accepts listing and ticket answer levels for free-text questions", async () => {
+      for (const answer_level of ["listing", "quantity"]) {
+        await expectQuestion(
+          postJson(QUESTIONS, {
+            answer_level,
+            display_type: "free_text",
+            text: "Booking note",
+          }),
+          201,
+          (question) => expect(question.answer_level).toBe(answer_level),
+        );
+      }
     });
 
     test("assigns the question to every listing when asked", async () => {

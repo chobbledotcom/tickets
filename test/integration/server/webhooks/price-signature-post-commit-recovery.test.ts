@@ -8,9 +8,9 @@ import { encrypt } from "#crypto/encryption.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { builtSites } from "#db/built-sites.ts";
 import {
-  readCheckoutAnswers,
-  stageCheckoutAnswers,
-} from "#db/checkout-pending-answers.ts";
+  openCheckoutBundle,
+  sealCheckoutBundle,
+} from "#db/checkout-bundles.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { getRecentBookingTokens } from "#db/contact-tokens.ts";
@@ -18,7 +18,6 @@ import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import { decryptSessionTokens } from "#db/processed-payments.ts";
 import { getBookedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
-import { getOrCreateStringIds } from "#db/questions/strings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import {
@@ -136,37 +135,31 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
     const [textQuestion] = await freeTextQuestionsOn(listing.id, [
       "Anything else?",
     ]);
-    // Stage the buyer's typed answer the way the checkout session does, so
-    // the completion reads it before the batch opens, and intern the text
-    // the way the submit path does, so the answer ref points at the
-    // owner-sealed copy the persistent answer keeps.
-    const textStringId = (
-      await getOrCreateStringIds(["Vegetarian, please"])
-    ).get("Vegetarian, please")!;
-    await stageCheckoutAnswers(
-      sessionId,
-      { [String(textQuestion.id)]: "Vegetarian, please" },
-      null,
-    );
     const modifier = await insertModifier({
       calcValue: 1,
       direction: "discount",
       name: "RECOVER",
       trigger: "code",
     });
-    const metadata = signMeta(
+    const bundle = await sealCheckoutBundle(
       webhookMeta({
         answer_ids: JSON.stringify({ [listing.id]: [answer.id] }),
+        checkout_text_answers: JSON.stringify({
+          booking: [
+            { questionId: textQuestion.id, text: "Vegetarian, please" },
+          ],
+          lines: [],
+        }),
         email,
         items: singleItem(listing.id, 1, 1000),
         modifiers: JSON.stringify([{ i: modifier.id, q: 1 }]),
         name: "Recovered Buyer",
         phone,
         site_token_index: tokenIndex,
-        text_answer_ids: JSON.stringify({
-          [listing.id]: [{ q: textQuestion.id, s: textStringId }],
-        }),
       }),
+    );
+    const metadata = signMeta(
+      webhookMeta({ bundle, listing: String(listing.id), name: "" }),
       900,
     );
     const loseResult = stubLostCreate();
@@ -278,7 +271,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             emailBodies.filter((body) => body.to[0] === "owner@example.com")
               .length,
           ).toBe(1);
-          // Both bodies carry the buyer's typed answer from the staged row.
+          // Both emails include the typed answer from the sealed order.
           const buyerBody = emailBodies.find((body) => body.to[0] === email)!;
           expectIncludesAll(buyerBody.html, [
             "Anything else?",
@@ -291,8 +284,14 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             "Anything else?",
             "Vegetarian, please",
           ]);
-          // The committed batch took the staged copy back with the booking.
-          expect((await readCheckoutAnswers(sessionId)).size).toBe(0);
+          expect(await openCheckoutBundle(bundle)).toEqual({
+            record: {
+              _origin: "localhost",
+              _receipt: "1",
+              items: singleItem(listing.id, 1, 1000),
+            },
+            status: "opened",
+          });
           // The recovered sends extended the renewal site's deadline once.
           const sitesAfterRecovery = await builtSites.getAll();
           expect(
@@ -327,11 +326,9 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
             sql`DELETE FROM processed_payments WHERE payment_session_id = ${sessionId}`,
           );
           await assertJson(webhookRequest(), 200, (json) => {
-            expect(json.processed).toBe(true);
+            expect(json.processed).toBe(false);
           });
-          const replayed = await getProcessedPayment(sessionId);
-          expect(replayed?.attendeeId).toBe(attendee!.id);
-          expect(await decryptSessionTokens(replayed!.ticketTokens)).toBe("");
+          expect(await getProcessedPayment(sessionId)).toBeNull();
           expect(await getAttendeesRaw(listing.id)).toEqual([attendee]);
           await expectContactActivity(email, phone, privateKey, ticketToken);
           // The finalized-session replay answers send-free: the recovery
@@ -367,16 +364,13 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
           expect(
             await getBookedAnswers(attendee!.id, getTestPrivateKey),
           ).toEqual(booked);
-          await expectProcessedPaymentReference(
-            attendee!.id,
-            sessionId,
-            taggedPaymentReference(`pi_${sessionId}`),
-            privateKey,
-          );
           const finalMessages = (await getAllActivityLog()).map(
             ({ message }) => message,
           );
-          expect(finalMessages).toEqual(messages);
+          expect(finalMessages).toEqual([
+            "Error: Payment session error (Session already settled, as its ledger legs or its receipt show)",
+            ...messages,
+          ]);
           expect(refund.calls.length).toBe(0);
         },
       );

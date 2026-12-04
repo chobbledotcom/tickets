@@ -68,9 +68,7 @@ export const checkoutIntentForSession = (
       // A session that renews a site prices its lines by months per unit.
       { renewal: intent.siteTokenIndex !== undefined },
     ),
-    ...(v.item.k === "p" && v.item.r !== undefined
-      ? { packageGroupId: v.item.r }
-      : {}),
+    ...(v.item.k === "p" ? { packageGroupId: v.item.r } : {}),
   })),
   modifiers: modifierSpecs,
   taxPolicy: intent.taxPolicy ?? NO_TAX,

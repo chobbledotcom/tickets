@@ -17,6 +17,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   LISTING_DEFAULT_FIELDS,
   type ListingDefaultField,
@@ -36,6 +37,10 @@ type FieldParse = { value?: unknown; error?: string };
  * holds whatever parsed cleanly. A non-null `error` means the handler rejects
  * it. */
 type ParseResult = { value: ListingDefaults; error: string | null };
+
+/** The site button text box. It is not a listing default. The form stores it in
+ * the defaults blob as the site-wide fallback. */
+const BOOK_NOW_TEXT_FIELD = "bookNowText";
 
 /** Read a field's submitted value from the form. */
 const submitted = (field: ListingDefaultField, form: FormParams): string =>
@@ -119,6 +124,23 @@ const KIND_PARSERS: Record<
 const parseField = (field: ListingDefaultField, form: FormParams): FieldParse =>
   KIND_PARSERS[field.kind](field, form);
 
+/** Read the site button text. Blank means the standard words. */
+const parseBookNowText = (
+  form: FormParams,
+): { error: string | null; value: string } => {
+  const value = form.getString(BOOK_NOW_TEXT_FIELD).trim();
+  return {
+    error:
+      value.length > MAX_INPUT_LENGTH
+        ? t("fields.validation.max_length", {
+            label: t("listing_defaults.book_now_text.label"),
+            max: MAX_INPUT_LENGTH,
+          })
+        : null,
+    value,
+  };
+};
+
 /**
  * Parse the form into a {@link ListingDefaults}. The logistics default is only
  * accepted when the feature is enabled. Returns the first validation error
@@ -128,6 +150,7 @@ export const parseListingDefaultsForm = (
   form: FormParams,
   hasLogistics: boolean,
 ): ParseResult => {
+  const bookNowText = parseBookNowText(form);
   const value: Record<string, unknown> = {};
   for (const field of LISTING_DEFAULT_FIELDS) {
     if (field.field === "usesLogistics" && !hasLogistics) continue;
@@ -135,7 +158,14 @@ export const parseListingDefaultsForm = (
     if (error) return { error, value: value as ListingDefaults };
     if (parsed !== undefined) value[field.key] = parsed;
   }
-  return { error: null, value: value as ListingDefaults };
+  const defaults = value as ListingDefaults;
+  return {
+    error: bookNowText.error,
+    value:
+      bookNowText.value === ""
+        ? defaults
+        : { ...defaults, bookNowText: bookNowText.value },
+  };
 };
 
 /** GET /admin/listing-defaults — owner only. */
@@ -145,6 +175,7 @@ export const handleListingDefaultsGet: TypedRouteHandler<"GET /admin/listing-def
       session,
       settings.listingDefaults,
       settings.features.logistics,
+      settings.listingDefaults.bookNowText ?? "",
       flash.error,
       flash.success,
     ),

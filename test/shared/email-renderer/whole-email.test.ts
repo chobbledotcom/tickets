@@ -17,7 +17,11 @@ import { renderEmailContent } from "#shared/email-renderer.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
 import type { EmailTemplateType } from "#types";
-import { buildTestData, describeEmailRenderer } from "./test-helpers.ts";
+import {
+  answerLinesOf,
+  buildTestData,
+  describeEmailRenderer,
+} from "./test-helpers.ts";
 
 const WHOLE_EMAIL = {
   admin: {
@@ -88,23 +92,12 @@ describeEmailRenderer(() => {
 
 describe("the whole email the site's own wording sends with answers", () => {
   describeEmailRenderer(() => {
+    const entry = makeEntry();
     const data = () =>
-      buildTestData([makeEntry()], {
-        answerLines: new Map([
-          [
-            42,
-            new Map([
-              [
-                1,
-                [
-                  {
-                    question: "Any allergies?",
-                    text: "Peanuts <b>and</b> nuts",
-                  },
-                ],
-              ],
-            ]),
-          ],
+      buildTestData([entry], {
+        answerLines: answerLinesOf([
+          entry,
+          [{ question: "Any allergies?", text: "Peanuts <b>and</b> nuts" }],
         ]),
       });
 
@@ -132,6 +125,25 @@ describe("the whole email the site's own wording sends with answers", () => {
         sent.html,
         "Any allergies? (Test Listing): Peanuts &lt;b&gt;and&lt;/b&gt; nuts",
       );
+    });
+
+    test("the admin notification does not repeat a line answer's listing", async () => {
+      const data = await buildTestData([entry], {
+        answerLines: answerLinesOf([
+          entry,
+          [
+            {
+              line_scoped: true,
+              question: "Pupil name (Test Listing)",
+              text: "Ava",
+            },
+          ],
+        ]),
+      });
+      const sent = await renderEmailContent("admin", data);
+
+      assertStringIncludes(sent.text, "Pupil name (Test Listing): Ava");
+      assertStringIncludes(sent.html, "Pupil name (Test Listing): Ava");
     });
   });
 });

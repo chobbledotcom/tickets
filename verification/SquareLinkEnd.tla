@@ -46,11 +46,18 @@ EXTENDS Apalache, ModelRules, SquareLinkEndData
 \* reply witnesses and age facts from configured lifetime and retention limits.
 \* The domain has four states, representative rows, eight reply shapes and
 \* selected ages just before, at and after native, retention and margin cutoffs.
-\* Native lifetime, webhook retry margin and truthful provider evidence are
-\* assumptions. Age facts reconstruct cutoffs. They do not execute prune SQL.
+\* Native lifetime, retry margin and truthful provider evidence are assumptions.
+\* Handle age facts reconstruct cutoffs. Answer facts run the expiry task and
+\* prune SQL after Square reports payment but before the site settles it.
+\* A current checkout keeps its answers in the sealed order. Cleanup keeps it
+\* through the retry margin from the link bind and, as a privacy rule, removes
+\* it after. A checkout from the released build keeps them beside the session.
+\* The expiry task writes the end that it saw. Cleanup keeps the text through
+\* the retries after that end, and removes it after them and the payments
+\* retention. Each kind has its own sample table.
 \* Init and one-step induction establish abstract safety for supplied facts at
-\* any finite run length, not all replies or production inputs. SQL races,
-\* actual clocks, requests still in flight and eventual completion remain outside scope.
+\* any finite run length. SQL races and eventual settlement are outside scope.
+\*
 \* LocalEvents names events that need no delete-reply example.
 \* RetryEvents names events that return a leased handle to pending.
 \* ConclusiveEvidence names reply facts that establish link end or payment.
@@ -217,7 +224,17 @@ VARIABLES
   \* This model-only flag stays false after an unsafe handle removal.
   \* Removal is unsafe while payment is possible and no end evidence exists.
   \* @type: Bool;
-  removalHistorySafe
+  removalHistorySafe,
+  \* A paid delete refusal is not a completed local callback.
+  \* @type: Bool;
+  awaitingSettlement,
+  \* @type: Bool;
+  answerHistorySafe
+
+CheckoutState ==
+  <<handleState, sampledAge, checkoutCreated, linkEndEstablished,
+    handleRemovalSeen, attemptHistorySafe, replyHistorySafe,
+    removalHistorySafe, awaitingSettlement>>
 
 \* Restrict row state, age bucket and model histories to their declared domains.
 TypeOK ==
@@ -229,12 +246,15 @@ TypeOK ==
   /\ attemptHistorySafe \in BOOLEAN
   /\ replyHistorySafe \in BOOLEAN
   /\ removalHistorySafe \in BOOLEAN
+  /\ awaitingSettlement \in BOOLEAN
+  /\ answerHistorySafe \in BOOLEAN
 
 \* Tie history to row existence. Before creation, time must stay at its start.
 \* Removal is final, so its history agrees with the current gone state.
 CheckoutHistoryConsistent ==
   /\ checkoutCreated = (handleState # "unwritten")
   /\ (linkEndEstablished => checkoutCreated)
+  /\ (awaitingSettlement => linkEndEstablished)
   /\ (~checkoutCreated => sampledAge = AgeStart)
   /\ handleRemovalSeen = (handleState = "gone")
 
@@ -245,6 +265,14 @@ PayableLinkKeepsHandle(created, ended, targetState) ==
   THEN targetState \in HandleStates
   ELSE TRUE
 
+\* Order samples include the last payable instant and both sides of the strict
+\* retry cutoff. Text samples include the last instant of the retries after the
+\* observed end, and the first instant after that and the payments retention.
+AnswerSampleCoverage ==
+  /\ {fact.at : fact \in PaidOrderFacts} =
+       {"native_before", "margin_at", "margin_after"}
+  /\ {fact.at : fact \in ReleasedTextFacts} = {"retry_at", "hold_after"}
+
 \* Safety combines input coverage, age laws, permanent verdicts and handle
 \* retention. Every retained handle must also remain in the task's checkable set.
 Safety ==
@@ -254,6 +282,8 @@ Safety ==
   /\ attemptHistorySafe
   /\ replyHistorySafe
   /\ removalHistorySafe
+  /\ answerHistorySafe
+  /\ AnswerSampleCoverage
   /\ CheckoutHistoryConsistent
   /\ PayableLinkKeepsHandle(checkoutCreated, linkEndEstablished, handleState)
   /\ (handleState \in HandleStates => handleState \in CheckableStates)
@@ -269,6 +299,8 @@ Init ==
   /\ attemptHistorySafe := TRUE
   /\ replyHistorySafe := TRUE
   /\ removalHistorySafe := TRUE
+  /\ awaitingSettlement := FALSE
+  /\ answerHistorySafe := TRUE
 
 \* Apply the observed target even when unsafe. Never filter a bad edge out.
 \* Conclusive evidence survives a refused transition. Creation, end and removal
@@ -296,7 +328,8 @@ LocalStep ==
     /\ attempt.sourceState = handleState
     /\ attempt.eventId \in LocalEvents
     /\ ApplyAttempt(attempt, checkoutCreated /\ attempt.eventId = "payment_completed")
-    /\ UNCHANGED replyHistorySafe
+    /\ awaitingSettlement' := (awaitingSettlement /\ attempt.eventId # "payment_completed")
+    /\ UNCHANGED <<replyHistorySafe, answerHistorySafe>>
 
 \* Admit a delete reply only while ending. Join its classifier event to an
 \* attempt, apply the output and retain any independent evidence mismatch.
@@ -307,6 +340,8 @@ ReplyStep ==
        /\ attempt.eventId = reply.eventId
        /\ ApplyAttempt(attempt, reply.expectedEvidence \in ConclusiveEvidence)
        /\ replyHistorySafe' := ChecksStillPass(replyHistorySafe, ReplyAgrees(reply))
+       /\ awaitingSettlement' := (awaitingSettlement \/ reply.expectedEvidence = "paid")
+       /\ UNCHANGED answerHistorySafe
 
 \* Only a created checkout can age. Follow an age step that never goes backwards.
 \* Leave the handle and all evidence histories unchanged.
@@ -316,7 +351,8 @@ Age ==
        /\ move.sourceAge = sampledAge
        /\ sampledAge' := move.targetAge
   /\ UNCHANGED <<handleState, checkoutCreated, linkEndEstablished, handleRemovalSeen,
-                 attemptHistorySafe, replyHistorySafe, removalHistorySafe>>
+                 attemptHistorySafe, replyHistorySafe, removalHistorySafe,
+                 awaitingSettlement, answerHistorySafe>>
 
 \* Delete only a handle that exists beyond actual retention, not merely an expired
 \* lease. Safety checks the independent margin and payable-link rule. No safety
@@ -327,14 +363,69 @@ Prune ==
   /\ handleState' := "gone"
   /\ handleRemovalSeen' := TRUE
   /\ UNCHANGED <<sampledAge, checkoutCreated, linkEndEstablished, attemptHistorySafe,
-                 replyHistorySafe, removalHistorySafe>>
+                 replyHistorySafe, removalHistorySafe, awaitingSettlement, answerHistorySafe>>
+
+\* A paid reply can remove the handle while the checkout awaits local
+\* settlement. A current checkout keeps its answers in the sealed order. The
+\* callback can still arrive inside the retry margin, so cleanup must keep
+\* the order until the margin ends.
+\* @type: ($paidOrderFactsFact) => Bool;
+AnswersKeptInMargin(fact) ==
+  ~RequiredMargin(fact.at) => fact.kept
+
+\* Privacy rule: after the margin no payment or retry can arrive, so cleanup
+\* must remove the order. docs/scheduled-maintenance.md states this limit.
+\* A longer retention breaks this rule on purpose.
+\* @type: ($paidOrderFactsFact) => Bool;
+AnswersGoneAfterMargin(fact) ==
+  RequiredMargin(fact.at) => ~fact.kept
+
+\* A checkout from the released build keeps its answers beside the session.
+\* A paid reply means that the payment came before the end that the task saw,
+\* so its webhook retries stop within the retry window after that end.
+\* Cleanup must keep the text through that window.
+\* @type: ($releasedTextFactsFact) => Bool;
+TextKeptInRetries(fact) ==
+  ~fact.endRetryElapsed => fact.kept
+
+\* Privacy rule: after that window and the payments retention, cleanup must
+\* remove the text. docs/scheduled-maintenance.md states this limit.
+\* @type: ($releasedTextFactsFact) => Bool;
+TextGoneAfterHold(fact) ==
+  fact.endRetryElapsed /\ fact.paymentsRetentionElapsed => ~fact.kept
+
+\* Read the sealed order sample at the current age. A false verdict stays
+\* false.
+ObserveAnswerCleanup ==
+  /\ handleState = "gone"
+  /\ awaitingSettlement
+  /\ \E fact \in PaidOrderFacts :
+       /\ fact.at = sampledAge
+       /\ answerHistorySafe' :=
+            ChecksStillPass(answerHistorySafe,
+              /\ fact.handleGone
+              /\ AnswersKeptInMargin(fact)
+              /\ AnswersGoneAfterMargin(fact))
+  /\ UNCHANGED CheckoutState
+
+\* Read any released text sample. Its clock starts at the end that the task
+\* saw, which the abstract age does not record, so the sample carries its own
+\* elapsed flags. \E permits any matching sample, not only the first.
+ObserveReleasedText ==
+  /\ handleState = "gone"
+  /\ awaitingSettlement
+  /\ \E fact \in ReleasedTextFacts :
+       answerHistorySafe' :=
+         ChecksStillPass(answerHistorySafe,
+           /\ fact.handleGone
+           /\ TextKeptInRetries(fact)
+           /\ TextGoneAfterHold(fact))
+  /\ UNCHANGED CheckoutState
 
 \* Next permits a local event, reply, age, cleanup or pause. UNCHANGED means
 \* all listed values stay equal. No rule forces a task or reply to occur.
 \* The pause is also called a stutter step.
-Next == LocalStep \/ ReplyStep \/ Age \/ Prune \/
-        UNCHANGED <<handleState, sampledAge, checkoutCreated, linkEndEstablished,
-                    handleRemovalSeen, attemptHistorySafe, replyHistorySafe,
-                    removalHistorySafe>>
+Next == LocalStep \/ ReplyStep \/ Age \/ Prune \/ ObserveAnswerCleanup \/
+        ObserveReleasedText \/ UNCHANGED <<CheckoutState, answerHistorySafe>>
 
 =============================================================================

@@ -168,9 +168,7 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   banner: loadBanner,
   destination: "listing",
   load: (id) => loadListingForPage(id),
-  proseExtra: ({ listing }, ctx) =>
-    listingNoteFeature.page.proseExtra(listing, ctx),
-  recordId: ({ listing }) => listing.id,
+  ...listingNoteFeature.page.slotsFor(({ listing }: LoadedListing) => listing),
   tabs: [
     overview,
     panelTab(

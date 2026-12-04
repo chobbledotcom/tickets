@@ -2,15 +2,13 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
-  plantAnswersWithGoneLink,
-  plantAnswersWithHeldLink,
+  paidSquareHandle,
   plantedCheckoutStates,
   plantedCheckoutsDueForRecovery,
-  plantRecentAnswers,
   plantRetentionCheckouts,
+  plantSquareOrders,
+  readSquareOrder,
   runScheduledMaintenance,
-  STAGED_ANSWER_SESSIONS,
-  stagedAnswerTexts,
 } from "#test/specs/support/retention.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 
@@ -55,45 +53,33 @@ Then(
 );
 
 Given(
-  "an old buyer's answers for a checkout whose payment link has ended but whose link the site still holds",
-  function (this: TicketsWorld): Promise<void> {
-    return plantAnswersWithHeldLink(this);
-  },
-);
-
-Given(
-  "an equally old buyer's answers for a checkout whose link the site no longer holds",
-  function (this: TicketsWorld): Promise<void> {
-    return plantAnswersWithGoneLink(this);
-  },
-);
-
-Given(
-  "a recent buyer's answers for a checkout still inside its window",
-  function (this: TicketsWorld): Promise<void> {
-    return plantRecentAnswers(this);
+  "Square has reported a paid checkout still inside its retry window, and another order is past that window",
+  async function (this: TicketsWorld): Promise<void> {
+    await plantSquareOrders(this);
+    expect(await paidSquareHandle()).toBeNull();
   },
 );
 
 Then(
-  "the answers the site still holds a link for are kept",
+  "the paid checkout's answers stay locked in its order",
   async function (this: TicketsWorld): Promise<void> {
-    const answers = await stagedAnswerTexts(STAGED_ANSWER_SESSIONS.kept);
-    expect(answers.get(3)).toBe("Arriving late");
+    expect(await readSquareOrder(this, "paid")).toEqual({
+      record: {
+        checkout_text_answers: JSON.stringify({
+          booking: [{ questionId: 3, text: "Arriving late" }],
+          lines: [],
+        }),
+      },
+      status: "opened",
+    });
   },
 );
 
 Then(
-  "the answers whose link is gone are removed",
+  "the order past its retry window is removed",
   async function (this: TicketsWorld): Promise<void> {
-    expect((await stagedAnswerTexts(STAGED_ANSWER_SESSIONS.gone)).size).toBe(0);
-  },
-);
-
-Then(
-  "the answers inside their window are kept",
-  async function (this: TicketsWorld): Promise<void> {
-    const answers = await stagedAnswerTexts(STAGED_ANSWER_SESSIONS.recent);
-    expect(answers.get(3)).toBe("Two tickets");
+    expect(await readSquareOrder(this, "expired")).toEqual({
+      status: "missing",
+    });
   },
 );

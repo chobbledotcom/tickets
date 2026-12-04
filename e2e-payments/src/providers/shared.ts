@@ -65,12 +65,12 @@ export const readLoggedId = async (
 
 /**
  * The line the app logs once a staged SumUp checkout exists, carrying the
- * provider's checkout id (group 1) and the session reference its return URL
+ * provider's checkout id (group 1) and the public session id its return URL
  * names (group 2). One place reads it, so the callback driver and the return
  * driver cannot drift apart on what the line looks like.
  */
 export const SUMUP_CHECKOUT_CREATED =
-  "\\[SumUp\\] Checkout created id=(\\S+) reference=(\\S+)";
+  "\\[SumUp\\] Checkout created id=(\\S+) sessionId=(\\S+)";
 
 /** Read one group of the last checkout-creation line the app logged. */
 const sumupCheckoutLine =
@@ -79,16 +79,16 @@ const sumupCheckoutLine =
     readLoggedId(
       logPath,
       SUMUP_CHECKOUT_CREATED,
-      "[SumUp] Checkout created id=…",
+      "[SumUp] Checkout created id=… sessionId=…",
       group,
     );
 
 /** The SumUp checkout id of the last checkout the app created. */
 export const readSumupCheckoutId = sumupCheckoutLine(1);
 
-/** The session reference of the last SumUp checkout the app created — the
- * `session_id` its payment return URL carries. */
-export const readSumupReturnReference = sumupCheckoutLine(2);
+/** The public session id of the last SumUp checkout — the `session_id`
+ * its payment return URL carries. */
+export const readSumupReturnSessionId = sumupCheckoutLine(2);
 
 /**
  * A documented provider field that is absent is a broken boundary, not a

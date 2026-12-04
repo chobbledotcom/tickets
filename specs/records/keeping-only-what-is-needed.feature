@@ -60,22 +60,18 @@ Feature: The organiser keeps only the personal details the site still needs
 
   @rule:records.staged-answers-stay-while-a-payment-can-arrive
   @surface:public
-  Rule: Staged buyer answers stay while a payment can still arrive
-    A checkout's staged answers outlive the checkout itself, for the
-    confirmation email and a late payment callback. Maintenance keeps them
-    while the site holds the checkout's payment link, however old they are.
-    It removes them only once they are past the payments window and the site
-    no longer holds that link.
+  Rule: The sealed order keeps buyer answers while a payment can still arrive
+    A report that a buyer paid does not mean the site has recorded the payment.
+    Maintenance keeps a Square order and its answers through Square's own link
+    lifetime and the time for payment notices to arrive. It does not need to
+    keep the payment link to keep the order.
 
     @case:records.answers-kept-while-the-link-is-held
-    Scenario: Maintenance keeps the answers a held link can still need
-      Given an old buyer's answers for a checkout whose payment link has ended but whose link the site still holds
-      And an equally old buyer's answers for a checkout whose link the site no longer holds
-      And a recent buyer's answers for a checkout still inside its window
+    Scenario: Maintenance keeps the order a late payment notice can still need
+      Given Square has reported a paid checkout still inside its retry window, and another order is past that window
       When scheduled maintenance runs
-      Then the answers the site still holds a link for are kept
-      And the answers whose link is gone are removed
-      And the answers inside their window are kept
+      Then the paid checkout's answers stay locked in its order
+      And the order past its retry window is removed
 
   @rule:records.one-person-can-be-forgotten
   @surface:admin

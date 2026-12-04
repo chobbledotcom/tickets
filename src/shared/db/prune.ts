@@ -18,6 +18,7 @@ import {
 } from "#payment/refund-authority-lifecycle.ts";
 import { RECOVERY_PRUNABLE_NODES } from "#payment/sumup-recovery-machine-spec.ts";
 import {
+  CHECKOUT_BUNDLE_RETENTION_MS,
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_CONTACTS_RETENTION_MS,
   PRUNE_LOGINS_RETENTION_MS,
@@ -120,13 +121,14 @@ const pruneStatements = (): PruneStatement[] => [
     "sumup_checkouts",
     sql`created_at < ${isoBefore(PRUNE_SUMUP_RETENTION_MS)} AND recovery_state IN (${sqlList(RECOVERY_PRUNABLE_NODES)})`,
   ),
-  // The payments cutoff keeps answers past the short SumUp staging window. A
-  // Square row also waits for its link to end, and only an observed end
-  // counts: its handle row must be gone. The fallback arm serves a site with
-  // no scheduled monitor — past Square's own page lifetime plus the webhook
-  // window, the link cannot take payment, so the answers go even though the
-  // handle row remains. A payment made just before the end can still arrive
-  // through webhook retries.
+  // Text staged by a checkout from the earlier release. The payments cutoff
+  // covers the short checkouts. That release wrote `link_ends_at` for Stripe
+  // too, so only the handle row marks a live Square link. When the expiry
+  // task or a payment drops the handle, it writes that moment into
+  // `link_ends_at`. The row then waits for the webhook retries after that
+  // end, because a paid link drops its handle before the callback settles.
+  // Past Square's own page lifetime plus the webhook window, no link can
+  // take payment, so the text goes even if the handle row remains.
   boundedDelete(
     "checkout_pending_answers",
     sql`created_at < ${isoBefore(PRUNE_PAYMENTS_RETENTION_MS)}
@@ -142,6 +144,16 @@ const pruneStatements = (): PruneStatement[] => [
          )
        )`,
   ),
+  // Use the provider limits, not the current checkout window. Square can
+  // report payment and drop its handle before the callback arrives.
+  boundedDelete(
+    "checkout_bundles",
+    sql`created_at < ${isoBefore(CHECKOUT_BUNDLE_RETENTION_MS)}
+       AND (
+         session_index IS NULL
+         OR created_at < ${isoBefore(SQUARE_LINK_RETENTION_MS)}
+       )`,
+  ),
   // A Square link stops taking payment at Square's native lifetime (180 days)
   // at the latest, whatever the expiry task did, so a handle row older than
   // that bound plus the webhook window can hold nothing worth ending. Younger
@@ -152,7 +164,8 @@ const pruneStatements = (): PruneStatement[] => [
   ),
   boundedDelete(
     "strings",
-    sql`used_count = 0 AND created < ${isoBefore(PRUNE_UNUSED_STRINGS_RETENTION_MS)}`,
+    sql`used_count = 0
+       AND created < ${isoBefore(PRUNE_UNUSED_STRINGS_RETENTION_MS)}`,
   ),
   addressCachePruneStatement(),
   boundedDelete(

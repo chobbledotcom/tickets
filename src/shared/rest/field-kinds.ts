@@ -9,7 +9,10 @@
 
 import * as v from "valibot";
 import {
+  QUESTION_ANSWER_LEVELS,
   QUESTION_DISPLAY_TYPES,
+  type QuestionAnswerLevel,
+  QuestionAnswerLevelSchema,
   type QuestionDisplayType,
   QuestionDisplayTypeSchema,
   questionDisplayTypeError,
@@ -374,6 +377,13 @@ export const FIELD_KINDS = {
     value: (message) => integerAtLeast(0, message),
   },
   privateText: { ...EMPTY_TEXT, ...ANY_TEXT },
+  questionAnswerLevel: {
+    ...PLAIN_VALUE,
+    docs: () => ({ form: "one_of", names: QUESTION_ANSWER_LEVELS }),
+    refusal: (key) => `${key} must be booking, listing, or quantity`,
+    stored: stores<QuestionAnswerLevel>(),
+    value: (message) => v.picklist(QuestionAnswerLevelSchema.options, message),
+  },
   questionDisplayType: {
     ...PLAIN_VALUE,
     docs: () => ({ form: "one_of", names: QUESTION_DISPLAY_TYPES }),

@@ -8,6 +8,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
   type QuestionWithAnswers,
+  requireQuestionAnswerLevel,
   requireQuestionDisplayType,
 } from "#db/question-types.ts";
 import {
@@ -38,7 +39,7 @@ import type { AdminSession } from "#types";
 import { createListingChoicePost } from "./listing-choice-post.ts";
 import { questionPage, renderQuestionEditError } from "./question-page.tsx";
 import { answerRoutes } from "./questions/answers.ts";
-import { questionTextForm } from "./questions/forms.ts";
+import { getQuestionTextForm } from "./questions/forms.ts";
 
 /** The list renderer also resolves each question's listing ids to their
  * decrypted names. Ids whose listing has since been deleted are dropped:
@@ -70,12 +71,16 @@ const renderList = async (
 
 const pages = recordPages(questionRecord, {
   createErrorPath: "/admin/questions",
-  form: questionTextForm,
+  form: getQuestionTextForm(),
   identifier: (question) => flatText(question.text),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
   renderList,
-  toInput: ({ displayType, text }) => ({
+  toInput: ({ answerLevel, displayType, text }) => ({
+    // A form that never names a level asks once for the booking.
+    answerLevel: answerLevel
+      ? requireQuestionAnswerLevel(answerLevel)
+      : undefined,
     displayType: requireQuestionDisplayType(displayType),
     text,
   }),

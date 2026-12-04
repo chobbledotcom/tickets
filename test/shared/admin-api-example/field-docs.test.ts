@@ -7,7 +7,10 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import * as v from "valibot";
-import { QUESTION_DISPLAY_TYPES } from "#db/question-types.ts";
+import {
+  QUESTION_ANSWER_LEVELS,
+  QUESTION_DISPLAY_TYPES,
+} from "#db/question-types.ts";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import {
   type FieldDocRow,
@@ -246,6 +249,12 @@ describe("documented request fields", () => {
 
   test("a question create reads its rows from the body schema", () => {
     expect(rowsOf("POST", "/api/admin/questions")).toEqual([
+      {
+        defaultJson: null,
+        key: "answer_level",
+        required: false,
+        value: { form: "one_of", names: QUESTION_ANSWER_LEVELS },
+      },
       {
         defaultJson: null,
         key: "assign_all",

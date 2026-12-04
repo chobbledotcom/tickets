@@ -2,10 +2,9 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
 import { expectModifierUsage, insertModifier } from "#test-utils/modifiers.ts";
-import { setupStripe } from "#test-utils/settings.ts";
 import {
   checkoutSessionEvent,
   expectWebhookProcessed,
@@ -26,11 +25,7 @@ const createFixedPromoModifier = (
 
 describeWithEnv("server webhooks > promo codes", { db: true }, () => {
   test("logs a promo code usage when a code-triggered modifier is applied", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     const modifier = await createFixedPromoModifier("discount", "EARLYBIRD");
 
     await expectWebhookProcessed(
@@ -66,11 +61,7 @@ describeWithEnv("server webhooks > promo codes", { db: true }, () => {
   });
 
   test("logs a promo code surcharge with a + prefix", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     const modifier = await createFixedPromoModifier("charge", "PREMIUM");
 
     await expectWebhookProcessed(
@@ -103,11 +94,7 @@ describeWithEnv("server webhooks > promo codes", { db: true }, () => {
   });
 
   test("logs a multiplier promo code discount", async () => {
-    await setupStripe();
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
     const modifier = await insertModifier({
       calcKind: "multiply",
       calcValue: 0.8,

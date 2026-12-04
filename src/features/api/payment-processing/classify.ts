@@ -5,8 +5,21 @@
  */
 
 import { settingsRead as settings } from "#db/settings/read.ts";
-import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
+import {
+  readSessionOrder,
+  requireSignedListingId,
+} from "#routes/api/payment-processing/metadata.ts";
+import type {
+  MissingOrder,
+  OrderStanding,
+} from "#routes/api/payment-processing/missing-order.ts";
+import { replayHandledSession } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { paymentSessionErrorLogger } from "#routes/api/payment-processing/session-errors.ts";
+import {
+  receiptServes,
+  type SessionStanding,
+  sessionStanding,
+} from "#routes/api/payment-processing/session-standing.ts";
 import type { SignedVerdict } from "#routes/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { verifiedPriceTotalOrNull } from "#shared/payment-signature.ts";
@@ -52,7 +65,13 @@ type SessionClass = SignedVerdict | { verdict: "ignore" };
  * A session we cannot prove is ours can be acknowledged. A session we can
  * prove is ours but cannot read must remain retryable. */
 export type SessionIntentResult =
-  | { kind: "ready"; verdict: SignedVerdict; intent: BookingIntent }
+  | {
+      kind: "ready";
+      verdict: SignedVerdict;
+      intent: BookingIntent;
+      receipt: boolean;
+    }
+  | { kind: "missing"; missing: MissingOrder }
   | { kind: "unverifiable" }
   | { kind: "unreadable" };
 
@@ -72,16 +91,50 @@ export const classifySession = async (
     : { agreed: evaluation.total, verdict: "mismatch" };
 };
 
+/** A saved placeholder can still hold refund work after order cleanup, so a
+ * handled session answers with its replay. */
+const missingOrderStanding = async (
+  session: ValidatedPaymentSession,
+  standing: SessionStanding,
+): Promise<OrderStanding> => {
+  if (standing.kind !== "handled") return standing;
+  return {
+    answer: await replayHandledSession(
+      session,
+      () => requireSignedListingId(session),
+      standing.failure,
+    ),
+    kind: "handled",
+  };
+};
+
 /** Classify both ownership and the booking carried by a paid session. */
 export const classifySessionIntent = async (
   session: ValidatedPaymentSession,
 ): Promise<SessionIntentResult> => {
   const verdict = await classifySession(session);
   if (verdict.verdict === "ignore") return { kind: "unverifiable" };
-  const intent = extractIntent(session);
-  if (intent === null) {
+  const order = await readSessionOrder(session);
+  if (order.status === "unreadable") {
     logUnreadableBooking("Signed payment's booking could not be read");
     return { kind: "unreadable" };
   }
-  return { intent, kind: "ready", verdict };
+  // A full order is ready right away. A receipt proves that the session
+  // settled: it serves a replay, and it books nobody. Every other missing
+  // order answers from where the session stands.
+  if (order.status === "read" && !order.receipt) {
+    return { intent: order.intent, kind: "ready", receipt: false, verdict };
+  }
+  const standing = await sessionStanding(session.id, order.status === "read");
+  if (order.status === "read" && receiptServes(standing)) {
+    return { intent: order.intent, kind: "ready", receipt: true, verdict };
+  }
+  return {
+    kind: "missing",
+    missing: {
+      reason: order.status === "read" ? "order_missing" : order.status,
+      session,
+      standing: await missingOrderStanding(session, standing),
+    },
+  };
 };

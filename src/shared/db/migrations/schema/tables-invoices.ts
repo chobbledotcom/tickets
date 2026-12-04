@@ -5,7 +5,7 @@ import { sql } from "#db/sql.ts";
 import { INVOICE_STATUSES } from "#shared/invoices/status.ts";
 import { attendeeIdColumn } from "./columns.ts";
 import { checked, defaulted, oneOf, rowId, text } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import { declaredTables, plainIndex } from "./types.ts";
 
 export const invoiceTables = declaredTables([
   [
@@ -31,10 +31,7 @@ export const invoiceTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        {
-          columns: ["attendee_id", "status"],
-          name: "idx_invoices_attendee_status",
-        },
+        plainIndex("idx_invoices_attendee_status", "attendee_id", "status"),
         {
           columns: ["share_token_index"],
           name: "idx_invoices_share_token",

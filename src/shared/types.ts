@@ -2,7 +2,6 @@
 /** Types for the ticket reservation system. */
 
 import * as v from "valibot";
-import type { PairBooking } from "#booking/ticket-moves.ts";
 import type {
   BlindIndex,
   EnvKeyEncrypted,
@@ -226,8 +225,9 @@ export interface Attendee extends ContactInfo {
   listing_id: number;
   /** Pinned longitude for the address, or empty when unset. */
   lng: string;
-  /** Package group id stamped on every row of a package order (0 when none). */
+  /** The package group of this row (0 = none) and its parent listing (0 = none). */
   package_group_id: number;
+  parent_listing_id: number;
   payment_id: string;
   /** Owner-key-encrypted PII blob, or empty on a just-created echo. */
   pii_blob: OwnerKeyEncrypted | "";
@@ -425,10 +425,3 @@ export type DisplayAttendee = Pick<
   | "ticket_token"
   | "webhooks_pending"
 >;
-
-/** Single row in the attendee table: attendee plus its listings. */
-export type AttendeeTableRow = {
-  attendee: DisplayAttendee;
-  booking?: PairBooking;
-  listings: NamedRecord[];
-};

@@ -9,7 +9,10 @@ import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createStripeTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import {
   signedMeta,
   signMeta,
@@ -34,12 +37,7 @@ const withCheckoutUrl = (
 
 describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
   test("concurrent webhooks create one attendee and finalize one session", async () => {
-    await setupStripe();
-
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
 
     const mockVerify = await stubWebhookVerify(
       withCheckoutUrl(
@@ -157,12 +155,7 @@ describeWithEnv("server webhooks > concurrent processing", { db: true }, () => {
   });
 
   test("single-ticket being processed returns 409", async () => {
-    await setupStripe();
-
-    const listing = await createTestListing({
-      maxAttendees: 50,
-      unitPrice: 1000,
-    });
+    const listing = await createStripeTestListing();
 
     // Pre-reserve the session to simulate concurrent processing
     const { reserveSession: reserveSessionFn } = await import(

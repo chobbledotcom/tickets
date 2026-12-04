@@ -23,6 +23,13 @@ import {
 import { mockRequest } from "#test-utils/mocks.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
+/** Save the site button text in the listing defaults blob. */
+const setSiteButtonText = (text: string): Promise<void> =>
+  settings.update.listingDefaults({
+    ...settings.listingDefaults,
+    bookNowText: text,
+  });
+
 describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   describe("the address itself", () => {
     test("redirects the legacy /events address to /listings", async () => {
@@ -130,6 +137,83 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
         `href="/ticket/${concert.slug}">Book now`,
         `href="/ticket/${raffle.slug}">Buy now`,
       ]);
+    });
+
+    test("uses the site's button text on listing and group cards", async () => {
+      await enablePublicSite();
+      const concert = await createTestListing({
+        maxAttendees: 100,
+        name: "Concert",
+      });
+      const group = await createTestGroup({
+        name: "Summer Festival",
+        slug: "summer-festival",
+      });
+      await createTestListing({
+        groupId: group.id,
+        maxAttendees: 50,
+        name: "Festival Entry",
+      });
+      await setSiteButtonText("Get tickets");
+
+      const html = await assertPublicHtml(
+        "/listings",
+        "Concert",
+        "Summer Festival",
+      );
+      expectIncludesAll(html, [
+        `href="/ticket/${concert.slug}">Get tickets`,
+        `href="/ticket/${group.slug}">Get tickets`,
+      ]);
+    });
+
+    test("uses a listing's own button text over the site text", async () => {
+      await enablePublicSite();
+      const concert = await createTestListing({
+        bookNowText: "Book the concert",
+        maxAttendees: 100,
+        name: "Concert",
+      });
+      const workshop = await createTestListing({
+        maxAttendees: 100,
+        name: "Workshop",
+      });
+      await setSiteButtonText("Get tickets");
+
+      const html = await assertPublicHtml("/listings", "Concert", "Workshop");
+      expectIncludesAll(html, [
+        `href="/ticket/${concert.slug}">Book the concert`,
+        `href="/ticket/${workshop.slug}">Get tickets`,
+      ]);
+    });
+
+    test("uses custom text on a no check-in listing", async () => {
+      await enablePublicSite();
+      const raffle = await createTestListing({
+        bookNowText: "Enter the raffle",
+        maxAttendees: 100,
+        name: "Raffle",
+        purchaseOnly: true,
+      });
+
+      const html = await assertPublicHtml("/listings", "Raffle");
+      expectIncludesAll(html, [
+        `href="/ticket/${raffle.slug}">Enter the raffle`,
+      ]);
+      expectOmitsAll(html, ["Buy now"]);
+    });
+
+    test("escapes custom button text", async () => {
+      await enablePublicSite();
+      await createTestListing({
+        bookNowText: "<script>alert(1)</script>",
+        maxAttendees: 100,
+        name: "Concert",
+      });
+
+      const html = await assertPublicHtml("/listings", "Concert");
+      expectOmitsAll(html, ["<script>alert(1)</script>"]);
+      expectIncludesAll(html, ["&lt;script&gt;alert(1)&lt;/script&gt;"]);
     });
 
     test("uses the selected stay length for daily capacity", async () => {

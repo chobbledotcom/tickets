@@ -7,6 +7,7 @@ import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
 export const QUESTION_FIELDS = [
+  { key: "answerLevel", kind: "questionAnswerLevel" },
   { key: "assignAll", kind: "switch" },
   { key: "displayType", kind: "questionDisplayType", required: true },
   {

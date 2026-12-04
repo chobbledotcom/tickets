@@ -14,7 +14,7 @@ import {
   wholeNumberStartingAtOne,
   wholeNumberStartingAtZero,
 } from "./scalar-columns.ts";
-import { declaredTables } from "./types.ts";
+import { declaredTables, plainIndex } from "./types.ts";
 
 export const catalogTables = declaredTables([
   [
@@ -64,7 +64,7 @@ export const catalogTables = declaredTables([
           name: "idx_group_listings_pair",
           unique: true,
         },
-        { columns: ["listing_id"], name: "idx_group_listings_listing" },
+        plainIndex("idx_group_listings_listing", "listing_id"),
       ],
     },
   ],
@@ -98,7 +98,7 @@ export const catalogTables = declaredTables([
         ["total_uses", wholeNumberStartingAtZero],
         ["usage_count", wholeNumberStartingAtZero],
       ],
-      indexes: [{ columns: ["code_index"], name: "idx_modifiers_code_index" }],
+      indexes: [plainIndex("idx_modifiers_code_index", "code_index")],
     },
   ],
 
@@ -115,7 +115,7 @@ export const catalogTables = declaredTables([
           name: "idx_modifier_listings_pair",
           unique: true,
         },
-        { columns: ["listing_id"], name: "idx_modifier_listings_listing" },
+        plainIndex("idx_modifier_listings_listing", "listing_id"),
       ],
     },
   ],
@@ -138,7 +138,7 @@ export const catalogTables = declaredTables([
           name: "idx_listing_parents_pair",
           unique: true,
         },
-        { columns: ["child_listing_id"], name: "idx_listing_parents_child" },
+        plainIndex("idx_listing_parents_child", "child_listing_id"),
       ],
     },
   ],
@@ -156,7 +156,7 @@ export const catalogTables = declaredTables([
           name: "idx_modifier_groups_pair",
           unique: true,
         },
-        { columns: ["group_id"], name: "idx_modifier_groups_group" },
+        plainIndex("idx_modifier_groups_group", "group_id"),
       ],
     },
   ],
@@ -173,8 +173,8 @@ export const catalogTables = declaredTables([
         ["created", text],
       ],
       indexes: [
-        { columns: ["modifier_id"], name: "idx_modifier_usages_modifier" },
-        { columns: ["attendee_id"], name: "idx_modifier_usages_attendee" },
+        plainIndex("idx_modifier_usages_modifier", "modifier_id"),
+        plainIndex("idx_modifier_usages_attendee", "attendee_id"),
       ],
     },
   ],

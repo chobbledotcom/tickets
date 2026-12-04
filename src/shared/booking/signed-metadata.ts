@@ -67,12 +67,8 @@ export const bookedPathGroupIds = (
  * A package/group member needs its group id (`r`); a line missing that ref (or
  * untagged) is a standalone `listing:<id>`. */
 export const lineNodeKey = (line: BookingItem): string => {
-  if (line.k === "p" && line.r !== undefined) {
-    return packageMemberNodeKey(line.r, line.e);
-  }
-  if (line.k === "g" && line.r !== undefined) {
-    return groupMemberNodeKey(line.r, line.e);
-  }
+  if (line.k === "p") return packageMemberNodeKey(line.r, line.e);
+  if (line.k === "g") return groupMemberNodeKey(line.r, line.e);
   return listingNodeKey(line.e);
 };
 

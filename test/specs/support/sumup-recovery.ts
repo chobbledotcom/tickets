@@ -24,8 +24,10 @@ export interface LostSumupPayment {
   /** What SumUp took, in the currency's smallest unit. */
   readonly amountMinor: number;
   readonly listingId: number;
-  /** The site's own checkout reference — the id in the payment link. */
+  /** The reference SumUp echoes on a checkout read. */
   readonly reference: string;
+  /** The public id in the payment link. */
+  readonly sessionId: string;
 }
 
 /** The customer pays through the real public booking page and walks into
@@ -43,7 +45,7 @@ export const payThroughSumupWithoutTheSiteHearing = async (
     purchase,
   );
   const checkoutId = `co_lost_${purchase.who.toLowerCase()}`;
-  const { amountMinor, reference } = await openSumupHostedCheckout(
+  const { amountMinor, reference, sessionId } = await openSumupHostedCheckout(
     filled,
     checkoutId,
   );
@@ -51,7 +53,7 @@ export const payThroughSumupWithoutTheSiteHearing = async (
   // story brings its first check forward: waiting the real time out would
   // make maintenance skip it and the story would pass on nothing at all.
   await makeSumupCheckoutDue(checkoutId);
-  return { amountMinor, listingId: listing.id, reference };
+  return { amountMinor, listingId: listing.id, reference, sessionId };
 };
 
 /** SumUp does hold the customer's money: asked about the checkout, it answers

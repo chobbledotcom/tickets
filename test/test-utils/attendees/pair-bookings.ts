@@ -3,8 +3,12 @@ import {
   pairBookingsOf,
   type StoredTicketLine,
 } from "#booking/ticket-moves.ts";
-import { attendeeLineRow } from "#shared/attendee-table-rows.ts";
-import type { AttendeeTableRow, DisplayAttendee, NamedRecord } from "#types";
+import type { BookingLine } from "#db/attendee-types.ts";
+import {
+  type AttendeeTableRow,
+  attendeeLineRow,
+} from "#shared/attendee-table-rows.ts";
+import type { DisplayAttendee, NamedRecord } from "#types";
 
 /** A shown line: the person, its listing, and its own counts. */
 type ShownLine = {
@@ -35,7 +39,7 @@ export const shownLineBookings = (lines: readonly ShownLine[]): PairBookings =>
 
 /** A table row for a line that is its person's whole booking on the listing. */
 export const bookedLineRow = (
-  attendee: DisplayAttendee,
+  attendee: DisplayAttendee & BookingLine,
   listing: NamedRecord,
 ): AttendeeTableRow => ({
   ...attendeeLineRow(attendee, listing),

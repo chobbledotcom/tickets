@@ -4,7 +4,10 @@ import { KIND } from "#accounting/kinds.ts";
 import { transfersByEventGroup } from "#accounting/queries.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { bookingRowDelete } from "#db/attendees/booking-rows.ts";
+import {
+  type BookingSlotValues,
+  slotOfRow,
+} from "#db/attendees/booking-slot.ts";
 import {
   attendeesRemoval,
   checkoutStageDeleteStatements,
@@ -13,10 +16,7 @@ import {
 import { withTransaction } from "#db/client.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import {
-  getAttendeeAnswersByQuestion,
-  getAttendeeTextAnswers,
-} from "#db/questions/attendee-answers/reads.ts";
+import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import {
   prepareAttendeeAnswerSave,
   saveAttendeeAnswersTx,
@@ -24,8 +24,8 @@ import {
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
-import { insertInto, update } from "#db/write.ts";
+import { sql } from "#db/sql.ts";
+import { update } from "#db/write.ts";
 import { fieldById, map, mapNotNullish, mapParallel, reduce } from "#fp";
 import {
   CONTACT_INFO_FIELDS,
@@ -35,6 +35,11 @@ import {
 import { bindFirst } from "#shared/fp-bind.ts";
 import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
+import {
+  mergedFreeTexts,
+  targetLineAnswersDelete,
+} from "#shared/merge/answer-texts.ts";
+import { mergeBookingWrites } from "#shared/merge/attendee-merge-bookings.ts";
 import type {
   ApplyAttendeeMergeInput,
   AttendeeMergeApplyResult,
@@ -49,7 +54,10 @@ import type {
   BuildAttendeeMergeDiffInput,
   MergeBookingChoice,
 } from "#shared/merge/attendee-merge-types.ts";
-import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";
+import {
+  applyAnswerDecisions,
+  piiFieldsTakenFromSource,
+} from "#shared/merge/decisions.ts";
 import { droppedSubscriptionErrors } from "#shared/merge/subscription-rows.ts";
 import { nowIso } from "#shared/now.ts";
 
@@ -83,10 +91,7 @@ type AnswerMap = Map<number, { answerId: number; answerText: string }>;
  * the same listing booked through two packages (or a package plus its own
  * standalone row) keys as two rows, never colliding in the diff. */
 export const bookingKey = (
-  listingId: number,
-  startAt: string | null,
-  parentListingId: number,
-  packageGroupId: number,
+  ...[listingId, startAt, parentListingId, packageGroupId]: BookingSlotValues
 ): string =>
   `${listingId}:${startAt ?? "null"}:${parentListingId}:${packageGroupId}`;
 
@@ -145,9 +150,11 @@ const joinAnswerEntries = joinMapped(
   (e: [number, { answerId: number }]) => `${e[0]}=${e[1].answerId}`,
 );
 
-const joinBookingKeys = joinMapped((b: ListingAttendeeRow) =>
-  bookingKey(b.listing_id, b.start_at, b.parent_listing_id, b.package_group_id),
-);
+/** Booking key for a stored row */
+const rowBookingKey = (row: ListingAttendeeRow): string =>
+  bookingKey(...slotOfRow(row));
+
+const joinBookingKeys = joinMapped(rowBookingKey);
 
 /** Compute a simple version string from diff inputs for stale-preview detection */
 const computeVersion = (
@@ -300,31 +307,14 @@ const buildBookingDiffItems = (
   sourceBookings: ListingAttendeeRow[],
 ): Promise<AttendeeMergeDiffBookingItem[]> => {
   const targetByKey = new Map(
-    map(
-      (b: ListingAttendeeRow) =>
-        [
-          bookingKey(
-            b.listing_id,
-            b.start_at,
-            b.parent_listing_id,
-            b.package_group_id,
-          ),
-          b,
-        ] as const,
-    )(targetBookings),
+    map((b: ListingAttendeeRow) => [rowBookingKey(b), b] as const)(
+      targetBookings,
+    ),
   );
 
   return mapParallel(
     async (sb: ListingAttendeeRow): Promise<AttendeeMergeDiffBookingItem> => {
-      const tb =
-        targetByKey.get(
-          bookingKey(
-            sb.listing_id,
-            sb.start_at,
-            sb.parent_listing_id,
-            sb.package_group_id,
-          ),
-        ) ?? null;
+      const tb = targetByKey.get(rowBookingKey(sb)) ?? null;
       const conflictClass = classifyBooking(sb, tb);
       // A moveable booking moves with its own money (no decision, no
       // double-count); only a conflict needs the amounts at stake.
@@ -481,156 +471,6 @@ const strandedPaymentErrors = (
 // applyAttendeeMerge
 // ---------------------------------------------------------------------------
 
-/** The contact fields the operator takes from the source. `updateTargetPii`
- *  writes them. */
-const piiFieldsTakenFromSource = (
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-): ContactInfoKey[] =>
-  diff.piiFields
-    .filter((field) => decision.pii[field.field] === "source")
-    .map((field) => field.field);
-
-/** Apply an answer decision item; returns counter deltas */
-const takeSourceAnswer = (
-  finalAnswers: Map<number, number>,
-  qid: number,
-  sourceAnswerId: number,
-): { kept: number; taken: number; cleared: number } => {
-  finalAnswers.set(qid, sourceAnswerId);
-  return { cleared: 0, kept: 0, taken: 1 };
-};
-
-/** The answer decision's "keep target, change nothing" outcome — reached
- * either by an explicit "target"/default conflict choice or by there being no
- * conflict to resolve at all. */
-const KEEP_TARGET_ANSWER = { cleared: 0, kept: 1, taken: 0 } as const;
-
-const applyAnswerDecision = (
-  item: AttendeeMergeDiffAnswerItem,
-  decision: AttendeeMergeDecisionInput,
-  finalAnswers: Map<number, number>,
-): { kept: number; taken: number; cleared: number } => {
-  const qid = item.questionId;
-  const choice = decision.answers[String(qid)];
-
-  if (item.conflict) {
-    if (choice === "source" && item.sourceAnswerId !== null) {
-      return takeSourceAnswer(finalAnswers, qid, item.sourceAnswerId);
-    }
-    if (choice === "clear") {
-      finalAnswers.delete(qid);
-      return { cleared: 1, kept: 0, taken: 0 };
-    }
-    // "target" or default — keep target
-    return KEEP_TARGET_ANSWER;
-  }
-  if (item.sourceAnswerId !== null && item.targetAnswerId === null) {
-    // Source has answer, target doesn't — adopt source answer
-    return takeSourceAnswer(finalAnswers, qid, item.sourceAnswerId);
-  }
-  // Target has an answer (diff items require at least one side non-null and
-  // the conflict/source-only branches are exhausted).
-  return KEEP_TARGET_ANSWER;
-};
-
-/** Apply all answer decisions — returns final answer map and summary counts */
-const applyAnswerDecisions = async (
-  targetId: number,
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-): Promise<{
-  finalAnswers: Map<number, number>;
-  answersKept: number;
-  answersTakenFromSource: number;
-  answersCleared: number;
-}> => {
-  const targetAnswers = await getAttendeeAnswersByQuestion(targetId);
-
-  // Start with target's answers as the base
-  const finalAnswers = new Map<number, number>();
-  for (const [qid, { answerId }] of targetAnswers) {
-    finalAnswers.set(qid, answerId);
-  }
-
-  let answersKept = 0;
-  let answersTakenFromSource = 0;
-  let answersCleared = 0;
-
-  for (const item of diff.answerItems) {
-    const delta = applyAnswerDecision(item, decision, finalAnswers);
-    answersKept += delta.kept;
-    answersTakenFromSource += delta.taken;
-    answersCleared += delta.cleared;
-  }
-
-  return { answersCleared, answersKept, answersTakenFromSource, finalAnswers };
-};
-
-/** Build an INSERT that copies a source booking to the target. `refunded` is
- *  projected from the ledger, whose repoint moves the refund legs. */
-const bookingInsertStatement = (
-  targetId: number,
-  booking: ListingAttendeeRow,
-): SqlStatement =>
-  insertInto(tables.listing_attendees, {
-    ...copiedBookingColumns(booking),
-    attendeeId: targetId,
-    // A quantity-0 line carries no check-in, so a ghost cannot arrive checked in.
-    checkedIn: booking.quantity > 0 ? booking.checked_in : 0,
-  });
-
-/** Apply all booking decisions — returns pending SQL statements and counts */
-const applyBookingDecisions = (
-  targetId: number,
-  diff: AttendeeMergeDiff,
-  decision: AttendeeMergeDecisionInput,
-): {
-  insertStatements: SqlStatement[];
-  deleteTargetBookingStatements: SqlStatement[];
-  bookingsMoved: number;
-  bookingsSkipped: number;
-  bookingsReplacedTarget: number;
-} => {
-  const insertStatements: SqlStatement[] = [];
-  const deleteTargetBookingStatements: SqlStatement[] = [];
-  let bookingsMoved = 0;
-  let bookingsSkipped = 0;
-  let bookingsReplacedTarget = 0;
-
-  for (const item of diff.bookingItems) {
-    const choice = decision.bookings[itemBookingKey(item)];
-
-    if (item.conflictClass === "moveable") {
-      // No conflict — move source booking to target
-      insertStatements.push(
-        bookingInsertStatement(targetId, item.sourceBooking),
-      );
-      bookingsMoved++;
-    } else if (choice === "take_source" && item.targetBooking) {
-      // Swap in the source booking, in the one slot that the decision names.
-      deleteTargetBookingStatements.push(
-        bookingRowDelete(targetId, item.sourceBooking),
-      );
-      insertStatements.push(
-        bookingInsertStatement(targetId, item.sourceBooking),
-      );
-      bookingsReplacedTarget++;
-    } else {
-      // keep_target or skip_source — do nothing for this booking
-      bookingsSkipped++;
-    }
-  }
-
-  return {
-    bookingsMoved,
-    bookingsReplacedTarget,
-    bookingsSkipped,
-    deleteTargetBookingStatements,
-    insertStatements,
-  };
-};
-
 /** One decision-17 reversal: a `writeoff` adjustment moving `account`'s balance
  *  by `delta` (credit-the-account terms). */
 type MoneyReversal = {
@@ -700,26 +540,23 @@ export const applyAttendeeMerge = async (
 
   // --- 3. Apply booking decisions ---
   const {
-    insertStatements,
-    deleteTargetBookingStatements,
+    rowStatements,
     bookingsMoved,
     bookingsSkipped,
     bookingsReplacedTarget,
-  } = applyBookingDecisions(targetId, diff, decision);
+    copiedRows,
+  } = mergeBookingWrites(sourceId, targetId, diff.bookingItems, (item) =>
+    copiesSourceBooking(item, decision),
+  );
 
-  // Free-text answers are not part of the merge diff UI. Load both attendees'
-  // text answers BEFORE the batch below deletes the source's rows, then merge
-  // them with the target taking precedence — so a source-only text answer is
-  // adopted (matching how source-only choice answers are) instead of being
-  // dropped, while a target answer is never silently overwritten.
-  const [targetTextAnswers, sourceTextAnswers] = await Promise.all([
-    getAttendeeTextAnswers(targetId, privateKey),
-    getAttendeeTextAnswers(sourceId, privateKey),
-  ]);
-  const mergedTextAnswers = new Map([
-    ...sourceTextAnswers,
-    ...targetTextAnswers,
-  ]);
+  // Free-text answers are not part of the merge diff UI. They are read now,
+  // before the batch below deletes the source's rows.
+  const freeTexts = await mergedFreeTexts(
+    targetId,
+    sourceId,
+    privateKey,
+    copiedRows,
+  );
 
   // --- 4. Resolve decision-17 money for the discarded conflicting bookings ---
   const {
@@ -735,11 +572,8 @@ export const applyAttendeeMerge = async (
   // (rather than an interactive transaction that posted each reversal leg with its
   // own read-then-write) keeps the write lock held for one round-trip regardless
   // of how many bookings the merged person has.
-  const rowStatements: SqlStatement[] = [
-    // Delete target bookings that are being replaced
-    ...deleteTargetBookingStatements,
-    // Insert moved/replaced source bookings
-    ...insertStatements,
+  rowStatements.push(
+    targetLineAnswersDelete(targetId),
     ...checkoutStageDeleteStatements(sql`${targetId}`),
     // An old source without payment provenance makes the merged history
     // unqualified too; carry that fact before deleting its attendee row.
@@ -766,7 +600,7 @@ export const applyAttendeeMerge = async (
     // account-id mutation — so its financial history follows the merged person
     // rather than stranding on the deleted source (plan §5.17).
     ...repointAttendeeStatements(sourceId, targetId),
-  ];
+  );
   // The reversal legs un-bill each discarded booking and credit / write off its
   // cash; built as INSERT OR IGNORE statements so they ride the same batch as the
   // repoint that just moved those legs onto the target.
@@ -778,10 +612,7 @@ export const applyAttendeeMerge = async (
   // lets the save's replace re-create the encrypted strings it drops.
   const mergedAnswerSet = {
     answerIds: [...finalAnswers.values()],
-    textAnswers: [...mergedTextAnswers].map(([questionId, text]) => ({
-      questionId,
-      text,
-    })),
+    ...freeTexts,
   };
   // The re-encryption runs here, before the transaction opens, so it holds
   // no write lock.

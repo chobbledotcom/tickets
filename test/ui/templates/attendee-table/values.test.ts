@@ -233,6 +233,7 @@ attendeeTableSuite(() => {
 
 const questions: QuestionWithAnswers[] = [
   {
+    answerLevel: "booking",
     answers: [
       { active: true, id: 11, questionId: 1, sortOrder: 0, text: "Vegan" },
       { active: true, id: 12, questionId: 1, sortOrder: 1, text: "None" },
@@ -243,6 +244,7 @@ const questions: QuestionWithAnswers[] = [
     text: "Dietary needs",
   },
   {
+    answerLevel: "booking",
     answers: [],
     assignAll: false,
     displayType: "free_text",
@@ -269,7 +271,7 @@ describe("getAnswerDisplay", () => {
     };
     const maps = buildAnswerMaps(questions);
     const display = getAnswerDisplay(
-      7,
+      makeRow({ attendee: testAttendee({ id: 7 }) }),
       questionData,
       maps.answerTextMap,
       maps.answerQuestionMap,
@@ -284,7 +286,7 @@ describe("getAnswerDisplay", () => {
     const maps = buildAnswerMaps(questions);
     const display = (attendeeId: number) =>
       getAnswerDisplay(
-        attendeeId,
+        makeRow({ attendee: testAttendee({ id: attendeeId }) }),
         {
           attendeeAnswerMap: new Map([
             [7, [11]],
@@ -307,7 +309,7 @@ describe("getAnswerDisplay", () => {
       questions,
     };
     const display = getAnswerDisplay(
-      7,
+      makeRow({ attendee: testAttendee({ id: 7 }) }),
       questionData,
       new Map([[99, "Vegan"]]),
       new Map<number, string>(),

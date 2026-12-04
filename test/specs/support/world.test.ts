@@ -14,6 +14,7 @@ import {
   keepsAnswerAs,
   keepWhatTheyWereTold,
   scenarioEnv,
+  step,
   stillThere,
   type TicketsWorld,
   theBooking,
@@ -142,6 +143,21 @@ describe("the story's shared lookups", () => {
         return Promise.resolve("gone");
       })(world, "Directions", "directions");
       expect(given).toEqual([world, "Directions", "directions"]);
+    });
+  });
+
+  describe("binding a helper as a Cucumber step", () => {
+    test("passes the bound world ahead of step arguments and matches Cucumber arity", async () => {
+      const world = worldRemembering();
+      const bound = step(
+        (givenWorld: TicketsWorld, label: string, count: number) => {
+          givenWorld.things.remember("told", label, `${label}:${count}`);
+          return Promise.resolve();
+        },
+      );
+      expect(bound.length).toBe(2);
+      await bound.call(world, "Pottery", 3);
+      expect(world.things.require("told", "Pottery")).toBe("Pottery:3");
     });
   });
 });

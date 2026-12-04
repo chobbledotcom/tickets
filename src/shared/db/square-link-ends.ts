@@ -12,10 +12,16 @@
 
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { execute, queryAll } from "#db/client.ts";
+import { stagedLinkEndStatement } from "#db/checkout-pending-answers.ts";
+import {
+  execute,
+  executeBatch,
+  executeBatchWithResults,
+  queryAll,
+} from "#db/client.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlList } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import {
   LINK_END_CHECKABLE_NODES,
@@ -68,30 +74,38 @@ export const getDueSquareLinkEnds = async (): Promise<DueSquareLinkEnd[]> => {
   }));
 };
 
-/**
- * Stage the cancel handle for a checkout the moment Square accepts it. The
- * first attempt lands exactly at the window, so no claim can end a link the
- * buyer can still pay. A retried checkout is a new order, so a new row — no
- * conflict can name an existing one.
- */
-export const stageSquareLinkEnd = async (
+/** Arguments that stage a cancel handle once Square accepts a checkout. */
+type StageSquareLinkEndArgs = [
   sessionId: string,
   linkId: string,
   linkEndsAt: string,
-): Promise<void> => {
+];
+
+/** Statement that stages the cancel handle for a checkout once Square accepts
+ * it. The first attempt lands at the window, so no claim can end a link the
+ * buyer can still pay. A retried checkout is a new order, so no conflict can
+ * name an existing row. */
+export const stageSquareLinkEndStatement = async (
+  ...[sessionId, linkId, linkEndsAt]: StageSquareLinkEndArgs
+): Promise<SqlStatement> => {
   const sessionIndex = await hmacHash(sessionId);
   const sealedHandle = await encrypt(linkId);
   const state = squareLinkEndMoveTo("unwritten", "checkout_created");
-  await execute(
-    insertInto(tables.square_link_ends, {
-      createdAt: nowIso(),
-      linkEndsAt,
-      nextAttemptAt: linkEndsAt,
-      sealedHandle,
-      sessionIndex,
-      state,
-    }),
-  );
+  return insertInto(tables.square_link_ends, {
+    createdAt: nowIso(),
+    linkEndsAt,
+    nextAttemptAt: linkEndsAt,
+    sealedHandle,
+    sessionIndex,
+    state,
+  });
+};
+
+/** Stage the cancel handle for a checkout once Square accepts it. */
+export const stageSquareLinkEnd = async (
+  ...args: StageSquareLinkEndArgs
+): Promise<void> => {
+  await execute(await stageSquareLinkEndStatement(...args));
 };
 
 /** Write a state and an attempt time to a row that is still as this worker
@@ -148,32 +162,41 @@ export const applySquareLinkEndEvent = async (
 ): Promise<boolean> => {
   const to = squareLinkEndMoveTo(row.state, event);
   if (to === "gone") {
-    return deleteSquareLinkEnd(row.sessionIndex, row.state, row.claimedAt);
+    // Text that the earlier release staged keeps the end the task saw, in
+    // the same batch that takes the handle away.
+    const [removed] = await executeBatchWithResults([
+      handleDelete(row.sessionIndex, row.state, row.claimedAt),
+      stagedLinkEndStatement(row.sessionIndex),
+    ]);
+    return removed!.rowsAffected > 0;
   }
   return moveRowAsRead(row, to, nextAttemptFor(event));
 };
 
-/** Delete one row by its index, fenced on the state — and, for a claimed
- * row, the attempt time — it was read with. */
-const deleteSquareLinkEnd = async (
+/** The delete of one row by its index, fenced on the state — and, for a
+ * claimed row, the attempt time — it was read with. */
+const handleDelete = (
   sessionIndex: string,
   state: string,
   claimedAt?: string,
-): Promise<boolean> =>
-  executeChangedRow(
-    deleteFrom(tables.square_link_ends).where({
-      sessionIndex,
-      state,
-      ...(claimedAt === undefined ? {} : { nextAttemptAt: claimedAt }),
-    }),
-  );
+): SqlStatement =>
+  deleteFrom(tables.square_link_ends).where({
+    sessionIndex,
+    state,
+    ...(claimedAt === undefined ? {} : { nextAttemptAt: claimedAt }),
+  });
 
 /**
  * Take the handle row away when a payment completes. Conditional on
  * `pending`, so a row the task already claimed stays with the task: its own
  * delete refusal will name the paid order. A Square link dies with its first
- * payment either way.
+ * payment either way, so the staged text keeps this moment as its end. A
+ * delivery that does not settle leaves that text for a webhook retry.
  */
 export const forgetSquareLinkEnd = async (sessionId: string): Promise<void> => {
-  await deleteSquareLinkEnd(await hmacHash(sessionId), "pending");
+  const sessionIndex = await hmacHash(sessionId);
+  await executeBatch([
+    handleDelete(sessionIndex, "pending"),
+    stagedLinkEndStatement(sessionIndex),
+  ]);
 };

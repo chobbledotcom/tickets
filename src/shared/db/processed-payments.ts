@@ -136,6 +136,24 @@ export const deleteAllStaleReservations = async (): Promise<number> => {
   return result.rowsAffected;
 };
 
+const paymentSessionRead = (sessionId: string) =>
+  from(tables.processed_payments)
+    .where({ paymentSessionId: sessionId })
+    .pick(
+      "paymentSessionId",
+      "attendeeId",
+      "processedAt",
+      "ticketTokens",
+      "failureData",
+      "paymentReference",
+    );
+
+/** A receipt can read the payment row but cannot reserve it. */
+export const readSessionPaymentOrNull = (
+  sessionId: string,
+): Promise<ProcessedPayment | null> =>
+  queryOnePrimary<ProcessedPayment>(paymentSessionRead(sessionId));
+
 /**
  * Reserve a payment session for processing (first phase of two-phase lock).
  * Missing and stale unresolved rows are claimed atomically. Existing fresh,
@@ -174,16 +192,7 @@ export const reserveSession = async (
         },
       },
     ).returning("paymentSessionId"),
-    from(tables.processed_payments)
-      .where({ paymentSessionId: sessionId })
-      .pick(
-        "paymentSessionId",
-        "attendeeId",
-        "processedAt",
-        "ticketTokens",
-        "failureData",
-        "paymentReference",
-      ),
+    paymentSessionRead(sessionId),
   ]);
   if (resultRows(claimResult!)[0] !== undefined) return { reserved: true };
   const existing = resultRows<ProcessedPayment>(lookupResult!)[0];
@@ -382,6 +391,25 @@ export const parseSessionFailure = async (
     throw new Error(`${FAILURE_DATA_CONTEXT}: invalid terminal session state`);
   }
   return state.outcome;
+};
+
+/** What a payment row holds. A booked row's slot can carry the owner's refund
+ * work, so only a row with no booking holds a final outcome. */
+export type RowHolding =
+  | { readonly kind: "booked"; readonly attendeeId: number }
+  | { readonly kind: "handled"; readonly failure: StoredPaymentFailure }
+  | { readonly kind: "none" };
+
+export const rowHolding = async ({
+  attendeeId,
+  failureData,
+}: Pick<
+  ProcessedPayment,
+  "attendeeId" | "failureData"
+>): Promise<RowHolding> => {
+  if (attendeeId !== null) return { attendeeId, kind: "booked" };
+  const failure = await parseSessionFailure(failureData);
+  return failure === null ? { kind: "none" } : { failure, kind: "handled" };
 };
 
 /**

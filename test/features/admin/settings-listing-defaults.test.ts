@@ -72,6 +72,16 @@ describe("admin > listing defaults form parse > urls", () => {
   });
 });
 
+describe("admin > listing defaults form parse > site button text", () => {
+  test("reads the text and stores it only when set", () => {
+    expect(ok(parse("bookNowText=Get+tickets")).bookNowText).toBe(
+      "Get tickets",
+    );
+    expect("bookNowText" in ok(parse("bookNowText="))).toBe(false);
+    expect("bookNowText" in ok(parse(""))).toBe(false);
+  });
+});
+
 describe("admin > listing defaults form parse > bookable days", () => {
   test("only set when enabled, in canonical order", () => {
     const value = ok(

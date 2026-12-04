@@ -19,7 +19,6 @@ import { DAY_MS } from "#shared/time-constants.ts";
  * dates, status — shown in the bookings table at the top of the edit page.
  */
 export type AttendeeBooking = {
-  assignBuiltSite: boolean;
   listingId: number;
   listingName: string;
   listingActive: boolean;
@@ -39,20 +38,18 @@ export type SharedDates = {
   startDate: string;
   /** Shared day count (≥ 1). */
   dayCount: number;
-  /** True when the existing daily bookings disagree on start date or duration —
-   * saving will normalise them all onto the one chosen range. */
+  /** True when the existing daily bookings disagree on start date or duration. */
   hasMixedTimings: boolean;
 };
 
-/** Whole-day span of a stored booking row, or null when it has no range. */
-export const bookingDurationDays = (
-  booking: ListingAttendeeRow,
-): number | null => {
-  if (!booking.start_at || !booking.end_at) return null;
+/** Whole-day span of a stored booking row. A row with no range, or a range
+ * shorter than one day, spans one day. */
+export const bookingDurationDays = (booking: ListingAttendeeRow): number => {
+  if (!booking.start_at || !booking.end_at) return 1;
   const ms =
     new Date(booking.end_at).getTime() - new Date(booking.start_at).getTime();
   const days = Math.round(ms / DAY_MS);
-  return days >= 1 ? days : null;
+  return days >= 1 ? days : 1;
 };
 
 /**
@@ -70,7 +67,6 @@ export const attendeeBookingsFromLines = (
     const { existingBooking: booking, listing } = line;
     if (!booking || !listing) return null;
     return {
-      assignBuiltSite: listing.assignBuiltSite,
       checkedIn: booking.checked_in,
       endAt: booking.end_at,
       listingActive: listing.active,
@@ -86,8 +82,8 @@ export const attendeeBookingsFromLines = (
 /**
  * Derive the shared date range from an attendee's existing bookings. Only dated
  * (daily) rows count. When they agree, that range is returned. When they
- * disagree, it seeds from the earliest start and longest duration and flags
- * mixed timings. The operator is then warned before saving normalises them.
+ * disagree, it seeds from the earliest start and longest duration. An edit
+ * preserves each existing range unless the operator changes the shared one.
  */
 export const resolveSharedDates = (
   bookings: ListingAttendeeRow[],
@@ -95,7 +91,7 @@ export const resolveSharedDates = (
   const dated = bookings
     .filter((b) => b.start_at && b.end_at)
     .map((b) => ({
-      duration: bookingDurationDays(b) ?? 1,
+      duration: bookingDurationDays(b),
       startDate: b.start_at!.slice(0, 10),
     }));
   if (dated.length === 0) {

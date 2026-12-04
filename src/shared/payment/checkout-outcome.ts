@@ -14,7 +14,7 @@ import { requireValue } from "#shared/required-value.ts";
 
 /** A checkout the buyer can go to, the provider's own refusal, or no session. */
 export type CheckoutOutcome =
-  | { kind: "checkout"; checkoutUrl: string }
+  | { kind: "checkout"; checkoutUrl: string; sessionId: string }
   | { kind: "checkout_refused"; error: string }
   | { kind: "checkout_failed" };
 
@@ -23,7 +23,11 @@ const checkoutOutcome = (result: CheckoutSessionResult): CheckoutOutcome => {
   if ("error" in result) {
     return { error: result.error, kind: "checkout_refused" };
   }
-  return { checkoutUrl: result.checkoutUrl, kind: "checkout" };
+  return {
+    checkoutUrl: result.checkoutUrl,
+    kind: "checkout",
+    sessionId: result.sessionId,
+  };
 };
 
 /** Ask this provider for a checkout session, and name its answer. */

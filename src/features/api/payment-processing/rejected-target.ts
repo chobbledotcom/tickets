@@ -13,7 +13,6 @@
 
 import { requirePublicStatusId } from "#db/attendee-statuses.ts";
 import {
-  type ProcessedPayment,
   prepareSessionFailure,
   releaseReservation,
 } from "#db/processed-payments.ts";
@@ -26,7 +25,7 @@ import type {
   SessionRejection,
 } from "#payment/validated-session.ts";
 import { attendeeBaseFields } from "#routes/api/payment-processing/create.ts";
-import { extractIntentFromMetadata } from "#routes/api/payment-processing/metadata.ts";
+import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
 import { loadRefundResume } from "#routes/api/payment-processing/placeholder-resume.ts";
 import {
   type RejectionHandler,
@@ -40,6 +39,7 @@ import {
 } from "#routes/api/payment-processing/rejected-money.ts";
 import { withRejectedSession } from "#routes/api/payment-processing/rejected-session.ts";
 import { settleRejectedSubscription } from "#routes/api/payment-processing/rejected-subscription.ts";
+import { keepRejectedOrderReceipt } from "#routes/api/payment-processing/settled-order.ts";
 import { staffPaymentDiagnostics } from "#routes/api/payment-processing/staff-diagnostics.ts";
 import {
   datelessGhostBookings,
@@ -59,47 +59,79 @@ const STORED_OUTCOME = {
   status: 400,
 } as const;
 
+/** What chasing a rejected charge found, and whether its order can give way
+ * to the receipt. The order stays while another delivery holds the session
+ * and stored no ghost yet, because that delivery reads the buyer from it. */
+type RecordedRejection = {
+  readonly outcome: RejectionOutcome;
+  readonly endsOrder: boolean;
+};
+
+/** A refund that moved no money stores no ghost, so only a settled refund
+ * ends the order. */
+const recordedAs = (outcome: RejectionOutcome): RecordedRejection => ({
+  endsOrder: outcome.refunded && outcome.settled,
+  outcome,
+});
+
 /**
  * Refund a rejected paid charge and, when the money came back, persist its
  * quantity-0 ghost and Money legs so the authority records mechanically.
  */
-export const settleRejectedCharge: RejectionHandler = async (rejection) => {
+const refundAndRecordRejectedCharge = async (
+  rejection: SessionRejection,
+): Promise<RecordedRejection> => {
   if (
     rejection.reason === "malformed_charge" &&
     rejection.subscription !== undefined
   ) {
-    return settleRejectedSubscription(rejection);
+    return recordedAs(await settleRejectedSubscription(rejection));
   }
   const outcome = await refundRejectedCharge(rejection);
   const returned = outcome.returned;
   // Only a malformed_charge rejection can carry returned money — a blank
   // reference names no charge, so refundRejectedCharge never refunds one.
   if (rejection.reason !== "malformed_charge" || returned === null) {
-    return outcome;
+    return recordedAs(outcome);
   }
   return withRejectedSession(rejection.sessionId, async (reservation) => {
-    if (!reservation.reserved) {
-      await resumeRejectedTarget(rejection, returned, reservation.existing);
-    } else {
+    if (reservation.reserved) {
       await storeRejectedTarget(rejection, returned);
+      return { endsOrder: true, outcome };
     }
-    return outcome;
+    // No stored outcome: a racing delivery holds the row, or the session
+    // booked. Neither has a ghost to resume, and a racing holder still reads
+    // the buyer from the order.
+    if (reservation.existing.failureData === "") {
+      return { endsOrder: false, outcome };
+    }
+    await resumeRejectedTarget(rejection, returned);
+    return { endsOrder: true, outcome };
   });
 };
+
+export const settleRejectedCharge: RejectionHandler = async (rejection) => {
+  const { endsOrder, outcome } = await refundAndRecordRejectedCharge(rejection);
+  if (endsOrder) await keepRejectedOrderReceipt(rejection);
+  return outcome;
+};
+
+/** One step of the Money target work for a charge whose money came back. */
+type RejectedTargetStep = (
+  rejection: MalformedRejection,
+  returned: ReturnedRejectionReceipt,
+) => Promise<void>;
 
 /**
  * A redelivery that lost the fence: when an earlier delivery stored the
  * target but crashed before its money records finished, the ghost's anchor
  * row still holds the claim — rebuild the completion from durable rows and
- * finish it. A fresh empty hold (racing delivery), a finalized row, or a
- * free anchor all leave nothing to resume.
+ * finish it. A free anchor leaves nothing to resume.
  */
-const resumeRejectedTarget = async (
-  rejection: MalformedRejection,
-  returned: ReturnedRejectionReceipt,
-  existing: ProcessedPayment,
-): Promise<void> => {
-  if (existing.attendeeId !== null || existing.failureData === "") return;
+const resumeRejectedTarget: RejectedTargetStep = async (
+  rejection,
+  returned,
+) => {
   const reference = taggedPaymentReference(
     rejection.provider,
     rejection.paymentReference,
@@ -115,7 +147,7 @@ const resumeRejectedTarget = async (
   );
   if (search.target === null) return;
   const intent = requireValue(
-    extractIntentFromMetadata(rejection.metadata),
+    await extractIntent(rejection),
     `Resumed rejected session ${rejection.sessionId} lost its readable metadata`,
   );
   const authority = await readRejectedAuthority(returned, rejection.sessionId);
@@ -166,11 +198,8 @@ export const answerRejectedSession = async (
   );
 };
 
-const storeRejectedTarget = async (
-  rejection: MalformedRejection,
-  returned: ReturnedRejectionReceipt,
-): Promise<void> => {
-  const intent = extractIntentFromMetadata(rejection.metadata);
+const storeRejectedTarget: RejectedTargetStep = async (rejection, returned) => {
+  const intent = await extractIntent(rejection);
   if (intent === null) {
     // The metadata cannot name the booking lines, so there is nothing true
     // to store. Give the row back and keep today's behavior: the authority

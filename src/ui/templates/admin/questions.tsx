@@ -9,7 +9,7 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   answerTextForm,
-  questionTextForm,
+  getQuestionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import { flatText } from "#shared/flat-text.ts";
@@ -77,7 +77,7 @@ export const adminQuestionsPage = (
   totalListings = 0,
 ): string =>
   reorderableListPage({
-    addFormHtml: questionTextForm.render(),
+    addFormHtml: getQuestionTextForm().render(),
     addLabel: t("questions.add_submit"),
     columns: [
       {
