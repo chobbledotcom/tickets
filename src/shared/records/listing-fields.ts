@@ -63,6 +63,7 @@ export const LISTING_FIELDS = [
   { key: "name", kind: "name", label: "common.name", required: true },
   { key: "nonTransferable", kind: "switch" },
   { key: "purchaseOnly", kind: "switch" },
+  { key: "bookNowText", kind: "privateText" },
   // A subscription offer: the recurring price each period, and its interval.
   // A price of 0 with no interval means the listing takes no subscriptions.
   {

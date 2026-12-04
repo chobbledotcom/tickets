@@ -425,6 +425,10 @@ const listingFields = (view: ListingFormView = openView()) => {
       section: "options",
     },
     {
+      ...fieldBase("bookNowText", "book_now_text", "options", words),
+      type: "text",
+    },
+    {
       ...checkboxField("bookableAlone", {
         hint: t("fields.listing.bookable_alone_hint"),
         label: t("fields.listing.bookable_alone"),

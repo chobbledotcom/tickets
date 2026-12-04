@@ -27,6 +27,7 @@ export const testListing = (overrides: Partial<Listing> = {}): Listing => ({
   attachmentUrl: "",
   bookableAlone: false,
   bookableDays: [...VALID_DAY_NAMES],
+  bookNowText: "",
   canPayMore: false,
   closesAt: null,
   created: "2024-01-01T00:00:00Z",
@@ -257,6 +258,7 @@ export const testListingInput = (
  *  column defaults. */
 /* jscpd:ignore-start -- static data, not code */
 export const baseListingForm: Record<string, string> = {
+  bookNowText: "",
   durationDays: "1",
   maxAttendees: "100",
   maximumDaysAfter: "90",

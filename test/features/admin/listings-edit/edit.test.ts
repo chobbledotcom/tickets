@@ -126,6 +126,19 @@ describeWithEnv("what an editor may not change", { db: true }, () => {
 });
 
 describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
+  test("saves the listing's own button text", async () => {
+    const listing = await createTestListing({ name: "Button Text" });
+
+    await adminMultipartPost(
+      `/admin/listing/${listing.id}/edit`,
+      buildUpdateListingForm({ bookNowText: "Get tickets" }, listing),
+    );
+
+    expect((await getListingWithCount(listing.id))!.bookNowText).toBe(
+      "Get tickets",
+    );
+  });
+
   test("records the change in the activity log", async () => {
     const listing = await createTestListing({ name: "Before Log" });
 

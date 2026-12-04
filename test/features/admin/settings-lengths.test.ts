@@ -48,6 +48,24 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     }
   });
 
+  test("renders the listing defaults button text limit", async () => {
+    const html = await (await adminGet("/admin/listing-defaults")).text();
+    const control =
+      html.match(/<input\b[^>]*name="bookNowText"[^>]*>/)?.[0] ?? "";
+    assertStringIncludes(control, `maxlength="${MAX_INPUT_LENGTH}"`);
+  });
+
+  test("refuses crafted listing defaults button text past its browser limit", async () => {
+    const { response } = await adminFormPost("/admin/listing-defaults", {
+      bookNowText: "x".repeat(MAX_INPUT_LENGTH + 1),
+    });
+    expectFlash(
+      response,
+      expect.stringContaining(`${MAX_INPUT_LENGTH} characters or fewer`),
+      false,
+    );
+  });
+
   for (const [route, name, limit] of cases) {
     test(`refuses a crafted ${name} past its browser limit`, async () => {
       const { response } = await adminFormPost(`/admin/settings/${route}`, {

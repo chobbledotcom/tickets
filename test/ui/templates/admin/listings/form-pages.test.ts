@@ -44,6 +44,7 @@ describe("adminListingNewPage", () => {
       "Add Listing",
       'name="name"',
       'name="maxAttendees"',
+      'name="bookNowText"',
       'name="thankYouUrl"',
       'name="unitPrice"',
       // The generic form uses the neutral item vocabulary.

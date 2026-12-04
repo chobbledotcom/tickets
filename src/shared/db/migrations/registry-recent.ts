@@ -176,5 +176,10 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
   ),
   // A review can name the product, category, news post, or page it is about.
   entry("2026-11-30_review_uses", () => import("./2026-11-30_review_uses.ts")),
+  // The optional words on a listing's public booking button.
+  entry(
+    "2026-12-04_listing_book_now_text",
+    () => import("./2026-12-04_listing_book_now_text.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

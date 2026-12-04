@@ -110,6 +110,7 @@ const createListingBoxes = (
     ...checked("assignBuiltSite", input.assignBuiltSite),
     ...checked("bookableAlone", input.bookableAlone),
     bookableDays: input.bookableDays ?? [],
+    bookNowText: input.bookNowText ?? "",
     ...checked("canPayMore", input.canPayMore),
     closesAtDate: closesAtParts.date,
     closesAtTime: closesAtParts.time,
@@ -207,6 +208,7 @@ const buildUpdateStringFields = (
   existing: ListingWithCount,
 ): TestFormValues => ({
   bookableDays: pickField(updates.bookableDays, existing.bookableDays),
+  bookNowText: formatOptional(updates.bookNowText, existing.bookNowText),
   description: pickField(updates.description, existing.description),
   fields: repeated(pickField(updates.fields, existing.fields)),
   listingType: pickField(updates.listingType, existing.listingType),
