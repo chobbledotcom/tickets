@@ -5,7 +5,7 @@ import {
   restoreClaimedNotificationFlags,
 } from "#db/attendees/notification-flags.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { flatMap, mapNotNullish, mapParallel, unique } from "#fp";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import {

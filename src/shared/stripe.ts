@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
 import type { Money } from "#payment/money.ts";
 import { askProvider, type ProviderCall } from "#payment/provider-call.ts";

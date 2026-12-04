@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One home for the payment webhook URL: the route Stripe/Square/SumUp deliver
  * signed payment callbacks to, and the page a customer's browser lands on

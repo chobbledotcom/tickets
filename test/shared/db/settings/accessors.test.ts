@@ -3,34 +3,31 @@ import { describe, it as test } from "@std/testing/bdd";
 import {
   boolUpdate,
   ENCRYPTED_KEY_SET,
-  generatedAccessors,
+  generatedUpdaters,
   PLAINTEXT_KEY_SET,
   rawUpdate,
   timestampUpdate,
 } from "#db/settings/accessors.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** Whether the generated getters and updaters hold an accessor of this name. */
 const accessorParts = (name: string) => ({
-  getter: Object.hasOwn(generatedAccessors.getters, name),
-  updater: Object.hasOwn(generatedAccessors.updaters, name),
+  getter: Object.hasOwn(settingsRead, name),
+  updater: Object.hasOwn(generatedUpdaters, name),
 });
 
 describe("db > settings accessors getters", () => {
   test("reads the generated getter from the snapshot at read time", () => {
     settings.setForTest({ sms_gateway_base_url: "https://gw.example" });
     try {
-      expect(generatedAccessors.getters.smsGatewayBaseUrl).toBe(
-        "https://gw.example",
-      );
+      expect(settingsRead.smsGatewayBaseUrl).toBe("https://gw.example");
       settings.setForTest({ sms_gateway_base_url: "https://other.example" });
 
       // The getter reads at read time. A frozen copy would keep the first
       // value here.
-      expect(generatedAccessors.getters.smsGatewayBaseUrl).toBe(
-        "https://other.example",
-      );
+      expect(settingsRead.smsGatewayBaseUrl).toBe("https://other.example");
     } finally {
       settings.clearTestOverrides();
     }
@@ -39,9 +36,7 @@ describe("db > settings accessors getters", () => {
   test("keeps every generated getter on its own snapshot field", () => {
     settings.setForTest({ business_email: "owner@example.com" });
     try {
-      expect(generatedAccessors.getters.businessEmail).toBe(
-        "owner@example.com",
-      );
+      expect(settingsRead.businessEmail).toBe("owner@example.com");
     } finally {
       settings.clearTestOverrides();
     }
@@ -71,8 +66,8 @@ describe("db > settings accessors getters", () => {
       welcome_enabled: true,
     });
     try {
-      expect(generatedAccessors.getters.calendarFeedsGroupBy).toBe("listings");
-      expect(generatedAccessors.getters.welcomeEnabled).toBe(true);
+      expect(settingsRead.calendarFeedsGroupBy).toBe("listings");
+      expect(settingsRead.welcomeEnabled).toBe(true);
     } finally {
       settings.clearTestOverrides();
     }
@@ -84,7 +79,7 @@ describeWithEnv(
   { db: true, encryptionKey: true },
   () => {
     test("an encrypted updater stores ciphertext and mirrors the plaintext", async () => {
-      await generatedAccessors.updaters.businessEmail("owner@example.com");
+      await generatedUpdaters.businessEmail("owner@example.com");
 
       const storedAtRest = settings.getCachedRaw(CONFIG_KEYS.BUSINESS_EMAIL);
       expect(storedAtRest).not.toBeNull();
@@ -93,7 +88,7 @@ describeWithEnv(
     });
 
     test("a plaintext updater stores the value verbatim", async () => {
-      await generatedAccessors.updaters.smsGatewayBaseUrl("https://gw.example");
+      await generatedUpdaters.smsGatewayBaseUrl("https://gw.example");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.SMS_GATEWAY_BASE_URL)).toBe(
         "https://gw.example",
@@ -133,14 +128,14 @@ describeWithEnv(
     });
 
     test("a generated choice updater stores the value and mirrors it", async () => {
-      await generatedAccessors.updaters.listingMode("image");
+      await generatedUpdaters.listingMode("image");
 
       expect(settings.getCachedRaw(CONFIG_KEYS.LISTING_MODE)).toBe("image");
       expect(settings.listingMode).toBe("image");
     });
 
     test("a generated switch updater stores the word the row holds", async () => {
-      await generatedAccessors.updaters.reviewsEnabled(true);
+      await generatedUpdaters.reviewsEnabled(true);
 
       expect(settings.getCachedRaw(CONFIG_KEYS.REVIEWS_ENABLED)).toBe("true");
       expect(settings.reviewsEnabled).toBe(true);

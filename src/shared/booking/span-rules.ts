@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The declared span rules of booking. The one table says, per listing kind,
  * which spans it serves, which dates it can start, and which span a parent

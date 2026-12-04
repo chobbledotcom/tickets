@@ -13,7 +13,7 @@ import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { identity, mapById } from "#fp";
 import { t } from "#i18n";
 import {

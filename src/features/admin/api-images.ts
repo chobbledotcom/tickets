@@ -57,7 +57,7 @@ import {
   recordJsonPolicy,
 } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { deleteImageStorageFilesStrict } from "#shared/storage-cleanup.ts";
 import {
   type AdminLevel,

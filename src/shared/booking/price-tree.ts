@@ -1,3 +1,4 @@
+// effects: pure
 import { childDaysFromParent, childSupportsDays } from "#booking/model.ts";
 import {
   type BookingNode,

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Build the combined ticket URL from attendee tokens
  */

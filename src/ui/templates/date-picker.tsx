@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Reusable, link-based date picker: a small month calendar above a navigable
  * dropdown of the same dates. Selectable dates render as links; non-selectable

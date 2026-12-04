@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The judge applied to the submitted cart. Every in-cart option's question
  * goes to the one option-demand judge with the buyer's own child choices.

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Listings CSV export. Describes each listing column once (header + how to read
  * the cell) and hands the listings and columns to the pure {@link CSV.generate}.

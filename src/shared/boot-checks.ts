@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Fail-fast validation for environment/configuration that must be sane before
  * the app starts accepting requests. Keep checks here when they are global

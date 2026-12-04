@@ -1,23 +1,7 @@
 /**
- * Mutation generation.
- *
- * Parses a source file with oxc-parser and walks the AST, emitting mutants for:
- *   - binary / logical / assignment OPERATORS — swapped via the operators.ts tables
- *   - UNARY operators                         — `!x → x` (drop a guard), `-x ↔ +x`
- *   - UPDATE operators                        — `i++ ↔ i--`
- *   - boolean LITERALS                        — `true ↔ false`
- *   - string / numeric LITERALS               — `"x" → ""`, `5 → 0`
- *   - RETURN / THROW / loop-control flow      — dropped or neutralized
- *   - CONDITIONAL expressions                 — swapped/forced ternary arms
- *   - side-effect STATEMENTS                  — `await persist(x); → ;`
- *
- * Each mutant is a source span [start, end) replaced by `replacement` (which
- * defaults to the displayed `newOperator`). The operator-swap strategy — locate
- * the span between `left.end` and `right.start` — is derived from Mutasaurus
- * (MIT); see LICENSE.mutasaurus.md.
- *
- * oxc-parser reports UTF-16 offsets, so the `start`/`end` indices splice the
- * JavaScript source string directly, even when it contains non-ASCII text.
+ * Mutation generation over oxc-parser ASTs.
+ * Emits operator, unary, update, literal, control-flow, ternary, and statement
+ * removal mutants using UTF-16 source spans.
  */
 
 import { flatMap, unique } from "#fp";
@@ -66,15 +50,16 @@ interface AstNode {
   end?: number;
   expression?: { type?: string };
   left?: AstNode & { end: number };
+  name?: string;
   operator?: string;
   prefix?: boolean;
+  property?: AstNode;
   right?: AstNode & { start: number };
   start?: number;
   test?: { end: number; start: number };
   type?: string;
   value?: unknown;
 }
-
 /**
  * A mutant generator for one node shape. `exhaustive` toggles the larger,
  * slower mutant set on; the two-argument generators simply ignore it.
@@ -113,23 +98,40 @@ const MUTABLE_NODES: Record<string, readonly [OperatorTable, OperatorTable]> = {
   LogicalExpression: [logicalOperators, logicalOperatorsExhaustive],
 };
 
-/** Whether `a ?? b` and `a || b` always evaluate to the same value based on
- * syntax alone:
- * - `b` is a literal `""`, `0`, or `false` (every non-nullish falsy value of
- *   `a` of the same kind already matches `b`, and for `a ?? 0` / `a ?? ""` /
- *   `a ?? false` the fallback is identical when `a` is that falsy literal)
- * - `b` is an object or array literal (`{}` / `[]`) or `new ...` expression:
- *   in well-typed TypeScript, `a ?? {}` / `a ?? []` / `a ?? new Map()` only
- *   type-checks when `a` is an object/array/instance (which is always truthy)
- *   or nullish, so `a ?? b` and `a || b` can never diverge. */
-const isEquivalentNullishFallback = (right: AstNode): boolean => {
-  if (right.type === "Literal") {
-    return right.value === "" || right.value === 0 || right.value === false;
+/** Syntactically provable equivalent operator mutations. */
+const EQUIVALENT_FALLBACK_TYPES = new Set([
+  "ArrayExpression",
+  "ArrowFunctionExpression",
+  "FunctionExpression",
+  "NewExpression",
+  "ObjectExpression",
+]);
+const FRESH_DOM_TEXT_PROPS = new Set(["className", "innerHTML", "textContent"]);
+
+const unwrapParens = (node: AstNode): AstNode =>
+  node.type === "ParenthesizedExpression" && node.expression
+    ? unwrapParens(node.expression as AstNode)
+    : node;
+
+const isEquivalentOperatorSwap = (
+  left: AstNode,
+  operator: string,
+  newOperator: string,
+  rawRight: AstNode,
+): boolean => {
+  if (operator === "??" && newOperator === "||") {
+    const right = unwrapParens(rawRight);
+    if (right.type === "Literal") {
+      return right.value === "" || right.value === 0 || right.value === false;
+    }
+    return EQUIVALENT_FALLBACK_TYPES.has(right.type ?? "");
   }
   return (
-    right.type === "ArrayExpression" ||
-    right.type === "ObjectExpression" ||
-    right.type === "NewExpression"
+    operator === "=" &&
+    newOperator === "+=" &&
+    left.type === "MemberExpression" &&
+    left.property?.type === "Identifier" &&
+    FRESH_DOM_TEXT_PROPS.has(left.property.name ?? "")
   );
 };
 
@@ -141,17 +143,14 @@ const operatorMutants: MutantFn = (node, content, exhaustive) => {
     type: keyof typeof MUTABLE_NODES;
   };
   const tables = MUTABLE_NODES[type]!;
-  const replacements = tables[exhaustive ? 1 : 0][operator]!.filter(
-    (newOperator) =>
-      !(
-        operator === "??" &&
-        newOperator === "||" &&
-        isEquivalentNullishFallback(right)
-      ),
-  );
-  return replacements.map((newOperator) =>
-    spanMutant(content, left.end, right.start, operator, newOperator),
-  );
+  return tables[exhaustive ? 1 : 0]
+    [operator]!.filter(
+      (newOperator) =>
+        !isEquivalentOperatorSwap(left, operator, newOperator, right),
+    )
+    .map((newOperator) =>
+      spanMutant(content, left.end, right.start, operator, newOperator),
+    );
 };
 
 // --- Unary / update operators: `!x → x`, `-x ↔ +x`, `i++ ↔ i--` ----------

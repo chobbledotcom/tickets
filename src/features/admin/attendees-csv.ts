@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The standard attendee columns are shared with the calendar export. This
  * module owns the attendee-specific formatting and the optional date,

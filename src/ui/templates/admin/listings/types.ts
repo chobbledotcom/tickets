@@ -42,7 +42,6 @@ export type ListingPanelOptions = ListingPanelSharedOptions & {
   allowedDomain: string;
   list: RosterListView;
   phonePrefix?: string | undefined;
-  hasEmailableAttendees?: boolean | undefined;
   childNames?: string[] | undefined;
   paymentReferenceAttendeeIds?: ReadonlySet<number> | undefined;
   pairBookings: PairBookings;

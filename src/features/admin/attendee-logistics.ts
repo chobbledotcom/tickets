@@ -13,7 +13,7 @@ import {
   type LogisticsAssignment,
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import {
   type AttendeeFormLine,

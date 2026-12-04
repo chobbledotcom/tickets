@@ -131,7 +131,6 @@ scripts/verify-models/shared-group-capacity.ts::SCENARIOS.18~1piew2n  18 → 0 a
 # factFor reads number | undefined; the only falsy number is 0, which is the
 # fallback itself, so ?? and || agree for every input.
 
-scripts/verify-models/largest-remainder-split.ts::eligibleFor~0l3q3lq  ?? → || audited:1tndw7c # the operand is a function or undefined; a function is truthy, so only undefined reaches the fallback
 # scripts/verify-models/door-scan.ts: the generator's only output is the
 # derived fact set, so a mutant that leaves every fact unchanged is
 # equivalent for any consumer, including the checker.

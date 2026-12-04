@@ -1,3 +1,4 @@
+// effects: pure
 import { type TicketListing, ticketsThatFitInPool } from "#booking/model.ts";
 import {
   type BookingNode,

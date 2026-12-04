@@ -22,7 +22,7 @@ import {
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { loadAttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   fieldById,
   filter,

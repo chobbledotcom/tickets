@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
 import type { TaxSavePreview } from "#shared/tax/save.ts";

@@ -2,7 +2,7 @@
  * Middleware functions for request processing
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { BUNNY_FONTS_ORIGIN } from "#routes/public/bunny-fonts.ts";
 import { encodeBody } from "#routes/response.ts";

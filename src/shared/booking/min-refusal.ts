@@ -1,3 +1,4 @@
+// effects: pure
 import { bookingError } from "#booking/form.ts";
 import { quantityBelowMin } from "#booking/model.ts";
 

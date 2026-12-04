@@ -5,7 +5,7 @@
  * this file owns only the GET surface.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import {
   type ActionDef,
@@ -20,7 +20,7 @@ import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { ListingBanner } from "#templates/admin/listings/overview.tsx";
 import {
   CONTENT_ADMIN_LEVELS,

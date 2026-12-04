@@ -10,7 +10,7 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { packageDisplaysForRows } from "#db/groups/package-display.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   clearTokenAttempts,
   isTokenRateLimited,

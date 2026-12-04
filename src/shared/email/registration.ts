@@ -1,5 +1,5 @@
 import { toBase64 } from "#crypto/utils.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   type FreeTextAnswers,
   loadOrderAnswerLines,

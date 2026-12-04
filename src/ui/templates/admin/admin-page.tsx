@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The edit-panel and listing-link helpers that the admin page modules share.
  */

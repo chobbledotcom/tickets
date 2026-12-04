@@ -5,7 +5,7 @@
 import { t, tWithHoles } from "#i18n";
 import { guideOf, navActiveOf } from "#shared/admin-surface/faces.ts";
 import { SCANNER_JS_PATH } from "#shared/asset-paths.ts";
-import { getCurrentCsrfToken } from "#shared/csrf.ts";
+import { getCurrentCsrfToken } from "#shared/request-context.ts";
 import { SCANNER_WORDS, type ScannerWords } from "#shared/scanner-words.ts";
 import { guideFooter } from "#templates/admin/guide-footer.tsx";
 import { AdminNav } from "#templates/admin/nav.tsx";

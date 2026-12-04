@@ -5,8 +5,6 @@
   "src/shared/db/groups.ts": 691,
   "src/shared/db/migrations/schema-sync.ts": 622,
   "src/shared/merge/attendee-merge.ts": 814,
-  "src/shared/payment-helpers.ts": 612,
-  "src/shared/payment/refund-machine-spec.ts": 534,
   "test/features/admin/debug/server.test.ts": 628,
   "test/fp/collections.test.ts": 511,
   "test/integration/bunny-cdn/domain.test.ts": 584,

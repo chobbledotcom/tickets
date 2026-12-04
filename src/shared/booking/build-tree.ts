@@ -1,3 +1,4 @@
+// effects: pure
 import type { TicketListing } from "#booking/model.ts";
 import type { TreePackage } from "#booking/page-packages.ts";
 import { selectPriceRule } from "#booking/price-tree.ts";

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Booking fee calculation utility.
  * Used by Stripe, Square, and webhook validation.

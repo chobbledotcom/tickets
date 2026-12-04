@@ -1,3 +1,4 @@
+// effects: pure
 import { formatAtomicError, parseCustomPrice } from "#booking/form.ts";
 import {
   childCanBeBooked,

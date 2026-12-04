@@ -13,7 +13,7 @@ import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { LAZY_THUMBNAIL_FROM } from "#shared/images/picker.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { imageRecord } from "#shared/records/images.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,

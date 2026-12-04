@@ -1,3 +1,4 @@
+// effects: pure
 import { sumOf } from "#fp";
 import { t } from "#i18n";
 import {

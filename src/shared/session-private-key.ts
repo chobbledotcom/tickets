@@ -13,7 +13,7 @@
 import { getPrivateKeyFromSession } from "#crypto/hybrid.ts";
 
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { namedError } from "#shared/named-error.ts";
 import { getCachedSession } from "#shared/session-context.ts";
 

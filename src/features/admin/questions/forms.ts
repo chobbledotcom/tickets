@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The two question/answer form definitions, in their own leaf module so the
  * route modules and the page template can all import them without a cycle.

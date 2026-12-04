@@ -74,7 +74,6 @@ src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selec
 # assignments and SQL aliases whose mutations cannot change an observable result.
 src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:04c5s6o # split("T")[0] always exists, and the empty input returned before this line
 src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:04c5s6o # publicLinkPath is absent or a function, so both boolean terms always agree
-src/ui/client/dom.ts::createButton.button%2eclassName~16pvzvs  = → += audited:0igeesx # createElement returns a new button with className "", so both assignments produce the supplied class string
 
 # Paid-payment processing: private defaults are always supplied by their only
 # callers; optional collections are arrays (always truthy); parsed day counts and
@@ -214,8 +213,6 @@ src/features/admin/settings-statuses.ts::pages.deleteInput~1wh7t1g ??→||  audi
 src/shared/db/groups/membership.ts::oneMembershipErrorTx.ownQuantity~00fsoji  ?? → || audited:0w5b3ei # groupStatesTx coalesces stored member quantities to one, so the default only runs for a fresh join; a stored quantity is never 0, so the || side cannot fire on a present value
 src/shared/package-membership.ts::packageMemberQuantityBroken.quantity~1p9t5cr  ?? → || audited:1agvoyd # the judge runs before any message builds, so the pick count is either undefined (both operators give one) or at least one (both give the count)
 src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:0b6zj6c # deleteStatus reads the moved count only through a null comparison; the empty status returns 0 or 1, both reading as not-null, and a held delete always returns a count of at least one, so no input separates the two returns
-src/ui/client/admin/paired-controls.ts::initPairedControls.whyHolder.holder%2eclassName~0ziyg8o  = → += audited:021elmv # the holder is always a freshly created element whose className is "", so assignment and append produce the same string
-src/ui/client/admin/paired-controls.ts::initPairedControls.whyHolder.holder%2etextContent~16ylsmd  = → += audited:021elmv # same: the fresh holder's textContent is "", so assignment and append produce the why text either way
 src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_transfer.member_missing→"" audited:0w5b3ei # the listingMissing arm can never fire: every caller revalidates a listing it just created or resolved in the same transaction (the duplicate afterWrite, both catalog import paths), so no input reaches the refusal message
 
 # The regex captures [^/+]+ (one or more characters), so the captured group

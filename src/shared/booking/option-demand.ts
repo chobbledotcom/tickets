@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one place that answers, per bookable option, what the booking form
  * books and what child demand it folds, over which days. The form's fold,

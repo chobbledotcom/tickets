@@ -72,13 +72,12 @@ const expectOrderSummary = async (
 
 describeWithEnv("db > settle attendee balance", { db: true }, () => {
   test("clears the balance, moves to the paid status and logs it", async () => {
-    const { attendeeId, listingId } = await createReservedAttendee(1500);
+    const { attendeeId } = await createReservedAttendee(1500);
     const paid = await requirePaidDefaultStatus();
     const settlement = settle();
 
     const result = await settleAttendeeBalance(attendeeId, 1500, settlement);
-    expect(result).toEqual({ amount: 1500, listingId, settled: true });
-
+    expect(result).toEqual({ settled: true });
     const state = await getAttendeeBalanceState(attendeeId);
     expect(state?.remainingBalance).toBe(0);
     expect(state?.statusId).toBe(paid.id);
@@ -230,8 +229,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
 
   test("settles a one-penny balance", async () => {
     const { attendeeId } = await createReservedAttendee(1);
-    expect(await settleAttendeeBalance(attendeeId, 1, settle())).toMatchObject({
-      amount: 1,
+    expect(await settleAttendeeBalance(attendeeId, 1, settle())).toEqual({
       settled: true,
     });
     expect((await getAttendeeBalanceState(attendeeId))?.remainingBalance).toBe(
@@ -305,8 +303,10 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
       listingId: 98765,
     });
     const result = await settleAttendeeBalance(attendeeId, 900, settle());
-    // No bookings → the log entry has no listing attributed.
-    expect(result).toEqual({ amount: 900, listingId: null, settled: true });
+    expect(result).toEqual({ settled: true });
+    const log = await getAttendeeActivityLog(attendeeId);
+    expect(log).toHaveLength(1);
+    expect(log[0]!.listingId).toBe(null);
   });
 
   test("order summary is empty for an attendee with no bookings", async () => {

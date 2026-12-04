@@ -171,7 +171,7 @@ export const getAttendeeOrderSummary = async (
 
 /** Result of attempting to settle a balance. */
 export type SettleBalanceResult =
-  | { settled: true; amount: number; listingId: number | null }
+  | { settled: true }
   | {
       settled: false;
       reason: "not_found" | "nothing_owed" | "amount_mismatch";
@@ -279,5 +279,5 @@ export const settleAttendeeBalance = async (
     attendeeId,
   );
 
-  return { amount: expectedAmount, listingId, settled: true };
+  return { settled: true };
 };

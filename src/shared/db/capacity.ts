@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The clause is embedded in the same INSERT/UPDATE that mutates the row, so
  * there is no read-modify-write race. Range length is bounded at 90 by form

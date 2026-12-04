@@ -15,7 +15,7 @@ import { syncListingPricesForIds } from "#db/listing-price-sync.ts";
 import { dayCountPriceStatements } from "#db/listing-prices.ts";
 import { valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { chunk, map, range, sum } from "#fp";

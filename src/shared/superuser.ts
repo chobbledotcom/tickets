@@ -1,6 +1,6 @@
 import { hashPassword } from "#crypto/hashing.ts";
 import { wrapDataKeyForPassword } from "#crypto/keys.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   createUser,
   getUserByUsername,

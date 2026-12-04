@@ -1,3 +1,4 @@
+// effects: pure
 import { intersect } from "@std/collections";
 import type { CartLengthItem } from "#booking/cart-conflicts.ts";
 import { childKindOf, SPAN_RULES } from "#booking/span-rules.ts";

@@ -4,7 +4,7 @@
  * session carries, before anything downstream processes or refunds it.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
 import { paymentSessionErrorLogger } from "#routes/api/payment-processing/session-errors.ts";
 import type { SignedVerdict } from "#routes/api/webhook-types.ts";

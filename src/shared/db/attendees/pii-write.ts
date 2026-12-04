@@ -4,7 +4,7 @@ import type { UpdateAttendeePIIInput } from "#db/attendee-types.ts";
 import { buildPiiBlob, encryptPiiBlob } from "#db/attendees/pii.ts";
 
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 

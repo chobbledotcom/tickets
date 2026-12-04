@@ -13,7 +13,7 @@ import { type Counted, desc, type Expr, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { invoiceBodyKey } from "#shared/invoices/seal.ts";

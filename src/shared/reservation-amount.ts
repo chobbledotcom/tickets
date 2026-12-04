@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The deposit a public reservation pays up front. Three forms:
  *
@@ -9,7 +10,7 @@
  * value is validated before storage, so the calculation path assumes it parses.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { sumOf } from "#fp";
 import { getDecimalPlaces, toMinorUnits } from "#shared/currency.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";

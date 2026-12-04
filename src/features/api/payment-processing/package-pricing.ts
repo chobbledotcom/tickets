@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Re-validate a signed order's package structure and per-line pricing against
  * the CURRENT database. A member added/removed, a price/quantity edited, or a

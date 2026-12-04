@@ -1,3 +1,4 @@
+// effects: pure
 import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";

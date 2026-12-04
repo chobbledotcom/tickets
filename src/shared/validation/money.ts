@@ -1,5 +1,6 @@
+// effects: pure
 import * as v from "valibot";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
 import { moneySchema, nonNegativeMinorUnitsOr } from "./money-schema.ts";
 import { parserFor } from "./parse.ts";

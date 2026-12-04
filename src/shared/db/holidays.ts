@@ -3,7 +3,7 @@
  */
 
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { filter } from "#fp";
 import type { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";

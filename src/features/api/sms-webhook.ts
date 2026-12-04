@@ -17,7 +17,7 @@ import {
   pruneProcessedSmsInboundBefore,
 } from "#db/processed-sms-inbound.ts";
 import { records } from "#db/record-table.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   getSmsMessageByProviderId,
   pruneSmsMessagesBefore,

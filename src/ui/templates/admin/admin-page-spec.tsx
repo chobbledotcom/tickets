@@ -15,7 +15,7 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash, flashNotice } from "#shared/forms/flash.tsx";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,

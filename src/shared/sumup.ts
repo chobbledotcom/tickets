@@ -7,7 +7,7 @@
  * being unreachable.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { setSumupCheckoutId, storeSumupCheckout } from "#db/sumup-checkouts.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";

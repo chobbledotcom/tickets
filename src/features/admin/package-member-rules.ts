@@ -1,3 +1,4 @@
+// effects: pure
 /** The package member override rules: what one `packagePrice<id>`,
  *  `packageQty<id>`, or `packageDayPrice<id>Days<n>` field accepts, and the
  *  parse that folds the accepted fields into the member inputs. Pure

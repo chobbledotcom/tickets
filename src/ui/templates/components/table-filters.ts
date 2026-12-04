@@ -1,3 +1,4 @@
+// effects: pure
 import { once } from "#fp";
 import { createBaseLiquidEngine } from "#shared/liquid-engine.ts";
 
