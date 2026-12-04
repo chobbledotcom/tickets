@@ -11,6 +11,7 @@ const state = {
   addressLookupProvider: "none",
   attendeeColumnOrder: "",
   bookingFee: "1.5",
+  bookNowText: "Get tickets",
   businessEmail: "ops@example.com",
   calendarFeedsEnabled: false,
   calendarFeedsGroupBy: "attendees",
@@ -148,7 +149,11 @@ describe("settingsForm multi-field forms", () => {
       "&quot;rateBasisPoints&quot;:725",
     ]);
   });
-  const themeState = { theme: "dark", underlineLinks: false };
+  const themeState = {
+    bookNowText: "",
+    theme: "dark",
+    underlineLinks: false,
+  };
 
   test("checks exactly the radio matching the saved value", () => {
     const html = String(settingsForm(SETTINGS_FORMS.theme, themeState));
@@ -173,6 +178,7 @@ describe("settingsForm multi-field forms", () => {
   test("checks the checkbox when the setting is on", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.theme, {
+        bookNowText: "",
         theme: "light",
         underlineLinks: true,
       }),

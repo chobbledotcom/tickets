@@ -31,6 +31,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     ["email-templates/confirmation", "text", MAX_EMAIL_TEMPLATE_LENGTH],
     ["embed-hosts", "embedHosts", MAX_INPUT_LENGTH],
     ["business-email", "businessEmail", MAX_INPUT_LENGTH],
+    ["theme", "bookNowText", MAX_INPUT_LENGTH],
     ["terms", "termsAndConditions", MAX_TEXTAREA_LENGTH],
     ["custom-css", "customCss", MAX_TEXTAREA_LENGTH],
     ["address-lookup", "addressLookupApiKey", MAX_INPUT_LENGTH],

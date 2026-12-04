@@ -144,6 +144,14 @@ const plainCta = (
   unavailable,
 });
 
+/** The words on a public booking button. The listing's own text wins over
+ *  the site text. Blank text in both falls back to the built-in words. */
+const bookingButtonText = (
+  listingText: string,
+  siteText: string,
+  fallback: string,
+): string => escapeHtml(listingText.trim() || siteText.trim() || fallback);
+
 const renderListingCardCta = (
   info: TicketListing,
   childState: ChildCardState,
@@ -176,9 +184,11 @@ const renderListingCardCta = (
       true,
     );
   }
-  const bookLabel = listing.purchaseOnly
-    ? t("public.buy_now")
-    : t("public.book_now");
+  const bookLabel = bookingButtonText(
+    listing.bookNowText,
+    settings.bookNowText,
+    listing.purchaseOnly ? t("public.buy_now") : t("public.book_now"),
+  );
   const dateQuery =
     dateState.kind === "serves"
       ? `?date=${encodeURIComponent(dateState.date)}`
@@ -332,7 +342,11 @@ const renderGroupCard = (group: Group, soldOut: boolean): string => {
     ? `<p><strong>${t("public.registration_closed")}</strong></p>`
     : `<p><a class="btn" href="/ticket/${escapeHtml(
         group.slug,
-      )}">${t("public.book_now")}</a></p>`;
+      )}">${bookingButtonText(
+        "",
+        settings.bookNowText,
+        t("public.book_now"),
+      )}</a></p>`;
 
   return `<div class="prose"><h2>${escapeHtml(
     group.name,

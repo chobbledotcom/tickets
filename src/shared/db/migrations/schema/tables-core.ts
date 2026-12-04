@@ -79,6 +79,7 @@ export const coreTables = declaredTables([
       columns: [
         ...datedRowColumns,
         ["max_attendees", wholeNumber],
+        ["book_now_text", textStartingBlank],
         ["thank_you_url", textOrNull],
         ["unit_price", wholeNumberOrNull],
         ...recurringOfferColumns,

@@ -23,6 +23,7 @@ export const API_EXAMPLE_LISTING: ListingWithCount = {
   attendeeCount: 3,
   bookableAlone: false,
   bookableDays: [],
+  bookNowText: "",
   canPayMore: false,
   closesAt: null,
   cost: 0,

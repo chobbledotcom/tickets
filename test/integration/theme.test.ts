@@ -20,8 +20,26 @@ describeWithEnv("integration: theme settings", { db: true }, () => {
     });
     await expectFlashRedirect(
       "/admin/settings?form=settings-theme#settings-theme",
-      "Theme set to dark",
+      "Site appearance updated",
     )(response);
+  });
+
+  test("saves and clears the booking button text", async () => {
+    await adminFormPost("/admin/settings/theme", {
+      bookNowText: "Get tickets",
+      theme: "light",
+    });
+
+    const saved = await adminGet("/admin/settings");
+    assertStringIncludes(await saved.text(), 'value="Get tickets"');
+
+    await adminFormPost("/admin/settings/theme", {
+      bookNowText: "",
+      theme: "light",
+    });
+
+    const cleared = await adminGet("/admin/settings");
+    assert(!(await cleared.text()).includes('value="Get tickets"'));
   });
 
   test("dark theme is reflected in HTML after changing", async () => {

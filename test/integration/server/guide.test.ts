@@ -134,7 +134,7 @@ const guideChecks: readonly GuideCheck[] = [
     "contains settings overview section",
     "Settings overview",
     "Business email",
-    "Site theme",
+    "Site appearance",
   ],
   [
     "contains listing image, duplicate, and deactivate info",

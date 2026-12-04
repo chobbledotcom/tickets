@@ -5,6 +5,7 @@ const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 
 export const defaultSettingsState = (): SettingsPageState => ({
   bookingFee: "0",
+  bookNowText: "",
   businessEmail: "",
   calendarFeedsEnabled: false,
   calendarFeedsGroupBy: "attendees",

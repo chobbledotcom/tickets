@@ -41,6 +41,7 @@ export const PREFIXES_A_L = {
     settings: [
       ...PUBLIC_NAV_SETTINGS,
       CONFIG_KEYS.HOMEPAGE_TEXT,
+      CONFIG_KEYS.BOOK_NOW_TEXT,
       CONFIG_KEYS.COUNTRY,
     ],
   },

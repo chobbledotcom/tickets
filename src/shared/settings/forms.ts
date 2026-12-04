@@ -110,10 +110,17 @@ export const SETTINGS_FORM_DEFINITIONS = [
         labelKey: "settings.underline_links",
         stateField: "underlineLinks",
       },
+      {
+        fieldName: "bookNowText",
+        inputType: "text",
+        kind: "input",
+        labelKey: "settings.book_now_text_label",
+        stateField: "bookNowText",
+      },
     ],
     kind: "fields",
     name: "theme",
-    routeLabel: "Site theme",
+    routeLabel: "Site appearance",
   }),
   definition({
     copy: {

@@ -73,6 +73,7 @@ const getSettingsPageState = async () => {
   const tax = settings.tax;
   return {
     bookingFee: settings.bookingFee,
+    bookNowText: settings.bookNowText,
     businessEmail: settings.businessEmail,
     calendarFeedsEnabled: settings.calendarFeedsEnabled,
     calendarFeedsGroupBy: settings.calendarFeedsGroupBy,

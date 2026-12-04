@@ -313,6 +313,13 @@ export const LISTING_FIELDS = [
     type: "checkbox-group",
   },
   {
+    hint: "The text on this listing's booking button. Leave it blank to use the site button text.",
+    label: "Button text",
+    name: "bookNowText",
+    section: "options",
+    type: "text",
+  },
+  {
     hint: "Only matters when this listing is offered under one or more parents. Keeps its own booking page, catalogue entry and API eligibility so it can be sold on its own, as well as folded into its parents. Off (the default) means being a child hides its standalone page.",
     label: "Can be booked by itself",
     name: "bookableAlone",

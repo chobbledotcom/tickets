@@ -90,8 +90,8 @@ const EXPECTED_FORM_ROWS = [
     "main",
     "/admin/settings/theme",
     "settings-theme",
-    ["theme", "underlineLinks"],
-    "Site theme",
+    ["theme", "underlineLinks", "bookNowText"],
+    "Site appearance",
   ),
   multi(
     "dashboardType",
@@ -347,7 +347,7 @@ describe("settings form schema", () => {
   test("gives every field of a multi-field form its state field", () => {
     expect(
       SETTINGS_FORMS.theme.fields.map((field) => field.stateField),
-    ).toEqual(["theme", "underlineLinks"]);
+    ).toEqual(["theme", "underlineLinks", "bookNowText"]);
     expect(
       SETTINGS_FORMS.calendarFeeds.fields.map((field) => field.stateField),
     ).toEqual(["calendarFeedsEnabled", "calendarFeedsGroupBy"]);
