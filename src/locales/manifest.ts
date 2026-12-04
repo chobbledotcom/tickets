@@ -1,3 +1,4 @@
+// effects: pure
 import system from "./en/system.json" with { type: "json" };
 import {
   MESSAGE_GROUPS,

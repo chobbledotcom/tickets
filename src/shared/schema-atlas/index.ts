@@ -1,3 +1,4 @@
+// effects: pure
 /** Every machine the `/admin/schema` page maps. A new machine joins by
  * deriving one here — the page folds over this list and needs nothing else. */
 

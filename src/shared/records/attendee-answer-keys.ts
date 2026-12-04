@@ -1,3 +1,4 @@
+// effects: pure
 /** The keys of an attendee answer that need a site feature. An answer leaves
  *  such a key out while its feature is off. */
 

@@ -16,7 +16,7 @@ import type {
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
 import { adminPath, adminPattern } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   AdminRecord,
   FullRowOf,

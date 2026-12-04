@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Release tag formatting for build output.
  *

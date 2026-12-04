@@ -1,3 +1,4 @@
+// effects: pure
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { judgedBy, refuseUnless } from "#payment/provider-resource-read.ts";
 import type { GetSquareClient } from "#shared/square/client.ts";

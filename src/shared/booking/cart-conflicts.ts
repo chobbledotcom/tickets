@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The booking form only offers the dates and lengths EVERY item supports.
  * Two items with no overlap leave the buyer a bare "nothing is available"

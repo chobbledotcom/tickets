@@ -166,11 +166,6 @@ describe("inferTemplate — shared signatures", () => {
 });
 
 describe("inferTemplate — template flags", () => {
-  test("only one-off-event requires a date", () => {
-    const dateRequired = LISTING_TEMPLATES.filter((t) => t.requiresDate);
-    expect(dateRequired.map((t) => t.id)).toEqual(["one-off-event"]);
-  });
-
   test("only hireable-item and subscription need a site feature", () => {
     const gated = LISTING_TEMPLATES.filter((t) => t.requires !== null).map(
       (t) => [t.id, t.requires],

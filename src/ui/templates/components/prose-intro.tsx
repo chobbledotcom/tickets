@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A `prose` intro block: the translated heading and intro content that
  * several admin pages open with, before their own content takes over.

@@ -1,3 +1,4 @@
+// effects: pure
 type ImageMagic = {
   readonly bytes: readonly number[];
   readonly offset: number;

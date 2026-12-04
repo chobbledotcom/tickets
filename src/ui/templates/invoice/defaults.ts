@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The built-in Markdown body for an invoice.
  *

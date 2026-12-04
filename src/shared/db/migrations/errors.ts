@@ -1,3 +1,4 @@
+// effects: pure
 import { errorMessage } from "#shared/error-message.ts";
 import { namedError } from "#shared/named-error.ts";
 

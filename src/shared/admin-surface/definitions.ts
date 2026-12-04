@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The shape of the admin surface declaration, and the fold that turns it into
  * the flat destination and segment maps every consumer reads.

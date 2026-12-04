@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * URL, cookie, and request parsing utilities
  */

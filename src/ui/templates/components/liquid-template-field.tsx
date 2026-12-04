@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One operator-editable Liquid template box, with its "start from the site's
  * own wording" link.

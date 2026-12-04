@@ -1,7 +1,7 @@
 {
-  "src": 1508,
-  "test": 4402,
-  "scripts": 1124,
+  "src": 1474,
+  "test": 4380,
+  "scripts": 1122,
   "cli": 48,
   "e2e-payments": 75
 }

@@ -7,7 +7,6 @@ import {
   MAINTENANCE_TASK_CALL_LIMIT,
   TASK_RUNNER_CALL_RESERVE,
 } from "#shared/maintenance/definition.ts";
-import { DAY_MS } from "#shared/now.ts";
 import {
   SQUARE_LINK_EXPIRY_BATCH,
   SQUARE_LINK_EXPIRY_INTERVAL_MS,
@@ -15,6 +14,7 @@ import {
   SQUARE_LINK_RETRY_MS,
   SQUARE_NATIVE_LIFETIME_MS,
 } from "#shared/square/limits.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 describe("square link expiry limits", () => {
   test("takes every link the maintenance call budget can carry", () => {

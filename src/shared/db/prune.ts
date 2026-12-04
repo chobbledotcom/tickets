@@ -29,9 +29,10 @@ import {
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { logDebug } from "#shared/logger.ts";
-import { DAY_MS, isoBefore, now, nowMs } from "#shared/now.ts";
+import { isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import type { User } from "#types";
 

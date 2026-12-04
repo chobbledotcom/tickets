@@ -1,3 +1,4 @@
+// effects: pure
 /** Content, communications, ledger, and page tables. */
 
 import { sql } from "#db/sql.ts";

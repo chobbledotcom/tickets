@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One declaration of a record's writable fields. The declaration is a list,
  * so the form order and the refusal order are the list order. Each field

@@ -8,7 +8,7 @@ import {
   storedBookingSpan,
 } from "#shared/dates.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import {
   type DateString,
   parseDateStringOrThrow,

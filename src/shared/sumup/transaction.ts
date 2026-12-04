@@ -1,3 +1,4 @@
+// effects: pure
 import * as v from "valibot";
 import { isOneOf } from "#fp";
 import type {

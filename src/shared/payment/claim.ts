@@ -42,7 +42,7 @@ export type ClaimDecision =
   | { kind: "foreign" }
   | { kind: "grant" }
   | { kind: "held" }
-  | { kind: "resume"; resuming: RefundClaim };
+  | { kind: "resume" };
 
 /** Whether this run ends up holding the row. Listed exhaustively so a new
  *  decision has to say which side it falls on. */
@@ -97,7 +97,7 @@ export const decideClaim = (
   if (existing === undefined) return { kind: "grant" };
   if (!isClaimStale(existing, staleBefore)) return { kind: "held" };
   return sameAttendees(existing, request)
-    ? { kind: "resume", resuming: existing }
+    ? { kind: "resume" }
     : { kind: "foreign" };
 };
 

@@ -13,13 +13,6 @@ import type { ListingWithCount } from "#types";
  * makes "behaviour identical" mechanically true instead of a promise.
  */
 
-/** What page/root a tree was entered through. A standalone listing (or an ad-hoc
- * multi-slug cart) carries a slug *list*; a group/package carries its group id. */
-export type RootRef =
-  | { readonly kind: "listing"; readonly slugs: readonly string[] }
-  | { readonly kind: "group"; readonly groupId: number }
-  | { readonly kind: "package"; readonly groupId: number };
-
 /** How a node hangs off its parent/root. `none` is a top-level standalone node;
  * the others record the edge (and its owning group/parent) a member/child came
  * through, so a listing reachable by more than one path stays distinguishable. */
@@ -32,9 +25,7 @@ export type EdgeRef =
  * (a package member's `fixed × packageQty`); `OPTIONAL`/`BUYER_CHOICE` are chosen
  * by the buyer. */
 export type QuantityRule =
-  | { readonly kind: "REQUIRED"; readonly qty: number }
   | { readonly kind: "FIXED"; readonly qty: number }
-  | { readonly kind: "OPTIONAL"; readonly min: number; readonly max: number }
   | { readonly kind: "BUYER_CHOICE" };
 
 /** Which price a node charges. `OVERRIDE` (flat package price) wins, then
@@ -43,11 +34,7 @@ export type QuantityRule =
 export type PriceRule =
   | { readonly kind: "BASE" }
   | { readonly kind: "OVERRIDE"; readonly amountMinor: number }
-  | {
-      readonly kind: "PAY_MORE";
-      readonly minMinor: number;
-      readonly maxMinor: number;
-    }
+  | { readonly kind: "PAY_MORE" }
   | {
       readonly kind: "DAY_PRICE";
       /** A package member's per-day overrides (day count → per-unit minor
@@ -60,18 +47,6 @@ export type PriceRule =
  * from render, never rendered-then-hidden (hidden-package privacy invariant). */
 export type Visibility = "SHOWN" | "HIDDEN";
 
-/** A node's date/duration facet. `INHERIT` takes the parent's resolved span (a
- * folded child), the others carry their own date/span or none. */
-export type DateSpan =
-  | { readonly kind: "NONE" }
-  | { readonly kind: "DATE"; readonly date: string }
-  | {
-      readonly kind: "SPAN";
-      readonly date: string;
-      readonly durationDays: number;
-    }
-  | { readonly kind: "INHERIT" };
-
 /** One listing plus the facets every booking model already needs. `children` is
  * empty for a leaf; a package member that is a parent is simply a node one level
  * deeper — no special case. */
@@ -83,14 +58,12 @@ export type BookingNode = {
   readonly quantityRule: QuantityRule;
   readonly priceRule: PriceRule;
   readonly visibility: Visibility;
-  readonly dateSpan: DateSpan;
   readonly children: readonly BookingNode[];
 };
 
 /** A whole booking: the root/page identity and the
  * top-level nodes. */
 export type BookingTree = {
-  readonly rootRef: RootRef;
   readonly nodes: readonly BookingNode[];
 };
 
@@ -184,7 +157,6 @@ export const packageSubTree = (
   groupId: number,
 ): BookingTree => ({
   nodes: tree.nodes.filter(isMemberNodeOf(groupId)),
-  rootRef: { groupId, kind: "package" },
 });
 
 /** Each top-level node's fixed per-package quantity keyed by listing id — the

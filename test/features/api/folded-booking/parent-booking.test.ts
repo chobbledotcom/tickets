@@ -279,7 +279,6 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
       hasCustomisable: false,
       listings: [ticketListing],
       ok: true as const,
-      priceRuleByListingId: new Map(),
       quantities: new Map([[listing.id, 1]]),
       selectedListingIds: new Set([listing.id]),
     };

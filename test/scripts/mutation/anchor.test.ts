@@ -35,11 +35,11 @@ const nameOf = (anchor: string): string => anchor.split("~")[0]!;
 
 describe("naming what a mutant sits inside", () => {
   test("names the function a mutant sits in", () => {
-    expect(nameOf(nullishAnchor("const read = (x) => x ?? 0;\n"))).toBe("read");
+    expect(nameOf(nullishAnchor("const read = (x) => x ?? 1;\n"))).toBe("read");
   });
 
   test("names a plain function declaration", () => {
-    expect(nameOf(nullishAnchor("function read(x) { return x ?? 0; }\n"))).toBe(
+    expect(nameOf(nullishAnchor("function read(x) { return x ?? 1; }\n"))).toBe(
       "read",
     );
   });
@@ -48,7 +48,7 @@ describe("naming what a mutant sits inside", () => {
     expect(
       nameOf(
         nullishAnchor(
-          "const outer = () => { const inner = (x) => x ?? 0; };\n",
+          "const outer = () => { const inner = (x) => x ?? 1; };\n",
         ),
       ),
     ).toBe("outer.inner");
@@ -56,14 +56,14 @@ describe("naming what a mutant sits inside", () => {
 
   test("names a class method by its class and its own name", () => {
     expect(
-      nameOf(nullishAnchor("class Reader { read(x) { return x ?? 0; } }\n")),
+      nameOf(nullishAnchor("class Reader { read(x) { return x ?? 1; } }\n")),
     ).toBe("Reader.read");
   });
 
   test("names a method whose name is written as a string", () => {
     expect(
       nameOf(
-        nullishAnchor('class Reader { "read-it"(x) { return x ?? 0; } }\n'),
+        nullishAnchor('class Reader { "read-it"(x) { return x ?? 1; } }\n'),
       ),
     ).toBe("Reader.read-it");
   });
@@ -72,13 +72,13 @@ describe("naming what a mutant sits inside", () => {
    * with everything unnamed, to be told apart by order alone. */
   test("keeps a member whose written name is empty", () => {
     expect(
-      nameOf(nullishAnchor('class Reader { ""(x) { return x ?? 0; } }\n')),
+      nameOf(nullishAnchor('class Reader { ""(x) { return x ?? 1; } }\n')),
     ).toBe("Reader.");
   });
 
   test("tells an empty-named member from its unnamed surroundings", () => {
     const anchors = nullishMutants(
-      'const o = { "": (x) => x ?? 0, read: (y) => y ?? 0 };\n',
+      'const o = { "": (x) => x ?? 1, read: (y) => y ?? 1 };\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["o.", "o.read"]);
@@ -86,13 +86,13 @@ describe("naming what a mutant sits inside", () => {
   });
 
   test("names the object property a mutant sits in", () => {
-    expect(nameOf(nullishAnchor("const o = { read: (x) => x ?? 0 };\n"))).toBe(
+    expect(nameOf(nullishAnchor("const o = { read: (x) => x ?? 1 };\n"))).toBe(
       "o.read",
     );
   });
 
   test("names an object member written as a number", () => {
-    expect(nameOf(nullishAnchor("const o = { 7: (x) => x ?? 0 };\n"))).toBe(
+    expect(nameOf(nullishAnchor("const o = { 7: (x) => x ?? 1 };\n"))).toBe(
       "o.7",
     );
   });
@@ -102,32 +102,32 @@ describe("naming what a mutant sits inside", () => {
   test("names a function expression by its own name", () => {
     expect(
       nameOf(
-        nullishAnchor("const xs = [function read(x) { return x ?? 0 }];\n"),
+        nullishAnchor("const xs = [function read(x) { return x ?? 1 }];\n"),
       ),
     ).toBe("xs.read");
   });
 
   test("names an enum member, not just its enum", () => {
-    expect(nameOf(nullishAnchor("enum E { A = 1 ?? 0 }\n"))).toBe("E.A");
+    expect(nameOf(nullishAnchor("enum E { A = 1 ?? 1 }\n"))).toBe("E.A");
   });
 
   /** A class may hold `#read` and `read` at once, and their bare names are the
    * same, so the mark that tells them apart belongs in the name. */
   test("keeps the mark that makes a private member private", () => {
     expect(
-      nameOf(nullishAnchor("class R { #read(x) { return x ?? 0; } }\n")),
+      nameOf(nullishAnchor("class R { #read(x) { return x ?? 1; } }\n")),
     ).toBe("R.%23read");
   });
 
   test("names a member whose key is written as an expression", () => {
     expect(
-      nameOf(nullishAnchor("const o = { [Kind.Text]: (x) => x ?? 0 };\n")),
+      nameOf(nullishAnchor("const o = { [Kind.Text]: (x) => x ?? 1 };\n")),
     ).toBe("o.Kind%2eText");
   });
 
   test("says whether a member reads or writes", () => {
     expect(
-      nameOf(nullishAnchor('class R { get v() { return x ?? ""; } }\n')),
+      nameOf(nullishAnchor('class R { get v() { return x ?? "a"; } }\n')),
     ).toBe("R.%3cget%3e.v");
   });
 
@@ -136,7 +136,7 @@ describe("naming what a mutant sits inside", () => {
   test("names the target a callback is assigned to", () => {
     expect(
       nameOf(
-        nullishAnchor("const install = (h) => { h.text = (x) => x ?? 0; };\n"),
+        nullishAnchor("const install = (h) => { h.text = (x) => x ?? 1; };\n"),
       ),
     ).toBe("install.h%2etext");
   });
@@ -144,26 +144,26 @@ describe("naming what a mutant sits inside", () => {
   test("names the prop a callback is passed as", () => {
     expect(
       markupAnchors(
-        "const Page = () => <Widget text={(x) => x ?? 0} />;\n",
+        "const Page = () => <Widget text={(x) => x ?? 1} />;\n",
       ).map(nameOf),
     ).toEqual(["Page.text"]);
   });
 
   test("names the parameter a default belongs to", () => {
     expect(
-      nameOf(nullishAnchor('const f = (first = x ?? "") => first;\n')),
+      nameOf(nullishAnchor('const f = (first = x ?? "a") => first;\n')),
     ).toBe("f.first");
   });
 
   test("says which side of a class a static member sits on", () => {
     expect(
-      nameOf(nullishAnchor("class R { static read(x) { return x ?? 0; } }\n")),
+      nameOf(nullishAnchor("class R { static read(x) { return x ?? 1; } }\n")),
     ).toBe("R.%3cstatic%3e.read");
   });
 
   test("says nothing extra for an instance member", () => {
     expect(
-      nameOf(nullishAnchor("class R { read(x) { return x ?? 0; } }\n")),
+      nameOf(nullishAnchor("class R { read(x) { return x ?? 1; } }\n")),
     ).toBe("R.read");
   });
 
@@ -171,7 +171,7 @@ describe("naming what a mutant sits inside", () => {
     expect(
       nameOf(
         nullishAnchor(
-          'const read = (i) => { switch (i.kind) { case "text": return i.value ?? ""; } };\n',
+          'const read = (i) => { switch (i.kind) { case "text": return i.value ?? "a"; } };\n',
         ),
       ),
     ).toBe("read.text");
@@ -183,7 +183,7 @@ describe("naming what a mutant sits inside", () => {
     expect(
       nameOf(
         nullishAnchor(
-          'const read = (i) => { switch (i.kind) { case Kind.Text: return i.value ?? ""; } };\n',
+          'const read = (i) => { switch (i.kind) { case Kind.Text: return i.value ?? "a"; } };\n',
         ),
       ),
     ).toBe("read.Kind%2eText");
@@ -195,14 +195,14 @@ describe("naming what a mutant sits inside", () => {
     expect(
       nameOf(
         nullishAnchor(
-          'const read = (i) => { switch (i.kind) { default: return i.value ?? ""; } };\n',
+          'const read = (i) => { switch (i.kind) { default: return i.value ?? "a"; } };\n',
         ),
       ),
     ).toBe("read");
   });
 
   test("anchors code inside no declaration on the file itself", () => {
-    expect(nameOf(nullishAnchor("export default globalThis.x ?? 0;\n"))).toBe(
+    expect(nameOf(nullishAnchor("export default globalThis.x ?? 1;\n"))).toBe(
       "%3cfile%3e",
     );
   });
@@ -211,29 +211,29 @@ describe("naming what a mutant sits inside", () => {
    * a `#` would start its reason. */
   test("encodes a name holding a space", () => {
     expect(
-      nameOf(nullishAnchor('class R { "read it"(x) { return x ?? 0; } }\n')),
+      nameOf(nullishAnchor('class R { "read it"(x) { return x ?? 1; } }\n')),
     ).toBe("R.read%20it");
   });
 
   test("encodes a name holding a comment mark", () => {
     expect(
-      nameOf(nullishAnchor('class R { "a#b"(x) { return x ?? 0; } }\n')),
+      nameOf(nullishAnchor('class R { "a#b"(x) { return x ?? 1; } }\n')),
     ).toBe("R.a%23b");
   });
 });
 
 describe("keeping an anchor still while code around it moves", () => {
   test("survives unrelated lines added above", () => {
-    const before = "const read = (x) => x ?? 0;\n";
+    const before = "const read = (x) => x ?? 1;\n";
     const after = `// a new comment\nimport "./elsewhere.ts";\nconst other = () => 1;\n${before}`;
 
     expect(nullishAnchor(after)).toBe(nullishAnchor(before));
   });
 
   test("survives the enclosing function growing above it", () => {
-    const before = "const read = (x) => {\n  return x ?? 0;\n};\n";
+    const before = "const read = (x) => {\n  return x ?? 1;\n};\n";
     const after =
-      "const read = (x) => {\n  const noted = String(x);\n  return x ?? 0;\n};\n";
+      "const read = (x) => {\n  const noted = String(x);\n  return x ?? 1;\n};\n";
 
     expect(nullishAnchor(after)).toBe(nullishAnchor(before));
   });
@@ -244,8 +244,8 @@ describe("keeping an anchor still while code around it moves", () => {
    * anchor below it, quietly pointing each recorded entry at its neighbour.
    */
   test("survives a same-kind mutant inserted above it", () => {
-    const before = "const read = (a, b) => [a ?? 0, b ?? 1];\n";
-    const after = "const read = (a, b, c) => [c ?? 9, a ?? 0, b ?? 1];\n";
+    const before = "const read = (a, b) => [a ?? 1, b ?? 1];\n";
+    const after = "const read = (a, b, c) => [c ?? 9, a ?? 1, b ?? 1];\n";
 
     const kept = nullishMutants(after).map((m) => m.anchor);
 
@@ -255,9 +255,8 @@ describe("keeping an anchor still while code around it moves", () => {
   });
 
   test("moves when the expression it names is edited", () => {
-    const before = "const read = (x) => x ?? 0;\n";
-    const after = "const read = (x) => x ?? 1;\n";
-
+    const before = "const read = (x) => x ?? 1;\n";
+    const after = "const read = (x) => x ?? 2;\n";
     expect(nullishAnchor(after)).not.toBe(nullishAnchor(before));
   });
 
@@ -274,8 +273,8 @@ describe("keeping an anchor still while code around it moves", () => {
   });
 
   test("moves when the function it sits in is renamed", () => {
-    const before = "const read = (x) => x ?? 0;\n";
-    const after = "const fetchIt = (x) => x ?? 0;\n";
+    const before = "const read = (x) => x ?? 1;\n";
+    const after = "const fetchIt = (x) => x ?? 1;\n";
 
     expect(nullishAnchor(after)).not.toBe(nullishAnchor(before));
   });
@@ -287,7 +286,7 @@ describe("telling apart mutants that share a name", () => {
    * under is what keeps their anchors apart. */
   test("tells apart identical callbacks under different property names", () => {
     const anchors = nullishMutants(
-      'const o = { first: (x) => x ?? "", second: (x) => x ?? "" };\n',
+      'const o = { first: (x) => x ?? "a", second: (x) => x ?? "a" };\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["o.first", "o.second"]);
@@ -296,7 +295,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("tells apart identical function expressions by their names", () => {
     const anchors = nullishMutants(
-      'const xs = [function first(x) { return x ?? "" }, function second(x) { return x ?? "" }];\n',
+      'const xs = [function first(x) { return x ?? "a" }, function second(x) { return x ?? "a" }];\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["xs.first", "xs.second"]);
@@ -309,7 +308,7 @@ describe("telling apart mutants that share a name", () => {
    * apart, and it must, because an ordinal moves when a case is inserted. */
   test("tells apart identical switch arms by their case labels", () => {
     const anchors = nullishMutants(
-      'const read = (i) => { switch (i.kind) { case "text": return i.value ?? ""; case "count": return i.value ?? ""; } };\n',
+      'const read = (i) => { switch (i.kind) { case "text": return i.value ?? "a"; case "count": return i.value ?? "a"; } };\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["read.text", "read.count"]);
@@ -318,7 +317,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("tells apart identical switch arms labelled by enum members", () => {
     const anchors = nullishMutants(
-      'const read = (i) => { switch (i.kind) { case Kind.Text: return i.value ?? ""; case Kind.Count: return i.value ?? ""; } };\n',
+      'const read = (i) => { switch (i.kind) { case Kind.Text: return i.value ?? "a"; case Kind.Count: return i.value ?? "a"; } };\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual([
@@ -330,7 +329,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("tells apart a private and a public member sharing a bare name", () => {
     const anchors = nullishMutants(
-      'class R { #read(x) { return x ?? ""; } read(x) { return x ?? ""; } }\n',
+      'class R { #read(x) { return x ?? "a"; } read(x) { return x ?? "a"; } }\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["R.%23read", "R.read"]);
@@ -339,7 +338,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("tells apart identical callbacks under keys written as expressions", () => {
     const anchors = nullishMutants(
-      'const o = { [Kind.Text]: (x) => x ?? "", [Kind.Count]: (x) => x ?? "" };\n',
+      'const o = { [Kind.Text]: (x) => x ?? "a", [Kind.Count]: (x) => x ?? "a" };\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["o.Kind%2eText", "o.Kind%2eCount"]);
@@ -351,7 +350,7 @@ describe("telling apart mutants that share a name", () => {
    * though one returns it and the other assigns it. */
   test("tells apart a getter and a setter sharing a key", () => {
     const anchors = nullishMutants(
-      'class R { get v() { return x ?? ""; } set v(x) { this.y = x ?? ""; } }\n',
+      'class R { get v() { return x ?? "a"; } set v(x) { this.y = x ?? "a"; } }\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual([
@@ -368,7 +367,7 @@ describe("telling apart mutants that share a name", () => {
    * apart — and each can take a different type. */
   test("tells apart identical callbacks assigned to different targets", () => {
     const anchors = nullishMutants(
-      'const install = (h) => { h.text = (x) => x ?? ""; h.count = (x) => x ?? ""; };\n',
+      'const install = (h) => { h.text = (x) => x ?? "a"; h.count = (x) => x ?? "a"; };\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual([
@@ -380,7 +379,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("tells apart identical callbacks passed as different props", () => {
     const anchors = markupAnchors(
-      'const Page = () => <Widget text={(x) => x ?? ""} count={(x) => x ?? ""} />;\n',
+      'const Page = () => <Widget text={(x) => x ?? "a"} count={(x) => x ?? "a"} />;\n',
     );
 
     expect(anchors.map(nameOf)).toEqual(["Page.text", "Page.count"]);
@@ -389,7 +388,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("tells apart two parameters defaulting to the same words", () => {
     const anchors = nullishMutants(
-      'const f = (first = x ?? "", second = x ?? "") => [first, second];\n',
+      'const f = (first = x ?? "a", second = x ?? "a") => [first, second];\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["f.first", "f.second"]);
@@ -402,7 +401,7 @@ describe("telling apart mutants that share a name", () => {
    * an ordinal moves when the class elements are reordered. */
   test("tells apart a static and an instance member sharing a key", () => {
     const anchors = nullishMutants(
-      'class R { static read(x) { return x ?? ""; } read(x) { return x ?? ""; } }\n',
+      'class R { static read(x) { return x ?? "a"; } read(x) { return x ?? "a"; } }\n',
     ).map((m) => m.anchor);
 
     expect(anchors.map(nameOf)).toEqual(["R.%3cstatic%3e.read", "R.read"]);
@@ -419,7 +418,7 @@ describe("telling apart mutants that share a name", () => {
 
   test("gives different expressions different anchors", () => {
     const anchors = nullishMutants(
-      "const read = (a, b) => [a ?? 0, b ?? 1];\n",
+      "const read = (a, b) => [a ?? 1, b ?? 1];\n",
     ).map((m) => m.anchor);
 
     expect(new Set(anchors).size).toBe(2);
@@ -429,7 +428,7 @@ describe("telling apart mutants that share a name", () => {
    * they fall back to source order. */
   test("numbers expressions that are character-identical", () => {
     const anchors = nullishMutants(
-      "const read = (a) => [a ?? 0, a ?? 0];\n",
+      "const read = (a) => [a ?? 1, a ?? 1];\n",
     ).map((m) => m.anchor);
 
     expect(anchors.map((a) => a.slice(a.lastIndexOf("@")))).toEqual([
@@ -439,7 +438,7 @@ describe("telling apart mutants that share a name", () => {
   });
 
   test("leaves a lone mutant unnumbered", () => {
-    assert(!nullishAnchor("const read = (x) => x ?? 0;\n").includes("@"));
+    assert(!nullishAnchor("const read = (x) => x ?? 1;\n").includes("@"));
   });
 
   /**

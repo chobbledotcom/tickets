@@ -1,3 +1,4 @@
+// effects: pure
 /** Joining display names the way a sentence reads. */
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });

@@ -4,7 +4,7 @@ import { groupCandidateBlockedError } from "#db/groups/homogeneity.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   AggregateMismatchRow,
   aggregateDrift,

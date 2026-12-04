@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared value types for the image pipeline.
  *

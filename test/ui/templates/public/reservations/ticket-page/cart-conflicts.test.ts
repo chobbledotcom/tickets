@@ -13,7 +13,6 @@ const hiddenPackage = () => [
   pagePackage(7, [1], {
     hideListings: true,
     name: "Mystery Box",
-    slug: "mystery",
   }),
 ];
 

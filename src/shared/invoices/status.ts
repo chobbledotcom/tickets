@@ -1,3 +1,4 @@
+// effects: pure
 /** The three invoice statuses, as one schema every consumer reads. */
 
 import * as v from "valibot";

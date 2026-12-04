@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Per-request flash message context via AsyncLocalStorage.
  * Populated automatically by middleware from the flash cookie.

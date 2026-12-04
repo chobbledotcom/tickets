@@ -27,7 +27,7 @@ import { asString } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import { DAY_MS, isoBefore } from "#shared/now.ts";
+import { isoBefore } from "#shared/now.ts";
 import {
   checkSignedWebhook,
   type RefusalKind,
@@ -36,6 +36,7 @@ import {
 } from "#shared/signed-webhook.ts";
 import { decryptField } from "#shared/sms/e2e.ts";
 import { computePhoneIndex } from "#shared/sms/phone-index.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /** How long to keep id→attendee rows as a backstop for missed webhooks. */
 const RETENTION_MS = 30 * DAY_MS;

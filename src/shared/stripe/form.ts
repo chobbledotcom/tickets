@@ -1,3 +1,4 @@
+// effects: pure
 export type StripeFormValue =
   | boolean
   | number

@@ -1,3 +1,4 @@
+// effects: pure
 /** Atomic proof that an attendee's encrypted payment id has a stored source. */
 
 import type { ResultSet } from "@libsql/client";

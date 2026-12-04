@@ -1,3 +1,4 @@
+// effects: pure
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";

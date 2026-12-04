@@ -58,6 +58,10 @@ const PASSED: readonly (readonly [string, string])[] = [
     "class C { #push(): void {} run(): void { this.#push(); } }",
   ],
   ["a unary expression that is not delete", "const t = typeof x;"],
+  ["a Web Headers mutation", 'response.headers.set("x-test", "1");'],
+  ["a URLSearchParams mutation", 'url.searchParams.set("a", "1");'],
+  ["a DOM classList mutation", 'element.classList.add("open");'],
+  ["a FormData mutation", 'formData.set("name", "Ada");'],
 ];
 
 /** One source text and every kind it flags, in source order. */

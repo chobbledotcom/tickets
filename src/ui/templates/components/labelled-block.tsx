@@ -1,3 +1,4 @@
+// effects: pure
 /** A block under one bold line that names it. */
 
 import type { Child } from "#jsx/jsx-runtime.ts";

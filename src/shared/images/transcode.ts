@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Transcode an uploaded image into one or more WebP variants.
  *

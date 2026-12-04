@@ -13,8 +13,8 @@ import {
 } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   RECURRING_CHARGE_KEYS,
   SUBSCRIPTION_STATUS_LABEL_KEYS,

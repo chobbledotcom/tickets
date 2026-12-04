@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The length guard's view of a settings form definition: the boxes it posts
  * free text through, with the limits its rendered inputs carry.

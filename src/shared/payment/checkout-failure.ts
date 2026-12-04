@@ -1,3 +1,4 @@
+// effects: pure
 import type { ProviderFailureFacts } from "#payment/provider-failures.ts";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import type { PaymentProviderType } from "#types";

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Tamper-evident signature over a checkout's agreed price and the metadata it
  * was agreed under, keyed on the server's encryption key. The provider sees

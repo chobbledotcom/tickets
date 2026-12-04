@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The Liquid variables a confirmation email template can use, and a worked
  * loop over them. One declaration serves every surface that shows the

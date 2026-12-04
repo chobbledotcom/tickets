@@ -1,3 +1,4 @@
+// effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 
 /** A block with a heading and optional children — the shared prop shape of the

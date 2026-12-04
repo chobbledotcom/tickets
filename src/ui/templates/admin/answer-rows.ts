@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * An attendee's answers as the admin reads them, with a note wherever an
  * answer or its wording differs from the booking.

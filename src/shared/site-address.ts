@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The stable address of a built site. Every host that serves one site on two
  * hostnames is named here once. Every link, monitor, and probe goes through

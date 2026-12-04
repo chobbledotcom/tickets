@@ -5,7 +5,6 @@ import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts
 import { admitObservedRefund } from "#payment/admit-refund.ts";
 import type { RefundAuthorityState } from "#payment/refund-authority-state.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
-import { DAY_MS } from "#shared/now.ts";
 import { armReadyRefund } from "#shared/provider-refunds/send.ts";
 import { REFUND_OBSERVATION_DELAY_MS } from "#shared/provider-refunds/state.ts";
 import {
@@ -19,6 +18,7 @@ import {
   runWithSubrequestBudget,
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   chargeMoney,

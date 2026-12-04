@@ -36,7 +36,6 @@ export type TreePackage = {
  * the group's display fields. */
 export type PagePackage = TreePackage & {
   readonly name: string;
-  readonly slug: string;
   readonly description: string;
   readonly terms: string;
 };
@@ -56,7 +55,6 @@ export const buildPagePackage = (
   name: group.name,
   prices: pricing.prices,
   quantities: pricing.quantities,
-  slug: group.slug,
   terms: group.termsAndConditions,
 });
 

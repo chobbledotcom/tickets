@@ -1,3 +1,4 @@
+// effects: pure
 import type { ListingWithCount } from "#types";
 
 /** The listing fields used by group-capacity lookups. */

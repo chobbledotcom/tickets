@@ -4,8 +4,8 @@ import {
   type AdminFeatureDefinition,
   type EnabledFeatures,
 } from "#shared/admin-features.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";

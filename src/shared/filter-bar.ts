@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The "header actions" row that sits above a table: a labelled bar of filter
  * links. It shows, for example, "Showing: All / Standard / Daily" or "Agent:

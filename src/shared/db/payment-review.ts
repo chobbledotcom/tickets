@@ -36,7 +36,6 @@ export type AcknowledgePaymentReviewResult = KindOnly<
 
 export type PaymentReviewState =
   | {
-      readonly allAcknowledged: boolean;
       readonly identity: string;
       readonly status: "needs_review";
     }
@@ -82,9 +81,6 @@ const stateFromRows = async (
   if (status !== "needs_review") return { status };
   const reviews = reviewRows(rows);
   return {
-    allAcknowledged: reviews.every(
-      ({ review }) => review.acknowledgedAt !== undefined,
-    ),
     identity: await reviewIdentity(reviews),
     status,
   };

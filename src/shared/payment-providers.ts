@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Provider *behaviour* is loaded on demand, because it carries the SDK. Every
  * provider fact that does NOT need that SDK lives here, so a caller can ask

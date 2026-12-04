@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The alphabetical second half of the admin-area registry: the areas from
  * `markdownPreview` through `users`. See `areas.ts` for what a declaration

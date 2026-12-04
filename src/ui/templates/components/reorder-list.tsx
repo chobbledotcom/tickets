@@ -7,8 +7,8 @@
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   ReorderColumnOptions,
   TableColumn,

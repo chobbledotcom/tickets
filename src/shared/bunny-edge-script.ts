@@ -106,8 +106,6 @@ export const setEdgeScriptSecretImpl = (
 
 /** A secret as reported by the Bunny API (name + metadata only — never the value). */
 export const EdgeScriptSecretSchema = v.object({
-  Id: v.number(),
-  LastModified: v.string(),
   Name: v.string(),
 });
 

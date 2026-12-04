@@ -10,7 +10,6 @@ src/shared/update.ts::downloadReleaseAsset~1gjm973  export {}; // dry-run site b
 
 # payment-success.ts: listing?.thank_you_url.trim() ?? "" — trim() returns
 # string|undefined; for "" both ?? "" and || "" yield "".
-src/features/api/payment-success.ts::singleListingThankYou~1scz17p ??→||  audited:1h5c2af   # string|"" fallback; "" ?? "" = "" || "" = ""
 
 # payment-success.ts: intent.thankYouUrl ?? "" — string|undefined; for ""
 # both ?? "" and || "" yield "".
@@ -18,7 +17,6 @@ src/features/api/payment-success.ts::singleListingThankYou~1scz17p ??→||  audi
 # webhooks.ts: .find(Boolean) returns undefined|truthy (Boolean("") is
 # false, so "" never returned). ?? null and || null agree.
 src/features/api/webhooks.ts::getWebhookSignatureHeader~09vhuo6  ?? → || audited:1v7nhz0 # find(Boolean) → undefined|truthy; never ""
-src/features/api/webhooks.ts::authenticateWebhook.signature~0pl7bfz  ?? → || audited:1v7nhz0 # getWebhookSignatureHeader → null|truthy; never ""
 
 # Registration delivery is always queued through pending-work. After its fixed
 # incident has been recorded, flushPendingWork intentionally consumes either
@@ -45,13 +43,9 @@ src/shared/webhook/delivery.ts::queueRegistrationSends~18zsvut  ?? → || audite
 # public-listing.ts: both ?? fallbacks guard an array-typed value, and every
 # array is truthy, so the ?? and || fallbacks agree — only undefined/null fall
 # through, and both operators treat those the same.
-src/features/api/public-listing.ts::mapParentChildren.children~1owkdwg  ?? → || audited:0wdxjj6 # Map.get → array|undefined; an array is always truthy
-src/features/api/public-listing.ts::buildChildPublicListings~1eo8erl ??→||  audited:0q2grmj   # mapParentChildren → array|null; only null falls through either operator
 
 # v2 signed metadata (Phase 2d).
-src/shared/payment-helpers.ts::toBookingItems.foldedChildIds~1sr8ybw  ?? → || audited:0dtnttp # toBookingItems intent.allocations: ChildAllocation[]|undefined — an array is always truthy, undefined→[] either way
 src/shared/payment-helpers.ts::parsePackedFields~0lfi795  || → && audited:0dtnttp # parsed JSON null/falsy primitives return {} in both forms; truthy primitives expose none of PACKED_KEYS and also produce {}
-src/shared/payment-helpers.ts::enforceMetadataLimits.oversizedOptionRef~1ye3wov  ?? → || audited:0dtnttp # metadata field length is undefined or a non-negative integer; 0 and undefined both use 0
 
 # The SumUp machine has no split move. Representative tags label only the test
 # matrix, and `expected` ignores its tag for every plain or absent cell.
@@ -183,8 +177,6 @@ src/shared/url-safety.ts::isIpLiteral.h~05rrw2z  1 → 2 audited:17s6jj1 # slice
 src/shared/url-safety.ts::isIpLiteral.h~05rrw2z  1 → -1 audited:17s6jj1 # slice(1,1) empties h; same isDomainHostname fallback as above
 src/shared/url-safety.ts::isIpLiteral~1l2lep3  : → ": mutated" audited:17s6jj1 # h never contains this literal, so the colon-detection branch is skipped — falls to the regex, but the dotless-host isDomainHostname fallback still catches it
 src/shared/url-safety.ts::isIpLiteral~1d8tf9e  true → false audited:17s6jj1 # isIpLiteral wrongly says "not an IP literal", but the dotless-host isDomainHostname fallback still rejects it
-src/ui/templates/admin/images.tsx::imageValue.altText~1s6oq8f ??→||  audited:1cashdd   # altText ?? "" vs || "": identical for every string — "" falls through to "" either way
-src/ui/templates/admin/images.tsx::imageValue.name~0pg0nzi  ?? → || audited:0bs4xwa # name ?? "" vs || "": identical for every string — "" falls through to "" either way
 src/ui/templates/admin/images.tsx::imageColumns~0lssgxj  thumbnail → "" audited:0bs4xwa # renderTable reads a column key only for its columnKeys lookup, its hiddenKeys lookup, and a saved filter. The images library page and the item image pickers pass none of these, and the guide reference table covers the listing and attendee tables only, so this key reaches no output
 src/ui/templates/admin/images.tsx::imageColumns~11ld3ik alt_text→""  audited:1cashdd   # same as the thumbnail key above — the images table supplies no columnKeys, no hiddenKeys, and no filter
 src/ui/templates/admin/images.tsx::imageEditBody~0yyu6ex  0 → 1 audited:01pyjla # the edit page renders one thumbnail, and LAZY_THUMBNAIL_FROM is 9, so every position below 9 gives the same eager tag
@@ -256,12 +248,10 @@ src/shared/rebrand.ts::stepProse.end~17odbj7  1 → 0 audited:0dvk6sd # `open + 
 
 # Payment plumbing (main #2020): an ignored success flag, non-empty provider
 # strings, a sort tie-break, and validation messages nothing reads.
-src/shared/stripe-provider.ts::sessionCharge.paymentReference~0ge5o6c  ?? → || audited:0bbdej8 # payment_intent is null | nonEmptyString; the only non-null values are truthy, so ?? and || agree
 src/shared/validation/money.ts::PositiveMoneySchema~1ltszgq  false → true audited:0b3mnfx # a leading "-" only admits values <= 0, which v.minValue(1) rejects either way
 src/shared/payment/money.ts::CurrencySchema~1qa2mi1  Currency must be three uppercase letters → "" audited:0isam1l # message text of the currency regex; validation outcome is identical
 src/shared/payment/resource-id.ts::ResourceIdSchema~1pmki6u  Resource id must be text with no whitespace → "" audited:16vnpf8 # message text of the resource-id regex; validation outcome is identical
 
-src/shared/schema-atlas/types.ts::atlasState.facts~0j1zyry ?? → || audited:0vx9zmc # extra.facts is an array when present, and arrays are always truthy
 # row-state.ts: the sorted-ids check's message. Both stored-JSON surfaces
 # discard valibot issue text on purpose (a stored value could carry private
 # data), so no caller, page, or log can ever see this string — no input
@@ -288,14 +278,6 @@ src/shared/superuser.ts::%3cfile%3e~0ljtci5  0 → 1 audited:1tatpqi # the gener
 # db/modifier-resolve.ts — fallbacks whose left side can never be a
 # falsy-but-present value. Each map holds whole counts, arrays, or objects,
 # and each option is an object or absent.
-src/shared/db/modifier-resolve.ts::stockedQuantity.remaining~06sda3h  ?? → || audited:1jzxter # the used-stock map holds whole counts, so its only falsy value is the 0 the fallback supplies
-src/shared/db/modifier-resolve.ts::triggerQuantity~04te607  ?? → || audited:1jzxter # the add-on map holds requested whole quantities, so its only falsy value is the 0 the fallback supplies
-src/shared/db/modifier-resolve.ts::triggerQuantity.requested~18fvmyz  ?? → || audited:1jzxter # the answer-quantity map holds whole counts, so its only falsy value is the 0 the fallback supplies
-src/shared/db/modifier-resolve.ts::answerModifierQuantities.entries~15ao8g3  ?? → || audited:1jzxter # the argument is a record of answer ids or absent, and every record is truthy, the empty one included
-src/shared/db/modifier-resolve.ts::answerModifierQuantities.modifierIds~1y1b3am  ?? → || audited:1jzxter # the map holds arrays of modifier ids, and every array is truthy, the empty one included
-src/shared/db/modifier-resolve.ts::answerModifierQuantities~1ju3gsl  ?? → || audited:1jzxter # the running total is a whole count, so its only falsy value is the 0 the fallback supplies
-src/shared/db/modifier-resolve.ts::eligibleCandidates.addOns~0b50snz  ?? → || audited:1jzxter # the option is a Map or absent, and every Map is truthy
-src/shared/db/modifier-resolve.ts::eligibleCandidates.answerQuantities~1uu272f  ?? → || audited:1jzxter # the option is a Map or absent, and every Map is truthy
 src/shared/db/modifier-resolve.ts::eligibleCandidates.ctx~0kgxcim  ?? → || audited:1jzxter # the option is a pricing-context object or absent, and every object is truthy
 src/shared/db/modifier-resolve.ts::childOnlyAddOnNameWithScopes~0vgtyif  ?? → || audited:1jzxter # a modifier name is a required non-empty field, so the only falsy result is the missing one the fallback is for
 
@@ -341,9 +323,6 @@ src/shared/payment/refund-provider-authorization.ts::durableRefundPermit~0u81rxu
 # verdict carrying a failure, so the flag on those arms is never read.
 src/shared/sumup-observation.ts::UNRECORDED_CHILD.moneyVouchedFor~1767ixx  false → true audited:1woqdkh # this verdict always names a failure, so the ladder refuses before the accept step reads the flag
 src/shared/sumup-observation.ts::paidChildVerdict.moneyVouchedFor~1767ixx  false → true audited:1woqdkh # this arm names a failure, so the ladder refuses before the accept step reads the flag
-src/shared/sumup-observation.ts::paidChildVerdict~0w4963m  ?? → || audited:1woqdkh # transaction_id is string|undefined; its only falsy string is "", and "" ?? "" = "" || "" = ""
-src/shared/sumup-observation.ts::toSumupCheckout.transactionId~0w4963m  ?? → || audited:1woqdkh # transaction_id is string|undefined; its only falsy string is "", and "" ?? "" = "" || "" = ""
-src/shared/sumup-observation.ts::checkChildren~1hpzcer  ?? → || audited:1woqdkh # transactions is an array when present, and every array is truthy
 
 # The reference and lifecycle rungs run before the accept step, so requireValue
 # there can never throw and no test can read the message it would carry.
@@ -351,15 +330,9 @@ src/shared/sumup-observation.ts::toSumupCheckout.reference~1wcwgho  The ladder a
 src/shared/sumup-observation.ts::toSumupCheckout.status~1l27hu1  The ladder accepted a SumUp checkout with no known lifecycle → "" audited:1woqdkh # the lifecycle rung refuses a null status first, so this throw is unreachable
 
 # sumup-provider.ts: the webhook schema types both fields as optional text.
-src/shared/sumup-provider.ts::sumupWebhookEvent.id~0ma0qwq  ?? → || audited:0hpmaxl # the schema types id as string|undefined; its only falsy string is "", and "" ?? "" = "" || "" = ""
-src/shared/sumup-provider.ts::sumupWebhookEvent.type~1axukkq  ?? → || audited:0hpmaxl # the schema types event_type as string|undefined; its only falsy string is "", and "" ?? "" = "" || "" = ""
 
 # sumup/money.ts: Array.find gives back a refund read object or nothing.
-src/shared/sumup/money.ts::readSumupRefunds~1yhvyvp  ?? → || audited:0k8nuca # find returns a refund read object or undefined, and every object is truthy
 
-src/shared/booking/signed-metadata.ts::bookedPathGroupIds~0zn56vl  ?? → || audited:0bada57 # lineGroupId answers a validated parent id (an integer at least 1) or undefined; never falsy-but-defined
-src/shared/booking/signed-metadata.ts::bookedOutsideParent~0e9f075  ?? → || audited:0bada57 # byChild sums validated quantities of at least 1, so every present value is truthy
-src/shared/package-privacy.ts::ctxStandInNames~1w3noud  ?? → || audited:1xmpj4y # childrenByParentId.get answers an array or undefined, and every array is truthy
 
 # link-end.ts's jsonOrNull: its one caller (squareLinkEndEventOf) reads only
 # body.errors and body.cancelled_order_id off the result. JSON.parse never
@@ -387,7 +360,6 @@ src/shared/schema-atlas/machine-spec.ts::moveOrRefuse.to~0qwc62v  →"mutated" a
 # All three expressions below produce ten links. The module takes no input.
 src/shared/square/limits.ts::SQUARE_LINK_EXPIRY_BATCH~1mbbncc  - → / audited:1njegg8 # floor((31 - 1) / 3) = floor((31 / 1) / 3) = 10.
 src/shared/square/limits.ts::SQUARE_LINK_EXPIRY_BATCH~1mbbncc  1 → 0 audited:1njegg8 # floor((31 - 1) / 3) = floor((31 - 0) / 3) = 10.
-src/shared/subscriptions/status-check.ts::runSubscriptionCheck.rows~1ugmzlf  ??→|| audited:03wbte1 # checkpoint is a string or null. Only "" differs, and Number("") and Number(0) are both 0.
 src/shared/subscriptions/status-check.ts::runSubscriptionCheck~13dsz2x  Full batch is empty→"" audited:03wbte1 # A full batch holds SUBSCRIPTION_CHECK_BATCH rows, so at(-1) is never undefined and the message never shows.
 
 # order-line-items.ts: a package display name comes from the groups table, and
@@ -396,11 +368,6 @@ src/shared/order-line-items.ts::orderLineItems.name~0am8pen  ??→|| audited:04c
 
 src/shared/records/images.ts::uploadImageFiles.filename~1k7olk9  image filename→"" audited:05jtm1l # the label reaches only the error for an empty name; uploadImageTargets names every file with generateWebpFilename, a UUID plus .webp, so the name is never empty
 src/shared/records/images.ts::uploadImageFiles.filenameThumb~1phf0ix  image thumbnail filename→"" audited:05jtm1l # the label reaches only the error for an empty name; uploadImageTargets names every file with generateWebpFilename, a UUID plus .webp, so the name is never empty
-src/shared/records/images.ts::imageRule.metadata~0s6dubv  ??→|| audited:05jtm1l # input.altText is a string or undefined; its one falsy string is "", which both operators send to ""
-src/shared/records/images.ts::updateInTransaction.missing~10n891b  ??→|| audited:05jtm1l # input.items is an array, null, or undefined; an array is never falsy, so ?? and || pick the same value
-src/shared/rest/field-kinds.ts::FIELD_KINDS.count.docs.min~16n3kul  ??→|| audited:021p3uh # a count minimum is a number or absent, and the only falsy number, 0, falls back to 0 either way
-src/shared/rest/field-kinds.ts::FIELD_KINDS.count.value~16n3kul  ??→|| audited:021p3uh # a count minimum is a number or absent, and the only falsy number, 0, falls back to 0 either way
-src/shared/rest/field-kinds.ts::FIELD_KINDS.switch.createValue~0d33tyd  ??→|| audited:021p3uh # a switch default is true, false, or absent, and false and absent both read as false under ?? and ||
 src/shared/rest/record.ts::buildRecord.rule~0wug6os  ??→|| audited:12mmqi8 # spec.rule is a function or undefined; a function is never falsy, so ?? and || pick the same value
 src/shared/rest/record-pages.ts::recordPages.paths~12ka3fc  ??→|| audited:1xsm9r5 # record.saveLanding is an AdminDestinationId or undefined; every destination id is a non-empty string, so it is never falsy
 src/shared/rest/record-pages.ts::recordPages.editVerdict~199e4ug  ??→|| audited:0ikjm5v # config.updateSavePath is a function or undefined; a function is never falsy, so ?? and || pick the same value
@@ -410,9 +377,6 @@ src/shared/rest/record-pages.ts::recordPages.confirmedDelete.render~1jop8vb  ??�
 # record-api.ts: a resource declares its children and custom routes as an object
 # or leaves them out. Every config default it reads is an array, an object, or a
 # function, so no operand is falsy-but-present.
-src/shared/rest/record-api.ts::declaredRecords~1k64ef7  ??→|| audited:0azy43v # records is an object or undefined; an object is never falsy, so ?? and || pick the same value
-src/shared/rest/record-api.ts::recordApi.stripKeys~0dyd9rx  ??→|| audited:0azy43v # config.stripKeys is an array or undefined; an array is never falsy, and an empty array strips nothing either way
-src/shared/rest/record-api.ts::recordApi.routes~102ig5u  ??→|| audited:0azy43v # config.overrides is an object or undefined; an object is never falsy, so ?? and || pick the same value
 src/shared/rest/record-api.ts::recordApi.standard~0hy3dor  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
 src/shared/rest/record-api.ts::recordApi.standard~0839963  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
 src/shared/rest/record-api.ts::recordApi.standard~02l3dij  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
@@ -420,7 +384,6 @@ src/shared/rest/record-api.ts::recordApi.standard~1k5knz3  ??→|| audited:0azy4
 src/shared/rest/record-api.ts::recordApi.updateHandler~11m99n3  ??→|| audited:0azy43v # a route handler override is a function or undefined; a function is never falsy
 
 # svg-ticket.ts: an empty match group and a missing one both become "".
-src/shared/svg-ticket.ts::extractSvgContent~1wmrkda  ??→|| audited:135uwno # innerMatch[1] is a string or undefined, and both fall back to ""
 
 # svg-ticket.ts: the QR section starts empty two lines above and nothing else
 # adds to it, so the first write reads the same with = and +=.

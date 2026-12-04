@@ -152,7 +152,7 @@ const expectCheckoutAgreesWithPools = async (
   if (outcome.state !== "bookable") {
     throw new Error("the judge must accept a bookable case");
   }
-  for (const dayCount of outcome.bookableDayCounts) {
+  for (const { dayCount } of outcome.alternatives) {
     const folded = await foldFor(testCase, built, dayCount);
     if (!folded.ok) {
       throw new Error("the fold must accept a bookable case");
@@ -259,9 +259,10 @@ describeWithEnv(
         if (!expected.bookable) {
           throw new Error("the judge must accept a bookable case");
         }
-        expect(outcome.bookableDayCounts, testCase.name).toEqual(
-          expected.dayCounts,
-        );
+        expect(
+          outcome.alternatives.map(({ dayCount }) => dayCount),
+          testCase.name,
+        ).toEqual(expected.dayCounts);
         const charged = chargedChildUnits(
           questionFor(built),
           widestAlternative(outcome),
@@ -296,7 +297,7 @@ describeWithEnv(
           }
           return;
         }
-        for (const dayCount of outcome.bookableDayCounts) {
+        for (const { dayCount } of outcome.alternatives) {
           await expectFoldMatchesJudge(testCase, built, dayCount, outcome);
         }
       });
@@ -394,7 +395,7 @@ describeWithEnv(
         "bookable",
       );
       if (outcome.state !== "bookable") return;
-      expect(outcome.bookableDayCounts).toEqual([1]);
+      expect(outcome.alternatives.map(({ dayCount }) => dayCount)).toEqual([1]);
       expect(
         sortedEntries(widestAlternative(outcome).unitsByListingId),
       ).toEqual([]);

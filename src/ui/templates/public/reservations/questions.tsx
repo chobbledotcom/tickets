@@ -1,3 +1,4 @@
+// effects: pure
 /** Custom question rendering for the booking form. A question control is emitted
  * for each answerable question, with the buyer's submitted value restored on a
  * validation re-render. */

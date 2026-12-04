@@ -7,11 +7,11 @@
 // settles it live in scanner-offline-sync.ts.
 
 import { fromBase64Url } from "#crypto/utils.ts";
-import { DAY_MS } from "#shared/now.ts";
 import { matchingPeople } from "#shared/roster-option.ts";
 import type { Wording } from "#shared/scanner-words.ts";
 import { hmacHex } from "#shared/sha256.ts";
 import type { TicketCacheEntry } from "#shared/ticket-cache.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import type { ManualOffline, Person } from "./admin/manual-search.ts";
 import { requiredAttribute, requiredById } from "./dom.ts";
 import { showQuantitySelect } from "./quantity-select.ts";

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * View models for the attribute admin pages: which listings use an
  * attribute's options, and how many listings use each option.

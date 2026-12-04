@@ -1,3 +1,4 @@
+// effects: pure
 /** Turn a typed route handler into the promise-returning shape a record's
  *  page bundle expects. */
 

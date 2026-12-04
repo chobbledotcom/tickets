@@ -1,3 +1,4 @@
+// effects: pure
 /** Keep entries whose values can be sent as strings. */
 export const stringEntries = <Key>(
   entries: Iterable<readonly [Key, unknown]>,

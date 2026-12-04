@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared action components: button-styled links, guide links, and inline
  * icons. These standardise the look of primary actions ("Add Listing",

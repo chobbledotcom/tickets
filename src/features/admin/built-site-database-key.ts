@@ -14,7 +14,7 @@ import {
   databaseKeyLinkStartOrNull,
   startDatabaseKeyRotation,
 } from "#shared/database-key-rotation.ts";
-import { isUpdateInProgress } from "#shared/env.ts";
+import { isUpdateInProgress } from "#shared/read-only-mode.ts";
 import { DatabaseKeyRotationPage } from "#templates/admin/built-sites/database-key.tsx";
 import { builtSiteFormPost } from "./built-site-form.ts";
 import { answerLoggedTab, refuseTab } from "./built-site-tab.ts";

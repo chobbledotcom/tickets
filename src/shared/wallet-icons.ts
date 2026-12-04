@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pre-rendered Apple Wallet pass icons at required resolutions.
  * Generated from the chobble.com favicon (404x404 RGBA PNG),

@@ -21,7 +21,6 @@ import {
   logError,
 } from "#shared/logger.ts";
 import { namedError } from "#shared/named-error.ts";
-import { parseDateMs } from "#shared/now.ts";
 import {
   PAYMENT_PROVIDERS,
   type PaymentProviderMeta,
@@ -35,6 +34,7 @@ import type {
   WebhookEvent,
   WebhookVerifyResult,
 } from "#shared/payments.ts";
+import { parseDateMs } from "#shared/time-constants.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
 import type { ContactInfo, PaymentProviderType } from "#types";
 

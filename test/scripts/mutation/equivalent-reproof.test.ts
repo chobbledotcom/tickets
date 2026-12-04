@@ -33,7 +33,7 @@ const entryAt = (
   key: "src/read.ts::read~0abc123 ??→||",
   line: "src/read.ts::read~0abc123 ?? → ||  audited:041pxgm   # why",
   mutant,
-  original: "export const read = (x: string | undefined) => x ?? 0;\n",
+  original: "export const read = (x: string | undefined) => x ?? 1;\n",
   reason: "why",
   registry,
   sourcePath: "src/read.ts",

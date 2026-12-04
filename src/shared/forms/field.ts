@@ -1,3 +1,4 @@
+// effects: pure
 import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";

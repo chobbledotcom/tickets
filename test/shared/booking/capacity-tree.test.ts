@@ -34,7 +34,6 @@ const packageTree = (
     packages: [
       treePackage(groupId, [...qtyById.keys()], { quantities: qtyById }),
     ],
-    slugs: ["pkg"],
   });
 
 describe("packageQuantityLimit", () => {
@@ -147,7 +146,6 @@ describe("packageQuantityLimit", () => {
     // BUYER_CHOICE node exercises it: one package needs 1 ticket from group 9.
     const node: BookingNode = {
       children: [],
-      dateSpan: { kind: "NONE" },
       edgeRef: { groupId: 5, kind: "group_member" },
       listing: testListingWithCount({ id: 1 }),
       listingId: 1,
@@ -158,7 +156,6 @@ describe("packageQuantityLimit", () => {
     };
     const tree: BookingTree = {
       nodes: [node],
-      rootRef: { groupId: 5, kind: "package" },
     };
     expect(
       packageQuantityLimit(

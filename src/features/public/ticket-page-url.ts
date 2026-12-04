@@ -1,3 +1,4 @@
+// effects: pure
 import type { TicketCtx } from "./types.ts";
 
 /** The URL a ticket page's form posts to, and falls back to on error. Uses the

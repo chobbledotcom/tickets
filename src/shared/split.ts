@@ -1,3 +1,4 @@
+// effects: pure
 /** Split text on a separator and drop the empty parts. With `trim`, each part
  *  loses the spaces around it first, so a part of only spaces is dropped too.
  *  A repeated separator adds no part. */

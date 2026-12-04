@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Warning shown in the domain settings forms: changing the site's domain
  * changes the payment webhook URL. A provider that sends webhooks must be set

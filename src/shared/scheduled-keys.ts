@@ -1,3 +1,4 @@
+// effects: pure
 import {
   fromBase64Url,
   generateSecureToken,

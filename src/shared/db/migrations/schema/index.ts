@@ -1,3 +1,4 @@
+// effects: pure
 /** Assembles the ordered schema and computes its identity hash. */
 
 import { isSqlStatement } from "#db/sql.ts";

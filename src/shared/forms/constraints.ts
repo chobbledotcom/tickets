@@ -1,3 +1,4 @@
+// effects: pure
 import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";

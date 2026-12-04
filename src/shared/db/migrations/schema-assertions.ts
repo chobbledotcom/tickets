@@ -1,3 +1,4 @@
+// effects: pure
 import { requiredMapValueWithMessage } from "#shared/required-map-value.ts";
 
 type LiveTables = {

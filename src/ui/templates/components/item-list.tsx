@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * List rendering helpers: bare mapped lists and the `<li>` bullet flavor.
  */

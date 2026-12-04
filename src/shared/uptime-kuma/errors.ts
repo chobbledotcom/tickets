@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { UptimeKumaError, type UptimeKumaErrorKind } from "./error.ts";
 

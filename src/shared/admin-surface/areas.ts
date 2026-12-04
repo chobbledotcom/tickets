@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Every admin area, and the routes it serves.
  *

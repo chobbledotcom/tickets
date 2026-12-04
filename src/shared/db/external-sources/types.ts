@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What the external sources directory stores.
  *

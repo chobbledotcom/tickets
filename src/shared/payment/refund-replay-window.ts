@@ -1,4 +1,5 @@
-import { DAY_MS } from "#shared/now.ts";
+// effects: pure
+import { DAY_MS } from "#shared/time-constants.ts";
 import type { PaymentProviderType } from "#types";
 
 type ReplayWindowPolicy = (now: number) => number;

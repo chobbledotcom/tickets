@@ -1,3 +1,4 @@
+// effects: pure
 import { hmacHash } from "#crypto/hashing.ts";
 import { base64ToBase64Url, constantTimeEqual } from "#crypto/utils.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";

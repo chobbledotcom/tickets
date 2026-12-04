@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One description of an attendee list's filters and sort. A page says which
  * controls it offers (`AttendeeListSetup`); the visitor's choices are read

@@ -5,7 +5,6 @@ import { map, pipe } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { packageOptionKey } from "#shared/order/options.ts";
 import {
   ORDER_FIELD,
@@ -13,6 +12,7 @@ import {
   SELECT_PREFIX,
   START_DATE_FIELD,
 } from "#shared/order-select.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Icon, type IconName } from "#templates/components/actions.tsx";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
 import type { GroupWithMembers } from "#types";

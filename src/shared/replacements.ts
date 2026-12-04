@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One text change made of several replacements, applied in the order given.
  *

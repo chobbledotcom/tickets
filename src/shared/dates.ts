@@ -6,7 +6,7 @@ import type { Holiday } from "#db/holidays.ts";
 import { settings } from "#db/settings.ts";
 import { filter, once } from "#fp";
 import { DAY_NAMES } from "#shared/day-names.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import {
   formatDatetimeInTz,
   formatDatetimeShortInTz,

@@ -1,3 +1,4 @@
+// effects: pure
 /** Catalog tables: groups, modifiers, listing hierarchy, holidays, api keys. */
 
 import { attendeeIdColumn, slugNamedEntityColumns } from "./columns.ts";

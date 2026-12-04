@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one value rule of each field kind. The JSON API check, the API body
  * views, and the catalogue transfer schema all derive from `FIELD_KINDS`. So

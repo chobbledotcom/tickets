@@ -275,9 +275,7 @@ export const expectAttendeeWithPricePaid = async (
   pricePaid: number,
 ): Promise<void> => {
   const attendee = await onlyAttendee(listingId);
-  expect((attendee as unknown as Record<string, unknown>).price_paid).toBe(
-    pricePaid,
-  );
+  expect(attendee.price_paid).toBe(pricePaid);
 };
 
 /** Assert a listing has exactly one attendee whose PII was encrypted on

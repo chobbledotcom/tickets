@@ -220,7 +220,6 @@ export const ctxToBuildTreeInput = (ctx: TicketCtx): BuildTreeInput => ({
   childrenByParentId: ctx.childrenByParentId,
   listings: ctx.listings,
   packages: ctx.packages,
-  slugs: ctx.slugs,
   standaloneListingIds: explicitStandaloneIds(
     ctx.listings.map((info) => info.listing),
     ctx.packages,

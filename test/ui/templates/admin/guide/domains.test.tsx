@@ -26,7 +26,7 @@ describe("guide domains sections", () => {
     const described = domainsSections(hostConfig()).map(
       ({ entries, id, titleKey }) => ({
         entries: entries.map((entry) =>
-          "faq" in entry ? entry.faq : entry.custom,
+          typeof entry === "string" ? entry : entry.custom,
         ),
         id,
         titleKey,

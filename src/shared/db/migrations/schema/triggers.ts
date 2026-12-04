@@ -1,3 +1,4 @@
+// effects: pure
 /** Triggers that keep derived database state in step with its source rows. */
 
 import { type SqlStatement, sql, sqlName, sqlNames } from "#db/sql.ts";

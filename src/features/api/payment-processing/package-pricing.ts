@@ -128,7 +128,6 @@ export const orderEdgeDriftedFromFacts = (
     childrenByParentId,
     listings: topLevel,
     packages,
-    slugs: [],
     standaloneListingIds,
   });
   return edgeDrifted(tree, intent.items, intent.allocations ?? []);

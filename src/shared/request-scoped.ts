@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Request-scoped state, safe against leaked async contexts. Module globals
  * race: one isolate serving two requests has one global, so request B's write

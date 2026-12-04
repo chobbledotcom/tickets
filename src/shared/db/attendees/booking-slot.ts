@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The single definition of "which row" a listing line targets:
  * `(listing_id, date, parent_listing_id, package_group_id)`, which for one

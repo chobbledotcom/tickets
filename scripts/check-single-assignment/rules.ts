@@ -106,13 +106,45 @@ const METHOD_KINDS: ReadonlyMap<string, MutationKind> = new Map([
   ),
 ]);
 
+/** Platform Web/DOM API receivers whose mutation methods (`headers.set`,
+ * `searchParams.set`, `classList.add`, `formData.set`) have no immutable
+ * counterpart. */
+const PLATFORM_MUTABLE_RECEIVERS: ReadonlySet<string> = new Set([
+  "classList",
+  "formData",
+  "headers",
+  "searchParams",
+]);
+
+/** The trailing identifier name of a call's receiver (`a.b.headers.set` → `"headers"`). */
+const receiverName = (callee: ProgramNode): string | undefined => {
+  const receiver = callee.object as ProgramNode | undefined;
+  if (!receiver) return;
+  if (receiver.type === "Identifier") return receiver.name as string;
+  if (receiver.type === "MemberExpression" && receiver.computed !== true) {
+    const property = receiver.property as ProgramNode;
+    return property.type === "Identifier"
+      ? (property.name as string)
+      : undefined;
+  }
+  return;
+};
+
 /** The method a call names when it calls a member by a plain name, such as
  * `xs.push(1)`. A computed name has no plain name. */
 const calledMethod = (call: ProgramNode): string | undefined => {
   const callee = call.callee as ProgramNode;
   if (callee.type !== "MemberExpression" || callee.computed === true) return;
   const property = callee.property as ProgramNode;
-  return property.type === "Identifier" ? (property.name as string) : undefined;
+  if (property.type !== "Identifier") return;
+  const name = property.name as string;
+  if (
+    METHOD_KINDS.get(name) === "collection-mutator" &&
+    PLATFORM_MUTABLE_RECEIVERS.has(receiverName(callee) ?? "")
+  ) {
+    return;
+  }
+  return name;
 };
 
 /** The kind one node is, or null when the node breaks no rule. */

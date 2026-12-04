@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Operator-configurable copy replacements (`I18N_REPLACEMENTS`).
  *

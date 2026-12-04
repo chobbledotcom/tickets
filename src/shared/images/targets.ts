@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The WebP output variants every uploaded image is transcoded into.
  *

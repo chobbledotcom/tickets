@@ -1,3 +1,4 @@
+// effects: pure
 import * as v from "valibot";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 

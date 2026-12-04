@@ -1,3 +1,4 @@
+// effects: pure
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { PairBookings } from "#booking/ticket-moves.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";

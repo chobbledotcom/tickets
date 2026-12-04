@@ -1,3 +1,4 @@
+// effects: pure
 /** What a refund came to. `withheld` means no money was sent and the reason has
  * already been reported at the volume it deserved. `pending` means the
  * provider accepted it but has not yet proved the money returned. */

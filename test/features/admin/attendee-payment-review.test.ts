@@ -215,7 +215,6 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await protectedStateOf(context.sessionId)).toBe(REVIEW_MIRROR);
       expect(await storedRecordOf(context.sessionId)).not.toBe("");
       expect(await getPaymentReviewState(context.attendeeId)).toMatchObject({
-        allAcknowledged: true,
         status: "needs_review",
       });
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([

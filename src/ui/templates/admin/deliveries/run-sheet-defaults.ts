@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The built-in run-sheet templates.
  *

@@ -1,3 +1,4 @@
+// effects: pure
 /** Hydrate a batch of rows from one batched lookup. */
 
 /** One extras value for each row, keyed by row id. The lookup runs once for

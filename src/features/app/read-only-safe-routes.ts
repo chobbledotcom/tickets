@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The routes that stay writable while the site is read-only.
  *

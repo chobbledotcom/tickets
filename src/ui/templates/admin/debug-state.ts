@@ -1,3 +1,4 @@
+// effects: pure
 /** The debug page's input facts: one member per card it renders. */
 
 import type { DatabaseHost } from "#db/host.ts";

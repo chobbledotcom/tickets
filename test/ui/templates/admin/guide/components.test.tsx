@@ -5,7 +5,6 @@ import { t } from "#i18n";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   Q,
   renderGuideSections,
   Section,
@@ -30,7 +29,7 @@ describe("admin guide components", () => {
       renderGuideSections([
         {
           entries: [
-            faq("what_is_servicing"),
+            "what_is_servicing",
             custom(
               "listing_table_columns",
               <p data-entry="custom">Custom & safe</p>,

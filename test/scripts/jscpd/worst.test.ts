@@ -4,6 +4,7 @@ import {
   type ClonePair,
   describeWorstFamily,
   type Place,
+  pairsTouchingTree,
   rankCloneFamilies,
   readClonePairs,
 } from "#scripts/jscpd/worst.ts";
@@ -60,6 +61,20 @@ describe("readClonePairs", () => {
       },
     ]);
     expect(() => readClonePairs(report)).toThrow("tokens");
+  });
+});
+
+describe("pairsTouchingTree", () => {
+  test("keeps pairs with at least one side under the focused tree and drops src-only pairs", () => {
+    const srcOnly = link("/r/src/a.ts:1-5", "/r/src/b.ts:1-5");
+    const crossTree = link("/r/src/a.ts:1-5", "/r/test/test-utils/x.ts:1-5");
+    const inTree = link(
+      "/r/test/test-utils/a.ts:1-5",
+      "/r/test/test-utils/b.ts:1-5",
+    );
+    expect(
+      pairsTouchingTree([srcOnly, crossTree, inTree], "/r", "test/test-utils"),
+    ).toEqual([crossTree, inTree]);
   });
 });
 

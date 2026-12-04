@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * How a count of things is written in the short labels buyers and operators
  * read. "x3" appears in "Tickets (x3)" on a provider order, and "x3 listings"

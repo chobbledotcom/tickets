@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * EXIF orientation for the image pipeline. A camera describes the upright
  * view of its stored scanline pixels with an EXIF orientation tag that the

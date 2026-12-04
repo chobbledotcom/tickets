@@ -14,11 +14,12 @@ import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { t } from "#i18n";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
 import { WEBHOOK_RETRY_WINDOW_DAYS } from "#shared/limits.ts";
-import { DAY_MS, isoBefore } from "#shared/now.ts";
+import { isoBefore } from "#shared/now.ts";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { squareLinkEndsAt } from "#shared/square/checkout.ts";
 import { squarePaymentProvider } from "#shared/square-provider.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 

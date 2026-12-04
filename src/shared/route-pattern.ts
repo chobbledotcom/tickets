@@ -1,3 +1,4 @@
+// effects: pure
 export type RouteParamNames<Path extends string> =
   Path extends `${string}:${infer Param}/${infer Rest}`
     ? Param | RouteParamNames<`/${Rest}`>

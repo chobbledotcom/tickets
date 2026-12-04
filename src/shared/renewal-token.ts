@@ -1,3 +1,4 @@
+// effects: pure
 import { hmacHash } from "#crypto/hashing.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 

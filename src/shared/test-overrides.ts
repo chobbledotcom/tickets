@@ -1,3 +1,4 @@
+// effects: pure
 import { lazyRef } from "#fp";
 import { getEnv } from "#shared/env.ts";
 

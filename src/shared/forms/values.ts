@@ -1,3 +1,4 @@
+// effects: pure
 import type { Field } from "#shared/forms/field.ts";
 
 export interface FieldValues {

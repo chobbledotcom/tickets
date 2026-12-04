@@ -1,3 +1,4 @@
+// effects: pure
 import type { Client } from "@libsql/client";
 
 const SQL_PARTS =

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * "Refuse this if any of these reasons holds, and say which."
  *

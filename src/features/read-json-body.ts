@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Read a request's JSON body once, in one place.
  *

@@ -35,7 +35,7 @@ import {
   capacityRuleTypeSql,
 } from "#shared/capacity-rules.ts";
 import { addDays } from "#shared/dates.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 

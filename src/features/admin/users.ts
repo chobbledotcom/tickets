@@ -47,11 +47,12 @@ import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { DAY_MS, nowMs } from "#shared/now.ts";
+import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { asRequestRoute } from "#shared/rest/route-adapters.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import {
   adminUserDeletePage,

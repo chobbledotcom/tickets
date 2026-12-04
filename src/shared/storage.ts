@@ -26,30 +26,19 @@ import { streamChunks } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { getDeleteOverride } from "#shared/test-overrides.ts";
 
-// ---------------------------------------------------------------------------
-// Per-context storage config (eliminates env var races in concurrent tests)
-// ---------------------------------------------------------------------------
-
 interface StorageConfig {
-  /** Override local storage path for tests. "" = disabled, undefined = use env var. */
+  /** Local storage path override for tests. Empty disables local storage. */
   localPath?: string;
   zoneKey: string;
   zoneName: string;
 }
 
-// Suite-level storage config for tests (describeWithEnv's `storage` option).
-// Layered *under* the per-call runWithStorageConfig scope and *over* the process
-// env, so a whole suite can declare its backend once — without wrapping each test
-// body or mutating STORAGE_ZONE_*/LOCAL_STORAGE_PATH env vars. Held as a typed
-// StorageConfig object, not env strings, so it can't reintroduce the env-var
-// races runWithStorageConfig exists to avoid; a per-test runWithStorageConfig
-// scope still wins over it.
+// Suite-level storage config for tests (layered below runWithStorageConfig).
 const [getTestStorageConfig, storageConfigRef] = lazyRef<StorageConfig | null>(
   () => null,
 );
 
-/** The test-supplied config: the per-call scope first, else the suite-level
- * default, else null (⇒ read the process env). */
+/** Test-supplied storage config: call scope, suite default, or null (env). */
 const configOverride = createScopedValue<StorageConfig | null>(
   getTestStorageConfig,
 );
@@ -60,21 +49,12 @@ export const runWithStorageConfig = <T>(
   fn: () => T,
 ): T => configOverride.run(config, fn);
 
-/**
- * Test-only: set the suite-level storage config that describeWithEnv's `storage`
- * option applies. A directly-exported named function (not an `export {}` list,
- * which the test-hook scanner does not detect, nor a module-level alias) so it is
- * visible to and registered in `ALLOWED_TEST_HOOKS`
- * (test/lib/code-quality.test.ts), alongside `runWithStorageConfig`.
- */
+/** Set the suite-level storage config for tests (registered in ALLOWED_TEST_HOOKS). */
 export function setStorageConfigForTest(config: StorageConfig | null): void {
   storageConfigRef(config);
 }
 
-/**
- * Read storage config: per-call scope first, then the suite-level test
- * default, then env vars.
- */
+/** Read storage config from call scope, suite default, or environment. */
 const getStorageConfig = (): StorageConfig => {
   const ctx = configOverride.read();
   if (ctx) return ctx;
@@ -84,10 +64,7 @@ const getStorageConfig = (): StorageConfig => {
   };
 };
 
-/**
- * Get the effective local storage path.
- * Returns null if local storage is not configured or explicitly disabled.
- */
+/** Effective local storage path, or null when unconfigured or disabled. */
 const getLocalStoragePath = (): string | null => {
   const ctx = configOverride.read();
   if (ctx && "localPath" in ctx) {
@@ -95,8 +72,6 @@ const getLocalStoragePath = (): string | null => {
   }
   return getEnv("LOCAL_STORAGE_PATH") || null;
 };
-
-/** Derived lookup: file extension → MIME type, for serving stored files. */
 const EXT_TO_MIME = Object.fromEntries(
   IMAGE_MIMES.map((mime) => [IMAGE_FORMATS[mime].extension, mime]),
 ) as Record<string, ImageMime>;
@@ -160,13 +135,7 @@ export type ImageValidationResult =
   | { valid: true; detectedType: DecodableMime }
   | { valid: false; error: ImageValidationError };
 
-/**
- * Validate an image file: check size, the declared MIME type, and the magic
- * bytes. Both the declared type and the sniffed content must be an accepted
- * upload format; a mismatch or an unsupported format (e.g.
- * a GIF, or a file whose bytes don't match any decodable format) is rejected.
- * On success, `detectedType` is the sniffed format the transcoder will decode.
- */
+/** Validate image size, declared MIME type, and magic bytes. */
 export const validateImage = (
   data: Uint8Array,
   contentType: string,
@@ -198,12 +167,7 @@ export const IMAGE_ERROR_MESSAGES: Record<ImageValidationError, string> = {
  * WebP, so stored image variants always carry the `.webp` extension. */
 export const generateWebpFilename = (): string => `${crypto.randomUUID()}.webp`;
 
-// ---------------------------------------------------------------------------
-// Local filesystem backend
-// ---------------------------------------------------------------------------
-
-/** Write encrypted bytes to the local storage directory. Filenames may include
- *  a subfolder (e.g. "acme/backup-…zip"), so create the file's parent first. */
+/** Write encrypted bytes to local storage, creating parent directories. */
 const localWrite = async (
   data: Uint8Array,
   filename: string,
@@ -230,20 +194,10 @@ const localRemove = async (filename: string): Promise<void> => {
   await Deno.remove(`${dir}/${filename}`);
 };
 
-// ---------------------------------------------------------------------------
-// Bunny CDN backend
-// ---------------------------------------------------------------------------
-
-/**
- * Lazily load the Bunny storage SDK. It is a heavy dependency (it drags in zod)
- * that only the Bunny backend's upload/download/delete calls actually use. The
- * SDK loads on the first Bunny operation, the same way the Stripe and Sentry
- * SDKs and the image codecs are dynamically imported.
- */
+/** Lazily load the Bunny storage SDK on first Bunny operation. */
 const loadStorageSdk = once(() => import("@bunny.net/storage-sdk"));
 
-/** Connect to the Bunny storage zone, loading the SDK on first use. Returns both
- * the connected zone and the loaded SDK so callers can reach `sdk.file.*`. */
+/** Connect to the Bunny storage zone and return the zone and SDK handle. */
 const connectZone = async () => {
   const config = getStorageConfig();
   if (!config.zoneName || !config.zoneKey) {
@@ -289,13 +243,7 @@ const encryptAndUpload = async (
   filename: string,
 ): Promise<string> => uploadRaw(await encryptBytes(data), filename);
 
-/**
- * Transcode an uploaded image to WebP, one stored file per target, returned in
- * the order of `targets`.
- *
- * The image pipeline is about 1MB of codec wasm, so it is imported here on the
- * first upload and never at cold boot.
- */
+/** Transcode an uploaded image to WebP for each target. Codec wasm loads lazily. */
 export const uploadImageTargets: ImageTargetTranscoder<string[]> = async (
   data,
   mime,
@@ -370,14 +318,9 @@ export const deleteFile = async (filename: string): Promise<void> => {
   await sdk.file.remove(sz, `/${filename}`);
 };
 
-// ---------------------------------------------------------------------------
-// Attachment storage (any file type, up to 25MB)
-// ---------------------------------------------------------------------------
-
-// Re-export for existing consumers (imported from #shared/limits.ts at top)
 export { MAX_ATTACHMENT_SIZE };
 
-/** Attachment validation error */
+/** Attachment validation error. */
 export type AttachmentValidationError = "too_large";
 
 /** Attachment validation result */
@@ -432,22 +375,13 @@ const sanitizeFilename = (name: string): string =>
 export const generateAttachmentFilename = (originalName: string): string =>
   `${crypto.randomUUID()}-${sanitizeFilename(originalName)}`;
 
-/**
- * Upload an attachment to Bunny storage.
- * Encrypts the file bytes before uploading.
- * Uses the provided filename (caller generates via generateAttachmentFilename).
- * Returns the filename on success.
- */
+/** Encrypt and upload an attachment under `filename`. */
 export const uploadAttachment = (
   data: Uint8Array,
   filename: string,
 ): Promise<string> => encryptAndUpload(data, filename);
 
-// ---------------------------------------------------------------------------
-// File listing — used by backup to discover existing backup files
-// ---------------------------------------------------------------------------
-
-/** Read directory entries, returning empty array if the directory doesn't exist */
+/** Read directory entries, or return an empty list when absent. */
 const readDirSafe = async (dir: string): Promise<Deno.DirEntry[]> => {
   try {
     return await Array.fromAsync(Deno.readDir(dir));
@@ -459,15 +393,7 @@ const readDirSafe = async (dir: string): Promise<Deno.DirEntry[]> => {
 /** A stored file with its name and size in bytes. */
 export type StorageFileMeta = { name: string; size: number };
 
-/**
- * Split a listing prefix into the directory to read and the leaf-name filter
- * applied within it. The directory is matched as a real path component, not a
- * string prefix, so listing one folder can never leak into a sibling whose name
- * extends it ("acme/" vs "acme-test/"):
- *   "backup-"      → read the root,   keep names starting "backup-"
- *   "acme/"        → read "acme",     keep everything
- *   "acme/backup-" → read "acme",     keep names starting "backup-"
- */
+/** Split a listing prefix into directory and leaf-name filter components. */
 const splitListingPrefix = (
   prefix: string,
 ): { dir: string; namePrefix: string } => {
@@ -477,12 +403,7 @@ const splitListingPrefix = (
     : { dir: prefix.slice(0, slash + 1), namePrefix: prefix.slice(slash + 1) };
 };
 
-/**
- * List files (with size metadata) matching a path prefix, sorted by name. The
- * prefix may name a subfolder (see `splitListingPrefix`); returned names always
- * include that folder so callers can download/delete them directly. For Bunny
- * CDN the size comes from the `Length` field of the listing API.
- */
+/** List stored files (name and size) matching a path prefix, sorted by name. */
 export const listFilesWithMeta = async (
   prefix: string,
 ): Promise<StorageFileMeta[]> => {
