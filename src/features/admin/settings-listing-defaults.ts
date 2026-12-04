@@ -42,7 +42,7 @@ type ParseResult = {
   error: string | null;
 };
 
-/** The site button text box. It is not a listing default; the form saves it as
+/** The site button text box. It is not a listing default. The form saves it as
  * the site-wide fallback beside the defaults blob. */
 const BOOK_NOW_TEXT_FIELD = "bookNowText";
 
