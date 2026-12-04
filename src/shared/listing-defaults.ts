@@ -26,6 +26,7 @@ import type { Listing } from "#types";
  */
 export const ListingDefaultsSchema = v.strictObject({
   bookableDays: v.optional(v.array(v.picklist(VALID_DAY_NAMES))),
+  bookNowText: v.optional(v.string()),
   hidden: v.optional(v.boolean()),
   maximumDaysAfter: v.optional(integerAtLeast(0)),
   minimumDaysBefore: v.optional(integerAtLeast(0)),

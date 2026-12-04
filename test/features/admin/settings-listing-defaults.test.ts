@@ -73,12 +73,12 @@ describe("admin > listing defaults form parse > urls", () => {
 });
 
 describe("admin > listing defaults form parse > site button text", () => {
-  test("reads the text and trims its edges", () => {
-    expect([
-      parse("bookNowText=Get+tickets").bookNowText,
-      parse("bookNowText=").bookNowText,
-      parse("").bookNowText,
-    ]).toEqual(["Get tickets", "", ""]);
+  test("reads the text and stores it only when set", () => {
+    expect(ok(parse("bookNowText=Get+tickets")).bookNowText).toBe(
+      "Get tickets",
+    );
+    expect("bookNowText" in ok(parse("bookNowText="))).toBe(false);
+    expect("bookNowText" in ok(parse(""))).toBe(false);
   });
 });
 

@@ -35,7 +35,6 @@ const EXPECTED_CONFIG_KEY_NAMES = lines(`
   ATTENDEE_COLUMN_ORDER
   AUTO_PURGE_ORPHANS
   BOOKING_FEE
-  BOOK_NOW_TEXT
   BULK_EMAIL_DRAFT
   BUNNY_SUBDOMAIN
   BUSINESS_EMAIL
@@ -157,7 +156,6 @@ const EXPECTED_SETTING_ROWS = [
   ["HEADER_IMAGE_URL", "encrypted", "headerImageUrl"],
   ["WEBSITE_TITLE", "encrypted", "websiteTitle"],
   ["HOMEPAGE_TEXT", "encrypted", "homepageText"],
-  ["BOOK_NOW_TEXT", "encrypted", "bookNowText"],
   ["CONTACT_PAGE_TEXT", "encrypted", "contactPageText"],
   ["ORDER_INTRO_TEXT", "encrypted", "orderIntroText"],
   ["REVIEWS_INTRO_TEXT", "encrypted", "reviewsIntroText"],

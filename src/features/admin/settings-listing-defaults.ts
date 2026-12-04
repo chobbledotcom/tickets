@@ -33,17 +33,13 @@ import { adminListingDefaultsPage } from "#templates/admin/listing-defaults.tsx"
 /** One field's parse outcome: a value to set, an error, or neither (unset). */
 type FieldParse = { value?: unknown; error?: string };
 
-/** The parsed defaults and site button text, plus the first validation error,
- * if any. `value` always holds whatever parsed cleanly. A non-null `error`
- * means the handler rejects it. */
-type ParseResult = {
-  value: ListingDefaults;
-  bookNowText: string;
-  error: string | null;
-};
+/** The parsed defaults plus the first validation error, if any. `value` always
+ * holds whatever parsed cleanly. A non-null `error` means the handler rejects
+ * it. */
+type ParseResult = { value: ListingDefaults; error: string | null };
 
-/** The site button text box. It is not a listing default. The form saves it as
- * the site-wide fallback beside the defaults blob. */
+/** The site button text box. It is not a listing default. The form stores it in
+ * the defaults blob as the site-wide fallback. */
 const BOOK_NOW_TEXT_FIELD = "bookNowText";
 
 /** Read a field's submitted value from the form. */
@@ -159,19 +155,16 @@ export const parseListingDefaultsForm = (
   for (const field of LISTING_DEFAULT_FIELDS) {
     if (field.field === "usesLogistics" && !hasLogistics) continue;
     const { value: parsed, error } = parseField(field, form);
-    if (error) {
-      return {
-        bookNowText: bookNowText.value,
-        error,
-        value: value as ListingDefaults,
-      };
-    }
+    if (error) return { error, value: value as ListingDefaults };
     if (parsed !== undefined) value[field.key] = parsed;
   }
+  const defaults = value as ListingDefaults;
   return {
-    bookNowText: bookNowText.value,
     error: bookNowText.error,
-    value: value as ListingDefaults,
+    value:
+      bookNowText.value === ""
+        ? defaults
+        : { ...defaults, bookNowText: bookNowText.value },
   };
 };
 
@@ -182,7 +175,7 @@ export const handleListingDefaultsGet: TypedRouteHandler<"GET /admin/listing-def
       session,
       settings.listingDefaults,
       settings.features.logistics,
-      settings.bookNowText,
+      settings.listingDefaults.bookNowText ?? "",
       flash.error,
       flash.success,
     ),
@@ -198,7 +191,6 @@ export const handleListingDefaultsPost = settingsHandler<ParseResult>({
   // a clean value to persist.
   save: async (result) => {
     await settings.update.listingDefaults(result.value);
-    await settings.update.bookNowText(result.bookNowText);
     // Listings inherit defaults at the cache layer (`decryptListingWithCount`).
     // That cache has its own TTL and is not invalidated by settings writes.
     // Drop it here, or warm isolates serve stale inherited values until the

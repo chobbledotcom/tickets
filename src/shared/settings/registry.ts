@@ -230,14 +230,6 @@ export const SETTING_DEFINITIONS = [
   accessorSetting("encrypted", "headerImageUrl", CONFIG_KEYS.HEADER_IMAGE_URL),
   accessorSetting("encrypted", "websiteTitle", CONFIG_KEYS.WEBSITE_TITLE),
   accessorSetting("encrypted", "homepageText", CONFIG_KEYS.HOMEPAGE_TEXT),
-  // The button text is public copy, but it travels with the other encrypted
-  // public text so one reader opens every site text field.
-  definition({
-    accessor: { name: "bookNowText" },
-    key: CONFIG_KEYS.BOOK_NOW_TEXT,
-    kind: "string",
-    storage: "encrypted",
-  }),
   accessorSetting(
     "encrypted",
     "contactPageText",

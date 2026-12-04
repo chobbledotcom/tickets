@@ -23,6 +23,13 @@ import {
 import { mockRequest } from "#test-utils/mocks.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
+/** Save the site button text in the listing defaults blob. */
+const setSiteButtonText = (text: string): Promise<void> =>
+  settings.update.listingDefaults({
+    ...settings.listingDefaults,
+    bookNowText: text,
+  });
+
 describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
   describe("the address itself", () => {
     test("redirects the legacy /events address to /listings", async () => {
@@ -147,7 +154,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
         maxAttendees: 50,
         name: "Festival Entry",
       });
-      await settings.update.bookNowText("Get tickets");
+      await setSiteButtonText("Get tickets");
 
       const html = await assertPublicHtml(
         "/listings",
@@ -171,7 +178,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
         maxAttendees: 100,
         name: "Workshop",
       });
-      await settings.update.bookNowText("Get tickets");
+      await setSiteButtonText("Get tickets");
 
       const html = await assertPublicHtml("/listings", "Concert", "Workshop");
       expectIncludesAll(html, [

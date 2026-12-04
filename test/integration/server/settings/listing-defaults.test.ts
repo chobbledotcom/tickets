@@ -127,11 +127,11 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       );
       expectFlash(response, expect.stringContaining("Listing defaults saved"));
       expect(settings.listingDefaults).toEqual({
+        bookNowText: "Get tickets",
         hidden: true,
         minimumDaysBefore: 3,
         webhookUrl: "https://example.com/hook",
       });
-      expect(settings.bookNowText).toBe("Get tickets");
     });
 
     test("an empty submission clears every default", async () => {
@@ -141,7 +141,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       });
       await adminFormPost("/admin/listing-defaults", {});
       expect(settings.listingDefaults).toEqual({});
-      expect(settings.bookNowText).toBe("");
+      expect("bookNowText" in settings.listingDefaults).toBe(false);
     });
 
     test("rejects an invalid webhook url without saving", async () => {
