@@ -58,7 +58,7 @@ const RESOURCE_ENTRIES = Object.entries(ADMIN_API_RESOURCES) as [
  *  standard route at the same method and path. */
 export const declaredRoutes = RESOURCE_ENTRIES.flatMap(([, entry]) => {
   const base = `/api/admin/${entry.path}`;
-  const idParam = adminApiIdParam(entry.label);
+  const idParam = adminApiIdParam(entry.label, entry.idParam);
   const one = `${base}/:${idParam}`;
   const routeOf = (
     method: JsonMethod,
