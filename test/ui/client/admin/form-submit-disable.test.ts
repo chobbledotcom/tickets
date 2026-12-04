@@ -1,6 +1,10 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it as test } from "@std/testing/bdd";
-import { initFormSubmitDisable } from "#src/ui/client/admin/form-submit-disable.ts";
+import {
+  initFormSubmitDisable,
+  initNavigationLoading,
+} from "#src/ui/client/admin/form-submit-disable.ts";
+import { NAV_LOADING_DELAY_MS } from "#src/ui/client/admin/loading-rules.ts";
 import {
   createDomInstaller,
   createGlobalStash,
@@ -133,5 +137,304 @@ describe("form submit protection", () => {
       requireElement<HTMLInputElement>(document, 'form[method="GET"] input')
         .disabled,
     ).toBe(true);
+  });
+
+  test("marks the clicked submitter and form aria-busy on POST, and clears both on bfcache restore", () => {
+    const html =
+      '<form method="POST"><button id="save" type="submit">Save</button><button id="save-new" type="submit">Save and add</button></form>';
+    const { flush, window } = page(html);
+    initFormSubmitDisable();
+    const form = requireElement<HTMLFormElement>(document, "form");
+    const save = requireElement<HTMLButtonElement>(document, "#save");
+    const saveNew = requireElement<HTMLButtonElement>(document, "#save-new");
+    const submit = Object.assign(
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+      { submitter: saveNew },
+    );
+
+    fireEvent(form, submit);
+    flush();
+
+    expect(form.getAttribute("aria-busy")).toBe("true");
+    expect(save.getAttribute("aria-busy")).toBeNull();
+    expect(saveNew.getAttribute("aria-busy")).toBe("true");
+
+    fireEvent(
+      window,
+      Object.assign(new window.Event("pageshow"), { persisted: true }),
+    );
+
+    expect(form.getAttribute("aria-busy")).toBeNull();
+    expect(saveNew.getAttribute("aria-busy")).toBeNull();
+  });
+
+  test("falls back to the first enabled submit button when submitter is absent", () => {
+    const html =
+      '<form method="POST"><button id="plain" type="button">Cancel</button><button id="off" type="submit" disabled>Off</button><button id="primary">Save</button></form>';
+    const { flush, window } = page(html);
+    initFormSubmitDisable();
+    const form = requireElement<HTMLFormElement>(document, "form");
+
+    fireEvent(
+      form,
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    flush();
+
+    expect(
+      requireElement(document, "#plain").getAttribute("aria-busy"),
+    ).toBeNull();
+    expect(
+      requireElement(document, "#off").getAttribute("aria-busy"),
+    ).toBeNull();
+    expect(requireElement(document, "#primary").getAttribute("aria-busy")).toBe(
+      "true",
+    );
+  });
+
+  test("still marks a POST form busy when it holds no submit button", () => {
+    const { flush, window } = page(
+      '<form method="POST"><input name="x"></form>',
+    );
+    initFormSubmitDisable();
+    const form = requireElement<HTMLFormElement>(document, "form");
+
+    fireEvent(
+      form,
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    flush();
+
+    expect(form.getAttribute("aria-busy")).toBe("true");
+  });
+
+  test("leaves aria-busy unset when submit is cancelled or on a GET form", () => {
+    const { flush, window } = page(
+      '<form method="GET"><button type="submit">Filter</button></form>',
+    );
+    initFormSubmitDisable();
+    const form = requireElement<HTMLFormElement>(document, "form");
+
+    fireEvent(
+      form,
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    flush();
+
+    expect(form.getAttribute("aria-busy")).toBeNull();
+    expect(
+      requireElement(document, "button").getAttribute("aria-busy"),
+    ).toBeNull();
+  });
+});
+
+describe("delayed page navigation loading indicator", () => {
+  afterEach(async () => {
+    await dom.cleanup();
+    stash.restore();
+  });
+
+  const navPage = (html: string) => {
+    const { flush, window } = page(html);
+    const scheduled = new Map<number, { fn: () => void; delay: number }>();
+    // single-assignment-ignore: fake timer queue in test harness
+    let nextId = 1;
+    // single-assignment-ignore: installs fake setTimeout global for test
+    stash.set("setTimeout", (fn: () => void, delay: number) => {
+      const id = nextId;
+      nextId = id + 1;
+      // single-assignment-ignore: fake timer registry records pending callbacks
+      scheduled.set(id, { delay, fn });
+      return id;
+    });
+    // single-assignment-ignore: installs fake clearTimeout global for test
+    stash.set("clearTimeout", (id: number) => {
+      // single-assignment-ignore: fake timer registry removes cancelled callback
+      scheduled.delete(id);
+    });
+    const runTimers = () => {
+      for (const [id, entry] of [...scheduled.entries()]) {
+        // single-assignment-ignore: fake timer registry drains fired callback
+        scheduled.delete(id);
+        entry.fn();
+      }
+    };
+    const click = (target: Element, init: { ctrlKey?: boolean } = {}) => {
+      fireEvent(
+        target,
+        new window.MouseEvent("click", {
+          bubbles: true,
+          button: 0,
+          cancelable: true,
+          ...init,
+        }),
+      );
+    };
+    return { click, flush, runTimers, scheduled, window };
+  };
+
+  test("waits for the delay before showing the top bar on a navigating link click", () => {
+    const { click, flush, runTimers, scheduled } = navPage(
+      '<a href="/admin/attendees"><span>Attendees</span></a>',
+    );
+    initNavigationLoading();
+
+    click(requireElement(document, "span"));
+    flush();
+
+    expect(
+      document.documentElement.getAttribute("data-nav-loading"),
+    ).toBeNull();
+    expect([...scheduled.values()].map((entry) => entry.delay)).toEqual([
+      NAV_LOADING_DELAY_MS,
+    ]);
+
+    runTimers();
+    expect(document.documentElement.getAttribute("data-nav-loading")).toBe(
+      "true",
+    );
+  });
+
+  test("triggers the delayed top bar on a navigating GET form submit", () => {
+    const { flush, runTimers, window } = navPage(
+      '<form><button type="submit">Search</button></form>',
+    );
+    initNavigationLoading();
+    fireEvent(
+      requireElement(document, "form"),
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    flush();
+    runTimers();
+
+    expect(document.documentElement.getAttribute("data-nav-loading")).toBe(
+      "true",
+    );
+  });
+
+  test("ignores non-navigating submits and non-element targets", () => {
+    const { flush, runTimers, scheduled, window } = navPage(
+      '<form id="post" method="POST"><button type="submit">Go</button></form>' +
+        '<form id="blank-get" method="GET" target="_blank"><button type="submit">Pop</button></form>' +
+        '<form id="stopped" method="GET"><button type="submit">Stop</button></form>',
+    );
+    initNavigationLoading();
+    requireElement(document, "#stopped").addEventListener("submit", (event) =>
+      event.preventDefault(),
+    );
+
+    fireEvent(
+      document,
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    fireEvent(
+      document,
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    for (const id of ["#post", "#blank-get", "#stopped"]) {
+      fireEvent(
+        requireElement(document, id),
+        new window.Event("submit", { bubbles: true, cancelable: true }),
+      );
+    }
+    flush();
+    runTimers();
+
+    expect(scheduled.size).toBe(0);
+    expect(
+      document.documentElement.getAttribute("data-nav-loading"),
+    ).toBeNull();
+  });
+
+  for (const clearEvent of ["pagehide", "pageshow", "escape"] as const) {
+    test(`clears pending and active loading state on ${clearEvent}`, () => {
+      const { click, flush, runTimers, scheduled, window } = navPage(
+        '<a href="/admin/attendees">Attendees</a>',
+      );
+      initNavigationLoading();
+      const link = requireElement(document, "a");
+      const dismiss = () => {
+        if (clearEvent === "escape") {
+          fireEvent(
+            document,
+            new window.KeyboardEvent("keydown", { key: "Escape" }),
+          );
+          return;
+        }
+        fireEvent(window, new window.Event(clearEvent));
+      };
+
+      click(link);
+      flush();
+      expect(scheduled.size).toBe(1);
+      dismiss();
+      expect(scheduled.size).toBe(0);
+      expect(
+        document.documentElement.getAttribute("data-nav-loading"),
+      ).toBeNull();
+
+      click(link);
+      flush();
+      runTimers();
+      expect(document.documentElement.getAttribute("data-nav-loading")).toBe(
+        "true",
+      );
+      dismiss();
+      expect(
+        document.documentElement.getAttribute("data-nav-loading"),
+      ).toBeNull();
+    });
+  }
+
+  test("replaces an earlier pending timer when a second navigating link is clicked", () => {
+    const { click, flush, scheduled } = navPage(
+      '<a id="a" href="/admin/a">A</a><a id="b" href="/admin/b">B</a>',
+    );
+    initNavigationLoading();
+    for (const id of ["#a", "#b"]) {
+      click(requireElement(document, id));
+      flush();
+    }
+    expect(scheduled.size).toBe(1);
+  });
+
+  test("ignores prevented clicks, modified clicks, downloads, anchors, and non-Escape keys", () => {
+    const { click, flush, runTimers, scheduled, window } = navPage(
+      '<a id="prevented" href="/admin/x">X</a>' +
+        '<a id="csv" href="/admin/listings/csv">CSV</a>' +
+        '<a id="dl" href="/admin/file" download>DL</a>' +
+        '<a id="hash" href="#top">Top</a>' +
+        '<a id="blank" href="/admin/new" target="_blank">New</a>' +
+        '<p id="plain">Text</p>',
+    );
+    initNavigationLoading();
+    requireElement(document, "#prevented").addEventListener("click", (event) =>
+      event.preventDefault(),
+    );
+
+    for (const selector of [
+      "#prevented",
+      "#csv",
+      "#dl",
+      "#hash",
+      "#blank",
+      "#plain",
+    ]) {
+      click(requireElement(document, selector));
+    }
+    click(requireElement(document, "#prevented"), { ctrlKey: true });
+    flush();
+    runTimers();
+
+    expect(scheduled.size).toBe(0);
+    expect(
+      document.documentElement.getAttribute("data-nav-loading"),
+    ).toBeNull();
+
+    document.documentElement.setAttribute("data-nav-loading", "true");
+    fireEvent(document, new window.KeyboardEvent("keydown", { key: "Enter" }));
+    expect(document.documentElement.getAttribute("data-nav-loading")).toBe(
+      "true",
+    );
   });
 });
