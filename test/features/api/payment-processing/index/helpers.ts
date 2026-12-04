@@ -42,9 +42,13 @@ export const buildBookingItems = async (
   count: number,
   make: (index: number) => Promise<BookingIntent["items"][number]>,
 ): Promise<BookingIntent["items"]> => {
-  const [first, ...rest] = await Promise.all(
-    Array.from({ length: count }, (_, index) => make(index)),
+  const items = await Array.from({ length: count }, (_, index) => index).reduce<
+    Promise<BookingIntent["items"][number][]>
+  >(
+    async (acc, index) => [...(await acc), await make(index)],
+    Promise.resolve([]),
   );
+  const [first, ...rest] = items;
   return [first!, ...rest];
 };
 
