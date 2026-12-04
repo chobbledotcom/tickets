@@ -109,6 +109,7 @@ const PATHS = {
   settingsEmbedHosts: "/admin/settings/embed-hosts",
   settingsExternalOrder: "/admin/settings/external-order",
   settingsGoogleWallet: "/admin/settings/google-wallet",
+  settingsGroupLinksInMenu: "/admin/settings/group-links-in-menu",
   settingsHeaderImage: "/admin/settings/header-image",
   settingsHeaderImageDelete: "/admin/settings/header-image/delete",
   settingsHostSubdomain: "/admin/settings/host-subdomain",
