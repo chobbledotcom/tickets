@@ -140,7 +140,7 @@ Then(
   step((world, current: string, listingName: string, original: string) =>
     expectBookingPageIncludes(world, listingName, (q) => [
       `${q} (${listingName}) ${current}`,
-      `Changed. At booking: "${original}".`,
+      `Changed. At order: "${original}".`,
     ]),
   ),
 );
