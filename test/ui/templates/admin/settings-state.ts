@@ -13,6 +13,7 @@ export const defaultSettingsState = (): SettingsPageState => ({
   embedHosts: "",
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
   expectedTax: '{"mode":"none"}',
+  groupLinksInMenu: false,
   headerImageUrl: "",
   paymentProvider: null,
   paymentProviderRecoveryChoices: [],

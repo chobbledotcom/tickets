@@ -91,6 +91,8 @@ const adminDocument = () =>
 const publicDocument = () => {
   const forest = buildForest([page(1)], []);
   const nav: PublicNavProps = {
+    groupLinks: [],
+    groupMenuOpen: false,
     hasContact: false,
     hasNews: false,
     hasOrder: false,

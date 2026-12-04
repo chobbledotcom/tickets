@@ -14,6 +14,7 @@ import {
   browserSeenBy,
   CUSTOMER,
   openAsNewcomer,
+  rememberBrowser,
 } from "#test/specs/support/browser.ts";
 import { groupNamed } from "#test/specs/support/groups.ts";
 import { whatTheCustomerSees } from "#test/specs/support/list-narrowing.ts";
@@ -169,6 +170,17 @@ export const groupHolding = async (
     world.things.remember("listing", part.name, listing);
     if (part.state === "off sale") await deactivateTestListing(listing.id);
   }
+};
+
+/** The customer opens one group's items from the site menu. The link is
+ *  followed, never built, so a menu that stopped offering it fails here. */
+export const customerOpensGroupFromMenu: ActOnOneThing = async (
+  world,
+  name,
+) => {
+  const browser = await openAsNewcomer("/listings");
+  await browser.clickLink(name);
+  rememberBrowser(world, CUSTOMER, browser);
 };
 
 /** The owner gives the site its name, which heads every public page. */

@@ -12,7 +12,10 @@ import { publicNavModel, publicNavProps } from "#routes/public/site-nav.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type { NavModel, NavNode, TargetKey } from "#shared/site-pages/types.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createGroupWithListings } from "#test-utils/db-helpers/groups.ts";
+import {
+  createGroupWithListings,
+  createTestGroup,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTestNewsPost,
@@ -112,6 +115,40 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     await createTestNewsPost("Launch day");
 
     expect((await publicNavProps(null)).hasNews).toBe(true);
+  });
+
+  test("adds no group links while the switch is off", async () => {
+    await createGroupWithListings("Weekend", ["Tent"]);
+
+    expect((await publicNavProps(null)).groupLinks).toEqual([]);
+  });
+
+  test("lists each bookable group while the switch is on", async () => {
+    await settings.update.groupLinksInMenu(true);
+    const zephyr = await createGroupWithListings("Zephyr", ["Kayak"]);
+    const weekend = await createGroupWithListings("Weekend", ["Tent"]);
+    await createTestGroup({ name: "Empty" });
+    const hidden = await createTestGroup({ hidden: true, name: "Secret" });
+    await createTestListing({ groupId: hidden.id, name: "Lamp" });
+
+    const { groupLinks, groupMenuOpen } = await publicNavProps(null);
+
+    expect(groupLinks).toEqual([
+      { href: `/listings?group=${weekend.group.slug}`, label: "Weekend" },
+      { href: `/listings?group=${zephyr.group.slug}`, label: "Zephyr" },
+    ]);
+    expect(groupMenuOpen).toBe(false);
+  });
+
+  test("opens the chosen group's menu entry", async () => {
+    await settings.update.groupLinksInMenu(true);
+    const { group } = await createGroupWithListings("Weekend", ["Tent"]);
+
+    const props = await withRequestContext(() =>
+      publicNavProps(null, { openGroupSlug: group.slug }),
+    );
+
+    expect(props.groupMenuOpen).toBe(true);
   });
 
   test("builds the whole nav from a single round trip", async () => {

@@ -34,9 +34,14 @@ import type {
   TargetMap,
 } from "#shared/site-pages/types.ts";
 import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
-import type { SitePageItem, SitePageItemType } from "#types";
+import type { GroupWithMembers, SitePageItem, SitePageItemType } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
-import { loadBookableGroupIds } from "./group-liveness.ts";
+import { loadBookableGroupIds, loadDecidedGroups } from "./group-liveness.ts";
+import {
+  type GroupMenuLink,
+  groupMenuHref,
+  groupMenuLinks,
+} from "./group-menu.ts";
 
 /** The distinct item ids of one leaf type among the loaded edges. */
 const leafIds = (
@@ -77,11 +82,12 @@ const resolveTargets = async (
       live,
     });
   };
-  // A referenced listing is live iff its own booking page would serve: it is
-  // active and not a renewal tier, has a standalone public page, and is not a
-  // parent the classifier projects sold out. One
-  // classification over the referenced listings serves the whole set; it loads
-  // each parent's children itself, so the sold-out projection is complete.
+  // A referenced listing is live only when its own booking page serves. The
+  // listing must be active. It must not be a renewal tier. It must have a
+  // standalone public page. It must not be a parent the classifier projects
+  // sold out. One classification over the referenced listings serves the whole
+  // set. It loads each parent's children itself. The sold-out projection is
+  // then complete.
   const { nonStandaloneChildIds, soldOutParentIds } =
     referenced.length > 0
       ? await classifyForDiscovery(referenced)
@@ -161,18 +167,50 @@ export const bookingNavKey = (
     ? null
     : sitePageItemTargets.key(sitePageItemTargets.of(target.type)(target.id));
 
+/** The bookable groups a page already loaded, or the load still in flight. A
+ *  page that shows the same groups passes its load here so the menu does not
+ *  read them again. */
+export type PublicGroupSource =
+  | readonly GroupWithMembers[]
+  | Promise<readonly GroupWithMembers[]>;
+
+export type PublicNavOptions = {
+  readonly groups?: PublicGroupSource;
+  /** The `?group=` value; its menu entry opens when it names a shown group. */
+  readonly openGroupSlug?: string | null;
+};
+
+/** The menu's group links, or none while the switch is off. */
+const publicGroupLinks = async (
+  source: PublicGroupSource | undefined,
+): Promise<GroupMenuLink[]> =>
+  settings.groupLinksInMenu
+    ? groupMenuLinks(await (source ?? loadDecidedGroups("bookable")))
+    : [];
+
 /** The full prop set {@link PublicNav} renders: the settings-driven page
- * flags, the news flag (see {@link hasNewsPosts}), and the site-pages tree —
- * built once per request by each public handler. */
+ * flags, the news flag (see {@link hasNewsPosts}), the group links, and the
+ * site-pages tree — built once per request by each public handler. */
 export const publicNavProps = async (
   current: TargetKey | null,
+  options: PublicNavOptions = {},
 ): Promise<PublicNavProps> => {
   await fillNavReads();
+  const openGroupSlug = options.openGroupSlug ?? null;
+  const reviewable = settings.reviewsEnabled && !getIframeMode();
+  const [hasNews, hasReviewsFlag, groupLinks] = await Promise.all([
+    hasNewsPosts(),
+    reviewable ? hasReviews() : Promise.resolve(false),
+    publicGroupLinks(options.groups),
+  ]);
   return {
     ...navFlags(),
-    hasNews: await hasNewsPosts(),
-    hasReviews:
-      settings.reviewsEnabled && !getIframeMode() && (await hasReviews()),
+    groupLinks,
+    groupMenuOpen:
+      openGroupSlug !== null &&
+      groupLinks.some((link) => link.href === groupMenuHref(openGroupSlug)),
+    hasNews,
+    hasReviews: hasReviewsFlag,
     pages: await publicNavModel(current),
   };
 };

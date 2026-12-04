@@ -15,7 +15,7 @@ import {
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { CONFIG_KEYS, type ConfigKey } from "#shared/settings/keys.ts";
 import { choiceSettingOptions } from "#shared/settings/values.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 
@@ -32,6 +32,34 @@ const addressProviderLabel = (provider: AddressLookupSetting): string =>
   provider === "none"
     ? t("address_lookup.settings.provider_none")
     : ADDRESS_LOOKUP_PROVIDERS[provider].label;
+
+/** One settings form with a single on/off box. */
+const booleanForm = <
+  const Name extends SettingsEndpointName,
+  const Key extends ConfigKey,
+  const FieldName extends string,
+  const StateField extends string,
+>(entry: {
+  readonly copy: {
+    readonly descriptionHtml?: true;
+    readonly descriptionKey: string;
+    readonly titleKey: string;
+  };
+  readonly fieldName: FieldName;
+  readonly key: Key;
+  readonly name: Name;
+  readonly routeLabel: string;
+  readonly stateField: StateField;
+}) =>
+  definition({
+    copy: entry.copy,
+    fieldName: entry.fieldName,
+    key: entry.key,
+    kind: "boolean" as const,
+    name: entry.name,
+    routeLabel: entry.routeLabel,
+    stateField: entry.stateField,
+  });
 
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
@@ -136,6 +164,17 @@ export const SETTINGS_FORM_DEFINITIONS = [
     kind: "fields",
     name: "dashboardType",
     routeLabel: "Dashboard type",
+  }),
+  booleanForm({
+    copy: {
+      descriptionKey: "settings.group_links_in_menu_hint",
+      titleKey: "settings.group_links_in_menu",
+    },
+    fieldName: "groupLinksInMenu",
+    key: CONFIG_KEYS.GROUP_LINKS_IN_MENU,
+    name: "groupLinksInMenu",
+    routeLabel: "Group links in menu",
+    stateField: "groupLinksInMenu",
   }),
   definition({
     copy: {
@@ -289,7 +328,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
     routeLabel: "Custom CSS",
     stateField: "customCss",
   }),
-  definition({
+  booleanForm({
     copy: {
       descriptionHtml: true,
       descriptionKey: "settings.advanced.public_api_hint",
@@ -297,7 +336,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
     },
     fieldName: "showPublicApi",
     key: CONFIG_KEYS.SHOW_PUBLIC_API,
-    kind: "boolean",
     name: "showPublicApi",
     routeLabel: "Public API",
     stateField: "showPublicApi",
@@ -357,14 +395,13 @@ export const SETTINGS_FORM_DEFINITIONS = [
     name: "listingMode",
     routeLabel: "Listing mode",
   }),
-  definition({
+  booleanForm({
     copy: {
       descriptionKey: "settings.advanced.external_order_hint",
       titleKey: "settings.advanced.external_order",
     },
     fieldName: "externalOrderEnabled",
     key: CONFIG_KEYS.EXTERNAL_ORDER_ENABLED,
-    kind: "boolean",
     name: "externalOrder",
     routeLabel: "External order buttons",
     stateField: "externalOrderEnabled",

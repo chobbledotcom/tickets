@@ -12,6 +12,8 @@ import { testGroup } from "#test-utils/factories.ts";
 
 /** A nav with no operator pages and every optional link off. */
 const emptyNav: PublicNavProps = {
+  groupLinks: [],
+  groupMenuOpen: false,
   hasContact: false,
   hasNews: false,
   hasOrder: true,

@@ -136,6 +136,7 @@ export const listingsSections = (): GuideSection[] => [
     entries: [
       "what_is_public_site",
       "hide_listing_from_public_list",
+      "show_group_links_in_menu",
       "edit_homepage_and_contact",
       "what_are_site_pages",
       "build_site_page",

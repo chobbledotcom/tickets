@@ -37,6 +37,8 @@ const props = (live: boolean): PublicNavProps => {
     ],
   ]);
   return {
+    groupLinks: [],
+    groupMenuOpen: false,
     hasContact: false,
     hasNews: false,
     hasOrder: false,
@@ -71,6 +73,32 @@ describe("PublicNav (leaf-current render)", () => {
     // The root row renders twice: once for desktop and once for mobile.
     expect((shown.match(/href="\/reviews"/g) ?? []).length).toBe(2);
     assert(!String(PublicNav(props(true))).includes('href="/reviews"'));
+  });
+
+  test("opens the Listings entry to its group links", () => {
+    const html = String(
+      PublicNav({
+        ...props(true),
+        groupLinks: [{ href: "/listings?group=weekend", label: "Weekend" }],
+        groupMenuOpen: true,
+      }),
+    );
+
+    // The root row renders twice, once for each viewport.
+    expect((html.match(/public-nav-listings/g) ?? []).length).toBe(2);
+    expect((html.match(/<details[^>]* open>/g) ?? []).length).toBe(2);
+    expectIncludesAll(html, [
+      "<summary>Listings</summary>",
+      '<a href="/listings">All listings</a>',
+      '<a href="/listings?group=weekend">Weekend</a>',
+    ]);
+  });
+
+  test("keeps the plain Listings link when no group is shown", () => {
+    const html = String(PublicNav(props(true)));
+
+    assert(!html.includes("public-nav-listings"));
+    assertStringIncludes(html, '<a href="/listings">Listings</a>');
   });
 
   test("stays a direct main child beside the public page layout", () => {

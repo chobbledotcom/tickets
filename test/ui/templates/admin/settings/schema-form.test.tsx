@@ -19,6 +19,7 @@ const state = {
   embedHosts: "example.com",
   expectedTax: '{"mode":"none"}',
   externalOrderEnabled: true,
+  groupLinksInMenu: false,
   listingColumnOrder: "",
   listingMode: "image",
   showPublicApi: true,

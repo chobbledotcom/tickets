@@ -24,6 +24,7 @@ const EXPECTED_VALUE_ROWS = [
   ["contact_form_enabled", "bool", false, null, null],
   ["custom_css_bunny_fonts", "bool", false, null, "readOnly"],
   ["external_order_enabled", "bool", false, null, null],
+  ["group_links_in_menu", "bool", false, null, null],
   ["order_enabled", "bool", false, null, null],
   ["reviews_enabled", "bool", false, null, null],
   ["show_public_api", "bool", false, null, null],

@@ -81,6 +81,7 @@ const getSettingsPageState = async () => {
     embedHosts: settings.embedHosts,
     enabledFeatures: enabledFeaturesWithUsage(settings.features, featureUsage),
     expectedTax: serializeTaxPolicy(tax),
+    groupLinksInMenu: settings.groupLinksInMenu,
     headerImageUrl: settings.headerImageUrl,
     paymentProvider: settings.paymentProvider,
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,

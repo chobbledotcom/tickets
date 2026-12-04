@@ -23,6 +23,8 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { parseIsoDateParam } from "#shared/dates.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getContactEmailForm } from "#shared/forms/contact.ts";
+import { idSet } from "#shared/fp-records.ts";
+import { keepListingsInGroup } from "#shared/group-cards.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
@@ -41,6 +43,7 @@ import {
 import type { GroupWithMembers, ListingWithCount } from "#types";
 import { applyParentSoldOut, classifyForDiscovery } from "./discovery.ts";
 import { loadDecidedGroups } from "./group-liveness.ts";
+import { GROUP_QUERY_PARAM, groupBySlug } from "./group-menu.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
 import { publicNavProps } from "./site-nav.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
@@ -109,14 +112,24 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
   request,
 ) =>
   requirePublicSite(async () => {
+    const groupSlug = new URL(request.url).searchParams.get(GROUP_QUERY_PARAM);
+    // One group load answers the menu links and the filter, so the same
+    // request does not read the groups twice.
+    const groupsSource = loadDecidedGroups("bookable");
     const [publicGroups, { listings, holidays }, nav] = await Promise.all([
-      loadDecidedGroups("bookable"),
+      groupsSource,
       loadSortedListings(isPublicListing),
-      publicNavProps(null),
+      publicNavProps(null, { groups: groupsSource, openGroupSlug: groupSlug }),
     ]);
+    const chosenGroup = groupBySlug(publicGroups, groupSlug);
+    const shownGroups = chosenGroup === null ? publicGroups : [];
+    const shownListings =
+      chosenGroup === null
+        ? listings
+        : keepListingsInGroup(listings, idSet(chosenGroup.members));
     // Parents with no bookable child read as sold out; a (visible) child keeps
     // its card but loses its standalone Book CTA (invariants I3/I6).
-    const classification = await classifyForDiscovery(listings);
+    const classification = await classifyForDiscovery(shownListings);
     const requestedDate = parseIsoDateParam(
       new URL(request.url).searchParams.get("date"),
     );
@@ -127,18 +140,20 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
         ? new Set<number>()
         : await loadDailyDateAvailability(
             [
-              ...listings.filter((e) => e.listingType === "daily"),
-              ...publicGroups.flatMap(({ members }) => members),
+              ...shownListings.filter((e) => e.listingType === "daily"),
+              ...shownGroups.flatMap(({ members }) => members),
             ],
             requestedDate,
             holidays,
           );
-    const groups = publicGroups.map(({ group }) => group);
+    const groups = shownGroups.map(({ group }) => group);
     const [ticketListings, attributesByListing] = await Promise.all([
-      buildTicketListingsWithGroupCapacity(listings),
-      getSelectedAttributesForListings(listings.map((listing) => listing.id)),
+      buildTicketListingsWithGroupCapacity(shownListings),
+      getSelectedAttributesForListings(
+        shownListings.map((listing) => listing.id),
+      ),
     ]);
-    const soldOutPackages = soldOutPackageIds(publicGroups, unavailableOnDate);
+    const soldOutPackages = soldOutPackageIds(shownGroups, unavailableOnDate);
     const homeListings = applyParentSoldOut(ticketListings, classification);
     await addPageImageUrls([
       ...homeListings.map((entry) => entry.listing.description),
@@ -155,7 +170,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
           classification.nonStandaloneChildIds,
           classification.addOnChildIds,
         ),
-        dailyDateFilter(listings, unavailableOnDate, requestedDate),
+        dailyDateFilter(shownListings, unavailableOnDate, requestedDate),
         nav,
         soldOutPackages,
         requestedDate,

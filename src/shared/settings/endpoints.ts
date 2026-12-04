@@ -43,6 +43,7 @@ export const SETTINGS_ENDPOINTS = {
   embedHosts: { page: "main", slug: "embed-hosts" },
   externalOrder: { page: "advanced", slug: "external-order" },
   googleWallet: { page: "advanced", slug: "google-wallet" },
+  groupLinksInMenu: { page: "main", slug: "group-links-in-menu" },
   headerImage: { page: "main", slug: "header-image" },
   headerImageDelete: { page: "main", slug: "header-image/delete" },
   hostSubdomain: { page: "advanced", slug: "host-subdomain" },

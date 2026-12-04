@@ -53,6 +53,7 @@ export type SettingsPageState = {
   theme: Theme;
   underlineLinks: boolean;
   dashboardType: DashboardType;
+  groupLinksInMenu: boolean;
   headerImageUrl: string;
   storageEnabled: boolean;
   superuser: SuperuserState;
@@ -78,6 +79,7 @@ export const adminSettingsPage = (
       {HeaderImageForm(s)}
       {settingsForm(SETTINGS_FORMS.theme, s)}
       {settingsForm(SETTINGS_FORMS.dashboardType, s)}
+      {settingsForm(SETTINGS_FORMS.groupLinksInMenu, s)}
 
       {PaymentProviderForm(s)}
       {ExistingPaymentProviderForm(s)}

@@ -35,6 +35,8 @@ describe("sitePagePage (nav-model race)", () => {
       gone,
       [],
       {
+        groupLinks: [],
+        groupMenuOpen: false,
         hasContact: false,
         hasNews: false,
         hasOrder: false,

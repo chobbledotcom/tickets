@@ -109,6 +109,8 @@
   "settings.dashboard_type_listings": "Listings table",
   "settings.dashboard_type_groups": "Group cards",
   "settings.save_dashboard_type": "Save dashboard type",
+  "settings.group_links_in_menu": "Group links in menu",
+  "settings.group_links_in_menu_hint": "When on, the Listings link shows a link for each group that has something on sale. A group link opens the listings page with only that group's items.",
   "settings.advanced.title": "Advanced Settings",
   "settings.advanced.warning": "Be careful changing settings on this page. You can break your site in ways that can be hard to diagnose. Test your booking process after making a change.",
   "settings.advanced.public_api": "Public API",

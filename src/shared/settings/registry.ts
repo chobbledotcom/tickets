@@ -123,6 +123,7 @@ export const SETTING_DEFINITIONS = [
     kind: "bool",
   }),
   boolSetting(CONFIG_KEYS.EXTERNAL_ORDER_ENABLED, false),
+  boolSetting(CONFIG_KEYS.GROUP_LINKS_IN_MENU, false),
   boolSetting(CONFIG_KEYS.ORDER_ENABLED, false),
   // The reviews switch drives the public nav on every public page.
   boolSetting(CONFIG_KEYS.REVIEWS_ENABLED, false),

@@ -12,6 +12,8 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 
 /** The nav a public page test needs: fixed links on, no operator pages. */
 const nav = (): PublicNavProps => ({
+  groupLinks: [],
+  groupMenuOpen: false,
   hasContact: true,
   hasNews: false,
   hasOrder: false,

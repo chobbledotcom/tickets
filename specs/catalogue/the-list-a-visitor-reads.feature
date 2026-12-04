@@ -97,6 +97,31 @@ Feature: The list a visitor reads
       Then the list gathers the bundles first, naming the Weekend before the Zephyr
       And the list puts the Festival below them, under everything on sale
 
+  @rule:catalogue.the-menu-can-open-one-groups-items
+  Rule: The menu can open one group's items
+    When the owner turns group links on, the Listings entry in the site menu
+    shows a link for each group with something on sale. A group link opens the
+    list with only that group's items. The setting is off by default.
+
+    @case:visitor-list.group-links-open-one-group
+    Scenario: A visitor opens one group from the menu
+      Given the public site is on
+      And a Festival group holding a Concert
+      And a Weekend group holding a Tent
+      And the site sells a Workshop
+      And the owner turns group links on
+      When a customer opens the Festival group from the menu
+      Then the list offers the Concert
+      And the list does not offer the Tent
+      And the list does not offer the Workshop
+
+    @case:visitor-list.group-links-off-by-default
+    Scenario: The owner has not turned group links on
+      Given the public site is on
+      And a Festival group holding a Concert
+      When a customer looks at everything on sale
+      Then the menu offers no group links
+
   @rule:catalogue.the-list-never-offers-a-way-in-that-could-only-fail
   Rule: The list never offers a way in that could only fail
     A group whose things are all off sale has no page to send anybody to. A

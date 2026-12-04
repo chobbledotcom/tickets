@@ -47,6 +47,21 @@ nav ul li {
   text-align: left;
 }
 
+/* The Listings disclosure in the public site menu. The closed summary reads
+   like the other root links. Its group links sit one step in, in a column. */
+.public-nav-listings > summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.public-nav-groups {
+  display: flex;
+  flex-direction: column;
+  font-weight: normal;
+  gap: var(--space-xs);
+  padding-left: var(--space-m);
+}
+
 /* Nav for Mobile */
 @media (max-width: 768px) {
   nav {

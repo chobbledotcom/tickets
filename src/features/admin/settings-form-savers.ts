@@ -130,6 +130,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   },
   externalOrder: { save: settings.update.externalOrderEnabled },
   googleWallet: googleWalletSaver,
+  groupLinksInMenu: { save: settings.update.groupLinksInMenu },
   listingColumnOrder: columnOrderSaver(
     "listing",
     settings.update.listingColumnOrder,

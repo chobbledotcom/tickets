@@ -1,10 +1,16 @@
-import { Given, Then } from "@cucumber/cucumber";
+import { Given, Then, When } from "@cucumber/cucumber";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { browserSeenBy, CUSTOMER } from "#test/specs/support/browser.ts";
+import {
+  browserSeenBy,
+  CUSTOMER,
+  openAdminPage,
+} from "#test/specs/support/browser.ts";
+import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { whatTheCustomerSees } from "#test/specs/support/list-narrowing.ts";
 import {
+  customerOpensGroupFromMenu,
   expectBelowTheBundles,
   expectBundlesGatheredFirst,
   expectNoWayInto,
@@ -214,6 +220,34 @@ Then(
     expectBelowTheBundles(this, name);
   },
 );
+
+When(
+  "the owner turns group links on",
+  async function (this: TicketsWorld): Promise<void> {
+    await fillInAndSend(
+      await openAdminPage(this, "/admin/settings"),
+      {},
+      t("common.save"),
+      { groupLinksInMenu: ["true"] },
+    );
+  },
+);
+
+const opensGroupFromMenu = async function (
+  this: TicketsWorld,
+  name: string,
+): Promise<void> {
+  await customerOpensGroupFromMenu(this, name);
+};
+
+When("a customer opens the {word} group from the menu", opensGroupFromMenu);
+
+Then("the menu offers no group links", function (this: TicketsWorld): void {
+  const groupLinks = browserSeenBy(this, CUSTOMER).links.filter(({ href }) =>
+    href.startsWith("/listings?group="),
+  );
+  expect(groupLinks).toHaveLength(0);
+});
 
 Then(
   "the customer is asked to sign in instead",

@@ -65,6 +65,20 @@ const multi = (
   routeLabel,
 });
 
+/** The one switch that does not join the single/multi table, because its
+ *  endpoint sits among the multi-field forms. */
+const GROUP_LINKS_FORM_ROW = {
+  action: "/admin/settings/group-links-in-menu",
+  fieldName: "groupLinksInMenu",
+  formId: "settings-group-links-in-menu",
+  key: CONFIG_KEYS.GROUP_LINKS_IN_MENU,
+  kind: "boolean" as const,
+  name: "groupLinksInMenu" as const,
+  page: "main" as const,
+  routeLabel: "Group links in menu",
+  stateField: "groupLinksInMenu",
+};
+
 const EXPECTED_FORM_ROWS = [
   multi(
     "tax",
@@ -101,6 +115,7 @@ const EXPECTED_FORM_ROWS = [
     ["dashboardType"],
     "Dashboard type",
   ),
+  GROUP_LINKS_FORM_ROW,
   multi(
     "calendarFeeds",
     "main",

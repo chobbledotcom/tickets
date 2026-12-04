@@ -2,6 +2,7 @@ import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { GroupMenuLink } from "#routes/public/group-menu.ts";
 import { isContactFormActive } from "#shared/contact-form.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
@@ -27,6 +28,10 @@ export type PublicNavProps = {
   hasNews: boolean;
   hasOrder: boolean;
   hasReviews: boolean;
+  /** The group links under Listings. It is empty while the switch is off. */
+  groupLinks: readonly GroupMenuLink[];
+  /** Open the Listings disclosure on the page that filtered by a group. */
+  groupMenuOpen: boolean;
   pages: NavModel;
 };
 
@@ -50,13 +55,43 @@ const optionalNavItem = (
       ]
     : [];
 
+/** The Listings entry: one link, or a native disclosure that opens the group
+ * links and an "All listings" link. No script is needed to expand it. */
+const listingsRootItem = ({
+  groupLinks,
+  groupMenuOpen,
+}: Pick<PublicNavProps, "groupLinks" | "groupMenuOpen">): JSX.Element =>
+  groupLinks.length === 0 ? (
+    <li>
+      <a href="/listings">{t("terms.listings")}</a>
+    </li>
+  ) : (
+    <li>
+      <details class="public-nav-listings" open={groupMenuOpen}>
+        <summary>{t("terms.listings")}</summary>
+        <ul class="public-nav-groups">
+          <li>
+            <a href="/listings">{t("nav.public.all_listings")}</a>
+          </li>
+          {groupLinks.map((link) => (
+            <li>
+              <a href={link.href}>{link.label}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
+
 const rootItems = (
   {
-    hasTerms,
+    groupLinks,
+    groupMenuOpen,
     hasContact,
     hasNews,
     hasOrder,
     hasReviews,
+    hasTerms,
     pages,
   }: PublicNavProps,
   nested: (node: LeveledNavNode) => JSX.Element | null,
@@ -64,9 +99,7 @@ const rootItems = (
   <li>
     <a href="/">{t("nav.public.home")}</a>
   </li>,
-  <li>
-    <a href="/listings">{t("terms.listings")}</a>
-  </li>,
+  listingsRootItem({ groupLinks, groupMenuOpen }),
   ...nodeLis(pages.rootPageNodes, nested),
   ...optionalNavItem(hasOrder, "/order", t("nav.public.order")),
   ...optionalNavItem(hasNews, "/news", t("nav.public.news")),

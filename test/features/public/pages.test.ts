@@ -325,6 +325,35 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
     });
   });
 
+  describe("the group filter", () => {
+    test("shows only the chosen group's public items", async () => {
+      await enablePublicSite();
+      const weekend = await createTestGroup({
+        name: "Weekend",
+        slug: "weekend",
+      });
+      await createTestListing({
+        groupId: weekend.id,
+        maxAttendees: 50,
+        name: "Tent",
+      });
+      await createTestListing({ maxAttendees: 50, name: "Kayak" });
+
+      const html = await assertPublicHtml("/listings?group=weekend", "Tent");
+      // The group card belongs to the unfiltered page; the chosen group shows
+      // only its member listings.
+      expectOmitsAll(html, ["Weekend", "Kayak"]);
+    });
+
+    test("ignores a group slug the page does not offer", async () => {
+      await enablePublicSite();
+      await createTestListing({ maxAttendees: 50, name: "Tent" });
+      await createTestListing({ maxAttendees: 50, name: "Kayak" });
+
+      await assertPublicHtml("/listings?group=missing", "Tent", "Kayak");
+    });
+  });
+
   describe("a way in that could only fail", () => {
     /** Assert a group's Book link and name are both absent from the page,
      * with a standalone listing keeping the page non-empty so this proves
