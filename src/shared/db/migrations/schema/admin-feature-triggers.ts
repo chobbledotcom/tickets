@@ -1,3 +1,4 @@
+// effects: pure
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import {
   type SqlStatement,

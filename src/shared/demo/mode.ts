@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Demo mode flag and banner.
  *

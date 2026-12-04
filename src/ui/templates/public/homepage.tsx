@@ -1,14 +1,14 @@
 import type { TicketListing } from "#booking/model.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { joinStrings, partition } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeLabel } from "#shared/dates.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { renderMarkdown } from "#shared/markdown.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { Badge } from "#templates/components/badge.tsx";
 import { CARD_GRID_CLASS, cardInner } from "#templates/components/card.tsx";
 import type { Group } from "#types";

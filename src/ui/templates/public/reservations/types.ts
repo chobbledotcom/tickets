@@ -1,3 +1,4 @@
+// effects: pure
 /** Shared types for the reservations (ticket page) rendering pipeline. */
 
 import type { CartDateItem } from "#booking/cart-conflicts.ts";

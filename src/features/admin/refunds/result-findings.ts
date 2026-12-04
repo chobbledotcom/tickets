@@ -1,3 +1,4 @@
+// effects: pure
 import type { CandidateRefund } from "./attempt.ts";
 import type { RunFindings } from "./claim.ts";
 import { rememberFailedRefundLedger } from "./ledger-findings.ts";

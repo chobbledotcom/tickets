@@ -9,7 +9,7 @@ import {
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
 import {

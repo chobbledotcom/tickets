@@ -1,3 +1,4 @@
+// effects: pure
 import { BUNNY_SUBREQUEST_LIMIT } from "#shared/subrequest-budget.ts";
 
 export const MAINTENANCE_MIN_INTERVAL_MS = 60_000;

@@ -19,6 +19,7 @@ import {
 import { FormParams } from "#shared/form-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { testListingWithCount } from "#test-utils/factories.ts";
 import {
   oneListingTicketContext,
   ticketContext,
@@ -262,14 +263,13 @@ describe("parseQuantities", () => {
   const tl = (
     id: number,
     over: { isSoldOut?: boolean; isClosed?: boolean; maxPurchasable?: number },
-  ): TicketListing =>
-    ({
-      isClosed: false,
-      isSoldOut: false,
-      listing: { id },
-      maxPurchasable: 10,
-      ...over,
-    }) as unknown as TicketListing;
+  ): TicketListing => ({
+    isClosed: false,
+    isSoldOut: false,
+    listing: testListingWithCount({ id }),
+    maxPurchasable: 10,
+    ...over,
+  });
 
   test("skips sold-out and closed listings even when they report capacity", () => {
     // The guard skips a listing that is sold out OR closed — it must never be
@@ -312,13 +312,12 @@ describe("parseQuantityValue", () => {
 });
 
 describe("listingsWithQuantity", () => {
-  const tl = (id: number): TicketListing =>
-    ({
-      isClosed: false,
-      isSoldOut: false,
-      listing: { id },
-      maxPurchasable: 10,
-    }) as unknown as TicketListing;
+  const tl = (id: number): TicketListing => ({
+    isClosed: false,
+    isSoldOut: false,
+    listing: testListingWithCount({ id }),
+    maxPurchasable: 10,
+  });
 
   test("keeps only the listings the buyer chose tickets for", () => {
     const chosen = tl(1);
@@ -331,7 +330,7 @@ describe("listingsWithQuantity", () => {
           [2, 0],
         ]),
       ),
-    ).toEqual([{ listing: { id: 1 }, qty: 1 }]);
+    ).toEqual([{ listing: chosen.listing, qty: 1 }]);
   });
 
   test("reads a listing the quantities map omits as zero", () => {

@@ -1,3 +1,4 @@
+// effects: pure
 /** The create-invoice form: the attendee number and the invoice number. */
 
 import { t } from "#i18n";

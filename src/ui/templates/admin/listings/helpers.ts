@@ -1,3 +1,4 @@
+// effects: pure
 import { formatDateLabel } from "#shared/date-labels.ts";
 
 export const formatBookableDays = (days: string[]): string => days.join(", ");

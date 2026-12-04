@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A setting the host machine provides through its environment, with the hook a
  * test uses to stand a different value in front of it.

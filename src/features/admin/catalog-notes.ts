@@ -10,27 +10,36 @@
 
 import { getGroupById } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import type { Group, ListingWithCount } from "#types";
 import { recordNoteFeature } from "./record-notes.ts";
 
+const catalogNoteFeature = <Record extends { id: number; name: string }>(
+  entityKind: "group" | "listing",
+  basePath: string,
+  route: "groupNote" | "listingNote",
+  loadRecord: (id: number) => Promise<Record | null>,
+) =>
+  recordNoteFeature({
+    entityKind,
+    loadRecord,
+    nameOf: (record: Record) => record.name,
+    noteBasePath: (id: number) => `${basePath}/${id}/note`,
+    notePattern: `${basePath}/:id/note`,
+    recordPagePath: (id: number) => `${basePath}/${id}`,
+    route,
+  });
+
 /** The group's note routes and its page banner wiring. */
-export const groupNoteFeature = recordNoteFeature({
-  entityKind: "group",
-  loadRecord: (id: number) => getGroupById(id),
-  nameOf: (group: Group) => group.name,
-  noteBasePath: (id: number) => `/admin/groups/${id}/note`,
-  notePattern: "/admin/groups/:id/note",
-  recordPagePath: (id: number) => `/admin/groups/${id}`,
-  route: "groupNote",
-});
+export const groupNoteFeature = catalogNoteFeature(
+  "group",
+  "/admin/groups",
+  "groupNote",
+  getGroupById,
+);
 
 /** The listing's note routes and its page banner wiring. */
-export const listingNoteFeature = recordNoteFeature({
-  entityKind: "listing",
-  loadRecord: (id: number) => getListingWithCount(id),
-  nameOf: (listing: ListingWithCount) => listing.name,
-  noteBasePath: (id: number) => `/admin/listing/${id}/note`,
-  notePattern: "/admin/listing/:id/note",
-  recordPagePath: (id: number) => `/admin/listing/${id}`,
-  route: "listingNote",
-});
+export const listingNoteFeature = catalogNoteFeature(
+  "listing",
+  "/admin/listing",
+  "listingNote",
+  getListingWithCount,
+);

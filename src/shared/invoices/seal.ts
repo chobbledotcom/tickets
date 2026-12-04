@@ -1,3 +1,4 @@
+// effects: pure
 /** Seal and open the frozen invoice body. */
 
 import { importAesKeyBytes } from "#crypto/aes-gcm.ts";

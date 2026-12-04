@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Mask sentinel used by masked-input settings fields.
  *

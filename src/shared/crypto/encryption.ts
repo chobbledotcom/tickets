@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Symmetric AES-GCM encryption, key import, and binary encryption format
  */

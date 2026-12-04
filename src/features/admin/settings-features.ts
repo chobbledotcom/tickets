@@ -3,7 +3,7 @@ import {
   getAdminFeatureUsage,
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { pageGuardFor, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";

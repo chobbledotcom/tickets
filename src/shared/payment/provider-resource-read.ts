@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * "Absent" means ONE thing here: a documented resource the provider did not
  * send. Never a provider that is not configured, and never a malformed answer.

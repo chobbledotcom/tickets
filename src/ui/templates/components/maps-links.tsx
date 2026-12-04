@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Inline "open in maps" links for a place query (for example, an attendee
  * address). Renders nothing when the query is blank. Generic — usable

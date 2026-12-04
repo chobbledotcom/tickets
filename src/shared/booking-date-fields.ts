@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared booking date and duration rules — the one row shape every booking
  * surface writes. The payment flows (paid webhook, store-and-refund

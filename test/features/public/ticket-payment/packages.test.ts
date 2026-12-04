@@ -39,7 +39,6 @@ describeWithEnv(
       ): CheckoutItem[] => {
         const tree = buildBookingTree({
           listings: [buildTicketListing(listing, false, undefined)],
-          slugs: [listing.slug],
         });
         const nodeQuantities = nodeQuantitiesFor(
           tree,
@@ -85,7 +84,6 @@ describeWithEnv(
         const tree = buildBookingTree({
           listings: [buildTicketListing(listing, false, undefined)],
           packages: [treePackage(3, [7], { prices: new Map([[7, 1200]]) })],
-          slugs: ["pkg"],
         });
         const nodeQuantities = nodeQuantitiesFor(
           tree,

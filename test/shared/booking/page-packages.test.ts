@@ -4,7 +4,6 @@ import {
   buildPagePackage,
   combinedPackageTerms,
   explicitStandaloneIds,
-  packageByMemberListingId,
   packageMemberIds,
   soleParentPackageIds,
   stampChildRowPackages,
@@ -39,20 +38,15 @@ describe("buildPagePackage", () => {
       name: "Party Bundle",
       prices: new Map([[1, 400]]),
       quantities: new Map([[2, 3]]),
-      slug: "party",
       terms: "No mud",
     });
   });
 });
 
-describe("packageByMemberListingId / packageMemberIds", () => {
-  test("maps each member to its package, first package winning overlaps", () => {
+describe("packageMemberIds", () => {
+  test("collects every member id across overlapping packages", () => {
     const first = treePackage(7, [1, 2]);
     const second = treePackage(8, [2, 3]);
-    const byMember = packageByMemberListingId([first, second]);
-    expect(byMember.get(1)).toBe(first);
-    expect(byMember.get(2)).toBe(first);
-    expect(byMember.get(3)).toBe(second);
     expect(packageMemberIds([first, second])).toEqual(new Set([1, 2, 3]));
   });
 });

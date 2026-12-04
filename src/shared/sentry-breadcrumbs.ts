@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Keep a report's breadcrumbs to the request that made it.
  *

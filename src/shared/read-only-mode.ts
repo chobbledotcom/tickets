@@ -1,0 +1,89 @@
+/**
+ * Read-only mode, site update lock, and pre-expiry warning checks.
+ *
+ * Reads `UPDATE_IN_PROGRESS`, `READ_ONLY_FROM`, `READ_ONLY_WARN_DAYS`, and
+ * `RENEWAL_URL` from the environment and compares cutoffs against the wall
+ * clock. Kept apart from `#shared/env.ts` so callers that only read an
+ * environment variable take neither a clock nor a logger dependency.
+ */
+
+import { getEnv } from "#shared/env.ts";
+import { withLazyLogger } from "#shared/lazy-logger.ts";
+import { DAY_MS, parseDateMs } from "#shared/time-constants.ts";
+
+/** Parse a string into a positive integer for warning days. Returns defaultVal on bad input. */
+export const parseWarnDays = (
+  raw: string | undefined,
+  defaultVal = 14,
+): number => {
+  if (!raw) return defaultVal;
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n <= 0) return defaultVal;
+  return n;
+};
+
+const withCutoffMs =
+  (cutoff: string) =>
+  (predicate: (cutoffMs: number) => boolean): boolean => {
+    const cutoffMs = parseDateMs(cutoff);
+    return cutoffMs === null ? false : predicate(cutoffMs);
+  };
+
+/** Pure helper: is the site read-only based on a cutoff timestamp? */
+export const isReadOnlyFromCutoff = (now: number, cutoff: string): boolean =>
+  withCutoffMs(cutoff)((cutoffMs) => now >= cutoffMs);
+
+/** Pure helper: is the current time within the warning window before cutoff? */
+export const isInWarningWindow = (
+  now: number,
+  cutoff: string,
+  warnDays: number,
+): boolean =>
+  withCutoffMs(cutoff)(
+    (cutoffMs) => now >= cutoffMs - warnDays * DAY_MS && now < cutoffMs,
+  );
+
+/** Check if an update is in progress: UPDATE_IN_PROGRESS is set non-empty.
+ * The deploy workflows set it around a site code update, and every write
+ * refuses while it is set. */
+export const isUpdateInProgress = (): boolean => {
+  const value = getEnv("UPDATE_IN_PROGRESS");
+  return value !== undefined && value !== "";
+};
+
+/** Check if the system is read-only: an update is running, or the
+ * READ_ONLY_FROM cutoff is in the past. */
+export const isReadOnly = (): boolean => {
+  if (isUpdateInProgress()) return true;
+  const cutoff = getEnv("READ_ONLY_FROM");
+  if (!cutoff) return false;
+  if (parseDateMs(cutoff) === null) {
+    void withLazyLogger(({ ErrorCode, logError }) =>
+      logError({
+        code: ErrorCode.DATA_INVALID,
+        detail: `READ_ONLY_FROM unparseable: ${cutoff}`,
+      }),
+    );
+    return false;
+  }
+  return isReadOnlyFromCutoff(Date.now(), cutoff);
+};
+
+/** Check if the site shows a pre-expiry warning banner. */
+export const isReadOnlyWarning = (): boolean => {
+  if (isReadOnly()) return false;
+  const cutoff = getEnv("READ_ONLY_FROM");
+  if (!cutoff) return false;
+  const warnDays = parseWarnDays(getEnv("READ_ONLY_WARN_DAYS"));
+  return isInWarningWindow(Date.now(), cutoff, warnDays);
+};
+
+/** Get the READ_ONLY_FROM cutoff ISO string, or null if not set. */
+export const getReadOnlyCutoffIso = (): string | null => {
+  const cutoff = getEnv("READ_ONLY_FROM");
+  if (!cutoff) return null;
+  return parseDateMs(cutoff) === null ? null : cutoff;
+};
+
+/** Get the RENEWAL_URL, or null if not set. */
+export const getRenewalUrl = (): string | null => getEnv("RENEWAL_URL") ?? null;

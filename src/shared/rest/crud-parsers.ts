@@ -1,7 +1,7 @@
 /** JSON body parsing and validation helpers for CRUD API modules. */
 
 import * as v from "valibot";
-import { isNotNullish, reduce } from "#fp";
+import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -11,6 +11,7 @@ import {
   type AsyncResult,
   errorResult,
   okResult,
+  parseEach,
   parseOptionalResult,
   type Result,
 } from "#shared/result.ts";
@@ -44,25 +45,6 @@ const requireString = (
   typeof body[key] === "string" && body[key].trim() !== ""
     ? body[key].trim()
     : null;
-
-/** Parse every item with one shared first-error traversal. The parser sees the
- *  item's index, so a refusal can name its place. */
-export const parseEach =
-  <Input, Output>(parseItem: (item: Input, index: number) => Result<Output>) =>
-  (items: readonly Input[]): Result<Output[]> =>
-    reduce(
-      (
-        result: Result<Output[]>,
-        [index, item]: readonly [number, Input],
-      ): Result<Output[]> => {
-        if (!result.ok) return result;
-        const parsed = parseItem(item, index);
-        if (!parsed.ok) return parsed;
-        result.value.push(parsed.value);
-        return result;
-      },
-      okResult<Output[]>([]),
-    )([...items.entries()]);
 
 /**
  * Read several required non-empty string fields from a JSON body in one call.

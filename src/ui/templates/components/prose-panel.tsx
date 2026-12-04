@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A prose panel: a `<div class="prose">` with an optional leading
  * `<strong>label</strong> {value}` paragraph followed by free-form body.

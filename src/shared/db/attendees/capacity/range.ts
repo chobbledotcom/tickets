@@ -1,3 +1,4 @@
+// effects: pure
 import { dateToRange } from "#db/capacity.ts";
 import { greaterThan, lessThan, valued } from "#db/select/expression.ts";
 import type { Node, Query, Valued } from "#db/select/shape.ts";

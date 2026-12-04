@@ -1,3 +1,4 @@
+// effects: pure
 import { isOneOf } from "#fp";
 import {
   readOnlyGetRoutePatterns,

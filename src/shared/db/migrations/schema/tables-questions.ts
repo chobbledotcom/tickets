@@ -1,3 +1,4 @@
+// effects: pure
 /** Form tables: questions, answers, attributes, built sites, notes. */
 
 import { UPDATE_TIERS } from "#db/built-sites/types.ts";

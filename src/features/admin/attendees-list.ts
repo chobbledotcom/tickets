@@ -10,7 +10,7 @@ import { getAttendeesPage } from "#db/attendees/queries.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
 import { loadNotesForAttendees } from "#db/notes/queries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { fieldById, filter, unique } from "#fp";
 import { csvResponse } from "#routes/admin/actions.ts";
 import { loadAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";

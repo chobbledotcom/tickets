@@ -1,11 +1,10 @@
+// effects: pure
 /**
- * Currency formatting utilities
- *
- * Uses Intl.NumberFormat to format prices with correct decimal places
- * and currency symbols. Reads the currency code directly from settings.
+ * Currency formatting utilities.
+ * Reads the active site currency from the loaded settings snapshot.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   currencyFormat,
   formatMinorUnits,

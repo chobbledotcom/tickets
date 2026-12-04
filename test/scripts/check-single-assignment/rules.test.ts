@@ -31,6 +31,11 @@ const FLAGGED: readonly (readonly [MutationKind, string])[] = [
   ["in-place-sort", "xs.sort();"],
   ["in-place-sort", "xs.reverse();"],
   ["collection-mutator", "m.set(1, 2);"],
+  ["collection-mutator", "getMap().set(1, 2);"],
+  [
+    "collection-mutator",
+    "class C { #m = new Map(); run(): void { this.#m.set(1, 2); } }",
+  ],
   ["collection-mutator", "s.add(1);"],
   ["collection-mutator", "m.delete(1);"],
   ["collection-mutator", "m.clear();"],
@@ -58,6 +63,10 @@ const PASSED: readonly (readonly [string, string])[] = [
     "class C { #push(): void {} run(): void { this.#push(); } }",
   ],
   ["a unary expression that is not delete", "const t = typeof x;"],
+  ["a Web Headers mutation", 'response.headers.set("x-test", "1");'],
+  ["a URLSearchParams mutation", 'url.searchParams.set("a", "1");'],
+  ["a DOM classList mutation", 'element.classList.add("open");'],
+  ["a FormData mutation", 'formData.set("name", "Ada");'],
 ];
 
 /** One source text and every kind it flags, in source order. */

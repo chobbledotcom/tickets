@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The destination ids and path patterns, read back out of the areas table.
  *

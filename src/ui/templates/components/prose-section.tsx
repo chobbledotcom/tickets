@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared `<section><div class="prose"><h2>{title}</h2>…</div>…</section>` shell.
  *

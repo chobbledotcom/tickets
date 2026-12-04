@@ -164,7 +164,6 @@ const bookablePackageIds = async (
             quantities: maps.quantities,
           },
         ],
-        slugs: members.map((member) => member.slug),
       });
       return (
         treePackageBundleMinimum(tree, ticketListings) <=

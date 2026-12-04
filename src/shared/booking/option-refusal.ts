@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Why an option refuses, as the booking form's walk names it. The pure
  * refusal vocabulary of the option-demand judge. It holds the declared

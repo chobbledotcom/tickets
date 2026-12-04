@@ -13,39 +13,23 @@ import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { type Condition, type Expr, valued } from "#db/select/expression.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
+import {
+  type CacheState,
+  getCacheState,
+  setCacheState,
+} from "#db/settings/cache-state.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
-import { lazyRef } from "#fp";
-import {
-  type CacheInvalidation,
-  registerCache,
-} from "#shared/cache-registry.ts";
+import type { CacheInvalidation } from "#shared/cache-registry.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { requestCache } from "#shared/request-cache.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
-export type CacheState = {
-  values: Map<string, string>;
-  loaded: Set<string>;
-  version: number;
-};
-
-const [getCacheState, setCacheState] = lazyRef<CacheState>(() => ({
-  loaded: new Set(),
-  values: new Map(),
-  version: -1,
-}));
-
 /** Keep the version and its setting values on the same primary-backed view. */
 export const settingsReadRefill = createPrimaryCacheRefill();
 
-registerCache(() => ({
-  entries: getCacheState().values.size,
-  name: "settings",
-}));
-
-export { getCacheState, setCacheState };
+export { type CacheState, getCacheState, setCacheState };
 
 /**
  * Read the current `settings_version` counter straight from the DB (bypassing

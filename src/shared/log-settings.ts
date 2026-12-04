@@ -1,3 +1,4 @@
+// effects: pure
 import { lazyRef } from "#fp";
 
 /** A log flag that is normally read from a process env var. It can be forced

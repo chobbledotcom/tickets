@@ -1,3 +1,4 @@
+// effects: pure
 /** The refund authority machine on `/admin/schema`, drawn from the shared
  * machine spec.
  *

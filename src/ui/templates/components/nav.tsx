@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one leveled navigation both site navigations render through: a node and
  * level data model plus a single renderer.

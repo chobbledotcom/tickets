@@ -1,3 +1,4 @@
+// effects: pure
 /** Whether one child listing can fold under a parent ticket that starts on
  *  `date`. Pure: the facts arrive already loaded, and the calendar rule is
  *  the booking model's own, so the answer is testable without the site.

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A short list of "bold label, then value" paragraphs — the
  * `<p><strong>{label}</strong> {value}</p>` shape used by the payment page

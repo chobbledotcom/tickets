@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Global cache stats registry.
  * Cache modules register stat providers at load time;

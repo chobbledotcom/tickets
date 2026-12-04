@@ -1,3 +1,4 @@
+// effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 
 /**

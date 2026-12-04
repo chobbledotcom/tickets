@@ -145,68 +145,47 @@ describe("payment > admit move", () => {
 
   describe("the operator-facing work", () => {
     test("clear rows need no recovery action", () => {
-      expect(paymentWorkFor([FREE, SETTLED])).toEqual({
-        recoveryAction: null,
-        status: "clear",
-      });
+      expect(paymentWorkFor([FREE, SETTLED])).toEqual({ status: "clear" });
     });
 
-    test("every live state names its status and reachable recovery action", () => {
+    test("every live state names its status", () => {
       expect(paymentWorkFor([UNDER_REVIEW])).toEqual({
-        recoveryAction: "payment-review",
         status: "needs_review",
       });
       expect(paymentWorkFor([UNRECORDED])).toEqual({
-        recoveryAction: "refresh-payment",
         status: "needs_money_record",
       });
-      expect(paymentWorkFor([CLAIMED])).toEqual({
-        recoveryAction: "refresh-payment",
-        status: "moving",
-      });
+      expect(paymentWorkFor([CLAIMED])).toEqual({ status: "moving" });
     });
 
     test("claim, owner review, then ledger repair is the one shared priority", () => {
       expect(paymentWorkFor([UNDER_REVIEW, UNRECORDED])).toEqual({
-        recoveryAction: "payment-review",
         status: "needs_review",
       });
       expect(paymentWorkFor([UNDER_REVIEW, UNRECORDED, CLAIMED])).toEqual({
-        recoveryAction: "refresh-payment",
         status: "moving",
       });
     });
 
     test("local work is resolved before canonical provider recovery", () => {
       expect(paymentWorkFor([UNDER_REVIEW], true)).toEqual({
-        recoveryAction: "payment-review",
         status: "needs_review",
       });
       expect(paymentWorkFor([UNRECORDED], true)).toEqual({
-        recoveryAction: "refresh-payment",
         status: "needs_money_record",
       });
-      expect(paymentWorkFor([CLAIMED], true)).toEqual({
-        recoveryAction: "refresh-payment",
-        status: "moving",
-      });
+      expect(paymentWorkFor([CLAIMED], true)).toEqual({ status: "moving" });
     });
 
     test("non-sensitive mirrors use that same summary and priority", () => {
-      expect(paymentWorkForMirrors([""], false)).toEqual({
-        recoveryAction: null,
-        status: "clear",
-      });
+      expect(paymentWorkForMirrors([""], false)).toEqual({ status: "clear" });
       expect(paymentWorkForMirrors([], true)).toEqual({
-        recoveryAction: null,
         status: "needs_provider_recovery",
       });
       expect(paymentWorkForMirrors(["unrecorded", "review"], true)).toEqual({
-        recoveryAction: "payment-review",
         status: "needs_review",
       });
       expect(paymentWorkForMirrors(["review", "claim"], true)).toEqual({
-        recoveryAction: "refresh-payment",
         status: "moving",
       });
     });

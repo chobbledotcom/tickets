@@ -112,7 +112,7 @@ describe("equivalent-mutant static audit", () => {
     const sourceFile = join(dir.path, "source.ts");
     const ignoreFile = join(dir.path, "equivalents.txt");
     const twoValues =
-      "export const first = maybe ?? 0;\nexport const second = other ?? 0;\n";
+      "export const first = maybe ?? 1;\nexport const second = other ?? 1;\n";
     await Deno.writeTextFile(sourceFile, twoValues);
     const mutants = generateMutants(twoValues, sourceFile, true).filter(
       (entry) => entry.operator === "??" && entry.newOperator === "||",
@@ -133,7 +133,7 @@ describe("equivalent-mutant static audit", () => {
       deps([
         gate("lint", async (file) =>
           (await Deno.readTextFile(file)).startsWith(
-            "export const first = maybe || 0",
+            "export const first = maybe || 1",
           )
             ? 1
             : 0,
@@ -226,7 +226,7 @@ describe("equivalent-mutant static audit", () => {
     const state = await setup();
     using _dir = state.dir;
     // A second registry file whose entry survives the gates untouched.
-    const secondSource = "export const other = second ?? 0;\n";
+    const secondSource = "export const other = second ?? 1;\n";
     const secondSourceFile = join(state.dir.path, "second-source.ts");
     await Deno.writeTextFile(secondSourceFile, secondSource);
     const kept = generateMutants(secondSource, secondSourceFile, true).find(
@@ -248,7 +248,7 @@ describe("equivalent-mutant static audit", () => {
         // state.sourceFile fails lint, everything else passes.
         gate("lint", async (file) =>
           (await Deno.readTextFile(file)).startsWith(
-            "export const value = maybe || 0",
+            "export const value = maybe || 1",
           )
             ? 1
             : 0,

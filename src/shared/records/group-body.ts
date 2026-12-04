@@ -1,3 +1,4 @@
+// effects: pure
 /** The group admin API write bodies. They sit beside the group fields, so
  *  the server's field read and the CLI's body check read one shape. The field
  *  views come from {@link GROUP_FIELDS}. A package member and the update slug

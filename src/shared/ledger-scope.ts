@@ -1,3 +1,4 @@
+// effects: pure
 import { sortByName } from "#shared/name-order.ts";
 import { parsePositiveInt as parsePositiveIntId } from "#shared/validation/number.ts";
 import type { NamedRecord } from "#types";

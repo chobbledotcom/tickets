@@ -1,3 +1,4 @@
+// effects: pure
 /** The input names of one datetime field's two parts. The form renderer, the
  *  submitted value read and the client autofill share this spelling, so a
  *  renamed field cannot leave a selector behind. */

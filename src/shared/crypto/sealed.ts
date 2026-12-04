@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A sealed string is an ordinary string whose TYPE names which helper made it.
  * A call that hands a function plaintext, or a value sealed under the wrong

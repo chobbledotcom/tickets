@@ -36,8 +36,8 @@ describe("accounts guide schema", () => {
   });
 
   test("names every user class the invite form offers, in role order", () => {
-    const faqs = sectionById("user-classes").entries.map(
-      (entry) => "faq" in entry && entry.faq,
+    const faqs = sectionById("user-classes").entries.map((entry) =>
+      typeof entry === "string" ? entry : false,
     );
     expect(faqs).toEqual([
       "owner_vs_manager",

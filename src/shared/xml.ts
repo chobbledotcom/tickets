@@ -1,3 +1,4 @@
+// effects: pure
 import { escapeHtml } from "#jsx/escape-html.ts";
 
 /** Extend HTML escaping with a replacement for apostrophes. XML and the

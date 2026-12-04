@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Inline `tel:` and WhatsApp links for a phone number (e.g. an attendee's).
  * The number is normalised (e.g. `07700 900000` → `+447700900000`) for the

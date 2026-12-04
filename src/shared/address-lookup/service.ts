@@ -14,7 +14,7 @@ import {
   getCachedAddresses,
   storeCachedAddresses,
 } from "#db/address-cache.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";

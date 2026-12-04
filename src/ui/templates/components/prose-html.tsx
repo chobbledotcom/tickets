@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A prose block whose body starts with one authored-HTML paragraph — the
  * `*_html` copy keys. Extra children follow the paragraph in the same block.

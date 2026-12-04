@@ -10,7 +10,7 @@
 import { filter, map } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   ReorderColumnOptions,
   TableAttrs,

@@ -27,6 +27,7 @@ describe("scanOptions", () => {
       check: false,
       config: "cfg/jscpd.json",
       counts: undefined,
+      focusTree: undefined,
       scan: undefined,
       update: false,
     });

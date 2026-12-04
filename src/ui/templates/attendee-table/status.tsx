@@ -1,3 +1,4 @@
+// effects: pure
 import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";

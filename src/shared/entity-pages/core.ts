@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Entity pages — the pure core of the tabbed admin "edit X" framework.
  * The impure shell (`#routes/admin/entity-pages.ts`)

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one place that answers, per bookable option, what the booking form
  * books and what child demand it folds, over which days. The form's fold,
@@ -52,8 +53,6 @@ export const OptionVerdictSchema = v.object({
           unitsByListingId: UnitsMapSchema,
         }),
       ),
-      /** The day counts the form can book the option for. */
-      bookableDayCounts: v.array(v.number()),
       state: v.literal("bookable"),
     }),
     v.object({ reason: OptionRefusalSchema, state: v.literal("refused") }),
@@ -427,7 +426,6 @@ export const judgeOptionDemand = (
   return {
     outcome: {
       alternatives,
-      bookableDayCounts: alternatives.map(({ dayCount }) => dayCount),
       state: "bookable",
     },
     spanDaysByListingId: widest.spanDaysByListingId,

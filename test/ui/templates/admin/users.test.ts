@@ -45,7 +45,6 @@ describe("adminUsersPage", () => {
       }),
     ];
     const html = adminUsersPage(users, OWNER_SESSION, {
-      currentUserId: 1,
       error: "",
       inviteLink: "",
       success: "",
@@ -75,7 +74,6 @@ describe("adminUsersPage", () => {
       }),
     ];
     const html = adminUsersPage(users, OWNER_SESSION, {
-      currentUserId: 1,
       error: "",
       inviteLink: "",
       success: "",
@@ -94,7 +92,6 @@ describe("adminUsersPage", () => {
       },
     ];
     const html = adminUsersPage(users, OWNER_SESSION, {
-      currentUserId: 1,
       error: "Something went wrong",
       inviteLink: "https://example.com/join/abc123",
       success: "Invite created",
@@ -113,7 +110,6 @@ describe("adminUsersPage", () => {
 
   test("marks the Users nav link active and links to the roles guide", () => {
     const html = adminUsersPage([displayUser()], OWNER_SESSION, {
-      currentUserId: 1,
       inviteLink: "",
     });
     expectIncludesAll(html, [
@@ -133,7 +129,7 @@ describe("adminUsersPage", () => {
         }),
       ],
       OWNER_SESSION,
-      { currentUserId: 1, inviteLink: "" },
+      { inviteLink: "" },
     );
     assertStringIncludes(html, "Solo Van");
     assert(!html.includes("No agents assigned"));
@@ -204,7 +200,7 @@ describe("adminUsersPage agent names", () => {
     adminUsersPage(
       [displayUser({ adminLevel: "agent", agentNames, id: 4 })],
       OWNER_SESSION,
-      { currentUserId: 1, inviteLink: "" },
+      { inviteLink: "" },
     );
 
   test("joins several agent names with a comma and a space", () => {

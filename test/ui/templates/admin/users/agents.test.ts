@@ -111,10 +111,7 @@ describe("adminUsersPage agent rows", () => {
 
   test("shows assigned agent names and links to the manage page for agent users", () => {
     const users: DisplayUser[] = [agentUser(["Van 1", "Van 2"])];
-    const html = adminUsersPage(users, OWNER_SESSION, {
-      currentUserId: 1,
-      inviteLink: "",
-    });
+    const html = adminUsersPage(users, OWNER_SESSION, { inviteLink: "" });
     expectIncludesAll(html, [
       "Van 1, Van 2",
       // The edit-agents link moved to the per-user manage page.
@@ -125,10 +122,7 @@ describe("adminUsersPage agent rows", () => {
 
   test("shows a placeholder when an agent user has no agents", () => {
     const users: DisplayUser[] = [agentUser([])];
-    const html = adminUsersPage(users, OWNER_SESSION, {
-      currentUserId: 1,
-      inviteLink: "",
-    });
+    const html = adminUsersPage(users, OWNER_SESSION, { inviteLink: "" });
     assertStringIncludes(html, "No agents assigned");
   });
 });

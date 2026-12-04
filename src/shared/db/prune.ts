@@ -9,7 +9,7 @@ import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operation
 import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
 import { userRemoval } from "#db/users.ts";
 import {
@@ -30,9 +30,10 @@ import {
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { logDebug } from "#shared/logger.ts";
-import { DAY_MS, isoBefore, now, nowMs } from "#shared/now.ts";
+import { isoBefore, now, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
 import { SQUARE_LINK_RETENTION_MS } from "#shared/square/limits.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { isPositiveSafeInteger } from "#shared/validation/number.ts";
 import type { User } from "#types";
 

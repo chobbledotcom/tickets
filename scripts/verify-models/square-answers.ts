@@ -23,10 +23,10 @@ import {
   PRUNE_PAYMENTS_RETENTION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
-import { DAY_MS } from "#shared/now.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { squareLinkEndsAt } from "#shared/square/checkout.ts";
 import { runSquareLinkExpiry } from "#shared/square/link-expiry-run.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** A sealed order sample. `at` names an age from the link bind. */

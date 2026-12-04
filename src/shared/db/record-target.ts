@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * One record, named by its kind and its id. The shape behind everything that
  * hangs off "any record": notes, attached images, the items a site page points

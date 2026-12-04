@@ -207,7 +207,7 @@ describe("reservation-amount", () => {
       },
       () => {
         const allocation = allocateReservationDeposit("10", []);
-        expect(allocation).toEqual({ lines: [], perItemTotals: [], total: 0 });
+        expect(allocation).toEqual({ lines: [] });
       },
     );
 
@@ -218,8 +218,6 @@ describe("reservation-amount", () => {
         const allocation = allocateReservationDeposit("10", [
           { quantity: 3, unitPrice: 1000 },
         ]);
-        expect(allocation.total).toBe(1000);
-        expect(allocation.perItemTotals).toEqual([1000]);
         expect(allocation.lines).toEqual([
           { chargedUnitAmount: 334, itemIndex: 0, quantity: 1 },
           { chargedUnitAmount: 333, itemIndex: 0, quantity: 2 },
@@ -234,8 +232,6 @@ describe("reservation-amount", () => {
         const allocation = allocateReservationDeposit("10.01", [
           { quantity: 3, unitPrice: 1000 },
         ]);
-        expect(allocation.total).toBe(1001);
-        expect(allocation.perItemTotals).toEqual([1001]);
         expect(allocation.lines).toEqual([
           { chargedUnitAmount: 334, itemIndex: 0, quantity: 2 },
           { chargedUnitAmount: 333, itemIndex: 0, quantity: 1 },
@@ -250,8 +246,6 @@ describe("reservation-amount", () => {
         const allocation = allocateReservationDeposit("100", [
           { quantity: 2, unitPrice: 300 },
         ]);
-        expect(allocation.total).toBe(600);
-        expect(allocation.perItemTotals).toEqual([600]);
         expect(allocation.lines).toEqual([
           { chargedUnitAmount: 300, itemIndex: 0, quantity: 2 },
         ]);
@@ -267,8 +261,6 @@ describe("reservation-amount", () => {
           { quantity: 1, unitPrice: 2500 },
           { quantity: 3, unitPrice: 500 },
         ]);
-        expect(allocation.total).toBe(1000);
-        expect(allocation.perItemTotals).toEqual([334, 417, 249]);
         expect(allocation.lines).toEqual([
           { chargedUnitAmount: 167, itemIndex: 0, quantity: 2 },
           { chargedUnitAmount: 417, itemIndex: 1, quantity: 1 },
@@ -302,8 +294,6 @@ describe("reservation-amount", () => {
           { quantity: 2, unitPrice: 70 },
           { quantity: 1, unitPrice: 70 },
         ]);
-        expect(allocation.total).toBe(20);
-        expect(allocation.perItemTotals).toEqual([6, 10, 4]);
         expect(allocation.lines).toEqual([
           { chargedUnitAmount: 6, itemIndex: 0, quantity: 1 },
           { chargedUnitAmount: 5, itemIndex: 1, quantity: 2 },
@@ -318,12 +308,12 @@ describe("reservation-amount", () => {
       () => {
         expect(
           allocateReservationDeposit("10%", [{ quantity: 2, unitPrice: 1000 }])
-            .total,
-        ).toBe(200);
+            .lines,
+        ).toEqual([{ chargedUnitAmount: 100, itemIndex: 0, quantity: 2 }]);
         expect(
           allocateReservationDeposit("10x", [{ quantity: 2, unitPrice: 1000 }])
-            .total,
-        ).toBe(2000);
+            .lines,
+        ).toEqual([{ chargedUnitAmount: 1000, itemIndex: 0, quantity: 2 }]);
       },
     );
   });

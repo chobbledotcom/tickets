@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Header Image form for settings
  */

@@ -1,3 +1,4 @@
+// effects: pure
 import { constantTimeEqual } from "#crypto/utils.ts";
 import { bearerTokenOrNull } from "#shared/bearer.ts";
 import { getEnv } from "#shared/env.ts";

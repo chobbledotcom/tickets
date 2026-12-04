@@ -12,7 +12,6 @@ import { queryAll, queryAllPrimary } from "#db/client.ts";
 import type { ListsByIds } from "#db/query.ts";
 import type {
   AnswerBookingColumns,
-  LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
 import { attendeesWithChangedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
@@ -20,7 +19,11 @@ import {
   type OwnerKeyReader,
   readOwnerAnswers,
 } from "#db/questions/attendee-answers/owner-text.ts";
-import { asksEachLine, storedLineSlotOf } from "#db/questions/line-answers.ts";
+import {
+  asksEachLine,
+  type StoredLineAnswer,
+  storedLineSlotOf,
+} from "#db/questions/line-answers.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
 import { rowsForIds } from "#db/rows-for-ids.ts";
@@ -282,12 +285,8 @@ export const getAttendeeTextAnswers = async (
 
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
-export type LineAnswer = LineTicket & {
-  bookingPackageGroupId: number;
-  /** The date of the booking row that holds the answer. */
-  startAt: string | null;
+export type LineAnswer = StoredLineAnswer & {
   questionId: number;
-  quantity: number;
   text: string;
 };
 

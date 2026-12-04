@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The human-readable message for a caught value.
  *

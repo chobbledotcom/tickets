@@ -1,3 +1,4 @@
+// effects: pure
 export type RecoveryFacts = {
   finalizedAttendeeId: number | null;
   tokenAttendeeId: number | null;

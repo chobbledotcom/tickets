@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared listing filters for the admin listings dashboard and the admin
  * attendees list. They cover the "by listing type" values and category, the

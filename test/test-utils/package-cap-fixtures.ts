@@ -41,7 +41,6 @@ export const pagePackage = (
   ...treePackage(groupId, memberIds),
   description: "",
   name: `Package ${groupId}`,
-  slug: `pkg${groupId}s`,
   terms: "",
   ...over,
 });
@@ -56,7 +55,6 @@ export const packageTree = (
     packages: [
       treePackage(groupId, [...qtyById.keys()], { quantities: qtyById }),
     ],
-    slugs: ["pkg"],
   });
 
 /** A two-bundle cart beside a plain listing: packages 3 (member 7) and
@@ -71,5 +69,4 @@ export const twoPackageCart = (
       treePackage(3, [7], overrides3),
       treePackage(4, [8], overrides4),
     ],
-    slugs: ["a", "b", "c"],
   });

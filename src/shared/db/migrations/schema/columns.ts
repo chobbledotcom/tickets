@@ -1,3 +1,4 @@
+// effects: pure
 /** Reusable column fragments shared across schema tables.
 
 These are pure data — slices of a table's `columns` array that two or more

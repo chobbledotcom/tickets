@@ -1,3 +1,4 @@
+// effects: pure
 /** The UTF-8 bytes of one text, or a plain copy of one byte view. The copy
  * carries a plain ArrayBuffer for subtle.digest and subtle.sign. */
 const messageBytes = (input: string | Uint8Array): Uint8Array<ArrayBuffer> =>

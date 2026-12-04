@@ -45,7 +45,7 @@ import { sortByName } from "#shared/name-order.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { deleteImageStorageFilesStrict } from "#shared/storage-cleanup.ts";
 
 import {

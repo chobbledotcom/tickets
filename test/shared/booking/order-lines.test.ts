@@ -34,7 +34,6 @@ const dualPathTree = () =>
         quantities: new Map([[1, 2]]),
       }),
     ],
-    slugs: ["bounc", "facep"],
     standaloneListingIds: new Set([1]),
   });
 
@@ -74,8 +73,7 @@ describe("nodeQuantitiesFor", () => {
   test("a regular group member reads the listing's own chosen quantity", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 5 })],
-      root: { groupId: 3, kind: "group" },
-      slugs: ["ab12c"],
+      rootGroupId: 3,
     });
     const quantities = nodeQuantitiesFor(tree, new Map([[5, 2]]), new Map());
     expect(quantities.get("group:3/member:5")).toBe(2);
@@ -127,7 +125,6 @@ describe("buildOrderLines", () => {
     buildBookingTree({
       childrenByParentId: new Map([[1, [resolved(child)]]]),
       listings: [resolved({ id: 1, name: "Bouncy Castle", slug: "bounc" })],
-      slugs: ["bounc"],
     });
 
   test("books one line per path, each priced by its own rule", () => {
@@ -228,7 +225,6 @@ describe("buildOrderLines", () => {
           unitPrice: 300,
         }),
       ],
-      slugs: ["facep"],
     });
     const lines = buildOrderLines(
       tree,
@@ -256,7 +252,6 @@ describe("buildOrderLines", () => {
           dayPrices: new Map([[1, new Map([[2, 777]])]]),
         }),
       ],
-      slugs: ["pkg7s"],
     });
     const lines = buildOrderLines(
       tree,
@@ -315,7 +310,6 @@ describe("buildOrderLines", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([[1, [child]]]),
       listings: [resolved({ id: 1, name: "Big Top", slug: "bigto" }), child],
-      slugs: ["bigto", "addon"],
     });
     const lines = buildOrderLines(
       tree,

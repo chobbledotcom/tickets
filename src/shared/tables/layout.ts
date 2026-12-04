@@ -1,3 +1,4 @@
+// effects: pure
 /** Parse and validate a configurable table's Liquid column template without
  *  loading the rendering engine used later to format cell values.
  *

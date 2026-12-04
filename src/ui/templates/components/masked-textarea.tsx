@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A labelled masked textarea for a sensitive credential (cert/key/PEM).
  *

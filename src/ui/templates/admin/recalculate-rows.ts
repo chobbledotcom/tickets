@@ -1,3 +1,4 @@
+// effects: pure
 import type { RecalculateRow } from "#templates/admin/recalculate.tsx";
 
 /** One aggregate value in a recalculate snapshot: the stored `current` count,

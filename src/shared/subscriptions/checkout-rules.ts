@@ -1,3 +1,4 @@
+// effects: pure
 /** The orders a subscription checkout can take. */
 
 import { t } from "#i18n";

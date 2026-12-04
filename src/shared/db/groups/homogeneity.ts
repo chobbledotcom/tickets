@@ -1,3 +1,4 @@
+// effects: pure
 /** Checks that every listing in a group shares the same listing type and
  *  customisable-days setting, so a group's members stay interchangeable. */
 

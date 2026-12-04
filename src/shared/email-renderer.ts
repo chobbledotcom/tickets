@@ -10,7 +10,7 @@ import {
   type PackageDisplay,
   packageDisplaysForRows,
 } from "#db/groups/package-display.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { map, mapNotNullish, requiredMapValue, sumOf } from "#fp";
 import { bookedRangeLabel } from "#shared/date-labels.ts";
 import { widestDatedEntry } from "#shared/dates.ts";

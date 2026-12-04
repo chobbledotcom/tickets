@@ -126,7 +126,7 @@ describeWithEnv(
           delete: { kind: "blocked", reason: CLAIM_REFUSAL },
           merge: { kind: "blocked", reason: CLAIM_REFUSAL },
         },
-        work: { recoveryAction: "refresh-payment", status: "moving" },
+        work: { status: "moving" },
       });
       expect(await deleteRefusal(attendeeId)).toBe(CLAIM_REFUSAL);
     });
@@ -187,7 +187,7 @@ describeWithEnv(
           delete: { kind: "blocked", reason: REVIEW_REFUSAL },
           merge: { kind: "available" },
         },
-        work: { recoveryAction: "payment-review", status: "needs_review" },
+        work: { status: "needs_review" },
       });
       expect(await deleteRefusal(attendeeId)).toBe(REVIEW_REFUSAL);
       expect(await attendeeStillThere(attendeeId)).toBe(true);
@@ -211,10 +211,7 @@ describeWithEnv(
           delete: { kind: "blocked", reason: UNRECORDED_REFUSAL },
           merge: { kind: "available" },
         },
-        work: {
-          recoveryAction: "refresh-payment",
-          status: "needs_money_record",
-        },
+        work: { status: "needs_money_record" },
       });
     });
 
@@ -270,10 +267,7 @@ describeWithEnv(
           delete: { kind: "blocked", reason: REFUND_IN_PROGRESS_REFUSAL },
           merge: { kind: "available" },
         },
-        work: {
-          recoveryAction: null,
-          status: "needs_provider_recovery",
-        },
+        work: { status: "needs_provider_recovery" },
       });
       expect(await deleteRefusal(attendeeId)).toBe(REFUND_IN_PROGRESS_REFUSAL);
       await withTransaction((tx) =>
@@ -332,7 +326,7 @@ describeWithEnv(
           delete: { kind: "available" },
           merge: { kind: "available" },
         },
-        work: { recoveryAction: null, status: "clear" },
+        work: { status: "clear" },
       });
       expect(await deleteRefusal(attendeeId)).toBeNull();
       expect(await attendeeStillThere(attendeeId)).toBe(false);

@@ -44,7 +44,6 @@ export type ValidationResult =
       /** Form-wide error surfaced at the top of the page, for example a paid
        * line marked no-quantity. A per-line error instead shows in the table. */
       formError: string | null;
-      lineErrors: Map<number, string>;
       values: ParsedAttendeeForm;
     };
 
@@ -114,19 +113,17 @@ export const validateParsedForm = (
       : null;
   const formError = validatePaidNoQuantity(parsed);
 
-  const lineErrors = new Map<number, string>();
-  for (let i = 0; i < parsed.lines.length; i++) {
-    const error = validateLine(parsed.lines[i]!);
-    parsed.lines[i]!.error = error;
-    if (error) lineErrors.set(i, error);
-  }
+  const hasLineError = parsed.lines.reduce((failed, line) => {
+    const error = validateLine(line);
+    line.error = error;
+    return failed || error !== null;
+  }, false);
 
-  if (attendeeError || dateError || formError || lineErrors.size > 0) {
+  if (attendeeError || dateError || formError || hasLineError) {
     return {
       attendeeError,
       dateError,
       formError,
-      lineErrors,
       valid: false,
       values: parsed,
     };

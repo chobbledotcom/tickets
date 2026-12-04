@@ -1,3 +1,4 @@
+// effects: pure
 /** The words a review card shows. The reviews page and the linked-review
  *  section on a product or content page share them. */
 

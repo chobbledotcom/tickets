@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Turns one fetched SumUp checkout into a typed provider read. Pure: the caller
  * fetches, and passes the facts to check the body against.

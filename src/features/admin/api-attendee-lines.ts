@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The booking lines an API update leaves the attendee with. The body names the
  * complete set, as the admin Edit tab does. A line that matches a stored row

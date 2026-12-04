@@ -1,3 +1,4 @@
+// effects: pure
 /** Pure predicates and SQL expressions for the listing count aggregates. */
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";

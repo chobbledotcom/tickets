@@ -2,7 +2,7 @@
  *  record pages own the writes. This module binds them to the Site routes. */
 
 import { getItemTargetsForReview } from "#db/reviews.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";

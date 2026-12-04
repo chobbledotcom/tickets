@@ -12,7 +12,6 @@ import { WEBHOOK_EXAMPLE_JSON } from "#shared/webhook-example.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -56,7 +55,7 @@ export const accountsSections = (): GuideSection[] => [
           <p>Wait {durationWords(LOGIN_LOCKOUT_MS / 1000)} and try again.</p>
         </>,
       ),
-      faq("is_there_a_way_to_recover_a"),
+      "is_there_a_way_to_recover_a",
       custom(
         "how_are_admin_sessions_secured",
         <>
@@ -87,8 +86,8 @@ export const accountsSections = (): GuideSection[] => [
   ]),
   {
     entries: [
-      faq("what_are_webhooks"),
-      faq("setup_webhook"),
+      "what_are_webhooks",
+      "setup_webhook",
       custom(
         "webhook_json_format",
         <>
@@ -121,8 +120,8 @@ export const accountsSections = (): GuideSection[] => [
           on the <strong>Sessions</strong> page.
         </p>,
       ),
-      faq("what_happens_when_i_change_my_password"),
-      faq("how_do_i_log_out_other_users"),
+      "what_happens_when_i_change_my_password",
+      "how_do_i_log_out_other_users",
       custom(
         "failed_login_attempts",
         <>

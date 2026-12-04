@@ -9,7 +9,6 @@ import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -37,27 +36,27 @@ const ATTENDEE_ENTRY_IDS = [
 export const operationsSections = (): GuideSection[] => [
   {
     entries: [
-      faq("what_is_servicing"),
-      faq("create_service_event"),
-      faq("record_servicing_costs"),
-      faq("servicing_and_profit"),
+      "what_is_servicing",
+      "create_service_event",
+      "record_servicing_costs",
+      "servicing_and_profit",
     ],
     ...sectionHeading("servicing"),
   },
   {
     entries: [
-      faq("what_is_logistics"),
-      faq("logistics_agents"),
-      faq("enable_logistics_on_listing"),
-      faq("charge_delivery_by_area"),
-      faq("delivery_address_lookup"),
-      faq("delivery_run_sheet"),
+      "what_is_logistics",
+      "logistics_agents",
+      "enable_logistics_on_listing",
+      "charge_delivery_by_area",
+      "delivery_address_lookup",
+      "delivery_run_sheet",
     ],
     ...sectionHeading("logistics"),
   },
   {
     entries: [
-      faq("what_is_image_library"),
+      "what_is_image_library",
       custom(
         "add_image_to_library",
         <p>
@@ -69,57 +68,57 @@ export const operationsSections = (): GuideSection[] => [
           pictures yourself.
         </p>,
       ),
-      faq("link_image_to_listing"),
-      faq("delete_library_image"),
+      "link_image_to_listing",
+      "delete_library_image",
     ],
     ...sectionHeading("images"),
   },
   {
     entries: [
-      faq("what_are_attendee_statuses"),
-      faq("status_flags"),
-      faq("reservation_amount"),
-      faq("assign_change_status"),
+      "what_are_attendee_statuses",
+      "status_flags",
+      "reservation_amount",
+      "assign_change_status",
     ],
     ...sectionHeading("attendee-statuses"),
   },
   faqSection("attendees", ATTENDEE_ENTRY_IDS),
   {
     entries: [
-      faq("what_is_the_backup_feature"),
-      faq("how_do_i_create_a_backup"),
-      faq("how_do_i_restore_from_a_backup"),
-      faq("are_old_backups_deleted_automatically"),
-      faq("what_is_the_encryption_key_shown_on"),
-      faq("do_backups_require_any_special_configuration"),
+      "what_is_the_backup_feature",
+      "how_do_i_create_a_backup",
+      "how_do_i_restore_from_a_backup",
+      "are_old_backups_deleted_automatically",
+      "what_is_the_encryption_key_shown_on",
+      "do_backups_require_any_special_configuration",
     ],
     ...sectionHeading("backups"),
   },
   {
-    entries: [faq("why_does_my_site_say_it_s")],
+    entries: ["why_does_my_site_say_it_s"],
     ...sectionHeading("read-only-mode"),
   },
   {
     entries: [
-      faq("how_do_i_check_for_updates"),
-      faq("what_does_the_version_number_mean"),
-      faq("how_do_i_install_an_update"),
-      faq("where_can_i_read_the_release_notes"),
+      "how_do_i_check_for_updates",
+      "what_does_the_version_number_mean",
+      "how_do_i_install_an_update",
+      "where_can_i_read_the_release_notes",
     ],
     ...sectionHeading("software-updates"),
   },
   {
     entries: [
-      faq("customise_system"),
-      faq("customise_for_me"),
-      faq("custom_css"),
-      faq("hosting_and_images"),
+      "customise_system",
+      "customise_for_me",
+      "custom_css",
+      "hosting_and_images",
     ],
     titleKey: "customising_your_site",
   },
   {
     entries: [
-      faq("customise_table_columns"),
+      "customise_table_columns",
       custom(
         "listing_table_columns",
         <>
@@ -135,7 +134,7 @@ export const operationsSections = (): GuideSection[] => [
           {renderColumnReference(attendeeTable)}
         </>,
       ),
-      faq("column_format_filters"),
+      "column_format_filters",
     ],
     ...sectionHeading("column-order"),
   },

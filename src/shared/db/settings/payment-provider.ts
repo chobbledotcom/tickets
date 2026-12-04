@@ -14,8 +14,6 @@ import * as v from "valibot";
 import { encrypt } from "#crypto/encryption.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { boolUpdate, rawUpdate } from "#db/settings/accessors.ts";
-import { keyModeOf } from "#db/settings/constants.ts";
-import { isSet, snapGetters, withProperties } from "#db/settings/namespace.ts";
 import {
   deleteRaw,
   encryptedUpdate,
@@ -23,7 +21,7 @@ import {
   syncStoredSetting,
   writeRawBatch,
 } from "#db/settings/raw-writes.ts";
-import { data, snap } from "#db/settings/snapshot.ts";
+import { data } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { PAYMENT_PROVIDER_IDS } from "#shared/payment-providers.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
@@ -33,14 +31,6 @@ import {
   PaymentProviderSettingSchema,
   type PaymentProviderType,
 } from "#types";
-
-/** Stripe alone names a key's mode by its prefix. A SumUp key starts `sup_sk_`
- * whichever account it belongs to, so only Stripe carries a `keyMode` getter. */
-const stripeKeyMode = {
-  get keyMode(): "test" | "live" | null {
-    return keyModeOf(snap("stripe_secret_key"));
-  },
-};
 
 /** Store the new-sales choice and the provider for existing payments together. */
 const setPaymentProviderSnapshot = (active: PaymentProviderSetting): void => {
@@ -213,50 +203,6 @@ const changePaymentProvider = async (
   );
 };
 
-/** Sync reads — which provider is live, and what each one has stored. */
-const getters = withProperties(
-  snapGetters({
-    paymentProvider: "payment_provider",
-    paymentProviderSetting: "payment_provider_setting",
-  }),
-  {
-    /** Keeps existing-payment work available while new sales are off. */
-    get lastActivePaymentProvider(): PaymentProviderType | null {
-      const value = snap("last_active_payment_provider");
-      if (value === "") return null;
-      if (isPaymentProvider(value)) return value;
-      throw new Error(`Invalid last_active_payment_provider setting: ${value}`);
-    },
-
-    // --- Square ---
-    square: snapGetters({
-      accessToken: "square_access_token",
-      hasToken: isSet("square_access_token"),
-      locationId: "square_location_id",
-      sandbox: "square_sandbox",
-      webhookSignatureKey: "square_webhook_signature_key",
-    }),
-
-    // --- Stripe ---
-    stripe: withProperties(
-      snapGetters({
-        hasKey: isSet("stripe_secret_key"),
-        secretKey: "stripe_secret_key",
-        webhookEndpointId: "stripe_webhook_endpoint_id",
-        webhookSecret: "stripe_webhook_secret",
-      }),
-      stripeKeyMode,
-    ),
-
-    // --- SumUp ---
-    sumup: snapGetters({
-      apiKey: "sumup_api_key",
-      hasKey: isSet("sumup_api_key"),
-      merchantCode: "sumup_merchant_code",
-    }),
-  },
-);
-
 /** The provider choice written by one named background action. */
 const changeTo =
   (action: "activate" | "recover") =>
@@ -264,8 +210,8 @@ const changeTo =
     await changePaymentProvider(action, v);
   };
 
-/** Async writes — the provider choice, and each provider's credentials. */
-const updaters = {
+/** Payment provider async writers to spread onto `settings.update`. */
+export const paymentProviderUpdaters = {
   clearPaymentProvider: async (): Promise<void> => {
     await deleteRaw(CONFIG_KEYS.PAYMENT_PROVIDER);
     data.payment_provider = null;
@@ -321,7 +267,3 @@ const updaters = {
     merchantCode: plaintextUpdate(CONFIG_KEYS.SUMUP_MERCHANT_CODE),
   },
 };
-
-/** The provider getters to merge onto `settings`, and the writers to spread
- *  onto `settings.update`. */
-export const paymentProviderAccessors = { getters, updaters };

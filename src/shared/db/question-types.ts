@@ -41,7 +41,7 @@ export type ScopedAnswerLevel = Exclude<QuestionAnswerLevel, "booking">;
 /** A question whose answers attach to each booking line or ticket. */
 export type ScopedQuestion<
   Q extends Pick<Question, "answerLevel" | "displayType"> = Question,
-> = Q & { answerLevel: ScopedAnswerLevel; displayType: "free_text" };
+> = Q & { answerLevel: ScopedAnswerLevel };
 export const questionAnswerLevelError =
   "Ask once per must be booking, listing, or ticket";
 

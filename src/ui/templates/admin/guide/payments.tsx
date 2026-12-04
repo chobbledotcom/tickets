@@ -9,7 +9,6 @@ import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
-  faq,
   faqSection,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
@@ -18,12 +17,12 @@ import { MAX_DURATION_DAYS } from "#types";
 export const paymentsSections = (): GuideSection[] => [
   {
     entries: [
-      faq("supported_payment_providers"),
-      faq("recommended_payment_provider"),
-      faq("paid_ticket_booking_flow"),
-      faq("why_don_t_we_hold_places_during"),
-      faq("listing_sells_out_while_paying"),
-      faq("paid_but_no_booking"),
+      "supported_payment_providers",
+      "recommended_payment_provider",
+      "paid_ticket_booking_flow",
+      "why_don_t_we_hold_places_during",
+      "listing_sells_out_while_paying",
+      "paid_but_no_booking",
       custom(
         "checkout_window",
         <>
@@ -43,7 +42,7 @@ export const paymentsSections = (): GuideSection[] => [
           </p>
         </>,
       ),
-      faq("how_refunds_work"),
+      "how_refunds_work",
       custom(
         "what_is_booking_fee",
         <>
@@ -67,46 +66,46 @@ export const paymentsSections = (): GuideSection[] => [
   },
   {
     entries: [
-      faq("find_stripe_secret_key"),
-      faq("stripe_webhook_setup"),
-      faq("create_square_application"),
-      faq("find_square_access_token"),
-      faq("find_square_location_id"),
-      faq("setup_square_webhook"),
-      faq("how_do_i_set_up_sumup"),
-      faq("stripe_test_vs_live_keys"),
-      faq("test_or_live_credentials"),
+      "find_stripe_secret_key",
+      "stripe_webhook_setup",
+      "create_square_application",
+      "find_square_access_token",
+      "find_square_location_id",
+      "setup_square_webhook",
+      "how_do_i_set_up_sumup",
+      "stripe_test_vs_live_keys",
+      "test_or_live_credentials",
     ],
     ...sectionHeading("payment-setup"),
   },
   {
     entries: [
-      faq("automatic_refunds"),
-      faq("refund_individual_attendee"),
-      faq("refund_all_attendees"),
-      faq("partial_refunds"),
-      faq("is_the_booking_fee_refunded_too"),
-      faq("attendee_after_refund"),
-      faq("refund_free_listing"),
-      faq("refund_fails"),
-      faq("refund_same_attendee_twice"),
+      "automatic_refunds",
+      "refund_individual_attendee",
+      "refund_all_attendees",
+      "partial_refunds",
+      "is_the_booking_fee_refunded_too",
+      "attendee_after_refund",
+      "refund_free_listing",
+      "refund_fails",
+      "refund_same_attendee_twice",
     ],
     ...sectionHeading("refunds"),
   },
   {
     entries: [
-      faq("what_is_the_money_ledger"),
-      faq("ledger_accounts_explained"),
-      faq("ledger_entry_kinds"),
-      faq("ledger_manual_entries"),
+      "what_is_the_money_ledger",
+      "ledger_accounts_explained",
+      "ledger_entry_kinds",
+      "ledger_manual_entries",
     ],
     ...sectionHeading("ledger"),
   },
   {
     entries: [
-      faq("invoices_how_they_work"),
-      faq("invoices_turning_on"),
-      faq("invoices_without_email"),
+      "invoices_how_they_work",
+      "invoices_turning_on",
+      "invoices_without_email",
     ],
     ...sectionHeading("invoices"),
   },
@@ -118,8 +117,8 @@ export const paymentsSections = (): GuideSection[] => [
   ]),
   {
     entries: [
-      faq("how_daily_listings_work"),
-      faq("what_are_bookable_days"),
+      "how_daily_listings_work",
+      "what_are_bookable_days",
       custom(
         "booking_duration_field",
         <>
@@ -145,7 +144,7 @@ export const paymentsSections = (): GuideSection[] => [
           </p>
         </>,
       ),
-      faq("what_are_holidays"),
+      "what_are_holidays",
     ],
     ...sectionHeading("holidays"),
   },

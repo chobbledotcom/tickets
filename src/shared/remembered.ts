@@ -1,3 +1,4 @@
+// effects: pure
 /** Keep the first answer a call produced and hand it back for the same input,
  * so a repeated input costs one computation. Inputs compare like Map keys do.
  * The keyed sibling of `#fp`'s `once`. */

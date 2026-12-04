@@ -143,6 +143,11 @@
   ],
   "src/shared/email-renderer.ts": [
     {
+      "path": [{ "name": "TemplateData" }],
+      "kind": "dynamic-read",
+      "evidence": "Liquid reads each top-level TemplateData field by its template name"
+    },
+    {
       "path": [{ "name": "TemplateData" }, { "name": "entries" }, { "way": "[]" }],
       "kind": "dynamic-read",
       "evidence": "Liquid reads each template entry field by its template name"
@@ -283,7 +288,29 @@
       "evidence": "recordPages and recordApi read the record through the page and JSON doors"
     }
   ],
+  "src/shared/sms/gateway.ts": [
+    {
+      "path": [{ "name": "EncryptedMessagePayload" }],
+      "kind": "provider-input",
+      "evidence": "sendEncryptedSms serialises the complete encrypted JSON body for the SMS Gate relay"
+    },
+    {
+      "path": [{ "name": "EncryptedMessagePayload" }, { "name": "textMessage" }],
+      "kind": "provider-input",
+      "evidence": "sendEncryptedSms serialises the nested textMessage field for the SMS Gate relay"
+    }
+  ],
   "src/shared/stripe/client.ts": [
+    {
+      "path": [{ "name": "StripeCheckoutSessionCreateParams" }],
+      "kind": "provider-input",
+      "evidence": "createStripeRequest serialises the complete Stripe checkout session request"
+    },
+    {
+      "path": [{ "name": "StripeWebhookEndpointCreateParams" }],
+      "kind": "provider-input",
+      "evidence": "createStripeRequest serialises the complete Stripe webhook endpoint request"
+    },
     {
       "path": [
         { "name": "StripeCheckoutLineItemParams" },
@@ -344,6 +371,18 @@
       "path": [{ "name": "WebhookPayload" }],
       "kind": "external-output",
       "evidence": "sendWebhook serialises the payload into the registration POST body; the reader is the operator's external integration"
+    },
+    {
+      "path": [{ "name": "WebhookTicket" }],
+      "kind": "external-output",
+      "evidence": "sendWebhook serialises each ticket inside WebhookPayload.tickets for the operator's external integration"
+    }
+  ],
+  "src/ui/templates/admin/backup.tsx": [
+    {
+      "path": [{ "name": "BackupPageState" }, { "name": "createBlocked" }],
+      "kind": "dynamic-read",
+      "evidence": "t('backup.create_too_large', state.createBlocked) interpolates available and needed by ICU placeholder name"
     }
   ],
   "src/ui/templates/admin/settings.tsx": [

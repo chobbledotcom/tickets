@@ -1,3 +1,4 @@
+// effects: pure
 import {
   requiredTextKey,
   text,

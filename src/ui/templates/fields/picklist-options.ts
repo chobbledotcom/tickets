@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Build a form field's `options` list from a valibot picklist schema, so the
  * choices a select/checkbox offers ARE the schema's `.options` — the same

@@ -1,3 +1,4 @@
+// effects: pure
 /** The holiday fields: the stored row, the write input, the API bodies, the
  *  form, and the list columns all derive from this one list. */
 

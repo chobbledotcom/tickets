@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Hidden form field that carries where to send the visitor after the form
  * runs. Renders nothing when there is no return URL.

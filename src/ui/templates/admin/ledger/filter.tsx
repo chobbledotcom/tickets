@@ -1,3 +1,4 @@
+// effects: pure
 import * as v from "valibot";
 import { map } from "#fp";
 import { t } from "#i18n";

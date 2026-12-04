@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The deposit a public reservation pays up front. Three forms:
  *
@@ -9,8 +10,8 @@
  * value is validated before storage, so the calculation path assumes it parses.
  */
 
-import { settings } from "#db/settings.ts";
-import { sum, sumOf } from "#fp";
+import { settingsRead as settings } from "#db/settings/read.ts";
+import { sumOf } from "#fp";
 import { getDecimalPlaces, toMinorUnits } from "#shared/currency.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount-hint.ts";
@@ -119,8 +120,6 @@ export type ReservationAllocatedLine = {
 
 export type ReservationDepositAllocation = {
   lines: ReservationAllocatedLine[];
-  perItemTotals: number[];
-  total: number;
 };
 
 type AllocationUnit = {
@@ -140,7 +139,6 @@ export const allocateReservationDeposit = (
   raw: string,
   items: readonly ReservationAllocationItem[],
 ): ReservationDepositAllocation => {
-  const perItemTotals = Array.from({ length: items.length }, () => 0);
   const units: AllocationUnit[] = items.flatMap((item, itemIndex) =>
     Array.from({ length: Math.max(0, item.quantity) }, (_, unitIndex) => ({
       capacity: Math.max(0, item.unitPrice),
@@ -154,7 +152,7 @@ export const allocateReservationDeposit = (
   const fullSubtotal = sumOf((unit: AllocationUnit) => unit.capacity)(units);
   const total = computeReservationDeposit(raw, fullSubtotal, units.length);
   if (units.length === 0) {
-    return { lines: [], perItemTotals, total };
+    return { lines: [] };
   }
   const allocations =
     total === 0 || fullSubtotal === 0
@@ -170,7 +168,6 @@ export const allocateReservationDeposit = (
   >();
   for (const [index, amount] of allocations.entries()) {
     const unit = units[index]!;
-    perItemTotals[unit.itemIndex] = perItemTotals[unit.itemIndex]! + amount;
     const key = lineKey(unit.itemIndex, amount);
     const existing = grouped.get(key);
     if (existing) {
@@ -188,8 +185,6 @@ export const allocateReservationDeposit = (
       (a, b) =>
         a.itemIndex - b.itemIndex || b.chargedUnitAmount - a.chargedUnitAmount,
     ),
-    perItemTotals,
-    total: sum(allocations),
   };
 };
 

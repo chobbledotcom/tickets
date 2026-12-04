@@ -1,3 +1,4 @@
+// effects: pure
 /** Questions that keep their answers on booking lines: one answer for each
  * line, or one for each ticket of a line. */
 
@@ -10,7 +11,7 @@ import {
   type BookingSlotKey,
   bookingSlotKey,
 } from "#db/attendees/booking-slot.ts";
-import { expandChildAllocations } from "#db/attendees/order-parents.ts";
+import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
 import type {
   AnswerRowDate,
   AnswerRowIdentity,
@@ -25,8 +26,12 @@ import type {
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { parseEach } from "#shared/rest/crud-parsers.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 
 /** How each answer level behaves: whether it attaches to booking lines, and
  * whether it asks once for each ticket of a line. */
@@ -91,7 +96,9 @@ export const storedLineSlotOf = (
 });
 
 /** A stored answer for one ticket of a booking line. */
-type StoredLineAnswer = ReturnType<typeof storedLineSlotOf> & { unit: number };
+export type StoredLineAnswer = ReturnType<typeof storedLineSlotOf> & {
+  unit: number;
+};
 
 /** Whether a stored line answer sits on this booking line: the same listing,
  * parent, package and day, and both rows still book its ticket. */

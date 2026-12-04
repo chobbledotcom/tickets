@@ -16,7 +16,6 @@ const treeWithChild = (
       [1, [resolved({ id: 9, ...childOverrides })]],
     ]),
     listings: [resolved({ id: 1 })],
-    slugs: ["ab12c"],
     ...treeOverrides,
   });
 
@@ -26,12 +25,11 @@ describe("buildBookingTree — price rule", () => {
       listings: [
         resolved({ canPayMore: false, customisableDays: false, id: 1 }),
       ],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.priceRule).toEqual({ kind: "BASE" });
   });
 
-  test("a pay-what-you-want listing uses PAY_MORE with its min/max", () => {
+  test("a pay-what-you-want listing uses PAY_MORE", () => {
     const tree = buildBookingTree({
       listings: [
         resolved({
@@ -41,19 +39,13 @@ describe("buildBookingTree — price rule", () => {
           unitPrice: 1000,
         }),
       ],
-      slugs: ["ab12c"],
     });
-    expect(tree.nodes[0]!.priceRule).toEqual({
-      kind: "PAY_MORE",
-      maxMinor: 5000,
-      minMinor: 1000,
-    });
+    expect(tree.nodes[0]!.priceRule).toEqual({ kind: "PAY_MORE" });
   });
 
   test("a customisable listing uses DAY_PRICE with no overrides outside a package", () => {
     const tree = buildBookingTree({
       listings: [resolved({ customisableDays: true, id: 1 })],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.priceRule).toEqual({
       kind: "DAY_PRICE",
@@ -72,7 +64,6 @@ describe("buildBookingTree — price rule", () => {
         }),
       ],
       packages: [treePackage(3, [1], { prices: new Map([[1, 2500]]) })],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.priceRule).toEqual({
       amountMinor: 2500,
@@ -87,32 +78,11 @@ describe("buildBookingTree — price rule", () => {
       packages: [
         treePackage(3, [1], { dayPrices: new Map([[1, dayOverrides]]) }),
       ],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.priceRule).toEqual({
       kind: "DAY_PRICE",
       overrides: dayOverrides,
     });
-  });
-});
-
-describe("buildBookingTree — child date span", () => {
-  test("a daily child inherits the parent's span", () => {
-    const tree = treeWithChild({ listingType: "daily" });
-    expect(tree.nodes[0]!.children[0]!.dateSpan).toEqual({ kind: "INHERIT" });
-  });
-
-  test("a customisable-days child inherits the parent's span", () => {
-    const tree = treeWithChild({ customisableDays: true });
-    expect(tree.nodes[0]!.children[0]!.dateSpan).toEqual({ kind: "INHERIT" });
-  });
-
-  test("a standard (non-daily, non-customisable) child has no date span", () => {
-    const tree = treeWithChild({
-      customisableDays: false,
-      listingType: "standard",
-    });
-    expect(tree.nodes[0]!.children[0]!.dateSpan).toEqual({ kind: "NONE" });
   });
 });
 
@@ -128,7 +98,6 @@ describe("buildBookingTree — child nodes", () => {
   test("has no children when the parent has no children entry", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 1 })],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.children).toEqual([]);
   });
@@ -139,7 +108,6 @@ describe("buildBookingTree — child nodes", () => {
         [1, [resolved({ id: 9 }), resolved({ id: 10 })]],
       ]),
       listings: [resolved({ id: 1 })],
-      slugs: ["ab12c"],
     });
     expect(tree.nodes[0]!.children.map((c) => c.listingId)).toEqual([9, 10]);
   });

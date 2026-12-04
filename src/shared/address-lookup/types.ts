@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Every dispatcher is an exhaustive `Record` over
  * {@link AddressLookupProvider}. A new provider is therefore one picklist entry

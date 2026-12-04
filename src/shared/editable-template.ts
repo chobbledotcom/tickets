@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Render and check an operator-editable Liquid template.
  *

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Read a byte stream one chunk at a time.
  *

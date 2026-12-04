@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import type { WebhookEvent } from "#shared/payments.ts";
 import type { SignatureParts } from "#shared/signed-webhook.ts";

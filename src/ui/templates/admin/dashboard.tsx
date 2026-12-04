@@ -5,14 +5,13 @@
 import type { ActiveListingStats } from "#db/attendee-types.ts";
 import type { ServicingEventSummary } from "#db/attendees/servicing.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { isReadOnly } from "#shared/env.ts";
 import { filterListingsByAttributes } from "#shared/listing-attribute-filter.ts";
 import {
   filterListingsByType,
@@ -26,6 +25,7 @@ import {
   type ListingGroupFilterView,
 } from "#shared/listing-group-view.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";

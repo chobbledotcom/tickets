@@ -1,3 +1,4 @@
+// effects: pure
 /** The create/update fields shared by every slugged content record: its slug,
  * its name, and the optional SEO meta and main content. Site pages and news
  * posts both use it. Each table adds its own extra fields on top. The write

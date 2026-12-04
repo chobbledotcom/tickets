@@ -27,7 +27,7 @@ import { getActiveHolidays } from "#db/holidays.ts";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { loadAttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   getVisibleGroupMembers,
   groupBookable,

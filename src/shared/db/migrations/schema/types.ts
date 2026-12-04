@@ -1,3 +1,4 @@
+// effects: pure
 /** Types for the declarative database schema. */
 
 import type { SqlStatement } from "#db/sql.ts";

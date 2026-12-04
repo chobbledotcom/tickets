@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Example catalog-transfer blobs for the admin guide.
  *

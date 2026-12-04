@@ -1,3 +1,4 @@
+// effects: pure
 /** One attempt to obtain JSON at an external boundary. */
 export type JsonRead = { ok: true; value: unknown } | { ok: false };
 

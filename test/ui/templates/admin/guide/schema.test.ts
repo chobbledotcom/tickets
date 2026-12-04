@@ -45,9 +45,9 @@ describe("guide schema", () => {
     for (const section of allSections()) {
       require(`guide.sections.${section.titleKey}`);
       for (const entry of section.entries) {
-        if ("faq" in entry) {
-          require(`guide.q.${entry.faq}`);
-          require(`guide.a.${entry.faq}`);
+        if (typeof entry === "string") {
+          require(`guide.q.${entry}`);
+          require(`guide.a.${entry}`);
         } else {
           require(`guide.q.${entry.custom}`);
         }
@@ -68,13 +68,15 @@ describe("guide schema", () => {
     const entryIds = new Set(
       sections.flatMap((section) =>
         section.entries.map((entry) =>
-          "faq" in entry ? entry.faq : entry.custom,
+          typeof entry === "string" ? entry : entry.custom,
         ),
       ),
     );
     const faqIds = new Set(
       sections.flatMap((section) =>
-        section.entries.flatMap((entry) => ("faq" in entry ? [entry.faq] : [])),
+        section.entries.flatMap((entry) =>
+          typeof entry === "string" ? [entry] : [],
+        ),
       ),
     );
     const titleKeys = new Set(sections.map((section) => section.titleKey));
@@ -108,7 +110,7 @@ describe("guide schema", () => {
     // can link straight to one answer (e.g. /admin/guide#embed_booking_form).
     const ids = allSections()
       .flatMap((section) => section.entries)
-      .map((entry) => ("faq" in entry ? entry.faq : undefined))
+      .map((entry) => (typeof entry === "string" ? entry : undefined))
       .filter((id) => id !== undefined);
 
     expect(ids).toEqual(unique(ids));

@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { unique } from "#fp";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { getEffectiveDomain } from "#shared/config.ts";

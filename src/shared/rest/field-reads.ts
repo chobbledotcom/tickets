@@ -8,7 +8,6 @@ import { definedValuesBy } from "#shared/defined-values.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import {
   optionalDateString,
-  parseEach,
   requireDateString,
   writeRequiredText,
 } from "#shared/rest/crud-parsers.ts";
@@ -30,7 +29,12 @@ import {
   type FieldsStored,
 } from "#shared/rest/field-specs.ts";
 import { apiRefusal, fieldValueSchema } from "#shared/rest/field-values.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";

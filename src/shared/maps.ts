@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Generic map-link helpers. Given a free-text place query (typically an
  * address), build "open in maps" URLs for the major providers. Links then

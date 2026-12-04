@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Default Liquid email templates
  * These are the built-in templates used when the admin has not customised them.

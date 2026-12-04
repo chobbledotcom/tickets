@@ -1,3 +1,4 @@
+// effects: pure
 import { isBuilderEnabled } from "#shared/config.ts";
 import { getEnv } from "#shared/env.ts";
 import { isLocalHttpHost } from "#shared/local-host.ts";

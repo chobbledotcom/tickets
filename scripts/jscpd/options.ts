@@ -18,6 +18,10 @@ export interface ScanOptions {
   config: string;
   /** The committed counts file to read, or undefined when it holds none. */
   counts: string | undefined;
+  /** Optional tree prefix that at least one side of a clone pair must sit under,
+   * so a cross-tree scan (e.g. `src` + `test/test-utils`) does not recount pairs
+   * whose both sides belong to `src/`. */
+  focusTree: string | undefined;
   /** The scan's name in the counts file. */
   scan: string | undefined;
   /** Whether the scan rewrites the counts file from the working tree. */
@@ -32,6 +36,8 @@ export const WRAPPER_FLAGS = {
   check: "--fail-on-new-clones",
   /** The committed counts file that the scan reads and writes. */
   counts: "--counts",
+  /** Restricts counted pairs to those touching this tree prefix. */
+  focusTree: "--focus-tree",
   /** The scan's name in the counts file. */
   scan: "--scan",
   /** Writes the committed count from the working tree. */
@@ -50,6 +56,7 @@ interface FlagSpec {
 const VALUE_FLAGS: readonly FlagSpec[] = [
   { forwards: true, name: "--config", noun: "path" },
   { forwards: false, name: WRAPPER_FLAGS.counts, noun: "path" },
+  { forwards: false, name: WRAPPER_FLAGS.focusTree, noun: "path" },
   { forwards: false, name: WRAPPER_FLAGS.scan, noun: "name" },
 ];
 
@@ -137,6 +144,7 @@ const ownFlags = (input: readonly string[]): ScanOptions => {
     check,
     config,
     counts: named.get(WRAPPER_FLAGS.counts),
+    focusTree: named.get(WRAPPER_FLAGS.focusTree),
     scan: named.get(WRAPPER_FLAGS.scan),
     update,
   };
@@ -146,12 +154,21 @@ const ownFlags = (input: readonly string[]): ScanOptions => {
  * the counts file and the scan name. An update with a check updates: the scan
  * rewrites the count, so there is nothing to check against it. */
 export const scanOptions = (input: readonly string[]): ScanOptions => {
-  const { args, check, config, counts, scan, update } = ownFlags(input);
+  const { args, check, config, counts, focusTree, scan, update } =
+    ownFlags(input);
   if ((counts === undefined || scan === undefined) && (check || update)) {
     throw new Error(
       `scripts/cpd.ts: ${WRAPPER_FLAGS.update} and ${WRAPPER_FLAGS.check} ` +
         `need ${WRAPPER_FLAGS.counts} <file> and ${WRAPPER_FLAGS.scan} <name>`,
     );
   }
-  return { args, check: check && !update, config, counts, scan, update };
+  return {
+    args,
+    check: check && !update,
+    config,
+    counts,
+    focusTree,
+    scan,
+    update,
+  };
 };

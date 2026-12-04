@@ -1,3 +1,4 @@
+// effects: pure
 /** The display half of the date helpers: the human-readable labels for days,
  *  months, and ranges, plus the calendar grid and month picker lists. */
 
@@ -8,7 +9,7 @@ import {
   storedBookingSpan,
 } from "#shared/dates.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import {
   type DateString,
   parseDateStringOrThrow,

@@ -13,9 +13,9 @@ import {
   getQuestionTextForm,
 } from "#routes/admin/questions/forms.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { CheckboxLabel } from "#templates/components/aggregate-sections.tsx";
 import {
   LinkedItemsCheckboxes,

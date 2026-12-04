@@ -10,14 +10,11 @@ type FetchCall = { args: [string, RequestInit] };
 
 const answerWith = (body: string, ok = true): { calls: FetchCall[] } => {
   const mock = spy((_url: string, _init: RequestInit) =>
-    Promise.resolve({
-      ok,
-      status: ok ? 200 : 500,
-      text: () => Promise.resolve(body),
-    }),
+    Promise.resolve(new Response(body, { status: ok ? 200 : 500 })),
   );
-  globalThis.fetch = mock as unknown as typeof fetch;
-  return mock as unknown as { calls: FetchCall[] };
+  globalThis.fetch = ((url: string | URL | Request, init?: RequestInit) =>
+    mock(String(url), init ?? {})) as typeof fetch;
+  return mock;
 };
 
 const asked = (calls: { calls: FetchCall[] }) => ({
@@ -99,8 +96,9 @@ describe("every call the app makes to SumUp", () => {
   });
 
   test("accepts a refund answer that carries a JSON envelope", async () => {
-    answerWith('{"accepted":true}');
+    const calls = answerWith('{"accepted":true}');
     await transport.refundTransaction("MC1", "txn_1");
+    expect(asked(calls).method).toBe("POST");
   });
 
   test("refuses a refund answer it cannot read", async () => {

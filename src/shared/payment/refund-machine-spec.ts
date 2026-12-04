@@ -1,12 +1,6 @@
-/** The atlas on `/admin/schema` DESCRIBES the machine. It draws whatever the
- * real transitions do, so it can never fail. This module is the other half: it
- * DECLARES what each transition MUST do.
- *
- * A cell missing from {@link EXPECTED_MOVES} is not skipped. It declares that
- * the transition must refuse, and the sweep proves that too.
- *
- * Money never moves here: every `run` is a pure state transition. `movesMoney`
- * marks the events whose ENGINE counterpart sends money to the provider. */
+// effects: pure
+/** Executable state-machine declaration for provider refund authority.
+ * Missing cells in EXPECTED_MOVES are declared refusals verified by tests. */
 
 import type { Money } from "#payment/money.ts";
 import {
@@ -316,125 +310,94 @@ export type RefundMachineEvent = MachineEvent<
   RefundEventId
 >;
 
+const refundEvent = (
+  id: RefundEventId,
+  actor: RefundMachineEvent["actor"],
+  run: RefundMachineEvent["run"],
+  movesMoney = false,
+): RefundMachineEvent => ({
+  actor,
+  id,
+  labelKey: `schema.refund.edge.${id}`,
+  movesMoney,
+  run,
+});
+
 /** Every way a stored refund can move, each running the real transition. */
 export const REFUND_EVENTS: readonly RefundMachineEvent[] = [
-  {
-    actor: "system",
-    id: "arm",
-    labelKey: "schema.refund.edge.arm",
-    movesMoney: true,
-    run: (state) => armRefundSend(state, NOW, NEXT),
-  },
-  {
-    actor: "provider",
-    id: "observe",
-    labelKey: "schema.refund.edge.observe",
-    movesMoney: false,
-    run: (state) => markRefundObservationDue(state, NOW, NEXT),
-  },
-  {
-    actor: "system",
-    id: "replay",
-    labelKey: "schema.refund.edge.replay",
-    movesMoney: true,
-    run: (state) => rearmKeyedRefund(state, REQUEST_INDEX, NOW, NEXT),
-  },
-  {
-    actor: "provider",
-    id: "proved_not_sent",
-    labelKey: "schema.refund.edge.proved_not_sent",
-    movesMoney: false,
-    run: (state) =>
-      returnRefundToReady(state, state.evidenceRevision + 1, NOW, NEXT),
-  },
-  {
-    actor: "provider",
-    id: "provider_returned",
-    labelKey: "schema.refund.edge.provider_returned",
-    movesMoney: false,
-    run: whenEvidenceMayReplace((state) =>
+  refundEvent(
+    "arm",
+    "system",
+    (state) => armRefundSend(state, NOW, NEXT),
+    true,
+  ),
+  refundEvent("observe", "provider", (state) =>
+    markRefundObservationDue(state, NOW, NEXT),
+  ),
+  refundEvent(
+    "replay",
+    "system",
+    (state) => rearmKeyedRefund(state, REQUEST_INDEX, NOW, NEXT),
+    true,
+  ),
+  refundEvent("proved_not_sent", "provider", (state) =>
+    returnRefundToReady(state, state.evidenceRevision + 1, NOW, NEXT),
+  ),
+  refundEvent(
+    "provider_returned",
+    "provider",
+    whenEvidenceMayReplace((state) =>
       markRefundCompleted(state, NOW, "provider"),
     ),
-  },
-  {
-    actor: "provider",
-    id: "unreadable",
-    labelKey: "schema.refund.edge.unreadable",
-    movesMoney: false,
-    run: ownerChoiceNeededRun("provider_unreadable"),
-  },
-  {
-    actor: "provider",
-    id: "rejected",
-    labelKey: "schema.refund.edge.rejected",
-    movesMoney: false,
-    run: ownerChoiceNeededRun("provider_rejected"),
-  },
-  {
-    actor: "system",
-    id: "expired",
-    labelKey: "schema.refund.edge.expired",
-    movesMoney: false,
-    run: ownerChoiceNeededRun("replay_window_expired"),
-  },
-  {
-    actor: "system",
-    id: "possibly_sent",
-    labelKey: "schema.refund.edge.possibly_sent",
-    movesMoney: false,
-    run: ownerChoiceNeededRun("possibly_sent"),
-  },
-  {
-    actor: "provider",
-    id: "conflict_returned",
-    labelKey: "schema.refund.edge.conflict_returned",
-    movesMoney: false,
-    run: providerConflictRun(RETURNED_EVIDENCE),
-  },
-  {
-    actor: "provider",
-    id: "conflict_not_sent",
-    labelKey: "schema.refund.edge.conflict_not_sent",
-    movesMoney: false,
-    run: providerConflictRun(NOT_SENT_EVIDENCE),
-  },
-  {
-    actor: "provider",
-    id: "conflict_wait",
-    labelKey: "schema.refund.edge.conflict_wait",
-    movesMoney: false,
-    run: providerConflictRun(WAIT_EVIDENCE),
-  },
-  {
-    actor: "owner",
-    id: "owner_confirms_returned",
-    labelKey: "schema.refund.edge.owner_confirms_returned",
-    movesMoney: false,
-    run: whenOwnerChoice((state) =>
+  ),
+  refundEvent(
+    "unreadable",
+    "provider",
+    ownerChoiceNeededRun("provider_unreadable"),
+  ),
+  refundEvent(
+    "rejected",
+    "provider",
+    ownerChoiceNeededRun("provider_rejected"),
+  ),
+  refundEvent(
+    "expired",
+    "system",
+    ownerChoiceNeededRun("replay_window_expired"),
+  ),
+  refundEvent("possibly_sent", "system", ownerChoiceNeededRun("possibly_sent")),
+  refundEvent(
+    "conflict_returned",
+    "provider",
+    providerConflictRun(RETURNED_EVIDENCE),
+  ),
+  refundEvent(
+    "conflict_not_sent",
+    "provider",
+    providerConflictRun(NOT_SENT_EVIDENCE),
+  ),
+  refundEvent("conflict_wait", "provider", providerConflictRun(WAIT_EVIDENCE)),
+  refundEvent(
+    "owner_confirms_returned",
+    "owner",
+    whenOwnerChoice((state) =>
       resolveRefundOwnerChoice(state, {
         decidedAt: NEXT,
         kind: "provider_confirmed_returned",
       }),
     ),
-  },
-  {
-    actor: "owner",
-    id: "owner_confirms_not_sent",
-    labelKey: "schema.refund.edge.owner_confirms_not_sent",
-    movesMoney: false,
-    run: whenOwnerChoice((state) =>
+  ),
+  refundEvent(
+    "owner_confirms_not_sent",
+    "owner",
+    whenOwnerChoice((state) =>
       resolveRefundOwnerChoice(state, notSentChoice(state)),
     ),
-  },
-  {
-    actor: "owner",
-    id: "record_in_money",
-    labelKey: "schema.refund.edge.record_in_money",
-    movesMoney: false,
-    run: (state) => markRefundLocalRecorded(state, NOW),
-  },
+  ),
+  refundEvent("record_in_money", "owner", (state) =>
+    markRefundLocalRecorded(state, NOW),
+  ),
 ];
-
 /** send_armed and observing are one family to every transition — the code
  * itself guards them together (requireActiveSentRefund) — so they share one
  * declared row. */

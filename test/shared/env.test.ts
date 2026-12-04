@@ -2,8 +2,8 @@ import process from "node:process";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
+import { getEnv, requireEnv } from "#shared/env.ts";
 import {
-  getEnv,
   getReadOnlyCutoffIso,
   getRenewalUrl,
   isInWarningWindow,
@@ -12,8 +12,7 @@ import {
   isReadOnlyWarning,
   isUpdateInProgress,
   parseWarnDays,
-  requireEnv,
-} from "#shared/env.ts";
+} from "#shared/read-only-mode.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const KEY = "TEST_ENV_VAR_FOR_ENV_SPEC";
@@ -42,7 +41,7 @@ describeWithEnv(
       });
 
       test("returns undefined when the variable is not set", () => {
-        expect(getEnv(KEY)).toBeUndefined();
+        expect(getEnv(KEY)).toBe(undefined);
       });
 
       test("returns an empty string when the variable is set to empty", () => {

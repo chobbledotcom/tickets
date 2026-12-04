@@ -10,7 +10,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { insertingAll } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";

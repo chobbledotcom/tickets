@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared walk over a child→parents map.
  *

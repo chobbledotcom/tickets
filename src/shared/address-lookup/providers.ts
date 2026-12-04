@@ -6,7 +6,7 @@
  * registered here.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { EASYPOSTCODES_PROVIDER } from "./easypostcodes.ts";
 import type {
   AddressLookupProvider,

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin modal shell's shared facts: the settings every modal validates at
  * construction, and the id of the `<template>` that holds the shell's markup.

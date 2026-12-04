@@ -1,3 +1,4 @@
+// effects: pure
 import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
 
 /** The direction-carrying parts of a signed correction leg. A positive delta

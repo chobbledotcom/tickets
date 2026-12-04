@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The length cap of each declared field, and the one check that refuses a
  * write past it. A name, a sealed text, and a web address take the input

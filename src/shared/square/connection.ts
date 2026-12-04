@@ -1,4 +1,5 @@
-import { settings } from "#db/settings.ts";
+// effects: pure
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   type CredentialCheck,
   refusedCredential,

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Types for attendee merge operations.
  *

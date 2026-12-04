@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The built-sites list's sort: what the address bar's `?sort=` names, and the
  * row order each choice means. Pure — the page reads the address, the list
@@ -8,7 +9,7 @@ import * as v from "valibot";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { sort } from "#fp";
 import { compareByName } from "#shared/name-order.ts";
-import { parseDateMs } from "#shared/now.ts";
+import { parseDateMs } from "#shared/time-constants.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 
 export const BuiltSitesSortSchema = v.picklist([

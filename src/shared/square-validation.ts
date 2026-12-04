@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Catches a Square credential pasted into the wrong settings field. Only the
  * Test Connection button can prove that a credential is correct.

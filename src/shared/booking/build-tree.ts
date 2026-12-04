@@ -1,20 +1,16 @@
+// effects: pure
 import type { TicketListing } from "#booking/model.ts";
-import {
-  packageByMemberListingId,
-  type TreePackage,
-} from "#booking/page-packages.ts";
+import type { TreePackage } from "#booking/page-packages.ts";
 import { selectPriceRule } from "#booking/price-tree.ts";
 import {
   type BookingNode,
   type BookingTree,
   childNodeKey,
-  type DateSpan,
   groupMemberNodeKey,
   listingNodeKey,
   type PriceRule,
   packageMemberNodeKey,
   type QuantityRule,
-  type RootRef,
   type Visibility,
 } from "#booking/tree.ts";
 import { map } from "#fp";
@@ -42,9 +38,8 @@ import type { ListingWithCount } from "#types";
  * regular (non-package) group page's identity; a package page needs no root —
  * its identity is derived from `packages`. */
 export type BuildTreeInput = {
-  readonly slugs: readonly string[];
   readonly listings: readonly TicketListing[];
-  readonly root?: Extract<RootRef, { kind: "group" }> | undefined;
+  readonly rootGroupId?: number | undefined;
   /** The package bundles sold on this page, in page order. */
   readonly packages?: readonly TreePackage[] | null | undefined;
   /** Member listings that ALSO sell standalone on this page. */
@@ -78,20 +73,8 @@ const derivePriceRule = (
     customisableDays: listing.customisableDays,
     dayOverrides,
     overrideMinor,
-    payMore: listing.canPayMore
-      ? { maxMinor: listing.maxPrice, minMinor: listing.unitPrice }
-      : undefined,
+    payMore: listing.canPayMore,
   });
-
-/** A required child's date facet. Only a child that carries date/span semantics
- * — a daily or customisable listing — `INHERIT`s its parent's resolved span; a
- * standard child is date-less (`NONE`), matching `bookingDateFields` (which sets
- * a date only for daily listings) so its cumulative add-on capacity is counted
- * once, never re-checked per parent-date. */
-const childDateSpan = (child: ListingWithCount): DateSpan =>
-  child.listingType === "daily" || child.customisableDays
-    ? { kind: "INHERIT" }
-    : { kind: "NONE" };
 
 /** Build a required-child node under `parent` (`edgeRef: parent_child`). Its
  * `nodeKey` embeds the parent's full nodeKey (`parentNodeKey`) so the same child
@@ -105,7 +88,6 @@ const buildChildNode =
   (parentNodeKey: string, parentId: number, parentHidden: boolean) =>
   (child: TicketListing): BookingNode => ({
     children: [],
-    dateSpan: childDateSpan(child.listing),
     edgeRef: { kind: "parent_child", parentId },
     listing: child.listing,
     listingId: child.listing.id,
@@ -156,7 +138,6 @@ const buildTopLevelNode = (
     listing.id,
     facets.visibility === "HIDDEN",
   ),
-  dateSpan: { kind: "NONE" },
   edgeRef: facets.edgeRef,
   listing,
   listingId: listing.id,
@@ -174,13 +155,13 @@ const buildListingNode = (
 ): BookingNode => {
   const { listing } = info;
   const edgeRef =
-    input.root === undefined
+    input.rootGroupId === undefined
       ? ({ kind: "none" } as const)
-      : ({ groupId: input.root.groupId, kind: "group_member" } as const);
+      : ({ groupId: input.rootGroupId, kind: "group_member" } as const);
   const nodeKey =
-    input.root === undefined
+    input.rootGroupId === undefined
       ? listingNodeKey(listing.id)
-      : groupMemberNodeKey(input.root.groupId, listing.id);
+      : groupMemberNodeKey(input.rootGroupId, listing.id);
   return buildTopLevelNode(input, listing, {
     edgeRef,
     nodeKey,
@@ -216,27 +197,6 @@ const buildPackageMemberNode =
     });
   };
 
-/** The page identity a built tree records: a regular group keeps its explicit
- * root; a page that is exactly one package (every listing a member, nothing
- * sold standalone beside it) is that package; anything else — a plain listing
- * page or a mixed cart — is identified by its slugs. */
-const deriveRootRef = (
-  input: BuildTreeInput,
-  memberByListingId: ReadonlyMap<number, TreePackage>,
-): RootRef => {
-  if (input.root !== undefined) return input.root;
-  const [first] = input.packages ?? [];
-  if (
-    first !== undefined &&
-    input.packages!.length === 1 &&
-    (input.standaloneListingIds?.size ?? 0) === 0 &&
-    input.listings.every((info) => memberByListingId.has(info.listing.id))
-  ) {
-    return { groupId: first.groupId, kind: "package" };
-  }
-  return { kind: "listing", slugs: input.slugs };
-};
-
 /** Construct the canonical {@link BookingTree} for a booking page: one node
  * per bookable path — a member node for EACH package that includes a listing,
  * plus a standalone node for a non-member (or a member also sold standalone). */
@@ -256,8 +216,5 @@ export const buildBookingTree = (input: BuildTreeInput): BookingTree => {
       ...(standalone ? [buildListingNode(input, info)] : []),
     ];
   });
-  return {
-    nodes,
-    rootRef: deriveRootRef(input, packageByMemberListingId(packages)),
-  };
+  return { nodes };
 };

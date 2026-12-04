@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Assembly of the `settings` namespace from its separate parts.
  *

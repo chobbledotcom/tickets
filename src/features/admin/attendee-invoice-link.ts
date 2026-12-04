@@ -5,9 +5,9 @@
  */
 
 import type { AttendeeBalanceState } from "#db/attendees/balance.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/env.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 
 /** Where the create-invoice page is for one booking. */
 export const invoiceCreatePath = (attendeeId: number): string =>

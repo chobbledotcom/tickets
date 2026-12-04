@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The run sheet's editable day rendering.
  *

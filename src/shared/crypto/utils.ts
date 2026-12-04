@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared crypto primitives: encoding, token generation, constant-time comparison
  */

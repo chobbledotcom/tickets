@@ -1,3 +1,4 @@
+// effects: pure
 /** Schema version label and the migrations bookkeeping table name. */
 
 export const LATEST_UPDATE = "Keep the original answers for each booking line.";

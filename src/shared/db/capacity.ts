@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The clause is embedded in the same INSERT/UPDATE that mutates the row, so
  * there is no read-modify-write race. Range length is bounded at 90 by form
@@ -35,7 +36,7 @@ import {
   capacityRuleTypeSql,
 } from "#shared/capacity-rules.ts";
 import { addDays } from "#shared/dates.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { clampDurationDays } from "#types";
 

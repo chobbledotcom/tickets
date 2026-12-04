@@ -1,3 +1,4 @@
+// effects: pure
 import type { ChoiceField } from "#shared/forms/field.ts";
 
 /**

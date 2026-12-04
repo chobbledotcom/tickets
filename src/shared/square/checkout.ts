@@ -1,6 +1,6 @@
 import { linkCheckoutBundleToSessionStatement } from "#db/checkout-bundles.ts";
 import { executeBatch } from "#db/client.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { stageSquareLinkEndStatement } from "#db/square-link-ends.ts";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";

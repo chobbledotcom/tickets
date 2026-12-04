@@ -20,8 +20,9 @@ import {
   resolveMessageEmailConfig,
 } from "#shared/inbound-message.ts";
 import { SUPPORT_FORM_NAG_DAYS } from "#shared/limits.ts";
-import { DAY_MS, nowMs } from "#shared/now.ts";
+import { nowMs } from "#shared/now.ts";
 import { getAdminEmailAddress } from "#shared/superuser.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 
 /**

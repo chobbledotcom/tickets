@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";
 import type { Money } from "#payment/money.ts";
 import { askProvider, type ProviderCall } from "#payment/provider-call.ts";
@@ -25,7 +25,7 @@ import type { AuthorizedRefundRequest } from "#payment/refund-provider-authoriza
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { DAY_MS, nowSeconds } from "#shared/now.ts";
+import { nowSeconds } from "#shared/now.ts";
 import type { CheckoutIntent, SetupWebhookEndpoint } from "#shared/payments.ts";
 import { buildProviderLineItems } from "#shared/provider-line-items.ts";
 import type {
@@ -60,6 +60,7 @@ import {
   recurringCharge,
 } from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 export const isoFromUnixSeconds = (seconds: unknown): string | undefined =>
   typeof seconds === "number"

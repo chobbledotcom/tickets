@@ -1,3 +1,4 @@
+// effects: pure
 /** A generic settings-form checkbox, shared by the settings forms. */
 
 import type { ExclusivePair } from "#shared/forms/field.ts";

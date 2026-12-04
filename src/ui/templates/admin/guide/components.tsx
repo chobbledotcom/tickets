@@ -89,16 +89,14 @@ export const Faq = ({ id }: { id: string }): JSX.Element => (
  * supplies a bespoke body for dynamic content.
  */
 
-/** A FAQ entry whose question and answer come from guide.q.* / guide.a.* keys. */
-export type GuideFaq = { faq: string };
-
 /** A hand-authored entry: a `guide.q.<custom>` question with a bespoke answer
  * body. Use it where the answer depends on host configuration, or contains
  * rich/structured HTML that cannot be a static locale string. */
 export type GuideCustom = { custom: string; body: JSX.Element };
 
-/** One entry beneath a section heading — never a section itself. */
-export type GuideEntry = GuideFaq | GuideCustom;
+/** One entry beneath a section heading — a plain locale-key FAQ id string or a
+ * custom entry, never a section itself. */
+export type GuideEntry = string | GuideCustom;
 
 /** A guide section: one <h3> heading (from guide.sections.<titleKey>) and the
  * flat list of entries under it. A section with an anchor takes its anchor
@@ -108,9 +106,6 @@ export type GuideSection = {
   titleKey: string;
   entries: GuideEntry[];
 };
-
-/** Author a data-driven FAQ entry from its locale-key id. */
-export const faq = (id: string): GuideFaq => ({ faq: id });
 
 /** Author a custom entry: a localized question plus a bespoke answer body. */
 export const custom = (id: string, body: JSX.Element): GuideCustom => ({
@@ -124,13 +119,13 @@ export const faqSection = (
   id: GuideSectionId,
   ids: readonly string[],
 ): GuideSection => ({
-  entries: ids.map(faq),
+  entries: [...ids],
   ...sectionHeading(id),
 });
 
 const renderEntry = (entry: GuideEntry): JSX.Element =>
-  "faq" in entry ? (
-    <Faq id={entry.faq} />
+  typeof entry === "string" ? (
+    <Faq id={entry} />
   ) : (
     <Q q={t(`guide.q.${entry.custom}`)}>{entry.body}</Q>
   );

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The commas of a line that sit at the base bracket level, and the index
  * that closed the nesting. The SQL column reader and the e2e label check

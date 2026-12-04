@@ -6,7 +6,7 @@
 import { signedEdgeFor } from "#booking/signed-metadata.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { lazyRef, map } from "#fp";
 import type {
   BookingIntent,
@@ -21,7 +21,6 @@ import {
   logError,
 } from "#shared/logger.ts";
 import { namedError } from "#shared/named-error.ts";
-import { parseDateMs } from "#shared/now.ts";
 import {
   PAYMENT_PROVIDERS,
   type PaymentProviderMeta,
@@ -33,17 +32,10 @@ import type {
   WebhookEvent,
   WebhookVerifyResult,
 } from "#shared/payments.ts";
+import { parseDateMs } from "#shared/time-constants.ts";
 import type { ContactInfo, PaymentProviderType } from "#types";
 
-/**
- * Normalise a provider timestamp to the ledger's canonical ISO 8601 form
- * (`YYYY-MM-DDTHH:mm:ss.sssZ`), or undefined when it's absent or unparseable.
- *
- * Providers return assorted shapes — SumUp uses a `+00:00` offset, Square may
- * omit milliseconds — but the ledger validator accepts only the exact canonical
- * form. Normalising here, where a session is built, keeps `createdAt` safe to
- * use as a ledger `occurredAt` without a paid booking throwing at post time.
- */
+/** Normalise a provider timestamp to canonical ISO 8601, or undefined when invalid. */
 export const toCanonicalIso = (
   value: string | undefined,
 ): string | undefined => {
@@ -87,11 +79,7 @@ const guardedWithValue =
     }
   };
 
-/**
- * Cache a provider API client keyed on its config.
- * Reuses the cached client while the config is unchanged and recreates it
- * when the config changes; returns null when the provider is unconfigured.
- */
+/** Cache a provider API client keyed on its config; returns null when unconfigured. */
 export const cachedClientFactory = <Config, Client>(opts: {
   provider: LogCategory;
   missingMessage: string;
@@ -124,30 +112,19 @@ export const cachedClientFactory = <Config, Client>(opts: {
   return { getClient, reset: () => setCache(null) };
 };
 
-/** Run an operation with the lazily-resolved client. Returns null when the
- * client is unconfigured or the operation fails (unless the error should
- * propagate). The named type keeps the contract visible to callers of the
- * widely-used provider runners so a signature drift fails at the definition
- * instead of leaking to callers. */
+/** Run an operation with a lazily-resolved client, or return null on failure. */
 export type ClientRunner<Client> = <T>(
   fn: (value: Client) => Promise<T>,
   errorCode: ErrorCodeType,
 ) => Promise<T | null>;
 
-/**
- * Create a withClient helper that runs an operation with a lazily-resolved client.
- * Returns null if the client is not available or the operation fails.
- */
+/** Build a ClientRunner over a lazy client resolver. */
 export const createWithClient = <Client>(
   getClient: () => Client | null | Promise<Client | null>,
   errorHandling: AsyncErrorHandling = {},
 ): ClientRunner<Client> => guardedWithValue(getClient, errorHandling);
 
-/** Convert registration line items to compact, edge-tagged booking items (v2).
- * Each package member line carries ITS OWN package edge (`k:"p"`, `r`=its group
- * id) so the webhook can revalidate each line's `nodeKey` — an order can book
- * several packages, so the edge is per line, never order-wide; folded children
- * (in `allocations`) and standalone lines stay untagged. See signed-metadata.ts. */
+/** Convert registration line items to compact, edge-tagged booking items (v2). */
 export const toBookingItems = (intent: CheckoutIntent): BookingItem[] => {
   const foldedChildIds = new Set(
     (intent.allocations ?? []).map((a) => a.childId),
@@ -175,13 +152,7 @@ const listEntry = (
 ): Record<string, string> =>
   list?.length ? { [name]: JSON.stringify(list) } : {};
 
-/**
- * Spread optional contact/date fields into metadata (only if truthy).
- *
- * This is the boundary where domain values (which may be undefined, null, or "")
- * are converted to metadata entries. Falsy values are excluded entirely — they
- * will become "" when extractSessionMetadata normalizes the metadata back.
- */
+/** Spread truthy optional contact/date fields into metadata. */
 const optionalFields = (
   intent: Partial<
     Pick<ContactInfo, "phone" | "address" | "special_instructions">
@@ -242,9 +213,8 @@ const orderRecord = async (
 };
 
 /**
- * What a card provider stores for a checkout: a token that opens the sealed
- * order, and the first listing so an admin can be told where a lost order
- * belonged. Both are signed, so the token cannot be swapped.
+ * Card provider metadata: a token for the sealed order and the first listing
+ * for lost-order alerts. Both are signed, so the token cannot be swapped.
  */
 const sealedOrderMetadata = async (
   record: Record<string, string>,
@@ -277,17 +247,7 @@ export const assembleCheckoutMetadata = async (
   );
 };
 
-/**
- * Compact the resolved modifier specs to id/quantity references for metadata.
- *
- * Every trigger (automatic, code, opt-in add-on, and answer) is carried the
- * same way — its modifier id and the resolved quantity — and the webhook
- * re-fetches each by id, re-checking eligibility (the returning-customer visit
- * gate) and re-deriving the amount, so provider metadata amounts are never
- * trusted. Answer-triggered modifiers are ordinary modifier rows now, so their
- * ids can't collide with anything: the resolved (stock-clamped) quantity stored
- * here is exactly what the webhook re-prices, keeping the two totals identical.
- */
+/** Compact resolved modifier specs to `{ i, q }` id/quantity references. */
 export const toModifierRefs = (
   specs: CheckoutIntent["modifiers"],
 ): ModifierRef[] | undefined =>
@@ -360,12 +320,7 @@ const UNREADABLE_WEBHOOK: WebhookVerifyResult = {
   valid: false,
 };
 
-/** The one door every webhook body comes through. A body that is not JSON is
- * refused the same way for every provider. What the body then means differs —
- * a signed provider posts the event itself, SumUp posts two fields we build one
- * from — so each provider passes its own reading, run outside the catch so a
- * bug in it never reads as bad JSON. A reading that answers nothing means the
- * body is JSON this provider cannot read, which earns the same refusal. */
+/** Parse a JSON webhook body and map it via `toEvent`, refusing invalid input. */
 export const parseWebhookPayload = (
   payload: string,
   errorCode: ErrorCodeType,

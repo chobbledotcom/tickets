@@ -1,3 +1,4 @@
+// effects: pure
 import type { ModifierSpec } from "#shared/payments.ts";
 import type { ModifierCalc } from "#shared/price-modifier.ts";
 import type { RegistrationPackageFacts } from "#shared/registration-package-facts.ts";

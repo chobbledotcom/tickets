@@ -1,3 +1,4 @@
+// effects: pure
 export const bearerAuthorization = (token: string): string => `Bearer ${token}`;
 
 export const bearerTokenOrNull = (

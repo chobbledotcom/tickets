@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The listing fields (date, place, name) that get copied, with a `listing*`
  * prefix, onto rows that describe a booking. The calendar CSV export and the

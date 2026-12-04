@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared dates and stored bookings derived from the attendee form's listing
  * lines.
@@ -11,7 +12,7 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { mapNotNullish } from "#fp";
 import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
-import { DAY_MS } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 /**
  * A read-only summary of one listing the attendee currently books — quantity,

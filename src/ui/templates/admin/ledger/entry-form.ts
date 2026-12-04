@@ -1,5 +1,6 @@
+// effects: pure
 import type { ManualLedgerEntryOption } from "#accounting/manual-entries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineForm, type FormDefinition } from "#shared/forms/definition.ts";
 import { requireChoiceOptions } from "#shared/forms/field.ts";

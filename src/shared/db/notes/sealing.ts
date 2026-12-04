@@ -10,7 +10,7 @@ import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 
 import { openEach } from "#crypto/open-each.ts";
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { SystemNote, SystemNoteRow, SystemNoteType } from "./types.ts";
 
 type SealedNote = OwnerKeyEncrypted | EnvKeyEncrypted;

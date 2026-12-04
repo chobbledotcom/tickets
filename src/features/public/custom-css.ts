@@ -10,7 +10,7 @@
  * browser can only ever treat the body as a stylesheet.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { encodeBody } from "#routes/response.ts";
 
 export const CSS_CONTENT_TYPE = "text/css; charset=utf-8";

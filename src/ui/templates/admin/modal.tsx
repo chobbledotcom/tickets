@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin modal shell's inert markup, rendered once on each admin page as a
  * `<template>`. The client module in `src/ui/client/admin/modal.ts` clones it

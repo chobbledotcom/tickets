@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A table row that opens with a `scope="row"` header cell, followed by the
  * caller's own body cells. Shared by the key/value detail tables and the

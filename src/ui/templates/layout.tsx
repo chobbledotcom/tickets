@@ -2,7 +2,7 @@
  * Base layout and common template utilities
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { type Child, Raw, SafeHtml } from "#jsx/jsx-runtime.ts";
 import {
   CSS_PATH,

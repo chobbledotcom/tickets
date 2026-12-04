@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one classifier for the errors the database layer raises, and the one
  * table that says which of them retry.

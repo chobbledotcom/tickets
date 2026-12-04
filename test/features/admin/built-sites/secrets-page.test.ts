@@ -14,11 +14,7 @@ import { withMocks } from "#test-utils/mocks.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 /** Build a Bunny secret-list entry (name + metadata; the API never returns values). */
-const secret = (name: string): EdgeScriptSecret => ({
-  Id: 1,
-  LastModified: "2026-01-01T00:00:00Z",
-  Name: name,
-});
+const secret = (name: string): EdgeScriptSecret => ({ Name: name });
 
 describeWithEnv(
   "built site secrets page",

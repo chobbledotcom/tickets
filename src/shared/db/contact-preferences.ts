@@ -16,7 +16,7 @@ import { execute, executeBatch, queryAll, queryOne } from "#db/client.ts";
 import { queryColumnSet } from "#db/query.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import { errorMessage } from "#shared/error-message.ts";

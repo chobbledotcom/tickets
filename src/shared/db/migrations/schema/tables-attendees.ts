@@ -1,3 +1,4 @@
+// effects: pure
 /** Attendee, booking, payment, and activity tables. */
 
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";

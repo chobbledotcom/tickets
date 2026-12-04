@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Five stored dimensions determine a listing's type. It has no type column:
  *
@@ -86,7 +87,6 @@ export type ListingTemplate = {
   /** Whether the form offers the listing's location box. A physical or digital
    *  item, a donation, and a subscription have no place to show. */
   location: boolean;
-  requiresDate: boolean;
   requires: TemplateRequirement | null;
   signature: TemplateSignature;
 };
@@ -99,7 +99,6 @@ const listingTemplate = (
   id: TemplateId,
   flags: {
     location?: boolean;
-    requiresDate: boolean;
     requires: TemplateRequirement | null;
   },
   signature: TemplateSignature,
@@ -111,13 +110,12 @@ const listingTemplate = (
     label,
     location: flags.location ?? true,
     requires: flags.requires,
-    requiresDate: flags.requiresDate,
     signature,
   };
 };
 
-/** No date, and no site feature needed. */
-const NOT_DATED = { requires: null, requiresDate: false };
+/** No site feature needed. */
+const NOT_DATED = { requires: null };
 
 /** Booked on a day the buyer picks, and checked in. */
 const DAILY = {
@@ -127,8 +125,8 @@ const DAILY = {
   subscribed: false,
 };
 
-/** A digital or physical item, or a donation: nothing to post, nothing dated. */
-const SOLD_UNDATED = { location: false, requires: null, requiresDate: false };
+/** A digital or physical item, or a donation: nothing to post. */
+const SOLD_UNDATED = { location: false, requires: null };
 
 /** Bought, with nothing to check in and nothing dated. */
 const PURCHASABLE = {
@@ -148,23 +146,19 @@ const PURCHASABLE = {
  *  match, so the template that a shared signature infers comes first. The
  *  picker sets its own card order. */
 export const LISTING_TEMPLATES: readonly ListingTemplate[] = [
-  listingTemplate(
-    "one-off-event",
-    { requires: null, requiresDate: true },
-    {
-      daily: false,
-      dated: true,
-      logistics: false,
-      purchaseable: false,
-      subscribed: false,
-    },
-  ),
+  listingTemplate("one-off-event", NOT_DATED, {
+    daily: false,
+    dated: true,
+    logistics: false,
+    purchaseable: false,
+    subscribed: false,
+  }),
   listingTemplate("weekly-event", NOT_DATED, DAILY),
   listingTemplate("day-pass", NOT_DATED, DAILY),
   listingTemplate("online-digital", SOLD_UNDATED, PURCHASABLE),
   listingTemplate(
     "hireable-item",
-    { requires: "logistics", requiresDate: false },
+    { requires: "logistics" },
     // daily and dated are both omitted: a hireable item may be daily or
     // standard and any dated state, so listing_type stays visible on the
     // form.
@@ -174,7 +168,7 @@ export const LISTING_TEMPLATES: readonly ListingTemplate[] = [
   listingTemplate("donation", SOLD_UNDATED, PURCHASABLE),
   listingTemplate(
     "subscription",
-    { location: false, requires: "subscriptions", requiresDate: false },
+    { location: false, requires: "subscriptions" },
     // A subscription can also be posted, or need no check-in, so only the
     // undated standard shape is pinned.
     { daily: false, dated: false, subscribed: true },

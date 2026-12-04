@@ -1,3 +1,4 @@
+// effects: pure
 import type { RefundReferenceProblem } from "#db/payment-references.ts";
 import { t } from "#i18n";
 import type { RefundReadinessRead } from "./readiness.ts";

@@ -1,3 +1,4 @@
+// effects: pure
 /** Embed data for a client script to read. The JSON has `<` escaped so no
  * payload text can close the script tag. */
 

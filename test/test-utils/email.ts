@@ -103,10 +103,8 @@ export const emailTestSandbox = () => {
     impl: (url: string, init?: RequestInit) => Promise<Response>,
   ): void => {
     fetchStub?.restore();
-    fetchStub = stub(
-      globalThis,
-      "fetch",
-      impl as unknown as typeof globalThis.fetch,
+    fetchStub = stub(globalThis, "fetch", (input, init) =>
+      impl(String(input), init),
     );
   };
 

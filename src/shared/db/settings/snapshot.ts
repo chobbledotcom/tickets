@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * In-memory snapshot of every setting — pre-resolved so request handlers can
  * read synchronously. Populated by `loadKeys`; reset to defaults by

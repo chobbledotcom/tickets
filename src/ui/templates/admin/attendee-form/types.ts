@@ -1,3 +1,4 @@
+// effects: pure
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import type { EditLineAnswerField } from "#routes/admin/attendee-form-answers.ts";

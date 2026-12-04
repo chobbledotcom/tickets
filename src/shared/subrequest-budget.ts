@@ -1,3 +1,4 @@
+// effects: pure
 import { namedError } from "#shared/named-error.ts";
 import { createScope } from "#shared/request-scoped.ts";
 

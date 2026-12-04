@@ -1,3 +1,4 @@
+// effects: pure
 /** The strict value rules for one package member. A member carries a price
  *  override, a quantity in the package, and per-day price overrides. The page
  *  form validator and the JSON body parser share this module, so both

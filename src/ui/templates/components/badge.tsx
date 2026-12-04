@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The small pill/label `<span>` used across admin and public pages. Every badge
  * is `<span class="{variant class}">{children}</span>`; the variant selects the

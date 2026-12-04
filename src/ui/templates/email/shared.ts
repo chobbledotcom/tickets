@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared helpers for email templates
  */

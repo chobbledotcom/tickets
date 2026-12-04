@@ -17,7 +17,8 @@ import {
   PRUNE_PAYMENTS_RETENTION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
-import { DAY_MS, nowMs } from "#shared/now.ts";
+import { nowMs } from "#shared/now.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   seedReleasedCheckoutText,

@@ -1,3 +1,4 @@
+// effects: pure
 export type UptimeKumaErrorKind =
   | "connection_closed"
   | "connection_failed"

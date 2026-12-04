@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure parsing of submitted question answers from form data.
  *

@@ -47,7 +47,6 @@ import {
   STALE_RESERVATION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
-import { DAY_MS } from "#shared/now.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import {
@@ -56,6 +55,7 @@ import {
 } from "#shared/session-metadata.ts";
 import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 
 export const retentionFields = {
   age: "Int",

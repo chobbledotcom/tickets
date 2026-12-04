@@ -1,3 +1,4 @@
+// effects: pure
 /** Discriminator values for rows stored in the attendees table. */
 
 export const ATTENDEE_KIND = "attendee";

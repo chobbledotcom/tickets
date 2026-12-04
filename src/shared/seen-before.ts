@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Duplicate spotting for one pass over a list.
  */

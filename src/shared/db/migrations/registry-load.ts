@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The registry's shared loader: the entry shape every migration list builds
  * with, and the one constructor that keeps entries uniform.

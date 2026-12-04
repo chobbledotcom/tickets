@@ -1,3 +1,4 @@
+// effects: pure
 /** Day-count selection config and child-question splitting for the booking form.
  * `dayConfig` derives the shared "number of days" selector (and per-option
  * pricing on a single-listing page) from the page's listings; `splitChildQuestions`

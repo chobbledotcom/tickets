@@ -13,7 +13,7 @@ import {
   type PaymentMoveSnapshot,
 } from "#db/payment-admit-move.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import { attendeeBookingsFromLines } from "#routes/admin/attendee-form-dates.ts";

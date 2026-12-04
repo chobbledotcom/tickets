@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A labelled masked password input for a stored secret (API key, password).
  *

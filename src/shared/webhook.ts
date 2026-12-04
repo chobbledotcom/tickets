@@ -11,7 +11,7 @@ import {
 import { logActivity } from "#db/activity-log.ts";
 import { getBuiltSiteByRenewalTokenIndex } from "#db/built-sites.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { sumOf } from "#fp";
 import { bookedSpanDays } from "#shared/dates.ts";
 import type { EmailEntry } from "#shared/email.ts";

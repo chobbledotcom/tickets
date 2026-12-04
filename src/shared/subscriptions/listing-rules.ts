@@ -1,3 +1,4 @@
+// effects: pure
 /** The listing save rule for a subscription ticket. */
 
 import * as v from "valibot";
