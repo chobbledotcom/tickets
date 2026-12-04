@@ -23,8 +23,6 @@ interface Choice extends SettingsForm {
   /** The choice that a new site starts with, and the one it can change to. */
   other: string;
   questionKey: string;
-  /** The exact message after a save, when the form names more than the choice. */
-  savedMessage?: (value: string) => string;
   /** The name that the page uses for the choice in the message after a save. */
   savedName: string;
   start: string;
@@ -51,7 +49,6 @@ const THEME: Choice = {
   other: "dark",
   page: "/admin/settings",
   questionKey: "settings.theme",
-  savedMessage: () => t("success.site_appearance_updated"),
   savedName: "Theme",
   start: "light",
 };
@@ -101,10 +98,9 @@ const CHOICES: Choice[] = [
  * checkbox form says whether the setting is enabled. A radio form says which
  * value it saved. */
 const savedMessage = (choice: Choice, value: string): string =>
-  choice.savedMessage?.(value) ??
-  (choice.control === "checkbox"
+  choice.control === "checkbox"
     ? `${choice.savedName} ${value === "true" ? "enabled" : "disabled"}`
-    : `${choice.savedName} set to ${value}`);
+    : `${choice.savedName} set to ${value}`;
 
 /** The value the page shows as chosen for one control. A checkbox sends
  * "true" only while it is ticked, so an unticked box reads as "false". */

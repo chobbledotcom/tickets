@@ -31,7 +31,6 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     ["email-templates/confirmation", "text", MAX_EMAIL_TEMPLATE_LENGTH],
     ["embed-hosts", "embedHosts", MAX_INPUT_LENGTH],
     ["business-email", "businessEmail", MAX_INPUT_LENGTH],
-    ["theme", "bookNowText", MAX_INPUT_LENGTH],
     ["terms", "termsAndConditions", MAX_TEXTAREA_LENGTH],
     ["custom-css", "customCss", MAX_TEXTAREA_LENGTH],
     ["address-lookup", "addressLookupApiKey", MAX_INPUT_LENGTH],
@@ -47,6 +46,24 @@ describeWithEnv("settings length refusals", { db: true }, () => {
       );
       assertStringIncludes(control?.[0] ?? "", `maxlength="${limit}"`, name);
     }
+  });
+
+  test("renders the listing defaults button text limit", async () => {
+    const html = await (await adminGet("/admin/listing-defaults")).text();
+    const control =
+      html.match(/<input\b[^>]*name="bookNowText"[^>]*>/)?.[0] ?? "";
+    assertStringIncludes(control, `maxlength="${MAX_INPUT_LENGTH}"`);
+  });
+
+  test("refuses crafted listing defaults button text past its browser limit", async () => {
+    const { response } = await adminFormPost("/admin/listing-defaults", {
+      bookNowText: "x".repeat(MAX_INPUT_LENGTH + 1),
+    });
+    expectFlash(
+      response,
+      expect.stringContaining(`${MAX_INPUT_LENGTH} characters or fewer`),
+      false,
+    );
   });
 
   for (const [route, name, limit] of cases) {

@@ -161,11 +161,10 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   // The Site theme form also carries the "Underline links" box. An absent
   // box saves as off.
   theme: {
-    log: () => t("success.site_appearance_updated"),
-    save: async ({ bookNowText, theme, underlineLinks }) => {
+    log: ({ theme }) => `Theme set to ${theme}`,
+    save: async ({ theme, underlineLinks }) => {
       await settings.update.theme(theme);
       await settings.update.underlineLinks(underlineLinks);
-      await settings.update.bookNowText(bookNowText.trim());
     },
   },
 };

@@ -8,14 +8,27 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-const render = (defaults: ListingDefaults = {}, hasLogistics = true): string =>
-  adminListingDefaultsPage(OWNER_SESSION, defaults, hasLogistics);
+const render = (
+  defaults: ListingDefaults = {},
+  hasLogistics = true,
+  bookNowText = "",
+): string =>
+  adminListingDefaultsPage(OWNER_SESSION, defaults, hasLogistics, bookNowText);
 
 describe("adminListingDefaultsPage", () => {
   beforeAll(setupAdminPageTest);
 
   test("posts back to its own path", () => {
     assertStringIncludes(render(), 'action="/admin/listing-defaults"');
+  });
+
+  test("shows the site button text with its saved value", () => {
+    const html = render({}, true, "Get tickets");
+    expectIncludesAll(html, [
+      'name="bookNowText"',
+      'value="Get tickets"',
+      'maxlength="250"',
+    ]);
   });
 
   test("offers the logistics default when the feature is on", () => {
@@ -50,7 +63,7 @@ describe("adminListingDefaultsPage", () => {
   });
 
   test("shows an error above the form when one is given", () => {
-    const html = adminListingDefaultsPage(OWNER_SESSION, {}, true, "Nope");
+    const html = adminListingDefaultsPage(OWNER_SESSION, {}, true, "", "Nope");
     assertStringIncludes(html, "Nope");
   });
 
@@ -59,6 +72,7 @@ describe("adminListingDefaultsPage", () => {
       OWNER_SESSION,
       {},
       true,
+      "",
       undefined,
       "Saved",
     );

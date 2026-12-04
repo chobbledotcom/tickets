@@ -43,7 +43,6 @@ export type SettingsPageState = {
   squareWebhookConfigured: boolean;
   webhookUrl: string;
   bookingFee: string;
-  bookNowText: string;
   taxMode: "none" | "add_to_total" | "calculate_from_total";
   taxRate: string;
   expectedTax: string;

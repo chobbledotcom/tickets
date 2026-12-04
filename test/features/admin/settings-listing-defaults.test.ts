@@ -4,6 +4,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { parseListingDefaultsForm } from "#routes/admin/settings-listing-defaults.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 
 const parse = (query: string, hasLogistics = true) =>
   parseListingDefaultsForm(new FormParams(query), hasLogistics);
@@ -69,6 +70,22 @@ describe("admin > listing defaults form parse > urls", () => {
     } finally {
       setDemoModeForTest(false);
     }
+  });
+});
+
+describe("admin > listing defaults form parse > site button text", () => {
+  test("reads the text, trims it, and refuses one past the input limit", () => {
+    expect([
+      parse("bookNowText=Get+tickets").bookNowText,
+      parse("bookNowText=").bookNowText,
+      parse("").bookNowText,
+    ]).toEqual(["Get tickets", "", ""]);
+
+    const result = parse(`bookNowText=${"x".repeat(MAX_INPUT_LENGTH + 1)}`);
+    assertStringIncludes(
+      result.error ?? "",
+      `${MAX_INPUT_LENGTH} characters or fewer`,
+    );
   });
 });
 

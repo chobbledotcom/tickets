@@ -17,6 +17,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   LISTING_DEFAULT_FIELDS,
   type ListingDefaultField,
@@ -32,10 +33,18 @@ import { adminListingDefaultsPage } from "#templates/admin/listing-defaults.tsx"
 /** One field's parse outcome: a value to set, an error, or neither (unset). */
 type FieldParse = { value?: unknown; error?: string };
 
-/** The parsed defaults plus the first validation error, if any. `value` always
- * holds whatever parsed cleanly. A non-null `error` means the handler rejects
- * it. */
-type ParseResult = { value: ListingDefaults; error: string | null };
+/** The parsed defaults and site button text, plus the first validation error,
+ * if any. `value` always holds whatever parsed cleanly. A non-null `error`
+ * means the handler rejects it. */
+type ParseResult = {
+  value: ListingDefaults;
+  bookNowText: string;
+  error: string | null;
+};
+
+/** The site button text box. It is not a listing default; the form saves it as
+ * the site-wide fallback beside the defaults blob. */
+const BOOK_NOW_TEXT_FIELD = "bookNowText";
 
 /** Read a field's submitted value from the form. */
 const submitted = (field: ListingDefaultField, form: FormParams): string =>
@@ -119,6 +128,23 @@ const KIND_PARSERS: Record<
 const parseField = (field: ListingDefaultField, form: FormParams): FieldParse =>
   KIND_PARSERS[field.kind](field, form);
 
+/** Read the site button text. Blank means the standard words. */
+const parseBookNowText = (
+  form: FormParams,
+): { error: string | null; value: string } => {
+  const value = form.getString(BOOK_NOW_TEXT_FIELD).trim();
+  return {
+    error:
+      value.length > MAX_INPUT_LENGTH
+        ? t("fields.validation.max_length", {
+            label: t("listing_defaults.book_now_text.label"),
+            max: MAX_INPUT_LENGTH,
+          })
+        : null,
+    value,
+  };
+};
+
 /**
  * Parse the form into a {@link ListingDefaults}. The logistics default is only
  * accepted when the feature is enabled. Returns the first validation error
@@ -128,14 +154,25 @@ export const parseListingDefaultsForm = (
   form: FormParams,
   hasLogistics: boolean,
 ): ParseResult => {
+  const bookNowText = parseBookNowText(form);
   const value: Record<string, unknown> = {};
   for (const field of LISTING_DEFAULT_FIELDS) {
     if (field.field === "usesLogistics" && !hasLogistics) continue;
     const { value: parsed, error } = parseField(field, form);
-    if (error) return { error, value: value as ListingDefaults };
+    if (error) {
+      return {
+        bookNowText: bookNowText.value,
+        error,
+        value: value as ListingDefaults,
+      };
+    }
     if (parsed !== undefined) value[field.key] = parsed;
   }
-  return { error: null, value: value as ListingDefaults };
+  return {
+    bookNowText: bookNowText.value,
+    error: bookNowText.error,
+    value: value as ListingDefaults,
+  };
 };
 
 /** GET /admin/listing-defaults — owner only. */
@@ -145,6 +182,7 @@ export const handleListingDefaultsGet: TypedRouteHandler<"GET /admin/listing-def
       session,
       settings.listingDefaults,
       settings.features.logistics,
+      settings.bookNowText,
       flash.error,
       flash.success,
     ),
@@ -160,6 +198,7 @@ export const handleListingDefaultsPost = settingsHandler<ParseResult>({
   // a clean value to persist.
   save: async (result) => {
     await settings.update.listingDefaults(result.value);
+    await settings.update.bookNowText(result.bookNowText);
     // Listings inherit defaults at the cache layer (`decryptListingWithCount`).
     // That cache has its own TTL and is not invalidated by settings writes.
     // Drop it here, or warm isolates serve stale inherited values until the
