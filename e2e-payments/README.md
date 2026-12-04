@@ -42,7 +42,8 @@ runner (`runSpecs`). Each scenario in the Feature file gets:
 
 1. a fresh file-backed app database;
 2. a new real `src/index.ts` child process;
-3. a new tunnel for paid providers (or the local URL for free);
+3. a route on the job's shared tunnel for paid providers, or the local URL for
+   free.
 4. one browser process with separate authenticated owner and cookie-free visitor
    browser contexts (a second owner context for the stale-form race);
 5. a unique run identity (booker email, listing names, owner credentials — never
