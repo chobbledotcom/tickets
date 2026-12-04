@@ -115,8 +115,8 @@ export const settleBalanceSession = async (
   const attendeeId = intent.balanceAttendeeId as number;
   // A balance checkout is always a single synthetic line whose price is the
   // outstanding balance it was created to clear (proof-bound: see handleBalancePost).
-  const expectedAmount = intent.items[0]!.p;
-  const listingId = intent.items[0]!.e;
+  const expectedAmount = intent.items[0].p;
+  const listingId = intent.items[0].e;
 
   // settleAttendeeBalance posts the balance payment itself (world funds the
   // attendee, zeroing what they owed) guarded on the ledger balance, keyed to

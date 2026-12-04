@@ -9,7 +9,7 @@ import type {
   PaymentResult,
   ValidatedSession,
 } from "#routes/api/webhook-types.ts";
-import type { BookingIntent, BookingItem } from "#shared/booking-intent.ts";
+import type { BookingIntent } from "#shared/booking-intent.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import {
   createTestAttendee,
@@ -22,7 +22,7 @@ import { expectSessionFailed } from "#test-utils/processed-payments.ts";
 import type { PaymentProviderType } from "#types";
 
 export const bookingIntent = (
-  items: BookingItem[],
+  items: BookingIntent["items"],
   overrides: Partial<Omit<BookingIntent, "items">> = {},
 ): BookingIntent => ({
   address: "",
@@ -35,6 +35,18 @@ export const bookingIntent = (
   special_instructions: "",
   ...overrides,
 });
+
+/** Build `count` booking items (at least one) and wrap them in a non-empty
+ * tuple for {@link bookingIntent}. */
+export const buildBookingItems = async (
+  count: number,
+  make: (index: number) => Promise<BookingIntent["items"][number]>,
+): Promise<BookingIntent["items"]> => {
+  const [first, ...rest] = await Promise.all(
+    Array.from({ length: count }, (_, index) => make(index)),
+  );
+  return [first!, ...rest];
+};
 
 export const paymentSession = (
   id: string,

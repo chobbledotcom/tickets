@@ -6,10 +6,10 @@
  */
 
 import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
-import { compact, requiredMapValue } from "#fp";
+import { compact, sumOf } from "#fp";
 import { t } from "#i18n";
 import {
-  type AttendeeFormLine,
+  type BookedFormLine,
   isBookedLine,
   type ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
@@ -18,10 +18,10 @@ import { isIsoDate } from "#shared/validation/date-string.ts";
 /** A booked daily listing booked for longer than its own duration allows —
  * permitted (every daily listing shares one range), so a warning not an error. */
 const overDurationWarning = (
-  line: AttendeeFormLine,
+  line: BookedFormLine,
   dayCount: number,
 ): string | null => {
-  const listing = line.listing!;
+  const { listing } = line;
   if (listing.listingType !== "daily" || dayCount <= listing.durationDays) {
     return null;
   }
@@ -37,11 +37,11 @@ const overDurationWarning = (
  * two paths demands the SUM of its lines, so the overbook warning judges the
  * whole demand, not each path alone. */
 const listingBookingFor = (
-  line: AttendeeFormLine,
+  line: BookedFormLine,
   quantity: number,
   parsed: ParsedAttendeeForm,
 ) => {
-  const isDaily = line.listing!.listingType === "daily";
+  const isDaily = line.listing.listingType === "daily";
   return {
     date: isDaily ? parsed.startDate : null,
     durationDays: isDaily ? parsed.dayCount : 1,
@@ -55,48 +55,39 @@ const listingBookingFor = (
  * listing's summed lines. A daily listing with no valid shared date is
  * skipped — the date error already blocks saving. */
 const overbookedListingIds = async (
-  booked: AttendeeFormLine[],
+  booked: BookedFormLine[],
   parsed: ParsedAttendeeForm,
   excludeAttendeeId: number | undefined,
 ): Promise<Set<number>> => {
-  const checkable = booked.filter(
-    (line) =>
-      line.listing!.listingType !== "daily" || isIsoDate(parsed.startDate),
-  );
-  const firstLineByListing = new Map<number, AttendeeFormLine>();
-  const totalByListing = new Map<number, number>();
-  for (const line of checkable) {
-    if (!firstLineByListing.has(line.listingId)) {
-      firstLineByListing.set(line.listingId, line);
-    }
-    totalByListing.set(
-      line.listingId,
-      (totalByListing.get(line.listingId) ?? 0) + line.quantity!,
-    );
-  }
-  const perListing = [...firstLineByListing.values()];
+  const groups = [
+    ...Map.groupBy(
+      booked.filter(
+        (line) =>
+          line.listing.listingType !== "daily" || isIsoDate(parsed.startDate),
+      ),
+      ({ listingId }) => listingId,
+    ).values(),
+  ];
   const fits = await checkLinesCapacity(
-    perListing.map((line) =>
+    groups.map((lines) =>
       listingBookingFor(
-        line,
-        requiredMapValue(totalByListing, line.listingId),
+        lines[0]!,
+        sumOf((line: BookedFormLine) => line.quantity)(lines),
         parsed,
       ),
     ),
     excludeAttendeeId,
   );
-  const overbooked = new Set<number>();
-  for (const [i, line] of perListing.entries()) {
-    if (!fits[i]) overbooked.add(line.listingId);
-  }
-  return overbooked;
+  return new Set(
+    groups.flatMap((lines, i) => (fits[i] ? [] : [lines[0]!.listingId])),
+  );
 };
 
 /** Overbooking message for one listing's summed booked lines. */
-const overbookMessage = (line: AttendeeFormLine, quantity: number): string =>
+const overbookMessage = (line: BookedFormLine, quantity: number): string =>
   t("attendee_form.warn_overbooked", {
     quantity,
-    title: line.listing!.name,
+    title: line.listing.name,
   });
 
 /**
@@ -124,7 +115,7 @@ export const computeWarnings = async (
     seenListings.add(line.listingId);
     const total = booked
       .filter((other) => other.listingId === line.listingId)
-      .reduce((sum, other) => sum + other.quantity!, 0);
+      .reduce((sum, other) => sum + other.quantity, 0);
     const warns = compact([
       overDurationWarning(line, parsed.dayCount),
       overbooked.has(line.listingId) ? overbookMessage(line, total) : null,

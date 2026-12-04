@@ -40,13 +40,15 @@ export const slotOfRow = (row: BookingSlotColumns): BookingSlotValues => [
 /** Identity of a booking slot:
  * `${listingId}|${date}|${parentListingId}|${packageGroupId}`. Two rows with
  * the same slot collide on the `listing_attendees` unique index. */
+export type BookingSlotKey = `${number}|${string}|${number}|${number}`;
+
 export const bookingSlotKey = (
   listingId: number,
   date: string | null | undefined,
   parentListingId = 0,
   packageGroupId = 0,
-): string => `${listingId}|${date ?? ""}|${parentListingId}|${packageGroupId}`;
-
+): BookingSlotKey =>
+  `${listingId}|${date ?? ""}|${parentListingId}|${packageGroupId}`;
 /** True when any two of the given lines target the same booking slot — the
  * unique index rejects such a pair. Shared by the create and edit paths so
  * the slot identity is defined once. */

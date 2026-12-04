@@ -28,7 +28,13 @@ const positiveInt = integerAtLeast(1);
  *  was refunded or deleted, which later code keeps rather than reading as 1.
  *  The edge tag is a pair, because half of one would quietly rebuild the wrong
  *  nodeKey instead of failing. */
-const BookingItemSchema = v.pipe(
+type BookingItemBase = { e: number; p: number; q: number };
+
+export type BookingItem =
+  | (BookingItemBase & { k?: undefined; r?: undefined })
+  | (BookingItemBase & { k: "p" | "g"; r: number });
+
+const BookingItemSchema: v.GenericSchema<unknown, BookingItem> = v.pipe(
   v.object({
     e: positiveInt,
     k: v.optional(v.union([v.literal("p"), v.literal("g")])),
@@ -40,12 +46,17 @@ const BookingItemSchema = v.pipe(
     (item) => (item.k === undefined) === (item.r === undefined),
     "edge tag k and r must both be present or both absent",
   ),
+  v.transform((item) =>
+    item.k === undefined
+      ? { e: item.e, p: item.p, q: item.q }
+      : { e: item.e, k: item.k, p: item.p, q: item.q, r: item.r! },
+  ),
 );
 
-const BookingItemsSchema = v.pipe(v.array(BookingItemSchema), v.nonEmpty());
-
-export type BookingItem = v.InferOutput<typeof BookingItemSchema>;
-
+const BookingItemsSchema = v.tupleWithRest(
+  [BookingItemSchema],
+  BookingItemSchema,
+);
 /** Compact modifier reference stored in session metadata: the modifier id and
  * the quantity taken. The webhook re-fetches the modifier by id and re-derives
  * its amount from the current database — provider metadata amounts are never

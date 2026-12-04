@@ -87,7 +87,7 @@ export const normalizeServicingForSave = (
   parsed: ParsedAttendeeForm,
 ): ServicingCreateInput => {
   const hasDailyBooking = parsed.lines.some(
-    (line) => isBookedLine(line) && line.listing?.listingType === "daily",
+    (line) => isBookedLine(line) && line.listing.listingType === "daily",
   );
   if (hasDailyBooking && !isIsoDate(parsed.startDate)) {
     throw new Error(t("servicing.error.daily_start_date"));

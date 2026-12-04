@@ -16,11 +16,13 @@ import type {
   LineTextAnswer,
   LineTicket,
   QuestionWithAnswers,
+  ScopedQuestion,
   TextAnswer,
 } from "#db/question-types.ts";
 import { choiceAnswerIdsPrimary } from "#db/questions/attendee-answers/reads.ts";
 import {
   asksEachLine,
+  type HeldFieldName,
   heldFieldName,
   type LineNames,
   lineAnswerName,
@@ -58,25 +60,26 @@ export const entryKey = ({ attendee, listing }: EmailEntry): string =>
 
 /** The free-text answers a sender holds. A booking answer rests under its
  * question id, and a line answer under its ticket field name. */
-export type FreeTextAnswers = ReadonlyMap<string, string>;
+export type FreeTextKey = `${number}` | HeldFieldName;
+
+export type FreeTextAnswers = ReadonlyMap<FreeTextKey, string>;
 
 /** The free-text answers a sender holds, from the booking answers and the
  * line answers it has in plaintext. */
 export const heldFreeTexts = (
   textAnswers: readonly TextAnswer[],
   lineAnswers: readonly (LineTextAnswer & AnswerRowIdentity)[],
-): Map<string, string> =>
+): Map<FreeTextKey, string> =>
   new Map([
-    ...textAnswers.map(({ questionId, text }): [string, string] => [
-      String(questionId),
+    ...textAnswers.map(({ questionId, text }): [FreeTextKey, string] => [
+      `${questionId}`,
       text,
     ]),
-    ...lineAnswers.map((answer): [string, string] => [
+    ...lineAnswers.map((answer): [FreeTextKey, string] => [
       heldFieldName(answer.questionId, answer),
       answer.text,
     ]),
   ]);
-
 /** The loaded question and answer context every entry's lines read: the
  * questions the order's listings ask, which listings each one belongs to,
  * each attendee's chosen answer ids, and any free-text answers the sender
@@ -110,7 +113,7 @@ const answerTextFor = (
   freeTexts: FreeTextAnswers,
 ): string | null => {
   if (question.displayType === "free_text") {
-    return freeTexts.get(String(question.id)) ?? null;
+    return freeTexts.get(`${question.id}`) ?? null;
   }
   const chosen = question.answers.find((answer) =>
     chosenAnswerIds.includes(answer.id),
@@ -154,7 +157,7 @@ const lineWithDate = (line: string, date: string | null): string =>
 /** The held answers of one line question for the entry's booking row, each
  * named by its line and ticket. */
 const lineAnswersFor = (
-  question: QuestionWithAnswers,
+  question: ScopedQuestion<QuestionWithAnswers>,
   entry: EmailEntry,
   { freeTexts, names }: QuestionContext,
 ): AnswerLine[] =>

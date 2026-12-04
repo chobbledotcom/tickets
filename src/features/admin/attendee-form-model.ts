@@ -89,6 +89,13 @@ export type AttendeeFormLine = {
   error: string | null;
 };
 
+/** A form line whose listing resolved (booked or no-quantity sentinel). */
+export type ResolvedFormLine = AttendeeFormLine & {
+  listing: ListingWithCount;
+};
+
+/** A form line that books at least one ticket on a resolved listing. */
+export type BookedFormLine = ResolvedFormLine & { quantity: number };
 /** The full parsed form — attendee fields, the shared range, and line items. */
 export type ParsedAttendeeForm = ContactInfo & {
   /** Selected attendee status id, or null for "no status". */
@@ -108,14 +115,14 @@ export type ParsedAttendeeForm = ContactInfo & {
 /** True when the line becomes a booking (quantity ≥ 1). Governs capacity,
  * validation, warnings, and logistics — everything the quantity-0 sentinel is
  * deliberately absent from. */
-export const isBookedLine = (line: AttendeeFormLine): boolean =>
+export const isBookedLine = (line: AttendeeFormLine): line is BookedFormLine =>
   line.quantity !== null && line.quantity >= 1 && line.listing !== null;
 
 /** True when the "no quantity" box is ticked for a resolvable listing: a
  * deliberate quantity-0 sentinel line to keep, not a real booking. */
-export const isNoQuantityLine = (line: AttendeeFormLine): boolean =>
-  line.noQuantity && line.listing !== null;
-
+export const isNoQuantityLine = (
+  line: AttendeeFormLine,
+): line is ResolvedFormLine => line.noQuantity && line.listing !== null;
 /** True when a line carries a captured payment (price_paid > 0 on its existing
  * booking). Such a line cannot be marked no-quantity until the charge is
  * refunded. Silently clearing price_paid drops listing income and strands the
@@ -129,8 +136,9 @@ export const isPaymentLockedLine = (line: AttendeeFormLine): boolean =>
  * no-quantity line. The persistence + no-lines paths use THIS. A checked
  * quantity-0 line is kept, and a no-quantity-only save is not rejected as
  * "book at least one listing". Capacity/validation keep {@link isBookedLine}. */
-export const isRetainedLine = (line: AttendeeFormLine): boolean =>
-  isBookedLine(line) || isNoQuantityLine(line);
+export const isRetainedLine = (
+  line: AttendeeFormLine,
+): line is ResolvedFormLine => isBookedLine(line) || isNoQuantityLine(line);
 
 const clampDayCount = (raw: number | null): number =>
   clampDurationDays(raw ?? 1);
@@ -179,8 +187,8 @@ export const parseAttendeeForm = (
 
 /** Booking date/duration for a line: the shared range for daily listings, none
  * for standard listings. */
-const lineDate = (line: AttendeeFormLine, parsed: ParsedAttendeeForm) =>
-  countsPerDate(line.listing!.listingType)
+const lineDate = (line: ResolvedFormLine, parsed: ParsedAttendeeForm) =>
+  countsPerDate(line.listing.listingType)
     ? { date: parsed.startDate, durationDays: parsed.dayCount }
     : { date: null, durationDays: 1 };
 
@@ -188,7 +196,7 @@ const lineDate = (line: AttendeeFormLine, parsed: ParsedAttendeeForm) =>
  * booking path, and its quantity. Shared by the create and edit adapters so
  * the two can never disagree about what a line stores. */
 const lineBookingFields = (
-  line: AttendeeFormLine,
+  line: ResolvedFormLine,
   parsed: ParsedAttendeeForm,
 ): {
   date: string | null;
@@ -234,18 +242,20 @@ export const toCreateInput = (
  * zero total. `owedOrderForLedger`/`bookingFactsFromOrder` then recognise each
  * line's gross as a `sale` leg (income) with no `payment`/`fee` leg.
  */
+const ledgerLineOf = (line: BookedFormLine) => ({
+  listing: line.listing,
+  quantity: line.quantity,
+  // Validation has already refused a malformed agreed price, so a blank
+  // is the only null.
+  unitPrice: billedUnitPrice({
+    agreedPrice: parseOptionalMinorUnits(line.priceRaw),
+    usualPrice: line.packagePrice ?? line.listing.unitPrice,
+  }),
+});
+
 export const toLedgerOrder = (parsed: ParsedAttendeeForm): PricedOrder =>
   listPriceOrder(
-    parsed.lines.filter(isBookedLine).map((line) => ({
-      listing: line.listing!,
-      quantity: line.quantity!,
-      // Validation has already refused a malformed agreed price, so a blank
-      // is the only null.
-      unitPrice: billedUnitPrice({
-        agreedPrice: parseOptionalMinorUnits(line.priceRaw),
-        usualPrice: line.packagePrice ?? line.listing!.unitPrice,
-      }),
-    })),
+    parsed.lines.filter(isBookedLine).map(ledgerLineOf),
     settings.tax,
   );
 

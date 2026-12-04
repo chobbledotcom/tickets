@@ -78,7 +78,7 @@ const handleReservationConflict = async (
 ): Promise<PaymentResult> => {
   const holding = await rowHolding(existing);
   if (holding.kind === "booked") {
-    return alreadyProcessedResult(data.intent.items[0]!.e, {
+    return alreadyProcessedResult(data.intent.items[0].e, {
       ...existing,
       attendeeId: holding.attendeeId,
     });
@@ -92,7 +92,7 @@ const handleReservationConflict = async (
     // the books.
     return replayHandledSession(
       data.session,
-      () => data.intent.items[0]!.e,
+      () => data.intent.items[0].e,
       holding.failure,
     );
   }
@@ -322,7 +322,7 @@ const processNewBookingSession = async (
  */
 const processReservedSession: SessionProcessor = async (sessionId, data) => {
   const { session, intent, verdict } = data;
-  const signedListingId = intent.items[0]!.e;
+  const signedListingId = intent.items[0].e;
   if (intent.balanceAttendeeId) {
     // A balance session whose payment leg is already in the ledger is a replay
     // even if its idempotency row was pruned or lost. Settling it again finds

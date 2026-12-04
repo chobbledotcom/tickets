@@ -11,6 +11,8 @@ import {
   eachAnswerOnce,
   entryAnswerLines,
   entryKey,
+  type FreeTextAnswers,
+  type FreeTextKey,
   heldFreeTexts,
   loadOrderAnswerLines,
   orderAnswerLines,
@@ -48,7 +50,7 @@ const seedChoiceQuestion = async (
   return { answerId: chosen.id, questionId: question.id };
 };
 
-type FreeTexts = ReadonlyMap<string, string>;
+type FreeTexts = FreeTextAnswers;
 
 describeWithEnv("order answer lines", { db: true }, () => {
   const bookedBuyer = async (listingName: string) => {
@@ -140,7 +142,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       "Pupil name",
       "quantity",
     );
-    const field = `question${question.id}_line${listing.id}_0_${pack.id}_ticket0`;
+    const field: FreeTextKey = `question${question.id}_line${listing.id}_0_${pack.id}_ticket0`;
 
     const [lines] = await shownLines(
       attendee.id,
@@ -167,7 +169,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     const entries = [first, second].map((date) =>
       makeEntry(listing, { date, id: attendee.id }),
     );
-    const field = (date: string) =>
+    const field = (date: string): FreeTextKey =>
       `question${question.id}_line${listing.id}_0_0_ticket0_at${date}T00:00:00Z`;
     const lines = await loadOrderAnswerLines(
       entries,
@@ -203,7 +205,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       "Pupil name",
       "quantity",
     );
-    const field = `question${question.id}_line${listing.id}_900_0_ticket0`;
+    const field: FreeTextKey = `question${question.id}_line${listing.id}_900_0_ticket0`;
 
     const [lines] = await shownLines(
       attendee.id,
@@ -222,28 +224,28 @@ describeWithEnv("order answer lines", { db: true }, () => {
    * answer, and the words the email shows for the line. */
   const MISSING_NAMES: [
     string,
-    (id: number) => string,
+    (questionId: number, id: number) => FreeTextKey,
     string,
     number,
     number,
   ][] = [
     [
       "a deleted parent listing",
-      (id) => `_line${id}_900_0_ticket0`,
+      (q, id) => `question${q}_line${id}_900_0_ticket0`,
       "Hall with #900",
       0,
       900,
     ],
     [
       "a deleted package",
-      (id) => `_line${id}_0_901_ticket0`,
+      (q, id) => `question${q}_line${id}_0_901_ticket0`,
       "Hall in #901",
       901,
       0,
     ],
   ];
 
-  for (const [name, fieldEnd, words, packageId, parentId] of MISSING_NAMES) {
+  for (const [name, fieldFor, words, packageId, parentId] of MISSING_NAMES) {
     test(`names a line by its number when it rests under ${name}`, async () => {
       const { attendee, listing } = await bookedBuyer("Hall");
       const { question } = await seedListingLevelQuestion(
@@ -251,8 +253,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
         "Pupil name",
         "quantity",
       );
-      const field = `question${question.id}${fieldEnd(listing.id)}`;
-
+      const field = fieldFor(question.id, listing.id);
       const [lines] = await shownLines(
         attendee.id,
         [listing],
@@ -276,7 +277,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       "with free texts that rest in no package",
       1,
       (listingId) =>
-        new Map([
+        new Map<FreeTextKey, string>([
           ["12", "Coming by bus"],
           [`question13_line${listingId}_0_0_ticket0`, "Ava"],
         ]),

@@ -43,7 +43,7 @@ export const keepOrderReceipt = async ({
   if (session.replaceOrder !== undefined) {
     await session.replaceOrder(
       withPriceProof(
-        { ...receipt, listing: String(intent.items[0]!.e) },
+        { ...receipt, listing: String(intent.items[0].e) },
         verdict.agreed,
       ),
     );

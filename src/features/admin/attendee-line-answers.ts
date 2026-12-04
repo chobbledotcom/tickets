@@ -1,6 +1,7 @@
 import {
   type BookedLineAnswer,
   getBookedLineAnswers,
+  type LineAnswerScope,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
@@ -37,7 +38,7 @@ const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
  * tickets that the booking no longer holds. */
 export const loadLineAnswerRows = async (
   attendeeId: number,
-  scope: Parameters<typeof getBookedLineAnswers>[2],
+  scope: LineAnswerScope,
 ): Promise<KeyedLineAnswerRow[]> => {
   const answers = await getBookedLineAnswers(
     attendeeId,

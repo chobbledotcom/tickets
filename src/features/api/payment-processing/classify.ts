@@ -24,7 +24,6 @@ import type { SignedVerdict } from "#routes/api/webhook-types.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { verifiedPriceTotalOrNull } from "#shared/payment-signature.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
-import { requireValue } from "#shared/required-value.ts";
 
 /** Raise a checkout we can prove is ours but whose booking will not read. */
 const logUnreadableBooking = paymentSessionErrorLogger("booking");
@@ -120,36 +119,22 @@ export const classifySessionIntent = async (
     logUnreadableBooking("Signed payment's booking could not be read");
     return { kind: "unreadable" };
   }
-  // Each surface answers a missing order from where the session stands. A
-  // receipt proves that the session settled. It serves a replay, and it
-  // books nobody.
-  const standing =
-    order.status === "read" && !order.receipt
-      ? null
-      : await sessionStanding(
-          session.id,
-          order.status === "read" && order.receipt,
-        );
-  if (
-    order.status === "read" &&
-    (standing === null || receiptServes(standing))
-  ) {
-    return {
-      intent: order.intent,
-      kind: "ready",
-      receipt: order.receipt,
-      verdict,
-    };
+  // A full order is ready right away. A receipt proves that the session
+  // settled: it serves a replay, and it books nobody. Every other missing
+  // order answers from where the session stands.
+  if (order.status === "read" && !order.receipt) {
+    return { intent: order.intent, kind: "ready", receipt: false, verdict };
+  }
+  const standing = await sessionStanding(session.id, order.status === "read");
+  if (order.status === "read" && receiptServes(standing)) {
+    return { intent: order.intent, kind: "ready", receipt: true, verdict };
   }
   return {
     kind: "missing",
     missing: {
       reason: order.status === "read" ? "order_missing" : order.status,
       session,
-      standing: await missingOrderStanding(
-        session,
-        requireValue(standing, "A missing order has a standing"),
-      ),
+      standing: await missingOrderStanding(session, standing),
     },
   };
 };

@@ -1,5 +1,9 @@
 import * as v from "valibot";
-import type { QuestionWithAnswers, TextAnswer } from "#db/question-types.ts";
+import type {
+  QuestionWithAnswers,
+  ScopedQuestion,
+  TextAnswer,
+} from "#db/question-types.ts";
 import {
   type AttendeeAnswerSet,
   type AttendeeLineAnswerWrite,
@@ -13,9 +17,10 @@ import { parseEach } from "#shared/booking-inputs.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { firstDuplicateIndex } from "#shared/seen-before.ts";
+import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
+import { isRecord } from "#types";
 import {
   type AnswerSlot,
   asksOnSlot,
@@ -23,9 +28,10 @@ import {
   slotAsksUnit,
 } from "./attendee-answer-slots.ts";
 
-type BookingChoice = { answerId: number; questionId: number };
-type ApiAnswer = BookingChoice | TextAnswer | AttendeeLineAnswerWrite;
-
+type ApiAnswer =
+  | { kind: "choice"; answerId: number; questionId: number }
+  | { kind: "text"; answer: TextAnswer }
+  | { kind: "line"; answer: AttendeeLineAnswerWrite };
 const POSITIVE_ID = integerAtLeast(1);
 const SCOPED_SLOT = v.strictObject({
   listing_id: POSITIVE_ID,
@@ -55,7 +61,7 @@ const parseChoice = (
   raw: unknown,
   question: QuestionWithAnswers,
   at: string,
-): Result<BookingChoice> => {
+): Result<Extract<ApiAnswer, { kind: "choice" }>> => {
   const answer = v.is(POSITIVE_ID, raw)
     ? findAnswerById(question, raw)
     : undefined;
@@ -63,7 +69,11 @@ const parseChoice = (
     return errorResult(`${at}.answerId is not one of the question's answers`);
   if (!answer.active)
     return errorResult(`${at}.answerId is a deactivated answer`);
-  return okResult({ answerId: answer.id, questionId: question.id });
+  return okResult({
+    answerId: answer.id,
+    kind: "choice",
+    questionId: question.id,
+  });
 };
 
 type AnswerContext = {
@@ -86,10 +96,10 @@ const hasNamedFields = (
 
 const parseScopedText = (
   entry: Record<string, unknown>,
-  question: QuestionWithAnswers,
+  question: ScopedQuestion<QuestionWithAnswers>,
   { booked, questionListingMap }: AnswerContext,
   at: string,
-): Result<AttendeeLineAnswerWrite> => {
+): Result<Extract<ApiAnswer, { kind: "line" }>> => {
   const parsed = v.safeParse(SCOPED_SLOT, entry.line);
   if (!parsed.success) {
     return errorResult(
@@ -115,10 +125,13 @@ const parseScopedText = (
   const { quantity: _quantity, ...row } = slot;
   return text.ok
     ? okResult({
-        ...text.value,
-        ...row,
-        bookedOnly: true,
-        unit: ticket,
+        answer: {
+          ...text.value,
+          ...row,
+          bookedOnly: true,
+          unit: ticket,
+        },
+        kind: "line",
       })
     : text;
 };
@@ -147,20 +160,21 @@ const parseBookingAnswer = (
   question: QuestionWithAnswers,
   kind: "choice" | "text",
   at: string,
-): Result<BookingChoice | TextAnswer> =>
-  kind === "choice"
-    ? parseChoice(entry.answerId, question, at)
-    : parseFreeText(entry.freeText, question.id, at);
+): Result<Exclude<ApiAnswer, { kind: "line" }>> => {
+  if (kind === "choice") return parseChoice(entry.answerId, question, at);
+  const text = parseFreeText(entry.freeText, question.id, at);
+  return text.ok ? okResult({ answer: text.value, kind: "text" }) : text;
+};
 
 const parseAnswer = (
   raw: unknown,
   context: AnswerContext,
   at: string,
 ): Result<ApiAnswer> => {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return errorResult(`${at} must name a question and an answer`);
   }
-  const entry = raw as Record<string, unknown>;
+  const entry = raw;
   if (!v.is(POSITIVE_ID, entry.questionId)) {
     return errorResult(`${at}.questionId must be a positive whole number`);
   }
@@ -183,22 +197,36 @@ const parseAnswer = (
 
 /** The key that two answers to the same thing share. A scoped answer names
  * its booking row. */
-const duplicateKey = (answer: ApiAnswer): string =>
-  "listingId" in answer
-    ? lineAnswerWriteKey(answer)
-    : String(answer.questionId);
+const duplicateKey = (answer: ApiAnswer): string => {
+  if (answer.kind === "line") return lineAnswerWriteKey(answer.answer);
+  if (answer.kind === "text") return String(answer.answer.questionId);
+  return String(answer.questionId);
+};
 
 /** The array cannot name the same booking question or scoped answer twice. */
 const rejectDuplicateAnswers = (answers: ApiAnswer[]): Result<void> => {
-  const index = firstDuplicateIndex(answers, duplicateKey);
-  if (index === -1) return okResult(undefined);
-  const answer = answers[index]!;
+  const duplicate = firstDuplicateOrNull(answers, duplicateKey);
+  if (duplicate === null) return okResult(undefined);
+  const { index, item } = duplicate;
+  const questionId =
+    item.kind === "choice" ? item.questionId : item.answer.questionId;
   const target =
-    "listingId" in answer ? " for the same booking row and unit" : "";
+    item.kind === "line" ? " for the same booking row and unit" : "";
   return errorResult(
-    `answers[${index}] answers question ${answer.questionId} twice${target}`,
+    `answers[${index}] answers question ${questionId} twice${target}`,
   );
 };
+
+const collectKind = <K extends ApiAnswer["kind"], R>(
+  answers: readonly ApiAnswer[],
+  kind: K,
+  pick: (entry: Extract<ApiAnswer, { kind: K }>) => R,
+): R[] =>
+  answers
+    .filter(
+      (entry): entry is Extract<ApiAnswer, { kind: K }> => entry.kind === kind,
+    )
+    .map(pick);
 
 const answerSetFor = (
   answers: ApiAnswer[],
@@ -206,20 +234,14 @@ const answerSetFor = (
 ): Result<AttendeeAnswerSet> => {
   const checked = rejectDuplicateAnswers(answers);
   if (!checked.ok) return checked;
-  const lineAnswers = answers.flatMap((answer) =>
-    "listingId" in answer ? [answer] : [],
-  );
-  const bookingAnswers = answers.flatMap((answer) =>
-    "listingId" in answer ? [] : [answer],
-  );
-  const answerIds = bookingAnswers.flatMap((answer) =>
-    "answerId" in answer ? [answer.answerId] : [],
-  );
+  const lineAnswers = collectKind(answers, "line", ({ answer }) => answer);
+  const answerIds = collectKind(answers, "choice", ({ answerId }) => answerId);
   // The replace clears a blank booking answer.
-  const textAnswers = bookingAnswers.filter(
-    (answer): answer is TextAnswer =>
-      !("answerId" in answer) && answer.text !== "",
-  );
+  const textAnswers = collectKind(
+    answers,
+    "text",
+    ({ answer }) => answer,
+  ).filter(({ text }) => text !== "");
   const replaceBooking =
     answers.length === 0 || lineAnswers.length < answers.length;
   const replaceBookingAnswers = replaceBooking

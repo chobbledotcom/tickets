@@ -62,9 +62,11 @@ type WarningSubject = {
 };
 
 /** One kind's warnings for each attendee. An attendee with none is absent. */
-type WarningLoader = (
+type WarningOf<K extends WarningKind> = Extract<AttendeeWarning, { kind: K }>;
+
+type WarningLoader<K extends WarningKind> = (
   subject: WarningSubject,
-) => Promise<Map<number, AttendeeWarning[]>>;
+) => Promise<Map<number, WarningOf<K>[]>>;
 
 /** The booked parents of one attendee that hold none of their children. */
 const parentsWithoutChild = (
@@ -74,7 +76,7 @@ const parentsWithoutChild = (
     readonly { id: number; name: string }[]
   >,
   names: ReadonlyMap<number, string>,
-): AttendeeWarning[] =>
+): WarningOf<"parent_without_child">[] =>
   compact(
     unique([...bookedIds]).map((listingId) => {
       const children = childrenByParent.get(listingId);
@@ -83,7 +85,7 @@ const parentsWithoutChild = (
         ? null
         : {
             children: children.map((child) => child.name),
-            kind: "parent_without_child" as const,
+            kind: "parent_without_child",
             parent: requiredMapValue(names, listingId),
           };
     }),
@@ -99,7 +101,7 @@ const planWarningOrNull = (
   hasPaymentReference: boolean,
   hasSite: boolean,
   names: ReadonlyMap<number, string>,
-): AttendeeWarning | null => {
+): WarningOf<"plan_without_site"> | null => {
   const owed = rows.filter(
     (row) =>
       row.quantity >= 1 &&
@@ -115,7 +117,7 @@ const planWarningOrNull = (
   };
 };
 
-const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
+const WARNING_LOADERS: { [K in WarningKind]: WarningLoader<K> } = {
   hidden_answers: async ({ attendeeIds }) =>
     new Map(
       [...(await countHiddenLineAnswers(attendeeIds))].map(([id, count]) => [
@@ -135,10 +137,12 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
     )(booked);
     return new Map(
       [...byAttendee]
-        .map(([id, bookedIds]): [number, AttendeeWarning[]] => [
-          id,
-          parentsWithoutChild(bookedIds, listingsByKey, names),
-        ])
+        .map(
+          ([id, bookedIds]): [number, WarningOf<"parent_without_child">[]] => [
+            id,
+            parentsWithoutChild(bookedIds, listingsByKey, names),
+          ],
+        )
         .filter(([, warnings]) => warnings.length > 0),
     );
   },
@@ -172,7 +176,7 @@ const WARNING_LOADERS: Record<WarningKind, WarningLoader> = {
     )(rows);
     return new Map(
       [...planRows].flatMap(
-        ([id, buyerRows]): [number, AttendeeWarning[]][] => {
+        ([id, buyerRows]): [number, WarningOf<"plan_without_site">[]][] => {
           const warning = planWarningOrNull(
             buyerRows,
             withReference.has(id),

@@ -57,7 +57,9 @@ export const deleteHiddenLineAnswers = async (
   attendeeId: number,
   answers: readonly ConfirmedAnswer[],
 ): Promise<number> => {
-  const deleteFrom = (table: string): SqlStatement =>
+  const deleteFrom = (
+    table: "answers_at_booking" | "attendee_answers",
+  ): SqlStatement =>
     sql`WITH confirmed(booking_row_id, question_id, unit_index, string_id) AS (
         VALUES ${sqlRows(answers)}
       ), unchanged AS (

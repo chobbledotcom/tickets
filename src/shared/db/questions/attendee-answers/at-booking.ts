@@ -387,7 +387,7 @@ type ComparedLineRow = ComparedTextRow &
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
-type LineAnswerScope = "booked" | "hidden";
+export type LineAnswerScope = "booked" | "hidden";
 
 const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`;
 

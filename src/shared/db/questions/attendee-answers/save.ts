@@ -14,7 +14,11 @@ import type {
   LineTextAnswer,
   TextAnswer,
 } from "#db/question-types.ts";
-import { answerKey, lineSlotOf } from "#db/questions/line-answers.ts";
+import {
+  type AnswerKey,
+  answerKey,
+  lineSlotOf,
+} from "#db/questions/line-answers.ts";
 import {
   internWriteStatements,
   type PreparedStringRow,
@@ -33,9 +37,12 @@ export type AttendeeLineAnswerWrite = LineTextAnswer &
   };
 
 /** The question, booking row and ticket that the write targets. */
-export const lineAnswerWriteKey = (answer: AttendeeLineAnswerWrite): string =>
-  `${answerKey(answer.questionId, answer)}:${answer.bookingPackageGroupId ?? ""}`;
+export type LineAnswerWriteKey = `${AnswerKey}:${number | ""}`;
 
+export const lineAnswerWriteKey = (
+  answer: AttendeeLineAnswerWrite,
+): LineAnswerWriteKey =>
+  `${answerKey(answer.questionId, answer)}:${answer.bookingPackageGroupId ?? ""}`;
 export type AttendeeAnswerSet = {
   answerIds: number[];
   /** Free text for one line or ticket. An empty text clears that exact answer. */

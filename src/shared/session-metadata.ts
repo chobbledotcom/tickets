@@ -11,6 +11,7 @@ import type {
   ValidatedPaymentSession,
 } from "#shared/payments.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import { isRecord } from "#types";
 
 /** The small fields that a Square checkout can carry packed into one `b`
  * entry. The webhook reads them back to the top level. */
@@ -78,9 +79,8 @@ const collectPackedFields = (
 const parsePackedFields = (raw: string): Partial<Record<string, string>> => {
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return {};
-    const source = parsed as Record<string, unknown>;
-    return collectPackedFields((key) => source[key]);
+    if (!isRecord(parsed)) return {};
+    return collectPackedFields((key) => parsed[key]);
   } catch {
     return {};
   }

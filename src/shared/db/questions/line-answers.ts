@@ -6,7 +6,10 @@ import type {
   ChildAllocation,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
+import {
+  type BookingSlotKey,
+  bookingSlotKey,
+} from "#db/attendees/booking-slot.ts";
 import { expandChildAllocations } from "#db/attendees/order-parents.ts";
 import type {
   AnswerRowDate,
@@ -17,6 +20,7 @@ import type {
   Question,
   QuestionAnswerLevel,
   QuestionWithAnswers,
+  ScopedQuestion,
 } from "#db/question-types.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -37,11 +41,14 @@ export const ANSWER_LEVEL_SPECS: Record<
 
 /** Whether the question keeps its answers on booking lines: one for each line,
  * or one for each ticket of a line. */
-export const asksEachLine = (
-  question: Pick<Question, "answerLevel" | "displayType">,
-): boolean =>
+export const asksEachLine = <
+  Q extends Pick<Question, "answerLevel" | "displayType">,
+>(
+  question: Q,
+): question is ScopedQuestion<Q> =>
   question.displayType === "free_text" &&
   ANSWER_LEVEL_SPECS[question.answerLevel].scoped;
+
 /** The slot of a booking row. A row under a parent is named by its listing and
  * parent, because one parent gives one row of a child. The package of such a
  * row is left out: the booking stamps it from the parent. */
@@ -107,15 +114,19 @@ export const answersOnLine = <Answer extends StoredLineAnswer>(
   );
 
 /** A line slot as one word, the same on the page and on the server. */
+export type LineKey = `${number}_${number}_${number}`;
+
 export const lineKey = ({
   listingId,
   packageGroupId,
   parentListingId,
-}: LineSlot): string => `${listingId}_${parentListingId}_${packageGroupId}`;
+}: LineSlot): LineKey => `${listingId}_${parentListingId}_${packageGroupId}`;
 
 /** Booking-slot key for a line answer or edit field, preserving the row's
  * exact package and date. */
-export const bookingRowSlotKey = (slot: LineSlot & AnswerRowIdentity): string =>
+export const bookingRowSlotKey = (
+  slot: LineSlot & AnswerRowIdentity,
+): BookingSlotKey =>
   bookingSlotKey(
     slot.listingId,
     slot.startAt,
@@ -125,23 +136,32 @@ export const bookingRowSlotKey = (slot: LineSlot & AnswerRowIdentity): string =>
 
 /** One answer for each question, ticket and booking row. A row of one slot
  * on another date holds its own answer. */
+export type AnswerKey = `${number}:${LineKey}:${string}:${number}`;
+
 export const answerKey = (
   questionId: number,
   line: LineTicket & AnswerRowDate,
-): string =>
+): AnswerKey =>
   `${questionId}:${lineKey(line)}:${line.startAt ?? ""}:${line.unit}`;
 
 /** The form field that holds the answer to a question for one ticket of one
  * booking line. */
-export const lineFieldName = (questionId: number, line: LineTicket) =>
+export type LineFieldName = `question${number}_line${LineKey}_ticket${number}`;
+
+export const lineFieldName = (
+  questionId: number,
+  line: LineTicket,
+): LineFieldName =>
   `question${questionId}_line${lineKey(line)}_ticket${line.unit}`;
 
 /** Checkout uses a short field. Stored answers also name the actual package
  * and date of the booking row, even on a folded child. */
+export type HeldFieldName = LineFieldName | `${LineFieldName}_at${string}`;
+
 export const heldFieldName = (
   questionId: number,
   line: LineTicket & AnswerRowIdentity,
-): string => {
+): HeldFieldName => {
   if (line.startAt === undefined) return lineFieldName(questionId, line);
   const row = {
     ...line,
@@ -149,7 +169,6 @@ export const heldFieldName = (
   };
   return `${lineFieldName(questionId, row)}_at${line.startAt ?? ""}`;
 };
-
 const FIELD_NUM = "(\\d{1,15})";
 const LINE_FIELD = new RegExp(
   `^question${FIELD_NUM}_line${FIELD_NUM}_${FIELD_NUM}_${FIELD_NUM}_ticket${FIELD_NUM}(?:_at(.*))?$`,
@@ -416,7 +435,7 @@ const unowedAnswerOrNull = (
   asked: OrderQuestions,
   owed: readonly OwedAnswer[],
 ): string | null => {
-  const owedFields = new Set(
+  const owedFields = new Set<string>(
     owed.map(({ line, question, unit }) =>
       lineFieldName(question.id, { ...lineSlotOf(line), unit }),
     ),

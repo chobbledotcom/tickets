@@ -85,18 +85,14 @@ describeWithEnv("paid order snapshot IO", { db: true }, () => {
   });
 
   test("loads many paid lines in the same one database call", async () => {
-    const listings = [
-      await createTestListing({ unitPrice: 500 }),
-      await createTestListing({ unitPrice: 700 }),
-    ];
-    const intent = bookingIntent(
-      listings.map((listing) => ({
-        e: listing.id,
-        p: listing.unitPrice,
-        q: 1,
-      })),
-    );
-
+    const [first, second] = await Promise.all([
+      createTestListing({ unitPrice: 500 }),
+      createTestListing({ unitPrice: 700 }),
+    ]);
+    const intent = bookingIntent([
+      { e: first.id, p: first.unitPrice, q: 1 },
+      { e: second.id, p: second.unitPrice, q: 1 },
+    ]);
     const calls = await countDatabaseCalls(10, () =>
       loadPaidOrderSnapshot("snapshot-many", intent),
     );

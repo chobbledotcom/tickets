@@ -41,7 +41,10 @@ import type { BookingPrefill } from "./types.ts";
  * - `q:<listing>`: a listing's own quantity
  * - `p:<package>:<fixed>`: a package count times the member's fixed quantity
  * - `c:<parent>:<child>`: a child's quantity under one parent */
-type LineSource = string;
+type LineSource =
+  | `q:${number}`
+  | `p:${number}:${number}`
+  | `c:${number}:${number}`;
 
 /** A booking line before its words: its slot, its cap, its count when the
  * page opens, and the control of its quantity.

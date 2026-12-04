@@ -296,8 +296,9 @@ export const toModifierRefs = (
     : undefined;
 
 /** Input for buildMetadata — like BookingIntent but with optional contact fields */
-type MetadataInput = Pick<BookingIntent, "name" | "email" | "items" | "date"> &
-  Partial<
+type MetadataInput = Pick<BookingIntent, "name" | "email" | "date"> & {
+  items: readonly BookingItem[];
+} & Partial<
     Pick<
       BookingIntent,
       | "phone"
