@@ -11,6 +11,7 @@ import {
   handleAddListingsToGroup,
   handleRemoveListingsGet,
   handleRemoveListingsPost,
+  handleSetGroupListings,
 } from "#routes/admin/group-listing-forms.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -92,6 +93,7 @@ export const adminHandlers = defineAdminRoutes({
   ...bindNoteRoutes("/admin/groups", "id", groupNoteFeature.routes),
   "GET /admin/groups/:id/remove-listings": handleRemoveListingsGet,
   "POST /admin/groups/:id/add-listings": handleAddListingsToGroup,
+  "POST /admin/groups/:id/set-listings": handleSetGroupListings,
   ...imagePanelRoutes({
     itemType: "group",
     load: (id) => getGroupById(id),

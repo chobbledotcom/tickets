@@ -99,6 +99,16 @@ describe("initImageLibrary", () => {
     expect(
       requireElement(document, ".admin-modal-body form").getAttribute("action"),
     ).toBe("/admin/images/7/edit");
+    expect(
+      requireElement(document, "dialog.admin-modal").classList.contains(
+        "image-edit-modal",
+      ),
+    ).toBe(true);
+    fireEvent(
+      requireElement(document, ".admin-modal-body form"),
+      new window.Event("submit"),
+    );
+    expect(Reflect.get(window, "adminModalLifecycle").allowLeave).toBe(true);
     expect(assigned).toEqual([]);
   });
 

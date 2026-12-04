@@ -262,6 +262,7 @@ export const AREAS_A_L = {
         pattern: "/admin/groups/:id/note/:noteId/delete",
       },
       groupRemoveListings: "/admin/groups/:id/remove-listings",
+      groupSetListings: "/admin/groups/:id/set-listings",
     },
     name: "groups",
     saveToRecord: true,

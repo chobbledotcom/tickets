@@ -6,7 +6,6 @@ import { it as test } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { getListingsByGroupId, setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
-import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import {
   expectFlash,
@@ -38,6 +37,24 @@ const confirmRemoval = async (
       `/admin/groups/${groupId}/remove-listings`,
       {
         confirmIdentifier: groupName,
+        csrfToken: session.csrfToken,
+        listingIds: listingIds.join(","),
+      },
+      session.cookie,
+    ),
+  );
+};
+
+/** The one-save membership post: the ticked ids. */
+const saveMembership = async (
+  groupId: number,
+  listingIds: number[],
+): Promise<Response> => {
+  const session = await getTestSession();
+  return handleRequest(
+    mockFormRequest(
+      `/admin/groups/${groupId}/set-listings`,
+      {
         csrfToken: session.csrfToken,
         listingIds: listingIds.join(","),
       },
@@ -113,6 +130,16 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
   });
 
+  test("the one save refuses to orphan an add-on", async () => {
+    const setup = await groupScopedAddOn();
+    await listingChildren.setIds(setup.parent.id, [setup.child.id]);
+
+    const response = await saveMembership(setup.group.id, [setup.child.id]);
+
+    expectFlashError(response);
+    expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
+  });
+
   test("removes the chosen listings once the name matches", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "One",
@@ -157,7 +184,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     expect(await groupOverrideRows(listing.id, group.id)).toEqual([]);
   });
 
-  test("the removed listing is offered by the add form again", async () => {
+  test("the removed listing appears unchecked again", async () => {
     const { group, listings } = await createGroupWithListings("Shows", [
       "Saturday Gig",
     ]);
@@ -166,6 +193,12 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
     await confirmRemoval(group.id, group.name, [listing.id]);
     const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
 
-    expectIncludesAll(html, ["Saturday Gig", t("groups.detail.no_listings")]);
+    expectIncludesAll(html, [
+      "Saturday Gig",
+      `<input name="listingIds" type="checkbox" value="${listing.id}"`,
+    ]);
+    expect(html).not.toContain(
+      `<input checked name="listingIds" type="checkbox" value="${listing.id}"`,
+    );
   });
 });

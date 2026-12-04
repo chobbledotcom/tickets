@@ -6,7 +6,10 @@ import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
-import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
+import {
+  membershipDiff,
+  validateListingGroupMembershipTx,
+} from "#db/groups/membership.ts";
 import { groupListings, listingGroups } from "#db/groups/table.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { linkIdsOf } from "#db/listing-parents.ts";
@@ -292,22 +295,19 @@ const idOfSlug = (
  * `listing_prices`, keyed by listing + group) survive; only newly-ticked groups
  * are inserted and unticked ones removed.
  */
-/** The DELETE/INSERT statements to move a listing from its `current` group set to
- * the `desired` one, preserving the membership rows (and their `listing_prices`
- * overrides) for groups in both. Shared by {@link setListingGroups} (its own
- * batch) and {@link setListingGroupsTx} (on a caller's transaction) so they can't
+/** The DELETE/INSERT statements that move a listing from `current` to
+ * `desired`. Rows and price overrides for groups in both stay. Shared by
+ * {@link setListingGroups} and {@link setListingGroupsTx} so they cannot
  * drift. */
 const listingGroupDiffStatements = (
   listingId: number,
   current: Set<number>,
   desired: Set<number>,
 ) => {
-  const toRemove = [...current].filter((id) => !desired.has(id));
-  const toAdd = [...desired].filter((id) => !current.has(id));
+  const { added: toAdd, removed: toRemove } = membershipDiff(current, desired);
   const statements: SqlStatement[] = [];
-  // Set-based DELETEs + multi-row INSERT — at most three statements regardless of
-  // how many groups change, so the transactional path (setListingGroupsTx) stays
-  // well under the interactive round-trip guard even for a large group selection.
+  // At most three statements however many groups change, so the transactional
+  // path stays under the interactive round-trip guard.
   if (toRemove.length > 0) {
     statements.push(
       deleteFrom(tables.group_listings).where({

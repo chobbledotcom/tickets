@@ -3,7 +3,11 @@
 import { expect } from "@std/expect";
 import { afterEach, describe, it as test } from "@std/testing/bdd";
 import * as v from "valibot";
-import { closeAdminModal, openAdminModal } from "#src/ui/client/admin/modal.ts";
+import {
+  allowAdminModalLeave,
+  closeAdminModal,
+  openAdminModal,
+} from "#src/ui/client/admin/modal.ts";
 import {
   fireEvent,
   requireElement,
@@ -310,6 +314,19 @@ describe("the admin modal shell", () => {
     second.close();
     const last = fire(window, window, "beforeunload", { cancelable: true });
     expect(last.defaultPrevented).toBe(false);
+  });
+
+  test("lets a modal form leave without the warning", () => {
+    const window = page();
+    open(window);
+
+    allowAdminModalLeave();
+    const leaving = fire(window, window, "beforeunload", { cancelable: true });
+    expect(leaving.defaultPrevented).toBe(false);
+
+    open(window, OTHER_SETTINGS);
+    const refused = fire(window, window, "beforeunload", { cancelable: true });
+    expect(refused.defaultPrevented).toBe(true);
   });
 
   test("returns the existing content without replacing it on duplicate open", () => {

@@ -40,6 +40,15 @@ export type GroupState = {
   members: GroupMember[];
 };
 
+/** The ids one membership set adds and removes to become another. */
+export const membershipDiff = (
+  current: ReadonlySet<number>,
+  desired: ReadonlySet<number>,
+): { added: number[]; removed: number[] } => ({
+  added: [...desired].filter((id) => !current.has(id)),
+  removed: [...current].filter((id) => !desired.has(id)),
+});
+
 /** Reads the group rows and all of their current member settings together,
  *  with each member's pick count (`group_listings.quantity`). */
 export const groupStatesTx = async (

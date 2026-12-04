@@ -16,13 +16,13 @@
   "groups.delete.confirm_label": "Group name",
   "groups.delete.submit": "Delete Group",
   "groups.detail.delete_group": "Delete Group",
-  "groups.detail.no_listings": "No listings in this group",
   "groups.detail.no_group_cap": "no group cap",
   "groups.detail.attendees_scope": "across all listings in the group",
   "groups.detail.share_unavailable": "This group or package isn't currently bookable, so its public page 404s — no link, embed, or QR code until it can be booked.",
-  "groups.detail.add_listings_submit": "Add selected listings",
-  "groups.detail.remove_listings_submit": "Remove selected listings",
   "groups.detail.remove_listings_warning": "Warning: Each listing keeps its bookings and its money. Prices and quantities set for this group are removed.",
+  "groups.detail.listings_save_note": "Unchecked listings leave this group. Their bookings and money stay.",
+  "groups.linked_items.count": "This group is linked to {count, plural, one {1 item} other {{count} items}}.",
+  "groups.linked_items.heading": "Linked items",
   "groups.name_label": "Group name",
   "groups.group_attendees": "Group Attendees",
   "groups.running_totals_error_action": "Review group listings",
@@ -77,9 +77,7 @@
   "error.package_child_is_member": "A listing that belongs to a package can't also be an add-on of another listing. Remove it from the package first.",
   "error.package_member_no_children": "a package member cannot require children while its package hides listing names",
   "error.sold_hidden_package": "This package has sold tickets that hide listing names. Show its listing names first if you want to un-package or delete it.",
-  "groups.candidate_type_blocked": "Every listing in this group is {type}. This listing is {candidate}.",
-  "groups.candidate_days_blocked_fixed": "Every listing in this group has a fixed number of days. This listing lets visitors choose theirs.",
-  "groups.candidate_days_blocked_customisable": "Every listing in this group lets visitors choose the number of days. This listing cannot.",
   "success.listings_added_to_group": "Listings added to group",
-  "success.listings_removed_from_group": "Listings removed from group"
+  "success.listings_removed_from_group": "Listings removed from group",
+  "success.listings_saved_to_group": "Listings saved to group"
 }

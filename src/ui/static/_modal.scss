@@ -177,6 +177,14 @@ html[data-admin-modal-page-dim="true"]::before {
   overflow: auto;
 }
 
+/* The image editor keeps one size while its content loads and while a
+   disclosure opens. The body scrolls instead. */
+@media (min-width: 769px) and (pointer: fine) {
+  .admin-modal.image-edit-modal {
+    height: 40rem;
+  }
+}
+
 /* A minimised window is its title bar, which keeps its own controls. */
 .admin-modal.is-collapsed {
   width: max-content;
