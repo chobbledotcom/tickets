@@ -1,3 +1,4 @@
+// effects: pure
 /** Per-parent child selector rendering: each bookable child as a per-unit quantity
  * row (or, when there is a sole bookable child, an informational auto-select
  * marker), the "choose N in total" guidance, the children's pay-more price

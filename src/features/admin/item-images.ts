@@ -39,7 +39,7 @@ import {
 } from "#shared/ordered-list-routes.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import { withUploadedImage } from "./image-upload.ts";
 

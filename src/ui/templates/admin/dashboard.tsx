@@ -5,7 +5,7 @@
 import type { ActiveListingStats } from "#db/attendee-types.ts";
 import type { ServicingEventSummary } from "#db/attendees/servicing.ts";
 import type { Holiday } from "#db/holidays.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";

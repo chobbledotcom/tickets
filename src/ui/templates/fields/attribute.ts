@@ -1,3 +1,4 @@
+// effects: pure
 /** Attribute editor form fields (name and option text). */
 
 import { defineTextForm } from "#shared/forms/definition.ts";

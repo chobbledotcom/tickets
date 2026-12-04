@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Configuration module for the ticket reservation system.
  * Reads configuration from the database. Values are set during the setup
@@ -5,7 +6,7 @@
  * the sensitive ones are stored encrypted in the database.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { getEnv, requireEnv } from "#shared/env.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import {

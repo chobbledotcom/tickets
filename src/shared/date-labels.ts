@@ -1,3 +1,4 @@
+// effects: pure
 /** The display half of the date helpers: the human-readable labels for days,
  *  months, and ranges, plus the calendar grid and month picker lists. */
 

@@ -1,6 +1,7 @@
+// effects: pure
 /** Whether the site can offer a listing template right now. */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { saleProviderOrNull } from "#shared/config.ts";
 import type {
   ListingTemplate,

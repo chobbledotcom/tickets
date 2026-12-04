@@ -7,8 +7,7 @@
 
 import { decryptBytes, encryptBytes } from "#crypto/encryption.ts";
 import { concatBytes } from "#crypto/utils.ts";
-import { lazyRef, once } from "#fp";
-import { getEnv } from "#shared/env.ts";
+import { once } from "#fp";
 import { formatBytes } from "#shared/format-units.ts";
 import {
   canDecodeImageMime,
@@ -20,81 +19,31 @@ import {
 import type { ImageTargetTranscoder } from "#shared/images/transcode.ts";
 import { MAX_ATTACHMENT_SIZE, MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { sortByName } from "#shared/name-order.ts";
-import { createScopedValue } from "#shared/request-scoped.ts";
 import { listBunnyDir } from "#shared/storage/bunny-listing.ts";
+import {
+  getLocalStoragePath,
+  getStorageBackend,
+  getStorageConfig,
+  isStorageEnabled,
+  runWithStorageConfig,
+  setStorageConfigForTest,
+  storageZoneName,
+} from "#shared/storage/config.ts";
 import { streamChunks } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { getDeleteOverride } from "#shared/test-overrides.ts";
 
-interface StorageConfig {
-  /** Local storage path override for tests. Empty disables local storage. */
-  localPath?: string;
-  zoneKey: string;
-  zoneName: string;
-}
-
-// Suite-level storage config for tests (layered below runWithStorageConfig).
-const [getTestStorageConfig, storageConfigRef] = lazyRef<StorageConfig | null>(
-  () => null,
-);
-
-/** Test-supplied storage config: call scope, suite default, or null (env). */
-const configOverride = createScopedValue<StorageConfig | null>(
-  getTestStorageConfig,
-);
-
-/** Run `fn` with an isolated storage configuration (test-only). */
-export const runWithStorageConfig = <T>(
-  config: StorageConfig,
-  fn: () => T,
-): T => configOverride.run(config, fn);
-
-/** Set the suite-level storage config for tests (registered in ALLOWED_TEST_HOOKS). */
-export function setStorageConfigForTest(config: StorageConfig | null): void {
-  storageConfigRef(config);
-}
-
-/** Read storage config from call scope, suite default, or environment. */
-const getStorageConfig = (): StorageConfig => {
-  const ctx = configOverride.read();
-  if (ctx) return ctx;
-  return {
-    zoneKey: getEnv("STORAGE_ZONE_KEY") || "",
-    zoneName: getEnv("STORAGE_ZONE_NAME") || "",
-  };
+export {
+  getStorageBackend,
+  isStorageEnabled,
+  runWithStorageConfig,
+  setStorageConfigForTest,
+  storageZoneName,
 };
 
-/** Effective local storage path, or null when unconfigured or disabled. */
-const getLocalStoragePath = (): string | null => {
-  const ctx = configOverride.read();
-  if (ctx && "localPath" in ctx) {
-    return ctx.localPath || null;
-  }
-  return getEnv("LOCAL_STORAGE_PATH") || null;
-};
 const EXT_TO_MIME = Object.fromEntries(
   IMAGE_MIMES.map((mime) => [IMAGE_FORMATS[mime].extension, mime]),
 ) as Record<string, ImageMime>;
-
-/**
- * Returns which storage backend is active: "bunny", "local", or "none".
- */
-export const getStorageBackend = (): "bunny" | "local" | "none" => {
-  const config = getStorageConfig();
-  if (config.zoneName && config.zoneKey) return "bunny";
-  if (getLocalStoragePath()) return "local";
-  return "none";
-};
-
-/**
- * Check if image storage is enabled (Bunny CDN or local filesystem).
- */
-export const isStorageEnabled = (): boolean => getStorageBackend() !== "none";
-
-/** Name of the configured Bunny storage zone, or null when Bunny is not the
- * active backend. Shown to operators so they can tell which zone a page reads. */
-export const storageZoneName = (): string | null =>
-  getStorageBackend() === "bunny" ? getStorageConfig().zoneName : null;
 
 /**
  * Get the MIME type for an image filename from its extension.

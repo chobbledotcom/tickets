@@ -3,7 +3,7 @@
  * with the group and add-attendee forms.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { formatCurrency, getDecimalPlaces } from "#shared/currency.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -25,7 +25,7 @@ import {
   fieldOfKey,
 } from "#shared/rest/field-specs.ts";
 import { isWholeNumberField } from "#shared/rest/field-values.ts";
-import { isStorageEnabled } from "#shared/storage.ts";
+import { isStorageEnabled } from "#shared/storage/config.ts";
 import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";

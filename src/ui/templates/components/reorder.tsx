@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared reorder controls for one row of an ordered list. The up arrow is a
  * tiny CSRF form that moves the row before the row above. The down arrow

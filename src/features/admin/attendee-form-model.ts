@@ -16,7 +16,7 @@ import type {
   ListingAttendeeRow,
   ListingBooking,
 } from "#db/attendee-types.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import {
   type PackagePricesByListingId,
   parseLines,

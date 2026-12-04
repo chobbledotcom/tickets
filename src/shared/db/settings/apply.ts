@@ -38,23 +38,9 @@ import {
   type ValueSettingDefinition,
   valueSettingTable,
 } from "#shared/settings/values.ts";
-import {
-  type EmailTemplateFormat,
-  type EmailTemplateType,
-  isPaymentProvider,
-  isPaymentProviderSetting,
-} from "#types";
+import { isPaymentProvider, isPaymentProviderSetting } from "#types";
 
-/** Template type:format → config key */
-type TemplateKeyMap = `${EmailTemplateType}:${EmailTemplateFormat}`;
-export const TEMPLATE_KEYS: Record<TemplateKeyMap, StringSettingKey> = {
-  "admin:html": "email_tpl_admin_html",
-  "admin:subject": "email_tpl_admin_subject",
-  "admin:text": "email_tpl_admin_text",
-  "confirmation:html": "email_tpl_confirmation_html",
-  "confirmation:subject": "email_tpl_confirmation_subject",
-  "confirmation:text": "email_tpl_confirmation_text",
-};
+export { TEMPLATE_KEYS } from "#db/settings/read.ts";
 
 type CountryInfo = ReturnType<typeof getCountry>;
 const applyCountryDerived = (info: CountryInfo): void => {

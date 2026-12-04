@@ -1,3 +1,4 @@
+// effects: pure
 /** The create-API-key form: one required name box. Lives outside the route
  *  module so the template can import it without a template ⇄ route cycle. */
 import { defineForm } from "#shared/forms/definition.ts";

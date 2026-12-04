@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The image upload fields, and the image picker template that renders them.
  * The images area renders the same fields. The admin shell renders the picker

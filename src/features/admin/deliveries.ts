@@ -22,7 +22,7 @@ import {
   getAgentRunSheetDates,
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { fieldById, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";

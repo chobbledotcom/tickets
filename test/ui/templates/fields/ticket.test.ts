@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { settings } from "#db/settings.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { mergeListingFields } from "#shared/listing-fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
@@ -20,6 +19,7 @@ import {
   validateSpecialInstructions,
 } from "#templates/fields/validators.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withSetting } from "#test-utils/settings.ts";
 import { expectInvalid, expectValid } from "#test-utils/validation.ts";
 
 // Helper: get the names of fields in order
@@ -90,26 +90,17 @@ describe("getTicketFields — field composition", () => {
     );
   });
 
-  test("attaches the lookup panel to the address field only when a provider is set", () => {
-    const patchable = settings as {
-      addressLookup: typeof settings.addressLookup;
-    };
-    const original: typeof settings.addressLookup = settings.addressLookup;
-    try {
-      patchable.addressLookup = { ...original, provider: "none" };
-      const plain = getTicketFields("address", false)[1]!;
-      expect(plain.beforeHtml).toBe(undefined);
-
-      patchable.addressLookup = { ...original, provider: "easypostcodes" };
+  test("attaches the lookup panel to the address field only when a provider is set", async () => {
+    await withSetting({ address_lookup_provider: "none" }, () => {
+      expect(getTicketFields("address", false)[1]!.beforeHtml).toBe(undefined);
+    });
+    await withSetting({ address_lookup_provider: "easypostcodes" }, () => {
       const withPanel = getTicketFields("address", false)[1]!;
       expect(typeof withPanel.beforeHtml).toBe("string");
       assertStringIncludes(withPanel.beforeHtml ?? "", "<fieldset");
       // The panel never attaches to a non-address field.
-      const email = getTicketFields("email", false)[1]!;
-      expect(email.beforeHtml).toBe(undefined);
-    } finally {
-      patchable.addressLookup = original;
-    }
+      expect(getTicketFields("email", false)[1]!.beforeHtml).toBe(undefined);
+    });
   });
 });
 

@@ -3,7 +3,7 @@
  * Generates a signed JWT and redirects to the Google Wallet save URL.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { notFoundResponse } from "#routes/response.ts";
 import {
   createTokenRoute,

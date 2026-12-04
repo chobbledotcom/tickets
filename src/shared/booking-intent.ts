@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * What a booking is, as the data a payment carries.
  *

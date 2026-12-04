@@ -4,7 +4,7 @@
  * that names a handler for each prefix is `prefixes.ts`.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import {

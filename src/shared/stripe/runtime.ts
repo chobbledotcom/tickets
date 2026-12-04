@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { ProviderTransportError } from "#payment/transport-error.ts";

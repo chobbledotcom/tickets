@@ -1,3 +1,4 @@
+// effects: pure
 /** Small string-returning form control renderers for the ticket page: the date
  * selector, the day-count selector, the pay-more price input, and the terms
  * checkbox. Each restores the buyer's just-submitted value on a validation

@@ -28,7 +28,7 @@ import {
   hasPromoCodeModifiers,
 } from "#db/modifier-resolve.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
 import {
   type CheckoutOutcome,

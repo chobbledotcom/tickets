@@ -11,7 +11,7 @@ import {
   updateManualLedgerEntry,
 } from "#accounting/manual-entries.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { t } from "#i18n";
 import { verifyIdentifier } from "#routes/admin/confirmation.ts";

@@ -1,5 +1,5 @@
 import { concatBytes } from "#crypto/utils.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { ErrorCode } from "#shared/logger.ts";
 import {
   type ProviderDelivery,

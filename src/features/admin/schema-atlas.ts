@@ -3,7 +3,7 @@
  * surface, and it explains money-handling rules. */
 
 import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { listUnansweredSumupMoney } from "#db/sumup-recovery.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { authPageAt } from "#routes/route-gates.ts";

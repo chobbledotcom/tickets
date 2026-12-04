@@ -48,7 +48,7 @@ import {
 import { fail, ok } from "#shared/response.ts";
 import { getRuntimeInfo } from "#shared/runtime.ts";
 import { sendSentryTest } from "#shared/sentry.ts";
-import { getStorageBackend } from "#shared/storage.ts";
+import { getStorageBackend } from "#shared/storage/config.ts";
 import {
   adminDebugPage,
   SENTRY_TEST_FORM_ID,

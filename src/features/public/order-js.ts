@@ -7,7 +7,7 @@
  */
 
 import { getCatalogListings } from "#db/listings/catalog.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { orderWidgetBody } from "#routes/assets.ts";
 import { encodeBody } from "#routes/response.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";

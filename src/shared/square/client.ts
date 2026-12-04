@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { sameOn } from "#fp";
 import type { FetchResult } from "#shared/fetch.ts";
 import { cachedClientFactory } from "#shared/payment-helpers.ts";

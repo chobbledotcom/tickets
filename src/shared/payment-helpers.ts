@@ -6,7 +6,7 @@
 import * as v from "valibot";
 import { signedEdgeFor } from "#booking/signed-metadata.ts";
 import { hmacHash } from "#crypto/hashing.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { lazyRef, map } from "#fp";
 import type {
   BookingIntent,
@@ -38,15 +38,7 @@ import { parseDateMs } from "#shared/time-constants.ts";
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
 import type { ContactInfo, PaymentProviderType } from "#types";
 
-/**
- * Normalise a provider timestamp to the ledger's canonical ISO 8601 form
- * (`YYYY-MM-DDTHH:mm:ss.sssZ`), or undefined when it's absent or unparseable.
- *
- * Providers return assorted shapes — SumUp uses a `+00:00` offset, Square may
- * omit milliseconds — but the ledger validator accepts only the exact canonical
- * form. Normalising here, where a session is built, keeps `createdAt` safe to
- * use as a ledger `occurredAt` without a paid booking throwing at post time.
- */
+/** Normalise a provider timestamp to canonical ISO 8601, or undefined when invalid. */
 export const toCanonicalIso = (
   value: string | undefined,
 ): string | undefined => {
@@ -90,11 +82,7 @@ const guardedWithValue =
     }
   };
 
-/**
- * Cache a provider API client keyed on its config.
- * Reuses the cached client while the config is unchanged and recreates it
- * when the config changes; returns null when the provider is unconfigured.
- */
+/** Cache a provider API client keyed on its config; returns null when unconfigured. */
 export const cachedClientFactory = <Config, Client>(opts: {
   provider: LogCategory;
   missingMessage: string;
@@ -127,30 +115,19 @@ export const cachedClientFactory = <Config, Client>(opts: {
   return { getClient, reset: () => setCache(null) };
 };
 
-/** Run an operation with the lazily-resolved client. Returns null when the
- * client is unconfigured or the operation fails (unless the error should
- * propagate). The named type keeps the contract visible to callers of the
- * widely-used provider runners so a signature drift fails at the definition
- * instead of leaking to callers. */
+/** Run an operation with a lazily-resolved client, or return null on failure. */
 export type ClientRunner<Client> = <T>(
   fn: (value: Client) => Promise<T>,
   errorCode: ErrorCodeType,
 ) => Promise<T | null>;
 
-/**
- * Create a withClient helper that runs an operation with a lazily-resolved client.
- * Returns null if the client is not available or the operation fails.
- */
+/** Build a ClientRunner over a lazy client resolver. */
 export const createWithClient = <Client>(
   getClient: () => Client | null | Promise<Client | null>,
   errorHandling: AsyncErrorHandling = {},
 ): ClientRunner<Client> => guardedWithValue(getClient, errorHandling);
 
-/** Convert registration line items to compact, edge-tagged booking items (v2).
- * Each package member line carries ITS OWN package edge (`k:"p"`, `r`=its group
- * id) so the webhook can revalidate each line's `nodeKey` — an order can book
- * several packages, so the edge is per line, never order-wide; folded children
- * (in `allocations`) and standalone lines stay untagged. See signed-metadata.ts. */
+/** Convert registration line items to compact, edge-tagged booking items (v2). */
 export const toBookingItems = (intent: CheckoutIntent): BookingItem[] => {
   const foldedChildIds = new Set(
     (intent.allocations ?? []).map((a) => a.childId),
@@ -165,13 +142,7 @@ export const toBookingItems = (intent: CheckoutIntent): BookingItem[] => {
   )(intent.items);
 };
 
-/**
- * Spread optional contact/date fields into metadata (only if truthy).
- *
- * This is the boundary where domain values (which may be undefined, null, or "")
- * are converted to metadata entries. Falsy values are excluded entirely — they
- * will become "" when extractSessionMetadata normalizes the metadata back.
- */
+/** Spread truthy optional contact/date fields into metadata. */
 const optionalFields = (
   intent: Partial<
     Pick<ContactInfo, "phone" | "address" | "special_instructions">
@@ -204,28 +175,7 @@ export const singleListingAnswerIds = (
 ): Record<string, number[]> | undefined =>
   answerIds?.length ? { [String(listingId)]: answerIds } : undefined;
 
-/**
- * The plain `siteToken` is hashed FIRST, so the provider never sees a value
- * usable at /renew. `total` is the price the caller already agreed, so the
- * signed proof and the charged amount cannot disagree if pricing changes
- * mid-checkout.
- *
- * `thank_you_url` can break session creation two ways: a long URL exceeds the
- * per-value cap, or even a short one tips a full payload over the entry cap. It
- * is only a post-completion redirect, so an over-cap URL is dropped BEFORE the
- * code signs it. That order keeps the signed payload and the wire identical, so
- * webhook never sees a covered key the wire omitted and reads it as tampering.
- */
-/**
- * Whether the optional `thank_you_url` can be kept in the metadata: it must be
- * present, within the provider's per-value length cap, AND — when the provider
- * caps the entry count (Square) — leave room for itself plus the `price_proof`
- * entry once the small fields are packed. `withoutUrl` is the metadata built
- * without the URL; the wire entry count with the URL kept is its packed-size
- * plus the URL (a top-level, non-packed entry) plus `price_proof`. The URL is
- * the LAST-priority optional field to drop, so it is the only one omitted when
- * the payload would otherwise overflow.
- */
+/** True when `thankYouUrl` fits within the provider's value and entry caps. */
 const thankYouUrlFits = (
   thankYouUrl: string | undefined,
   withoutUrl: Record<string, string>,
@@ -270,25 +220,12 @@ export const buildItemsMetadata = async (
   })
     ? { ...withoutUrl, thank_you_url: intent.thankYouUrl! }
     : withoutUrl;
-  // Sign the agreed total bound to every stored booking field, so the webhook
-  // can trust it as an oracle rather than re-deriving and hoping they agree.
-  // Returns the logical (unpacked) shape; only Square packs the small fields
-  // into `b` (for its 10-entry cap), so Stripe/SumUp keep each field top-level
-  // and at their full per-value headroom. Signing is over this logical shape,
-  // which the webhook reproduces after unpacking, so packing never changes the
-  // digest.
+  // Sign the logical (unpacked) payload so packing never changes the digest.
   const sig = signPrice(base, total);
   return { ...base, price_proof: `${total}.${sig}` };
 };
 
-/**
- * Build a checkout's signed metadata the way the given provider needs it, with
- * the caps read from the provider registry: build the logical shape within the
- * per-value and entry caps, pack the small fields into one entry when the
- * provider needs that to fit, and enforce the caps on the shape that reaches
- * the wire. SumUp's caps are unbounded (its metadata is stored locally, never
- * sent to the provider), which makes the enforcement a no-op for it.
- */
+/** Build, optionally pack, and cap-check signed checkout metadata for `providerType`. */
 export const assembleCheckoutMetadata = async (
   providerType: PaymentProviderType,
   intent: CheckoutIntent,
@@ -309,17 +246,7 @@ export const assembleCheckoutMetadata = async (
   );
 };
 
-/**
- * Compact the resolved modifier specs to id/quantity references for metadata.
- *
- * Every trigger (automatic, code, opt-in add-on, and answer) is carried the
- * same way — its modifier id and the resolved quantity — and the webhook
- * re-fetches each by id, re-checking eligibility (the returning-customer visit
- * gate) and re-deriving the amount, so provider metadata amounts are never
- * trusted. Answer-triggered modifiers are ordinary modifier rows now, so their
- * ids can't collide with anything: the resolved (stock-clamped) quantity stored
- * here is exactly what the webhook re-prices, keeping the two totals identical.
- */
+/** Compact resolved modifier specs to `{ i, q }` id/quantity references. */
 export const toModifierRefs = (
   specs: CheckoutIntent["modifiers"],
 ): ModifierRef[] | undefined =>
@@ -393,15 +320,7 @@ export const withCheckoutError = async (
   }
 };
 
-/**
- * Square allows only 10 metadata entries, and a fully-populated checkout
- * overflows that. These fields are individually short, so packing them into one
- * entry frees slots without risking the per-value length cap.
- *
- * Two kinds of field stay top-level. A large or length-sensitive one would
- * double-encode inside `b` and could exceed the 255-char value cap. An
- * integrity-critical one must stay directly readable by the metadata guards.
- */
+/** Small metadata fields packed into `b` for Square's 10-entry cap. */
 const PACKED_KEYS = [
   "phone",
   "date",
@@ -415,9 +334,7 @@ const PACKED_KEYS = [
 /** The single metadata key the packed small fields are stored under. */
 const PACKED_FIELD = "b";
 
-/** Walk the packed fields, reading each value with `readValue` and keeping only
- * the ones `keep` accepts. Returns a fresh record of just the fields that
- * survived, so both packing and unpacking share one loop. */
+/** Walk PACKED_KEYS, keeping entries that pass `keep`. */
 const collectPackedFields = (
   readValue: (key: (typeof PACKED_KEYS)[number]) => unknown,
   keep: (value: unknown) => value is string,
@@ -430,11 +347,7 @@ const collectPackedFields = (
   return result;
 };
 
-/**
- * Collapse the packable small fields into one JSON `b` entry, dropping them
- * from the top level. Falsy values are omitted (the "" = absent convention), so
- * the `b` entry only appears when at least one packed field is actually present.
- */
+/** Collapse packable small fields into one JSON `b` entry when any are present. */
 export const packMetadata = (
   metadata: Record<string, string>,
 ): Record<string, string> => {
@@ -449,14 +362,7 @@ export const packMetadata = (
     : rest;
 };
 
-/**
- * Recover the packed small fields from a `b` JSON blob.
- *
- * Defensive by design: a malformed blob, a non-object, or a non-string field
- * is treated as "no packed data" rather than throwing, so a corrupt `b` reaching
- * the webhook degrades each packed field to absent instead of crashing the
- * handler before the price signature can even be checked.
- */
+/** Parse packed small fields from `b`, returning empty on malformed input. */
 const parsePackedFields = (raw: string): Partial<Record<string, string>> => {
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -471,16 +377,7 @@ const parsePackedFields = (raw: string): Partial<Record<string, string>> => {
   }
 };
 
-/**
- * Only the fields that grow with what the buyer selected can realistically
- * exceed the per-value limit. Form validation already holds every other field
- * well below the smallest provider limit of 255.
- *
- * `thank_you_url` is deliberately NOT handled here. It must never fail a
- * checkout, so an over-cap URL is dropped before signing, in
- * `buildItemsMetadata`. A cap here, after `signPrice`, would strip a key the
- * proof covers, and the webhook would read the session as tampered.
- */
+/** Enforce provider per-value and total-entry caps on outgoing metadata. */
 export const enforceMetadataLimits = (
   metadata: Record<string, string>,
   maxValueLength: number,
@@ -493,11 +390,6 @@ export const enforceMetadataLimits = (
     );
   }
 
-  // Every option-ref field grows with the number of listings / options /
-  // modifiers / package-picks selected, so any of them can outrun the per-value
-  // cap. Check them uniformly, so a new ref field is one more list entry rather
-  // than another near-identical OR-clause. `allocations` is the newest — it
-  // grows with every package pick.
   const OPTION_REF_FIELDS = [
     "answer_ids",
     "text_answer_ids",
@@ -516,9 +408,6 @@ export const enforceMetadataLimits = (
     );
   }
 
-  // The packed `b` entry combines several small fields; with enough modifiers
-  // (or a long site-token hash alongside them) the JSON blob can itself exceed
-  // a provider's per-value cap, so it is length-checked like items/answer_ids.
   const packed = metadata[PACKED_FIELD];
   if (packed && packed.length > maxValueLength) {
     throw new PaymentUserError(
@@ -539,17 +428,7 @@ export const hasRequiredSessionMetadata = (
   return !!metadata.name && !!metadata.items;
 };
 
-/**
- * Normalize validated session metadata into the canonical SessionMetadata shape.
- *
- * This is the single boundary where the provider wire format becomes the logical
- * shape the rest of the app (and the price-signature check) reads: any small
- * fields packed into `b` are merged back to the top level first, so every
- * consumer sees one consistent shape regardless of how it was stored. Must only
- * be called after hasRequiredSessionMetadata narrows the type — name is
- * guaranteed non-empty by that guard. Fields omitted at creation (or absent from
- * a malformed `b`) normalize to "".
- */
+/** Unpack `b` and normalize validated session metadata (absent fields become ""). */
 export const extractSessionMetadata = (
   metadata: SessionMetadata,
 ): ValidatedPaymentSession["metadata"] => {
@@ -585,12 +464,7 @@ const UNREADABLE_WEBHOOK: WebhookVerifyResult = {
   valid: false,
 };
 
-/** The one door every webhook body comes through. A body that is not JSON is
- * refused the same way for every provider. What the body then means differs —
- * a signed provider posts the event itself, SumUp posts two fields we build one
- * from — so each provider passes its own reading, run outside the catch so a
- * bug in it never reads as bad JSON. A reading that answers nothing means the
- * body is JSON this provider cannot read, which earns the same refusal. */
+/** Parse a JSON webhook body and map it via `toEvent`, refusing invalid input. */
 export const parseWebhookPayload = (
   payload: string,
   errorCode: ErrorCodeType,

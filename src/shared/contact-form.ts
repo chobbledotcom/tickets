@@ -8,7 +8,7 @@
  * deliver to the business email, reply to the submitter, anti-spoof — is here.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
   deliverMessage,

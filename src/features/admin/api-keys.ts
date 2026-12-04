@@ -8,7 +8,7 @@ import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
  * Admin API key management routes
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import {

@@ -1,4 +1,4 @@
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { stageSquareLinkEnd } from "#db/square-link-ends.ts";
 import { closedCheckoutErrorFor } from "#payment/checkout-failure.ts";
 import { checkoutMetadata } from "#payment/checkout-session.ts";

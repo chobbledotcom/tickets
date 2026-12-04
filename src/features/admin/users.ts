@@ -11,7 +11,7 @@ import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
   createInvitedUser,
@@ -177,23 +177,16 @@ const usersErrorResponse = async (
 ): Promise<Response> =>
   htmlResponse(
     await renderUsersPage(session, {
-      currentUserId: session.userId,
       error,
       inviteLink: "",
     }),
     status,
   );
 
-/** The page opts every users screen carries: who is viewing (so their own row
- * cannot offer self-delete), plus any flash notices from the last action. */
-const userPageOpts = (
-  session: AuthSession,
-): { currentUserId: number; error?: string; success?: string } => {
+/** Flash notices carried onto the users page. */
+const userPageOpts = (): { error?: string; success?: string } => {
   const flash = getFlash();
-  return {
-    currentUserId: session.userId,
-    ...flashProps(flash.error, flash.success),
-  };
+  return flashProps(flash.error, flash.success);
 };
 
 /**
@@ -203,7 +196,7 @@ const handleUsersGet: TypedRouteHandler<"GET /admin/users"> = (request) =>
   pageGuardFor(adminDestinationAt("/admin/users"))(request, async (session) =>
     htmlResponse(
       await renderUsersPage(session, {
-        ...userPageOpts(session),
+        ...userPageOpts(),
         inviteLink: getSearchParam(request, "invite"),
       }),
     ),

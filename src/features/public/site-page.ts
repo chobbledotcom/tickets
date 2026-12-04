@@ -13,7 +13,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
 import { getReviewsForItem } from "#db/reviews.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";

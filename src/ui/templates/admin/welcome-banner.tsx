@@ -1,9 +1,10 @@
+// effects: pure
 /**
  * The new-owner welcome message on the dashboard: the first steps, one per
  * line, each a link to its page, until the owner dismisses it.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { ItemList } from "#templates/components/item-list.tsx";

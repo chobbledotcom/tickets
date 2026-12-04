@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A money-amount `<input>` whose `step` comes from the site currency, not from
  * a hard-coded two decimals: `1` for JPY, so cents are never offered, and
@@ -8,7 +9,7 @@
  * for every price field instead of a bare `<input step="0.01" type="number">`.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { SafeHtml } from "#jsx/jsx-runtime.ts";
 import { getDecimalPlaces } from "#shared/currency.ts";
 

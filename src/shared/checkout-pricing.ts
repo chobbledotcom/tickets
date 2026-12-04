@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Provider-agnostic checkout pricing.
  *
@@ -8,7 +9,7 @@
  * providers in lock-step and gives later pricing features one place to plug in.
  */
 
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { sum, sumByKey, sumOf } from "#fp";
 import { feeSubtotalFor, getBookingFeeAmount } from "#shared/booking-fee.ts";
 import { largestRemainderAllocation } from "#shared/largest-remainder.ts";

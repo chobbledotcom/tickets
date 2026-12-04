@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The cart read preflight's SQL: whether a whole cart's demand fits right now.
  * It reuses the write predicate's counting subqueries from `#db/capacity.ts`,

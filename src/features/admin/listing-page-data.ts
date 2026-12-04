@@ -42,7 +42,7 @@ import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { getListingChoiceAnswerMap } from "#db/questions/attendee-answers/reads.ts";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { unique } from "#fp";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import {

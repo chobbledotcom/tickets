@@ -2,7 +2,7 @@
 
 import * as v from "valibot";
 import type { ChildAllocation } from "#db/attendee-types.ts";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { Currency } from "#payment/money.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";

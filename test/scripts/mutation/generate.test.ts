@@ -269,6 +269,7 @@ describe("generateMutants", () => {
       const d = x ?? [];
       const e = x ?? {};
       const f = x ?? new Map();
+      const g = x ?? (() => 1);
     `);
     expect(skipped).not.toContain("?? -> ||");
 
@@ -278,5 +279,19 @@ describe("generateMutants", () => {
       const c = x ?? true;
     `);
     expect(kept.filter((label) => label === "?? -> ||")).toHaveLength(3);
+  });
+
+  test("skips = -> += on DOM text/class properties and keeps ordinary assignments", () => {
+    const domLabels = mutationLabels(`
+      el.className = "btn";
+      el.textContent = "Save";
+      el.innerHTML = "<p>Hi</p>";
+    `);
+    expect(domLabels).not.toContain("= -> +=");
+
+    const plainLabels = mutationLabels(`
+      count = 5;
+    `);
+    expect(plainLabels).toContain("= -> +=");
   });
 });

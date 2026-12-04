@@ -1,3 +1,4 @@
+// effects: pure
 /** Pure child capacity and pricing helpers. They compute the effective max a
  * parent can book once its children are counted, the questions still owed by a
  * child, the per-child price (fixed, inherited, or "from" under a customisable

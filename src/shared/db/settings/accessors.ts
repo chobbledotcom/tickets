@@ -11,12 +11,15 @@
  * writers (raw strings, last-modified timestamps).
  */
 
-import { snapGetters } from "#db/settings/namespace.ts";
 import {
   encryptedUpdate,
   plaintextUpdate,
   writeRaw,
 } from "#db/settings/raw-writes.ts";
+import {
+  isReadableValueSetting,
+  type ReadableValueSetting,
+} from "#db/settings/read.ts";
 import {
   type BoolSettingKey,
   type SettingsData,
@@ -31,18 +34,8 @@ import {
   STRING_ACCESSORS,
   type StringAccessors,
 } from "#shared/settings/registry.ts";
-import {
-  VALUE_SETTING_DEFINITIONS,
-  type ValueSettingDefinition,
-} from "#shared/settings/values.ts";
+import { VALUE_SETTING_DEFINITIONS } from "#shared/settings/values.ts";
 
-/** Sync getter per accessor entry, typed by the underlying snapshot field so
- * sealed settings (for example, the bulk-email draft) keep their brand. */
-type StringGetters = {
-  readonly [K in keyof StringAccessors]: SettingsData[StringAccessors[K]["key"]];
-};
-
-/** Writable accessor names (entries without readOnly). */
 type WritableAccessor = {
   [K in keyof StringAccessors]: StringAccessors[K] extends { readOnly: true }
     ? never
@@ -57,24 +50,16 @@ type StringUpdaters = {
   ) => Promise<void>;
 };
 
-type ReadableValueSetting = Exclude<ValueSettingDefinition, { access: "none" }>;
 type WritableValueSetting = Exclude<
   ReadableValueSetting,
   { access: "readOnly" }
 >;
-
-type ValueGetters = {
-  readonly [Definition in ReadableValueSetting as CamelWord<
-    Definition["key"]
-  >]: SettingsData[Definition["key"]];
-};
 
 type ValueUpdaters = {
   [Definition in WritableValueSetting as CamelWord<Definition["key"]>]: (
     v: SettingsData[Definition["key"]],
   ) => Promise<void>;
 };
-
 const ENCRYPTED_KEY_SET: ReadonlySet<string> = new Set(ENCRYPTED_KEYS);
 
 export { ENCRYPTED_KEY_SET };
@@ -132,12 +117,6 @@ const valueWriter = (
   if (definition.kind === "bool") return boolUpdate(definition.key);
   return rawUpdate(definition.key);
 };
-
-const isReadable = (
-  definition: ValueSettingDefinition,
-): definition is ReadableValueSetting =>
-  !("access" in definition && definition.access === "none");
-
 const stringEntry = ([name, spec]: [string, AccessorSpec]): AccessorEntry => ({
   key: spec.key,
   name,
@@ -150,29 +129,18 @@ const valueEntry = (definition: ReadableValueSetting): AccessorEntry => ({
   write: valueWriter(definition),
 });
 
-/** Build the generated getters and updaters over the registry. */
-const buildAccessors = (): {
-  getters: StringGetters & ValueGetters;
-  updaters: StringUpdaters & ValueUpdaters;
-} => {
+/** Build the generated updaters over the registry. */
+const buildUpdaters = (): StringUpdaters & ValueUpdaters => {
   const entries = [
     ...Object.entries<AccessorSpec>(STRING_ACCESSORS).map(stringEntry),
-    ...VALUE_SETTING_DEFINITIONS.filter(isReadable).map(valueEntry),
+    ...VALUE_SETTING_DEFINITIONS.filter(isReadableValueSetting).map(valueEntry),
   ];
-  const getters = snapGetters(
-    Object.fromEntries(entries.map((entry) => [entry.name, entry.key])),
-  );
-  const updaters = Object.fromEntries(
+  return Object.fromEntries(
     entries.flatMap((entry) =>
       entry.write === null ? [] : [[entry.name, entry.write]],
     ),
-  );
-  return {
-    getters: getters as StringGetters & ValueGetters,
-    updaters: updaters as StringUpdaters & ValueUpdaters,
-  };
+  ) as StringUpdaters & ValueUpdaters;
 };
 
-/** Built accessor pairs: getters to merge onto the namespace, writers to
- *  spread onto `settings.update`. */
-export const generatedAccessors = buildAccessors();
+/** Generated async writers to spread onto `settings.update`. */
+export const generatedUpdaters = buildUpdaters();

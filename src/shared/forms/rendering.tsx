@@ -1,3 +1,4 @@
+// effects: pure
 import { isNotNullish, joinStrings, map, pipe } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";

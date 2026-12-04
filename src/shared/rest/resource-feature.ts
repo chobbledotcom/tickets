@@ -4,7 +4,7 @@
  */
 
 import { mapValues } from "@std/collections";
-import { settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";

@@ -454,19 +454,6 @@
       ]
     }
   ],
-  "src/shared/db/attendees/balance.ts": [
-    {
-      "path": [
-        {
-          "name": "SettleBalanceResult"
-        }
-      ],
-      "fields": [
-        "amount",
-        "listingId"
-      ]
-    }
-  ],
   "src/shared/db/attendees/capacity/range.ts": [
     {
       "path": [
@@ -794,23 +781,6 @@
       "fields": [
         "created",
         "provider_id"
-      ]
-    }
-  ],
-  "src/shared/email-renderer.ts": [
-    {
-      "path": [
-        {
-          "name": "TemplateData"
-        }
-      ],
-      "fields": [
-        "amount_owed",
-        "attendee",
-        "currency",
-        "entries",
-        "listing_names",
-        "ticket_url"
       ]
     }
   ],
@@ -1818,34 +1788,6 @@
       ]
     }
   ],
-  "src/shared/sms/gateway.ts": [
-    {
-      "path": [
-        {
-          "name": "EncryptedMessagePayload"
-        },
-        {
-          "name": "textMessage"
-        }
-      ],
-      "fields": [
-        "text"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "EncryptedMessagePayload"
-        }
-      ],
-      "fields": [
-        "isEncrypted",
-        "phoneNumbers",
-        "textMessage",
-        "withDeliveryReport"
-      ]
-    }
-  ],
   "src/shared/square/client.ts": [
     {
       "path": [
@@ -1901,35 +1843,6 @@
       ],
       "fields": [
         "id"
-      ]
-    }
-  ],
-  "src/shared/stripe/client.ts": [
-    {
-      "path": [
-        {
-          "name": "StripeCheckoutSessionCreateParams"
-        }
-      ],
-      "fields": [
-        "cancel_url",
-        "customer_email",
-        "expires_at",
-        "metadata",
-        "payment_method_types",
-        "success_url"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "StripeWebhookEndpointCreateParams"
-        }
-      ],
-      "fields": [
-        "api_version",
-        "enabled_events",
-        "url"
       ]
     }
   ],
@@ -1997,23 +1910,6 @@
       ]
     }
   ],
-  "src/shared/webhook.ts": [
-    {
-      "path": [
-        {
-          "name": "WebhookTicket"
-        }
-      ],
-      "fields": [
-        "date",
-        "listing_name",
-        "listing_slug",
-        "quantity",
-        "ticket_token",
-        "unit_price"
-      ]
-    }
-  ],
   "src/shared/webhook/delivery.ts": [
     {
       "path": [
@@ -2037,34 +1933,6 @@
       "fields": [
         "setMode",
         "view"
-      ]
-    }
-  ],
-  "src/ui/templates/admin/backup.tsx": [
-    {
-      "path": [
-        {
-          "name": "BackupPageState"
-        },
-        {
-          "name": "createBlocked"
-        }
-      ],
-      "fields": [
-        "available",
-        "needed"
-      ]
-    }
-  ],
-  "src/ui/templates/admin/bulk-email.tsx": [
-    {
-      "path": [
-        {
-          "name": "BulkEmailPreviewState"
-        }
-      ],
-      "fields": [
-        "recipientCount"
       ]
     }
   ],
@@ -2125,18 +1993,6 @@
       ]
     }
   ],
-  "src/ui/templates/admin/listings/types.ts": [
-    {
-      "path": [
-        {
-          "name": "ListingPanelOptions"
-        }
-      ],
-      "fields": [
-        "hasEmailableAttendees"
-      ]
-    }
-  ],
   "src/ui/templates/admin/modifiers/links.tsx": [
     {
       "path": [
@@ -2182,7 +2038,6 @@
         }
       ],
       "fields": [
-        "currentUserId",
         "error",
         "success"
       ]

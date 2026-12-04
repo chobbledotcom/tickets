@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * A CSRF-protected POST form that ends with a single save-style submit button.
  *

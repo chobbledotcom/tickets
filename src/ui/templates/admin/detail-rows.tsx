@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared detail table rows for admin pages (listing, group, calendar)
  */

@@ -1,13 +1,16 @@
-import { settings } from "#db/settings.ts";
+// effects: pure
+import { settingsRead as settings } from "#db/settings/read.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import {
   flashConsumed,
   getFlash,
   getFlashFormId,
 } from "#shared/flash-context.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { appendIframeParam } from "#shared/request-context.ts";
+import {
+  appendIframeParam,
+  getCurrentCsrfToken,
+} from "#shared/request-context.ts";
 
 export const CsrfForm = ({
   action,

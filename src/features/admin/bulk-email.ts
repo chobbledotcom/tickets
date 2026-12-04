@@ -289,7 +289,6 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
       ),
       providerLabel:
         canBulkSend && config ? EMAIL_PROVIDER_LABELS[config.provider] : "",
-      recipientCount: recipients.length,
       sendableCount: sendable.length,
       sendableEmails: sendable,
       skippedCount: skipped,

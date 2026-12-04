@@ -1,3 +1,4 @@
+// effects: pure
 /** The data an invoice body renders from, and the one render into HTML. */
 
 import { t } from "#i18n";
