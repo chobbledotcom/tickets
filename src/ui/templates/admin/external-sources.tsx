@@ -64,23 +64,15 @@ const addressCell = ({ link, source }: ExternalLinkMatch): Child => {
 };
 
 const linkColumns: TableColumn<ExternalLinkMatch>[] = [
-  translatedTableColumn(
-    "record",
-    "features.external_sources.record",
-    ({ link }) => recordLink(link),
+  translatedTableColumn("features.external_sources.record", ({ link }) =>
+    recordLink(link),
   ),
   translatedTableColumn(
-    "external_id",
     "features.external_sources.external_id",
     ({ link }) => link.externalId ?? t("features.external_sources.not_named"),
   ),
+  translatedTableColumn("features.external_sources.address", addressCell),
   translatedTableColumn(
-    "address",
-    "features.external_sources.address",
-    addressCell,
-  ),
-  translatedTableColumn(
-    "created",
     "features.external_sources.created",
     ({ link }) => link.created,
   ),

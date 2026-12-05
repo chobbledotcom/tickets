@@ -235,12 +235,10 @@ const PreviousBookingsTable = ({
           </a>
         ),
         header: t("attendee_form.col_booking_date"),
-        key: "date",
       },
       {
         cell: (booking) => booking.statusName ?? t("attendee_form.status_none"),
         header: t("attendee_form.col_status"),
-        key: "status",
       },
       {
         cell: (booking) =>
@@ -248,13 +246,11 @@ const PreviousBookingsTable = ({
             .map((item) => quantityLabel(item.quantity, item.name))
             .join(", "),
         header: t("attendee_form.col_items"),
-        key: "items",
       },
       {
         cell: (booking) => formatCurrency(booking.totalValue),
         class: "amount",
         header: t("attendee_form.col_value"),
-        key: "value",
       },
     ]),
     bookings,

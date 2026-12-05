@@ -51,14 +51,19 @@ const attributeListingLink = linkCell(
   (listing) => (listing.active ? undefined : "muted"),
 );
 
-const attributeListingColumns: readonly TableColumn<AttributeListingRow>[] = [
-  translatedTableColumn("listing", "terms.listing", attributeListingLink),
-  translatedTableColumn("options", "attributes.options_column", (listing) =>
-    listing.optionTexts.join(", "),
-  ),
-];
+const attributeListingColumn: TableColumn<AttributeListingRow> =
+  translatedTableColumn("terms.listing", attributeListingLink);
 
-const attributeListingsTable = defineTable(attributeListingColumns);
+const attributeOptionColumn: TableColumn<AttributeListingRow> =
+  translatedTableColumn("attributes.options_column", (listing) =>
+    listing.optionTexts.join(", "),
+  );
+
+const attributeListingsOnlyTable = defineTable([attributeListingColumn]);
+const attributeListingsWithOptionsTable = defineTable([
+  attributeListingColumn,
+  attributeOptionColumn,
+]);
 
 /** Where one of an attribute's options is edited or deleted. */
 const optionPath = (
@@ -83,13 +88,11 @@ export const adminAttributesPage = (
           attributeName,
         ),
         header: t("attributes.attribute_column"),
-        key: "attribute",
       },
       {
         cell: (attribute) => attribute.options.length,
         class: "quantity",
         header: t("attributes.options_column"),
-        key: "options",
       },
     ],
     emptyText: t("attributes.none"),
@@ -116,9 +119,12 @@ const AttributeListingsTable = ({
   showOptions: boolean;
 }): JSX.Element =>
   itemsOrEmptyNote(listings, <em>{emptyText}</em>, (rows) =>
-    renderTable(attributeListingsTable, rows, {
-      columnKeys: showOptions ? ["listing", "options"] : ["listing"],
-    }),
+    renderTable(
+      showOptions
+        ? attributeListingsWithOptionsTable
+        : attributeListingsOnlyTable,
+      rows,
+    ),
   );
 
 /** The data the attribute detail page shows beyond the attribute itself: how

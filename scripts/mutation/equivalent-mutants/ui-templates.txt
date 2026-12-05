@@ -24,50 +24,12 @@ src/ui/templates/attendee-table/columns.tsx::email.cell~1c5tvxb  || → ?? audit
 # and `> 0` and `> 1` agree on both.
 src/ui/templates/admin/calendar.tsx::adminCalendarPage.body~1bmsecb  0→1 audited:094szfg # sharedRows is buildSharedDetailRows output without skipAttendees: one attendee-count row plus buildCheckedInRows (always at least one row), so the length is 0 or at least 2 — `> 0` and `> 1` pick the same branch on both
 
-# questions list page (ui/templates/admin/questions.tsx) — column keys the page
-# never reads back, and a Map.get fallback over always-truthy arrays.
-src/ui/templates/admin/questions.tsx::adminQuestionsPage.columns.key~0eka7sm  question → "" audited:18itvzs # a column `key` is read only by renderTable's columnKeys/hiddenKeys lookups and saved-filter value rendering; reorderableListPage renders the questions table with only reorder options — no columnKeys, hiddenKeys, or filter — so this key is never read
-src/ui/templates/admin/questions.tsx::adminQuestionsPage.columns.key~1c98v7j  answers → "" audited:18itvzs # same as questions.tsx:170:14 — the questions list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-src/ui/templates/admin/questions.tsx::adminQuestionsPage.columns.key~08wyblh  listings → "" audited:18itvzs # same as questions.tsx:170:14 — the questions list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-
-# backups page (ui/templates/admin/backup.tsx) — column keys the page never
-# reads back, same class as the questions list table above.
-src/ui/templates/admin/backup.tsx::backupsTable.key~1353jpe  created → "" audited:1yglink # a column `key` is read only by renderTable's columnKeys/hiddenKeys lookups and saved-filter value rendering; adminBackupPage renders the backups table with none of those options, so this key is never read
-src/ui/templates/admin/backup.tsx::backupsTable.key~1o7pzgq  timestamp → "" audited:1yglink # same as backup.tsx's created key — the backups table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-src/ui/templates/admin/backup.tsx::backupsTable.key~1tpb30l  size → "" audited:1yglink # same as backup.tsx's created key — the backups table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-src/ui/templates/admin/backup.tsx::backupsTable.key~120g5gv  actions → "" audited:1yglink # same as backup.tsx's created key — the backups table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-# news list page (ui/templates/admin/news.tsx) — column keys the page never
-# reads back, same class as the backups list table above.
-src/ui/templates/admin/news.tsx::newsColumns.key~1qw07sv  name → "" audited:0wn0ula # a column `key` is read only by renderTable's columnKeys/hiddenKeys lookups and saved-filter value rendering; newsPages renders the news table with none of those options, so this key is never read
-src/ui/templates/admin/news.tsx::newsColumns.key~1353jpe  created → "" audited:0wn0ula # same as news.tsx's name key — the news list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-src/ui/templates/admin/news.tsx::newsColumns.key~1rsequ7  delete → "" audited:0wn0ula # same as news.tsx's name key — the news list table is rendered without columnKeys, hiddenKeys, or filters, so its column keys are never read
-src/ui/templates/admin/settings-statuses.tsx::statusColumns~1m0nc07  flags → "" audited:0oj6dv6 # the statuses list renders these columns with only a reorder option, so it supplies no columnKeys, no hiddenKeys, and no filters, and statusColumns never reaches renderColumnReference, so no reader of a column key is in play
-# attributes list (ui/templates/admin/attributes.tsx) — column keys nothing
-# reads back, same class as the statuses table above.
-src/ui/templates/admin/attributes.tsx::adminAttributesPage.columns.key~0vgsq6i  attribute → "" audited:1fh4d3o # reorderableListPage renders these columns through renderTable with a reorder option and nothing else, so it supplies no columnKeys, no hiddenKeys, and no filters, and the table never reaches renderColumnReference
-src/ui/templates/admin/attributes.tsx::adminAttributesPage.columns.key~0flrsnk  options → "" audited:1fh4d3o # same as the attribute key above — the attributes list supplies only reorder, so no reader of a column key is in play
-# groups list — one more table whose column keys nothing reads back.
-src/ui/templates/admin/groups/pages.tsx::groupColumns~0ixy9zk  name → "" audited:1ahxfst # groupPages renders these columns with nothing else, so it supplies no columnKeys, no hiddenKeys, and no filters, and groupColumns never reaches renderColumnReference
-src/ui/templates/admin/groups/pages.tsx::groupColumns~1bp6sm8  slug → "" audited:1ahxfst # same as the name key above — the groups list supplies none of them, so no reader of a column key is in play
 src/ui/templates/admin/logistics.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:1h8woep # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1bqq4sr ??→|| audited:0u819g4 # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 
 # schema-atlas.tsx: formatTimeAgo returns a formatted string or null, never
 # "", so ?? and || pick the same side for every input.
 src/ui/templates/admin/schema-atlas.tsx::UnansweredMoneySection~15crpim ??→|| audited:149t04i # formatTimeAgo → string|null, never ""
-
-# builder.tsx and list-parts.tsx: the two built-sites tables render every
-# column with no columnKeys or hiddenKeys passed, so a column's key reaches
-# no rendered output.
-src/ui/templates/admin/builder.tsx::builtSitesTable~0ytajae name→"" audited:1kypnnr # renderTable(builtSitesTable, sites) filters by key only when columnKeys/hiddenKeys are passed, and this page passes neither
-src/ui/templates/admin/builder.tsx::builtSitesTable~0l4ob4i url→"" audited:1kypnnr # same: the key reaches no rendered output on this page
-src/ui/templates/admin/builder.tsx::builtSitesTable~0w4j3rw built→"" audited:1kypnnr # same: the key reaches no rendered output on this page
-src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~0xw6dmx@1 name→"" audited:0x6wcuh # same: renderTable(builtSitesTable, sites) passes no columnKeys or hiddenKeys, so no code path reads the column key
-src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~0xw6dmx@2 name→"" audited:0x6wcuh # same: renderTable(builtSitesTable, sites) passes no columnKeys or hiddenKeys, so no code path reads the column key
-src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~0wl4rmg site_url→"" audited:1o8gw8z # same: this table renders with no columnKeys or hiddenKeys
-src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~0g1lcco status→"" audited:1o8gw8z # same: this table renders with no columnKeys or hiddenKeys
-src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~1szmvt4 updates→"" audited:1o8gw8z # same: this table renders with no columnKeys or hiddenKeys
-src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~13trush read_only→"" audited:0x6wcuh # same: this table renders with no columnKeys or hiddenKeys
 
 # seeds.tsx: the page passes no nav route, and no nav section owns the empty
 # string, so any non-route value renders the same unhighlighted nav.
@@ -77,81 +39,22 @@ src/ui/templates/admin/built-sites/list-parts.tsx::builtSiteColumns~13trush read
 # fallback here is "", so for null and for a submitted "" both operators
 # render the same empty value; no stashed state can tell them apart.
 src/ui/templates/admin/attendees.tsx::adminBlockedRefundAttendeePage~0077u6j  refund → "" audited:14szjn2 # a disabled confirm page renders no form, so this action segment is never read
-# api-keys key table — same class as the name key — column keys nothing reads back.
-src/ui/templates/admin/api-keys.tsx::apiKeyColumns~171hyss  name → "" audited:0sd2oci # the key table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/api-keys.tsx::apiKeyColumns~1pdocf9  created → "" audited:0sd2oci # same as the name key — the key table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/api-keys.tsx::apiKeyColumns~13k1qvy  last_used → "" audited:0sd2oci # same as the name key — the key table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/api-field-table.tsx::fieldTable~19eegd3  field → "" audited:1s3iy3i # the field table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/api-field-table.tsx::fieldTable~1guipl4  value → "" audited:1s3iy3i # same as the field key — the field table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/api-field-table.tsx::fieldTable~14xs3kd  required → "" audited:1s3iy3i # same as the field key — the field table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/api-field-table.tsx::fieldTable~0ythlfd  default → "" audited:1s3iy3i # same as the field key — the field table renders without columnKeys, hiddenKeys, or filters
 
-# users list table (users.tsx) — same class as the api-keys key table above:
-# adminUsersPage is usersTable's only consumer and passes no options at all.
-src/ui/templates/admin/users.tsx::usersTable.key~032i62y  username → "" audited:0p3le0z # the users table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/users.tsx::usersTable.key~0istrgi  role → "" audited:0p3le0z # same as the username key — the users table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/users.tsx::usersTable.key~14rcnj0  status → "" audited:0p3le0z # same as the username key — the users table renders without columnKeys, hiddenKeys, or filters
-
-# renewal-tier summary table (built-sites) — same class as the key table above:
-# RenewalTierSummary renders it with no options at all.
-src/ui/templates/admin/built-sites/renewal-summary.tsx::renewalTierColumns~1dx691i  tier → "" audited:1kfgkpv # the tier table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/built-sites/renewal-summary.tsx::renewalTierColumns~1ade4co months→""  audited:1gau3x2   # same as the tier key — the tier table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/built-sites/renewal-summary.tsx::renewalTierColumns~1jnql9f price→""  audited:1gau3x2   # same as the tier key — the tier table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/built-sites/renewal-summary.tsx::renewalTierColumns~0d5o4n9 units→""  audited:1gau3x2   # same as the tier key — the tier table renders without columnKeys, hiddenKeys, or filters
-
-# availability checker table — same class as the renewal tiers above: the
-# checker renders it with only a table class, so nothing reads a column key.
-src/ui/templates/admin/availability-checker.tsx::availabilityColumns.key~1i3cwde  select → "" audited:1h8qti0 # the availability table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/availability-checker.tsx::availabilityColumns~1y9hpxw  listing → "" audited:1h8qti0 # same as the select key — the availability table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/availability-checker.tsx::availabilityColumns~15bbaul  remaining → "" audited:1h8qti0 # same as the select key — the availability table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/availability-checker.tsx::availabilityColumns~1ra2ram  price → "" audited:1h8qti0 # same as the select key — the availability table renders without columnKeys, hiddenKeys, or filters
-
-# attendee detail — booking column keys the bookings table never reads back
-# (it renders with only a context and a foot row), and two fallbacks whose
-# left side can never be falsy-but-non-null.
-src/ui/templates/admin/attendee-detail.tsx::bookingColumns~03nl6ao  listing → "" audited:04duq4z # the bookings table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/attendee-detail.tsx::bookingColumns~1tza93f  date → "" audited:1nuaq2o # same as the listing key — the bookings table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-detail.tsx::bookingColumns~15kw9kh  quantity → "" audited:1nuaq2o # same as the listing key — the bookings table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-detail.tsx::bookingColumns~1qmkhvv  status → "" audited:1nuaq2o # same as the listing key — the bookings table renders without columnKeys, hiddenKeys, or filters
+# attendee detail — fallbacks whose left side can never be falsy-but-non-null.
 src/ui/templates/admin/attendee-detail.tsx::bookingColumns.parent~1ekfd23  ?? → || audited:12fbvx8 # nameByListingId holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the empty fallback is the only falsy string, and it cannot occur
 src/ui/templates/admin/attendee-detail.tsx::bookingColumns~1ehb1cm  ?? → || audited:1nuaq2o # BookingStatusBadges returns a div element or null, and an element object is always truthy, so ?? and || pick the same side
 
-# attendee-form listing editor — column keys the editor table never reads
-# back, and two fallbacks whose left side can never be falsy-but-non-null.
-src/ui/templates/admin/attendee-form/listing-editor.tsx::nameColumn~1atxr96  listing → "" audited:0pxn7e8 # the editor table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/ui/templates/admin/attendee-form/listing-editor.tsx::datesColumn~008ukrh  dates → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-form/listing-editor.tsx::quantityColumn~03jcc13  quantity → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-form/listing-editor.tsx::priceColumn~0gnuw7d  price → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/attendee-form/listing-editor.tsx::noticesColumn.key~0s9jed5  notices → "" audited:0pxn7e8 # same as the listing key — the editor table renders without columnKeys, hiddenKeys, or filters
+# attendee-form listing editor — fallbacks whose left side can never be falsy-but-non-null.
 src/ui/templates/admin/attendee-form/listing-editor.tsx::listingNameCell.quantity~0qpkr8t  0 → 1 audited:0pxn7e8 # with no booking, checkedIn is 0, and BookingStatusBadges reads quantity only when checkedIn is above 0
 src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8  ?? → || audited:0pxn7e8 # parentNamesById holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the falsy fallback cannot occur
 
-# servicing pages (features/admin/servicing) — three tables whose column keys
-# nothing reads back (each renderTable call passes no columnKeys, hiddenKeys,
-# or filters), and fallbacks whose left side can never be falsy-but-non-null.
-src/features/admin/servicing/page.tsx::servicingListingsTable~0nw80un  listing → "" audited:03esa6u # the servicing listings table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/features/admin/servicing/page.tsx::servicingListingsTable~0pm0v8z quantity→""  audited:0youul6   # same as the listing key — the servicing listings table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingCostsTable~0odr3ie  listing → "" audited:03esa6u # the costs table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/features/admin/servicing/page.tsx::servicingCostsTable~1an2t00  date → "" audited:1mik3q3 # same as the listing key — the costs table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingCostsTable~1di7dor  amount → "" audited:03esa6u # same as the listing key — the costs table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingCostsTable~0727n96  note → "" audited:03esa6u # same as the listing key — the costs table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingCostsTable~0g8rkej  actions → "" audited:03esa6u # same as the listing key — the costs table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingEventsTable~1a6aadf  name → "" audited:03esa6u # the events table renders without columnKeys, hiddenKeys, or filters, so no code path reads its column keys
-src/features/admin/servicing/page.tsx::servicingEventsTable~0gqe9hj  date → "" audited:03esa6u # same as the name key — the events table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingEventsTable~06l76zw  listings → "" audited:03esa6u # same as the name key — the events table renders without columnKeys, hiddenKeys, or filters
-src/features/admin/servicing/page.tsx::servicingEventsTable~1di7ynd  quantity → "" audited:03esa6u # same as the name key — the events table renders without columnKeys, hiddenKeys, or filters
+# servicing pages (features/admin/servicing) — fallbacks whose left side can
+# never be falsy-but-non-null.
 src/features/admin/servicing/page.tsx::firstBookingDate~1fk4ln1  ?? → || audited:03esa6u # find() only returns a booking whose date is a truthy string, so the found side is never falsy and ?? and || agree on every input
 src/features/admin/servicing/page.tsx::firstBookingDuration~115f2gu  ?? → || audited:03esa6u # find() only returns a booking whose durationDays is a truthy number, so the found side is never falsy and ?? and || agree on every input
 src/features/admin/servicing/page.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:03esa6u # costListingNames holds listing names, and a listing name is required and saved non-empty, so the left side is undefined or a non-empty string — the fallback cannot differ
 src/features/admin/servicing/page.tsx::servicingEventsTable~0rgbx6b  ?? → || audited:03esa6u # the listings join reads fieldById("name") of listing rows, and a listing name is required and saved non-empty — the left side is undefined or a non-empty string, so ?? and || agree
 src/features/admin/servicing/page.tsx::renderServicingPage.title~0y52sh9  ?? → || audited:03esa6u # event?.name is undefined or a stored event name, and an event name is required, so ?? and || pick the same title for every event
-
-# The group form's package member table — the column keys configure a
-# renderTable call that names no columns.
-src/ui/templates/admin/groups/form.tsx::packageMembersTable~1d0ja3s  name → "" audited:0incwak # renderTable draws packageMembersTable with no columnKeys, hiddenKeys, or filters, so the column key names no DOM output on that path
-src/ui/templates/admin/groups/form.tsx::packageMembersTable.key~0xky529  price → "" audited:0incwak # same as the name key — the members table renders without columnKeys, hiddenKeys, or filters
-src/ui/templates/admin/groups/form.tsx::packageMembersTable.key~0obhtqh  quantity → "" audited:0incwak # same as the name key — the members table renders without columnKeys, hiddenKeys, or filters
-
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a
 # string and a boolean, so `??` and `||` pick the same fallback on every input.

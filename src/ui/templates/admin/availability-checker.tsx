@@ -62,11 +62,9 @@ const availabilityColumns: readonly TableColumn<AvailabilityRow>[] = [
     header: () => (
       <span class="visually-hidden">{t("availability.select")}</span>
     ),
-    key: "select",
   },
-  translatedTableColumn("listing", "availability.listing", adminListingLink),
+  translatedTableColumn("availability.listing", adminListingLink),
   translatedTableColumn(
-    "remaining",
     "availability.remaining",
     (row) => `${row.remaining}/${row.total}`,
     {
@@ -76,7 +74,7 @@ const availabilityColumns: readonly TableColumn<AvailabilityRow>[] = [
       class: "quantity",
     },
   ),
-  translatedTableColumn("price", "availability.price", priceLabel, {
+  translatedTableColumn("availability.price", priceLabel, {
     class: "amount",
   }),
 ];

@@ -18,8 +18,8 @@ const groupLink = (group: Group): JSX.Element => (
 );
 
 const groupColumns: readonly TableColumn<Group>[] = [
-  translatedTableColumn("name", "common.name", groupLink),
-  translatedTableColumn("slug", "common.slug", (group) => group.slug),
+  translatedTableColumn("common.name", groupLink),
+  translatedTableColumn("common.slug", (group) => group.slug),
 ];
 
 export const groupPages = defineRecordPages(groupRecord, {

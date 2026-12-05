@@ -28,12 +28,11 @@ const ITEMS: Item[] = [
 ];
 
 const COLUMNS: readonly TableColumn<Item>[] = [
-  { cell: (item) => item.name, header: "Name", key: "name" },
+  { cell: (item) => item.name, header: "Name" },
   {
     cell: (item) => item.count,
     class: "quantity",
     header: "Uses",
-    key: "uses",
   },
 ];
 

@@ -29,9 +29,8 @@ const headerText = (header: unknown): string =>
 describe("fieldTableColumns", () => {
   beforeAll(setupAdminPageTest);
 
-  test("builds one column per field, keyed and headed by the field", () => {
+  test("builds one column per field, headed by the field", () => {
     const columns = fieldTableColumns(FIELDS, (r) => `/edit/${r.id}`);
-    expect(columns.map((column) => column.key)).toEqual(["name", "starts"]);
     expect(columns.map((column) => headerText(column.header))).toEqual([
       "End date",
       "Start date",

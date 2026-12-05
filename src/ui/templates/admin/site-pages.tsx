@@ -85,7 +85,6 @@ const pageColumns = <T,>(
   actions: {
     cell: (row) => <DeleteLink id={pageOf(row).id} />,
     header: "",
-    key: "actions",
   },
   name: {
     cell: (row) => {
@@ -93,7 +92,6 @@ const pageColumns = <T,>(
       return <PageNameLink id={page.id} name={page.name} />;
     },
     header: translatedTableHeader("site.pages.name_column"),
-    key: "name",
   },
 });
 
@@ -105,7 +103,6 @@ const nestedPageColumns = pageColumns(nestedPage);
 const nestedPageTable = defineTable<NestedPageRow>([
   nestedPageColumns.name,
   translatedTableColumn(
-    "parent",
     "site.pages.parent_column",
     ({ parentName }) => parentName,
   ),
@@ -125,7 +122,6 @@ const pageTables = (
         {
           cell: (page) => <code>/page/{page.slug}</code>,
           header: t("common.slug"),
-          key: "slug",
         },
         ownPageColumns.actions,
       ],
@@ -233,12 +229,10 @@ export const sitePageItemsPanel = (model: EditModel): JSX.Element => {
             {
               cell: (item) => t(`site.pages.type.${item.type}`),
               header: t("site.pages.item_type_column"),
-              key: "type",
             },
             {
               cell: (item) => item.label,
               header: t("site.pages.name_column"),
-              key: "name",
             },
             {
               cell: (item) => (
@@ -247,7 +241,6 @@ export const sitePageItemsPanel = (model: EditModel): JSX.Element => {
                 </InlineFormButton>
               ),
               header: "",
-              key: "actions",
             },
           ],
           reorder: ORDERED_LISTS.sitePageItem.column(page.id),

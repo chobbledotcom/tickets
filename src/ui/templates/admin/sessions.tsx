@@ -16,14 +16,13 @@ import type { AdminSession, Session } from "#types";
 
 const sessionColumns: readonly TableColumn<Session, string>[] = [
   translatedTableColumn(
-    "token",
     "sessions.col.token",
     (session) => `${session.token.slice(0, 8)}...`,
   ),
-  translatedTableColumn("expires", "sessions.col.expires", (session) =>
+  translatedTableColumn("sessions.col.expires", (session) =>
     formatDatetimeShort(new Date(session.expires).toISOString()),
   ),
-  translatedTableColumn("status", "common.status", (session, currentToken) =>
+  translatedTableColumn("common.status", (session, currentToken) =>
     session.token === currentToken ? <mark>{t("sessions.current")}</mark> : "",
   ),
 ];

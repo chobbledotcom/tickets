@@ -220,9 +220,7 @@ describe("the spec's list facet", () => {
     renderAdminPageSpec({
       guide: "packages",
       list: {
-        columns: [
-          { cell: (name) => <p>{name}</p>, header: () => "Name", key: "name" },
-        ],
+        columns: [{ cell: (name) => <p>{name}</p>, header: () => "Name" }],
         empty: <p>Nothing yet</p>,
         intro: <h2>Groups</h2>,
         items,

@@ -24,10 +24,7 @@ import {
 import { tableColumnText } from "#templates/components/table.tsx";
 import { hasTicketQuantity } from "#types";
 
-type AttendeeRenderer = Omit<
-  TableColumn<AttendeeTableRow, AttendeeColumnOpts, AttendeeColumnKey>,
-  "key"
->;
+type AttendeeRenderer = TableColumn<AttendeeTableRow, AttendeeColumnOpts>;
 
 const attendeeColumnText = tableColumnText("admin.attendee_table.column");
 
