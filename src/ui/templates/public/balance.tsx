@@ -25,13 +25,11 @@ const orderSummaryTable = defineTable<LineItem>([
   {
     cell: (line) => line.name,
     header: () => t("public_balance.item"),
-    key: "item",
   },
   {
     cell: (line) => line.quantity,
     class: "quantity",
     header: () => t("common.qty"),
-    key: "quantity",
   },
 ]);
 

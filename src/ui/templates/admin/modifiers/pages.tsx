@@ -104,25 +104,21 @@ const modifierColumns: readonly TableColumn<Modifier>[] = [
   {
     cell: ruleSummary,
     header: () => t("modifiers.rule_column"),
-    key: "rule",
   },
   {
     cell: (modifier) => modifier.totalUses,
     class: "quantity",
     header: () => t("modifiers.uses_column"),
-    key: "uses",
   },
   {
     cell: (modifier) => modifier.usageCount,
     class: "quantity",
     header: () => t("modifiers.orders_column"),
-    key: "orders",
   },
   {
     cell: (modifier) => formatCurrency(modifier.totalRevenue),
     class: "amount",
     header: () => t("modifiers.revenue_column"),
-    key: "revenue",
   },
 ];
 

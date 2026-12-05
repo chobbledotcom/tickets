@@ -44,17 +44,14 @@ const backupsTable = defineTable<BackupEntry>([
   {
     cell: (backup) => backup.label,
     header: () => t("common.created"),
-    key: "created",
   },
   {
     cell: (backup) => <code>{backup.timestamp}</code>,
     header: () => t("backup.table_timestamp"),
-    key: "timestamp",
   },
   {
     cell: (backup) => backup.sizeLabel,
     header: () => t("backup.table_size"),
-    key: "size",
   },
   {
     cell: (backup) => (
@@ -64,7 +61,6 @@ const backupsTable = defineTable<BackupEntry>([
     ),
     class: "actions",
     header: () => t("common.actions"),
-    key: "actions",
   },
 ]);
 

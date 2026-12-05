@@ -24,17 +24,16 @@ const valueText = (value: ValueForm): string =>
   });
 
 const fieldTable = defineTable<FieldDocRow>([
-  translatedTableColumn("field", "api_keys.fields.col.field", (row) => (
+  translatedTableColumn("api_keys.fields.col.field", (row) => (
     <code>{row.key}</code>
   )),
-  translatedTableColumn("value", "api_keys.fields.col.value", (row) =>
+  translatedTableColumn("api_keys.fields.col.value", (row) =>
     valueText(row.value),
   ),
-  translatedTableColumn("required", "api_keys.fields.col.required", (row) =>
+  translatedTableColumn("api_keys.fields.col.required", (row) =>
     t(row.required ? "common.yes" : "common.no"),
   ),
   translatedTableColumn(
-    "default",
     "api_keys.fields.col.default",
     (row) => row.defaultJson !== null && <code>{row.defaultJson}</code>,
   ),

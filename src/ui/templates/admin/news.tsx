@@ -30,17 +30,14 @@ const newsColumns: readonly TableColumn<NewsPostSummary>[] = [
       <WritableLink href={`${LIST}/${post.id}/edit`}>{post.name}</WritableLink>
     ),
     header: () => t("news.name_column"),
-    key: "name",
   },
   {
     cell: (post) => formatDatetimeShort(post.created),
     header: () => t("news.created_column"),
-    key: "created",
   },
   {
     cell: (post) => <DeleteLink id={post.id} />,
     header: "",
-    key: "delete",
   },
 ];
 

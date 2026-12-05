@@ -81,7 +81,7 @@ type PackageMembersProps = {
 };
 
 const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
-  translatedTableColumn("name", "common.name", (listing) => listing.name),
+  translatedTableColumn("common.name", (listing) => listing.name),
   {
     cell: (listing, members) => {
       const member = members.get(listing.id);
@@ -106,7 +106,6 @@ const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
       );
     },
     header: () => t("fields.group.package_price"),
-    key: "price",
   },
   {
     cell: (listing, members) => (
@@ -119,7 +118,6 @@ const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
       />
     ),
     header: () => t("fields.group.package_quantity"),
-    key: "quantity",
   },
 ]);
 

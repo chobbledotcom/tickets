@@ -1,11 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it as test } from "@std/testing/bdd";
-import { defineTable } from "#shared/tables/definition.ts";
+import { defineKeyedTable } from "#shared/tables/definition.ts";
 import { renderTable } from "#templates/components/table.tsx";
 
 type ValueRow = { readonly value: unknown };
 
-const filterableTable = defineTable<ValueRow>([
+const filterableTable = defineKeyedTable<ValueRow>([
   {
     cell: () => "Default value",
     header: "Value",
@@ -61,7 +61,7 @@ describe("filtered table cells", () => {
   });
 
   test("uses the normal cell renderer when a column has no raw value", () => {
-    const table = defineTable<ValueRow>([
+    const table = defineKeyedTable<ValueRow>([
       { cell: () => "Default value", header: "Value", key: "value" },
     ]);
     const html = String(

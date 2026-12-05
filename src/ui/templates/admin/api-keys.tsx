@@ -56,15 +56,14 @@ const OptsFlash = ({
 
 const apiKeyColumns: readonly TableColumn<ApiKeyDisplay>[] = [
   translatedTableColumn(
-    "name",
     "common.name",
     linkCell(
       (apiKey: ApiKeyDisplay) => `/admin/api-keys/${apiKey.id}`,
       (apiKey) => apiKey.name,
     ),
   ),
-  translatedTableColumn("created", "common.created", createdCell),
-  translatedTableColumn("last_used", "api_keys.col.last_used", lastUsedCell),
+  translatedTableColumn("common.created", createdCell),
+  translatedTableColumn("api_keys.col.last_used", lastUsedCell),
 ];
 
 const apiKeyTable = defineTable(apiKeyColumns);
