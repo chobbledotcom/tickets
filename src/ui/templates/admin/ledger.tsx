@@ -225,7 +225,6 @@ export const LedgerColumnsTable = <Row,>({
         const base: Omit<TableColumn<Row>, "class"> = {
           cell: (row) => column.cell(row),
           header: t(column.headerKey),
-          key: column.key,
         };
         return column.class === undefined
           ? base

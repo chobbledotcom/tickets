@@ -11,25 +11,18 @@ import { translatedTableColumn } from "#templates/components/translated-table-co
 import type { ListingWithCount } from "#types";
 
 const renewalTierColumns: readonly TableColumn<ListingWithCount>[] = [
+  translatedTableColumn("built_sites.tier_table_tier", adminListingLink),
   translatedTableColumn(
-    "tier",
-    "built_sites.tier_table_tier",
-    adminListingLink,
-  ),
-  translatedTableColumn(
-    "months",
     "built_sites.tier_table_months",
     (tier) => tier.monthsPerUnit,
     { class: "quantity" },
   ),
   translatedTableColumn(
-    "price",
     "built_sites.tier_table_price",
     (tier) => formatCurrency(tier.unitPrice),
     { class: "amount" },
   ),
   translatedTableColumn(
-    "units",
     "built_sites.tier_table_units",
     (tier) => tier.attendeeCount,
     { class: "quantity" },
