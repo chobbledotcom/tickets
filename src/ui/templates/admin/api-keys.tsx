@@ -151,10 +151,16 @@ const EndpointEntry = ({ endpoint }: { endpoint: EndpointDoc }): string =>
         &mdash; {endpoint.description}
       </summary>
       {endpoint.request && (
-        <ExampleCode code={endpoint.request} label="Request:" />
+        <ExampleCode
+          code={endpoint.request}
+          label={t("api_keys.request_label")}
+        />
       )}
       {endpoint.fields && <FieldTable rows={endpoint.fields} />}
-      <ExampleCode code={endpoint.response} label="Response:" />
+      <ExampleCode
+        code={endpoint.response}
+        label={t("api_keys.response_label")}
+      />
     </details>,
   );
 

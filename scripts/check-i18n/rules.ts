@@ -42,9 +42,6 @@ export const TEMPLATES_DIR = "src/ui/templates";
  * Wire a file's strings with t(), then lower its number — or delete the entry
  * once it reaches zero. The number may never go up. */
 export const LEFTOVER_ALLOWLIST = new Map<string, number>([
-  ["shared/forms/message-fields.tsx", 1],
-  ["shared/forms/rendering.tsx", 4],
-  ["ui/templates/admin/api-keys.tsx", 2],
   ["ui/templates/admin/guide/email.tsx", 4],
   ["ui/templates/admin/guide/accounts.tsx", 3],
   ["ui/templates/admin/guide/domains.tsx", 2],
@@ -53,15 +50,6 @@ export const LEFTOVER_ALLOWLIST = new Map<string, number>([
   ["ui/templates/admin/guide/integrations.tsx", 6],
   ["ui/templates/admin/guide/payments.tsx", 2],
   ["ui/templates/admin/guide/tickets.tsx", 11],
-  ["ui/templates/admin/listings/form-values.tsx", 1],
-  ["ui/templates/admin/questions.tsx", 1],
-  ["ui/templates/admin/settings/email.tsx", 1],
-  ["ui/templates/admin/settings/payment.tsx", 6],
-  ["ui/templates/admin/site.tsx", 2],
-  ["ui/templates/email/defaults.ts", 12],
-  ["ui/templates/fields/add-attendee.ts", 3],
-  ["ui/templates/fields/listing.ts", 2],
-  ["ui/templates/fields/ticket.ts", 5],
 ]);
 
 /** Comment lines never render to users, so strings in them aren't leftovers. */

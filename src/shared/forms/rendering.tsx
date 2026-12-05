@@ -70,15 +70,17 @@ const renderDatetimeInputs = (
   { date, time }: { date: string; time: string },
 ): string => {
   const parts = datetimePartNames(name);
+  const dateLabel = escapeHtml(t("common.date"));
+  const timeLabel = escapeHtml(t("common.time"));
   return (
     `<input type="date" name="${escapeHtml(
       parts.date,
-    )}" placeholder="Date" aria-label="Date"${
+    )}" placeholder="${dateLabel}" aria-label="${dateLabel}"${
       date ? ` value="${escapeHtml(date)}"` : ""
     }>` +
     `<input type="time" name="${escapeHtml(
       parts.time,
-    )}" placeholder="Time" aria-label="Time"${
+    )}" placeholder="${timeLabel}" aria-label="${timeLabel}"${
       time ? ` value="${escapeHtml(time)}"` : ""
     }>`
   );

@@ -25,5 +25,12 @@
   "site.reviews_page_heading": "Reviews page",
   "site.reviews_enabled_label": "Show reviews",
   "site.reviews_toggle_hint": "Show the reviews page, review sections on item pages, and the Reviews admin page.",
-  "site.homepage_updated": "Homepage updated"
+  "site.homepage_updated": "Homepage updated",
+  "site.contact.spam_active": "Spam protection: Botpoison is active.",
+  "site.contact.spam_inactive_html": "No spam-protection provider is configured, so submissions are accepted without a spam check. Set <code>BOTPOISON_PUBLIC_KEY</code> and <code>BOTPOISON_SECRET_KEY</code> to enable Botpoison.",
+  "site.contact.form_intro": "Add a contact form to the public contact page. Visitors enter their email address and a message, which is sent to your business email.",
+  "site.contact.business_email_required": "Set a business email on the Settings page to receive contact form messages.",
+  "site.order.no_listings_html": "You have no bookable listings yet. <a href=\"/admin/\">Create a listing</a> for it to appear on the order page.",
+  "site.order.listings_count": "{count, plural, one {# listing} other {# listings}} will be shown on the order page.",
+  "site.order.page_intro_html": "Publish an <code>/order</code> page that shows your bookable listings in a gallery. Visitors tick the items they want and continue to a booking page pre-filled with their selection."
 }

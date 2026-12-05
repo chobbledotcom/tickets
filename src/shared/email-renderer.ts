@@ -28,7 +28,7 @@ import {
   groupPackageRows,
   type PackageRowGroup,
 } from "#shared/package-rows.ts";
-import { DEFAULT_TEMPLATES } from "#templates/email/defaults.ts";
+import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import {
   type ContactInfo,
@@ -315,7 +315,7 @@ export const renderEmailContent = async (
   type: EmailTemplateType,
   data: TemplateData,
 ): Promise<RenderedEmailContent> => {
-  const defaults = DEFAULT_TEMPLATES[type];
+  const defaults = defaultEmailTemplate(type);
   const custom = settings.email.templateSet(type);
 
   const [subject, html, text] = await Promise.all([

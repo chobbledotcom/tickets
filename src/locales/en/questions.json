@@ -57,6 +57,8 @@
   "questions.answer.delete.submit": "Delete answer",
   "questions.listing.heading": "Questions for {listing}",
   "questions.listing.manage": "Manage questions",
+  "questions.listing.none_html": "No questions created yet. <a href=\"{href}\">Create questions</a> first.",
+  "questions.listing.option_count": "{count, plural, one {# option} other {# options}}",
   "questions.assign_to_listings": "Assign to Listings",
   "questions.no_listings": "No listings yet.",
   "questions.assign_all_listings": "Assign to all listings",
