@@ -63,7 +63,6 @@ export const createFreeTextQuestion = async (
   await session.clickButton(
     await catalogWords("questions", "questions.add_submit"),
   );
-  await session.clickLink(text);
   const match = session.page.url().match(/\/admin\/questions\/(\d+)/);
   if (!match) {
     throw new Error(

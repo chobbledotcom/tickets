@@ -295,11 +295,15 @@ subscriptionsViewThen(
   "the Subscriptions page shows the active trial subscription for two units",
   "trialing",
   async (world, { body, cancelBtn, statusLabel, subId }) => {
+    const totalMinor = SUBSCRIPTION_RECURRING_MINOR * 2;
     const charge = await catalogWords(
       "subscriptions",
       "subscriptions.every.month",
       {
-        amount: `$${((SUBSCRIPTION_RECURRING_MINOR * 2) / 100).toFixed(2)}`,
+        amount:
+          totalMinor % 100 === 0
+            ? `$${totalMinor / 100}`
+            : `$${(totalMinor / 100).toFixed(2)}`,
       },
     );
     await requireAllTexts(

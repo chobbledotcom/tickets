@@ -381,7 +381,7 @@ export const requireLostOrderNoteOnce = async (
     0,
     "attendee booking for lost sealed order",
   );
-  const overview = await openScenarioListing(world, "overview");
+  await openScenarioListing(world, "overview");
   const missingReason = await catalogWords(
     "payment",
     "payment.lost_order.order_missing",
@@ -398,19 +398,22 @@ export const requireLostOrderNoteOnce = async (
         ? checkout.paymentId
         : checkout.transactionId;
   const providerLabel = checkout.provider === "stripe" ? "Stripe" : "Square";
+  const systemNotes = ownerOf(world).page.locator(
+    "section.attendee-notes .system-note-alert",
+  );
   requireExactly(
-    overview.split(missingReason).length - 1,
+    await systemNotes.count(),
     1,
     "lost-order system note on listing",
   );
-  for (const expected of [noRefund, providerLabel, reference]) {
-    if (!overview.includes(expected)) {
-      await ownerOf(world).dumpPage("lost-order-note-missing-detail");
-      throw new Error(
-        `lost-order system note missing "${expected}":\n${overview.slice(0, 800)}`,
-      );
-    }
-  }
+  const noteText = await systemNotes.first().innerText();
+  await requireAllTexts(
+    ownerOf(world),
+    noteText,
+    [missingReason, noRefund, providerLabel, reference],
+    "lost-order-note-missing-detail",
+    "lost-order system note",
+  );
   await requireZeroReturned(world, `${providerLabel} lost sealed order`);
 };
 
