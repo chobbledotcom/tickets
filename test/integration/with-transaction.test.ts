@@ -10,10 +10,10 @@ import {
 } from "#db/client.ts";
 import {
   enableQueryLog,
-  getQueryLog,
   setN1GuardNotifyOnly,
   TRANSACTION_ROUNDTRIP_THRESHOLD,
 } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
 import { stubClient } from "#test-utils/db-helpers/result-set.ts";

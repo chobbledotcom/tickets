@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Pure value builders for the modifier pages: the human-readable rule summary
  * and the form-field value maps. No JSX — data in, data out.

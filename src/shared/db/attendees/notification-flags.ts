@@ -22,29 +22,13 @@ import { among, greaterThan } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { type Changes, type ColumnName, update } from "#db/write.ts";
+import {
+  PENDING_NOTIFICATION,
+  PENDING_NOTIFICATION_SIDES,
+  type PendingNotificationFlag,
+  type PendingNotificationSide,
+} from "#shared/attendees/notification-flags.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { Attendee } from "#types";
-
-/** The stored value of a pending-notification flag. */
-export type PendingNotificationFlag = 0 | 1 | 2;
-
-/** The flag values and what each means on the admin badge. */
-export const PENDING_NOTIFICATION = {
-  /** A send is owed for a person an admin added by hand (orange badge). */
-  admin: 2,
-  /** No send is owed. */
-  none: 0,
-  /** A send is owed for a person who booked online (red badge). */
-  online: 1,
-} as const satisfies Record<string, PendingNotificationFlag>;
-
-/** The sides a booking can owe, one flag each, in the order the claim reads
- * and the settle writes them. */
-export const PENDING_NOTIFICATION_SIDES = ["email", "webhooks"] as const;
-
-/** Which flag a statement clears. */
-export type PendingNotificationSide =
-  (typeof PENDING_NOTIFICATION_SIDES)[number];
 
 /** The flag column each side owns. */
 const FLAG_COLUMN = {
@@ -183,18 +167,6 @@ export type EmailOwedProjection = (listingRef?: SqlStatement) => SqlStatement;
  *  {@link emailOwedSql} scopes it. */
 export const emailOwedColumn: EmailOwedProjection = (listingRef) =>
   sql`(CASE WHEN ${sqlName("attendee.email_pending")} > 0 THEN ${emailOwedSql("attendee", listingRef)} ELSE 0 END) as email_owed`;
-
-/** The stored flag value one attendee's email badge shows, or null when no
- * badge shows. The badge needs the flag up and a booked listing that still
- * collects an email. The read that produced the row resolved that rule into
- * `email_owed`. A read that did not apply the rule leaves the fields
- * absent, and absence never shows a badge. */
-export const emailBadgePendingOrNull = (
-  attendee: Pick<Attendee, "email_owed" | "email_pending">,
-): number | null => {
-  const pending = attendee.email_pending ?? PENDING_NOTIFICATION.none;
-  return pending > 0 && attendee.email_owed === 1 ? pending : null;
-};
 
 /** SQL for "a booking still points at the attendee". `deleteListing` removes
  *  the bookings but keeps the attendee. The attendee browser reads its rows

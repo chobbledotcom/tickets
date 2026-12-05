@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Calendar availability checker.
  *

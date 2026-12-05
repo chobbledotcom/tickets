@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /** How a scanner page shows one outcome to the door. The camera's status
  * sits over the video and fades out after a success or a warning. The

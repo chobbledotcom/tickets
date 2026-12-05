@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The shared frame for pages that edit one entry belonging to a parent record
  * (a question's answer, an attribute's option). It holds the admin page

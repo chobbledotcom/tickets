@@ -1,3 +1,4 @@
+// effects: pure
 /** Rebuild page (owner-only): repairs payments taken by an older release.
  *
  * The one address support sends people to when a payment cannot be refunded

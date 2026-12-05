@@ -1,3 +1,4 @@
+// effects: pure
 /** Row rendering for the ticket page: each listing's row, each package's
  * member row, and each package's titled section. The top-level builder lays
  * out a single-package page, a multi-package page, or standalone rows beside

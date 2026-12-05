@@ -1,7 +1,7 @@
 /** Shared fixtures for the refusal-diagnosis test files. */
 
 import type { LineBooking } from "#db/attendee-types.ts";
-import { getQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 
 const DAY = "2026-10-01";
 

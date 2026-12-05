@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin Notification Email Template form for advanced settings
  */

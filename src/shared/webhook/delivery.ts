@@ -1,12 +1,12 @@
 import { logActivities } from "#db/activity-log.ts";
 import {
   type ClaimedNotificationSide,
-  type PendingNotificationSide,
   restoreClaimedNotificationFlags,
 } from "#db/attendees/notification-flags.ts";
 import type { WebhookBookingSource } from "#db/contact-tokens.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { flatMap, mapNotNullish, mapParallel, unique } from "#fp";
+import type { PendingNotificationSide } from "#shared/attendees/notification-flags.ts";
 import type { FreeTextAnswers } from "#shared/email/answers.ts";
 import {
   buyerConfirmationAttempted,

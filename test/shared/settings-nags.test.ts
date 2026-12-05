@@ -2,10 +2,8 @@ import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { settings } from "#db/settings.ts";
-import {
-  getSettingsNagItems,
-  getSettingsNagItemsForOwner,
-} from "#shared/settings-nags.ts";
+import { getSettingsNagItems } from "#shared/settings/nags.ts";
+import { getSettingsNagItemsForOwner } from "#shared/settings-nags.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withSetting } from "#test-utils/settings.ts";

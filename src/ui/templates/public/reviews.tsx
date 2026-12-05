@@ -1,3 +1,4 @@
+// effects: pure
 /** The public reviews page: the shared public shell around the reviews body. */
 
 import { t } from "#i18n";

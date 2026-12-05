@@ -1,5 +1,6 @@
+// effects: pure
 import { t } from "#i18n";
-import { getSettingsNagItems } from "#shared/settings-nags.ts";
+import { getSettingsNagItems } from "#shared/settings/nags.ts";
 import { ItemList } from "#templates/components/item-list.tsx";
 import type { NagItem } from "#types";
 

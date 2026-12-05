@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin page spec and its renderer: the one typed schema every admin page
  * fills in, rendered through the AdminPage shell defined here. Every admin

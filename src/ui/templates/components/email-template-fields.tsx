@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared subject/html/text fields for the email-template settings forms.
  *

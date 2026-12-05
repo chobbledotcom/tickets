@@ -18,7 +18,7 @@ import { getAuthenticatedSession } from "#routes/auth.ts";
 import { jsonResponse, notFoundResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { activeAddressLookupProvider } from "#shared/address-lookup/providers.ts";
+import { activeAddressLookupProvider } from "#shared/address-lookup/meta.ts";
 import { lookupAddresses } from "#shared/address-lookup/service.ts";
 import {
   ADDRESS_LOOKUP_LOCKOUT_MS,

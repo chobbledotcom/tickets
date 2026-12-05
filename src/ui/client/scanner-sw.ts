@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="webworker" />
 // Browser-only code - the scanner's service worker, served same-origin at
 // /admin/scanner-sw.js (scope /admin/) with no-cache headers. An updated

@@ -1,3 +1,4 @@
+// effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
 import { attendeeAdminPath } from "#shared/attendee-links.ts";

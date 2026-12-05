@@ -10,7 +10,7 @@
  * accessors fall back to the ambient default and mutators write nothing.
  */
 
-import type { QueryLogState } from "#db/query-log.ts";
+import type { QueryLogState } from "#db/query-log-read.ts";
 import type { AuditState } from "#db/settings-audit.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";

@@ -1,3 +1,4 @@
+// effects: pure
 /** The list column of every declared field, in declaration order. A name
  *  links to its record. Any other field shows its stored text. */
 

@@ -8,7 +8,12 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { notFoundResponse, redirectResponse } from "#routes/response.ts";
 import { getPrefix } from "#routes/settings-bundles.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
-import { isReadOnly, isUpdateInProgress } from "#shared/read-only-mode.ts";
+import { withLazyLogger } from "#shared/lazy-logger.ts";
+import {
+  invalidReadOnlyCutoffOrNull,
+  isReadOnly,
+  isUpdateInProgress,
+} from "#shared/read-only-mode.ts";
 import { missingPageRedirectOrNull } from "./missing-page-redirect.ts";
 import type { PrefixRoute } from "./prefix-fold.ts";
 import { prefixRoutes } from "./prefixes.ts";
@@ -91,6 +96,16 @@ export const routeMainApp = async (
     const blocked = readOnlyBlock(path, method, updating);
     if (blocked === "api") return readOnlyResponses.api(updating);
     if (blocked === "page") return readOnlyResponses.page();
+  } else {
+    const invalidCutoff = invalidReadOnlyCutoffOrNull();
+    if (invalidCutoff !== null) {
+      void withLazyLogger(({ ErrorCode, logError }) =>
+        logError({
+          code: ErrorCode.DATA_INVALID,
+          detail: `READ_ONLY_FROM unparseable: ${invalidCutoff}`,
+        }),
+      );
+    }
   }
 
   const response = await routeToPrefix(route);

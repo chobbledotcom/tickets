@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin builder page template — create new Tickets instances
  */

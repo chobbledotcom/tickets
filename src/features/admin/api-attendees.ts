@@ -16,10 +16,6 @@ import {
   type AttendeeCreationWork,
   creationWorkInOrder,
 } from "#db/attendees/create-batch.ts";
-import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#db/attendees/notification-flags.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { getAttendeeRawByToken } from "#db/attendees/queries.ts";
 import { linkNewAttendee } from "#db/external-sources/attendee-link.ts";
@@ -31,6 +27,10 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
 import { createdBookingEntries } from "#shared/booking.ts";
 import {
   apiCreateLedgerPoster,

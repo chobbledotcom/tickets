@@ -9,8 +9,8 @@ import { describe, it as test } from "@std/testing/bdd";
 import {
   EASYPOSTCODES_PROVIDER,
   fetchEasypostcodesAddresses,
-  normaliseUkPostcode,
 } from "#shared/address-lookup/easypostcodes.ts";
+import { normaliseUkPostcode } from "#shared/address-lookup/meta.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 
 describe("normaliseUkPostcode", () => {

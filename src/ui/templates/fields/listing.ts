@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Listing form field definitions plus the per-listing field builders shared
  * with the group and add-attendee forms.

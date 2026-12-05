@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin QR scanner page template
  */

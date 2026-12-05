@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { PENDING_NOTIFICATION } from "#db/attendees/notification-flags.ts";
 import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { handleRequest } from "#routes";
@@ -14,6 +13,7 @@ import {
   loadAttendeeForListing,
 } from "#routes/admin/attendees-route-helpers.ts";
 import { getSearchParam } from "#routes/url.ts";
+import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { setupRefundTest } from "#test/features/admin/refunds-helpers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";

@@ -23,7 +23,6 @@ import { updateUserPassword } from "#db/settings/password.ts";
 import { paymentProviderUpdaters } from "#db/settings/payment-provider.ts";
 import {
   encryptedUpdate,
-  getRawCached,
   plaintextUpdate,
   writeEncrypted,
   writeOrDelete,
@@ -83,9 +82,6 @@ const settingsIo = {
 
   /** Clear all test overrides. */
   clearTestOverrides,
-
-  /** Read a raw (possibly encrypted) value from the cache. */
-  getCachedRaw: getRawCached,
   invalidateCache,
   // --- Core ---
   loadKeys,

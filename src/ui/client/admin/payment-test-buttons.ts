@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { postForJson, setButtonBusy } from "#src/ui/client/dom.ts";

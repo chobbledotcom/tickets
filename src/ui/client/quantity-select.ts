@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { askInTurn, askOverlay } from "#src/ui/client/confirm-dialog.ts";

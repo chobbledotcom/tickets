@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Attendee table row construction — the one place that turns attendee booking
  * lines into `AttendeeTableRow`s for the unified attendee table.

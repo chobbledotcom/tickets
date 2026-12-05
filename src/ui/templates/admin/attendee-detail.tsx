@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Read-only attendee views shown at the top of the edit attendee page.
  *

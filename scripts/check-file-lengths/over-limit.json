@@ -18,7 +18,7 @@
   "test/shared/checkout-pricing.test.ts": 630,
   "test/shared/dates.test.ts": 804,
   "test/shared/db/groups.test.ts": 711,
-  "test/shared/db/logistics-run-sheet.test.ts": 636,
+  "test/shared/db/logistics-run-sheet.test.ts": 631,
   "test/shared/db/migrations.test.ts": 602,
   "test/shared/maintenance/runner.test.ts": 559,
   "test/shared/sentry.test.ts": 540,

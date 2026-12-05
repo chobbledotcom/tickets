@@ -1,3 +1,4 @@
+// effects: pure
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { PageHeading } from "#templates/components/prose-heading.tsx";
 import { Layout } from "#templates/layout.tsx";

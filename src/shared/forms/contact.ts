@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { defineForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";

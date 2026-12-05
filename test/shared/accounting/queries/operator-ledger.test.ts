@@ -11,7 +11,8 @@ import {
 } from "#accounting/queries.ts";
 import { emptyRange, type LedgerRange } from "#accounting/range.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { account } from "#shared/ledger/account.ts";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";

@@ -1,3 +1,4 @@
+// effects: pure
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { CONTACT_JS_PATH } from "#shared/asset-paths.ts";

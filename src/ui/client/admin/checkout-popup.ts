@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Stripe checkout popup: opens Stripe in a new window when embedded in an iframe.

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin attendees browser page — a paginated, filterable table of attendee
  * bookings across every listing. Deliberately minimal: the notes summary plus

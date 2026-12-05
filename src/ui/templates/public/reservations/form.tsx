@@ -1,3 +1,4 @@
+// effects: pure
 /** JSX components for the ticket page: the header block (gallery, name,
  * description, date/location, attributes), the opt-in add-on selectors, the
  * promo-code field, and the full booking form body. */

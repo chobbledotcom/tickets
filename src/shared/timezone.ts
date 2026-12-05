@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Timezone conversion utilities built on the Temporal API.
  *

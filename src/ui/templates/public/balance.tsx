@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Public "pay your remaining balance" page. PII-free: it recaps the booked
  * products and the amount due (read from plaintext data), never the customer's
