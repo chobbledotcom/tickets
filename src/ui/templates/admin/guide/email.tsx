@@ -4,6 +4,8 @@
  */
 
 import { t } from "#i18n";
+import { escapeHtml } from "#jsx/escape-html.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
@@ -25,44 +27,14 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
         "setup_email",
         <>
           {hostConfig?.hostEmailProvider && (
-            <p>
-              Email is already set up by the company that runs your site, using{" "}
-              <strong>{hostConfig.hostEmailProvider}</strong> and the address{" "}
-              <code>{hostConfig.hostEmailFromAddress}</code>. You can use your
-              own company instead: enter it in{" "}
-              <a href="/admin/settings-advanced#settings-email">
-                Advanced Settings
-              </a>
-              . Your own settings come first.
-            </p>
+            <Raw
+              html={t("guide.email.setup_host", {
+                fromAddress: escapeHtml(hostConfig.hostEmailFromAddress ?? ""),
+                provider: escapeHtml(hostConfig.hostEmailProvider),
+              })}
+            />
           )}
-          <ol>
-            <li>
-              Sign up with one of the email companies above, if you have not
-              already
-            </li>
-            <li>
-              Go to{" "}
-              <a href="/admin/settings-advanced#settings-email">
-                Advanced Settings
-              </a>{" "}
-              and find the <strong>Email</strong> section
-            </li>
-            <li>
-              Choose your email company from the dropdown, and paste in your key
-            </li>
-            <li>
-              Enter a <strong>From Address</strong> — the address attendees see
-              when they get your emails. Leave it blank to use your business
-              email address
-            </li>
-            <li>Save the settings</li>
-          </ol>
-          <p>
-            Your email company must recognise the from address before it will
-            send from it — this stops strangers sending email as you. The
-            company's own help pages explain how to add and confirm an address.
-          </p>
+          <Raw html={t("guide.email.setup_steps")} />
         </>,
       ),
       "test_email_working",
@@ -97,22 +69,7 @@ export const emailSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
           <p>{t("settings.advanced.email_variables.not_available")}</p>
         </>,
       ),
-      custom(
-        "template_filters",
-        <>
-          <p>Two custom filters are built in:</p>
-          <ul>
-            <li>
-              <code>{"{{ amount | currency }}"}</code> &mdash; formats a number
-              as currency (e.g. &pound;15.00)
-            </li>
-            <li>
-              <code>{'{{ count | pluralize: "ticket", "tickets" }}'}</code>{" "}
-              &mdash; returns the singular or plural form based on the count
-            </li>
-          </ul>
-        </>,
-      ),
+      "template_filters",
       "template_error",
     ],
     ...sectionHeading("email-templates"),

@@ -11,6 +11,7 @@ import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faqSection,
+  faqWith,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 import { listingTable } from "#templates/admin/listing-table.tsx";
@@ -58,17 +59,9 @@ export const operationsSections = (): GuideSection[] => [
   {
     entries: [
       "what_is_image_library",
-      custom(
-        "add_image_to_library",
-        <p>
-          Choose <strong>Add Image</strong>, give it a name, add optional alt
-          text, and pick a JPEG, PNG or WebP file up to{" "}
-          <strong>{formatBytes(MAX_IMAGE_SIZE)}</strong>. Each upload is shrunk
-          and converted to WebP — a small, fast-loading picture type — in a
-          full-size and a thumbnail version, so you do not need to resize
-          pictures yourself.
-        </p>,
-      ),
+      faqWith("add_image_to_library", {
+        maxSize: formatBytes(MAX_IMAGE_SIZE),
+      }),
       "link_image_to_listing",
       "delete_library_image",
     ],
