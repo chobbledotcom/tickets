@@ -11,6 +11,7 @@ import {
   ExternalSourceLinkRowSchema,
 } from "#shared/admin-api-external-sources.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import type { ItemLinkOption } from "#shared/item-links/target.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 
 export type SiteSource = {
@@ -103,3 +104,11 @@ export const targetLinkRows = (
     link_id: String(id),
     link_type: type,
   });
+
+/** The records an admin can link to a review, image, or other record. */
+export const itemLinkOptions = async (
+  transport: AdminApiTransport,
+): Promise<readonly ItemLinkOption[]> =>
+  (await adminApiList(transport, ADMIN_API_RESOURCES["item-links"]))[
+    "item-links"
+  ];

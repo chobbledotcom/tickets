@@ -20,7 +20,6 @@ import {
 } from "#scripts/importers/etsy/flags.ts";
 import { runImport } from "#scripts/importers/etsy/listings.ts";
 import { refreshPrices } from "#scripts/importers/etsy/prices.ts";
-import { refreshReviews } from "#scripts/importers/etsy/reviews.ts";
 import { siteListings } from "#scripts/importers/etsy/site.ts";
 import {
   type EtsySnapshotRow,
@@ -94,12 +93,6 @@ export const main = async (args: readonly string[]): Promise<number> => {
     if (options.command === "scrape") return await scrape(options);
     if (options.command === "prices") {
       return await refreshPrices(options, await commandDeps(options));
-    }
-    if (options.command === "reviews") {
-      return await refreshReviews({
-        deps: await commandDeps(options),
-        options,
-      });
     }
     return await importSnapshot(options);
   } catch (error) {

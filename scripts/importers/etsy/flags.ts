@@ -42,19 +42,7 @@ export type PriceOptions = {
   readonly tokenFile: string | null;
 };
 
-export type ReviewOptions = {
-  readonly command: "reviews";
-  readonly maxReviews: number;
-  readonly plan: boolean;
-  readonly shop: string;
-  readonly tokenFile: string | null;
-};
-
-export type EtsyOptions =
-  | ImportOptions
-  | PriceOptions
-  | ReviewOptions
-  | ScrapeOptions;
+export type EtsyOptions = ImportOptions | PriceOptions | ScrapeOptions;
 
 /** The usage line each command answers. */
 export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
@@ -62,8 +50,6 @@ export const ETSY_USAGE: Readonly<Record<EtsyOptions["command"], string>> = {
     "Usage: deno task etsy:import [--snapshot <file>] [--plan] [--link <etsy-id>=<listing-id>] [--currency <code>] [--min-score <0..1>] [--no-fuzzy] [--images <count>]",
   prices:
     "Usage: deno task etsy:prices [--plan] [--currency <code>] [--country <code>] [--token-file <file>]",
-  reviews:
-    "Usage: deno task etsy:reviews --shop <url> [--max-reviews <count>] [--plan] [--token-file <file>]",
   scrape:
     "Usage: deno task etsy:scrape --shop <url> [--out <file>] [--max-items <count>] [--country <code>] [--token-file <file>]",
 };
@@ -137,15 +123,6 @@ const score = (value: string): number => {
     throw new EtsyUsageError("--min-score needs a number from 0 to 1.");
   }
   return number;
-};
-
-/** The review actor reads 20 to 10,000 reviews for each shop. */
-const reviewCount = (value: string): number => {
-  const count = whole(value, "--max-reviews");
-  if (count < 20 || count > 10_000) {
-    throw new EtsyUsageError("--max-reviews needs a number from 20 to 10000.");
-  }
-  return count;
 };
 
 /** A manual Etsy-to-listing pair. */
@@ -277,28 +254,13 @@ const readPrices = (args: readonly string[]): PriceOptions => {
   };
 };
 
-const readReviews = (args: readonly string[]): ReviewOptions => {
-  const parsed = planArgs(args, { "max-reviews": "500" }, [
-    "max-reviews",
-    "shop",
-    "token-file",
-  ] as const);
-  return {
-    command: "reviews",
-    maxReviews: reviewCount(parsed["max-reviews"]),
-    shop: shop(parsed.shop),
-    ...planTail(parsed),
-  };
-};
-
 /** Read the command and its flags. */
 export const parseEtsyOptions = (args: readonly string[]): EtsyOptions => {
   const [command, ...rest] = args;
   if (command === "import") return readImport(rest);
   if (command === "prices") return readPrices(rest);
-  if (command === "reviews") return readReviews(rest);
   if (command === "scrape") return readScrape(rest);
   throw new EtsyUsageError(
-    "The first argument must be import, prices, reviews, or scrape.",
+    "The first argument must be import, prices, or scrape.",
   );
 };

@@ -7,17 +7,16 @@ import {
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
-import { wireItemTargets } from "#shared/admin-api-item-links.ts";
+import { itemTargetOf, wireItemTargets } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type CreateReviewBody,
   createReviewInput,
   updateReviewInput,
 } from "#shared/admin-api-reviews.ts";
-import {
-  type ItemLinkTarget,
-  type ItemLinkType,
-  itemLinkTargets,
+import type {
+  ItemLinkTarget,
+  ItemLinkType,
 } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
@@ -34,7 +33,7 @@ import { externalLinkReference } from "./api-external-sources.ts";
 type WireItem = { readonly item_id: number; readonly item_type: ItemLinkType };
 
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
-  (items ?? []).map((item) => itemLinkTargets.of(item.item_type)(item.item_id));
+  (items ?? []).map(itemTargetOf);
 
 const reviewExtras = (
   rows: readonly Review[],

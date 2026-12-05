@@ -9,6 +9,20 @@ import { stubFetch } from "#test-utils/fetch-stub.ts";
 
 const command = ["google", "--place-id", "ChIJ_test", "--plan"];
 
+const taskUsage = async (task: string) => {
+  const { code, stderr, stdout } = await new Deno.Command(Deno.execPath(), {
+    args: ["task", task, "--plan"],
+    cwd: projectRoot,
+    stderr: "piped",
+    stdout: "piped",
+  }).output();
+  return {
+    code,
+    stderr: new TextDecoder().decode(stderr),
+    stdoutLength: stdout.byteLength,
+  };
+};
+
 describe("review commands", () => {
   test("uses the CLI site configuration and sends the file token only to Apify", async () => {
     using _env = stub(Deno.env, "get", (key) =>
@@ -88,18 +102,16 @@ describe("review commands", () => {
     expect(requests.calls).toHaveLength(0);
   });
 
-  test("the Facebook task exits with a usage error when no page is given", async () => {
-    const { code, stderr, stdout } = await new Deno.Command(Deno.execPath(), {
-      args: ["task", "facebook:reviews", "--plan"],
-      cwd: projectRoot,
-      stderr: "piped",
-      stdout: "piped",
-    }).output();
-
-    expect(code).toBe(2);
-    expect(stdout.byteLength).toBe(0);
-    expect(new TextDecoder().decode(stderr)).toContain(
-      "--page needs an HTTPS Facebook page URL.",
-    );
+  test("the provider tasks exit with a usage error when their collection is missing", async () => {
+    const cases = [
+      ["facebook:reviews", "--page needs an HTTPS Facebook page URL."],
+      ["etsy:reviews", "--shop needs an Etsy shop name or URL."],
+    ] as const;
+    for (const [task, message] of cases) {
+      const { code, stderr, stdoutLength } = await taskUsage(task);
+      expect(code).toBe(2);
+      expect(stdoutLength).toBe(0);
+      expect(stderr).toContain(message);
+    }
   });
 });

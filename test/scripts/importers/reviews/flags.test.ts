@@ -46,11 +46,29 @@ describe("review importer flags", () => {
     ).toBe("https://www.facebook.com/profile.php?id=123&sk=reviews");
   });
 
+  test("cleans an Etsy shop address and defaults to 500 reviews", () => {
+    for (const shop of [
+      "SomeShop",
+      "https://www.etsy.com/shop/SomeShop",
+      "https://www.etsy.com/uk/shop/SomeShop/reviews?ref=shop",
+      "https://someshop.etsy.com/reviews",
+    ]) {
+      expect(parseReviewOptions(["etsy", "--shop", shop])).toEqual({
+        collectionUrl: "https://www.etsy.com/shop/someshop/reviews",
+        maxReviews: 500,
+        plan: false,
+        provider: "etsy",
+        tokenFile: null,
+      });
+    }
+  });
+
   test("refuses missing, foreign, and malformed options", () => {
     const refusals = [
-      [[], "Choose google or facebook."],
+      [[], "Choose etsy, facebook, or google."],
       [["google"], "--place-id needs a Google Maps place ID."],
       [["facebook"], "--page needs an HTTPS Facebook page URL."],
+      [["etsy"], "--shop needs an Etsy shop name or URL."],
       [["google", "--place-id"], "--place-id needs a Google Maps place ID."],
       [[...google, "--page", "wrong"], "Unknown argument: --page"],
       [[...google, "--", "extra"], "Unknown argument: extra"],
@@ -69,6 +87,15 @@ describe("review importer flags", () => {
         "--page needs an HTTPS Facebook page URL.",
       );
     }
+    for (const shop of [
+      "Not a shop address",
+      "ftp://www.etsy.com/shop/SomeShop",
+      "https://seller@www.etsy.com/shop/SomeShop",
+    ]) {
+      expect(() => parseReviewOptions(["etsy", "--shop", shop])).toThrow(
+        "--shop needs an Etsy shop name or URL.",
+      );
+    }
   });
 
   test("allows bounded whole review counts only", () => {
@@ -76,6 +103,16 @@ describe("review importer flags", () => {
       expect(() =>
         parseReviewOptions([...google, `--max-reviews=${count}`]),
       ).toThrow("--max-reviews needs a whole number from 1 to 10000.");
+    }
+    for (const count of ["", "0", "19", "2.5", "10001"]) {
+      expect(() =>
+        parseReviewOptions([
+          "etsy",
+          "--shop",
+          "SomeShop",
+          `--max-reviews=${count}`,
+        ]),
+      ).toThrow("--max-reviews needs a whole number from 20 to 10000.");
     }
   });
 });

@@ -54,6 +54,62 @@ export const googlePermalink = (text: string | null): string | null => {
     : null;
 };
 
+const ETSY_HANDLE = /^[a-z0-9]+$/i;
+const ETSY_SHOP_PATH = /^\/(?:[a-z]{2}\/)?shop\/([a-z0-9]+)(?:\/reviews)?\/?$/i;
+const ETSY_SHOP_SUBDOMAIN = /^([a-z0-9]+)\.etsy\.com$/;
+const ETSY_REVIEW_PATH = /^\/(?:[a-z]{2}\/)?shop\/[^/]+\/reviews\/?$/i;
+const ETSY_REVIEW_ID = /^[1-9]\d*$/;
+
+const etsyUrl = (text: string): URL | null => {
+  const url = URL.parse(text);
+  if (url === null) return null;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password || url.port) return null;
+  if (url.hostname !== "etsy.com" && !url.hostname.endsWith(".etsy.com")) {
+    return null;
+  }
+  return url;
+};
+
+/** The shop handle from a bare name or a supported Etsy shop address. */
+export const etsyShopName = (input: string): string | null => {
+  if (ETSY_HANDLE.test(input)) return input.toLowerCase();
+  const url = etsyUrl(input);
+  if (url === null) return null;
+  if (url.hostname === "etsy.com" || url.hostname === "www.etsy.com") {
+    return ETSY_SHOP_PATH.exec(url.pathname)?.[1]?.toLowerCase() ?? null;
+  }
+  if (!/^\/(?:reviews\/?)?$/.test(url.pathname)) return null;
+  return ETSY_SHOP_SUBDOMAIN.exec(url.hostname)?.[1]?.toLowerCase() ?? null;
+};
+
+/** The stable collection address that a source records for one shop. */
+export const etsyCollection = (input: string): string | null => {
+  const shop = etsyShopName(input);
+  return shop === null ? null : `https://www.etsy.com/shop/${shop}/reviews`;
+};
+
+/** The review id in an Etsy collection address, if the address names one. */
+export const etsyReviewId = (input: string): string | null => {
+  const url = etsyUrl(input);
+  if (
+    url === null ||
+    !ETSY_REVIEW_PATH.test(url.pathname) ||
+    !url.hash.startsWith("#review-")
+  ) {
+    return null;
+  }
+  const reviewId = url.hash.slice("#review-".length);
+  return ETSY_REVIEW_ID.test(reviewId) ? reviewId : null;
+};
+
+/** The public address of one Etsy review. */
+export const etsyReviewUrl = (shopName: string, reviewId: string): string =>
+  new URL(
+    `/shop/${shopName}/reviews#review-${reviewId}`,
+    "https://www.etsy.com",
+  ).href;
+
 type FacebookPermalink = { readonly id: string; readonly url: string | null };
 const FACEBOOK_POST_PATH = /^\/(?:[^/]+\/)?(?:posts|reviews)\/([^/]+)\/?$/i;
 

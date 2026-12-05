@@ -1,4 +1,15 @@
 import { type ApifyRunOptions, apifyRun } from "#scripts/importers/apify.ts";
+import {
+  type ActorRow,
+  asRow,
+  type DatasetReview,
+  firstValue,
+  literalProse,
+  readDate,
+  readId,
+  readRating,
+  readText,
+} from "#scripts/importers/reviews/dataset.ts";
 import type {
   Provider,
   ReviewOptions,
@@ -7,71 +18,19 @@ import {
   facebookPermalink,
   googlePermalink,
 } from "#scripts/importers/reviews/urls.ts";
-import { parseDateString } from "#shared/validation/date-string.ts";
-import { isRating } from "#shared/validation/rating.ts";
 
 const actors = {
   facebook: "dX3d80hsNMilEwjXG",
   google: "nwua9Gu5YrADL7ZDj",
 } as const;
 
-export const reviewSourceNames: Readonly<Record<Provider, string>> = {
-  facebook: "Facebook reviews",
-  google: "Google reviews",
-};
+type SharedProvider = keyof typeof actors;
 
-export type ReviewFields = {
-  readonly date: string;
-  readonly name: string;
-  readonly rating: number | null;
-  readonly text: string;
-  readonly url: string | null;
-};
-
-export type ScrapedReview = {
-  readonly externalId: string;
-  readonly fields: ReviewFields;
-  readonly row: number;
-};
-
-type SkippedReview = {
-  readonly externalId: string | null;
-  readonly reason: string;
-  readonly row: number;
-};
-
-export type DatasetReview = ScrapedReview | SkippedReview;
-
-type ActorRow = Readonly<Record<string, unknown>>;
-
-const asRow = (value: unknown): ActorRow =>
-  typeof value === "object" && value !== null ? (value as ActorRow) : {};
-
-const readText = (value: unknown): string | null =>
-  typeof value === "string" ? value.trim() || null : null;
-
-const readId = (value: unknown): string | null => {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value > 0 ? String(value) : null;
+const sharedProvider = (provider: Provider): SharedProvider => {
+  if (provider === "etsy") {
+    throw new Error("The Etsy reviews use their own scraper.");
   }
-  const id = readText(value);
-  return id !== null && /^[A-Za-z0-9_@.:|=+/-]+$/.test(id) ? id : null;
-};
-
-const readRating = (value: unknown): number | null =>
-  typeof value === "number" && isRating(value) ? value : null;
-
-const readDate = (value: unknown): string | null => {
-  const text = readText(value);
-  if (text === null) return null;
-  if (
-    text.length !== 10 &&
-    (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(text) ||
-      !Number.isFinite(Date.parse(text)))
-  ) {
-    return null;
-  }
-  return parseDateString(text.slice(0, 10));
+  return provider;
 };
 
 type RawReview = {
@@ -83,12 +42,6 @@ type RawReview = {
   readonly url: string | null;
 };
 
-const firstValue = <T>(
-  parse: (value: unknown) => T | null,
-  first: unknown,
-  second: unknown,
-): T | null => parse(first) ?? parse(second);
-
 const googleFields = (row: ActorRow): RawReview => ({
   date: row.publishedAtDate,
   externalId: readId(row.reviewId),
@@ -97,15 +50,6 @@ const googleFields = (row: ActorRow): RawReview => ({
   text: firstValue(readText, row.text, row.reviewText),
   url: googlePermalink(readText(row.reviewUrl)),
 });
-
-// Reviews render as Markdown. Escape ASCII punctuation so provider text
-// cannot introduce formatting, linked images, or automatically linked URLs.
-const literalProse = (text: string): string =>
-  text.replace(
-    /^[ \t]+|[ \t]+$|[\u0021-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007e]/gm,
-    (part) =>
-      part.startsWith(" ") || part.startsWith("\t") ? "" : `\\${part}`,
-  );
 
 const facebookFields = (row: ActorRow): RawReview => {
   const permalinks = [row.url, row.permalink, row.permalinkUrl].map((value) =>
@@ -146,6 +90,7 @@ const toReview = (raw: RawReview, index: number): DatasetReview => {
   return {
     externalId,
     fields: { date, name, rating, text: literalProse(text), url },
+    items: [],
     row,
   };
 };
@@ -167,22 +112,24 @@ const assertNoActorError = (items: readonly unknown[]): void => {
     throw new Error(`The review actor reported: ${error.slice(0, 300)}`);
 };
 
-/** Run the provider's actor, then read no more than the requested review count. */
+/** Run a Google or Facebook actor, then read no more than the requested
+ *  review count. */
 export const scrapeReviews = async (
   options: ReviewOptions,
   deps: ApifyRunOptions,
 ): Promise<DatasetReview[]> => {
   const { collectionUrl, maxReviews, provider } = options;
+  const actor = sharedProvider(provider);
   const items = await apifyRun(
     {
       ...deps,
       limits: { chargeUsd: 5, datasetRows: maxReviews, timeoutSeconds: 900 },
     },
-    actors[provider],
+    actors[actor],
     {
       maxReviews,
       startUrls: [{ url: collectionUrl }],
-      ...(provider === "google" && {
+      ...(actor === "google" && {
         language: "en",
         reviewsSort: "newest",
         scrapeReviewsPersonalData: true,
@@ -190,8 +137,8 @@ export const scrapeReviews = async (
     },
   );
   assertNoActorError(items);
-  const rows = provider === "google" ? items.flatMap(googleRows) : items;
-  const readFields = provider === "google" ? googleFields : facebookFields;
+  const rows = actor === "google" ? items.flatMap(googleRows) : items;
+  const readFields = actor === "google" ? googleFields : facebookFields;
   return rows
     .slice(0, maxReviews)
     .map((item, index) => toReview(readFields(asRow(item)), index));

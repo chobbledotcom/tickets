@@ -1,13 +1,32 @@
 import type { ApifyRunOptions } from "#scripts/importers/apify.ts";
 import { attempt, type CommandDeps } from "#scripts/importers/command.ts";
-import type { ReviewOptions } from "#scripts/importers/reviews/flags.ts";
 import {
   type DatasetReview,
+  externalClaims,
+  type LegacyLinker,
   type ReviewFields,
+} from "#scripts/importers/reviews/dataset.ts";
+import {
+  etsyLegacyLinks,
+  scrapeEtsyReviews,
+} from "#scripts/importers/reviews/etsy.ts";
+import {
+  type Provider,
+  type ReviewOptions,
   reviewSourceNames,
-  type ScrapedReview,
-  scrapeReviews,
-} from "#scripts/importers/reviews/scrape.ts";
+} from "#scripts/importers/reviews/flags.ts";
+import {
+  changesTo,
+  type LinkedReview,
+  pendingRows,
+  prepareReviewRows,
+  type RowOutcome,
+  type RowReport,
+  reportCounts,
+  sameTargets,
+  type WorkRow,
+} from "#scripts/importers/reviews/prepare.ts";
+import { scrapeReviews } from "#scripts/importers/reviews/scrape.ts";
 import {
   createSource,
   type SiteSource,
@@ -20,70 +39,43 @@ import {
   adminApiList,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
-import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
+import { wireItemTargets } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  type ItemLinkTarget,
+  itemLinkTargets,
+} from "#shared/item-links/target.ts";
 
 const reviewsResource = ADMIN_API_RESOURCES.reviews;
 
-type StoredReview = ReviewFields & { readonly id: number };
-type Status =
-  | "created"
-  | "updated"
-  | "unchanged"
-  | "skipped"
-  | "error"
-  | "would-create"
-  | "would-update";
-
-type RowReport = {
-  readonly externalId: string | null;
-  readonly note?: string;
-  readonly reviewId?: number;
-  readonly row: number;
-  readonly status: Status;
-};
-
 type ImportDeps = CommandDeps &
   Pick<ApifyRunOptions, "pollIntervalMs" | "sleep">;
-
-type ImportContext = {
-  readonly linksById: ReadonlyMap<
-    string,
-    readonly AdminApiExternalSourceLink[]
-  >;
-  readonly reviewsById: ReadonlyMap<number, StoredReview>;
-  readonly sharedUrls: ReadonlySet<string | null>;
-  readonly storedByUrl: ReadonlyMap<string, number>;
-};
 
 type WriteContext = { readonly transport: AdminApiTransport } & (
   | { readonly plan: true }
   | { readonly plan: false; readonly source: SiteSource }
 );
 
-type LinkedReview = {
-  readonly claim: AdminApiExternalSourceLink;
-  readonly current: StoredReview;
+type Scraper = (
+  options: ReviewOptions,
+  deps: ApifyRunOptions,
+  transport: AdminApiTransport,
+) => Promise<DatasetReview[]>;
+
+const scrapeShared: Scraper = (options, deps) => scrapeReviews(options, deps);
+
+const noLegacyLinks: LegacyLinker = () => Promise.resolve([]);
+
+const scrapers: Readonly<Record<Provider, Scraper>> = {
+  etsy: scrapeEtsyReviews,
+  facebook: scrapeShared,
+  google: scrapeShared,
 };
 
-type WorkRow = ScrapedReview & {
-  readonly linked: LinkedReview | undefined;
-  readonly note?: string;
-};
-
-const sameReview = (a: ReviewFields, b: ReviewFields): boolean =>
-  a.name === b.name &&
-  a.date === b.date &&
-  a.rating === b.rating &&
-  a.text === b.text &&
-  a.url === b.url;
-
-const conflictingRows = (peers: readonly ScrapedReview[]): boolean => {
-  const first = peers[0];
-  return (
-    first !== undefined &&
-    peers.some((row) => !sameReview(row.fields, first.fields))
-  );
+const legacyLinkers: Readonly<Record<Provider, LegacyLinker>> = {
+  etsy: etsyLegacyLinks,
+  facebook: noLegacyLinks,
+  google: noLegacyLinks,
 };
 
 const sourceFor = (
@@ -106,52 +98,10 @@ const sourceFor = (
   return source;
 };
 
-const reviewFields = ["date", "name", "rating", "text", "url"] as const;
-
-const changesTo = (
-  current: StoredReview,
-  next: ReviewFields,
-): Partial<ReviewFields> => {
-  const changed = reviewFields.filter(
-    (key) => current[key] !== next[key] && (key !== "url" || next.url !== null),
-  );
-  return Object.fromEntries(changed.map((key) => [key, next[key]]));
-};
-
-type RowOutcome = Omit<RowReport, "externalId" | "row">;
-type PreparedRow = RowReport | WorkRow;
-
-const prepareFields = (
-  row: ScrapedReview,
-  linked: LinkedReview | undefined,
-  context: ImportContext,
-): PreparedRow => {
-  const { externalId, fields, row: position } = row;
-  const { url } = fields;
-  if (url === null) return { ...row, linked };
-  const owner = context.storedByUrl.get(url);
-  const occupied = owner !== undefined && owner !== linked?.current.id;
-  if (occupied && linked === undefined) {
-    return {
-      externalId,
-      note: "A Tickets review already uses the URL.",
-      row: position,
-      status: "skipped",
-    };
-  }
-  const note = occupied
-    ? "Another Tickets review already uses the URL."
-    : context.sharedUrls.has(url)
-      ? "More than one scraped review uses the URL."
-      : undefined;
-  return note === undefined
-    ? { ...row, linked }
-    : { ...row, fields: { ...fields, url: null }, linked, note };
-};
-
 const create = async (
   externalId: string,
   fields: ReviewFields,
+  items: readonly ItemLinkTarget[],
   context: WriteContext,
 ): Promise<RowOutcome> => {
   if (context.plan) return { status: "would-create" };
@@ -162,6 +112,7 @@ const create = async (
     undefined,
     {
       ...fields,
+      ...(items.length === 0 ? {} : { items: wireItemTargets(items) }),
       external_id: externalId,
       external_source_id: context.source.id,
     },
@@ -170,107 +121,49 @@ const create = async (
 };
 
 const update = async (
-  claim: AdminApiExternalSourceLink,
-  current: StoredReview,
+  linked: LinkedReview,
   fields: ReviewFields,
+  nextItems: readonly ItemLinkTarget[],
   context: WriteContext,
 ): Promise<RowOutcome> => {
+  const { claim, current } = linked;
   const reviewId = current.id;
   const changes = changesTo(current, fields);
-  if (Object.keys(changes).length === 0)
+  const items = itemLinkTargets.unique([...current.items, ...nextItems]);
+  const itemsChanged = !sameTargets(current.items, items);
+  const pendingLink = claim.id < 0;
+  if (Object.keys(changes).length === 0 && !itemsChanged && !pendingLink) {
     return { reviewId, status: "unchanged" };
-  const links = await targetLinkRows(context.transport, "review", reviewId);
-  if (links.length > 1) {
+  }
+  if (!pendingLink && claim.fresh !== true) {
+    const links = await targetLinkRows(context.transport, "review", reviewId);
+    if (links.length > 1) {
+      return {
+        note: "This review has more than one external link.",
+        reviewId,
+        status: "skipped",
+      };
+    }
+    if (links[0]?.id !== claim.id) {
+      return {
+        note: "The review's external link changed during the import.",
+        reviewId,
+        status: "error",
+      };
+    }
+  }
+  if (context.plan) {
     return {
-      note: "This review has more than one external link.",
       reviewId,
-      status: "skipped",
+      status: "would-update",
+      ...(pendingLink ? { note: "This review has no external link yet." } : {}),
     };
   }
-  if (links[0]?.id !== claim.id) {
-    return {
-      note: "The review's external link changed during the import.",
-      reviewId,
-      status: "error",
-    };
-  }
-  if (context.plan) return { reviewId, status: "would-update" };
-  await adminApiWrite(
-    context.transport,
-    reviewsResource,
-    "update",
-    reviewId,
-    changes,
-  );
+  await adminApiWrite(context.transport, reviewsResource, "update", reviewId, {
+    ...changes,
+    ...(itemsChanged ? { items: wireItemTargets(items) } : {}),
+  });
   return { reviewId, status: "updated" };
-};
-
-const prepareRow = (
-  row: DatasetReview,
-  byExternalId: ReadonlyMap<string, readonly ScrapedReview[]>,
-  conflicts: ReadonlySet<string>,
-  context: ImportContext,
-): PreparedRow => {
-  const { externalId, row: position } = row;
-  const identity = { externalId, row: position };
-  if (!("fields" in row))
-    return { ...identity, note: row.reason, status: "skipped" };
-  if (conflicts.has(row.externalId)) {
-    return {
-      ...identity,
-      note: "The dataset has different reviews with the same ID.",
-      status: "error",
-    };
-  }
-  if (byExternalId.get(row.externalId)?.[0] !== row) {
-    return {
-      ...identity,
-      note: "This review ID is repeated in the dataset.",
-      status: "skipped",
-    };
-  }
-  const claims = context.linksById.get(row.externalId) ?? [];
-  const claim = claims[0];
-  if (
-    claims.length > 1 ||
-    (claim !== undefined && claim.link_type !== "review")
-  ) {
-    return {
-      ...identity,
-      note: "The source already uses this ID for conflicting links.",
-      status: "error",
-    };
-  }
-  if (claim === undefined) return prepareFields(row, undefined, context);
-  const current = context.reviewsById.get(claim.link_id);
-  if (current === undefined) {
-    return {
-      ...identity,
-      note: "The external link names a missing review.",
-      reviewId: claim.link_id,
-      status: "error",
-    };
-  }
-  return prepareFields(row, { claim, current }, context);
-};
-
-const reportCounts = (rows: readonly RowReport[]) => {
-  const counts = new Map<Status, number>();
-  const count = (status: Status) => counts.get(status) ?? 0;
-  for (const { status } of rows) {
-    // single-assignment-ignore: Count each status without storing the rows.
-    counts.set(status, count(status) + 1);
-  }
-  return {
-    created: count("created"),
-    errors: count("error"),
-    scraped: rows.length,
-    skipped: count("skipped"),
-    unchanged: count("unchanged"),
-    updated: count("updated"),
-    wouldCreate: count("would-create"),
-    wouldUpdate: count("would-update"),
-  };
 };
 
 const importRows = async (
@@ -278,11 +171,11 @@ const importRows = async (
   context: WriteContext,
 ): Promise<RowReport[]> => {
   const rows: RowReport[] = [];
-  for (const { externalId, fields, linked, note, row } of pending) {
+  for (const { externalId, fields, items, linked, note, row } of pending) {
     const outcome = await attempt(() =>
       linked === undefined
-        ? create(externalId, fields, context)
-        : update(linked.claim, linked.current, fields, context),
+        ? create(externalId, fields, items, context)
+        : update(linked, fields, items, context),
     );
     const report: RowOutcome =
       "error" in outcome
@@ -333,47 +226,45 @@ export const runReviewImport = async (
   const existing = sourceFor(sources, name, collectionUrl);
   const existingLinks =
     existing === null ? [] : await sourceLinkRows(transport, existing.id);
-  const scraped = await scrapeReviews(options, deps);
-  const valid = scraped.filter((row) => "fields" in row);
-  const byExternalId = Map.groupBy(valid, (row) => row.externalId);
-  const conflicts = new Set(
-    [...byExternalId]
-      .filter(([, peers]) => conflictingRows(peers))
-      .map(([id]) => id),
+  const scraped = await scrapers[provider](options, deps, transport);
+  const synthetic = await legacyLinkers[provider]({
+    links: existingLinks,
+    plan: true,
+    reviews,
+    source: null,
+    transport,
+  });
+  const firstPrepared = prepareReviewRows(
+    scraped,
+    [...externalClaims(existingLinks), ...synthetic],
+    reviews,
   );
-  const byUrl = Map.groupBy(valid, (row) => row.fields.url);
-  const context: ImportContext = {
-    linksById: Map.groupBy(
-      existingLinks.filter(
-        (link): link is AdminApiExternalSourceLink & { external_id: string } =>
-          link.external_id !== null,
-      ),
-      (link) => link.external_id,
-    ),
-    reviewsById: new Map(reviews.map((review) => [review.id, review])),
-    sharedUrls: new Set(
-      [...byUrl]
-        .filter(
-          ([, peers]) => new Set(peers.map((peer) => peer.externalId)).size > 1,
-        )
-        .map(([url]) => url),
-    ),
-    storedByUrl: new Map(
-      reviews.flatMap(({ id, url }) =>
-        url === null ? [] : [[url, id] as const],
-      ),
-    ),
-  };
-  const prepared = scraped.map((row) =>
-    prepareRow(row, byExternalId, conflicts, context),
-  );
-  const pending = prepared.filter((row) => "fields" in row);
-  const canImport = pending.length > 0;
+  const firstPending = pendingRows(firstPrepared);
   const source =
     existing ??
-    (plan || !canImport
+    (plan || firstPending.length === 0
       ? null
       : await createSource(transport, name, collectionUrl));
+  const applied =
+    plan || source === null
+      ? synthetic
+      : await legacyLinkers[provider]({
+          links: existingLinks,
+          plan: false,
+          reviews,
+          source,
+          transport,
+        });
+  const prepared =
+    plan || source === null || (synthetic.length === 0 && applied.length === 0)
+      ? firstPrepared
+      : prepareReviewRows(
+          scraped,
+          [...externalClaims(existingLinks), ...applied],
+          reviews,
+        );
+  const pending = pendingRows(prepared);
+  const canImport = pending.length > 0;
   const reports = plan
     ? await importRows(pending, { plan, transport })
     : source === null

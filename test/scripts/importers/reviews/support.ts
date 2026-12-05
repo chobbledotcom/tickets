@@ -11,9 +11,11 @@ import {
 } from "#test/scripts/importers/transport-support.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 export const googleCollection =
   "https://www.google.com/maps/place/?q=place_id:ChIJ_test";
 export const facebookCollection = "https://www.facebook.com/example/reviews/";
+export const etsyCollection = "https://www.etsy.com/shop/someshop/reviews";
 export const googlePermalink = "https://www.google.com/maps/reviews/data=!1sR1";
 export const token = "example-secret";
 export const date = "2025-06-12";
@@ -21,12 +23,41 @@ export const author = "Test Reviewer";
 export const reviewBase = "/api/admin/reviews";
 export const sourceBase = "/api/admin/external-sources";
 export const targetLinks = `${sourceBase}/links`;
+/* jscpd:ignore-end */
+
+export const reviewLinkRow = (
+  created: string,
+  externalId: string,
+  linkId: number,
+  sourceId: number,
+  url: string | null,
+) => ({
+  created,
+  external_id: externalId,
+  id: linkId * 10 + sourceId,
+  link_id: linkId,
+  link_type: "review",
+  source_id: sourceId,
+  url,
+});
+
+const collections: Readonly<Record<Provider, string>> = {
+  etsy: etsyCollection,
+  facebook: facebookCollection,
+  google: googleCollection,
+};
+
+const sourceNames: Readonly<Record<Provider, string>> = {
+  etsy: "Etsy reviews",
+  facebook: "Facebook reviews",
+  google: "Google reviews",
+};
 
 export const options = (
   provider: Provider,
   fields: Partial<ReviewOptions> = {},
 ): ReviewOptions => ({
-  collectionUrl: provider === "google" ? googleCollection : facebookCollection,
+  collectionUrl: collections[provider],
   maxReviews: 10,
   plan: false,
   provider,
@@ -37,8 +68,8 @@ export const options = (
 export const source = (id: number, provider: Provider) => ({
   created: date,
   id,
-  name: provider === "google" ? "Google reviews" : "Facebook reviews",
-  url_pattern: options(provider).collectionUrl,
+  name: sourceNames[provider],
+  url_pattern: collections[provider],
 });
 
 export const stored = (
@@ -83,15 +114,14 @@ export const externalLink = (
   externalId: string,
   linkId: number,
   sourceId = 3,
-) => ({
-  created: date,
-  external_id: externalId,
-  id: linkId * 10 + sourceId,
-  link_id: linkId,
-  link_type: "review",
-  source_id: sourceId,
-  url: options(sourceId === 3 ? "google" : "facebook").collectionUrl,
-});
+) =>
+  reviewLinkRow(
+    date,
+    externalId,
+    linkId,
+    sourceId,
+    options(sourceId === 3 ? "google" : "facebook").collectionUrl,
+  );
 
 export const site = (
   sources: readonly unknown[],
