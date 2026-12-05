@@ -28,5 +28,18 @@
   "guide.a.how_do_i_filter_attendees_by_check": "<p>On the listing page, above the attendee table, you will see filter links for <strong>All</strong>, <strong>Checked In</strong>, and <strong>Checked Out</strong>. Click one to show only attendees with that status.</p><p>The filter works with the date picker for daily listings, so you can view, for example, only the not-yet-checked-in attendees for one date. The CSV export follows whichever filter is on.</p>",
   "guide.q.what_is_google_wallet_integration": "What is Google Wallet?",
   "guide.a.what_is_google_wallet_integration": "<p>Google Wallet is the app on Android phones that holds tickets and cards. When set up, attendees see an <strong>Add to Google Wallet</strong> button on their ticket page. Tapping it saves the ticket to their Google Wallet. The pass shows the listing name, date, location, ticket quantity, price paid, and a QR code for check-in.</p>",
-  "guide.q.setup_google_wallet": "How do I set up Google Wallet?"
+  "guide.q.setup_google_wallet": "How do I set up Google Wallet?",
+  "guide.wallet_setup.host_configured": "<p>{wallet} is already set up by the company that runs your site, using {configuredLabel} <code>{configuredValue}</code>. The Add to {wallet} button should already appear on all ticket pages. You can use your own details instead — enter them in <a href=\"/admin/settings\">Settings</a>.</p>",
+  "guide.wallet_setup.steps_intro": "<p>Go to <a href=\"/admin/settings\">Settings</a>, click <strong>Advanced Settings</strong>, and find the <strong>{wallet}</strong> section. You need {count} values from your {account} account:</p>",
+  "guide.wallet_setup.required_note": "<p>All {count} fields are required. Once saved, the Add to {wallet} button appears automatically on all ticket pages. When none are set up, the button is hidden.</p>",
+  "guide.wallet_setup.apple_account": "Apple Developer",
+  "guide.wallet_setup.apple_configured_label": "pass type",
+  "guide.wallet_setup.apple_count": "five",
+  "guide.wallet_setup.apple_items": "<li><strong>Pass Type ID</strong> — for example <code>pass.com.example.tickets</code></li><li><strong>Team ID</strong> — your Apple Developer Team ID</li><li><strong>Signing Certificate</strong> — the certificate file for your Pass Type ID, in PEM format (a text file starting with BEGIN CERTIFICATE)</li><li><strong>Signing Key</strong> — the private key for that certificate, in PEM format</li><li><strong>WWDR Certificate</strong> — Apple's own certificate, downloadable from the Apple Developer portal</li>",
+  "guide.wallet_setup.apple_wallet": "Apple Wallet",
+  "guide.wallet_setup.google_account": "Google Cloud",
+  "guide.wallet_setup.google_configured_label": "issuer ID",
+  "guide.wallet_setup.google_count": "three",
+  "guide.wallet_setup.google_items": "<li><strong>Issuer ID</strong> — from the <a href=\"https://pay.google.com/business/console/\">Google Wallet Business Console</a></li><li><strong>Service Account Email</strong> — the address of a service account (a login for a program, not a person) in a Google Cloud project where the Google Wallet API is switched on</li><li><strong>Service Account Private Key</strong> — the <code>private_key</code> value from the service account's JSON key file, in PEM format</li>",
+  "guide.wallet_setup.google_wallet": "Google Wallet"
 }

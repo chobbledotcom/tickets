@@ -3,7 +3,11 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { unique } from "#fp";
 import { GUIDE_MESSAGE_GROUPS } from "#locales/manifest.ts";
-import { Faq, type GuideSection } from "#templates/admin/guide/components.tsx";
+import {
+  Faq,
+  type GuideEntry,
+  type GuideSection,
+} from "#templates/admin/guide/components.tsx";
 import { guideSections } from "#templates/admin/guide.tsx";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
@@ -35,6 +39,12 @@ const allSections = (): GuideSection[] =>
     hostGoogleWalletIssuerId: null,
   });
 
+const faqIdOf = (entry: GuideEntry): string | undefined =>
+  typeof entry === "string" ? entry : "id" in entry ? entry.id : undefined;
+
+const entryIdOf = (entry: GuideEntry): string =>
+  typeof entry === "string" ? entry : "id" in entry ? entry.id : entry.custom;
+
 describe("guide schema", () => {
   test("every heading, question and answer resolves to a locale key", () => {
     const missing: string[] = [];
@@ -45,11 +55,12 @@ describe("guide schema", () => {
     for (const section of allSections()) {
       require(`guide.sections.${section.titleKey}`);
       for (const entry of section.entries) {
-        if (typeof entry === "string") {
-          require(`guide.q.${entry}`);
-          require(`guide.a.${entry}`);
+        const faqId = faqIdOf(entry);
+        if (faqId !== undefined) {
+          require(`guide.q.${faqId}`);
+          require(`guide.a.${faqId}`);
         } else {
-          require(`guide.q.${entry.custom}`);
+          require(`guide.q.${entryIdOf(entry)}`);
         }
       }
     }
@@ -66,17 +77,14 @@ describe("guide schema", () => {
     // entry switches to custom and leaves its old answer key behind.
     const sections = allSections();
     const entryIds = new Set(
-      sections.flatMap((section) =>
-        section.entries.map((entry) =>
-          typeof entry === "string" ? entry : entry.custom,
-        ),
-      ),
+      sections.flatMap((section) => section.entries.map(entryIdOf)),
     );
     const faqIds = new Set(
       sections.flatMap((section) =>
-        section.entries.flatMap((entry) =>
-          typeof entry === "string" ? [entry] : [],
-        ),
+        section.entries.flatMap((entry) => {
+          const faqId = faqIdOf(entry);
+          return faqId === undefined ? [] : [faqId];
+        }),
       ),
     );
     const titleKeys = new Set(sections.map((section) => section.titleKey));
@@ -110,7 +118,7 @@ describe("guide schema", () => {
     // can link straight to one answer (e.g. /admin/guide#embed_booking_form).
     const ids = allSections()
       .flatMap((section) => section.entries)
-      .map((entry) => (typeof entry === "string" ? entry : undefined))
+      .map(faqIdOf)
       .filter((id) => id !== undefined);
 
     expect(ids).toEqual(unique(ids));
