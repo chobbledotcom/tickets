@@ -41,16 +41,7 @@ export const TEMPLATES_DIR = "src/ui/templates";
  * i18n wiring, mapped to the exact number of leftover literals each still has.
  * Wire a file's strings with t(), then lower its number — or delete the entry
  * once it reaches zero. The number may never go up. */
-export const LEFTOVER_ALLOWLIST = new Map<string, number>([
-  ["ui/templates/admin/guide/email.tsx", 4],
-  ["ui/templates/admin/guide/accounts.tsx", 3],
-  ["ui/templates/admin/guide/domains.tsx", 2],
-  ["ui/templates/admin/guide/listings.tsx", 1],
-  ["ui/templates/admin/guide/operations.tsx", 1],
-  ["ui/templates/admin/guide/integrations.tsx", 6],
-  ["ui/templates/admin/guide/payments.tsx", 2],
-  ["ui/templates/admin/guide/tickets.tsx", 11],
-]);
+export const LEFTOVER_ALLOWLIST = new Map<string, number>();
 
 /** Comment lines never render to users, so strings in them aren't leftovers. */
 const isCommentLine = (line: string): boolean => {

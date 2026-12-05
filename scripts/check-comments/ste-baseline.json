@@ -1572,9 +1572,6 @@
     "long-sentence": 4,
     "semicolon": 2
   },
-  "src/ui/templates/admin/guide/tickets.tsx": {
-    "long-sentence": 1
-  },
   "src/ui/templates/admin/ledger.tsx": {
     "long-sentence": 6,
     "semicolon": 1,
