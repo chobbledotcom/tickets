@@ -299,13 +299,13 @@ describe("i18n_catalog", () => {
   });
 
   test("warns within an allowlisted budget and fails over it", () => {
-    // src/ui/templates/admin/questions.tsx carries a budget of 1.
+    // src/ui/templates/admin/guide/listings.tsx carries a budget of 1.
     const grade = (source: string) =>
       verdictOf(
         source,
         "i18n_catalog",
         {},
-        "src/ui/templates/admin/questions.tsx",
+        "src/ui/templates/admin/guide/listings.tsx",
       );
     expect(grade("const a = <p>One leftover string</p>;\n").status).toBe(
       "WARN",
