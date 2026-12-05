@@ -6,12 +6,11 @@
  * the same few reads as one attendee page. */
 
 import type { TicketPair } from "#booking/ticket-moves.ts";
-import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { getBookedLines } from "#db/attendees/booked-lines.ts";
 import {
+  type AttendeeCoreBundle,
   type AttendeeParentChildRow,
   attendeeParentChildrenStatement,
-  type BookedListingMeta,
   bookedListingNames,
 } from "#db/attendees/page-read.ts";
 import {
@@ -37,7 +36,7 @@ import { readBatch } from "#db/read.ts";
 import { compact, fieldById, groupToMap, requiredMapValue, unique } from "#fp";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type { Attendee, ListingWithCount } from "#types";
+import type { ListingWithCount } from "#types";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
@@ -252,12 +251,10 @@ export type AttendeePageWarnings = {
 
 /** Pre-loaded attendee facts that compute every single-attendee warning with
  * zero extra reads of `listing_attendees`, `listings`, or `processed_payments`. */
-export type SingleAttendeeWarningSubject = {
-  readonly attendee: Pick<Attendee, "id" | "remaining_balance">;
-  readonly bookedListings: ReadonlyMap<number, BookedListingMeta>;
-  readonly existing: readonly ExistingLine[];
-  readonly hasPaymentReference: boolean;
-};
+export type SingleAttendeeWarningSubject = Pick<
+  AttendeeCoreBundle,
+  "attendee" | "bookedListings" | "existing" | "hasPaymentReference"
+>;
 
 /** Every plan listing id on this attendee's stored rows (including refunded
  * rows, since a claim recorded on a refunded plan still serves the buyer). */

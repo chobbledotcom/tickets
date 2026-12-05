@@ -59,9 +59,7 @@ describe("bookingsFromExisting", () => {
           key: "7|||0",
         },
       ],
-      new Map([
-        [7, { active: false, assignBuiltSite: false, id: 7, name: "Kayak" }],
-      ]),
+      new Map([[7, { active: false, assignBuiltSite: false, name: "Kayak" }]]),
     );
     // Every stored field is carried through, flags coerced, the count kept.
     expect(bookings).toEqual([
@@ -90,9 +88,7 @@ describe("bookingsFromExisting", () => {
           key: "8|||0",
         },
       ],
-      new Map([
-        [8, { active: true, assignBuiltSite: false, id: 8, name: "Add-on" }],
-      ]),
+      new Map([[8, { active: true, assignBuiltSite: false, name: "Add-on" }]]),
     );
     expect(bookings[0]!.parentListingId).toBe(7);
   });

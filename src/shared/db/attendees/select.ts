@@ -16,7 +16,6 @@ import {
   onAccount,
   saleLeg,
 } from "#accounting/projection-sql.ts";
-import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { emailOwedColumn } from "#db/attendees/notification-flags.ts";
 import { readRows } from "#db/read.ts";
@@ -269,16 +268,6 @@ export type AttendeeOwedScope = "attendee" | "booking";
 /** The attendee row of a statement that names the table
  *  `attendees AS attendee`. */
 export const ATTENDEE_ROW = tableNode(tables.attendees, "attendee");
-
-/** The identity columns shared by every raw attendee row before decryption. */
-export type AttendeeIdentityRow = {
-  id: number;
-  created: string;
-  kind: string;
-  ticket_token_index: BlindIndex;
-  pii_blob: OwnerKeyEncrypted;
-  status_id: number | null;
-};
 
 /** The columns that identify an attendee in every read of the table. */
 export const ATTENDEE_IDENTITY_COLUMNS: readonly SqlStatement[] = [

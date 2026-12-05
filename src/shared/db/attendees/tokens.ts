@@ -16,7 +16,6 @@ import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
 import {
   ATTENDEE_IDENTITY_COLUMNS,
   ATTENDEE_ROW,
-  type AttendeeIdentityRow,
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
 import { queryAll } from "#db/client.ts";
@@ -231,12 +230,7 @@ const ATTENDEE_SCAN_COLUMNS = sqlCommas([
   emailOwedColumn(),
 ]);
 
-type AttendeeScanRow = AttendeeIdentityRow & {
-  remaining_balance: number;
-  email_pending: number;
-  webhooks_pending: number;
-  email_owed: number;
-};
+type AttendeeScanRow = Omit<AttendeeWithBookings, "bookings" | "ticket_token">;
 
 /** Assemble one attendee's full booking view from its row and lines. */
 const attendeeWithBookingsBuild = (

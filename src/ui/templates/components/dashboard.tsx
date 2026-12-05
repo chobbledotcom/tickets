@@ -15,16 +15,20 @@
 import { compact } from "#fp";
 import type { Child } from "#jsx/jsx-runtime.ts";
 
+/** Shared labelled field inherited by {@link StatItem} and {@link KeyValueItem}. */
+type LabelledEntry = {
+  label: string;
+};
+
 /** One at-a-glance metric or status cell in a {@link StatStrip}. */
-export type StatItem = {
+export type StatItem = LabelledEntry & {
   /** Optional secondary context line below the main value. */
   detail?: Child;
-  label: string;
   value: Child;
 };
 
 /** Shared definition-list shell used by {@link StatStrip} and {@link KeyValueList}. */
-const renderDefinitionList = <Item extends { label: string }>(
+const renderDefinitionList = <Item extends LabelledEntry>(
   listClass: string,
   itemClass: string,
   items: readonly (Item | null | undefined)[],
@@ -44,12 +48,15 @@ const renderDefinitionList = <Item extends { label: string }>(
   );
 };
 
-/** Render a value as a link when `href` is present, or plain content otherwise. */
-export const linkedValue = (item: {
+/** A display value that optionally wraps itself in a link. */
+type LinkedEntry = {
   external?: boolean | undefined;
   href?: string | undefined;
   value: Child;
-}): Child =>
+};
+
+/** Render a value as a link when `href` is present, or plain content otherwise. */
+export const linkedValue = (item: LinkedEntry): Child =>
   item.href ? (
     <a
       href={item.href}
@@ -134,12 +141,7 @@ export const DashboardGrid = ({
 );
 
 /** One label/value entry in a {@link KeyValueList}. */
-export type KeyValueItem = {
-  external?: boolean | undefined;
-  href?: string | undefined;
-  label: string;
-  value: Child;
-};
+export type KeyValueItem = LabelledEntry & LinkedEntry;
 
 /** Compact label/value list for entity details and metadata cards. */
 export const KeyValueList = ({

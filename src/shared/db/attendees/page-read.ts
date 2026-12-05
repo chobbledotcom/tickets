@@ -17,7 +17,7 @@ import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
 import {
   ATTENDEE_IDENTITY_COLUMNS,
   ATTENDEE_ROW,
-  type AttendeeIdentityRow,
+  type AttendeeRowFor,
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
 import {
@@ -47,7 +47,6 @@ import type { Attendee } from "#types";
 export type BookedListingMeta = {
   readonly active: boolean;
   readonly assignBuiltSite: boolean;
-  readonly id: number;
   readonly name: string;
 };
 
@@ -57,7 +56,10 @@ export const bookedListingNames = (
 ): Map<number, string> =>
   new Map([...bookedListings].map(([id, meta]) => [id, meta.name] as const));
 
-type CoreAttendeeRow = AttendeeIdentityRow & {
+type CoreAttendeeRow = Pick<
+  AttendeeRowFor,
+  "id" | "created" | "kind" | "ticket_token_index" | "pii_blob" | "status_id"
+> & {
   split_logistics_agents: number;
   email_pending: number;
   webhooks_pending: number;
@@ -150,7 +152,6 @@ const bookedListingsMapOf = (
               {
                 active: Boolean(row.listing_active),
                 assignBuiltSite: Boolean(row.listing_assign_built_site),
-                id: row.listing_id,
                 name: row.listing_name,
               },
             ] as const,
