@@ -200,16 +200,22 @@ export const stripe: PaymentProvider = {
       // searches the page and every child frame via standard autocomplete and
       // classic fallback selectors. Email is prefilled from the booking; US ZIP
       // (42424) matches the account's billing country.
-      await fillCard(page, {
-        cvc: "123",
-        expiry: "12 / 34",
-        name: "E2E Tester",
-        number: "4242424242424242",
-        postal: "42424",
-      });
+      await fillCard(
+        page,
+        {
+          cvc: "123",
+          expiry: "1234",
+          name: "E2E Tester",
+          number: "4242424242424242",
+          postal: "42424",
+        },
+        { type: true },
+      );
       // Stripe can pre-check Link opt-in ("Save my information for faster
       // checkout"), which makes a phone number required and blocks Pay.
       await uncheckFirst(page, "Link 'save my information' opt-in", [
+        'input[name="linkOptIn"]',
+        'button[role="switch"][aria-labelledby="Field-linkOptInLabel"]',
         "#enableStripePass",
         'input[name="enableStripePass"]',
         'input[name="linkSignUpOptIn"]',

@@ -212,6 +212,22 @@ export const clickControlOn = (page: Page, control: Locator): Promise<void> =>
     control.click({ timeout: config.actionTimeoutMs }),
   );
 
+/** Save non-empty HTTP child frames (e.g. hosted checkout iframes) alongside a
+ * failure dump so cross-origin form state and validation alerts are captured. */
+const dumpChildFrames = async (page: Page, prefix: string): Promise<void> => {
+  for (const [index, frame] of page.frames().slice(1).entries()) {
+    if (!frame.url().startsWith("http")) continue;
+    try {
+      const content = await frame.content();
+      if (content.includes("<input") || content.includes('role="alert"')) {
+        await writeFile(`${prefix}-frame-${index + 1}.html`, content);
+      }
+    } catch {
+      // Evidence only: detached or unreachable frames must not stop teardown.
+    }
+  }
+};
+
 export const launchAppBrowser = async (
   baseUrl: string,
 ): Promise<AppBrowser> => {
@@ -221,7 +237,10 @@ export const launchAppBrowser = async (
   );
 
   const session = async (artifactPrefix: string): Promise<BrowserSession> => {
-    const context = await browser.newContext({ baseURL: baseUrl });
+    const context = await browser.newContext({
+      baseURL: baseUrl,
+      reducedMotion: "reduce",
+    });
     context.setDefaultTimeout(config.navTimeoutMs);
     context.setDefaultNavigationTimeout(config.navTimeoutMs);
     const page = await context.newPage();
@@ -248,17 +267,21 @@ export const launchAppBrowser = async (
     /** Save a screenshot AND the page HTML for debugging; the artifact prefix
      * (the case id) keeps scenarios from overwriting each other's evidence. */
     const dumpPage = async (label: string): Promise<void> => {
-      const png = join(artifactsRoot, `${artifactPrefix}-${label}.png`);
-      const html = join(artifactsRoot, `${artifactPrefix}-${label}.html`);
-      await page.screenshot({ fullPage: true, path: png }).catch(() => {
-        // Evidence only: one failed artifact must not stop the other.
-      });
+      const prefix = join(artifactsRoot, `${artifactPrefix}-${label}`);
+      const png = `${prefix}.png`;
+      const html = `${prefix}.html`;
+      await page
+        .screenshot({ fullPage: true, path: png, timeout: T })
+        .catch(() => {
+          // Evidence only: one failed artifact must not stop the other.
+        });
       await page
         .content()
         .then((c) => writeFile(html, c))
         .catch(() => {
           // Evidence only: one failed artifact must not stop the other.
         });
+      await dumpChildFrames(page, prefix);
       log(`  saved artifacts: ${png} (+ .html)`);
     };
 

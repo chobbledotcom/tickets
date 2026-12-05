@@ -42,7 +42,7 @@ const GUACAMOLE_OUTER_HTML = `<!doctype html>
 </body>
 </html>`;
 
-const HABANERO_IFRAME_HTML = `<!doctype html>
+const habaneroIframeHtml = (linkControlHtml: string): string => `<!doctype html>
 <body>
   <form id="payment-form">
     <input name="number" autocomplete="cc-number" />
@@ -50,11 +50,22 @@ const HABANERO_IFRAME_HTML = `<!doctype html>
     <input name="cvc" autocomplete="cc-csc" />
     <input name="name" autocomplete="cc-name" />
     <input name="postalCode" autocomplete="billing postal-code" />
-    <label><input type="checkbox" name="linkSignUpOptIn" checked /> Save info</label>
+    ${linkControlHtml}
     <button type="submit" data-testid="payment-form-submit-button">Pay $1.37</button>
   </form>
   <p id="error"></p>
   <script>
+    let typedKeys = 0;
+    document.querySelectorAll('#payment-form input[autocomplete]').forEach((el) => {
+      el.addEventListener("keydown", () => { typedKeys += 1; });
+    });
+    const toggle = document.querySelector('button[role="switch"]');
+    if (toggle) {
+      toggle.addEventListener("click", () => {
+        const next = toggle.getAttribute("aria-checked") !== "true";
+        toggle.setAttribute("aria-checked", String(next));
+      });
+    }
     document.getElementById("payment-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -63,8 +74,12 @@ const HABANERO_IFRAME_HTML = `<!doctype html>
       const cvc = form.querySelector('input[name="cvc"]').value.trim();
       const name = form.querySelector('input[name="name"]').value.trim();
       const postal = form.querySelector('input[name="postalCode"]').value.trim();
-      const linkChecked = form.querySelector('input[name="linkSignUpOptIn"]').checked;
-      if (number !== "4242424242424242" || !expiry || cvc !== "123" || !name || postal !== "42424" || linkChecked) {
+      const checkbox = form.querySelector('input[name="linkOptIn"]');
+      const switchBtn = form.querySelector('button[role="switch"]');
+      const linkChecked = checkbox
+        ? checkbox.checked
+        : switchBtn?.getAttribute("aria-checked") === "true";
+      if (typedKeys === 0 || number !== "4242424242424242" || !expiry || cvc !== "123" || !name || postal !== "42424" || linkChecked) {
         document.getElementById("error").textContent = "invalid form state";
         return;
       }
@@ -72,6 +87,14 @@ const HABANERO_IFRAME_HTML = `<!doctype html>
     });
   </script>
 </body>`;
+
+const HABANERO_CHECKBOX_HTML = habaneroIframeHtml(
+  '<label><input type="checkbox" name="linkOptIn" checked /> Save info</label>',
+);
+
+const HABANERO_SWITCH_HTML = habaneroIframeHtml(
+  '<div><button type="button" role="switch" aria-checked="true" aria-labelledby="Field-linkOptInLabel">Toggle</button><span id="Field-linkOptInLabel">Save info</span></div>',
+);
 
 const CLASSIC_HTML = `<!doctype html>
 <title>Stripe Checkout</title>
@@ -152,10 +175,16 @@ const assertHostedCheckoutCompletes = async (
 };
 
 describe("Stripe hosted checkout browser contract", () => {
-  test("completes payment inside the cross-origin Guacamole/Habanero iframe", () =>
+  test("completes payment inside the cross-origin Guacamole/Habanero iframe with Link checkbox", () =>
     assertHostedCheckoutCompletes(GUACAMOLE_URL, GUACAMOLE_SESSION, {
       [GUACAMOLE_URL]: GUACAMOLE_OUTER_HTML,
-      [HABANERO_IFRAME_URL]: HABANERO_IFRAME_HTML,
+      [HABANERO_IFRAME_URL]: HABANERO_CHECKBOX_HTML,
+    }));
+
+  test("completes payment inside Guacamole/Habanero iframe with Link switch toggle", () =>
+    assertHostedCheckoutCompletes(GUACAMOLE_URL, GUACAMOLE_SESSION, {
+      [GUACAMOLE_URL]: GUACAMOLE_OUTER_HTML,
+      [HABANERO_IFRAME_URL]: HABANERO_SWITCH_HTML,
     }));
 
   test("still completes payment on the classic top-level Stripe Checkout page", () =>
