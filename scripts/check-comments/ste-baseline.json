@@ -541,7 +541,7 @@
   },
   "src/shared/db/contact-preferences.ts": {
     "semicolon": 2,
-    "long-sentence": 3,
+    "long-sentence": 2,
     "participle": 1
   },
   "src/shared/db/contact-tokens.ts": {

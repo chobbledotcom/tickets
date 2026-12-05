@@ -11,7 +11,6 @@ import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { decryptWithOwnerKey, encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { base64ToBase64Url } from "#crypto/utils.ts";
 import { execute, executeBatch, queryAll, queryOne } from "#db/client.ts";
 import { queryColumnSet } from "#db/query.ts";
 import { from } from "#db/select/query.ts";
@@ -19,12 +18,8 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
-import { errorMessage } from "#shared/error-message.ts";
-import { ErrorCode, logError } from "#shared/logger.ts";
-import { namedError } from "#shared/named-error.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
-import { seenBefore } from "#shared/seen-before.ts";
 import { guardFor } from "#shared/validation/guard.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
@@ -153,13 +148,6 @@ export type ContactRecord = ContactStats & {
   adminBookingCount: number;
 };
 
-/** Load a contact's full record (counts + decrypted note) by its one-way
- * contact hash, using the request's private key to open the encrypted note. */
-export type ContactRecordLoader = (
-  hash: string,
-  privateKey: CryptoKey,
-) => Promise<ContactRecord>;
-
 const StatsBlobSchema = v.strictObject({
   c: v.optional(integerAtLeast(0)),
   n: OptionalStringSchema,
@@ -176,31 +164,21 @@ const EMPTY_STATS: ContactStats = {
   lastSubject: "",
 };
 
-/** The stored stats note is unreadable: the owner-key decryption failed, or
- * the decrypted text does not match the stored-JSON shape. The plaintext count
- * columns stay readable, so the caller can offer a repair. A database failure
- * is never this error. */
-class UnreadableStatsNoteError extends namedError("UnreadableStatsNoteError") {}
-
 const parseStats = async (
   blob: OwnerKeyEncrypted | "",
   privateKey: CryptoKey,
 ): Promise<ContactStats> => {
   if (!blob) return EMPTY_STATS;
-  try {
-    const { c, n, s, t } = statsJson.read(
-      await decryptWithOwnerKey(blob, privateKey),
-      "contact_preferences.stats_blob",
-    );
-    return {
-      adminNotes: n ?? "",
-      contactCount: c ?? 0,
-      lastContact: t ?? "",
-      lastSubject: s ?? "",
-    };
-  } catch (error) {
-    throw new UnreadableStatsNoteError(errorMessage(error));
-  }
+  const { c, n, s, t } = statsJson.read(
+    await decryptWithOwnerKey(blob, privateKey),
+    "contact_preferences.stats_blob",
+  );
+  return {
+    adminNotes: n ?? "",
+    contactCount: c ?? 0,
+    lastContact: t ?? "",
+    lastSubject: s ?? "",
+  };
 };
 
 const loadStatsBlobs = async (
@@ -246,8 +224,6 @@ export type ContactPreferenceRow = ContactRow & {
   contactHash: string;
 };
 
-/** Typed statement reading counts, note blob, and token list for one or more
- * contact hashes in a single query. */
 /** Select full preference rows for a set of contact hashes in one query. */
 export const contactPreferencesStatement = (
   hashes: readonly string[],
@@ -265,7 +241,8 @@ export const contactPreferencesStatement = (
       ),
   );
 
-const decodeContactRow = async (
+/** Decode an already-loaded contact row into its counts and decrypted note. */
+export const decodeContactRow = async (
   row: ContactRow | null,
   privateKey: CryptoKey,
 ): Promise<ContactRecord> => ({
@@ -273,10 +250,12 @@ const decodeContactRow = async (
   ...countFieldsFromRow(row),
 });
 
-export const getContactRecord: ContactRecordLoader = async (
-  hash,
-  privateKey,
-) => {
+/** Load a contact's full record (counts and decrypted note) by its one-way
+ * contact hash, using the request's private key to open the encrypted note. */
+export const getContactRecord = async (
+  hash: string,
+  privateKey: CryptoKey,
+): Promise<ContactRecord> => {
   const row = await queryOne<ContactRow>(
     preferenceOf(hash).pick(
       "visits",
@@ -287,94 +266,6 @@ export const getContactRecord: ContactRecordLoader = async (
   );
   return decodeContactRow(row, privateKey);
 };
-
-/** The plaintext count columns for one contact — readable without the private
- * key and without touching the (possibly corrupt) encrypted stats blob. Lets a
- * caller recover a record's counts when {@link getContactRecord} cannot decrypt
- * the note, so a repair never silently zeros real booking history. */
-export const getContactCountFields = async (
-  hash: string,
-): Promise<ContactCountFields> => {
-  const row = await queryOne<CountColumnsRow>(
-    preferenceOf(hash).pick(
-      "visits",
-      "publicBookingCount",
-      "adminBookingCount",
-    ),
-  );
-  return countFieldsFromRow(row);
-};
-
-/** A repairable view of a contact whose encrypted note cannot be read: the real
- * plaintext counts with blank note fields. Both the attendee history panel and
- * the record editor fall back to this so a corrupt row stays visible (and its
- * repair link reachable) instead of vanishing. */
-export const getRepairFallbackRecord = async (
-  hash: string,
-): Promise<ContactRecord> => ({
-  ...EMPTY_STATS,
-  ...(await getContactCountFields(hash)),
-});
-
-/** Notes already reported as unreadable in this process, keyed by reader
- * context and hash. One unrepaired row must not write a log line on every
- * read. */
-const unreadableNotesReported = seenBefore();
-
-const reportUnreadableNote = (
-  context: string,
-  hash: string,
-  error: unknown,
-): void => {
-  if (!unreadableNotesReported(`${context}:${hash}`)) {
-    logError({
-      code: ErrorCode.DECRYPT_FAILED,
-      detail: `${context} ${base64ToBase64Url(hash)}: ${error}`,
-    });
-  }
-};
-
-const withUnreadableFallback = async (
-  context: string,
-  hash: string,
-  read: () => Promise<ContactRecord>,
-  fallback: () => ContactRecord | Promise<ContactRecord>,
-): Promise<ContactRecord> => {
-  try {
-    return await read();
-  } catch (error) {
-    if (!(error instanceof UnreadableStatsNoteError)) throw error;
-    reportUnreadableNote(context, hash, error);
-    return await fallback();
-  }
-};
-
-/** Decode an already-loaded contact row, falling back to its plaintext counts
- * when the encrypted note cannot be decrypted. */
-export const decodeContactRecordOrRepair =
-  (context: string) =>
-  (
-    hash: string,
-    row: ContactRow | null,
-    privateKey: CryptoKey,
-  ): Promise<ContactRecord> =>
-    withUnreadableFallback(
-      context,
-      hash,
-      () => decodeContactRow(row, privateKey),
-      () => ({ ...EMPTY_STATS, ...countFieldsFromRow(row) }),
-    );
-
-export const getContactRecordOrRepair: (
-  context: string,
-) => ContactRecordLoader = (context) => (hash, privateKey) =>
-  withUnreadableFallback(
-    context,
-    hash,
-    () => getContactRecord(hash, privateKey),
-    () => getRepairFallbackRecord(hash),
-  );
-
 export const getContactCounts = async (
   hashes: string[],
   privateKey: CryptoKey,

@@ -6,7 +6,7 @@
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import {
   type ContactPreferenceRow,
-  decodeContactRecordOrRepair,
+  decodeContactRow,
   hashEmail,
   hashPhone,
 } from "#db/contact-preferences.ts";
@@ -42,17 +42,13 @@ export const presentContactHashes = ({
   phoneHash,
 }: AttendeeContactHashes): string[] => compact([emailHash, phoneHash]);
 
-const decodeChannelRecordOrRepair =
-  decodeContactRecordOrRepair("contact history");
-
 const decodeChannel = async (
   hash: string | null,
   rowsByHash: ReadonlyMap<string, ContactPreferenceRow>,
   privateKey: CryptoKey,
 ): Promise<ContactChannelData | null> => {
   if (hash === null) return null;
-  const record = await decodeChannelRecordOrRepair(
-    hash,
+  const record = await decodeContactRow(
     rowsByHash.get(hash) ?? null,
     privateKey,
   );

@@ -356,6 +356,11 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   route other than setup, the setup step has already created the owner and the
   public key. Do not check either key in request code, and do not test states
   that only corrupt setup can make.
+- **Trust stored encryption**: Values that the app seals under
+  `DB_ENCRYPTION_KEY` or the owner keypair open with that key. Let decryption
+  throw instead of catching it or adding repair fallbacks. Catch decryption
+  failure only when the key or ciphertext comes from outside the app (such as a
+  share token, a checkout bundle token, or an inbound encrypted message).
 - **New tables and new columns are a last resort**: Make the fact fit the schema
   you have. A review that asks for one must name the fact and say why no current
   column can hold it.
