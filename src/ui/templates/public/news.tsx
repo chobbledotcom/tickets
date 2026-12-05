@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Public news templates: the `/news` list (newest first, one shared Card per
  * post — name, snippet, first image) and the `/news/:slug` post page (SEO meta,

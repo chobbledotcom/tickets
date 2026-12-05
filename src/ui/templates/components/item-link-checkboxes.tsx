@@ -1,3 +1,4 @@
+// effects: pure
 /** Adapt item link choices to the shared checkbox layouts. */
 
 import { mapNotNullish } from "#fp";

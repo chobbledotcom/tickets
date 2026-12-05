@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Re-require the selected children's price inputs and show a live "X of Q

@@ -1,3 +1,4 @@
+// effects: pure
 import type { QuestionAnswerLevel } from "#db/question-types.ts";
 import { t } from "#i18n";
 

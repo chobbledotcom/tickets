@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The SEO and content form fields shared by the Site tab's content editors
  * (Pages, News). The value helper reads a submitted form. The site-pages JSON

@@ -7,7 +7,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { isFooterDebugEnabled } from "#db/query-log.ts";
+import { isFooterDebugEnabled } from "#db/query-log-read.ts";
 import { handleRequest } from "#routes";
 import { routeAdmin } from "#routes/admin/index.ts";
 import { assertAdminHtml } from "#test-utils/assertions.ts";

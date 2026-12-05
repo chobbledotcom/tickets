@@ -1,4 +1,5 @@
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 /** Run `fn` inside a fresh query-log context and report both its result and the

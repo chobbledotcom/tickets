@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The records that keep trigger-maintained running totals, declared once.
  * Each owner names its fields, its recalculate route, its nav route, and

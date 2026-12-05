@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Ticket (public booking) and contact form fields.
  *
@@ -7,7 +8,7 @@
  * an email per checkout — `withRequiredEmail` upgrades the parsed list.
  */
 
-import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import { settingsRead as settings } from "#db/settings/read.ts";
 import { CONTACT_INFO_FIELDS, contactInfoFrom } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -17,6 +18,7 @@ import {
   parseListingFields,
   withRequiredEmail,
 } from "#shared/listing-fields.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { renderAddressLookupPanel } from "#templates/components/address-lookup.tsx";
 import {
   CONTACT_TEXTAREA_LIMIT,

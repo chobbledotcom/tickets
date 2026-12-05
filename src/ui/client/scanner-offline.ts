@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 import * as v from "valibot";
 import { parseJsonOrNull } from "#shared/read-json.ts";

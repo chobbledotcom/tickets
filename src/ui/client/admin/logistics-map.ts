@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * Logistics map behavior — shows a map pinned on the attendee's saved

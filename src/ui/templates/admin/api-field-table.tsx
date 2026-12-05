@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The table of fields one documented request body takes.
  */

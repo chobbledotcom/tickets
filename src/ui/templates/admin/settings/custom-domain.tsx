@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Custom Domain form for advanced settings
  */

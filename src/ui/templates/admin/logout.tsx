@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin logout confirmation page template.
  */

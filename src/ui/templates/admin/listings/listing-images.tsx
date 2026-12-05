@@ -1,3 +1,4 @@
+// effects: pure
 import { t, tWithHoles } from "#i18n";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import type { ChosenImage } from "#shared/images/picker.ts";

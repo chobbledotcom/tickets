@@ -7,7 +7,7 @@
  * so they carry no database or clock effect.
  */
 
-import { getCacheState } from "#db/settings/cache-state.ts";
+import { getCacheState, getRawCached } from "#db/settings/cache-state.ts";
 import { keyModeOf } from "#db/settings/constants.ts";
 import {
   isSet,
@@ -198,6 +198,8 @@ const settingsReadBase = {
   get features(): EnabledFeatures {
     return parseEnabledFeatures(snap(CONFIG_KEYS.ENABLED_FEATURES));
   },
+  /** Read a raw value from the settings cache, or null when missing. */
+  getCachedRaw: getRawCached,
   googleWallet: googleWallet.createReadSettings(snap as (k: string) => string),
   get listingColumnLayout(): TableLayout<ListingColumnKey> {
     return configurableTableLayouts.listing.parse(snap("listing_column_order"));

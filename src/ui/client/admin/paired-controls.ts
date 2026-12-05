@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /** Either/or pairs declared in markup: while one control of a pair holds, the

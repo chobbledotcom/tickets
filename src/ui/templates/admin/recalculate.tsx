@@ -1,3 +1,4 @@
+// effects: pure
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { RECALCULATE_FIELD_NAME } from "#shared/recalculate-fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";

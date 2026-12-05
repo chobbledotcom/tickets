@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Ticket page — register for one or more listings.
  *

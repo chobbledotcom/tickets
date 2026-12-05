@@ -1,3 +1,4 @@
+// effects: pure
 /** Admin invoice pages: the list, the create form, and one invoice. */
 
 import type { InvoiceRow, InvoiceSummary } from "#db/invoices.ts";

@@ -1,9 +1,5 @@
 # Known-equivalent mutants — see README.txt in this directory.
 
-# Login attempt rows store an integer count. For undefined, null, zero, or any
-# non-zero integer, `(attempts ?? 0) + 1` and `(attempts || 0) + 1` agree.
-src/shared/db/query-log.ts::getState~0gxq35p  ?? → || audited:01yuo8o # the live store is a truthy object or undefined, so only undefined reaches the fallback state
-
 # Attendee phone blind-index (attendee-phone-index.ts).
 src/shared/db/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? → || audited:0j3knz5 # row?.id is undefined or an AUTOINCREMENT id (≥1, never 0), so ?? and || agree
 
@@ -90,10 +86,6 @@ src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → ||
 src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:1i72cse # where.kind: AttendeeKindFilter|undefined — every member ("attendee"/"servicing"/"attendee-or-servicing") is truthy, so `?? "attendee"` and `|| "attendee"` agree on every input
 src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:1i72cse # query.join: AttendeeJoin|undefined — "inner"/"left" are both truthy, so `?? "inner"` and `|| "inner"` agree on every input
 src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:1i72cse # query.owedScope: AttendeeOwedScope|undefined — "attendee" and "booking" are both truthy, so `?? "attendee"` and `|| "attendee"` agree on every input
-
-# notification-flags.ts — the email badge's stored-flag fallback. The flag
-# column stores 0 (none), 1 (online booking), or 2 (admin add).
-src/shared/db/attendees/notification-flags.ts::emailBadgePendingOrNull.pending~0k4aii0  ?? → || audited:04kq784 # attendee.email_pending is number | undefined and PENDING_NOTIFICATION.none is 0, so for every domain value (undefined, 0, 1, 2) `?? 0` and `|| 0` return the same number — no input distinguishes the mutant
 
 src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 

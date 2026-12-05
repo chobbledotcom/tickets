@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The "Delete" link cell for a row on an admin collection list (News, Pages).
  * Hidden when the site is read-only, like every other write action.

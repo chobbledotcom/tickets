@@ -18,12 +18,12 @@ import {
   notFoundResponse,
 } from "#routes/response.ts";
 import { authResponsePageRoute, formPolicyAt } from "#routes/route-gates.ts";
+import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import {
   getSupportPageText,
-  isSupportEnabled,
   isSupportFormActive,
   recordSupportSubmission,
   sendSupportMessage,

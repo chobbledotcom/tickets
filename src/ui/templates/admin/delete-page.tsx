@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin delete confirmation pages. One table holds what each page shows,
  * keyed by its delete route, and one builder turns an entry into a page.

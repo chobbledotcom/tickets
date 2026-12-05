@@ -1,3 +1,4 @@
+// effects: pure
 /** The modifier form, built from the modifier field list. */
 
 import type { FormValues } from "#shared/forms/definition.ts";

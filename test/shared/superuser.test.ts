@@ -5,7 +5,8 @@ import { spy, stub } from "@std/testing/mock";
 import { getPbkdf2Iterations, hashPassword } from "#crypto/hashing.ts";
 import { generateDataKey } from "#crypto/keys.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { enableQueryLog, getQueryLog } from "#db/query-log.ts";
+import { enableQueryLog } from "#db/query-log.ts";
+import { getQueryLog } from "#db/query-log-read.ts";
 import { settings } from "#db/settings.ts";
 import {
   createUser,
@@ -400,7 +401,6 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
       await getSuperuserState();
       const sql = getQueryLog().map((q) => q.sql);
       expectSuperuserLookupQuery(true);
-      // The old path loaded every user via "... FROM users ORDER BY id ASC".
       expect(sql.some((s) => /FROM users\s+ORDER BY id ASC/.test(s))).toBe(
         false,
       );

@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * The rich editor's pictures: the image library that one editor reads, and

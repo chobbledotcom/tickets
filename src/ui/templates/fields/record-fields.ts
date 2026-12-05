@@ -1,3 +1,4 @@
+// effects: pure
 /** The form box of every declared field, built per request so each label
  *  follows the active language. */
 

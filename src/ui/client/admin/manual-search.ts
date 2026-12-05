@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /** The manual check-in's search by name. The scanner page carries no list of
  * the door's people. A search asks the door's search route, or the saved

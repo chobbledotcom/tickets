@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The payment-provider choice, the one credentials form every provider uses,
  * and Square's separate webhook-key form.

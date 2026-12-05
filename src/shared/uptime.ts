@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Tracks how long the current runtime instance has been alive.
  *

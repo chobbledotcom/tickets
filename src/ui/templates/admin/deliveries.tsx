@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Delivery agent run sheet.
  *

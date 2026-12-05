@@ -6,7 +6,6 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
   clearPendingFlagStatement,
-  PENDING_NOTIFICATION,
   restorePendingFlagStatement,
 } from "#db/attendees/notification-flags.ts";
 import {
@@ -17,6 +16,7 @@ import {
   REPRESENTATIVE,
   restoreFacts,
 } from "#scripts/verify-models/notification-flag-lease.ts";
+import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { placed } from "#test-utils/sql-text.ts";
 import { records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";

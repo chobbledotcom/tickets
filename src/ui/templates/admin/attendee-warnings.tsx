@@ -1,3 +1,4 @@
+// effects: pure
 /** The warnings box above the attendee page tabs. It looks like a system note
  * but has no "×": a warning goes away only when the booking changes. */
 

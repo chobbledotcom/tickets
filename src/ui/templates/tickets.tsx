@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Ticket view page template - displays attendee ticket information with QR code
  */

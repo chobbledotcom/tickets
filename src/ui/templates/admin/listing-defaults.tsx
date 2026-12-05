@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Listing Defaults settings page.
  *

@@ -205,9 +205,8 @@
     "semicolon": 1
   },
   "src/shared/address-lookup/easypostcodes.ts": {
-    "long-sentence": 2,
+    "long-sentence": 1,
     "semicolon": 1,
-    "contraction": 1,
     "wordy": 1
   },
   "src/shared/admin-surface.ts": {
@@ -349,7 +348,6 @@
     "wordy": 2
   },
   "src/shared/contact-form.ts": {
-    "banned-modal": 1,
     "contraction": 1,
     "long-sentence": 1,
     "semicolon": 1
@@ -781,10 +779,9 @@
     "present-perfect": 1
   },
   "src/shared/db/query-log.ts": {
-    "long-sentence": 8,
-    "banned-modal": 7,
-    "semicolon": 4,
-    "contraction": 1,
+    "long-sentence": 5,
+    "banned-modal": 5,
+    "semicolon": 3,
     "wordy": 1
   },
   "src/shared/db/query.ts": {

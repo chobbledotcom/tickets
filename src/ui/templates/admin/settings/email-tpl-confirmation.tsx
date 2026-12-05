@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Confirmation Email Template form for advanced settings
  */

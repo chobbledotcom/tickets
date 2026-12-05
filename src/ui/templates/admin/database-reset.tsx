@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Reset database shared form component and standalone demo reset page.
  * The ResetDatabaseForm component is reused in admin settings.

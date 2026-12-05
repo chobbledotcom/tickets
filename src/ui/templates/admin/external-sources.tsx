@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The owner's read-only view of the external sources directory: every source,
  * the pattern it stores, and every link it holds.

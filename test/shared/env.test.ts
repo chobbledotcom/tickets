@@ -1,11 +1,11 @@
 import process from "node:process";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { spy } from "@std/testing/mock";
 import { getEnv, requireEnv } from "#shared/env.ts";
 import {
   getReadOnlyCutoffIso,
   getRenewalUrl,
+  invalidReadOnlyCutoffOrNull,
   isInWarningWindow,
   isReadOnly,
   isReadOnlyFromCutoff,
@@ -14,6 +14,7 @@ import {
   parseWarnDays,
 } from "#shared/read-only-mode.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 
 const KEY = "TEST_ENV_VAR_FOR_ENV_SPEC";
 
@@ -76,16 +77,16 @@ describeWithEnv(
         expect(isReadOnly()).toBe(false);
       });
 
-      test("is false when READ_ONLY_FROM is malformed (fail open)", async () => {
+      test("is false when READ_ONLY_FROM is malformed (fail open)", () => {
         process.env.READ_ONLY_FROM = "not-a-date";
-        const errorSpy = spy(console, "error");
-        try {
-          expect(isReadOnly()).toBe(false);
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          expect(errorSpy.calls.length).toBe(1);
-        } finally {
-          errorSpy.restore();
-        }
+        expect(isReadOnly()).toBe(false);
+        expect(invalidReadOnlyCutoffOrNull()).toBe("not-a-date");
+      });
+
+      test("invalidReadOnlyCutoffOrNull returns null when unset or valid", () => {
+        expect(invalidReadOnlyCutoffOrNull()).toBeNull();
+        using _env = withEnv({ READ_ONLY_FROM: isoFromNow(DAY_MS * 30) });
+        expect(invalidReadOnlyCutoffOrNull()).toBeNull();
       });
     });
 

@@ -5,9 +5,9 @@
 
 import type { BlindIndex, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import type { AttendeeKind } from "#db/attendees/kind.ts";
-import type { PendingNotificationFlag } from "#db/attendees/notification-flags.ts";
 import type { BookingSource } from "#db/contact-tokens.ts";
 import type { AttendeeCreationFailureReason } from "#shared/attendee-failures.ts";
+import type { PendingNotificationFlag } from "#shared/attendees/notification-flags.ts";
 import type {
   RecurringIntervalChoice,
   SubscriptionPlan,

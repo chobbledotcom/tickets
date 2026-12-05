@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 // Browser-only code - bundled with jsQR by scripts/build-static-assets.ts
 import jsQRModule from "jsqr";

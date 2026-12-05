@@ -20,13 +20,6 @@ import {
   type ValidEmail,
 } from "#shared/validation/email.ts";
 
-/**
- * Whether the public contact form should be rendered and accept submissions:
- * the owner enabled it and a business email is set. Botpoison is not required.
- */
-export const isContactFormActive = (): boolean =>
-  settings.contactFormEnabled && settings.businessEmail !== "";
-
 /** Warning prepended when the submitter claimed an address on the owner's own
  * business email host. */
 const SPOOF_BUSINESS_WARNING =

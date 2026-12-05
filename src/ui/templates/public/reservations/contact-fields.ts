@@ -1,3 +1,4 @@
+// effects: pure
 /** Contact-field building and paid-status checks for the booking form. The
  * contact fields rendered are the page listings' fields (required) plus any
  * extra a possible child requires (rendered non-required). Paid-status helpers

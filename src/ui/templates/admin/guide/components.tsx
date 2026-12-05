@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared building blocks for the admin guide.
  *

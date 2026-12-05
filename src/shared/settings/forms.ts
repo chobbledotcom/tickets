@@ -1,5 +1,6 @@
+// effects: pure
 import { t } from "#i18n";
-import { ADDRESS_LOOKUP_PROVIDERS } from "#shared/address-lookup/providers.ts";
+import { ADDRESS_LOOKUP_PROVIDER_META } from "#shared/address-lookup/meta.ts";
 import {
   ADDRESS_LOOKUP_SETTINGS,
   type AddressLookupSetting,
@@ -31,7 +32,7 @@ const availableTags = (layout: { keys: readonly string[] }): string =>
 const addressProviderLabel = (provider: AddressLookupSetting): string =>
   provider === "none"
     ? t("address_lookup.settings.provider_none")
-    : ADDRESS_LOOKUP_PROVIDERS[provider].label;
+    : ADDRESS_LOOKUP_PROVIDER_META[provider].label;
 
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({

@@ -1,3 +1,4 @@
+// effects: pure
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import type { Group } from "#types";
 

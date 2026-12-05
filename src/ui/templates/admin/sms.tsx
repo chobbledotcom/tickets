@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin SMS page — queue summary plus, when an attendee is targeted, a compose
  * form and the conversation history.

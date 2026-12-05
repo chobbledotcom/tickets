@@ -18,7 +18,6 @@ import {
   getCacheState,
   setCacheState,
 } from "#db/settings/cache-state.ts";
-import { recordSettingRead } from "#db/settings-audit.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
 import type { CacheInvalidation } from "#shared/cache-registry.ts";
@@ -126,12 +125,6 @@ export const settingsVersionIncrement = (): SqlStatement =>
 
 export const bumpSettingsVersion = async (): Promise<void> => {
   await executeWithoutCacheInvalidation(settingsVersionIncrement());
-};
-
-/** Read a raw string from the cache. Returns null if missing or cache not loaded. */
-export const getRawCached = (key: string): string | null => {
-  recordSettingRead(key);
-  return getCacheState().values.get(key) ?? null;
 };
 
 /**

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Render typed table definitions through the shared scrolling table shell.
  * The renderer resolves requested and hidden columns, passes table context to

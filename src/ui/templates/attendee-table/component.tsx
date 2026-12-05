@@ -1,3 +1,4 @@
+// effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
 import { t } from "#i18n";

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Bare page header for an agent-class user: just a title, no staff navigation,
  * since an agent can only ever reach the one page. Flagging the page as an
