@@ -10,12 +10,10 @@ import {
 } from "#shared/api-example.ts";
 import {
   ExampleCode,
+  PricedJsonExample,
   renderGuideSections,
 } from "#templates/admin/guide/components.tsx";
-import {
-  integrationsSections,
-  PricedJsonExample,
-} from "#templates/admin/guide/integrations.tsx";
+import { integrationsSections } from "#templates/admin/guide/integrations.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** What a `<code>` body shows: JSX escapes double quotes as entities. */
