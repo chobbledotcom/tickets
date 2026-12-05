@@ -333,6 +333,7 @@ export const VERIFICATION_MODULES = [
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/notification-flag-lease.ts",
+      "src/shared/attendees/notification-flags.ts",
       "src/shared/db/attendees/notification-flags.ts",
     ],
     controls: [

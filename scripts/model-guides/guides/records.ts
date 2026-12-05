@@ -258,7 +258,7 @@ export const notificationFlagLease: ModelGuide = {
           symbol: "REPRESENTATIVE",
         },
         {
-          path: "src/shared/db/attendees/notification-flags.ts",
+          path: "src/shared/attendees/notification-flags.ts",
           symbol: "PENDING_NOTIFICATION",
         },
       ],
