@@ -13,6 +13,12 @@ import {
 } from "#test-utils/reservation/helpers.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 
+const overviewHtmlFor = async (attendeeId: number): Promise<string> => {
+  const response = await adminGet(`/admin/attendees/${attendeeId}`);
+  expect(response.status).toBe(200);
+  return response.text();
+};
+
 describeWithEnv(
   "server (admin attendees) > overview dashboard and query budget",
   { db: true },
@@ -47,20 +53,11 @@ describeWithEnv(
       );
 
       // Warm request populates session/settings caches so we measure steady-state Overview reads.
-      const warm = await adminGet(`/admin/attendees/${current.id}`);
-      expect(warm.status).toBe(200);
+      await overviewHtmlFor(current.id);
 
       const seen: string[] = [];
       const restore = recordQueries(seen);
-      const response = await (async () => {
-        try {
-          return await adminGet(`/admin/attendees/${current.id}`);
-        } finally {
-          restore();
-        }
-      })();
-      expect(response.status).toBe(200);
-      const html = await response.text();
+      const html = await overviewHtmlFor(current.id).finally(restore);
 
       // Rendered dashboard carries the bare attendee name, stat strip, grid,
       // bookings, previous bookings, and recent activity.
@@ -107,9 +104,7 @@ describeWithEnv(
       expect(submitted.status).toBe(302);
       const attendee = await latestAttendee();
 
-      const ownerHtml = await (
-        await adminGet(`/admin/attendees/${attendee.id}`)
-      ).text();
+      const ownerHtml = await overviewHtmlFor(attendee.id);
       expectIncludesAll(ownerHtml, [
         "<h1>Jordan Due</h1>",
         "£40 due",
@@ -142,9 +137,7 @@ describeWithEnv(
         1,
       );
 
-      const html = await (
-        await adminGet(`/admin/attendees/${attendee.id}`)
-      ).text();
+      const html = await overviewHtmlFor(attendee.id);
       expectIncludesAll(html, [
         "<h1>Sam Free</h1>",
         '<div class="stat-value">Free</div>',

@@ -19,15 +19,13 @@ export const ownerAnswerText = (privateKey: OwnerKeyReader) => {
     decryptWithOwnerKey(value, await key());
 };
 
-/** Build each answer from already-fetched rows with one shared text reader. */
-export const openOwnerAnswerRows = <Row, Answer>(
-  rows: readonly Row[],
-  privateKey: OwnerKeyReader,
-  toAnswer: AnswerRowOpener<Row, Answer>,
-): Promise<Answer[]> => {
-  const readFreeText = ownerAnswerText(privateKey);
-  return mapParallel((row: Row) => toAnswer(row, readFreeText))([...rows]);
-};
+/** Return an opener that decodes already-fetched rows with one shared text reader. */
+export const openOwnerAnswerRowsWith =
+  <Row, Answer>(toAnswer: AnswerRowOpener<Row, Answer>) =>
+  (rows: readonly Row[], privateKey: OwnerKeyReader): Promise<Answer[]> => {
+    const readFreeText = ownerAnswerText(privateKey);
+    return mapParallel((row: Row) => toAnswer(row, readFreeText))([...rows]);
+  };
 
 /** Run one read, then build each answer with the read's shared text reader. */
 export const readOwnerAnswers = async <Row, Answer>(
@@ -35,4 +33,4 @@ export const readOwnerAnswers = async <Row, Answer>(
   privateKey: OwnerKeyReader,
   toAnswer: AnswerRowOpener<Row, Answer>,
 ): Promise<Answer[]> =>
-  openOwnerAnswerRows(await queryAll<Row>(statement), privateKey, toAnswer);
+  openOwnerAnswerRowsWith(toAnswer)(await queryAll<Row>(statement), privateKey);

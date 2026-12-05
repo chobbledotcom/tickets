@@ -70,9 +70,7 @@ export const buildLineAnswerRows = async (
 export const loadLineAnswerRows = async (
   attendeeId: number,
   scope: LineAnswerScope,
-  knownListingNames?: ReadonlyMap<number, string>,
 ): Promise<KeyedLineAnswerRow[]> =>
   buildLineAnswerRows(
     await getBookedLineAnswers(attendeeId, requireRequestPrivateKey, scope),
-    knownListingNames,
   );

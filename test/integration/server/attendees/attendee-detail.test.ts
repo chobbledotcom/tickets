@@ -19,7 +19,10 @@ import { expectEditPageRegistrations } from "#test-utils/attendees/edit-page.ts"
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createAttendeeOn,
+  createTestAttendeeDirect,
+} from "#test-utils/db-helpers/attendees.ts";
 import { listingWithAttendee } from "#test-utils/db-helpers/listing-attendee.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -182,14 +185,13 @@ describeWithEnv(
 
       test("overview stat strip shows partial check-in count and latest phone contact date", async () => {
         const listing = await createTestListing({ maxAttendees: 100 });
-        const result = await bookAttendee(listing, {
-          email: "part-in@example.com",
-          name: "Partial Guest",
-          phone: "07700 900444",
-          quantity: 2,
-        });
-        if (!result.success) throw new Error("Failed to book attendee");
-        const attendee = result.attendees[0]!;
+        const { attendee } = await createTestAttendeeDirect(
+          listing.id,
+          "Partial Guest",
+          "part-in@example.com",
+          2,
+          "07700 900444",
+        );
         await moveTickets("admit", [
           { attendeeId: attendee.id, count: 1, listingId: listing.id },
         ]);

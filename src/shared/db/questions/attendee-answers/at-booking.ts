@@ -22,7 +22,7 @@ import type {
 } from "#db/question-types.ts";
 import {
   type OwnerKeyReader,
-  openOwnerAnswerRows,
+  openOwnerAnswerRowsWith,
   type ownerAnswerText,
   readOwnerAnswers,
 } from "#db/questions/attendee-answers/owner-text.ts";
@@ -365,18 +365,8 @@ const toBookedAnswer = async (
   };
 };
 
-const openBookedWith =
-  <Row, Out>(
-    toAnswer: (
-      row: Row,
-      read: (value: OwnerKeyEncrypted) => Promise<string>,
-    ) => Promise<Out>,
-  ) =>
-  (rows: readonly Row[], privateKey: OwnerKeyReader): Promise<Out[]> =>
-    openOwnerAnswerRows(rows, privateKey, toAnswer);
-
 /** Open already-fetched rows from {@link bookedAnswersStatement}. */
-export const openBookedAnswers = openBookedWith(toBookedAnswer);
+export const openBookedAnswers = openOwnerAnswerRowsWith(toBookedAnswer);
 
 /** One attendee's answers now and at booking, in question order. */
 export function getBookedAnswers(
@@ -483,7 +473,8 @@ const toBookedLineAnswer = async (
 });
 
 /** Open already-fetched rows from {@link comparedLineAnswersStatement}. */
-export const openBookedLineAnswers = openBookedWith(toBookedLineAnswer);
+export const openBookedLineAnswers =
+  openOwnerAnswerRowsWith(toBookedLineAnswer);
 
 /** Line or ticket answers for the attendee detail page. */
 export const getBookedLineAnswers = (

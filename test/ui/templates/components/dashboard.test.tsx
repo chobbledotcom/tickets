@@ -9,11 +9,17 @@ import {
 } from "#templates/components/dashboard.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
+const expectEmptyListReturnsNull = (
+  render: (props: { items: readonly (null | undefined)[] }) => unknown,
+): void => {
+  expect(render({ items: [] })).toBeNull();
+  expect(render({ items: [null, undefined] })).toBeNull();
+};
+
 describe("dashboard layout primitives", () => {
   describe("StatStrip", () => {
     test("returns null when empty or containing only nullish items", () => {
-      expect(StatStrip({ items: [] })).toBeNull();
-      expect(StatStrip({ items: [null, undefined] })).toBeNull();
+      expectEmptyListReturnsNull(StatStrip);
     });
 
     test("renders compact metric items with optional details", () => {
@@ -103,8 +109,7 @@ describe("dashboard layout primitives", () => {
 
   describe("KeyValueList", () => {
     test("returns null when empty or all items are nullish", () => {
-      expect(KeyValueList({ items: [] })).toBeNull();
-      expect(KeyValueList({ items: [null, undefined] })).toBeNull();
+      expectEmptyListReturnsNull(KeyValueList);
     });
 
     test("renders plain, internal-linked, and external-linked rows", () => {
