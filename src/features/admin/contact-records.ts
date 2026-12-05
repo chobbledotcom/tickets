@@ -5,7 +5,7 @@
 
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import {
-  getContactRecordOrRepair,
+  getContactRecord,
   hashEmail,
   hashPhone,
 } from "#db/contact-preferences.ts";
@@ -24,13 +24,7 @@ const EMPTY_CONTACT_RECORDS: ContactRecordsByChannel = {
 };
 
 /** Load and decrypt one channel's contact record (null when no value on file).
- * Notes are owner-encrypted, so this needs the session private key. A corrupt/
- * undecryptable stats_blob for one contact must not take down the whole
- * attendee page. `getContactRecordOrRepair` surfaces it for repair and keeps
- * the channel with its surviving counts and (crucially) its /admin/history
- * link. The operator can then still open the editor and overwrite the bad
- * row. Dropping the channel here hides the only path to fix it. */
-const loadChannelRecordOrRepair = getContactRecordOrRepair("contact history");
+ * Notes are owner-encrypted, so this needs the session private key. */
 const loadChannelRecord = async (
   value: string,
   hashOf: (value: string) => Promise<string>,
@@ -38,7 +32,7 @@ const loadChannelRecord = async (
 ): Promise<ContactChannelData | null> => {
   if (!value.trim()) return null;
   const hash = await hashOf(value);
-  const record = await loadChannelRecordOrRepair(hash, privateKey);
+  const record = await getContactRecord(hash, privateKey);
   await addPageImageUrls([record.adminNotes]);
   return {
     hashParam: base64ToBase64Url(hash),

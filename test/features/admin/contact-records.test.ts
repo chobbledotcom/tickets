@@ -1,15 +1,11 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import { spy } from "@std/testing/mock";
 import { base64ToBase64Url } from "#crypto/utils.ts";
-import { execute } from "#db/client.ts";
 import {
   hashEmail,
   hashPhone,
   saveContactRecord,
 } from "#db/contact-preferences.ts";
-import { sql } from "#db/sql.ts";
 import { loadContactRecords } from "#routes/admin/contact-records.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -62,27 +58,5 @@ describeWithEnv("attendee contact records", { db: true }, () => {
 
     expect(records.email).toBeNull();
     expect(records.phone?.hashParam).toBe(base64ToBase64Url(hash));
-  });
-
-  test("labels a corrupt contact note as contact history in the error log", async () => {
-    const email = "corrupt-history@example.com";
-    const hash = await hashEmail(email);
-    await execute(
-      sql`INSERT INTO contact_preferences (contact_hash, visits, stats_blob) VALUES (${hash}, ${7}, ${"corrupt"})`,
-    );
-    const errorSpy = spy(console, "error");
-    try {
-      const records = await withTestSession(() =>
-        loadContactRecords(testAttendee({ email, phone: "" })),
-      );
-
-      expect(records.email?.record.visits).toBe(7);
-      assertStringIncludes(
-        errorSpy.calls[0]?.args[0],
-        `detail="contact history ${base64ToBase64Url(hash)}:`,
-      );
-    } finally {
-      errorSpy.restore();
-    }
   });
 });
