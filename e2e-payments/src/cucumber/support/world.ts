@@ -9,8 +9,9 @@ import {
   randomId,
   randomOwnerCredentials,
 } from "#e2e/config.ts";
-import type { InstalledFault } from "#e2e/db-fault.ts";
+import type { InstalledFault, SealedOrderSnapshot } from "#e2e/db-fault.ts";
 import { type BookingIdentity, login, runSetup } from "#e2e/flow.ts";
+import type { SealedQuestionSet } from "#e2e/listing-flow.ts";
 import type {
   BuiltOrderCatalog,
   OrderCatalog,
@@ -50,6 +51,27 @@ export interface RefundState {
   provider: string;
 }
 
+/** Mutable per-scenario state updated through one immutable spread helper. */
+export interface WorldExtras {
+  bookingPriceMinor?: number;
+  hostedCheckoutUrl?: string;
+  listingId?: number;
+  listingPath?: string;
+  questionSet?: SealedQuestionSet;
+  recurringPriceMinor?: number;
+  sealedSnapshot?: SealedOrderSnapshot;
+}
+
+const EXTRA_LABELS: Record<keyof WorldExtras, string> = {
+  bookingPriceMinor: "the scenario booking price",
+  hostedCheckoutUrl: "the recorded Stripe cancel URL",
+  listingId: "the published listing's numeric id",
+  listingPath: "the published listing's booking path",
+  questionSet: "the scenario's custom questions",
+  recurringPriceMinor: "the subscription recurring price",
+  sealedSnapshot: "the pre-settlement sealed order snapshot",
+};
+
 const required = <T>(value: T | null | undefined, what: string): T => {
   if (value === null || value === undefined) {
     throw new Error(
@@ -88,7 +110,13 @@ export class LiveWorld extends World {
   private pendingReturnTarget: string | null = null;
   refusalProbeReport: RefusalProbeReport | null = null;
   private orderNames: OrderCatalog | null = null;
-  bookingPriceMinor: number | null = null;
+  private extras: WorldExtras = {};
+
+  /** Record scenario facts in one immutable state update. */
+  record(patch: WorldExtras): void {
+    // single-assignment-ignore: Cucumber World holds per-scenario step state
+    this.extras = { ...this.extras, ...patch };
+  }
 
   /** Which provider this run targets ("free" for no provider). */
   readonly target = parseLiveTarget(process.env.E2E_PROVIDER);
@@ -152,8 +180,33 @@ export class LiveWorld extends World {
     };
   }
 
+  /** Read a required field from `extras`, failing loudly if unset. */
+  extra<K extends keyof WorldExtras>(key: K): NonNullable<WorldExtras[K]> {
+    return required(this.extras[key], EXTRA_LABELS[key]) as NonNullable<
+      WorldExtras[K]
+    >;
+  }
+
   get bookingPath(): string {
-    return required(this.listingPath, "the published listing's booking path");
+    return required(
+      this.extras.listingPath ?? this.listingPath,
+      EXTRA_LABELS.listingPath,
+    );
+  }
+
+  /** The Stripe subscription id created by this scenario, if any. */
+  get createdSubscriptionId(): string | undefined {
+    return this.checkout?.provider === "stripe"
+      ? this.checkout.subscriptionId
+      : undefined;
+  }
+
+  /** The required Stripe subscription id for subscription assertions. */
+  get stripeSubscriptionId(): string {
+    return required(
+      this.createdSubscriptionId,
+      "the Stripe subscription id from checkout",
+    );
   }
 
   /** The pooled site this scenario's owner registered, for every admin-side
@@ -167,7 +220,7 @@ export class LiveWorld extends World {
     return {
       booker: this.scenario.booker,
       listingName: this.scenario.listingName,
-      priceMinor: this.bookingPriceMinor ?? config.unitPrice,
+      priceMinor: this.extras.bookingPriceMinor ?? config.unitPrice,
     };
   }
 

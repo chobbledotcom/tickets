@@ -6,16 +6,34 @@
  * owner session, booker identity, and credentials can never drift apart.
  */
 
+import { When } from "@cucumber/cucumber";
 import { type BrowserSession, fillAndSubmit } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
 import type { LiveWorld } from "#e2e/cucumber/support/world.ts";
+import {
+  deleteCheckoutBundles,
+  type FaultableDatabase,
+} from "#e2e/db-fault.ts";
 import {
   countOnRoster,
   openListing,
   requireNoRecognisedIncome,
   submitBooking,
 } from "#e2e/flow.ts";
+
+/** One tab path segment on `/admin/attendees/:id`. */
+export type AttendeeTab = "" | "actions" | "edit" | "ledger";
+
+/** Delete sealed checkout bundles and fail if none existed. */
+export const requireDeletedCheckoutBundles = async (
+  server: FaultableDatabase,
+): Promise<void> => {
+  if ((await deleteCheckoutBundles(server)) < 1) {
+    throw new Error("expected at least 1 sealed checkout bundle to delete");
+  }
+};
+
 import { pageTextCount, pageTextIncludes } from "#e2e/page-text.ts";
 import type { SandboxRefundObservation } from "#e2e/providers/types.ts";
 import type { RefundPageFacts } from "#e2e/refund-outcome.ts";
@@ -142,7 +160,7 @@ const attendeePathOf = (session: BrowserSession): string => {
  * this against its own signed-in session). */
 export const openAttendeeTabIn = async (
   session: BrowserSession,
-  tab: "" | "actions" | "ledger",
+  tab: AttendeeTab,
 ): Promise<string> => {
   await session.goto(
     `${attendeePathOf(session)}${tab === "" ? "" : `/${tab}`}`,
@@ -160,23 +178,60 @@ export const observeRefund = async (
   return observation;
 };
 
+/** Register a `When` step that drives a hosted checkout with the hosted-payment timeout. */
+export const hostedPaymentWhen = (
+  text: string,
+  run: (world: LiveWorld, ...args: string[]) => Promise<void>,
+): void => {
+  When(
+    text,
+    { timeout: config.hostedPaymentStepTimeoutMs },
+    async function (this: LiveWorld, ...args: string[]): Promise<void> {
+      await run(this, ...args);
+    },
+  );
+};
+
+/** Require every string in `expected` to appear in `body`, dumping the page on miss. */
+export const requireAllTexts = async (
+  session: BrowserSession,
+  body: string,
+  expected: readonly string[],
+  artifact: string,
+  what: string,
+): Promise<void> => {
+  const missing = expected.filter((value) => !body.includes(value));
+  if (missing.length === 0) return;
+  await session.dumpPage(artifact);
+  throw new Error(
+    `${what} missing (${missing.join(", ")}):\n${body.slice(0, 800)}`,
+  );
+};
+
+/** Assert a provider refund observation satisfies `ok`, naming what was expected. */
+const refundObservationCheck =
+  (ok: (observation: SandboxRefundObservation) => boolean, expected: string) =>
+  async (world: LiveWorld, context: string): Promise<void> => {
+    const observation = await observeRefund(world);
+    if (!ok(observation)) {
+      throw new Error(
+        `${context}: expected ${expected}, observed: ${JSON.stringify(observation)}`,
+      );
+    }
+  };
+
+/** The provider must show no refund for this checkout (pending / 0 returned). */
+export const requireZeroReturned = refundObservationCheck(
+  (obs) => obs.kind === "pending",
+  "no refund on provider",
+);
+
 /** The provider must show exactly the captured amount returned — nothing
  * more, never reported as a different or partial sum. */
-export const requireFullAmountReturned = async (
-  world: LiveWorld,
-  context: string,
-): Promise<void> => {
-  const observation = await observeRefund(world);
-  if (
-    observation.kind !== "completed" ||
-    observation.returnedAmount !== config.unitPrice
-  ) {
-    throw new Error(
-      `${context}: expected the full captured amount (${config.unitPrice}) ` +
-        `returned, observed: ${JSON.stringify(observation)}`,
-    );
-  }
-};
+export const requireFullAmountReturned = refundObservationCheck(
+  (obs) => obs.kind === "completed" && obs.returnedAmount === config.unitPrice,
+  `the full captured amount (${config.unitPrice}) returned`,
+);
 
 /**
  * Gather the refund page facts for classification. The warning is read from
@@ -237,7 +292,7 @@ export const gatherRefundPageFacts = async (
 /** Open this scenario's attendee and return the given tab's text. */
 export const attendeeTabOf = async (
   world: LiveWorld,
-  tab: "" | "actions" | "ledger",
+  tab: AttendeeTab,
 ): Promise<string> => {
   await openAttendeePage(world);
   return await openAttendeeTabIn(ownerOf(world), tab);
@@ -315,6 +370,48 @@ export const requireSystemMapAnswersClean = async (
       `${machines}/${SCHEMA_ATLAS_MACHINES.length} machines rendered; ` +
       `missing: ${missing.join(" | ") || "none"}`,
   );
+};
+
+/** Assert the listing carries exactly one lost-order note and zero refunds. */
+export const requireLostOrderNoteOnce = async (
+  world: LiveWorld,
+): Promise<void> => {
+  requireExactly(
+    await bookingsOnRoster(world),
+    0,
+    "attendee booking for lost sealed order",
+  );
+  const overview = await openScenarioListing(world, "overview");
+  const missingReason = await catalogWords(
+    "payment",
+    "payment.lost_order.order_missing",
+  );
+  const noRefund = await catalogWords(
+    "payment",
+    "payment.lost_order.refund_none",
+  );
+  const checkout = world.paidCheckout;
+  const reference =
+    checkout.provider === "stripe"
+      ? checkout.paymentIntentId
+      : checkout.provider === "square"
+        ? checkout.paymentId
+        : checkout.transactionId;
+  const providerLabel = checkout.provider === "stripe" ? "Stripe" : "Square";
+  requireExactly(
+    overview.split(missingReason).length - 1,
+    1,
+    "lost-order system note on listing",
+  );
+  for (const expected of [noRefund, providerLabel, reference]) {
+    if (!overview.includes(expected)) {
+      await ownerOf(world).dumpPage("lost-order-note-missing-detail");
+      throw new Error(
+        `lost-order system note missing "${expected}":\n${overview.slice(0, 800)}`,
+      );
+    }
+  }
+  await requireZeroReturned(world, `${providerLabel} lost sealed order`);
 };
 
 /** Submit the currently-rendered refund confirmation form. */

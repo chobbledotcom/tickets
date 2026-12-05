@@ -34,27 +34,46 @@ export type LiveCaseId =
   | "live-payments.stripe-plan-months"
   | "live-payments.stripe-plan-pooled"
   | "live-payments.complex-stripe"
+  | "live-payments.stripe-subscription-lifecycle"
+  | "live-payments.stripe-subscription-invalidated"
+  | "live-payments.sealed-questions-stripe"
+  | "live-payments.stripe-lost-sealed-order"
+  | "live-payments.stripe-cancel-sealed-checkout"
   | "live-payments.square-refund-safe"
   | "live-payments.complex-square"
+  | "live-payments.sealed-questions-square"
+  | "live-payments.square-lost-sealed-order"
   | "live-payments.sumup-refund-safe"
   | "live-payments.sumup-return-pending"
-  | "live-payments.complex-sumup";
+  | "live-payments.complex-sumup"
+  | "live-payments.sealed-questions-sumup";
 
 /** Every case each target must execute — the whole contract in one record. */
 export const TARGET_CASES: Record<LiveTarget, readonly LiveCaseId[]> = {
   free: ["live-payments.free-booking-once", "live-payments.complex-free"],
-  square: ["live-payments.square-refund-safe", "live-payments.complex-square"],
+  square: [
+    "live-payments.square-refund-safe",
+    "live-payments.complex-square",
+    "live-payments.sealed-questions-square",
+    "live-payments.square-lost-sealed-order",
+  ],
   stripe: [
     "live-payments.stripe-refund-recovers",
     "live-payments.stripe-invalidated-checkout-refunded",
     "live-payments.stripe-plan-months",
     "live-payments.stripe-plan-pooled",
     "live-payments.complex-stripe",
+    "live-payments.stripe-subscription-lifecycle",
+    "live-payments.stripe-subscription-invalidated",
+    "live-payments.sealed-questions-stripe",
+    "live-payments.stripe-lost-sealed-order",
+    "live-payments.stripe-cancel-sealed-checkout",
   ],
   sumup: [
     "live-payments.sumup-refund-safe",
     "live-payments.sumup-return-pending",
     "live-payments.complex-sumup",
+    "live-payments.sealed-questions-sumup",
   ],
 };
 

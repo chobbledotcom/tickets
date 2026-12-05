@@ -279,7 +279,12 @@ After(
               name: `${this.target} provider resources`,
               run: () =>
                 paid.provider.cleanup(
-                  { publicBaseUrl: infra.tunnel.publicBaseUrl },
+                  {
+                    publicBaseUrl: infra.tunnel.publicBaseUrl,
+                    ...(this.createdSubscriptionId === undefined
+                      ? {}
+                      : { subscriptionId: this.createdSubscriptionId }),
+                  },
                   paid.secrets,
                 ),
             },
