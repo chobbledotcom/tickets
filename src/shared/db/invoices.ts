@@ -73,13 +73,6 @@ export const getOpenInvoice = (
 ): Promise<InvoiceRow | null> =>
   records.invoices.findWhere({ attendeeId, status: "new" });
 
-/** The attendee's invoices, newest first, without their sealed bodies. The
- *  booking's info table reads the newest one. */
-export const getAttendeeInvoices = (
-  attendeeId: number,
-): Promise<InvoiceSummary[]> =>
-  summariesNewestFirst({ attendeeId: attendeeId });
-
 /** The invoice a share link names, or null when the token matches none. */
 export const getInvoiceByShareToken = async (
   token: string,

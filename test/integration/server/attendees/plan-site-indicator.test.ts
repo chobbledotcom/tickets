@@ -319,6 +319,32 @@ describeWithEnv(
         expect(await detailReadsOfAttendeesPage()).toBe(withoutPlan);
         assertStringIncludes(await pageText("/admin/attendees"), PLAN_WARNING);
       });
+
+      test("clears the plan warning on the attendees list once a built site is assigned", async () => {
+        using _env = withEnv({ CAN_BUILD_SITES: "true" });
+        await createTierListing();
+        const plan = await planListing("Site Plan");
+        const buyer = await createPaidTestAttendee(
+          plan.id,
+          "Assigned Buyer",
+          "assigned-list@test.com",
+          "pi_assigned_list",
+          300,
+        );
+        await insertBuiltSite(
+          "Assigned List Site",
+          "assigned-list.test",
+          "",
+          "",
+          true,
+        );
+        const pool = await getAssignableBuiltSites();
+        await takePooledSiteForBuyer(pool, buyer.id, [plan.id], plan.id);
+
+        const html = await pageText("/admin/attendees");
+        assertStringIncludes(html, "Assigned Buyer");
+        assert(!html.includes(PLAN_WARNING));
+      });
     });
 
     describe("GET /admin/listing/:id/attendees lists plan buyers", () => {

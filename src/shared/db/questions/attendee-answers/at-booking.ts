@@ -378,9 +378,7 @@ const openBookedWith =
 /** Open already-fetched rows from {@link bookedAnswersStatement}. */
 export const openBookedAnswers = openBookedWith(toBookedAnswer);
 
-/** One attendee's answers now and at booking, in question order, with the
- * deleted questions last. The key is fetched only when there is free text to
- * read. */
+/** One attendee's answers now and at booking, in question order. */
 export function getBookedAnswers(
   attendeeId: number,
   privateKey: OwnerKeyReader,
@@ -487,8 +485,7 @@ const toBookedLineAnswer = async (
 /** Open already-fetched rows from {@link comparedLineAnswersStatement}. */
 export const openBookedLineAnswers = openBookedWith(toBookedLineAnswer);
 
-/** Answers for each line or ticket on the attendee detail page, including
- * answers given before an operator changed or removed them. */
+/** Line or ticket answers for the attendee detail page. */
 export const getBookedLineAnswers = (
   attendeeId: number,
   privateKey: OwnerKeyReader,

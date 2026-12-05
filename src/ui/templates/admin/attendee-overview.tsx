@@ -100,9 +100,7 @@ const paymentStat = (attendee: Attendee, isOwner: boolean): StatItem => {
   const value =
     paid > 0
       ? formatCurrency(attendee.price_paid)
-      : owed > 0
-        ? formatCurrency(owed)
-        : t("attendee_detail.payment_free");
+      : t("attendee_detail.payment_free");
   const detail = refundedOr(
     attendee.refunded,
     owed > 0

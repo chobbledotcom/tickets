@@ -107,7 +107,7 @@ const fetchOverviewBatchRows = async (
       : []),
   ]);
   const contactRes = hasContacts ? optional[0] : undefined;
-  const siteRes = hasPlans ? optional[hasContacts ? 1 : 0] : undefined;
+  const siteRes = hasPlans ? optional.at(-1) : undefined;
   return {
     activityRows: resultRows<StoredActivityLogEntry>(activityRes!),
     bookedRows: resultRows<ComparedRow>(bookedRes!),

@@ -68,9 +68,9 @@ type CoreAttendeeRow = Pick<
 };
 
 type ExistingLineWithListingRow = ListingAttendeeRow & {
-  listing_active: number | null;
-  listing_assign_built_site: number | null;
-  listing_name: string | null;
+  listing_active: number;
+  listing_assign_built_site: number;
+  listing_name: string;
 };
 
 const CORE_ATTENDEE_COLS = sqlCommas([
@@ -143,20 +143,14 @@ const bookedListingsMapOf = (
   rows: readonly ExistingLineWithListingRow[],
 ): Map<number, BookedListingMeta> =>
   new Map(
-    rows.flatMap((row) =>
-      row.listing_name === null
-        ? []
-        : [
-            [
-              row.listing_id,
-              {
-                active: Boolean(row.listing_active),
-                assignBuiltSite: Boolean(row.listing_assign_built_site),
-                name: row.listing_name,
-              },
-            ] as const,
-          ],
-    ),
+    rows.map((row) => [
+      row.listing_id,
+      {
+        active: Boolean(row.listing_active),
+        assignBuiltSite: Boolean(row.listing_assign_built_site),
+        name: row.listing_name,
+      },
+    ]),
   );
 
 const synthesizeRawAttendee = (
@@ -209,7 +203,7 @@ export const loadAttendeeCoreBatch = async (
                    listing.active AS listing_active,
                    listing.assign_built_site AS listing_assign_built_site
              FROM listing_attendees AS listingAttendee
-             LEFT JOIN listings AS listing ON listing.id = listingAttendee.listing_id
+             INNER JOIN listings AS listing ON listing.id = listingAttendee.listing_id
             WHERE listingAttendee.attendee_id = ${attendeeId}
             ORDER BY listingAttendee.start_at, listingAttendee.listing_id`,
       ),

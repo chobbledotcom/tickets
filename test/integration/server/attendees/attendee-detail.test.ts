@@ -2,7 +2,11 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
-import { hashEmail, saveContactRecord } from "#db/contact-preferences.ts";
+import {
+  hashEmail,
+  hashPhone,
+  saveContactRecord,
+} from "#db/contact-preferences.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
@@ -174,6 +178,38 @@ describeWithEnv(
         invalidateListingsCache();
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         await expectHtmlResponse(response, 200, "Checked in");
+      });
+
+      test("overview stat strip shows partial check-in count and latest phone contact date", async () => {
+        const listing = await createTestListing({ maxAttendees: 100 });
+        const result = await bookAttendee(listing, {
+          email: "part-in@example.com",
+          name: "Partial Guest",
+          phone: "07700 900444",
+          quantity: 2,
+        });
+        if (!result.success) throw new Error("Failed to book attendee");
+        const attendee = result.attendees[0]!;
+        await moveTickets("admit", [
+          { attendeeId: attendee.id, count: 1, listingId: listing.id },
+        ]);
+        await saveContactRecord(await hashPhone("07700 900444"), {
+          adminBookingCount: 0,
+          adminNotes: "",
+          contactCount: 1,
+          lastContact: "2026-07-20T12:00:00Z",
+          lastSubject: "SMS reminder",
+          publicBookingCount: 1,
+          visits: 1,
+        });
+        invalidateListingsCache();
+        const response = await adminGet(`/admin/attendees/${attendee.id}`);
+        await expectHtmlResponse(
+          response,
+          200,
+          "Checked in (1 of 2)",
+          "Last contacted: 2026-07-20 12:00",
+        );
       });
 
       test("edit page seeds the shared start date from a daily booking", async () => {
