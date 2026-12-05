@@ -5,7 +5,7 @@ import {
 } from "@cucumber/messages";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { messageIssues } from "#scripts/specs/messages.ts";
+import { failureSummaries, messageIssues } from "#scripts/specs/messages.ts";
 import {
   focusedTargets,
   parseSpecArgs,
@@ -120,6 +120,80 @@ describe("Cucumber runner", () => {
       false,
     );
     expect(shouldCheckUnusedSteps({ tags: "@risk:high" })).toBe(false);
+  });
+
+  test("extracts concise failure summaries for failed steps and run hooks", () => {
+    expect(
+      failureSummaries([
+        {
+          pickle: {
+            astNodeIds: [],
+            id: "pickle-1",
+            language: "en",
+            name: "A visitor pays with Stripe",
+            steps: [],
+            tags: [],
+            uri: "live.feature",
+          },
+        },
+        {
+          testCase: {
+            id: "case-1",
+            pickleId: "pickle-1",
+            testSteps: [],
+          },
+        },
+        {
+          testCaseStarted: {
+            attempt: 0,
+            id: "started-1",
+            testCaseId: "case-1",
+            timestamp,
+          },
+        },
+        {
+          testStepFinished: {
+            testCaseStartedId: "started-1",
+            testStepId: "step-1",
+            testStepResult: {
+              duration: timestamp,
+              message:
+                'Error: could not locate field "card number"\n    at fillFirst',
+              status: TestStepResultStatus.FAILED,
+            },
+            timestamp,
+          },
+        },
+        {
+          testRunHookFinished: {
+            result: {
+              duration: timestamp,
+              message: "Error: cloudflared tunnel failed\n    at startTunnel",
+              status: TestStepResultStatus.FAILED,
+            },
+            testRunHookStartedId: "hook-1",
+            timestamp,
+          },
+        },
+        {
+          testStepFinished: {
+            testCaseStartedId: "unknown-start",
+            testStepId: "step-2",
+            testStepResult: {
+              duration: timestamp,
+              message: "   ",
+              status: TestStepResultStatus.FAILED,
+            },
+            timestamp,
+          },
+        },
+      ]),
+    ).toEqual([
+      'A visitor pays with Stripe: Error: could not locate field "card number"',
+      "Run hook: Error: cloudflared tunnel failed",
+      "Scenario: failed without an error message",
+    ]);
+    expect(failureSummaries([startedCase])).toEqual([]);
   });
 
   test("clears the encryption key after database cleanup fails", async () => {

@@ -23,7 +23,12 @@ import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { CountRow } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { requestCachedRows } from "#db/table-cache.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
@@ -126,6 +131,12 @@ export const statusDeleteProspects = async (
   );
   return { blocker: statusDeleteBlocker(status, others.length > 0), others };
 };
+
+/** Typed statement reading every status in list order, for batched reads. */
+export const attendeeStatusesStatement = (): RowsStatement<AttendeeStatus> =>
+  typedSql<RowsStatement<AttendeeStatus>>(
+    from(tables.attendee_statuses).sortedBy("sortOrder", "id").everyColumn(),
+  );
 
 /** Every status in its list order, cached for the request. Only `name` is
  * encrypted, and its codec decrypts it. */

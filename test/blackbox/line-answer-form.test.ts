@@ -297,7 +297,7 @@ describeWithEnv(
       const [id] = await attendeeIds(shop.api, shop.discoA);
       const page = await shop.owner.get(`/admin/attendees/${id}`);
 
-      expect(page.html.split("<td>Sam</td>").length - 1).toBe(2);
+      expect(page.html.split("<dd>Sam</dd>").length - 1).toBe(2);
       expect(textOf(page.html)).toContain(
         "Pupil name (Disco A) Sam Pupil name (Disco B) Sam",
       );

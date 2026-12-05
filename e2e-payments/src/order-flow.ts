@@ -26,7 +26,7 @@ import {
   waitForHostedCheckout,
 } from "./flow.ts";
 import { incomeLedgerText, totalIncomeEarnedMinor } from "./income-ledger.ts";
-import { createListing } from "./listing-flow.ts";
+import { createListing, enableAdminFeature } from "./listing-flow.ts";
 import { log, step } from "./log.ts";
 
 /** Prices in minor units; the free leg zeroes them all. */
@@ -113,12 +113,8 @@ const createPackage = async (
 
 /** Publish the public site and its /order gallery. */
 const enableOrderGallery = async (session: BrowserSession): Promise<void> => {
-  step("Enabling the public site and the /order gallery");
-  await session.goto("/admin/features/site");
-  await session.check("enabled", "true");
-  await session.submitLocator(
-    session.page.locator('form:has(input[name="enabled"]) button').first(),
-  );
+  await enableAdminFeature(session, "site");
+  step("Enabling the /order gallery");
   await session.goto("/admin/site/order");
   await session.check("orderEnabled");
   await session.submitLocator(

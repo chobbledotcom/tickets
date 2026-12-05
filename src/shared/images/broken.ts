@@ -45,22 +45,18 @@ export const reportBrokenImage = (detail: string, error?: unknown): void => {
 };
 
 /**
- * Decrypt a stored image filename that must exist. When the stored value will
- * not decrypt, or decrypts to an empty value, this reports the broken record
- * (naming `source`, for example "image 12 filename") and returns
- * {@link BROKEN_IMAGE_FILENAME} instead of failing the page.
+ * Decrypt a stored image filename that must exist. When the stored value
+ * decrypts to an empty value, this reports the broken record (naming `source`,
+ * for example "image 12 filename") and returns {@link BROKEN_IMAGE_FILENAME}
+ * instead of failing the page.
  */
 export const decryptImageFilename = async (
   stored: string,
   source: string,
 ): Promise<NonEmptyString> => {
-  try {
-    const filename = await decrypt(stored as EnvKeyEncrypted);
-    if (isNonEmptyString(filename)) return filename;
-    reportBrokenImage(`${source} decrypted to an empty value`);
-  } catch (error) {
-    reportBrokenImage(`${source} could not be decrypted`, error);
-  }
+  const filename = await decrypt(stored as EnvKeyEncrypted);
+  if (isNonEmptyString(filename)) return filename;
+  reportBrokenImage(`${source} decrypted to an empty value`);
   return BROKEN_IMAGE_FILENAME;
 };
 

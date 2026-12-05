@@ -29,7 +29,7 @@ import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
-import type { SqlStatement } from "#db/sql.ts";
+import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
@@ -55,7 +55,7 @@ export interface ActivityLogEntry {
  * Its crypto cannot be a codec: the write key is resolved at runtime and the
  * read key is the per-request private key. {@link decryptLogRows} turns these
  * rows into plaintext {@link ActivityLogEntry}s. */
-type StoredActivityLogEntry = DecodedRowOf<"activity_log">;
+export type StoredActivityLogEntry = DecodedRowOf<"activity_log">;
 
 /**
  * The newest entries that `where` keeps. Newest first, by id rather than by
@@ -224,7 +224,7 @@ export const bookingActivityStatements = (
  * owner-key format; a batch of purely legacy env-key rows (or an empty result)
  * decrypts without a key, so such pages still render where none is in scope.
  */
-const decryptLogRows = async (
+export const decryptLogRows = async (
   rows: StoredActivityLogEntry[],
 ): Promise<ActivityLogEntry[]> => {
   const needsKey = rows.some((row) => row.message.startsWith(HYBRID_PREFIX));
@@ -262,6 +262,15 @@ export const getListingActivityLog = (
  */
 export const getAllActivityLog = (limit = 100): Promise<ActivityLogEntry[]> =>
   queryActivityLog(null, limit);
+
+/** Typed statement for one attendee's newest activity log rows. */
+export const attendeeActivityLogStatement = (
+  attendeeId: number,
+  limit: number,
+): RowsStatement<StoredActivityLogEntry> =>
+  typedSql<RowsStatement<StoredActivityLogEntry>>(
+    newestEntries({ attendeeId }, limit),
+  );
 
 /**
  * Get activity log entries for a specific attendee (most recent first),

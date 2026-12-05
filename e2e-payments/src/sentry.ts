@@ -1,29 +1,34 @@
 /**
- * Report a sandbox harness crash to the operator's bug catcher (Sentry).
+ * Report sandbox harness failures and crashes to the bug catcher (Sentry).
  *
- * A planned failure — a leg the provider refused, a scenario that did not
- * assert — is the run's normal signal: it turns the CI job red and stays out
- * of the bug catcher, because it has no stack to group by. A crash is
- * different; it carries a stack, so it goes to the bug catcher as the
- * exception itself. The failure text still stays in the CI job
- * log/artifacts, where the harness's own red step already points.
- *
- * Unset SENTRY_URL means no report — the crash is still a failed CI job.
+ * A crash sends the exception itself so the bug catcher groups by stack. A
+ * planned failure (a provider refusal or failed scenario) sends a message with
+ * a stable harness/target fingerprint and concise failure lines in `extra`.
+ * Unset SENTRY_URL means no report — the failed CI job still exits non-zero.
  */
 
+import { actionsRunUrl } from "#scripts/github-actions.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { sentrySdk } from "#shared/sentry-sdk.ts";
+import { type ServerReport, sentrySdk } from "#shared/sentry-sdk.ts";
 import { config } from "./config.ts";
 import { log, warn } from "./log.ts";
 
 /** How long to wait for queued reports to reach the bug catcher (ms). */
 const SENTRY_FLUSH_TIMEOUT_MS = 5_000;
 
-/** Report one crash: initialize the SDK once, capture the exception, flush. */
-export const reportCrash = async (
-  harness: string,
-  target: string,
-  error: unknown,
+/** Extra metadata common to every bug-catcher report. */
+const runExtras = (details: readonly string[] = []): Record<string, string> => {
+  const runUrl = actionsRunUrl();
+  return {
+    ...(details.length > 0 ? { failures: details.join("\n") } : {}),
+    ...(runUrl ? { runUrl } : {}),
+  };
+};
+
+/** Initialize the SDK once, send one report, and flush before process exit. */
+const sendReport = async (
+  kind: "crash" | "failure",
+  report: ServerReport,
 ): Promise<void> => {
   const dsn = config.sentryUrl;
   if (!dsn) return;
@@ -32,28 +37,45 @@ export const reportCrash = async (
     if (!sentrySdk.isInitialized()) {
       sentrySdk.init({ dsn, release: undefined });
     }
-    sentrySdk.captureReport({
-      error,
-      extra: {},
-      fingerprint: [],
-      message: errorMessage(error),
-      tags: { harness, target },
-      transactionName: undefined,
-    });
+    sentrySdk.captureReport(report);
     const delivered = await sentrySdk.flush(SENTRY_FLUSH_TIMEOUT_MS);
     if (delivered) {
-      log("  reported the crash to the bug catcher");
+      log(`  reported the ${kind} to the bug catcher`);
     } else {
-      warn("the bug catcher did not confirm the crash report");
+      warn(`the bug catcher did not confirm the ${kind} report`);
     }
   } catch (err) {
     warn(`failed to report to the bug catcher: ${errorMessage(err)}`);
   }
 };
 
-/** The on-error callback one harness passes to `runHarness`: report the crash
- * under the harness's name, against the live target. */
-export const crashReporter =
-  (harness: string, target: () => string) =>
-  (error: unknown): Promise<void> =>
-    reportCrash(harness, target(), error);
+/** Report one uncaught crash so the bug catcher groups by its stack trace. */
+export const reportCrash = (
+  harness: string,
+  target: string,
+  error: unknown,
+): Promise<void> =>
+  sendReport("crash", {
+    error,
+    extra: runExtras(),
+    fingerprint: [],
+    message: errorMessage(error),
+    tags: { harness, target },
+    transactionName: undefined,
+  });
+
+/** Report one planned leg or scenario failure, grouped per harness and target. */
+export const reportFailure = (
+  harness: string,
+  target: string,
+  message: string,
+  details: readonly string[] = [],
+): Promise<void> =>
+  sendReport("failure", {
+    error: undefined,
+    extra: runExtras(details),
+    fingerprint: ["sandbox-e2e-failure", harness, target],
+    message,
+    tags: { harness, target },
+    transactionName: undefined,
+  });

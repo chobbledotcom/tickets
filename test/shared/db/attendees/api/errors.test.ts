@@ -193,7 +193,7 @@ describeWithEnv(
       test("GET edit page for attendee with no bookings renders with no questions", async () => {
         const { attendee } = await attendeeWithoutBookings("Orphan");
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
-        await expectHtmlResponse(response, 200, "Customer: Orphan");
+        await expectHtmlResponse(response, 200, "<h1>Orphan</h1>");
       });
 
       test("POST edit for attendee with no bookings re-renders with no_lines error", async () => {

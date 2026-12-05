@@ -13,7 +13,11 @@ import {
   type ManualOffline,
   type Person,
 } from "#src/ui/client/admin/manual-search.ts";
-import { requiredById, requiredChild } from "#src/ui/client/dom.ts";
+import {
+  requiredById,
+  requiredChild,
+  setButtonBusy,
+} from "#src/ui/client/dom.ts";
 import { PICK_ASKS } from "#src/ui/client/scan-asks.ts";
 import {
   failLoudly,
@@ -248,11 +252,11 @@ export const initManualCheckin = ({
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    submitBtn.disabled = true;
+    setButtonBusy(submitBtn, true);
     const picked = state.picked;
     await (picked === null ? search() : settlePick(picked)).catch(
       failLoudly(wording, say),
     );
-    submitBtn.disabled = false;
+    setButtonBusy(submitBtn, false);
   });
 };

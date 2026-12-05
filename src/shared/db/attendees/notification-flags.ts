@@ -173,19 +173,16 @@ export const emailOwedSql = (
     )
 )`;
 
-/** An owed-email projection for one alias: the attendee columns read through
- *  `attendeeRef`, optionally constrained to the row's own `listingRef`. */
-export type EmailOwedProjection = (
-  attendeeRef: string,
-  listingRef?: SqlStatement,
-) => SqlStatement;
+/** An owed-email projection for the `attendee` table alias, optionally
+ *  constrained to the row's own `listingRef`. */
+export type EmailOwedProjection = (listingRef?: SqlStatement) => SqlStatement;
 
 /** The `email_owed` column every attendee read projects beside the stored
  *  flag. All readers share it, so the badges cannot disagree across reads.
  *  `listingRef` scopes the rule to the row's own booking, exactly as
  *  {@link emailOwedSql} scopes it. */
-export const emailOwedColumn: EmailOwedProjection = (attendeeRef, listingRef) =>
-  sql`(CASE WHEN ${sqlName(`${attendeeRef}.email_pending`)} > 0 THEN ${emailOwedSql(attendeeRef, listingRef)} ELSE 0 END) as email_owed`;
+export const emailOwedColumn: EmailOwedProjection = (listingRef) =>
+  sql`(CASE WHEN ${sqlName("attendee.email_pending")} > 0 THEN ${emailOwedSql("attendee", listingRef)} ELSE 0 END) as email_owed`;
 
 /** The stored flag value one attendee's email badge shows, or null when no
  * badge shows. The badge needs the flag up and a booked listing that still

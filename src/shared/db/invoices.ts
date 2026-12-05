@@ -14,7 +14,12 @@ import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { invoiceBodyKey } from "#shared/invoices/seal.ts";
 
@@ -38,16 +43,25 @@ export type NewInvoice = {
 
 /** One row by its invoice number, or null. */
 
-/** Every invoice the filter keeps, newest first, without its sealed body. */
-const summariesNewestFirst = (
+const summariesStatement = (
   where: Matching<Node<"invoices">>,
-): Promise<InvoiceSummary[]> =>
-  readRows(
+): RowsStatement<InvoiceSummary> =>
+  typedSql<RowsStatement<InvoiceSummary>>(
     from(tables.invoices)
       .where(where)
       .orderBy((invoice) => [desc(invoice.id)])
       .pick("attendeeId", "created", "id", "status"),
   );
+
+/** Every invoice the filter keeps, newest first, without its sealed body. */
+const summariesNewestFirst = (
+  where: Matching<Node<"invoices">>,
+): Promise<InvoiceSummary[]> => readRows(summariesStatement(where));
+
+/** Typed statement for one attendee's invoices, newest first. */
+export const attendeeInvoicesStatement = (
+  attendeeId: number,
+): RowsStatement<InvoiceSummary> => summariesStatement({ attendeeId });
 
 /** Every invoice, newest first, without its sealed body. */
 export const getInvoices = (): Promise<InvoiceSummary[]> =>
@@ -58,13 +72,6 @@ export const getOpenInvoice = (
   attendeeId: number,
 ): Promise<InvoiceRow | null> =>
   records.invoices.findWhere({ attendeeId, status: "new" });
-
-/** The attendee's invoices, newest first, without their sealed bodies. The
- *  booking's info table reads the newest one. */
-export const getAttendeeInvoices = (
-  attendeeId: number,
-): Promise<InvoiceSummary[]> =>
-  summariesNewestFirst({ attendeeId: attendeeId });
 
 /** The invoice a share link names, or null when the token matches none. */
 export const getInvoiceByShareToken = async (

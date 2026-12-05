@@ -48,7 +48,7 @@ import {
 import { webhookEvidenceThen } from "./webhook-evidence.ts";
 
 /** Where the app accepts its payment callbacks, for this scenario. */
-const callbackTargetOf = (world: LiveWorld) => ({
+export const callbackTargetOf = (world: LiveWorld) => ({
   baseUrl: world.resources.tunnel.publicBaseUrl,
   serverLogPath: world.resources.server.logPath,
 });
@@ -67,7 +67,7 @@ const sendVisitorToCheckout = async (world: LiveWorld): Promise<void> => {
 };
 
 /** Pay on the provider's hosted page and remember the exact checkout. */
-const payHosted = async (world: LiveWorld): Promise<void> => {
+export const payHosted = async (world: LiveWorld): Promise<void> => {
   const checkout: PaidSandboxCheckout =
     await world.paidProvider.provider.payHostedCheckout(
       world.resources.visitor.page,

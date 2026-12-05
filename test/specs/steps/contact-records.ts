@@ -12,15 +12,10 @@ import {
   openRecord,
   recordFor,
   saveRecord,
-  unreadableRecord,
 } from "#test/specs/support/contact-records.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
-
-/** Bookings the organiser took by hand, seeded on the record that cannot be
- * read. Repairing the note must leave this count alone too. */
-const HAND_BOOKINGS = 2;
 
 /** The record page the organiser is looking at. */
 const recordPage = (world: TicketsWorld): TestBrowser =>
@@ -55,22 +50,6 @@ Given(
       messages: 0,
       note,
       visits: 0,
-    });
-  },
-);
-
-Given(
-  "{word}'s record cannot be read, but says {int} site bookings and {int} visits",
-  function (
-    this: TicketsWorld,
-    who: string,
-    booked: number,
-    visits: number,
-  ): Promise<void> {
-    return unreadableRecord(emailFor(who), {
-      bookedByHand: HAND_BOOKINGS,
-      bookedThroughTheSite: booked,
-      visits,
     });
   },
 );
@@ -127,25 +106,6 @@ When(
       await saveRecord(this, emailFor(who), {
         bookedThroughTheSite: "",
       }),
-    );
-  },
-);
-
-When(
-  "the organiser saves {word}'s record again with the note {string}",
-  async function (
-    this: TicketsWorld,
-    who: string,
-    note: string,
-  ): Promise<void> {
-    // Resubmitting what the page already showed, which is what an organiser
-    // pressing Save on the repaired form actually sends.
-    const page = recordPage(this);
-    assertStringIncludes(page.currentHtml, 'name="adminNotes"');
-    rememberBrowser(
-      this,
-      CUSTOMER,
-      await saveRecord(this, emailFor(who), { note }),
     );
   },
 );
@@ -237,20 +197,5 @@ Then(
     const record = await recordFor(emailFor(who));
     expect(record.publicBookingCount).toBe(0);
     expect(record.adminBookingCount).toBe(0);
-  },
-);
-
-Then(
-  "{word} is still counted as having booked {int} times and visited {int}",
-  async function (
-    this: TicketsWorld,
-    who: string,
-    booked: number,
-    visits: number,
-  ): Promise<void> {
-    const record = await recordFor(emailFor(who));
-    expect(record.publicBookingCount).toBe(booked);
-    expect(record.visits).toBe(visits);
-    expect(record.adminBookingCount).toBe(HAND_BOOKINGS);
   },
 );

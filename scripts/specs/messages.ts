@@ -52,3 +52,52 @@ export const messageIssues = (
   ];
   return [...new Set(issues)].sort();
 };
+
+const firstErrorLine = (message: string | undefined): string => {
+  const first = message
+    ?.split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  return first ?? "failed without an error message";
+};
+
+const scenarioNameByStartId = (
+  messages: readonly Envelope[],
+): Map<string, string> => {
+  const pickles = new Map(
+    mapNotNullish((m: Envelope) =>
+      m.pickle ? ([m.pickle.id, m.pickle.name] as const) : undefined,
+    )(messages),
+  );
+  const testCases = new Map(
+    mapNotNullish((m: Envelope) =>
+      m.testCase ? ([m.testCase.id, m.testCase.pickleId] as const) : undefined,
+    )(messages),
+  );
+  return new Map(
+    mapNotNullish((m: Envelope) => {
+      const started = m.testCaseStarted;
+      if (!started) return;
+      const pickleId = testCases.get(started.testCaseId);
+      const name = pickleId ? pickles.get(pickleId) : undefined;
+      return name ? ([started.id, name] as const) : undefined;
+    })(messages),
+  );
+};
+
+/** One concise failure line per failed step or run hook in a Cucumber run. */
+export const failureSummaries = (messages: readonly Envelope[]): string[] => {
+  const scenarioNames = scenarioNameByStartId(messages);
+  return mapNotNullish((message: Envelope): string | undefined => {
+    const step = message.testStepFinished;
+    if (step?.testStepResult.status === TestStepResultStatus.FAILED) {
+      const name = scenarioNames.get(step.testCaseStartedId) ?? "Scenario";
+      return `${name}: ${firstErrorLine(step.testStepResult.message)}`;
+    }
+    const hook = message.testRunHookFinished;
+    if (hook?.result.status === TestStepResultStatus.FAILED) {
+      return `Run hook: ${firstErrorLine(hook.result.message)}`;
+    }
+    return;
+  })(messages);
+};

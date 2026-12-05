@@ -36,6 +36,25 @@ const nothingMore = (): Promise<void> => Promise.resolve();
 const pageText = async (path: string): Promise<string> =>
   (await adminGet(path)).text();
 
+/** Insert an assignable built site and claim it for a buyer on one plan listing. */
+const assignPooledSite = async (
+  name: string,
+  domain: string,
+  attendeeId: number,
+  listingId: number,
+): Promise<void> => {
+  await insertBuiltSite(name, domain, "", "", true);
+  const pool = await getAssignableBuiltSites();
+  await takePooledSiteForBuyer(pool, attendeeId, [listingId], listingId);
+};
+
+/** Run a test body with site building enabled and a tier listing seeded. */
+const withSitePlans = async (fn: () => Promise<void>): Promise<void> => {
+  using _env = withEnv({ CAN_BUILD_SITES: "true" });
+  await createTierListing();
+  await fn();
+};
+
 /** A listing that is not a plan, at 300. */
 const plainListing = () =>
   createTestListing({ maxAttendees: 100, name: "Plain", unitPrice: 300 });
@@ -141,206 +160,227 @@ describeWithEnv(
   { db: true },
   () => {
     describe("GET /admin/attendees/:attendeeId overview", () => {
-      test("a plan booking shows no site assigned yet until a site is claimed", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const listing = await planListing("Site Plan");
-        const attendee = await createTestAttendee(
-          listing.id,
-          listing.slug,
-          "John Doe",
-          "john@example.com",
-        );
+      test("a plan booking shows no site assigned yet until a site is claimed", () =>
+        withSitePlans(async () => {
+          const listing = await planListing("Site Plan");
+          const attendee = await createTestAttendee(
+            listing.id,
+            listing.slug,
+            "John Doe",
+            "john@example.com",
+          );
 
-        const owed = await adminGet(`/admin/attendees/${attendee.id}`);
-        const before = await owed.text();
-        expectIncludesAll(before, ["Site Plan", "no site is assigned yet"]);
+          const before = await pageText(`/admin/attendees/${attendee.id}`);
+          expectIncludesAll(before, ["Site Plan", "no site is assigned yet"]);
 
-        await insertBuiltSite("Pooled", "pooled.test", "", "", true);
-        const pool = await getAssignableBuiltSites();
-        await takePooledSiteForBuyer(
-          pool,
-          attendee.id,
-          [listing.id],
-          listing.id,
-        );
+          await assignPooledSite(
+            "Pooled",
+            "pooled.test",
+            attendee.id,
+            listing.id,
+          );
 
-        const served = await adminGet(`/admin/attendees/${attendee.id}`);
-        const after = await served.text();
-        assertStringIncludes(after, "Site Plan");
-        assert(!after.includes("no site is assigned yet"));
-      });
+          const after = await pageText(`/admin/attendees/${attendee.id}`);
+          assertStringIncludes(after, "Site Plan");
+          assert(!after.includes("no site is assigned yet"));
+        }));
 
-      test("decrypts the attendee once to find a plan buyer's warning", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const plain = await plainListing();
-        const plan = await planListing("Site Plan");
+      test("decrypts the attendee once to find a plan buyer's warning", () =>
+        withSitePlans(async () => {
+          const plain = await plainListing();
+          const plan = await planListing("Site Plan");
 
-        const withoutPlan = await detailReadsOfBuyerPage(plain.id, "pi_a");
-        const withPlan = await detailReadsOfBuyerPage(plan.id, "pi_b");
+          const withoutPlan = await detailReadsOfBuyerPage(plain.id, "pi_a");
+          const withPlan = await detailReadsOfBuyerPage(plan.id, "pi_b");
 
-        expect(withPlan.reads).toBe(withoutPlan.reads);
-        assertStringIncludes(withPlan.text, PLAN_WARNING);
-      });
+          expect(withPlan.reads).toBe(withoutPlan.reads);
+          assertStringIncludes(withPlan.text, PLAN_WARNING);
+        }));
 
       for (const [name, paymentId, afterSale, shown] of PAID_PLAN_CASES) {
-        test(name, async () => {
-          using _env = withEnv({ CAN_BUILD_SITES: "true" });
-          await createTierListing();
-          const plan = await planListing("Site Plan");
-          const attendee = await createPaidTestAttendee(
-            plan.id,
-            "Plan Buyer",
-            "buyer@test.com",
-            paymentId,
-            300,
-          );
-          await afterSale(attendee.id, plan.id);
+        test(name, () =>
+          withSitePlans(async () => {
+            const plan = await planListing("Site Plan");
+            const attendee = await createPaidTestAttendee(
+              plan.id,
+              "Plan Buyer",
+              "buyer@test.com",
+              paymentId,
+              300,
+            );
+            await afterSale(attendee.id, plan.id);
 
-          const html = await pageText(`/admin/attendees/${attendee.id}`);
-          assertStringIncludes(html, "Site Plan");
-          expect(html.includes(PLAN_WARNING)).toBe(shown);
-        });
+            const html = await pageText(`/admin/attendees/${attendee.id}`);
+            assertStringIncludes(html, "Site Plan");
+            expect(html.includes(PLAN_WARNING)).toBe(shown);
+          }),
+        );
       }
 
-      test("a claim on a refunded plan row still serves the active plan", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const refundedPlan = await planListing("Refunded Plan");
-        const activePlan = await planListing("Active Plan");
-        // A payment reference completes the sale, so the buyer is owed a site
-        // and the cue shows until a claim serves them.
-        const attendee = await twoPlanBuyer([refundedPlan, activePlan], {
-          email: "alice@test.com",
-          name: "Alice",
-          paymentId: "pi_two_plans",
-        });
-        // The refunded plan was paid and served before its refund.
-        await postListingSale({
-          attendeeId: attendee.id,
-          gross: 300,
-          listingId: refundedPlan.id,
-        });
-        const owed = await adminGet(`/admin/attendees/${attendee.id}`);
-        assertStringIncludes(await owed.text(), "no site is assigned yet");
-
-        await insertBuiltSite("Stale Claim", "stale.test", "", "", true);
-        const pool = await getAssignableBuiltSites();
-        await takePooledSiteForBuyer(
-          pool,
-          attendee.id,
-          [refundedPlan.id],
-          refundedPlan.id,
-        );
-        await refundBookedOrder(attendee.id, refundedPlan.id);
-
-        const html = await pageText(`/admin/attendees/${attendee.id}`);
-        // The claim on the refunded plan holds the buyer's one site, so no
-        // row asks for a second one.
-        assert(!html.includes("no site is assigned yet"));
-      });
-
-      test("a refunded first plan row does not make an incomplete second row owe a site", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const refundedPlan = await planListing("Refunded Plan");
-        const unpaidPlan = await planListing("Unpaid Plan");
-        // No payment reference: the sale of the second plan never completed.
-        const attendee = await twoPlanBuyer([refundedPlan, unpaidPlan], {
-          email: "una@test.com",
-          name: "Una",
-          paymentId: "",
-        });
-        for (const plan of [refundedPlan, unpaidPlan]) {
+      test("a claim on a refunded plan row still serves the active plan", () =>
+        withSitePlans(async () => {
+          const refundedPlan = await planListing("Refunded Plan");
+          const activePlan = await planListing("Active Plan");
+          // A payment reference completes the sale, so the buyer is owed a site
+          // and the cue shows until a claim serves them.
+          const attendee = await twoPlanBuyer([refundedPlan, activePlan], {
+            email: "alice@test.com",
+            name: "Alice",
+            paymentId: "pi_two_plans",
+          });
+          // The refunded plan was paid and served before its refund.
           await postListingSale({
             attendeeId: attendee.id,
             gross: 300,
-            listingId: plan.id,
+            listingId: refundedPlan.id,
           });
-        }
-        await refundBookedOrder(attendee.id, refundedPlan.id);
+          assertStringIncludes(
+            await pageText(`/admin/attendees/${attendee.id}`),
+            "no site is assigned yet",
+          );
 
-        const html = await pageText(`/admin/attendees/${attendee.id}`);
-        expectIncludesAll(html, ["Refunded Plan", "Unpaid Plan"]);
-        assert(!html.includes("no site is assigned yet"));
-      });
+          await assignPooledSite(
+            "Stale Claim",
+            "stale.test",
+            attendee.id,
+            refundedPlan.id,
+          );
+          await refundBookedOrder(attendee.id, refundedPlan.id);
 
-      test("one site serves a combined purchase of two plan listings", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const first = await planListing("First Plan");
-        const second = await planListing("Second Plan");
-        const attendee = await bookTestAttendee([
-          { listingId: first.id },
-          { listingId: second.id },
-        ]);
+          const html = await pageText(`/admin/attendees/${attendee.id}`);
+          // The claim on the refunded plan holds the buyer's one site, so no
+          // row asks for a second one.
+          assert(!html.includes("no site is assigned yet"));
+        }));
 
-        await insertBuiltSite("Combined", "combined.test", "", "", true);
-        const pool = await getAssignableBuiltSites();
-        // The claim records the first listing only, so the cue must judge
-        // the buyer as a whole — the second row may not keep its warning.
-        await takePooledSiteForBuyer(pool, attendee.id, [first.id], first.id);
+      test("a refunded first plan row does not make an incomplete second row owe a site", () =>
+        withSitePlans(async () => {
+          const refundedPlan = await planListing("Refunded Plan");
+          const unpaidPlan = await planListing("Unpaid Plan");
+          // No payment reference: the sale of the second plan never completed.
+          const attendee = await twoPlanBuyer([refundedPlan, unpaidPlan], {
+            email: "una@test.com",
+            name: "Una",
+            paymentId: "",
+          });
+          for (const plan of [refundedPlan, unpaidPlan]) {
+            await postListingSale({
+              attendeeId: attendee.id,
+              gross: 300,
+              listingId: plan.id,
+            });
+          }
+          await refundBookedOrder(attendee.id, refundedPlan.id);
 
-        const served = await adminGet(`/admin/attendees/${attendee.id}`);
-        const after = await served.text();
-        expectIncludesAll(after, ["First Plan", "Second Plan"]);
-        assert(!after.includes("no site is assigned yet"));
-      });
+          const html = await pageText(`/admin/attendees/${attendee.id}`);
+          expectIncludesAll(html, ["Refunded Plan", "Unpaid Plan"]);
+          assert(!html.includes("no site is assigned yet"));
+        }));
+
+      test("one site serves a combined purchase of two plan listings", () =>
+        withSitePlans(async () => {
+          const first = await planListing("First Plan");
+          const second = await planListing("Second Plan");
+          const attendee = await bookTestAttendee([
+            { listingId: first.id },
+            { listingId: second.id },
+          ]);
+
+          // The claim records the first listing only, so the cue must judge
+          // the buyer as a whole — the second row may not keep its warning.
+          await assignPooledSite(
+            "Combined",
+            "combined.test",
+            attendee.id,
+            first.id,
+          );
+
+          const after = await pageText(`/admin/attendees/${attendee.id}`);
+          expectIncludesAll(after, ["First Plan", "Second Plan"]);
+          assert(!after.includes("no site is assigned yet"));
+        }));
     });
 
     describe("GET /admin/attendees lists many plan buyers", () => {
-      test("sums up their warnings inside the database call budget", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const plan = await planListing("Site Plan");
-        const buyers = 45;
-        await addPlanBuyers(plan.id, "many", 0, buyers);
+      test("sums up their warnings inside the database call budget", () =>
+        withSitePlans(async () => {
+          const plan = await planListing("Site Plan");
+          const buyers = 45;
+          await addPlanBuyers(plan.id, "many", 0, buyers);
 
-        const page = await adminGet("/admin/attendees");
+          const page = await adminGet("/admin/attendees");
 
-        expect(page.status).toBe(200);
-        assertStringIncludes(
-          await page.text(),
-          `${buyers} customers on this page have warnings`,
-        );
-      });
+          expect(page.status).toBe(200);
+          assertStringIncludes(
+            await page.text(),
+            `${buyers} customers on this page have warnings`,
+          );
+        }));
 
-      test("reads no encrypted attendee details to find a plan buyer's warning", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const plain = await plainListing();
-        await createPaidTestAttendee(plain.id, "A", "a@test.com", "pi_a", 300);
-        const withoutPlan = await detailReadsOfAttendeesPage();
+      test("reads no encrypted attendee details to find a plan buyer's warning", () =>
+        withSitePlans(async () => {
+          const plain = await plainListing();
+          await createPaidTestAttendee(
+            plain.id,
+            "A",
+            "a@test.com",
+            "pi_a",
+            300,
+          );
+          const withoutPlan = await detailReadsOfAttendeesPage();
 
-        const plan = await planListing("Site Plan");
-        await createPaidTestAttendee(plan.id, "B", "b@test.com", "pi_b", 300);
+          const plan = await planListing("Site Plan");
+          await createPaidTestAttendee(plan.id, "B", "b@test.com", "pi_b", 300);
 
-        expect(await detailReadsOfAttendeesPage()).toBe(withoutPlan);
-        assertStringIncludes(await pageText("/admin/attendees"), PLAN_WARNING);
-      });
+          expect(await detailReadsOfAttendeesPage()).toBe(withoutPlan);
+          assertStringIncludes(
+            await pageText("/admin/attendees"),
+            PLAN_WARNING,
+          );
+        }));
+
+      test("clears the plan warning on the attendees list once a built site is assigned", () =>
+        withSitePlans(async () => {
+          const plan = await planListing("Site Plan");
+          const buyer = await createPaidTestAttendee(
+            plan.id,
+            "Assigned Buyer",
+            "assigned-list@test.com",
+            "pi_assigned_list",
+            300,
+          );
+          await assignPooledSite(
+            "Assigned List Site",
+            "assigned-list.test",
+            buyer.id,
+            plan.id,
+          );
+
+          const html = await pageText("/admin/attendees");
+          assertStringIncludes(html, "Assigned Buyer");
+          assert(!html.includes(PLAN_WARNING));
+        }));
     });
 
     describe("GET /admin/listing/:id/attendees lists plan buyers", () => {
-      test("reads the payment references once, for one buyer and for many", async () => {
-        using _env = withEnv({ CAN_BUILD_SITES: "true" });
-        await createTierListing();
-        const plan = await planListing("Site Plan");
-        await addPlanBuyers(plan.id, "roster", 0, 1);
-        const one = await referenceReadsOfRoster(plan.id);
-        await addPlanBuyers(plan.id, "roster", 1, 4);
-        const many = await referenceReadsOfRoster(plan.id);
+      test("reads the payment references once, for one buyer and for many", () =>
+        withSitePlans(async () => {
+          const plan = await planListing("Site Plan");
+          await addPlanBuyers(plan.id, "roster", 0, 1);
+          const one = await referenceReadsOfRoster(plan.id);
+          await addPlanBuyers(plan.id, "roster", 1, 4);
+          const many = await referenceReadsOfRoster(plan.id);
 
-        expect([one.reads, many.reads]).toEqual([1, 1]);
-        expectIncludesAll(one.text, [
-          "1 customer has warnings about their whole order",
-          PLAN_WARNING,
-        ]);
-        assertStringIncludes(
-          many.text,
-          "4 customers have warnings about their whole order",
-        );
-      });
+          expect([one.reads, many.reads]).toEqual([1, 1]);
+          expectIncludesAll(one.text, [
+            "1 customer has warnings about their whole order",
+            PLAN_WARNING,
+          ]);
+          assertStringIncludes(
+            many.text,
+            "4 customers have warnings about their whole order",
+          );
+        }));
     });
   },
 );

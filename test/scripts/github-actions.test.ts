@@ -3,6 +3,7 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import {
+  actionsRunUrl,
   appendStepSummary,
   publishExecutedResult,
 } from "#scripts/github-actions.ts";
@@ -47,5 +48,34 @@ describe("publishExecutedResult", () => {
     using dir = tempDir({ prefix: "gha-output-dir-" });
     using _env = withEnv({ GITHUB_OUTPUT: dir.path });
     expect(() => publishExecutedResult()).toThrow();
+  });
+});
+
+describe("actionsRunUrl", () => {
+  test("builds the workflow run URL when all three GitHub Actions vars are set", () => {
+    using _env = withEnv({
+      GITHUB_REPOSITORY: "chobbledotcom/tickets",
+      GITHUB_RUN_ID: "47266316110",
+      GITHUB_SERVER_URL: "https://github.com",
+    });
+    expect(actionsRunUrl()).toBe(
+      "https://github.com/chobbledotcom/tickets/actions/runs/47266316110",
+    );
+  });
+
+  test("returns undefined when any required GitHub Actions var is unset or blank", () => {
+    using _missingRun = withEnv({
+      GITHUB_REPOSITORY: "chobbledotcom/tickets",
+      GITHUB_RUN_ID: undefined,
+      GITHUB_SERVER_URL: "https://github.com",
+    });
+    expect(actionsRunUrl()).toBe(undefined);
+
+    using _blankServer = withEnv({
+      GITHUB_REPOSITORY: "chobbledotcom/tickets",
+      GITHUB_RUN_ID: "47266316110",
+      GITHUB_SERVER_URL: "   ",
+    });
+    expect(actionsRunUrl()).toBe(undefined);
   });
 });

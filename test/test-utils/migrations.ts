@@ -7,7 +7,11 @@ import type {
   MigrationContext,
   SchemaRequirement,
 } from "#db/migrations/types.ts";
-import { invalidateInitDbCache, LATEST_UPDATE } from "#db/migrations.ts";
+import {
+  initDb,
+  invalidateInitDbCache,
+  LATEST_UPDATE,
+} from "#db/migrations.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 
 /**
@@ -79,6 +83,16 @@ export const simulateUpgradeFromRelease = async (
     sql`DELETE FROM schema_migrations WHERE id = ${migrationId}`,
   );
   invalidateInitDbCache();
+};
+
+/** Simulate upgrading from a previous release and run `initDb()` to apply the
+ * pending migration through the real startup path. */
+export const runUpgradeFromRelease = async (
+  previousMarker: string,
+  migrationId: string,
+): Promise<void> => {
+  await simulateUpgradeFromRelease(previousMarker, migrationId);
+  await initDb();
 };
 
 /**

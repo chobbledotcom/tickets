@@ -651,8 +651,7 @@
         }
       ],
       "fields": [
-        "payment_reference",
-        "payment_reference_index"
+        "payment_reference"
       ]
     }
   ],

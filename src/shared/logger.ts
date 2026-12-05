@@ -73,9 +73,6 @@ const ERROR_DEFS = {
   DB_CONNECTION: ["E_DB_CONNECTION", "Database connection failed"],
   DB_QUERY: ["E_DB_QUERY", "Database query failed"],
 
-  // Encryption/decryption errors
-  DECRYPT_FAILED: ["E_DECRYPT_FAILED", "Decryption failed"],
-
   // Domain validation errors
   DOMAIN_REJECTED: ["E_DOMAIN_REJECTED", "Domain rejected"],
 

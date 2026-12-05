@@ -293,8 +293,8 @@ const AttendeeEditForm = ({ data }: AttendeeFormProps): JSX.Element => {
       )}
 
       {/* Create renders its own title inside the form (the standalone page has
-          no entity heading above it); edit gets its "Attendee: …" heading from
-          the entity page shell. */}
+          no entity heading above it); edit gets its heading from the entity
+          page shell. */}
       {!isEdit && <h1>{t("attendee_form.title_create")}</h1>}
 
       <FormSections sections={editFormSections(data)} />

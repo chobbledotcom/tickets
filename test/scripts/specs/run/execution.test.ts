@@ -133,7 +133,7 @@ describe("Cucumber execution", () => {
             parallel: 0,
           },
         ),
-      ).toEqual({ success: true });
+      ).toEqual({ failures: [], success: true });
       expect(lifecycle).toEqual(["before:2", "success:true"]);
 
       const messages = await readMessages(fixture.environment.reportDir);
@@ -165,7 +165,7 @@ describe("Cucumber execution", () => {
     try {
       expect(
         await runSpecs({ paths: [fixture.featurePath] }, fixture.environment),
-      ).toEqual({ success: true });
+      ).toEqual({ failures: [], success: true });
       expect((await Deno.readTextFile(fixture.runsPath)).split("\n")).toEqual([
         "run",
         "run",
@@ -196,7 +196,10 @@ describe("Cucumber execution", () => {
           { reports: false, tags: "@case:not.in-catalog" },
           { reportDir: `${directory}/reports`, support: [] },
         ),
-      ).toEqual({ success: false });
+      ).toEqual({
+        failures: ["Cucumber selected no scenarios"],
+        success: false,
+      });
     } finally {
       await Deno.remove(directory, { recursive: true });
     }
@@ -208,7 +211,10 @@ describe("Cucumber execution", () => {
       // case out can make this fail.
       expect(
         await runOutline(fixture, { tags: "@case:not.in-catalog" }),
-      ).toEqual({ success: false });
+      ).toEqual({
+        failures: ["Cucumber selected no scenarios"],
+        success: false,
+      });
 
       // Nothing was tried at all, rather than tried and failed.
       const messages = await readMessages(fixture.environment.reportDir);
@@ -224,7 +230,10 @@ describe("Cucumber execution", () => {
           { reports: false, tags: "@case:payment.selection-first" },
           [],
         ),
-      ).toEqual({ success: false });
+      ).toEqual({
+        failures: ["Cucumber step finished as UNDEFINED"],
+        success: false,
+      });
     });
   });
 

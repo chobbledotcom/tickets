@@ -115,6 +115,7 @@ export const submitBooking = async (
   ticketPath: string,
   booker: BookerIdentity,
   quantity = "1",
+  answers?: Readonly<Record<string, string>>,
 ): Promise<void> => {
   step("Submitting booking");
   await session.goto(ticketPath);
@@ -128,6 +129,13 @@ export const submitBooking = async (
     .locator('input[name^="quantity"], select[name^="quantity"]')
     .first();
   if (await qty.count()) await setSelectOrInput(qty, quantity);
+
+  if (answers !== undefined) {
+    for (const [name, value] of Object.entries(answers)) {
+      // single-assignment-ignore: Playwright form fill is not array mutation
+      await session.fill(name, value);
+    }
+  }
 
   // The reservations form's own submit control (see form.tsx: its label is
   // the catalog's Continue), so a rename follows the spec.

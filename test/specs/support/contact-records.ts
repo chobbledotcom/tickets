@@ -8,14 +8,12 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { base64ToBase64Url } from "#crypto/utils.ts";
-import { execute } from "#db/client.ts";
 import {
   type ContactRecord,
   getContactRecord,
   hashEmail,
   saveContactRecord,
 } from "#db/contact-preferences.ts";
-import { sql } from "#db/sql.ts";
 import { mapNotNullish } from "#fp";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { openAdminPage } from "#test/specs/support/browser.ts";
@@ -73,17 +71,6 @@ export const contactWithHistory = async (
   });
 };
 
-/** A stored record whose note the site can no longer read, with its plain
- * counts intact — the state a half-finished write can leave behind. */
-export const unreadableRecord = async (
-  email: string,
-  counts: StoredCounts,
-): Promise<void> => {
-  await execute(
-    sql`INSERT INTO contact_preferences (contact_hash, visits, public_booking_count, admin_booking_count, stats_blob, last_activity) VALUES (${await hashEmail(email)}, ${counts.visits}, ${counts.bookedThroughTheSite}, ${counts.bookedByHand}, ${"not-valid-ciphertext"}, ${Date.now()})`,
-  );
-};
-
 /** The organiser opens someone's record. The address it lives at is kept on
  *  the world because it is made from a one-way code, not from the email, so an
  *  evidence capture has no path it could write by hand. */
@@ -94,7 +81,7 @@ export const openRecord: ReadAboutOneThing<TestBrowser> = async (
   const code = base64ToBase64Url(await hashEmail(email));
   leaveEvidencePage(
     world,
-    ["contact-record", "record-put-right", "record-repaired"],
+    ["contact-record", "record-put-right"],
     recordPath(code),
   );
   return openAdminPage(world, recordPath(code));

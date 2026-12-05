@@ -74,19 +74,11 @@ describe("images > broken image fallback", () => {
       );
     });
 
-    test("falls back and reports when the filename will not decrypt", async () => {
-      expect(await decryptImageFilename("garbage", "image 3 filename")).toBe(
-        BROKEN_IMAGE_FILENAME,
-      );
-      assertStringIncludes(errors.lastMessage() ?? "", "E_IMAGE_BROKEN");
-      assertStringIncludes(
-        errors.lastMessage() ?? "",
-        "image 3 filename could not be decrypted",
-      );
-      assertStringIncludes(
-        errors.lastMessage() ?? "",
-        "Invalid encrypted data format",
-      );
+    test("lets a decryption failure throw instead of swallowing it", async () => {
+      await expect(
+        decryptImageFilename("garbage", "image 3 filename"),
+      ).rejects.toThrow("Invalid encrypted data format");
+      expect(errors.calls.length).toBe(0);
     });
 
     test("treats an empty or missing projection as no image, not broken", async () => {
