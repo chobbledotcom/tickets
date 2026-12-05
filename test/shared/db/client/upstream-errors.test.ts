@@ -22,6 +22,7 @@ import { expectFullBackoffWalk } from "#test-utils/backoff-walk.ts";
 import {
   emptyResultSet,
   stubClient,
+  stubResultSet,
 } from "#test-utils/db-helpers/result-set.ts";
 
 /**
@@ -127,17 +128,16 @@ describe("db > client transient upstream retry", () => {
         attempts++;
         return attempts === 1
           ? Promise.reject(upstreamError(421))
-          : Promise.resolve({
-              ...emptyResultSet(),
-              rows: [
+          : Promise.resolve(
+              stubResultSet([
                 { key: "latest_db_update", value: LATEST_UPDATE },
                 { key: "db_schema_hash", value: SCHEMA_HASH },
                 {
                   key: "applied_migrations",
                   value: String(MIGRATION_IDS.length),
                 },
-              ] as unknown as ResultSet["rows"],
-            });
+              ]),
+            );
       }),
     );
     const initialized = initDb();

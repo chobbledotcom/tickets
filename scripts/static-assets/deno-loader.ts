@@ -14,4 +14,7 @@ const configPath = join(projectRoot, "deno.json");
  * same. Keep that incompatibility at this adapter boundary.
  */
 export const denoLoaderPlugins = (): esbuild.Plugin[] =>
-  denoPlugins({ configPath }) as unknown as esbuild.Plugin[];
+  denoPlugins({ configPath }).map((plugin) => ({
+    name: plugin.name,
+    setup: (build) => plugin.setup(build as Parameters<typeof plugin.setup>[0]),
+  }));

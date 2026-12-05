@@ -51,7 +51,7 @@ import { type ContactInfo, isPaidListing, type ListingWithCount } from "#types";
  * Null means the fields were applied cleanly. */
 export const applyChildSelectionsToForm = (
   form: FormParams,
-  ctx: TicketCtx,
+  ctx: Pick<TicketCtx, "childrenByParentId">,
   parentId: number,
   selections: ApiChildSelection[],
 ): Response | null => {

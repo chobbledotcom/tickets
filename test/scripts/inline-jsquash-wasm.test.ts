@@ -53,7 +53,7 @@ const fakePluginBuild = (): {
     ) {
       resolveCallbacks.push(callback);
     },
-  } as unknown as PluginBuild;
+  } as PluginBuild;
   return { build, loadCallbacks, resolveCallbacks };
 };
 

@@ -131,8 +131,7 @@ describe("lazy message groups", () => {
 
   test("rejects a non-string catalog value", () =>
     withCommonLoader(
-      async () =>
-        ({ "common.invalid": 42 }) as unknown as Record<string, string>,
+      async () => JSON.parse('{"common.invalid":42}'),
       async () => {
         await expect(ensureMessageGroups(["common"])).rejects.toThrow(
           'en/common message "common.invalid" is not a string',
