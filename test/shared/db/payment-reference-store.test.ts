@@ -27,7 +27,7 @@ describeWithEnv("db > payment reference store", { db: true }, () => {
     expect(stored.encrypted.startsWith(HYBRID_PREFIX)).toBe(true);
     expect(stored.encrypted.startsWith(ENCRYPTION_PREFIX)).toBe(false);
     await expect(
-      decrypt(stored.encrypted as unknown as EnvKeyEncrypted),
+      decrypt(String(stored.encrypted) as EnvKeyEncrypted),
     ).rejects.toThrow();
     expect(stored.index).toBe(await paymentReferenceIndex(payment));
     expect(

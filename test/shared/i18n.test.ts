@@ -293,7 +293,7 @@ describe("i18n", () => {
     };
 
     test("refuses a message that is not a string", async () => {
-      const broken = { bad: 5 } as unknown as Readonly<Record<string, string>>;
+      const broken = JSON.parse('{"bad":5}');
       await withLoader(
         () => Promise.resolve(broken),
         async () => {
