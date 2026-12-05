@@ -207,25 +207,22 @@ const providersAreKnown = (
 ): references is TaggedRefundPaymentReference[] =>
   references.every((reference) => reference.kind === "tagged");
 
-/**
- * Refundable provider references for each attendee. New processed_payments rows
- * carry per-session provider-tagged references. Indexed-but-untagged history
- * and unindexed historical rows remain unavailable to automatic money work.
- */
-export const getRefundPaymentReferences = async <
+type RefundReferenceMap = Promise<Map<number, RefundPaymentReferenceSet>>;
+
+/** Resolve refundable provider references from already-fetched payment rows. */
+export const resolveRefundPaymentReferences = async <
   Owner extends RefundPaymentReferenceOwner,
 >(
   attendees: readonly Owner[],
+  rows: readonly PaymentReferenceRow[],
   privateKey: CryptoKey,
-): Promise<Map<number, RefundPaymentReferenceSet>> => {
-  if (attendees.length === 0) return new Map();
+): RefundReferenceMap => {
   const byAttendee = new Map(
     attendees.map((attendee) => [
       attendee.id,
       new Map<string, ReferenceProgress>(),
     ]),
   );
-  const rows = await loadSelectedPaymentReferenceRows(attendeeIdsOf(attendees));
   const incompleteAttendeeIds = attendeeIdSet(
     rows.filter((row) => Number(row.unindexed_history) === 1),
   );
@@ -288,6 +285,22 @@ export const getRefundPaymentReferences = async <
       ),
     ),
   );
+};
+
+/**
+ * Refundable provider references for each attendee. New processed_payments rows
+ * carry per-session provider-tagged references. Indexed-but-untagged history
+ * and unindexed historical rows remain unavailable to automatic money work.
+ */
+export const getRefundPaymentReferences = async <
+  Owner extends RefundPaymentReferenceOwner,
+>(
+  attendees: readonly Owner[],
+  privateKey: CryptoKey,
+): RefundReferenceMap => {
+  if (attendees.length === 0) return new Map();
+  const rows = await loadSelectedPaymentReferenceRows(attendeeIdsOf(attendees));
+  return resolveRefundPaymentReferences(attendees, rows, privateKey);
 };
 
 /** The complete refund set or old-history refusal for one attendee. */

@@ -6,27 +6,27 @@
  */
 
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
-import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
-import { getAttendeeInvoices, type InvoiceSummary } from "#db/invoices.ts";
 import {
   loadPaymentMoveSnapshot,
   type PaymentMoveSnapshot,
 } from "#db/payment-admit-move.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
-import { t } from "#i18n";
+import { once } from "#fp";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
-import { attendeeBookingsFromLines } from "#routes/admin/attendee-form-dates.ts";
+import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
 import { loadAttendeeLedgerPanel } from "#routes/admin/attendee-ledger-panel.ts";
-import { loadLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
 import { loadLogisticsPanel } from "#routes/admin/attendee-logistics-tab.ts";
+import {
+  type AttendeeOverviewBundle,
+  loadAttendeeOverviewBatch,
+} from "#routes/admin/attendee-overview-data.ts";
 import {
   buildEditFormFromAttendee,
   buildTemplateData,
   getRenderListings,
   type LoadedAttendee,
   loadAttendeeActivity,
-  loadAttendeeActivityPreview,
   loadAttendeeForEdit,
   loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
@@ -36,7 +36,6 @@ import {
   attendeeActions,
   paymentRecoveryAction,
 } from "#routes/admin/attendees-route-helpers.ts";
-import { loadContactRecords } from "#routes/admin/contact-records.ts";
 import {
   type ActionDef,
   customSection,
@@ -44,31 +43,21 @@ import {
   type EntityPage,
   overviewTab,
   type PageCtx,
-  summarySection,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
 import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
-import { loadPreviousBookings } from "#routes/admin/previous-bookings.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
-import {
-  AttendeeAnswersTable,
-  AttendeeBookingsTable,
-  AttendeeLineAnswersTable,
-} from "#templates/admin/attendee-detail.tsx";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
+import { AttendeeOverviewDashboard } from "#templates/admin/attendee-overview.tsx";
 import {
   attendeeBanner,
   attendeeSummaryRows,
-  ContactHistory,
 } from "#templates/admin/attendee-page.tsx";
-import {
-  PaymentDetails,
-  type PaymentRefreshControl,
-} from "#templates/admin/attendees.tsx";
+import type { PaymentRefreshControl } from "#templates/admin/attendees.tsx";
 import { isOwnerRole } from "#types";
 import {
   canCreateInvoice,
@@ -81,9 +70,8 @@ type AttendeePageEntity = LoadedAttendee & {
   /** Whether the site offers to invoice this booking — one fact, read by the
    *  Actions tab's link. */
   readonly canCreateInvoice: boolean;
-  /** The attendee's invoices, newest first. The Overview table shows the
-   *  newest one. The create link reads whether one is still new. */
-  readonly invoices: InvoiceSummary[];
+  /** Shared batched Overview + Banner loader, run at most once per request. */
+  readonly loadOverview: () => Promise<AttendeeOverviewBundle>;
   readonly paymentMove: PaymentMoveSnapshot | "not_loaded";
 };
 
@@ -105,25 +93,25 @@ const paymentRefreshControl = (
     : { kind: "available", url: refreshPaymentAction.url(attendeeId) };
 };
 
-/** Payment move state is loaded only for the Actions tab. The Overview table
- *  and the create-invoice links read the attendee's invoices, its balance, and
- *  the rule that decides the link. */
+/** Payment move state is loaded only for the Actions tab. The core batch
+ * already carries the attendee's invoices and outstanding balance. */
 const loadAttendeePageEntity = async (
   id: number,
 ): Promise<AttendeePageEntity | null> => {
   const entity = await loadAttendeeForEdit(id);
   if (entity === null) return null;
-  const [invoices, balance] = await Promise.all([
-    getAttendeeInvoices(id),
-    getAttendeeBalanceState(id),
-  ]);
   return {
     ...entity,
     canCreateInvoice: canCreateInvoice({
-      balance,
-      hasNewInvoice: invoices.some((invoice) => invoice.status === "new"),
+      balance: {
+        remainingBalance: entity.attendee.remaining_balance,
+        statusId: entity.attendee.status_id,
+      },
+      hasNewInvoice: entity.invoices.some(
+        (invoice) => invoice.status === "new",
+      ),
     }),
-    invoices,
+    loadOverview: once(() => loadAttendeeOverviewBatch(entity)),
     paymentMove: "not_loaded",
   };
 };
@@ -260,89 +248,72 @@ const loadEditPanel = async (
   return AttendeeFormPanel({ data });
 };
 
-/** The Overview tab's sections. */
+/** The Overview tab: one batched read rendered into the dashboard layout. */
 const overview: TabDef<AttendeePageEntity> = overviewTab([
-  summarySection(({ attendee, existing, invoices }) =>
-    Promise.resolve(
-      attendeeSummaryRows({
+  customSection(async (entity, ctx) => {
+    const data = await entity.loadOverview();
+    const bookings = bookingsFromExisting(
+      entity.existing,
+      entity.bookedListings,
+    );
+    return AttendeeOverviewDashboard({
+      activity: data.activity,
+      activityTabHref: ctx.tabHref("activity"),
+      atBooking: data.atBooking,
+      attendee: entity.attendee,
+      bookings,
+      contactRecords: data.contactRecords,
+      invoices: entity.invoices,
+      isOwner: isOwnerRole(ctx.session.adminLevel),
+      lineAnswers: data.lineAnswers,
+      paymentRefresh: paymentRefreshControl(
+        entity.attendee.id,
+        entity.paymentReferences,
+      ),
+      previousBookings: data.previousBookings,
+      summaryRows: attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
-        attendee,
-        hasRealLine: existing.some((line) => line.booking.quantity > 0),
-        invoices,
+        attendee: entity.attendee,
+        hasRealLine: hasBooking(entity),
+        invoices: entity.invoices,
         phonePrefix: settings.phonePrefix,
       }),
-    ),
-  ),
-  customSection(async ({ attendee, existing }) => {
-    const renderListings = await getRenderListings(existing);
-    // The read-only bookings table needs no blank path lines.
-    const { parsed } = buildEditFormFromAttendee(
-      attendee,
-      existing,
-      renderListings,
-      [],
-    );
-    return AttendeeBookingsTable({
-      bookings: attendeeBookingsFromLines(parsed.lines),
     });
   }),
-  customSection(async ({ attendee, existing }) =>
-    AttendeeAnswersTable(await loadQuestionsForExisting(attendee.id, existing)),
-  ),
-  customSection(async ({ attendee }) =>
-    AttendeeLineAnswersTable(await loadLineAnswerRows(attendee.id, "booked")),
-  ),
-  {
-    kind: "custom",
-    load: ({ attendee, paymentReferences }, ctx) =>
-      Promise.resolve(
-        PaymentDetails({
-          attendee,
-          refresh: paymentRefreshControl(attendee.id, paymentReferences),
-          // The balance link targets the owner-only Ledger tab, so it
-          // must only render for owners (never render a forbidden link).
-          showBalanceLink: ctx.session.adminLevel === "owner",
-        }),
-      ),
-  },
-  {
-    kind: "activity",
-    load: ({ attendee }) => loadAttendeeActivityPreview(attendee.id),
-    viewAllTab: "activity",
-  },
-  {
-    kind: "custom",
-    load: async ({ attendee }, ctx) => {
-      const [contactRecords, previousBookings] = await Promise.all([
-        loadContactRecords(attendee),
-        loadPreviousBookings(attendee),
-      ]);
-      return ContactHistory({
-        attendee,
-        contactRecords,
-        isOwner: isOwnerRole(ctx.session.adminLevel),
-        previousBookings,
-      });
-    },
-  },
 ]);
+
+const loadOtherTabBannerData = async (
+  entity: AttendeePageEntity,
+  ctx: PageCtx,
+) => {
+  const [notes, statuses, warnings] = await Promise.all([
+    attendeeNoteFeature.page.notesFor(entity.attendee, ctx.session),
+    attendeeStatuses.getAll(),
+    loadAttendeePageWarnings(entity),
+  ]);
+  return { notes, statuses, warnings };
+};
+
+/** Load banner data from the shared Overview batch on the Overview tab, or in
+ * parallel on every other tab. */
+const loadAttendeeBanner = async (entity: AttendeePageEntity, ctx: PageCtx) => {
+  const { notes, statuses, warnings } =
+    ctx.activeTabSlug === ""
+      ? await entity.loadOverview()
+      : await loadOtherTabBannerData(entity, ctx);
+  return attendeeBanner({
+    attendee: entity.attendee,
+    isOwner: isOwnerRole(ctx.session.adminLevel),
+    notes,
+    returnUrl: ctx.returnUrl,
+    statuses,
+    warnings,
+  });
+};
 
 /** The tabbed attendee page. */
 export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
-  banner: async ({ attendee }, ctx) => {
-    const notes = await attendeeNoteFeature.page.notesFor(
-      attendee,
-      ctx.session,
-    );
-    return attendeeBanner({
-      attendee,
-      isOwner: ctx.session.adminLevel === "owner",
-      notes,
-      returnUrl: ctx.returnUrl,
-      statuses: await attendeeStatuses.getAll(),
-      warnings: await loadAttendeePageWarnings(attendee),
-    });
-  },
+  banner: loadAttendeeBanner,
   destination: "attendee",
   load: (id) => loadAttendeePageEntity(id),
   ...attendeeNoteFeature.page.slotsFor(
@@ -407,6 +378,5 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       slug: "actions",
     },
   ],
-  titleOf: ({ attendee }) =>
-    t("attendee_form.title_edit", { value: attendee.name }),
+  titleOf: ({ attendee }) => attendee.name,
 });

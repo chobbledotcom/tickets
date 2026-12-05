@@ -172,7 +172,9 @@ describeWithEnv(
         const html = await response.text();
         expectIncludesAll(html, [
           "<th>Answers</th>",
-          '<span title="Size: Small">Small</span>',
+          // The answer was added after booking via saveAttendeeAnswers, so the
+          // roster marks it as changed since booking.
+          '<span title="Size: Small">Small (changed)</span>',
         ]);
       });
 

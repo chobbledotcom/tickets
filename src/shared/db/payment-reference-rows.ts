@@ -1,5 +1,12 @@
 import { rowsForIds } from "#db/rows-for-ids.ts";
-import { sql, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 
 /** Maximum payment-reference rows one attendee refund can open. */
 export const MAX_REFUND_REFERENCES_PER_ATTENDEE = 10;
@@ -15,15 +22,8 @@ export type PaymentReferenceRow = {
   unindexed_history: number;
 };
 
-/** Load indexed references for only the chosen attendees. One marker row per
- * attendee reports old history without reading its encrypted reference. */
-export const loadSelectedPaymentReferenceRows = (
-  attendeeIds: readonly number[],
-): Promise<PaymentReferenceRow[]> =>
-  rowsForIds<PaymentReferenceRow>(
-    attendeeIds,
-    (idSlots) =>
-      sql`WITH selectedPayment AS (
+const selectedPaymentReferenceSql = (idSlots: SqlStatement): SqlStatement =>
+  sql`WITH selectedPayment AS (
        SELECT attendee_id, payment_session_id, payment_reference,
               payment_reference_index, protected_state,
               charge.refund_state_name, processed_at
@@ -59,5 +59,19 @@ export const loadSelectedPaymentReferenceRows = (
             unindexed_history, reference_number
        FROM referenceRead
       ORDER BY attendee_id, unindexed_history DESC, processed_at,
-               payment_session_id`,
+               payment_session_id`;
+
+/** Typed statement for one or more attendees' selected payment references. */
+export const selectedPaymentReferenceRowsStatement = (
+  attendeeIds: readonly number[],
+): RowsStatement<PaymentReferenceRow> =>
+  typedSql<RowsStatement<PaymentReferenceRow>>(
+    selectedPaymentReferenceSql(sqlList(attendeeIds)),
   );
+
+/** Load indexed references for only the chosen attendees. One marker row per
+ * attendee reports old history without reading its encrypted reference. */
+export const loadSelectedPaymentReferenceRows = (
+  attendeeIds: readonly number[],
+): Promise<PaymentReferenceRow[]> =>
+  rowsForIds<PaymentReferenceRow>(attendeeIds, selectedPaymentReferenceSql);

@@ -6,6 +6,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import {
   attendeeBanner,
   ContactHistory,
+  PreviousBookingsPanel,
 } from "#templates/admin/attendee-page.tsx";
 import { PaymentDetails } from "#templates/admin/attendees.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -76,8 +77,32 @@ describe("attendee page blocks", () => {
     );
 
     expect(html).toMatch(
-      /^<div class="page-regions"><div class="page-block">[\s\S]*<\/div><section class="page-block"><div class="prose"><h4>Stats \/ notes for jane@example\.com<\/h4><\/div>[\s\S]*<\/section><\/div>$/,
+      /^<section class="panel"><header class="panel-header"><h3>Contact History<\/h3><\/header>[\s\S]*<section class="panel-subsection"><div class="panel-subsection-header"><h4>Stats \/ notes for jane@example\.com<\/h4>[\s\S]*<\/section><\/div><\/section>$/,
     );
+  });
+
+  test("omits PreviousBookingsPanel when empty and renders rows when present", () => {
+    expect(PreviousBookingsPanel({ bookings: [] })).toBeNull();
+    const html = String(
+      PreviousBookingsPanel({
+        bookings: [
+          {
+            attendeeId: 42,
+            created: "2026-07-01T10:00:00.000Z",
+            items: [{ name: "Camp", quantity: 2 }],
+            statusName: "Confirmed",
+            totalValue: 1500,
+          },
+        ],
+      }),
+    );
+    expectIncludesAll(html, [
+      "Previous bookings",
+      'href="/admin/attendees/42"',
+      "Confirmed",
+      "2× Camp",
+      "£15",
+    ]);
   });
 
   test("omits the banner when the attendee has one status and no notes", () => {

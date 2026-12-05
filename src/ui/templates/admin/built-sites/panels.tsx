@@ -15,6 +15,7 @@ import {
 } from "#templates/admin/built-sites/action-forms.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import type { ChildProps } from "#templates/components/child-props.ts";
+import { KeyValueList } from "#templates/components/dashboard.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { Prose } from "#templates/components/prose-heading.tsx";
 import { ProsePanel } from "#templates/components/prose-panel.tsx";
@@ -48,37 +49,29 @@ const KumaMonitorDetails = ({
   monitor,
 }: {
   monitor: UptimeKumaMonitorDetails;
-}): JSX.Element => {
-  const details: Array<readonly [string, string]> = [
-    ["built_sites.kuma_monitor_id", String(monitor.id)],
-    ["built_sites.kuma_monitor_name", monitor.name],
-    ["built_sites.kuma_group", monitor.group],
-    [
-      "built_sites.kuma_status",
-      t(
-        monitor.active
-          ? "built_sites.kuma_status_active"
-          : "built_sites.kuma_status_paused",
-      ),
-    ],
-    ["built_sites.kuma_target", monitor.url],
-    ["built_sites.kuma_method", monitor.method],
-    [
-      "built_sites.kuma_interval",
-      formatMonitorInterval(monitor.intervalSeconds),
-    ],
-  ];
-  return (
-    <dl>
-      {details.map(([labelKey, value]) => (
-        <div>
-          <dt>{t(labelKey)}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-};
+}): JSX.Element | null => (
+  <KeyValueList
+    items={[
+      { label: t("built_sites.kuma_monitor_id"), value: String(monitor.id) },
+      { label: t("built_sites.kuma_monitor_name"), value: monitor.name },
+      { label: t("built_sites.kuma_group"), value: monitor.group },
+      {
+        label: t("built_sites.kuma_status"),
+        value: t(
+          monitor.active
+            ? "built_sites.kuma_status_active"
+            : "built_sites.kuma_status_paused",
+        ),
+      },
+      { label: t("built_sites.kuma_target"), value: monitor.url },
+      { label: t("built_sites.kuma_method"), value: monitor.method },
+      {
+        label: t("built_sites.kuma_interval"),
+        value: formatMonitorInterval(monitor.intervalSeconds),
+      },
+    ]}
+  />
+);
 
 type MaintenancePanelProps = {
   monitor: UptimeKumaMonitorState;
