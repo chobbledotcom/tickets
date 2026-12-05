@@ -26,7 +26,7 @@ describe("Cucumber evidence execution", () => {
       expect(controls.parallel).toBe(0);
       await controls.beforeRun?.(catalog);
       await controls.onSuccess?.([], catalog);
-      return { success: true };
+      return { failures: [], success: true };
     };
     const execute = defineEvidenceRun({
       buildBundle: (input) => {
@@ -59,7 +59,7 @@ describe("Cucumber evidence execution", () => {
       },
     });
 
-    expect(await execute()).toEqual({ success: true });
+    expect(await execute()).toEqual({ failures: [], success: true });
     expect(events).toEqual(["commit", "clear", "run", "build", "write"]);
     expect(written).toEqual({ bundle, outputDir: "/evidence" });
   });
@@ -69,7 +69,7 @@ describe("Cucumber evidence execution", () => {
     const run: typeof runSpecs = async (_options, _environment, controls) => {
       if (!controls) throw new Error("Evidence run controls are missing");
       await controls.onSuccess?.([], catalog);
-      return { success: true };
+      return { failures: [], success: true };
     };
     const execute = defineEvidenceRun({
       buildBundle: () => Promise.resolve("bundle"),

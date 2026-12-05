@@ -35,9 +35,10 @@
 #   SENDGRID_API_KEY        — SendGrid API key (the on-switch)
 #   SENDGRID_FROM           — a verified sender identity
 #   SENDGRID_TO             — optional; default e2e@sink.sendgrid.net
-#   SENTRY_URL              — optional; Sentry DSN. A harness crash reports the
-#                            code error there. Planned leg failures stay in
-#                            the job log only.
+#   NTFY_URL                — optional; ntfy topic URL pinged when a run fails
+#   SENTRY_URL              — optional; Sentry DSN. Reports both harness crashes
+#                             (grouped by stack) and failed legs (grouped per
+#                             target).
 
 name: Email sandbox e2e
 
@@ -99,6 +100,7 @@ jobs:
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
           SENDGRID_FROM: ${{ secrets.SENDGRID_FROM }}
           SENDGRID_TO: ${{ secrets.SENDGRID_TO }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
           SENTRY_URL: ${{ secrets.SENTRY_URL }}
         run: deno task e2e:email
 

@@ -3,8 +3,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { type Stub, stub } from "@std/testing/mock";
-import { failRun, runHarness } from "#e2e/entry.ts";
+import { type Stub, spy, stub } from "@std/testing/mock";
+import { config } from "#e2e/config.ts";
+import { failRun, runHarness, sandboxAlerts } from "#e2e/entry.ts";
+import { sentrySdk } from "#shared/sentry-sdk.ts";
 
 /** Run one boundary call with the process exit status restored afterwards. */
 const withExitCode = async (
@@ -34,6 +36,19 @@ describe("failRun", () => {
       "FAIL — resend: the provider said no",
     );
   });
+
+  test("invokes the failure alert callback and still sets exit status if it rejects", async () => {
+    using _errors = stub(console, "error");
+    const onFail = spy(() => Promise.resolve());
+    const okCode = await withExitCode(() => failRun("FAIL — stripe", onFail));
+    expect(okCode).toBe(1);
+    expect(onFail.calls).toHaveLength(1);
+
+    const rejectedCode = await withExitCode(() =>
+      failRun("FAIL — stripe", () => Promise.reject(new Error("alert down"))),
+    );
+    expect(rejectedCode).toBe(1);
+  });
 });
 
 describe("runHarness", () => {
@@ -48,7 +63,7 @@ describe("runHarness", () => {
         },
       ),
     );
-    expect(code).toBeUndefined();
+    expect(code).toBe(undefined);
     expect(crashes).toHaveLength(0);
     expect(errors.calls).toHaveLength(0);
   });
@@ -108,5 +123,50 @@ describe("runHarness", () => {
     );
     expect(code).toBe(1);
     assertStringIncludes(loggedErrors(errors), "a plain string failure");
+  });
+});
+
+describe("sandboxAlerts", () => {
+  test("notifies both Sentry and ntfy on planned failures and once on crashes", async () => {
+    const prevNtfy = config.ntfyUrl;
+    const prevSentry = config.sentryUrl;
+    // single-assignment-ignore: overrides shared config snapshot for test scope
+    config.ntfyUrl = "https://ntfy.example.test/topic";
+    // single-assignment-ignore: overrides shared config snapshot for test scope
+    config.sentryUrl = "https://key@bugs.example.test/2";
+    using _logs = stub(console, "log");
+    using _errors = stub(console, "error");
+    using fetched = stub(globalThis, "fetch", () =>
+      Promise.resolve(new Response("ok", { status: 200 })),
+    );
+    using _initialized = stub(sentrySdk, "isInitialized", () => true);
+    using captured = stub(sentrySdk, "captureReport", () => "event-id");
+    using _flushed = stub(sentrySdk, "flush", () => Promise.resolve(true));
+
+    try {
+      const alerts = sandboxAlerts("payment sandbox e2e", () => "stripe");
+      await alerts.onFailure("FAIL — stripe", ["scenario: card not found"]);
+      expect(fetched.calls).toHaveLength(1);
+      expect(captured.calls).toHaveLength(1);
+      expect(captured.calls[0]?.args[0]).toMatchObject({
+        error: undefined,
+        fingerprint: ["sandbox-e2e-failure", "payment sandbox e2e", "stripe"],
+        message: "FAIL — stripe",
+      });
+
+      const crash = new Error("tunnel dead");
+      const code = await withExitCode(() =>
+        runHarness(() => Promise.reject(crash), alerts.onCrash),
+      );
+      expect(code).toBe(1);
+      expect(fetched.calls).toHaveLength(2);
+      expect(captured.calls).toHaveLength(2);
+      expect(captured.calls[1]?.args[0].error).toBe(crash);
+    } finally {
+      // single-assignment-ignore: restores shared config snapshot after test
+      config.ntfyUrl = prevNtfy;
+      // single-assignment-ignore: restores shared config snapshot after test
+      config.sentryUrl = prevSentry;
+    }
   });
 });
