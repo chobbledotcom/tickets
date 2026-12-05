@@ -19,6 +19,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { markdownToPlainText } from "#shared/markdown-plain-text.ts";
 import type {
+  KeyedTableColumn,
   ReorderColumnOptions,
   TableColumn,
 } from "#shared/tables/column.ts";
@@ -28,18 +29,16 @@ import {
 } from "#shared/tables/configurable.ts";
 import {
   attachTableRenderers,
-  defineTable,
-  type TableDefinition,
+  defineKeyedTable,
+  type KeyedTableDefinition,
 } from "#shared/tables/definition.ts";
+import type { TableLayoutSelection } from "#shared/tables/layout.ts";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { renderTable, tableColumnText } from "#templates/components/table.tsx";
 import { renderListingImage } from "#templates/public/shared.tsx";
 import type { ListingWithCount } from "#types";
 
-type ListingRenderer = Omit<
-  TableColumn<ListingWithCount, undefined, ListingColumnKey>,
-  "key"
->;
+type ListingRenderer = TableColumn<ListingWithCount>;
 
 const listingColumnText = tableColumnText("listings_table.column");
 
@@ -175,7 +174,7 @@ const editorListingColumns = [
   { ...attendees, key: "attendees" },
   { ...tickets, key: "tickets" },
   { ...created, key: "created" },
-] as const satisfies readonly TableColumn<
+] as const satisfies readonly KeyedTableColumn<
   ListingWithCount,
   undefined,
   ListingColumnKey
@@ -184,7 +183,7 @@ const editorListingColumns = [
 type EditorListingColumnKey = (typeof editorListingColumns)[number]["key"];
 
 /** The editor listing table: a money-free subset at a fixed order. */
-const editorListingTable = defineTable<
+const editorListingTable = defineKeyedTable<
   ListingWithCount,
   undefined,
   EditorListingColumnKey
@@ -194,12 +193,10 @@ const editorListingTable = defineTable<
 // Composition helpers
 // ---------------------------------------------------------------------------
 
-type ListingRows<TKey extends ListingColumnKey> = {
+type ListingRows<TKey extends ListingColumnKey> = TableLayoutSelection<TKey> & {
   listings: ListingWithCount[];
   /** The drag handle and arrows, on the listings page only. */
   readonly reorder?: ReorderColumnOptions<ListingWithCount> | undefined;
-  readonly columnKeys?: readonly TKey[] | undefined;
-  readonly filters?: ReadonlyMap<TKey, string> | undefined;
 };
 
 /** The table variant and its supported columns stay one typed choice. */
@@ -208,7 +205,7 @@ type ListingTableArgs =
   | (ListingRows<EditorListingColumnKey> & { readonly table: "editor" });
 
 const renderListingTable = <TKey extends ListingColumnKey>(
-  table: TableDefinition<ListingWithCount, undefined, TKey>,
+  table: KeyedTableDefinition<ListingWithCount, undefined, TKey>,
   args: ListingRows<TKey>,
   emptyText: string,
   defaultColumnKeys?: readonly TKey[],

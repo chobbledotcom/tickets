@@ -9,47 +9,34 @@ export const translatedTableHeader =
   () =>
     t(key);
 
-/** Build a keyed table column whose header is translated when rendered.
+/** Build a fixed table column whose header is translated when rendered.
  *  `extras` carries the optional column properties a plain heading does not
  *  need: the column kind `class`, free-form class names, and per-cell
  *  attributes. A column with those still has one declaration. */
-export const translatedTableColumn = <
-  TRow,
-  const TKey extends string,
-  TContext = undefined,
->(
-  key: TKey,
+export const translatedTableColumn = <TRow, TContext = undefined>(
   headerKey: string,
-  cell: TableColumn<TRow, TContext, TKey>["cell"],
-  extras: Omit<
-    TableColumn<TRow, TContext, TKey>,
-    "cell" | "header" | "key"
-  > = {},
-): TableColumn<TRow, TContext, TKey> => ({
+  cell: TableColumn<TRow, TContext>["cell"],
+  extras: Omit<TableColumn<TRow, TContext>, "cell" | "header"> = {},
+): TableColumn<TRow, TContext> => ({
   ...extras,
   cell,
   header: translatedTableHeader(headerKey),
-  key,
 });
 
-/** A keyed table column that shows one ISO date as the label a person reads. */
+/** A fixed table column that shows one ISO date as the label a person reads. */
 export const dateLabelColumn = <Row, TContext = undefined>(
-  key: string,
   headerKey: string,
   date: (row: Row) => string,
 ): TableColumn<Row, TContext> =>
-  translatedTableColumn<Row, string, TContext>(key, headerKey, (row) =>
+  translatedTableColumn<Row, TContext>(headerKey, (row) =>
     formatDateLabel(date(row).slice(0, 10)),
   );
 
-/** A keyed table column that names one value through its copy key, such as a
+/** A fixed table column that names one value through its copy key, such as a
  *  status read from an exhaustive label record. */
 export const labelColumn = <Row, Value extends string>(
-  key: string,
   headerKey: string,
   labelKeys: Readonly<Record<Value, string>>,
   value: (row: Row) => Value,
 ): TableColumn<Row> =>
-  translatedTableColumn<Row, string>(key, headerKey, (row) =>
-    t(labelKeys[value(row)]),
-  );
+  translatedTableColumn<Row>(headerKey, (row) => t(labelKeys[value(row)]));

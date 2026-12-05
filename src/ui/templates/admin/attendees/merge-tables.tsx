@@ -77,7 +77,6 @@ const MergePiiDecisionTable = ({
       {
         cell: (field) => field.label,
         header: () => t("admin.attendees.field"),
-        key: "field",
         rowHeader: true,
       },
       {
@@ -91,7 +90,6 @@ const MergePiiDecisionTable = ({
           </MergeRadioOption>
         ),
         header: t("admin.attendees.merge_keep_current", { name: targetName }),
-        key: "target",
       },
       {
         cell: (field) =>
@@ -107,7 +105,6 @@ const MergePiiDecisionTable = ({
             </MergeRadioOption>
           ),
         header: t("admin.attendees.merge_use_source", { name: sourceName }),
-        key: "source",
       },
     ])}
   />
@@ -116,13 +113,12 @@ const MergePiiDecisionTable = ({
 const answerQuestionColumn: TableColumn<AttendeeMergeDiffAnswerItem> = {
   cell: (item) => item.questionText,
   header: () => t("terms.question"),
-  key: "question",
   rowHeader: true,
 };
 
 const automaticAnswerTable = defineTable<AttendeeMergeDiffAnswerItem>([
   answerQuestionColumn,
-  translatedTableColumn("status", "common.status", (item) => {
+  translatedTableColumn("common.status", (item) => {
     const { answer, from } = nonConflictAnswerLabel(item);
     return (
       <span class="muted">
@@ -137,7 +133,7 @@ const conflictAnswerColumns = (
   sourceName: string,
 ): TableColumn<AttendeeMergeDiffAnswerItem>[] => {
   const choiceColumn = (
-    key: "source" | "clear",
+    value: "source" | "clear",
     header: Child,
     label: (item: AttendeeMergeDiffAnswerItem) => Child,
   ): TableColumn<AttendeeMergeDiffAnswerItem> => ({
@@ -145,13 +141,12 @@ const conflictAnswerColumns = (
       <MergeRadioOption
         checked={false}
         name={`answer${item.questionId}`}
-        value={key}
+        value={value}
       >
         {label(item)}
       </MergeRadioOption>
     ),
     header,
-    key,
   });
   return [
     answerQuestionColumn,
@@ -166,7 +161,6 @@ const conflictAnswerColumns = (
         </MergeRadioOption>
       ),
       header: t("admin.attendees.merge_keep_answer", { name: targetName }),
-      key: "target",
     },
     choiceColumn(
       "source",
@@ -302,20 +296,18 @@ const BookingChoice = ({
 const bookingColumns = (
   hasConflicts: boolean,
 ): TableColumn<AttendeeMergeDiffBookingItem>[] => [
-  translatedTableColumn("listing", "terms.listing", (item) =>
+  translatedTableColumn("terms.listing", (item) =>
     t("admin.attendees.merge_listing_number", { id: item.listingId }),
   ),
-  translatedTableColumn("date", "common.date", bookingDateLabel),
+  translatedTableColumn("common.date", bookingDateLabel),
   translatedTableColumn(
-    "quantity",
     "admin.attendees.source_qty",
     (item) => item.sourceBooking.quantity,
   ),
-  translatedTableColumn("status", "common.status", bookingStatus),
+  translatedTableColumn("common.status", bookingStatus),
   ...(hasConflicts
     ? [
         translatedTableColumn(
-          "decision",
           "admin.attendees.decision",
           (item: AttendeeMergeDiffBookingItem) => BookingChoice({ item }),
         ),

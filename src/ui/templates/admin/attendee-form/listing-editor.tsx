@@ -196,23 +196,19 @@ const listingPriceCell = listingCell((listing, line, _data, index) => (
 type EditorColumn = TableColumn<AttendeeFormLine, AttendeeFormTemplateData>;
 
 const nameColumn: EditorColumn = translatedTableColumn(
-  "listing",
   "terms.listing",
   listingNameCell,
 );
 const datesColumn: EditorColumn = translatedTableColumn(
-  "dates",
   "attendee_form.col_dates",
   listingDatesCell,
 );
 const quantityColumn: EditorColumn = translatedTableColumn(
-  "quantity",
   "attendee_form.col_qty",
   listingQuantityCell,
   { className: "attendee-line-qty" },
 );
 const priceColumn: EditorColumn = translatedTableColumn(
-  "price",
   "attendee_form.col_price",
   listingPriceCell,
   { className: "attendee-line-price" },
@@ -220,7 +216,6 @@ const priceColumn: EditorColumn = translatedTableColumn(
 const noticesColumn: EditorColumn = {
   cell: listingNoticesCell,
   header: "",
-  key: "notices",
 };
 
 /** The editor's columns. The Dates column shows only when a daily listing is

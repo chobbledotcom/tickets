@@ -72,13 +72,11 @@ export const reorderCountTable = <T,>(
           <a href={opts.editHref(item)}>{opts.label(item)}</a>
         ),
       header: opts.labelHeader,
-      key: "label",
     },
     {
       cell: (item: T) => opts.count(item),
       class: "quantity" as const,
       header: opts.countHeader,
-      key: "count",
     },
   ]);
 

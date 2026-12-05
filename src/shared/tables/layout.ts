@@ -20,6 +20,12 @@ export type TableLayout<TKey extends string> = {
   readonly filters: ReadonlyMap<TKey, string>;
 };
 
+/** Optional layout overrides passed when rendering a keyed table. */
+export type TableLayoutSelection<TKey extends string> = {
+  readonly columnKeys?: readonly TKey[] | undefined;
+  readonly filters?: ReadonlyMap<TKey, string> | undefined;
+};
+
 /** One configurable table's complete pure layout contract. */
 export type TableLayoutDefinition<TKey extends string> = {
   readonly defaultColumnKeys: readonly TKey[];
