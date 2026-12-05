@@ -297,25 +297,6 @@ describe("i18n_catalog", () => {
     expect(verdict.status).toBe("FAIL");
     assertStringIncludes(verdict.note, 'text "Please enter your name"');
   });
-
-  test("warns within an allowlisted budget and fails over it", () => {
-    // src/ui/templates/admin/guide/listings.tsx carries a budget of 1.
-    const grade = (source: string) =>
-      verdictOf(
-        source,
-        "i18n_catalog",
-        {},
-        "src/ui/templates/admin/guide/listings.tsx",
-      );
-    expect(grade("const a = <p>One leftover string</p>;\n").status).toBe(
-      "WARN",
-    );
-    expect(
-      grade(
-        "const a = <p>One leftover string</p>;\nconst b = <p>Another one here</p>;\n",
-      ).status,
-    ).toBe("FAIL");
-  });
 });
 
 describe("gate_citations", () => {

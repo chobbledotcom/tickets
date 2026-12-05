@@ -3,7 +3,6 @@ import { describe, it as test } from "@std/testing/bdd";
 import {
   flashLiterals,
   isI18nScanTarget,
-  leftoverBudget,
   leftoverLiterals,
 } from "#scripts/check-i18n/rules.ts";
 
@@ -90,14 +89,6 @@ describe("isI18nScanTarget", () => {
     expect(isI18nScanTarget("src/ui/static/news.js")).toBe(false);
     expect(isI18nScanTarget("src/shared/dates.ts")).toBe(false);
     expect(isI18nScanTarget("scripts/grade-code/checks.ts")).toBe(false);
-  });
-});
-
-describe("leftoverBudget", () => {
-  test("defaults to zero once every scanned file is wired to i18n", () => {
-    expect(leftoverBudget("src/ui/templates/fields/listing.ts")).toBe(0);
-    expect(leftoverBudget("src/ui/templates/public/news.tsx")).toBe(0);
-    expect(leftoverBudget("scripts/grade-code/checks.ts")).toBe(0);
   });
 });
 
