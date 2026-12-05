@@ -10,7 +10,7 @@ import { When } from "@cucumber/cucumber";
 import { type BrowserSession, fillAndSubmit } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
-import type { LiveWorld } from "#e2e/cucumber/support/world.ts";
+import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
 import {
   deleteCheckoutBundles,
   type FaultableDatabase,
@@ -181,14 +181,16 @@ export const observeRefund = async (
 /** Register a `When` step that drives a hosted checkout with the hosted-payment timeout. */
 export const hostedPaymentWhen = (
   text: string,
-  run: (world: LiveWorld, ...args: string[]) => Promise<void>,
+  run: (world: LiveWorld, word?: string) => Promise<void>,
 ): void => {
   When(
     text,
     { timeout: config.hostedPaymentStepTimeoutMs },
-    async function (this: LiveWorld, ...args: string[]): Promise<void> {
-      await run(this, ...args);
-    },
+    text.includes("{word}")
+      ? async function (this: LiveWorld, word: string): Promise<void> {
+          await run(this, word);
+        }
+      : worldStep(run),
   );
 };
 

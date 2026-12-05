@@ -241,57 +241,64 @@ Given(
   }),
 );
 
+/** Submit a two-ticket checkout with custom answers and settle it on `providerName`. */
+const completeSealedQuestionsCheckout = async (
+  world: LiveWorld,
+  providerName: string,
+): Promise<void> => {
+  const wanted = providerName.toLowerCase() as ProviderName;
+  refuseAnotherTarget(wanted, world.target);
+  const q = world.extra("questionSet");
+  const lid = world.extra("listingId");
+  const formAnswers: Record<string, string> = {
+    [`question${q.bookingQuestionId}`]: q.answers.booking,
+    [`question${q.listingQuestionId}_line${lid}_0_0_ticket0`]:
+      q.answers.listing,
+    [`question${q.quantityQuestionId}_line${lid}_0_0_ticket0`]:
+      q.answers.ticket0,
+    [`question${q.quantityQuestionId}_line${lid}_0_0_ticket1`]:
+      q.answers.ticket1,
+  };
+  const visitor = world.resources.visitor;
+  await submitBooking(
+    visitor,
+    world.bookingPath,
+    world.scenario.booker,
+    "2",
+    formAnswers,
+  );
+  await waitForHostedCheckout(visitor);
+  world.record({
+    sealedSnapshot: await snapshotSealedOrder(
+      world.resources.server,
+      sealedCarrierOf(world.target),
+    ),
+  });
+  if (wanted === "stripe") {
+    await payStripeWithHeldReturn(world);
+    await requireSingleBooking(world, "booking created by Stripe webhook");
+    await webhookEvidenceThen("booked")(world);
+    await visitor.goto(world.heldReturn);
+  } else if (wanted === "sumup") {
+    await payHosted(world);
+    await deliverGenuineCallbackTwice(callbackTargetOf(world));
+    await visitor.goto(world.paidCheckout.returnUrl);
+  } else {
+    await payHosted(world);
+    await visitor.goto(world.paidCheckout.returnUrl);
+  }
+  await waitForAppReturn(
+    visitor,
+    /reserved|success|thank/i,
+    "sealed-questions-return-replay",
+  );
+  world.recordPhase("sealed-questions-checkout-settled");
+};
+
 hostedPaymentWhen(
   "a separate visitor completes the two-ticket checkout with custom answers using {word}",
-  async (world, providerName) => {
-    const wanted = (providerName ?? "").toLowerCase() as ProviderName;
-    refuseAnotherTarget(wanted, world.target);
-    const q = world.extra("questionSet");
-    const lid = world.extra("listingId");
-    const formAnswers: Record<string, string> = {
-      [`question${q.bookingQuestionId}`]: q.answers.booking,
-      [`question${q.listingQuestionId}_line${lid}_0_0_ticket0`]:
-        q.answers.listing,
-      [`question${q.quantityQuestionId}_line${lid}_0_0_ticket0`]:
-        q.answers.ticket0,
-      [`question${q.quantityQuestionId}_line${lid}_0_0_ticket1`]:
-        q.answers.ticket1,
-    };
-    const visitor = world.resources.visitor;
-    await submitBooking(
-      visitor,
-      world.bookingPath,
-      world.scenario.booker,
-      "2",
-      formAnswers,
-    );
-    await waitForHostedCheckout(visitor);
-    world.record({
-      sealedSnapshot: await snapshotSealedOrder(
-        world.resources.server,
-        sealedCarrierOf(world.target),
-      ),
-    });
-    if (wanted === "stripe") {
-      await payStripeWithHeldReturn(world);
-      await requireSingleBooking(world, "booking created by Stripe webhook");
-      await webhookEvidenceThen("booked")(world);
-      await visitor.goto(world.heldReturn);
-    } else if (wanted === "sumup") {
-      await payHosted(world);
-      await deliverGenuineCallbackTwice(callbackTargetOf(world));
-      await visitor.goto(world.paidCheckout.returnUrl);
-    } else {
-      await payHosted(world);
-      await visitor.goto(world.paidCheckout.returnUrl);
-    }
-    await waitForAppReturn(
-      visitor,
-      /reserved|success|thank/i,
-      "sealed-questions-return-replay",
-    );
-    world.recordPhase("sealed-questions-checkout-settled");
-  },
+  (world, providerName) =>
+    completeSealedQuestionsCheckout(world, providerName ?? ""),
 );
 
 Then(
