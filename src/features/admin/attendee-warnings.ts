@@ -8,23 +8,38 @@
 import type { TicketPair } from "#booking/ticket-moves.ts";
 import { getBookedLines } from "#db/attendees/booked-lines.ts";
 import {
+  type AttendeeCoreBundle,
+  type AttendeeParentChildRow,
+  attendeeParentChildrenStatement,
+  bookedListingNames,
+} from "#db/attendees/page-read.ts";
+import {
   getPlanSaleRows,
   type PlanSaleRow,
 } from "#db/attendees/plan-sale-rows.ts";
-import { assignedSiteListings } from "#db/built-sites/claims.ts";
+import {
+  assignedBuiltSiteExistsStatement,
+  assignedSiteListings,
+} from "#db/built-sites/claims.ts";
 import { hydrateListingLinks, listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
   getAttendeeIdsWithPaymentReference,
   type RefundPaymentReferenceSource,
 } from "#db/payment-references.ts";
+import {
+  comparedLineAnswersStatement,
+  openBookedLineAnswers,
+} from "#db/questions/attendee-answers/at-booking.ts";
 import { countHiddenLineAnswers } from "#db/questions/attendee-answers/hidden.ts";
+import { readBatch } from "#db/read.ts";
 import { compact, fieldById, groupToMap, requiredMapValue, unique } from "#fp";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { ListingWithCount } from "#types";
 import {
+  buildLineAnswerRows,
   type KeyedLineAnswerRow,
-  loadLineAnswerRows,
 } from "./attendee-line-answers.ts";
 
 /** One warning about an attendee. */
@@ -234,15 +249,105 @@ export type AttendeePageWarnings = {
   warnings: AttendeeWarning[];
 };
 
+/** Pre-loaded attendee facts that compute every single-attendee warning with
+ * zero extra reads of `listing_attendees`, `listings`, or `processed_payments`. */
+export type SingleAttendeeWarningSubject = Pick<
+  AttendeeCoreBundle,
+  "attendee" | "bookedListings" | "existing" | "hasPaymentReference"
+>;
+
+/** Every plan listing id on this attendee's stored rows (including refunded
+ * rows, since a claim recorded on a refunded plan still serves the buyer). */
+export const bookedPlanListingIds = ({
+  bookedListings,
+  existing,
+}: Pick<
+  SingleAttendeeWarningSubject,
+  "bookedListings" | "existing"
+>): number[] =>
+  unique(
+    existing
+      .filter(
+        ({ booking }) =>
+          bookedListings.get(booking.listing_id)?.assignBuiltSite === true,
+      )
+      .map(({ booking }) => booking.listing_id),
+  );
+
+/** Build the single-attendee banner warnings from already-fetched facts. */
+export const buildAttendeePageWarnings = (
+  subject: SingleAttendeeWarningSubject,
+  facts: {
+    readonly hasAssignedPlanSite: boolean;
+    readonly hiddenAnswers: KeyedLineAnswerRow[];
+    readonly parentChildren: readonly AttendeeParentChildRow[];
+  },
+): AttendeePageWarnings => {
+  const { attendee, bookedListings, existing, hasPaymentReference } = subject;
+  const names = bookedListingNames(bookedListings);
+  const bookedIds = existing
+    .filter(({ booking }) => booking.quantity > 0)
+    .map(({ booking }) => booking.listing_id);
+  const childrenByParent = groupToMap(
+    (row: AttendeeParentChildRow) => row.parent_id,
+    (row) => ({ id: row.child_id, name: row.child_name }),
+  )([...facts.parentChildren]);
+  const planIds = new Set(bookedPlanListingIds(subject));
+  const planRows: PlanSaleRow[] = existing
+    .filter(({ booking }) => planIds.has(booking.listing_id))
+    .map(({ booking }) => ({
+      id: attendee.id,
+      listing_id: booking.listing_id,
+      price_paid: String(booking.price_paid),
+      quantity: booking.quantity,
+      refunded: Boolean(booking.refunded),
+      remaining_balance: attendee.remaining_balance,
+    }));
+  const planWarning =
+    planRows.length === 0
+      ? null
+      : planWarningOrNull(
+          planRows,
+          hasPaymentReference,
+          facts.hasAssignedPlanSite,
+          names,
+        );
+  const warnings: AttendeeWarning[] = [
+    ...(facts.hiddenAnswers.length > 0
+      ? [{ count: facts.hiddenAnswers.length, kind: "hidden_answers" as const }]
+      : []),
+    ...parentsWithoutChild(bookedIds, childrenByParent, names),
+    ...(planWarning === null ? [] : [planWarning]),
+  ];
+  return { hiddenAnswers: facts.hiddenAnswers, warnings };
+};
+
+/** Load warnings for one attendee on non-Overview tabs in a single batch,
+ * reusing its already-loaded booking lines, listing metadata, and payment
+ * reference state. */
 export const loadAttendeePageWarnings = async (
-  attendee: RefundPaymentReferenceSource,
+  subject: SingleAttendeeWarningSubject,
 ): Promise<AttendeePageWarnings> => {
-  const warnings =
-    (await loadAttendeeWarnings([attendee])).get(attendee.id) ?? [];
-  return {
-    hiddenAnswers: warnings.some(({ kind }) => kind === "hidden_answers")
-      ? await loadLineAnswerRows(attendee.id, "hidden")
-      : [],
-    warnings,
-  };
+  const planIds = bookedPlanListingIds(subject);
+  const listingNames = bookedListingNames(subject.bookedListings);
+  const baseStatements = [
+    attendeeParentChildrenStatement(subject.attendee.id),
+    comparedLineAnswersStatement(subject.attendee.id, "hidden"),
+  ] as const;
+  const [parentChildren, hiddenRows, siteRows] =
+    planIds.length > 0
+      ? await readBatch([
+          ...baseStatements,
+          assignedBuiltSiteExistsStatement(subject.attendee.id, planIds),
+        ])
+      : [...(await readBatch(baseStatements)), []];
+  const hiddenAnswers = await buildLineAnswerRows(
+    await openBookedLineAnswers(hiddenRows, requireRequestPrivateKey),
+    listingNames,
+  );
+  return buildAttendeePageWarnings(subject, {
+    hasAssignedPlanSite: siteRows.length > 0,
+    hiddenAnswers,
+    parentChildren,
+  });
 };

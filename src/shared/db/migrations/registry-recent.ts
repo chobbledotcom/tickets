@@ -181,5 +181,11 @@ export const ENTRIES_RECENT: MigrationRegistryEntry[] = [
     "2026-12-04_listing_book_now_text",
     () => import("./2026-12-04_listing_book_now_text.ts"),
   ),
+  // Backfill booking-level answer snapshots for bookings made before
+  // answers_at_booking existed, so reads need no legacy fallback.
+  entry(
+    "2026-12-05_backfill_answers_at_booking",
+    () => import("./2026-12-05_backfill_answers_at_booking.ts"),
+  ),
 ];
 /* jscpd:ignore-end */

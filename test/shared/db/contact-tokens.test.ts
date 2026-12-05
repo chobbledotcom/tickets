@@ -9,12 +9,14 @@ import {
   recordContacts,
 } from "#db/contact-preferences.ts";
 import {
-  getRecentBookingTokens,
   storedBookingSource,
   syncAttendeeContactTokens,
 } from "#db/contact-tokens.ts";
 import { sql } from "#db/sql.ts";
-import { seedOrderActivity } from "#test-utils/contact-tokens.ts";
+import {
+  readRecentBookingTokens,
+  seedOrderActivity,
+} from "#test-utils/contact-tokens.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import {
   type Contact,
@@ -73,7 +75,7 @@ const syncToken = (
   });
 
 const readAllTokens = (hash: string, privateKey: CryptoKey) =>
-  getRecentBookingTokens(hash, privateKey, Number.MAX_SAFE_INTEGER);
+  readRecentBookingTokens(hash, privateKey, Number.MAX_SAFE_INTEGER);
 
 /** The tokens a contact row holds, as the stored order. */
 const readContact = async (
@@ -208,7 +210,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
     test(activity.name, () => expectOrderActivity(activity));
   }
 
-  test("getRecentBookingTokens is empty for a contact with no bookings", async () => {
+  test("decodeRecentBookingTokens is empty for a contact with no bookings", async () => {
     const pk = await getTestPrivateKey();
     expect(
       await readAllTokens(await hashEmail("nobody@example.com"), pk),
@@ -254,7 +256,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
     for (const { source, token } of window.record) {
       await recordLine(contact, source, token);
     }
-    expect(await getRecentBookingTokens(hash, pk, window.limit)).toEqual(
+    expect(await readRecentBookingTokens(hash, pk, window.limit)).toEqual(
       window.expected,
     );
   };

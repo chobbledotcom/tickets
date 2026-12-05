@@ -33,9 +33,11 @@ describeWithEnv(
       ]);
       expect(Object.keys(rows[0]!.bookings[0]!).sort()).toEqual([
         "listing_id",
-        "price_paid",
+        "listing_name",
         "quantity",
       ]);
+      expect(rows[0]!.bookings[0]!.listing_name).toBe("Narrow");
+      expect(rows[0]!.total_value).toBe(0);
       expect("pii_blob" in rows[0]!).toBe(false);
     });
 

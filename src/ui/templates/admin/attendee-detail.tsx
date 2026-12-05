@@ -9,10 +9,10 @@
  * details/summary disclosure.
  */
 
-import type { SelectedQuestionAnswers } from "#db/question-types.ts";
+import type { BookedAnswer } from "#db/question-types.ts";
 import { compact, sumOf } from "#fp";
 import { t } from "#i18n";
-import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
@@ -20,25 +20,10 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
 import { Badge } from "#templates/components/badge.tsx";
-import { DetailTable } from "#templates/components/detail-table.tsx";
-import { HeaderRow } from "#templates/components/header-row.tsx";
-import { PageBlock } from "#templates/components/page-structure.tsx";
+import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { colClass } from "#templates/components/table-columns.ts";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
-
-/** One key/value row of a detail table: a header cell plus a value cell. */
-const DetailTableRow = ({
-  label,
-  children,
-}: {
-  label: string;
-  children: Child;
-}): JSX.Element => (
-  <HeaderRow header={label}>
-    <td>{children}</td>
-  </HeaderRow>
-);
 
 /**
  * "Checked in" / "Refunded" status badges for a booking, or null when neither
@@ -187,8 +172,7 @@ export const AttendeeBookingsTable = ({
     }
   }
   return (
-    <PageBlock>
-      <h3>{t("terms.bookings")}</h3>
+    <Panel flush title={t("terms.bookings")}>
       {renderTable(bookingsTable, bookings, {
         context: {
           childNamesByParentId,
@@ -204,31 +188,33 @@ export const AttendeeBookingsTable = ({
           </tr>
         ),
       })}
-    </PageBlock>
+    </Panel>
   );
 };
 
-/** A headed table of answers, one row for each, with its notes under it. */
+/** A headed card of answers, one row for each, with its notes under it. */
 const answersBlock = (
   heading: string,
   rows: readonly AnswerRow[],
 ): JSX.Element => (
-  <PageBlock>
-    <h3>{heading}</h3>
-    <DetailTable>
-      {rows.map((row) => (
-        <DetailTableRow label={row.question}>
-          {row.answer}
-          {row.notes.map((note) => (
-            <>
-              <br />
-              <small>{note}</small>
-            </>
-          ))}
-        </DetailTableRow>
-      ))}
-    </DetailTable>
-  </PageBlock>
+  <Panel title={heading}>
+    <KeyValueList
+      items={rows.map((row) => ({
+        label: row.question,
+        value: (
+          <>
+            {row.answer}
+            {row.notes.map((note) => (
+              <>
+                <br />
+                <small>{note}</small>
+              </>
+            ))}
+          </>
+        ),
+      }))}
+    />
+  </Panel>
 );
 
 /**
@@ -237,9 +223,9 @@ const answersBlock = (
  * when there is nothing to show, so the caller can drop the section.
  */
 export const AttendeeAnswersTable = (
-  selected: SelectedQuestionAnswers,
+  atBooking: readonly BookedAnswer[],
 ): JSX.Element | null => {
-  const rows = answerRows(selected);
+  const rows = answerRows(atBooking);
   return rows.length === 0
     ? null
     : answersBlock(t("attendee_detail.answers"), rows);

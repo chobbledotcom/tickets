@@ -16,7 +16,7 @@ import { queryColumnSet } from "#db/query.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead as settings } from "#db/settings/read.ts";
-import type { SqlStatement } from "#db/sql.ts";
+import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
@@ -217,6 +217,39 @@ const countFieldsFromRow = (
  * note. */
 type ContactRow = CountColumnsRow & { statsBlob: OwnerKeyEncrypted | "" };
 
+/** One contact's stored row with its hash and encrypted booking tokens, for
+ * batched multi-channel reads. */
+export type ContactPreferenceRow = ContactRow & {
+  attendeeTokensBlob: string;
+  contactHash: string;
+};
+
+/** Select full preference rows for a set of contact hashes in one query. */
+export const contactPreferencesStatement = (
+  hashes: readonly string[],
+): RowsStatement<ContactPreferenceRow> =>
+  typedSql<RowsStatement<ContactPreferenceRow>>(
+    from(tables.contact_preferences)
+      .where({ contactHash: [...hashes] })
+      .pick(
+        "contactHash",
+        "visits",
+        "publicBookingCount",
+        "adminBookingCount",
+        "statsBlob",
+        "attendeeTokensBlob",
+      ),
+  );
+
+/** Decode an already-loaded contact row into its counts and decrypted note. */
+export const decodeContactRow = async (
+  row: ContactRow | null,
+  privateKey: CryptoKey,
+): Promise<ContactRecord> => ({
+  ...(await parseStats(row?.statsBlob ?? "", privateKey)),
+  ...countFieldsFromRow(row),
+});
+
 /** Load a contact's full record (counts and decrypted note) by its one-way
  * contact hash, using the request's private key to open the encrypted note. */
 export const getContactRecord = async (
@@ -231,12 +264,8 @@ export const getContactRecord = async (
       "statsBlob",
     ),
   );
-  return {
-    ...(await parseStats(row?.statsBlob ?? "", privateKey)),
-    ...countFieldsFromRow(row),
-  };
+  return decodeContactRow(row, privateKey);
 };
-
 export const getContactCounts = async (
   hashes: string[],
   privateKey: CryptoKey,

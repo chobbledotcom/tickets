@@ -34,6 +34,7 @@ export type PaidSandboxCheckout =
       returnUrl: string;
       checkoutSessionId: string;
       paymentIntentId: string;
+      subscriptionId?: string;
     }
   | {
       provider: "square";
@@ -85,6 +86,8 @@ export interface HostedCheckoutContext {
 export interface OwnedProviderResources {
   /** This scenario's exact public base URL (tunnel) — never an account sweep. */
   publicBaseUrl: string;
+  /** The Stripe subscription id created by this scenario, if any. */
+  subscriptionId?: string;
 }
 
 /** A paid sandbox driver. Free bookings never touch this interface. */

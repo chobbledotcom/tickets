@@ -152,14 +152,24 @@ export const cancelInvoice = async (world: TicketsWorld): Promise<void> => {
 export const invoiceSays = (world: TicketsWorld): Promise<string> =>
   adminPageHtmlAt(world, invoiceAddress(world));
 
+const DETAILS_MARKERS = [
+  ['<table class="listing-details-table">', "</table>"],
+  ['<dl class="kv-list">', "</dl>"],
+] as const;
+
 /** Just the summary rows of one page, so a status cannot answer for some other
  *  word further down the page. */
 export const detailsOnPage = (page: string, what: string): string => {
-  const opened = page.indexOf('<table class="listing-details-table">');
-  if (opened === -1) throw new Error(`${what} showed no summary rows`);
-  const closed = page.indexOf("</table>", opened);
-  if (closed === -1) throw new Error(`${what}'s summary never closed`);
-  return page.slice(opened, closed);
+  const detailsHeading = page.indexOf("<h3>Attendee Details</h3>");
+  const scope = detailsHeading === -1 ? page : page.slice(detailsHeading);
+  for (const [open, close] of DETAILS_MARKERS) {
+    const opened = scope.indexOf(open);
+    if (opened === -1) continue;
+    const closed = scope.indexOf(close, opened);
+    if (closed === -1) throw new Error(`${what}'s summary never closed`);
+    return scope.slice(opened, closed);
+  }
+  throw new Error(`${what} showed no summary rows`);
 };
 
 /** The last message the site sent, which is the one the story just caused. */

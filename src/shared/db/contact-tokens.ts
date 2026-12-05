@@ -303,15 +303,17 @@ const loadTokenLines = async (
 /** Decrypt loaded token lines into source + ticket token pairs. */
 const bookingTokensFrom = openEach(parseTokenEntry);
 
-/** Read only the newest booked ticket tokens, decrypting no older entries. */
-export const getRecentBookingTokens = async (
-  hash: string,
+/** Decrypt only the newest booked ticket tokens from an already-loaded blob. */
+export const decodeRecentBookingTokens = async (
+  blob: string | null,
   privateKey: CryptoKey,
   limit: number,
 ): Promise<BookingToken[]> => {
   if (limit <= 0) return [];
   return bookingTokensFrom(
-    (await loadTokenLines(hash)).slice(-limit).map((line) => line.encrypted),
+    tokenLinesFrom(blob)
+      .slice(-limit)
+      .map((line) => line.encrypted),
     privateKey,
   );
 };

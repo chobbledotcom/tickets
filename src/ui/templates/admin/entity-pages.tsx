@@ -25,6 +25,7 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import { ActionButton, type IconName } from "#templates/components/actions.tsx";
+import { linkedValue } from "#templates/components/dashboard.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
 import {
   PageBlock,
@@ -69,20 +70,6 @@ export type LoadedSection =
     }
   | { kind: "custom"; html: JSX.Element | null };
 
-/** A summary value, linked when the row carries an href (plain text otherwise —
- * a bare string is a valid JSX child, so no wrapping fragment is needed). */
-const summaryValue = (row: SummaryRow): JSX.Element | string =>
-  row.href ? (
-    <a
-      href={row.href}
-      {...(row.external ? { rel: "noopener", target: "_blank" } : {})}
-    >
-      {row.value}
-    </a>
-  ) : (
-    row.value
-  );
-
 /** One loaded section, narrowed to its kind — the shared prop typing every
  * section renderer takes. */
 type SectionOf<Kind> = {
@@ -95,7 +82,7 @@ const SummarySection = ({ section }: SectionOf<"summary">): JSX.Element => (
     {section.rows.map((row) => (
       <tr>
         <th scope="row">{t(row.labelKey)}</th>
-        <td>{summaryValue(row)}</td>
+        <td>{linkedValue(row)}</td>
       </tr>
     ))}
   </DetailTable>

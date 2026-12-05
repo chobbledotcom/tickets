@@ -2,7 +2,11 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
-import { hashEmail, saveContactRecord } from "#db/contact-preferences.ts";
+import {
+  hashEmail,
+  hashPhone,
+  saveContactRecord,
+} from "#db/contact-preferences.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
@@ -15,7 +19,10 @@ import { expectEditPageRegistrations } from "#test-utils/attendees/edit-page.ts"
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createAttendeeOn } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createAttendeeOn,
+  createTestAttendeeDirect,
+} from "#test-utils/db-helpers/attendees.ts";
 import { listingWithAttendee } from "#test-utils/db-helpers/listing-attendee.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -49,7 +56,7 @@ describeWithEnv(
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         expect(response.status).toBe(200);
         const html = await response.text();
-        assertStringIncludes(html, "Attendee: John Doe");
+        assertStringIncludes(html, "<h1>John Doe</h1>");
         assert(
           !html.includes(`/admin/attendee/${attendee.id}/note?return_url=`),
         );
@@ -174,6 +181,37 @@ describeWithEnv(
         invalidateListingsCache();
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         await expectHtmlResponse(response, 200, "Checked in");
+      });
+
+      test("overview stat strip shows partial check-in count and latest phone contact date", async () => {
+        const listing = await createTestListing({ maxAttendees: 100 });
+        const { attendee } = await createTestAttendeeDirect(
+          listing.id,
+          "Partial Guest",
+          "part-in@example.com",
+          2,
+          "07700 900444",
+        );
+        await moveTickets("admit", [
+          { attendeeId: attendee.id, count: 1, listingId: listing.id },
+        ]);
+        await saveContactRecord(await hashPhone("07700 900444"), {
+          adminBookingCount: 0,
+          adminNotes: "",
+          contactCount: 1,
+          lastContact: "2026-07-20T12:00:00Z",
+          lastSubject: "SMS reminder",
+          publicBookingCount: 1,
+          visits: 1,
+        });
+        invalidateListingsCache();
+        const response = await adminGet(`/admin/attendees/${attendee.id}`);
+        await expectHtmlResponse(
+          response,
+          200,
+          "Checked in (1 of 2)",
+          "Last contacted: 2026-07-20 12:00",
+        );
       });
 
       test("edit page seeds the shared start date from a daily booking", async () => {

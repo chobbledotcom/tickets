@@ -117,15 +117,54 @@ const CLASSIC_HTML = `<!doctype html>
   </script>
 </body>`;
 
-/** Stub the Stripe checkout-session read used after the browser returns. */
-const stubStripeSessionFetch = (expectedSessionId: string): Disposable =>
+/** Stub the Stripe API reads used after the browser returns. */
+const stubStripeSessionFetch = (
+  expectedSessionId: string,
+  mode: "payment" | "subscription",
+): Disposable =>
   stub(globalThis, "fetch", (input) => {
     const url = typeof input === "string" ? input : input.toString();
+    if (
+      mode === "subscription" &&
+      url ===
+        "https://api.stripe.com/v1/invoices/in_test_canned?expand[]=payments"
+    ) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            payments: {
+              data: [
+                {
+                  payment: {
+                    payment_intent: "pi_test_sub_canned",
+                    type: "payment_intent",
+                  },
+                  status: "paid",
+                },
+              ],
+            },
+          }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        ),
+      );
+    }
     expect(url).toBe(
       `https://api.stripe.com/v1/checkout/sessions/${expectedSessionId}`,
     );
+    const body =
+      mode === "subscription"
+        ? {
+            invoice: "in_test_canned",
+            mode: "subscription",
+            payment_intent: null,
+            subscription: "sub_test_canned",
+          }
+        : { mode: "payment", payment_intent: "pi_test_canned" };
     return Promise.resolve(
-      new Response(JSON.stringify({ payment_intent: "pi_test_canned" }), {
+      new Response(JSON.stringify(body), {
         headers: { "content-type": "application/json" },
         status: 200,
       }),
@@ -137,8 +176,9 @@ const assertHostedCheckoutCompletes = async (
   startUrl: string,
   sessionId: string,
   routes: Readonly<Record<string, string>>,
+  mode: "payment" | "subscription" = "payment",
 ): Promise<void> => {
-  using _api = stubStripeSessionFetch(sessionId);
+  using _api = stubStripeSessionFetch(sessionId, mode);
   await withContractBrowser((browser) =>
     withRoutedCheckoutPage(
       browser,
@@ -165,27 +205,52 @@ const assertHostedCheckoutCompletes = async (
         });
         expect(result).toEqual({
           checkoutSessionId: sessionId,
-          paymentIntentId: "pi_test_canned",
+          paymentIntentId:
+            mode === "subscription" ? "pi_test_sub_canned" : "pi_test_canned",
           provider: "stripe",
           returnUrl: `${APP_BASE_URL}/payment/success?session_id=${sessionId}`,
+          ...(mode === "subscription"
+            ? { subscriptionId: "sub_test_canned" }
+            : {}),
         });
       },
     ),
   );
 };
 
-describe("Stripe hosted checkout browser contract", () => {
-  test("completes payment inside the cross-origin Guacamole/Habanero iframe with Link checkbox", () =>
-    assertHostedCheckoutCompletes(GUACAMOLE_URL, GUACAMOLE_SESSION, {
-      [GUACAMOLE_URL]: GUACAMOLE_OUTER_HTML,
-      [HABANERO_IFRAME_URL]: HABANERO_CHECKBOX_HTML,
-    }));
+const GUACAMOLE_CASES: readonly [string, string, "payment" | "subscription"][] =
+  [
+    [
+      "completes payment inside the cross-origin Guacamole/Habanero iframe with Link checkbox",
+      HABANERO_CHECKBOX_HTML,
+      "payment",
+    ],
+    [
+      "completes payment inside Guacamole/Habanero iframe with Link switch toggle",
+      HABANERO_SWITCH_HTML,
+      "payment",
+    ],
+    [
+      "completes subscription checkout inside Guacamole/Habanero iframe",
+      HABANERO_CHECKBOX_HTML,
+      "subscription",
+    ],
+  ];
 
-  test("completes payment inside Guacamole/Habanero iframe with Link switch toggle", () =>
-    assertHostedCheckoutCompletes(GUACAMOLE_URL, GUACAMOLE_SESSION, {
-      [GUACAMOLE_URL]: GUACAMOLE_OUTER_HTML,
-      [HABANERO_IFRAME_URL]: HABANERO_SWITCH_HTML,
-    }));
+describe("Stripe hosted checkout browser contract", () => {
+  for (const [label, iframeHtml, mode] of GUACAMOLE_CASES) {
+    test(label, () =>
+      assertHostedCheckoutCompletes(
+        GUACAMOLE_URL,
+        GUACAMOLE_SESSION,
+        {
+          [GUACAMOLE_URL]: GUACAMOLE_OUTER_HTML,
+          [HABANERO_IFRAME_URL]: iframeHtml,
+        },
+        mode,
+      ),
+    );
+  }
 
   test("still completes payment on the classic top-level Stripe Checkout page", () =>
     assertHostedCheckoutCompletes(CLASSIC_URL, CLASSIC_SESSION, {

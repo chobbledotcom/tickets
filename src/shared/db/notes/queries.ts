@@ -11,7 +11,13 @@ import { readOneRow, readRows } from "#db/read.ts";
 import type { Condition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { openNote, openNotes, sealNote } from "./sealing.ts";
@@ -96,15 +102,27 @@ const SEALED_NOTE = [
   "created",
 ] as const;
 
-/** The still-sealed rows matching a WHERE body, oldest first per record. Shared
- *  by every read so the column list and the ordering live in one place. */
-const noteRowsWhere = (where: readonly Condition[]): Promise<SystemNoteRow[]> =>
-  readRows<SystemNoteRow>(
+const noteRowsStatementWhere = (
+  where: readonly Condition[],
+): RowsStatement<SystemNoteRow> =>
+  typedSql<RowsStatement<SystemNoteRow>>(
     notes()
       .where(() => where)
       .orderBy((note) => [note.entityId, note.id])
       .pick(...SEALED_NOTE),
   );
+
+/** The still-sealed rows matching a WHERE body, oldest first per record. Shared
+ *  by every read so the column list and the ordering live in one place. */
+const noteRowsWhere = (where: readonly Condition[]): Promise<SystemNoteRow[]> =>
+  readRows<SystemNoteRow>(noteRowsStatementWhere(where));
+
+/** Typed statement for the sealed notes of one or more records of one kind. */
+export const noteRowsStatement = (
+  entity: NoteEntity,
+  ids: number[],
+): RowsStatement<SystemNoteRow> =>
+  noteRowsStatementWhere(noteTargets.whereMany(entity, ids));
 
 /**
  * The still-sealed rows for several records of one kind, oldest first. Cheap

@@ -11,7 +11,8 @@ import { catalogWords } from "#e2e/catalog-words.ts";
 import { config } from "#e2e/config.ts";
 import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
 import { refuseRefundTransfers } from "#e2e/db-fault.ts";
-import { login } from "#e2e/flow.ts";
+import { login, waitForHostedCheckout } from "#e2e/flow.ts";
+import { verifyCancelPage } from "#e2e/listing-flow.ts";
 import { pageTextIncludes } from "#e2e/page-text.ts";
 import {
   classifyReturnedLocalDue,
@@ -20,6 +21,8 @@ import {
 import {
   attendeeOverviewFacts,
   attendeeTabOf,
+  bookAsVisitor,
+  bookingsOnRoster,
   gatherRefundPageFacts,
   moneyRefundCount as moneyRefundCountOf,
   observeRefund,
@@ -27,9 +30,11 @@ import {
   openAttendeeTabIn,
   openRefundForm,
   ownerOf,
+  requireDeletedCheckoutBundles,
   requireExactly,
   requireMoneyRefunds,
   requireNoExactLink,
+  requireNoPaymentIncome,
   submitRenderedRefundForm,
 } from "./pages.ts";
 
@@ -371,4 +376,50 @@ Then(
       );
     }
   },
+);
+
+When(
+  "a separate visitor opens Stripe Checkout and cancels while the sealed order exists",
+  worldStep(async (world) => {
+    const visitor = world.resources.visitor;
+    await bookAsVisitor(world);
+    await waitForHostedCheckout(visitor);
+    const match = visitor.page.url().match(/(cs_test_|cs_live_)[A-Za-z0-9]+/);
+    if (!match) {
+      throw new Error(
+        `Stripe Checkout URL missing session id: ${visitor.page.url()}`,
+      );
+    }
+    const cancelUrl = `/payment/cancel?session_id=${encodeURIComponent(match[0])}`;
+    world.record({ hostedCheckoutUrl: cancelUrl });
+    await visitor.goto(cancelUrl);
+    world.recordPhase("stripe-checkout-cancelled-with-bundle");
+  }),
+);
+
+Then(
+  "the cancel page offers a working retry link and creates no booking",
+  worldStep(async (world) => {
+    await verifyCancelPage(world.resources.visitor, world.bookingPath);
+    requireExactly(await bookingsOnRoster(world), 0, "booking after cancel");
+    await requireNoPaymentIncome(world);
+    world.recordPhase("cancel-retry-link-verified");
+  }),
+);
+
+When(
+  "the sealed order is removed and the visitor opens the same cancel link",
+  worldStep(async (world) => {
+    await requireDeletedCheckoutBundles(world.resources.server);
+    await world.resources.visitor.goto(world.extra("hostedCheckoutUrl"));
+    world.recordPhase("stripe-checkout-cancelled-without-bundle");
+  }),
+);
+
+Then(
+  "the cancel page offers no dead retry link",
+  worldStep(async (world) => {
+    await verifyCancelPage(world.resources.visitor, null);
+    world.recordPhase("cancel-no-dead-retry-verified");
+  }),
 );
