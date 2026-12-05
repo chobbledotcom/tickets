@@ -1,7 +1,7 @@
 import type { BrowserSession } from "#e2e/browser.ts";
 import { catalogWords } from "#e2e/catalog-words.ts";
 import { log } from "#e2e/log.ts";
-import { clickFirst, fillFirst } from "./card.ts";
+import { clickFirst, fillCard, uncheckFirst } from "./card.ts";
 import {
   awaitReturnToApp,
   configureProvider,
@@ -195,61 +195,36 @@ export const stripe: PaymentProvider = {
     "Filling Stripe Checkout hosted page…",
     async (page, ctx): Promise<PaidSandboxCheckout> => {
       const checkoutSessionId = sessionFromUrl(page.url());
-      // Stripe Checkout renders the card fields at the top level with stable ids
-      // (#cardNumber/#cardExpiry/#cardCvc/#billingName/#billingPostalCode). Email
-      // is prefilled from the booking. US ZIP (42424) to match the account's
-      // billing country — a UK postcode gets its letters stripped to a too-short
-      // ZIP ("SW1A 1AA" → "11", "incomplete").
-      await fillFirst(
+      // Stripe Checkout renders either inside a cross-origin Habanero Elements
+      // iframe (`/g/pay/...`) or at the top level (`/c/pay/...`). `fillCard`
+      // searches the page and every child frame via standard autocomplete and
+      // classic fallback selectors. Email is prefilled from the booking; US ZIP
+      // (42424) matches the account's billing country.
+      await fillCard(
         page,
-        "card number",
-        ["#cardNumber", 'input[name="cardNumber"]'],
-        "4242424242424242",
+        {
+          cvc: "123",
+          expiry: "1234",
+          name: "E2E Tester",
+          number: "4242424242424242",
+          postal: "42424",
+        },
+        { type: true },
       );
-      await fillFirst(
-        page,
-        "expiry",
-        ["#cardExpiry", 'input[name="cardExpiry"]'],
-        "12 / 34",
-      );
-      await fillFirst(
-        page,
-        "cvc",
-        ["#cardCvc", 'input[name="cardCvc"]'],
-        "123",
-      );
-      await fillFirst(
-        page,
-        "name on card",
-        ["#billingName", 'input[name="billingName"]'],
-        "E2E Tester",
-        { required: false },
-      );
-      await fillFirst(
-        page,
-        "postal code",
-        ["#billingPostalCode", 'input[name="billingPostalCode"]'],
-        "42424",
-        { required: false },
-      );
-      // Stripe pre-checks "Save my information for faster checkout" (Link), which
-      // makes the phone number field required — leaving it empty blocks Pay with a
-      // "Required" error and the submit button stuck "incomplete". Uncheck it so
-      // no phone number is needed.
-      const linkOptIn = page
-        .locator('#enableStripePass, input[name="enableStripePass"]')
-        .first();
-      try {
-        if (await linkOptIn.isChecked({ timeout: 3_000 })) {
-          await linkOptIn.uncheck({ timeout: 5_000 });
-          log("  unchecked Link 'save my information' opt-in");
-        }
-      } catch {
-        // opt-in not shown on this variant — nothing to do
-      }
+      // Stripe can pre-check Link opt-in ("Save my information for faster
+      // checkout"), which makes a phone number required and blocks Pay.
+      await uncheckFirst(page, "Link 'save my information' opt-in", [
+        'input[name="linkOptIn"]',
+        'button[role="switch"][aria-labelledby="Field-linkOptInLabel"]',
+        "#enableStripePass",
+        'input[name="enableStripePass"]',
+        'input[name="linkSignUpOptIn"]',
+      ]);
       await clickFirst(page, "pay button", [
+        'button[data-testid="payment-form-submit-button"]',
         'button[data-testid="hosted-payment-submit-button"]',
         ".SubmitButton",
+        'button[type="submit"]',
         'button:has-text("Pay")',
       ]);
 
