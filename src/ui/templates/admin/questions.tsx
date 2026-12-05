@@ -220,8 +220,11 @@ export const ListingQuestionsPanel = (
     allQuestions,
     () => (
       <p>
-        No questions created yet.{" "}
-        <a href={adminPattern("questions")}>Create questions</a> first.
+        <Raw
+          html={t("questions.listing.none_html", {
+            href: adminPattern("questions"),
+          })}
+        />
       </p>
     ),
     (questions) => (
@@ -238,7 +241,8 @@ export const ListingQuestionsPanel = (
           >
             <small>
               {" "}
-              ({q.answers.length} option{q.answers.length !== 1 ? "s" : ""}
+              (
+              {t("questions.listing.option_count", { count: q.answers.length })}
               {q.answers.length > 0 && (
                 <>: {map((a: Answer) => a.text)(q.answers).join(", ")}</>
               )}

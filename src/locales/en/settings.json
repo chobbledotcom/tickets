@@ -174,6 +174,7 @@
   "settings.advanced.save_admin_notification_template": "Save Admin Notification Template",
   "settings.advanced.email_notifications": "Email Notifications",
   "settings.advanced.email_notifications_hint": "Send confirmation emails to attendees and admin notifications when registrations come in.",
+  "settings.advanced.setup_guide": "Setup guide",
   "settings.advanced.email_provider": "Email Provider",
   "settings.advanced.email_none": "None (disabled)",
   "settings.advanced.api_key": "API Key",
@@ -369,5 +370,6 @@
   "success.secret_unchanged": "{label} unchanged",
   "success.secret_updated": "{label} updated successfully",
   "success.superuser_declined": "Superuser recovery declined",
-  "success.superuser_enabled": "Superuser enabled and credentials sent"
+  "success.superuser_enabled": "Superuser enabled and credentials sent",
+  "settings.square.webhook_steps_html": "<ol><li>Go to your <strong>Square Developer Dashboard</strong> and select your application</li><li>Navigate to <strong>Webhooks</strong> in the left sidebar</li><li>Click <strong>Add Subscription</strong></li><li>Set the <strong>Notification URL</strong> to:<br /><code>{webhookUrl}</code></li><li>Subscribe to the <strong>payment.updated</strong> event</li><li>Save the subscription and copy the <strong>Signature Key</strong></li><li>Paste the signature key below</li></ol>"
 }

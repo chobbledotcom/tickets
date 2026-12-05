@@ -115,14 +115,12 @@ const SpamProtectionNote = ({
 }): JSX.Element =>
   botpoisonEnabled ? (
     <p>
-      <small>Spam protection: Botpoison is active.</small>
+      <small>{t("site.contact.spam_active")}</small>
     </p>
   ) : (
     <p>
       <small>
-        No spam-protection provider is configured, so submissions are accepted
-        without a spam check. Set <code>BOTPOISON_PUBLIC_KEY</code> and{" "}
-        <code>BOTPOISON_SECRET_KEY</code> to enable Botpoison.
+        <Raw html={t("site.contact.spam_inactive_html")} />
       </small>
     </p>
   );
@@ -136,15 +134,9 @@ const ContactFormIntro = ({
   <>
     <div class="prose">
       <h2>{t("site.contact_form_heading")}</h2>
-      <p>
-        Add a contact form to the public contact page. Visitors enter their
-        email address and a message, which is sent to your business email.
-      </p>
+      <p>{t("site.contact.form_intro")}</p>
       {!hasBusinessEmail && (
-        <ErrorNote>
-          Set a business email on the Settings page to receive contact form
-          messages.
-        </ErrorNote>
+        <ErrorNote>{t("site.contact.business_email_required")}</ErrorNote>
       )}
     </div>
     <SpamProtectionNote botpoisonEnabled={botpoisonEnabled} />
@@ -189,15 +181,11 @@ const OrderListingsNote = ({
 }): JSX.Element =>
   listingCount === 0 ? (
     <ErrorNote>
-      You have no bookable listings yet. <a href="/admin/">Create a listing</a>{" "}
-      for it to appear on the order page.
+      <Raw html={t("site.order.no_listings_html")} />
     </ErrorNote>
   ) : (
     <p>
-      <small>
-        {listingCount} {listingCount === 1 ? "listing" : "listings"} will be
-        shown on the order page.
-      </small>
+      <small>{t("site.order.listings_count", { count: listingCount })}</small>
     </p>
   );
 
@@ -213,9 +201,7 @@ export const adminSiteOrderPage = siteDataPage<string, OrderPageState>(
       <div class="prose">
         <h2>{t("site.order_page_heading")}</h2>
         <p>
-          Publish an <code>/order</code> page that shows your bookable listings
-          in a gallery. Visitors tick the items they want and continue to a
-          booking page pre-filled with their selection.
+          <Raw html={t("site.order.page_intro_html")} />
         </p>
         <OrderListingsNote listingCount={state.listingCount} />
       </div>
