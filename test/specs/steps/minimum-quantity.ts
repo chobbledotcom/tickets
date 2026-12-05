@@ -223,7 +223,7 @@ When(
 );
 
 Then(
-  "the buyer is told the {word} sells at least {int} tickets per booking",
+  "the buyer is told the {word} sells at least {int} per order",
   function (this: TicketsWorld, name: string, minimum: number): void {
     // The production message, not a copy of its wording, so the two can never
     // drift apart.

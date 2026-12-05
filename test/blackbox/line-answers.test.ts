@@ -54,7 +54,7 @@ const PAID_ORDERS: [
   [
     "quantity",
     (shop) => ticketNames(shop, ["Ava", "Amy"], ["Ben", "Bo"]),
-    `${HEADING} Pupil name (Disco A, ticket 1) Ava Pupil name (Disco A, ticket 2) Amy Pupil name (Disco B, ticket 1) Ben Pupil name (Disco B, ticket 2) Bo`,
+    `${HEADING} Pupil name (Disco A, item 1) Ava Pupil name (Disco A, item 2) Amy Pupil name (Disco B, item 1) Ben Pupil name (Disco B, item 2) Bo`,
     ["Ava", "Amy", "Ben", "Bo"],
   ],
 ];
@@ -89,7 +89,7 @@ describeWithEnv(
 
       expect(saved.status).toBe(302);
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco A) Amy Changed. At booking: &quot;Ava&quot;. Pupil name (Disco B) Ben",
+        "Pupil name (Disco A) Amy Changed. At order: &quot;Ava&quot;. Pupil name (Disco B) Ben",
       );
     });
 
@@ -112,7 +112,7 @@ describeWithEnv(
 
       expect(edited.status).toBe(200);
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco A) Amy Changed. At booking: no answer.",
+        "Pupil name (Disco A) Amy Changed. At order: no answer.",
       );
     });
 
@@ -159,7 +159,7 @@ describeWithEnv(
         expect(merged.status).toBe(302);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([targetId]);
         expect(textOf((await shop.owner.get(target)).html)).toContain(
-          "Pupil name (Disco A) Amy Changed. At booking: &quot;Ava&quot;.",
+          "Pupil name (Disco A) Amy Changed. At order: &quot;Ava&quot;.",
         );
       });
     }
@@ -184,7 +184,7 @@ describeWithEnv(
         "Listing note (Daily Fair, Saturday 2 January 2027) Day 1",
       );
       expect(history).toContain(
-        "Listing note (Daily Fair, Monday 4 January 2027) New note Changed. At booking: &quot;Day 2&quot;.",
+        "Listing note (Daily Fair, Monday 4 January 2027) New note Changed. At order: &quot;Day 2&quot;.",
       );
     });
 
@@ -204,7 +204,7 @@ describeWithEnv(
       const kept = await book(shop, [1, 0], pupilNames(shop, "Ava", ""));
 
       expect(textOf(page.html)).toContain(
-        "You did not book this, so clear its answer: Pupil name (Disco B)",
+        "You did not order this, so clear its answer: Pupil name (Disco B)",
       );
       expect(kept.status).toBe(302);
       expect(await attendeePage(shop)).toContain(
@@ -233,7 +233,7 @@ describeWithEnv(
       const history = await attendeePage(shop);
       expect(history).not.toContain("Pupil name (Disco B) Bo");
       expect(history).toContain(
-        "Pupil name (Disco A) Ava Pupil name (Disco B) Ben No longer booked",
+        "Pupil name (Disco A) Ava Pupil name (Disco B) Ben No longer in the order",
       );
     });
 

@@ -224,7 +224,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         200,
         "Recalculate:",
         "Current",
-        "From attendee data",
+        "From customer data",
         'value="totalUses"',
         ">9<",
         ">2<",

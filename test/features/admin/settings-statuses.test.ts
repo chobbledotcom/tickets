@@ -199,7 +199,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
       const free = await (await adminGet(`${PATH}/${freeId}/delete`)).text();
 
       expectIncludesAll(busy, [
-        "1 attendee holds this status.",
+        "1 customer holds this status.",
         'name="reassignStatusId"',
         "Landing Status",
       ]);

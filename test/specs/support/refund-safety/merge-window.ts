@@ -24,7 +24,7 @@ import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Attendee } from "#types";
 import type { RefundWindows } from "./windows.ts";
 
-const MERGE_BUTTON = "Merge and delete source attendee";
+const MERGE_BUTTON = "Merge and delete source customer";
 
 interface KeptMergeForm {
   readonly html: string;
@@ -112,7 +112,7 @@ export const openMergeChoicesInSecondWindow = async (
   const targetId = requiredFreeAttendeeId(world);
   const browser = windows.second;
   await browser.visit("/admin/");
-  await browser.clickLink("Attendees");
+  await browser.clickLink("Customers");
   const targetPath = `/admin/attendees/${targetId}`;
   const targetLink = browser.links.find(({ href }) => href === targetPath);
   if (targetLink === undefined) {

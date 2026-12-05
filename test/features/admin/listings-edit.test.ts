@@ -261,7 +261,7 @@ describeWithEnv("a one-off event create", { db: true }, () => {
   test("refuses a blank date and says why", async () => {
     const { response } = await createOneOff("Undated", "");
 
-    await expectRefused(response, "A date is required for one-off events");
+    await expectRefused(response, "A date is required for one-off listings");
   });
 
   test("accepts the same form once the date is filled in", async () => {

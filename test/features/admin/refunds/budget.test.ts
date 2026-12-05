@@ -52,12 +52,12 @@ const setSquareRetries = (retries: number): void => {
 describe("admin refund subrequest budget", () => {
   test("keeps actionable guidance on every budget refusal", () => {
     expect(REFUND_BUDGET_MESSAGES).toEqual({
-      bulk: "This run has too many payments to refund at once. Refund fewer attendees at a time.",
+      bulk: "This run has too many payments to refund at once. Refund fewer customers at a time.",
       single:
-        "This attendee has too many payments to refund in one go. Refund them from the provider dashboard.",
+        "This customer has too many payments to refund in one go. Refund them from the provider dashboard.",
     });
     expect(REFRESH_BUDGET_MESSAGE).toBe(
-      "This attendee has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.",
+      "This customer has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.",
     );
   });
 

@@ -164,7 +164,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
         [],
       ),
     ).resolves.toEqual({
-      targetLabel: "Attendees of Term on Monday 2 March 2026",
+      targetLabel: "Customers of Term on Monday 2 March 2026",
     });
   });
 
@@ -175,7 +175,7 @@ describeWithEnv("bulk-email listing-day target", { db: true }, () => {
         [],
       ),
     ).resolves.toEqual({
-      targetLabel: "Listing attendees on Monday 2 March 2026",
+      targetLabel: "Listing customers on Monday 2 March 2026",
     });
   });
 

@@ -102,7 +102,7 @@ describe("adminAttendeesListPage", () => {
   test("renders the page title, nav, and heading", () => {
     const html = listPage();
     expectIncludesAll(html, [
-      "<title>Attendees</title>",
+      "<title>Customers</title>",
       'href="/admin/attendees"',
       // The create link lives in the section sub-nav as a concise "Add".
       'href="/admin/attendees/new">Add<',
@@ -145,12 +145,12 @@ describe("adminAttendeesListPage", () => {
     });
     expectIncludesAll(html, ["Alice", "Booked Listing"]);
     // The row rendered, so the empty-state message must not appear.
-    assert(!html.includes("No attendees yet"));
+    assert(!html.includes("No customers yet"));
   });
 
   test("shows the empty message when there are no rows", () => {
     const html = listPage({ rows: [] });
-    assertStringIncludes(html, "No attendees yet");
+    assertStringIncludes(html, "No customers yet");
   });
 
   test("surfaces a red notes summary for attendees that have notes", () => {
@@ -168,7 +168,7 @@ describe("adminAttendeesListPage", () => {
       systemNotes: [noteRow],
     });
     expectIncludesAll(html, [
-      "1 attendee on this page has notes",
+      "1 customer on this page has notes",
       "needs a follow-up call",
     ]);
   });
@@ -395,7 +395,7 @@ describe("adminAttendeesListPage", () => {
         state: buildState({ type: "daily" }),
       });
       expectIncludesAll(html, [
-        "Showing 3 attendees for",
+        "Showing 3 customers for",
         "<strong>Daily</strong>",
       ]);
     });
@@ -405,7 +405,7 @@ describe("adminAttendeesListPage", () => {
         rows: [row(1, "Alice", 8, "Day Pass")],
         state: buildState({ type: "daily" }),
       });
-      assertStringIncludes(html, "Showing 1 attendee for");
+      assertStringIncludes(html, "Showing 1 customer for");
     });
 
     test("shows no result-count line when no type filter is active", () => {

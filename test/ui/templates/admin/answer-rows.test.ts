@@ -75,20 +75,20 @@ describe("noteLines", () => {
   test("names the answer at booking", () => {
     expect(
       noteLines({ atBooking: "Large", changesPrice: false, kind: "changed" }),
-    ).toEqual(['Changed. At booking: "Large".']);
+    ).toEqual(['Changed. At order: "Large".']);
   });
 
   test("says the booking left the question blank", () => {
     expect(
       noteLines({ atBooking: null, changesPrice: false, kind: "changed" }),
-    ).toEqual(["Changed. At booking: no answer."]);
+    ).toEqual(["Changed. At order: no answer."]);
   });
 
   test("warns that the price was not updated", () => {
     expect(
       noteLines({ atBooking: "Large", changesPrice: true, kind: "changed" }),
     ).toEqual([
-      'Changed. At booking: "Large".',
+      'Changed. At order: "Large".',
       "Warning: This answer changes the price. The price was not updated.",
     ]);
   });
@@ -97,21 +97,21 @@ describe("noteLines", () => {
     expect(
       noteLines({ answer: "Big", kind: "reworded", question: "Size?\nPick" }),
     ).toEqual([
-      'When they booked, the question said: "Size? / Pick".',
-      'When they booked, the answer said: "Big".',
+      'When they ordered, the question said: "Size? / Pick".',
+      'When they ordered, the answer said: "Big".',
     ]);
   });
 
   test("quotes only the old question wording when the answer kept its words", () => {
     expect(
       noteLines({ answer: null, kind: "reworded", question: "Size?" }),
-    ).toEqual(['When they booked, the question said: "Size?".']);
+    ).toEqual(['When they ordered, the question said: "Size?".']);
   });
 
   test("quotes only the old answer wording when the question kept its words", () => {
     expect(
       noteLines({ answer: "Big", kind: "reworded", question: null }),
-    ).toEqual(['When they booked, the answer said: "Big".']);
+    ).toEqual(['When they ordered, the answer said: "Big".']);
   });
 
   test("names a deleted question", () => {
@@ -130,7 +130,7 @@ describe("answerRows", () => {
     expect(answerRows([booked({ answer: "Small", changed: true })])).toEqual([
       {
         answer: "Small",
-        notes: ['Changed. At booking: "Large".'],
+        notes: ['Changed. At order: "Large".'],
         question: "Shirt size?",
       },
     ]);
@@ -140,7 +140,7 @@ describe("answerRows", () => {
     expect(answerRows([booked({ answer: null, changed: true })])).toEqual([
       {
         answer: "No answer",
-        notes: ['Changed. At booking: "Large".'],
+        notes: ['Changed. At order: "Large".'],
         question: "Shirt size?",
       },
     ]);
@@ -190,8 +190,8 @@ describe("atBookingHints", () => {
       ]),
     ).toEqual(
       new Map([
-        [1, 'Changed. At booking: "Large".'],
-        [3, "Changed. At booking: no answer."],
+        [1, 'Changed. At order: "Large".'],
+        [3, "Changed. At order: no answer."],
       ]),
     );
   });
@@ -208,7 +208,7 @@ describe("AttendeeAnswersTable", () => {
       "Answers",
       "Shirt size?",
       ">Small<br>",
-      "<small>Changed. At booking: &quot;Large&quot;.</small>",
+      "<small>Changed. At order: &quot;Large&quot;.</small>",
       "<small>Warning: This answer changes the price. The price was not updated.</small>",
     ]);
   });

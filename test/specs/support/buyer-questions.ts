@@ -264,7 +264,7 @@ export const expectTicketAnswersOnPage = async (
   for (const [index, answer] of answers.entries()) {
     assertStringIncludes(
       page,
-      `${question} (${listingName}, ticket ${index + 1}) ${answer}`,
+      `${question} (${listingName}, item ${index + 1}) ${answer}`,
     );
   }
 };

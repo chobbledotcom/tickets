@@ -66,7 +66,7 @@ export const holderOfExternalLink = async ({
   return {
     attendee: requireValue(
       await getAttendeeRaw(holder.linkId),
-      `Attendee ${holder.linkId} is missing`,
+      `Customer ${holder.linkId} is missing`,
     ),
     kind: "attendee",
   };

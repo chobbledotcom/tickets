@@ -19,12 +19,12 @@ import { testAttendee } from "#test-utils/factories.ts";
 
 const CSV_DOMAIN = "calendar.example.com";
 const ATTENDEE_HEADER =
-  "Name,Email,Phone,Address,Special Instructions,Quantity,Registered,Price Paid,Transaction ID,Checked In,Ticket Token,Ticket URL";
+  "Name,Email,Phone,Address,Special Instructions,Quantity,Ordered,Price Paid,Transaction ID,Checked In,Order Token,Order URL";
 const CALENDAR_HEADER = `Listing,Type,Date,${ATTENDEE_HEADER}`;
 const ATTENDEE_ROW = `John Doe,john@example.com,,,,1,2024-01-01T12:00:00.000Z,0.00,,0,test-token-1,https://${CSV_DOMAIN}/t/test-token-1`;
-const CALENDAR_ROW = `Bouncy Castle,Attendee,2026-03-15,${ATTENDEE_ROW}`;
+const CALENDAR_ROW = `Bouncy Castle,Customer,2026-03-15,${ATTENDEE_ROW}`;
 const ATTENDEE_ADDRESS_ROW = `John Doe,john@example.com,,1 High St,,1,2024-01-01T12:00:00.000Z,0.00,,0,test-token-1,https://${CSV_DOMAIN}/t/test-token-1`;
-const CALENDAR_ADDRESS_ROW = `Bouncy Castle,Attendee,2026-03-15,${ATTENDEE_ADDRESS_ROW}`;
+const CALENDAR_ADDRESS_ROW = `Bouncy Castle,Customer,2026-03-15,${ATTENDEE_ADDRESS_ROW}`;
 const LOGISTICS_HEADER = `${CALENDAR_HEADER},Start Agent,Start Time,End Agent,End Time,Map (Google),Map (Apple)`;
 
 const calAttendee = (
@@ -81,7 +81,7 @@ describe("generateCalendarCsv", () => {
       ),
     ).toEqual([
       CALENDAR_HEADER,
-      `Bouncy Castle,Attendee,2026-03-15 to 2026-03-17,${ATTENDEE_ROW}`,
+      `Bouncy Castle,Customer,2026-03-15 to 2026-03-17,${ATTENDEE_ROW}`,
     ]);
   });
 
@@ -92,8 +92,8 @@ describe("generateCalendarCsv", () => {
     ]);
     expect(csv.split("\n")).toEqual([
       `Listing,Type,Listing Date,Date,${ATTENDEE_HEADER}`,
-      `Bouncy Castle,Attendee,2026-06-15 15:00,2026-03-15,${ATTENDEE_ROW}`,
-      `Plain Listing,Attendee,,2026-03-15,${ATTENDEE_ROW}`,
+      `Bouncy Castle,Customer,2026-06-15 15:00,2026-03-15,${ATTENDEE_ROW}`,
+      `Plain Listing,Customer,,2026-03-15,${ATTENDEE_ROW}`,
     ]);
   });
 
@@ -104,8 +104,8 @@ describe("generateCalendarCsv", () => {
     ]);
     expect(csv.split("\n")).toEqual([
       `Listing,Type,Listing Location,Date,${ATTENDEE_HEADER}`,
-      `Bouncy Castle,Attendee,Village Hall,2026-03-15,${ATTENDEE_ROW}`,
-      `Plain Listing,Attendee,,2026-03-15,${ATTENDEE_ROW}`,
+      `Bouncy Castle,Customer,Village Hall,2026-03-15,${ATTENDEE_ROW}`,
+      `Plain Listing,Customer,,2026-03-15,${ATTENDEE_ROW}`,
     ]);
   });
 
@@ -113,7 +113,7 @@ describe("generateCalendarCsv", () => {
     const csv = generateCalendarCsv([calAttendee({ date: "2026-03-20" })]);
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
-      `Bouncy Castle,Attendee,2026-03-20,${ATTENDEE_ROW}`,
+      `Bouncy Castle,Customer,2026-03-20,${ATTENDEE_ROW}`,
     ]);
   });
 
@@ -123,7 +123,7 @@ describe("generateCalendarCsv", () => {
     ]);
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
-      `"Listing, Special",Attendee,2026-03-15,${ATTENDEE_ROW}`,
+      `"Listing, Special",Customer,2026-03-15,${ATTENDEE_ROW}`,
     ]);
   });
 
@@ -139,7 +139,7 @@ describe("generateCalendarCsv", () => {
     ]);
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
-      `Bouncy Castle,Attendee,2026-03-15,John Doe,john@example.com,,,,2,2024-01-15T10:30:00.000Z,20.00,pi_abc,1,test-token-1,https://${CSV_DOMAIN}/t/test-token-1`,
+      `Bouncy Castle,Customer,2026-03-15,John Doe,john@example.com,,,,2,2024-01-15T10:30:00.000Z,20.00,pi_abc,1,test-token-1,https://${CSV_DOMAIN}/t/test-token-1`,
     ]);
   });
 
@@ -155,7 +155,7 @@ describe("generateCalendarCsv", () => {
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
       CALENDAR_ROW,
-      `Other Listing,Attendee,2026-03-15,Jane Smith,john@example.com,,,,1,2024-01-01T12:00:00.000Z,0.00,,0,test-token-1,https://${CSV_DOMAIN}/t/test-token-1`,
+      `Other Listing,Customer,2026-03-15,Jane Smith,john@example.com,,,,1,2024-01-01T12:00:00.000Z,0.00,,0,test-token-1,https://${CSV_DOMAIN}/t/test-token-1`,
     ]);
   });
 
@@ -163,7 +163,7 @@ describe("generateCalendarCsv", () => {
     const csv = generateCalendarCsv([calAttendee({ date: null })]);
     expect(csv.split("\n")).toEqual([
       CALENDAR_HEADER,
-      `Bouncy Castle,Attendee,,${ATTENDEE_ROW}`,
+      `Bouncy Castle,Customer,,${ATTENDEE_ROW}`,
     ]);
   });
 
@@ -230,7 +230,7 @@ describe("generateCalendarCsv", () => {
       expect(csv.split("\n")).toEqual([
         LOGISTICS_HEADER,
         `${CALENDAR_ADDRESS_ROW},Van A,,,,${googleMapsUrl("1 High St")},${appleMapsUrl("1 High St")}`,
-        `Workshop,Attendee,2026-03-15,${ATTENDEE_ROW},,,,,,`,
+        `Workshop,Customer,2026-03-15,${ATTENDEE_ROW},,,,,,`,
       ]);
     });
 
@@ -294,7 +294,7 @@ describe("generateCalendarCsv", () => {
       expect(csv.split("\n")).toEqual([
         CALENDAR_HEADER,
         "Boiler Room,Service event,2026-03-15,Boiler Service,john@example.com,,,,1,2024-01-01T12:00:00.000Z,0.00,,0,svc-token,",
-        `Boiler Room,Attendee,2026-03-15,Jane Doe,john@example.com,,,,1,2024-01-01T12:00:00.000Z,0.00,,0,att-token,https://${CSV_DOMAIN}/t/att-token`,
+        `Boiler Room,Customer,2026-03-15,Jane Doe,john@example.com,,,,1,2024-01-01T12:00:00.000Z,0.00,,0,att-token,https://${CSV_DOMAIN}/t/att-token`,
       ]);
     });
 

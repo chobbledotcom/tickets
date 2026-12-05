@@ -122,7 +122,7 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Save Attendee",
+          "Save Customer",
           "John Doe",
           "john@example.com",
           "555-1234",
@@ -165,7 +165,7 @@ describeWithEnv(
           "Edit Page Listing",
         );
         // The editor renders a quantity box per listing.
-        expectIncludesAll(html, ["Save Attendee", 'name="qty']);
+        expectIncludesAll(html, ["Save Customer", 'name="qty']);
       });
 
       test("edit page shows checked-in badge for checked-in attendee", async () => {

@@ -31,7 +31,7 @@ When(
   async function (this: TicketsWorld, who: string): Promise<void> {
     const browser = await openActionsAsOwner(this, who);
     await browser.clickLink("Edit");
-    await browser.submitForm({}, "Save Attendee");
+    await browser.submitForm({}, "Save Customer");
     assertStringIncludes(browser.pageText, `Updated ${who}`);
   },
 );

@@ -86,6 +86,6 @@ export const editAttendeeForm = async (
 ): Promise<void> => {
   const browser = await openAttendeePage(world, attendeeId, "/edit");
   const { ticked, values } = build(browser);
-  await fillInAndSend(browser, values, "Save Attendee", ticked);
+  await fillInAndSend(browser, values, "Save Customer", ticked);
   keepsWhatTheOrganiserSaw(world, browser);
 };

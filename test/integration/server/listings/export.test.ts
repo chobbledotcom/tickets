@@ -48,7 +48,7 @@ describeWithEnv("server listings > export", { db: true }, () => {
 
       const csv = await fetchListingExportCsv(listing.id, cookie);
       expectIncludesAll(csv, [
-        "Name,Email,Phone,Address,Special Instructions,Quantity,Registered",
+        "Name,Email,Phone,Address,Special Instructions,Quantity,Ordered",
         "John Doe",
         "john@example.com",
         "Jane Smith",

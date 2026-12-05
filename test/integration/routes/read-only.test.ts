@@ -131,7 +131,7 @@ describeWithEnv(
       expect(res.headers.get("location")).not.toBe("/read-only");
     });
 
-    test("groups on listings page show Registration Closed in read-only mode", async () => {
+    test("groups on listings page show Closed in read-only mode", async () => {
       const { assignListingsToGroup } = await import(
         "#db/groups/membership/package-writes.ts"
       );
@@ -156,7 +156,7 @@ describeWithEnv(
       await assignListingsToGroup([roListing.id], group.id);
       const res = await handleRequest(mockRequest("/listings"));
       const html = await res.text();
-      expectIncludesAll(html, ["Read Only Group", "Registration Closed"]);
+      expectIncludesAll(html, ["Read Only Group", "Closed"]);
     });
 
     test("GET /ticket/my-listing is allowed (view form)", async () => {

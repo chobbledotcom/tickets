@@ -6,11 +6,11 @@
   "guide.sections.getting_help": "Getting help",
   "guide.sections.listings": "Listings",
   "guide.sections.modifiers": "Modifiers",
-  "guide.sections.booking_questions": "Booking questions",
+  "guide.sections.booking_questions": "Checkout questions",
   "guide.sections.public_links": "Public links",
   "guide.sections.public_site": "Public site",
   "guide.sections.packages": "Packages",
-  "guide.sections.time_slots": "Time slots and ticket types",
+  "guide.sections.time_slots": "Time slots and price types",
   "guide.sections.import_export": "Import & export",
   "guide.sections.payments": "Payments",
   "guide.sections.tax": "Tax",
@@ -50,7 +50,7 @@
   "guide.sections.servicing": "Servicing",
   "guide.sections.logistics": "Logistics & deliveries",
   "guide.sections.images": "Image library",
-  "guide.sections.attendee_statuses": "Attendee statuses",
-  "guide.sections.attendees": "Attendees",
+  "guide.sections.attendee_statuses": "Customer statuses",
+  "guide.sections.attendees": "Customers",
   "guide.sections.text_formatting": "Text formatting"
 }

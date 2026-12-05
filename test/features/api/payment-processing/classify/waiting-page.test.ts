@@ -65,7 +65,7 @@ describeWithEnv(
       const page = await waitingPageOf(result);
       expectIncludesAll(page, [
         "We have not received your payment yet",
-        "If you have paid, your ticket will be sent to you by email.",
+        "If you have paid, your order confirmation will be sent to you by email.",
         'href="/payment/success?session_id=cs_unpaid"',
         "Check again",
       ]);

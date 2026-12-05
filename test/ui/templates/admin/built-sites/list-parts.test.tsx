@@ -41,7 +41,7 @@ test("renders a site's link, URL, status, channel, and host id", () => {
   expectIncludesAll(html, [
     'href="/admin/built-sites/42">Child site</a>',
     "https://child.example",
-    "Assigned (attendee #17)",
+    "Assigned (order #17)",
     "beta",
     "host-42",
   ]);

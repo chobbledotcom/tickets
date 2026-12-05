@@ -205,7 +205,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
         stripeRefundRequestShape("pi_bal_stale", 1500),
       ]);
       const html = await response.text();
-      assertStringIncludes(html, "balance for this booking changed");
+      assertStringIncludes(html, "balance for this order changed");
       // The live balance is untouched — still outstanding.
       const state = await getAttendeeBalanceState(attendeeId);
       expect(state?.remainingBalance).toBe(500);

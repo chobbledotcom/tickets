@@ -48,7 +48,7 @@ describeWithEnv(
         assertStringIncludes(body, "Add-on");
         assert(!body.includes(`href="/ticket/${child.slug}"`));
         expectIncludesAll(body, [
-          "Available as an add-on to another booking",
+          "Available as an add-on to another order",
           // The parent keeps its normal Book link.
           `href="/ticket/${parent.slug}"`,
         ]);
@@ -62,7 +62,7 @@ describeWithEnv(
 
         const body = await publicBody("/listings");
         assertStringIncludes(body, `href="/ticket/${child.slug}"`);
-        assert(!body.includes("Available as an add-on to another booking"));
+        assert(!body.includes("Available as an add-on to another order"));
       });
 
       test("a parent whose only child is sold out renders sold out", async () => {
@@ -154,7 +154,7 @@ describeWithEnv(
           const { child } = await c.setup();
           const body = await publicBody("/listings");
           assertStringIncludes(body, "Add-on");
-          assert(!body.includes("Available as an add-on to another booking"));
+          assert(!body.includes("Available as an add-on to another order"));
           assert(!body.includes(`href="/ticket/${child.slug}"`));
           assertStringIncludes(body, "Currently Unavailable");
         });
@@ -195,7 +195,7 @@ describeWithEnv(
         await setupSoldOutChild();
         const body = await publicBody("/listings");
         expectIncludesAll(body, ["Add-on", "Sold Out"]);
-        assert(!body.includes("Available as an add-on to another booking"));
+        assert(!body.includes("Available as an add-on to another order"));
       });
 
       test("a parent + child sharing a capped group with 1 spot is sold out", async () => {
@@ -256,7 +256,7 @@ describeWithEnv(
           parent: { maxQuantity: 3, minQuantity: 3, name: "Base unit" },
         });
         const body = await publicBody("/listings");
-        assert(!body.includes("Available as an add-on to another booking"));
+        assert(!body.includes("Available as an add-on to another order"));
         expectIncludesAll(body, [parent.name, child.name]);
       });
 
@@ -336,7 +336,7 @@ describeWithEnv(
         await setupOneSpotPool();
         const body = await publicBody("/listings");
         assertStringIncludes(body, "Add-on");
-        assert(!body.includes("Available as an add-on to another booking"));
+        assert(!body.includes("Available as an add-on to another order"));
       });
 
       test("a child whose only parent shares a 2-spot capped group shows the add-on note", async () => {

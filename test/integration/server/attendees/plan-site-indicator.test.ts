@@ -28,7 +28,7 @@ import { adminGet } from "#test-utils/session.ts";
 
 /** The words of the warning about a plan with no site. */
 const PLAN_WARNING =
-  "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page. Then click Re-send notification on the attendee's Actions tab.";
+  "Site Plan: no site is assigned yet. Add or build sites on the Built Sites page. Then click Re-send notification on the customer's Actions tab.";
 
 const nothingMore = (): Promise<void> => Promise.resolve();
 
@@ -313,7 +313,7 @@ describeWithEnv(
           expect(page.status).toBe(200);
           assertStringIncludes(
             await page.text(),
-            `${buyers} attendees on this page have warnings`,
+            `${buyers} customers on this page have warnings`,
           );
         }));
 
@@ -373,12 +373,12 @@ describeWithEnv(
 
           expect([one.reads, many.reads]).toEqual([1, 1]);
           expectIncludesAll(one.text, [
-            "1 attendee has warnings about their whole booking",
+            "1 customer has warnings about their whole order",
             PLAN_WARNING,
           ]);
           assertStringIncludes(
             many.text,
-            "4 attendees have warnings about their whole booking",
+            "4 customers have warnings about their whole order",
           );
         }));
     });

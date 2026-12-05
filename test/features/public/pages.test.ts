@@ -402,7 +402,7 @@ describeWithEnv("public listing pages", { db: true, triggers: true }, () => {
         "Packages",
         "Weekend Bundle",
         "Zephyr Bundle",
-        "All bookable listings",
+        "All listings",
         "Regular Group",
       ].map(wherePageSays);
       expect(inOrder).toEqual([...inOrder].toSorted((a, b) => a - b));

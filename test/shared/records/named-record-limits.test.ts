@@ -124,7 +124,7 @@ const CASES: readonly NamedRecordCase[] = [
   },
   {
     create: (name) => statusRecord.create(statusInput(name)),
-    name: "Attendee status",
+    name: "Customer status",
   },
 ];
 

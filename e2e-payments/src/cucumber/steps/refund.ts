@@ -59,7 +59,7 @@ const requireDeleteReachable = async (world: LiveWorld): Promise<void> => {
     "Refund action offered after the refund",
   );
   // Prove Delete reachability through the real control: clicking it must open
-  // the enabled Delete Attendee confirmation form (which is then abandoned).
+  // the enabled Delete Customer confirmation form (which is then abandoned).
   await owner.clickLink(await catalogWords("common", "common.delete"));
   const confirm = await attendeeCatalogButtons(
     owner,
@@ -67,7 +67,7 @@ const requireDeleteReachable = async (world: LiveWorld): Promise<void> => {
   );
   if ((await confirm.count()) !== 1 || !(await confirm.first().isEnabled())) {
     throw new Error(
-      "the Delete action does not open an enabled Delete Attendee confirmation",
+      "the Delete action does not open an enabled Delete Customer confirmation",
     );
   }
 };

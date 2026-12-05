@@ -37,7 +37,7 @@ describeWithEnv("answers of a form-created attendee", { db: true }, () => {
 
     expect(edited.status).toBe(302);
     expect(textOf((await owner.get(attendee)).html)).toContain(
-      "Listing note (Disco A) Ava Changed. At booking: no answer.",
+      "Listing note (Disco A) Ava Changed. At order: no answer.",
     );
   });
 });

@@ -211,7 +211,7 @@ const commitDoorMoves = async (
       checkedIn ? "admit" : "release",
       moves,
       (move) =>
-        `Attendee checked ${checkedIn ? "in" : "out"} ${ticketsWord(move.count)} for '${listingName(move.listingId)}'`,
+        `Customer checked ${checkedIn ? "in" : "out"} ${ticketsWord(move.count)} for '${listingName(move.listingId)}'`,
     ),
   );
 };

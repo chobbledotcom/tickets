@@ -82,7 +82,7 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     const browser = scenarioBrowser(this);
     assertStringIncludes(browser.pageText, "Thank you for your order");
-    await browser.clickLink("View your ticket");
+    await browser.clickLink("View your order");
     assertStringIncludes(browser.pageText, SETUP_SHIFT);
     assert(!browser.pageText.includes(GATE_SHIFT));
     assert(!browser.pageText.includes(CLEARUP_SHIFT));

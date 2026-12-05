@@ -214,7 +214,7 @@ describeWithEnv(
       assert(
         !html.includes(`action="/admin/listing/${listing.id}/refund-all"`),
       );
-      assert(!html.includes("Refund All Attendees"));
+      assert(!html.includes("Refund All Customers"));
     });
 
     test("a review after the first refund batch stops every provider send", async () => {
@@ -342,7 +342,7 @@ describeWithEnv(
           await withRefundMock(refundIsRejected, async (mockRefund) => {
             await expectFlashRedirect(
               `/admin/listing/${listing.id}/refund-all`,
-              "This attendee has older payment history that cannot be refunded here. Refund it directly through the payment provider. No money was sent.",
+              "This customer has older payment history that cannot be refunded here. Refund it directly through the payment provider. No money was sent.",
               false,
             )(await postRefundAll(listing));
             expect(mockRefund.calls).toEqual([]);

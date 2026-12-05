@@ -141,7 +141,7 @@ describe("scanner bundle", {
 
     show({ status: "not_found" });
     expect(h.statusEl.textContent).toBe(
-      "This ticket was not found. Check that it is for this event.",
+      "This ticket was not found. Check that it is for this listing.",
     );
     assertStringIncludes(h.statusEl.className, "scanner-status-error");
 

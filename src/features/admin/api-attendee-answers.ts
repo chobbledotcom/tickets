@@ -181,7 +181,7 @@ const parseAnswer = (
   const question = context.questionsById.get(entry.questionId);
   const scoped = entry.line !== undefined && entry.line !== null;
   if (!question || (!scoped && asksEachLine(question))) {
-    return errorResult(`${at} names a question this booking does not ask`);
+    return errorResult(`${at} names a question this order does not ask`);
   }
   const kind = readAnswerKind(entry, question, at);
   if (!kind.ok) return kind;

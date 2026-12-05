@@ -63,7 +63,7 @@ describe("group fields", () => {
       name: "Example group",
     });
     expect(form.validate(blank)).toEqual({
-      error: "Max attendees is required",
+      error: "Max quantity is required",
       valid: false,
     });
     const zero = new FormParams({
@@ -90,7 +90,9 @@ describe("group fields", () => {
       type: "checkbox-group",
     });
     expect(showHidden).toMatchObject({
-      options: [{ label: "Show hidden listings on this group's booking page" }],
+      options: [
+        { label: "Show hidden listings on this group's checkout page" },
+      ],
     });
   });
 

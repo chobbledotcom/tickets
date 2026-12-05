@@ -161,7 +161,7 @@ describeWithEnv(
       await deactivateTestListing(only.id);
       const after = await (await adminGet(`/admin/groups/${group.id}`)).text();
       assert(!after.includes(`/ticket/${group.slug}`));
-      assertStringIncludes(after, "isn't currently bookable");
+      assertStringIncludes(after, "isn't currently for sale");
     });
 
     test("a regular group can share a concealed-package member", async () => {

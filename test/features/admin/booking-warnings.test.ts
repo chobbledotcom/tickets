@@ -93,15 +93,13 @@ describeWithEnv("booking warnings", { db: true }, () => {
     });
 
     expect(warnings.top).toEqual([
-      "Long weekend is designed for up to 1 day, but the booking spans 2.",
+      "Long weekend is designed for up to 1 day, but the order spans 2.",
     ]);
     expect(warnings.byListing).toEqual(
       new Map([
         [
           listing.id,
-          [
-            "Long weekend is designed for up to 1 day, but the booking spans 2.",
-          ],
+          ["Long weekend is designed for up to 1 day, but the order spans 2."],
         ],
       ]),
     );

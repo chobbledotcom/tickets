@@ -189,7 +189,7 @@ describeWithEnv(
           },
         ];
         const html = ticketViewPage(cards);
-        assertStringIncludes(html, "1 Ticket");
+        assertStringIncludes(html, "1 item");
       });
 
       test("shows '2 Tickets' for multiple tickets", () => {
@@ -210,7 +210,7 @@ describeWithEnv(
           },
         ];
         const html = ticketViewPage(cards);
-        assertStringIncludes(html, "2 Tickets");
+        assertStringIncludes(html, "2 items");
       });
     });
 

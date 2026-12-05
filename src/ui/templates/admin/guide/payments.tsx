@@ -47,17 +47,16 @@ export const paymentsSections = (): GuideSection[] => [
         "what_is_booking_fee",
         <>
           <p>
-            The booking fee is an extra percentage you can add to ticket prices
-            at checkout. For example, a 2% booking fee on a{" "}
-            {formatCurrency(1000)} ticket means the attendee pays{" "}
-            {formatCurrency(1020)} in total.
+            The order fee is an extra percentage you can add to prices at
+            checkout. For example, a 2% order fee on a {formatCurrency(1000)}{" "}
+            item means the buyer pays {formatCurrency(1020)} in total.
           </p>
           <p>
             Set it in <a href="/admin/settings">Settings</a> under{" "}
-            <strong>Booking Fee</strong>. The section appears only when a
-            payment company is set up. Enter a percentage from 0 to 10. Set it
-            to 0 or leave it blank to switch the fee off. The fee is added
-            automatically at checkout.
+            <strong>Order Fee</strong>. The section appears only when a payment
+            company is set up. Enter a percentage from 0 to 10. Set it to 0 or
+            leave it blank to switch the fee off. The fee is added automatically
+            at checkout.
           </p>
         </>,
       ),
@@ -127,12 +126,12 @@ export const paymentsSections = (): GuideSection[] => [
             <strong>{t("fields.listing.duration_days")}</strong> sets how many
             days in a row one booking covers — handy for multi-night stays or
             multi-day passes. Leave it at 1 for a normal single-day booking, or
-            set it up to {MAX_DURATION_DAYS} days. The attendee picks a start
+            set it up to {MAX_DURATION_DAYS} days. The customer picks a start
             date, and their booking runs that many days from it.
           </p>
           <p>
             Every day the booking covers must have room, or the booking cannot
-            be made. On the ticket and in the attendee table, the booking shows
+            be made. On the order and in the customer table, the booking shows
             as a date range instead of a single day. The field appears only on
             daily listings.
           </p>

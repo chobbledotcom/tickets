@@ -78,7 +78,7 @@ describeWithEnv(
       expect(sent.status).toBe(200);
       expect(textOf(sent.html)).toContain(REFUSED);
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco B, ticket 1) Ben",
+        "Pupil name (Disco B, item 1) Ben",
       );
     });
 
@@ -90,10 +90,10 @@ describeWithEnv(
       expect(sent.status).toBe(302);
       const page = await attendeePage(shop);
       expect(page).toContain(
-        "Pupil name (Disco A, ticket 1) Ava Pupil name (Disco A, ticket 2) Amy",
+        "Pupil name (Disco A, item 1) Ava Pupil name (Disco A, item 2) Amy",
       );
       expect(page).toContain(
-        "Pupil name (Disco B, ticket 1) Ben No longer booked",
+        "Pupil name (Disco B, item 1) Ben No longer in the order",
       );
     });
 
@@ -104,7 +104,7 @@ describeWithEnv(
       });
 
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco B, ticket 1) Ben",
+        "Pupil name (Disco B, item 1) Ben",
       );
     });
 
@@ -114,7 +114,7 @@ describeWithEnv(
 
         expect([answer.status, answer.body]).toEqual([400, { error: reason }]);
         expect(await attendeePage(shop)).toContain(
-          "Pupil name (Disco B, ticket 1) Ben",
+          "Pupil name (Disco B, item 1) Ben",
         );
       });
     }
@@ -127,7 +127,7 @@ describeWithEnv(
       expect(answer.status).toBe(200);
       expect(await attendeeIds(shop.api, shop.discoB)).toEqual([]);
       expect(await attendeePage(shop)).toContain(
-        "Pupil name (Disco B, ticket 1) Ben No longer booked",
+        "Pupil name (Disco B, item 1) Ben No longer in the order",
       );
     });
   },

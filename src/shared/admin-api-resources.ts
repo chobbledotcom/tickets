@@ -250,16 +250,17 @@ export type AdminApiChild = {
 
 /** The id param a resource's routes use: the label lowercased plus "Id"
  *  ("Attribute" answers "attributeId"). */
-export const adminApiIdParam = (label: string): string =>
-  `${label.toLowerCase()}Id`;
+export const adminApiIdParam = (label: string, idParam?: string): string =>
+  idParam ?? `${label.toLowerCase()}Id`;
 
 /** Whether a custom route's subpath names the resource's id param. A route
  *  without it ("lookup", "contact") is not about one row, so a call passes no
  *  id. */
 export const adminApiCustomRouteTakesId = (
-  entry: Pick<AdminApiResource, "label">,
+  entry: Pick<AdminApiResource, "label" | "idParam">,
   route: Pick<AdminApiCustomRoute, "subpath">,
-): boolean => route.subpath.includes(`:${adminApiIdParam(entry.label)}`);
+): boolean =>
+  route.subpath.includes(`:${adminApiIdParam(entry.label, entry.idParam)}`);
 
 /** A server-side custom route declared for the docs and the route keys. */
 export type AdminApiCustomRoute = {
@@ -298,8 +299,12 @@ export type AdminApiResource = {
   feature?: AdminFeatureKey;
   /** The write fields of a resource whose only write keys are its field list. */
   fields?: FieldSpecs;
+  /** The id param this resource's routes use. A resource whose display label
+   *  does not name its route param sets this. */
+  idParam?: string;
   /** The display name the server logs and confirms with ("Attribute"). The
-   *  single-envelope key and the id param name derive from it lowercased. */
+   *  single-envelope key and, without an override, the id param name derive
+   *  from it lowercased. */
   label: string;
   /** Absent on a create-only resource that serves no collection route. */
   listSchema?: v.GenericSchema;
@@ -346,10 +351,11 @@ export const ADMIN_API_RESOURCES = {
     updateBodySchema: attendeeStatusApi.bodies.update,
   },
   attendees: {
+    idParam: "attendeeId",
     // The create and the update are the standard routes this surface serves.
     // A booking needs the server's full validation, so the table declares no
     // client body schema. The server owns the request shape.
-    label: "Attendee",
+    label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),

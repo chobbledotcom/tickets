@@ -234,7 +234,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
     const html = await attendeeEditHtml(result);
     assertStringIncludes(
       html,
-      "Base unit needs one of its child listings booked too (Add-on, Extra). Add one on the attendee's Edit tab.",
+      "Base unit needs one of its child listings booked too (Add-on, Extra). Add one on the customer's Edit tab.",
     );
   });
 

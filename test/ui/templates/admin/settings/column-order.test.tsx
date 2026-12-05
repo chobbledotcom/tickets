@@ -52,15 +52,15 @@ describe("column order settings forms", () => {
 
     expectIncludesAll(html, [
       'action="/admin/settings/attendee-column-order"',
-      "<h2>Attendee table columns</h2>",
+      "<h2>Customer table columns</h2>",
       `placeholder="${definition.defaultTemplate}"`,
       `value="${saved}"`,
     ]);
     assert(!html.includes('value="{{profit}}"'));
     expectIncludesAll(html, [
       availableTags(definition.keys),
-      "A column is hidden when no attendee has data",
-      "Save attendee columns",
+      "A column is hidden when no customer has data",
+      "Save customer columns",
     ]);
   });
 });

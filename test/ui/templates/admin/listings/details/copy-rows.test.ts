@@ -30,11 +30,7 @@ describe("listing details table copy rows", () => {
       maxPrice: 2000,
       unitPrice: 1500,
     });
-    expectIncludesAll(rows, [
-      "<th>Ticket Price</th>",
-      "£15",
-      "pay more: £15–£20",
-    ]);
+    expectIncludesAll(rows, ["<th>Price</th>", "£15", "pay more: £15–£20"]);
   });
 
   test("pay-more without headroom names the enabled state", () => {
@@ -125,7 +121,7 @@ describe("listing details table copy rows", () => {
     });
     expectIncludesAll(rows, [
       "<th>Renewal</th>",
-      "<td>1 month(s) per ticket</td>",
+      "<td>1 month(s) per item</td>",
       "<th>Non-Transferable</th>",
       "<td>Yes — ID verification required at entry</td>",
       "<th>Hidden</th>",

@@ -58,8 +58,8 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     // Two units priced as one line, labelled with the quantity.
     expectIncludesAll(html, [
       "2× Workshop",
-      // Booking fee (10% of 2000) added as an extra line.
-      "Booking fee",
+      // Order fee (10% of 2000) added as an extra line.
+      "Order fee",
       formatCurrency(200),
       // Total = 2000 + 200 booking fee.
       formatCurrency(2200),

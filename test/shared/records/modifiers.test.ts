@@ -31,7 +31,7 @@ const modifierInput = (
 const NEEDS_CODE = "A promo-code modifier needs a code";
 const NO_VISITS = "Optional add-ons cannot require previous bookings";
 const childOnly = (name: string) =>
-  `'${name}' is an opt-in add-on reachable only through a required child listing, so no booking page would offer it — scope it to the parent (or another bookable listing), or remove it as a child, before saving.`;
+  `'${name}' is an opt-in add-on reachable only through a required child listing, so no checkout page would offer it — scope it to the child listing.`;
 
 /** The rule's answer for a new modifier: null when it passes. */
 const createError = async (overrides: Partial<ModifierInput>) => {

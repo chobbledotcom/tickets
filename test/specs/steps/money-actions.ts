@@ -210,7 +210,7 @@ Then(
     // handed back, and the 10.00 the listing is down overall.
     const amountOn = (label: string): string =>
       breakdownRowAmount(breakdown, label);
-    expect(amountOn("Gross ticket sales")).toBe(formatSignedCurrency(5000));
+    expect(amountOn("Gross sales")).toBe(formatSignedCurrency(5000));
     expect(amountOn("Income corrections")).toBe(formatSignedCurrency(-1000));
     // The two subtotal rows drop a leading plus but keep a real minus.
     expect(amountOn("Total income earned")).toBe(

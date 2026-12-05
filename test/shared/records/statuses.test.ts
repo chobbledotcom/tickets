@@ -18,7 +18,7 @@ import { describeRecord } from "#test-utils/record-labels.ts";
 import { describeRuleCases } from "#test-utils/rule-cases.ts";
 
 const PAID_RESERVATION =
-  "A paid status can't also be a reservation. A paid status marks the balance as paid. A reservation holds a deposit that comes back as a bill. Only one of them can describe what the attendee owes.";
+  "A paid status can't also be a reservation. A paid status marks the balance as paid. A reservation holds a deposit that comes back as a bill. Only one of them can describe what the customer owes.";
 
 const createStatus = async (name: string) =>
   (await writtenRow(statusRecord.create(statusInput(name)))).id;
@@ -56,12 +56,12 @@ describeRuleCases("the status rule", statusRule, [
   ],
 ]);
 
-describeRecord(statusRecord, "Attendee status", "Name", () => {
+describeRecord(statusRecord, "Customer status", "Name", () => {
   test("creates a status and logs it with the status name", async () => {
     await expectWrittenAndLogged(
       statusRecord.create(statusInput("Waiting")),
       { isReservation: false, name: "Waiting" },
-      ["Attendee status 'Waiting' created"],
+      ["Customer status 'Waiting' created"],
     );
   });
 
@@ -80,7 +80,7 @@ describeRecord(statusRecord, "Attendee status", "Name", () => {
     await expectWrittenAndLogged(
       statusRecord.update(id, statusInput("After")),
       { id, name: "After" },
-      ["Attendee status 'After' updated", "Attendee status 'Before' created"],
+      ["Customer status 'After' updated", "Customer status 'Before' created"],
     );
   });
 
@@ -101,8 +101,8 @@ describeRecord(statusRecord, "Attendee status", "Name", () => {
 
   test("deletes a status nothing holds and logs it", async () => {
     await expectCreateThenDelete(statusRecord, statusInput("Spare"), [
-      "Attendee status 'Spare' deleted",
-      "Attendee status 'Spare' created",
+      "Customer status 'Spare' deleted",
+      "Customer status 'Spare' created",
     ]);
   });
 
@@ -121,7 +121,7 @@ describeRecord(statusRecord, "Attendee status", "Name", () => {
 
     await expectRefused(
       statusRecord.remove(id, "not a status id"),
-      "Choose another status for its attendees before deleting",
+      "Choose another status for its customers before deleting",
     );
     expect(await statusRecord.remove(id, confirmed.id)).toEqual({
       kind: "deleted",

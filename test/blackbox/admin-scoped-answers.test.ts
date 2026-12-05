@@ -342,7 +342,7 @@ describeWithEnv(
       expect(await textareaValue(owner, id, fieldOn(first))).toBe("");
       const history = textOf((await owner.get(`/admin/attendees/${id}`)).html);
       expect(history).toContain(
-        "No answer Changed. At booking: &quot;Day 1&quot;.",
+        "No answer Changed. At order: &quot;Day 1&quot;.",
       );
       expect(await textareaValue(owner, id, fieldOn(second))).toBe(
         "Edited day 2",
@@ -456,7 +456,7 @@ describeWithEnv(
         qty0: "1",
       });
       expect(rejected.html).toContain(
-        "Pupil name (Disco A, ticket 2) is for a ticket that you removed. To remove the ticket, put its answer back as it was and save. Then click Delete these answers in the warning. To edit the answer, keep the ticket booked.",
+        "Pupil name (Disco A, item 2) is for an item that you removed. To remove the item, put its answer back as it was and save. Then click Delete these answers in the warning. To edit the answer, keep the item in the order.",
       );
       expect(rejected.html).toContain("Keep my draft");
       expect(rejected.html).toContain("Changed hidden ticket");

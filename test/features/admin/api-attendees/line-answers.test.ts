@@ -24,7 +24,7 @@ describeWithEnv(
         400,
         (body: { error: string }) => {
           expect(body.error).toBe(
-            "answers[0] names a question this booking does not ask",
+            "answers[0] names a question this order does not ask",
           );
         },
       );

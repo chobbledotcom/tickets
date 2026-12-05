@@ -101,7 +101,7 @@ describeWithEnv("listing answers in a merge", { db: true }, () => {
 
     expect(page).toContain("Listing note (Disco A) Ava");
     expect(page).toContain("Listing note (Disco B) Cara");
-    expect(page).toContain("Listing note (Disco B) Ben No longer booked");
+    expect(page).toContain("Listing note (Disco B) Ben No longer in the order");
   });
 
   test("chained merges preserve per-ticket answers, hidden ticket warnings, and removed-line history", async () => {
@@ -149,9 +149,9 @@ describeWithEnv("listing answers in a merge", { db: true }, () => {
       "Second",
     );
 
-    expect(finalPage).toContain("Pupil name (Disco A, ticket 1) Ava");
-    expect(finalPage).toContain("Pupil name (Disco B, ticket 1) Cal");
-    expect(finalPage).toContain("Pupil name (Disco A, ticket 2) Amy");
+    expect(finalPage).toContain("Pupil name (Disco A, item 1) Ava");
+    expect(finalPage).toContain("Pupil name (Disco B, item 1) Cal");
+    expect(finalPage).toContain("Pupil name (Disco A, item 2) Amy");
     expect(finalPage).toContain("Delete these answers");
   });
 });

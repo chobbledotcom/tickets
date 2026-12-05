@@ -54,7 +54,7 @@ describe("attendee summary section", () => {
       '<th scope="row">Name</th>',
       "Jane Doe",
       `https://${ALLOWED_DOMAIN}/t/tok-123`,
-      "Registered",
+      "Ordered",
     ]);
   });
 

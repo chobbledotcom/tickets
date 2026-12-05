@@ -37,9 +37,9 @@ describe("payments guide schema", () => {
       t("guide.q.what_is_booking_fee"),
       // The full phrases, not bare amounts: "£10" alone also matches inside
       // "£10.20", so a mutated example price could hide behind the other one.
-      `on a ${formatCurrency(1000)} ticket`,
+      `on a ${formatCurrency(1000)} item`,
       `pays ${formatCurrency(1020)} in total`,
-      '<a href="/admin/settings">Settings</a> under <strong>Booking Fee</strong>',
+      '<a href="/admin/settings">Settings</a> under <strong>Order Fee</strong>',
     ]);
   });
 
@@ -82,7 +82,7 @@ describe("payments guide schema", () => {
       t("guide.q.subscriptions_still_charging"),
       "You need Stripe for this.",
       "Only an owner can do this.",
-      "The site refunds nothing, and the booking stays.",
+      "The site refunds nothing, and the order stays.",
     ]);
   });
 });

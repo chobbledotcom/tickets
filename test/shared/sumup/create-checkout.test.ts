@@ -145,7 +145,7 @@ describe("sumup createCheckout", () => {
       );
       // 2 tickets on the first listing + 3 on the second = 5 tickets: the
       // mixed order keeps the plain Tickets label with the ticket count.
-      expect(capture.sent().description).toBe("Tickets (x5)");
+      expect(capture.sent().description).toBe("Items (x5)");
     });
   });
 

@@ -76,7 +76,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       await takePooledSiteForBuyer([site], 42, [7], 7);
 
       const response = await adminGet("/admin/built-sites");
-      await expectHtmlResponse(response, 200, "Assigned (attendee #42)");
+      await expectHtmlResponse(response, 200, "Assigned (order #42)");
     });
 
     test("displays script IDs separated by pipes below the table", async () => {

@@ -154,10 +154,8 @@ describe("order widget", {
     expect(prevented).toBe(true);
     expect(cartButton(h).hidden).toBe(false);
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("1");
-    expect(cartButton(h).textContent).toBe("Tickets 1");
-    expect(cartButton(h).getAttribute("aria-label")).toBe(
-      "View ticket cart, 1 item",
-    );
+    expect(cartButton(h).textContent).toBe("Cart 1");
+    expect(cartButton(h).getAttribute("aria-label")).toBe("View cart, 1 item");
     expect(h.animateCalls).toHaveLength(1);
     expect(h.animateCalls[0]).toEqual({
       keyframes: [
@@ -185,7 +183,7 @@ describe("order widget", {
     clickAnchor(h, "open");
     const dialog = openCart(h);
 
-    expect(textOf(dialog, "h2")).toBe("Your tickets");
+    expect(textOf(dialog, "h2")).toBe("Your cart");
     expect(textOf(dialog, ".row .name")).toBe("Open Day");
     expect(textOf(dialog, ".continue")).toBe("Continue");
     expect(textOf(dialog, ".close")).toBe("Close");
@@ -243,9 +241,7 @@ describe("order widget", {
     clickAnchor(h, "open");
 
     expect(cartButton(h).querySelector(".count")!.textContent).toBe("3");
-    expect(cartButton(h).getAttribute("aria-label")).toBe(
-      "View ticket cart, 3 items",
-    );
+    expect(cartButton(h).getAttribute("aria-label")).toBe("View cart, 3 items");
   });
 
   test("data-add-quantity accepts exactly one", () => {

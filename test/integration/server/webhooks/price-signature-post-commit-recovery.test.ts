@@ -223,7 +223,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
           expect(
             messages.filter(
               (message) =>
-                message === `Attendee registered for '${listing.name}'`,
+                message === `Customer registered for '${listing.name}'`,
             ),
           ).toHaveLength(1);
           expect(

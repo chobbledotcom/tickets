@@ -45,7 +45,7 @@ describeWithEnv(
         return attendee;
       };
 
-      test("shows Group Attendees row when listing is in a capped group", async () => {
+      test("shows Group Customers row when listing is in a capped group", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -76,7 +76,7 @@ describeWithEnv(
         );
         const html = await response.text();
         expectIncludesAll(html, [
-          "Group Attendees",
+          "Group Customers",
           "4 / 20",
           "16 remain",
           `href="/admin/groups/${group.id}"`,
@@ -135,7 +135,7 @@ describeWithEnv(
         assert(!html.includes(`href="/admin/groups/${looser.id}"`));
       });
 
-      test("omits Group Attendees row when group is uncapped", async () => {
+      test("omits Group Customers row when group is uncapped", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -152,7 +152,7 @@ describeWithEnv(
           },
         );
         const html = await response.text();
-        assert(!html.includes("Group Attendees"));
+        assert(!html.includes("Group Customers"));
       });
       test("shows attendee answers in the roster when questions assigned", async () => {
         const { listing, cookie } = await setupListingAndLogin({
@@ -196,7 +196,7 @@ describeWithEnv(
         const html = await response.text();
         expectIncludesAll(html, ["Size", "Small (1)"]);
       });
-      test("shows the Group Attendees row on the roster's per-date capacity for a daily listing in a capped group", async () => {
+      test("shows the Group Customers row on the roster's per-date capacity for a daily listing in a capped group", async () => {
         const bookingDate = addDays(testDate(todayInTz("UTC")), 1);
         const group = await createTestGroup({
           maxAttendees: 20,
@@ -232,7 +232,7 @@ describeWithEnv(
         );
         const html = await response.text();
         expectIncludesAll(html, [
-          "Group Attendees",
+          "Group Customers",
           `href="/admin/groups/${group.id}"`,
           // The selected day keeps its checked-in summary (the combined page's
           // date-filtered shared rows), not just the capacity snippet.

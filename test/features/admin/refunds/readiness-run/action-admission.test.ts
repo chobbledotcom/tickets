@@ -194,7 +194,7 @@ describe("refund readiness action admission", () => {
       expect(result).toEqual({
         kind: "not_ready",
         message:
-          "This payment appears on too many booking records to handle safely in one request. No money was sent; use the provider dashboard.",
+          "This payment appears on too many order records to handle safely in one request. No money was sent; use the provider dashboard.",
       });
       expect(prepared).toBe(false);
       expect(

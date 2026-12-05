@@ -96,7 +96,7 @@ const cases: readonly SuccessCase[] = [
     ],
     name: "shows thank_you_url for single-ticket success",
     redirect: {
-      contains: ["https://example.com/single-thanks", "View your ticket"],
+      contains: ["https://example.com/single-thanks", "View your order"],
     },
     session: {
       amountTotal: 500,
@@ -122,7 +122,7 @@ const cases: readonly SuccessCase[] = [
     // The ticket link still shows, but the concealed member's thank-you URL
     // (which would meta-refresh to the listing the package hid) must not leak.
     redirect: {
-      contains: ["View your ticket"],
+      contains: ["View your order"],
       notContains: ["https://example.com/concealed-thanks"],
     },
     session: {

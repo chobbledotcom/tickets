@@ -46,7 +46,7 @@ export const organiserAddsBooking = (
           ? {}
           : { dayCount: String(booking.dayCount) }),
       },
-      "Add Attendee",
+      "Add Customer",
     );
   });
 

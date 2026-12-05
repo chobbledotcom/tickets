@@ -313,7 +313,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       });
       await expectFlashRedirect(
         editPage(taxed.id),
-        "This booking's tax changed after you opened this page. Check the amount, then try again.",
+        "This order's tax changed after you opened this page. Check the amount, then try again.",
         false,
       )(response);
     }
@@ -354,7 +354,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     expectIncludesAll(await (await adminGet(addPage(id))).text(), [
       "Tax on this amount",
       '<option selected value="">No tax</option>',
-      `<option value="${order}">Tax at 20.00%, as on the booking made `,
+      `<option value="${order}">Tax at 20.00%, as on the order made `,
     ]);
     const { response } = await addEntry(id, { taxOrder: order });
     await expectFlashRedirect("/admin/ledger", "Money change added.")(response);
@@ -385,11 +385,11 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     for (const [fields, message] of [
       [
         { entryType: "manual_attendee_payment", taxOrder: order },
-        "Only an extra amount this attendee needs to pay can carry tax. Choose No tax, or change the type.",
+        "Only an extra amount this customer needs to pay can carry tax. Choose No tax, or change the type.",
       ],
       [
         { taxOrder: "no-such-order" },
-        "This booking's tax changed after you opened this page. Check the amount, then try again.",
+        "This order's tax changed after you opened this page. Check the amount, then try again.",
       ],
     ] as const) {
       const { response } = await addEntry(id, fields);

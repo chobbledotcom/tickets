@@ -21,7 +21,7 @@ export const buildButton = (onOpen: () => void): HTMLButtonElement => {
   count.className = "count";
   count.textContent = "0";
   const label = document.createElement("span");
-  label.textContent = "Tickets ";
+  label.textContent = "Cart ";
   button.append(label, count);
   button.addEventListener("click", onOpen);
   return button;

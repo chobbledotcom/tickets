@@ -49,8 +49,8 @@ describeSquare(() => {
           lineItems: [
             {
               basePriceMoney: { amount: BigInt(2500), currency: "GBP" },
-              name: "Ticket: Show",
-              note: "Tickets (x2)",
+              name: "Item: Show",
+              note: "Items (x2)",
               quantity: "2",
             },
           ],
@@ -194,7 +194,9 @@ describeSquare(() => {
       });
 
       const body = JSON.parse(mockFetch.calls[0]!.args[1].body as string);
-      expect(body.pre_populated_data.buyer_phone_number).toBeUndefined();
+      expect(body.pre_populated_data.buyer_phone_number).toStrictEqual(
+        undefined,
+      );
     });
 
     test("refuses an answer that names no payment link", async () => {
@@ -238,7 +240,7 @@ describeSquare(() => {
       expect(result.order!.id).toBe("ord_100");
       expect(result.order!.metadata!.items).toBe('[{"e":5,"q":1,"p":0}]');
       expect(result.order?.tenders?.[0]?.paymentId).toBe("pay_1");
-      expect(result.order?.tenders?.[1]?.paymentId).toBeUndefined();
+      expect(result.order!.tenders![1]!.paymentId).toStrictEqual(undefined);
       expect(result.order!.state).toBe("COMPLETED");
       expect(result.order!.totalMoney!.amount).toBe(BigInt(5000));
       expect(result.order!.totalMoney!.currency).toBe("GBP");
@@ -313,7 +315,7 @@ describeSquare(() => {
       const client = await squareApi.getSquareClient();
       const result = await client!.payments.get({ paymentId: "pay_no_amount" });
       expect(result.payment!.id).toBe("pay_no_amount");
-      expect(result.payment!.amountMoney).toBeUndefined();
+      expect(result.payment!.amountMoney).toStrictEqual(undefined);
     });
 
     test("payments.get handles missing refunded_money", async () => {
@@ -333,7 +335,7 @@ describeSquare(() => {
       const client = await squareApi.getSquareClient();
       const result = await client!.payments.get({ paymentId: "pay_2" });
       expect(result.payment!.amountMoney!.amount).toBe(BigInt(2000));
-      expect(result.payment!.refundedMoney).toBeUndefined();
+      expect(result.payment!.refundedMoney).toStrictEqual(undefined);
     });
 
     test("payments.get preserves a success response with no payment", async () => {

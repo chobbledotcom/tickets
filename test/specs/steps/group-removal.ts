@@ -173,7 +173,7 @@ Then(
   function (this: TicketsWorld): void {
     assertStringIncludes(
       browserSeenBy(this, ORGANISER).pageText,
-      "Each listing keeps its bookings and its money.",
+      "Each listing keeps its orders and its money.",
     );
   },
 );

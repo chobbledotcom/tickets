@@ -143,7 +143,7 @@ describe("adminListingPage details table", () => {
       attendees: [],
       listing: paidListing,
     });
-    expectIncludesAll(html, ["Ticket Price", "£12.50"]);
+    expectIncludesAll(html, ["Price", "£12.50"]);
   });
 
   test("shows pay-more price bounds in the details table", () => {
@@ -157,7 +157,7 @@ describe("adminListingPage details table", () => {
       attendees: [],
       listing: payMoreListing,
     });
-    expectIncludesAll(html, ["Ticket Price", "£10", "pay more: £10–£25"]);
+    expectIncludesAll(html, ["Price", "£10", "pay more: £10–£25"]);
   });
 
   test("shows pay-more enabled when no higher maximum is configured", () => {
@@ -171,7 +171,7 @@ describe("adminListingPage details table", () => {
       attendees: [],
       listing: payMoreListing,
     });
-    expectIncludesAll(html, ["Ticket Price", "Free", "pay more enabled"]);
+    expectIncludesAll(html, ["Price", "Free", "pay more enabled"]);
   });
 
   test("shows free when the listing has no ticket price", () => {
@@ -181,7 +181,7 @@ describe("adminListingPage details table", () => {
       attendees: [],
       listing: freeListing,
     });
-    expectIncludesAll(html, ["Ticket Price", "Free"]);
+    expectIncludesAll(html, ["Price", "Free"]);
   });
 
   test("shows attendees row with count and remaining", () => {
@@ -190,7 +190,7 @@ describe("adminListingPage details table", () => {
       attendees: [],
       listing,
     });
-    expectIncludesAll(html, ["Listing Attendees", "2 / 100", "98 remain"]);
+    expectIncludesAll(html, ["Listing Customers", "2 / 100", "98 remain"]);
   });
 
   test("shows a running-total mismatch in the details table", () => {
@@ -211,16 +211,16 @@ describe("adminListingPage details table", () => {
     assert(!html.includes(`/admin/listings/recalculate/${listing.id}`));
   });
 
-  test("renders no Group Attendees row when groupContext is omitted", () => {
+  test("renders no Group Customers row when groupContext is omitted", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
       listing,
     });
-    assert(!html.includes("Group Attendees"));
+    assert(!html.includes("Group Customers"));
   });
 
-  test("shows Group Attendees row with count, cap, remaining, and link", () => {
+  test("shows Group Customers row with count, cap, remaining, and link", () => {
     const group = testGroup({
       id: 7,
       maxAttendees: 50,
@@ -233,7 +233,7 @@ describe("adminListingPage details table", () => {
       listing,
     });
     expectIncludesAll(html, [
-      "Group Attendees",
+      "Group Customers",
       "30 / 50",
       "20 remain",
       'href="/admin/groups/7"',
@@ -242,7 +242,7 @@ describe("adminListingPage details table", () => {
     ]);
   });
 
-  test("Group Attendees row gets danger-text when at or near cap", () => {
+  test("Group Customers row gets danger-text when at or near cap", () => {
     const group = testGroup({ id: 8, maxAttendees: 10 });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -303,8 +303,8 @@ describe("adminListingPage details table", () => {
       "Tickets Checked In",
       "1 / 2",
       "1 remain",
-      // Attendees Checked In: 2 qty / 5 total qty, 3 remain
-      "Attendees Checked In",
+      // Customers Checked In: 2 qty / 5 total qty, 3 remain
+      "Customers Checked In",
       "2 / 5",
       "3 remain",
     ]);
@@ -318,7 +318,7 @@ describe("adminListingPage details table", () => {
       listing: dailyListingFive(),
     });
     expectIncludesAll(html, [
-      "Attendees Checked In (Sunday 15 March 2026)",
+      "Customers Checked In (Sunday 15 March 2026)",
       "Tickets Checked In (Sunday 15 March 2026)",
     ]);
   });
@@ -330,7 +330,7 @@ describe("adminListingPage details table", () => {
       listing: dailyListingFive(),
     });
     expectIncludesAll(html, [
-      "Attendees Checked In (total)",
+      "Customers Checked In (total)",
       "Tickets Checked In (total)",
     ]);
   });

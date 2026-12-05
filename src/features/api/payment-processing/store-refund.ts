@@ -61,7 +61,7 @@ import { NO_TAX } from "#shared/tax/types.ts";
 
 /** User-facing message when the outstanding balance changed mid-payment. */
 const BALANCE_CHANGED_MESSAGE =
-  "The outstanding balance for this booking changed while you were paying.";
+  "The outstanding balance for this order changed while you were paying.";
 
 const REFUND_ALERT_CODES: Record<RefundAlert, ErrorCodeType> = {
   payment_session: ErrorCode.PAYMENT_SESSION,

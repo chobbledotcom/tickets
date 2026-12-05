@@ -134,7 +134,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       const entries = await withTestSession(() => getAllActivityLog(20));
       assertArrayIncludes(
         entries.map((entry) => entry.message),
-        ["Attendees CSV exported"],
+        ["Customers CSV exported"],
       );
     });
   });

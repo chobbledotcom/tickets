@@ -44,7 +44,7 @@ describe("adminListingPage money breakdown", () => {
     expectIncludesAll(html, [
       "Money in and out",
       // Gross sales credited (+), manual write-down (−), then the two subtotals.
-      "Gross ticket sales",
+      "Gross sales",
       "+£100",
       "Income corrections",
       "−£10",

@@ -28,7 +28,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
       '<a href="/admin/attendees/1">Ada Lovelace</a>',
     ]);
     assert(!html.includes("/admin/ledger/attendee/"));
-    assertStringIncludes(html, "<td>Booking made</td>");
+    assertStringIncludes(html, "<td>Order made</td>");
     assert(!html.includes("<td>sale</td>"));
   });
 
@@ -45,7 +45,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     await seededSale("Gala", 2500);
     const response = await adminGet("/admin/ledger?view=dual");
     const html = await response.text();
-    assertStringIncludes(html, "<td>Booking made</td>");
+    assertStringIncludes(html, "<td>Order made</td>");
     assert(!html.includes("Card / bank"));
   });
 
@@ -83,7 +83,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
 
   /** The event label every bulk leg renders, used to count visible rows. */
   const BULK_KIND = "sale";
-  const BULK_EVENT_LABEL = "Booking made";
+  const BULK_EVENT_LABEL = "Order made";
   const EXPECTED_DISPLAY_CAP = 500;
 
   /** Post exactly `count` distinct ledger legs (each a unique reference), then

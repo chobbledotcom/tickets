@@ -286,7 +286,7 @@ When(
       `/admin/listing/${listingIdNamed(this, name)}/attendees`,
     );
     await openAttendeeEditor(browser);
-    await browser.submitForm({}, "Save Attendee");
+    await browser.submitForm({}, "Save Customer");
   },
 );
 

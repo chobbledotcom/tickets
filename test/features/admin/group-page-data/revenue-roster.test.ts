@@ -222,7 +222,7 @@ describeWithEnv(
           "Empty Listing",
         );
         const html = await getGroupAttendeesHtml(group.id);
-        assertStringIncludes(html, "No attendees yet");
+        assertStringIncludes(html, "No customers yet");
       });
     });
   },

@@ -120,7 +120,7 @@ describe("paid order snapshot builder", () => {
   test("fails when the public status is missing", () => {
     expect(() =>
       buildPaidOrderSnapshot([], rows({ publicStatusIds: [] }), []),
-    ).toThrow("No attendee status has the required is_public_default flag");
+    ).toThrow("No customer status has the required is_public_default flag");
   });
 
   test("does not apply a returning-buyer modifier without contact history", () => {
@@ -157,7 +157,7 @@ describe("paid order snapshot builder", () => {
             direction: "charge",
             id: 4,
             minVisits: 0,
-            name: "Booking fee",
+            name: "Order fee",
             scope: "all",
             trigger: "automatic",
           },
@@ -171,7 +171,7 @@ describe("paid order snapshot builder", () => {
         id: 4,
         kind: "fixed",
         listingIds: null,
-        name: "Booking fee",
+        name: "Order fee",
         quantity: 1,
         trigger: "automatic",
         value: 500,

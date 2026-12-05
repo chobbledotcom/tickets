@@ -71,7 +71,7 @@ Feature: The books catch up when a returned payment could not be recorded
       And the owner signs in through two separate browsers
       And opens the rendered merge choices in the second browser
       And chooses to keep every paid Alice detail in the merge form
-      And the second browser presses Merge and delete source attendee
+      And the second browser presses Merge and delete source customer
       Then the returned payment work moves onto the free Alice without a legacy payment ID
       And Alice's attendee page offers Refresh payment status
       When the owner presses Refresh payment status from Alice's attendee page

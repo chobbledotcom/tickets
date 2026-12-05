@@ -99,7 +99,7 @@ describe("the question rule", () => {
       questionRule({ ...LISTING, displayType: "radio" as const }, null),
     ).toEqual({
       error:
-        "Only a free-text question can ask once for each listing or ticket. Choose free text, or ask one per booking.",
+        "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",
       ok: false,
     });
   });

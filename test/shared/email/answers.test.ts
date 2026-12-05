@@ -134,7 +134,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  test("names a ticket answer in a package by its package", async () => {
+  test("names a item answer in a package by its package", async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });
     const { question } = await seedListingLevelQuestion(
@@ -153,9 +153,9 @@ describeWithEnv("order answer lines", { db: true }, () => {
 
     expect(lines).toEqual([
       {
-        concealedQuestion: "Pupil name (Party Pack, ticket 1)",
+        concealedQuestion: "Pupil name (Party Pack, item 1)",
         line_scoped: true,
-        question: "Pupil name (Hall in Party Pack, ticket 1)",
+        question: "Pupil name (Hall in Party Pack, item 1)",
         text: "Ava",
       },
     ]);
@@ -216,7 +216,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     );
 
     expect(lines?.map(({ concealedQuestion }) => concealedQuestion)).toEqual([
-      "Pupil name (Party Pack, ticket 1)",
+      "Pupil name (Party Pack, item 1)",
     ]);
   });
 
@@ -263,7 +263,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
       );
 
       expect(lines?.map(({ question }) => question)).toEqual([
-        `Pupil name (${words}, ticket 1)`,
+        `Pupil name (${words}, item 1)`,
       ]);
     });
   }

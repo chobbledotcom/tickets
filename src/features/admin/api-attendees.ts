@@ -218,7 +218,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     throw error;
   }
   if (!result.success) {
-    return apiErrorResponse("The booking could not be created");
+    return apiErrorResponse("The order could not be created");
   }
   const attendee = result.attendees[0]!;
   const listingsById = byId(lines.map((line) => line.listing));
@@ -232,7 +232,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
     );
   }
   await logActivity(
-    `Attendee '${parsed.name}' added via API`,
+    `Customer '${parsed.name}' added via API`,
     lines[0]!.listing.id,
     attendee.id,
   );

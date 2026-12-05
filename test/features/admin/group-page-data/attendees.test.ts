@@ -64,7 +64,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       const response = await adminGet(`/admin/groups/${group.id}`);
       expectStatus(200)(response);
       const html = await response.text();
-      expectIncludesAll(html, ["Attendees", "Checked In", "0 / 2", "2 remain"]);
+      expectIncludesAll(html, ["Customers", "Checked In", "0 / 2", "2 remain"]);
     });
 
     test("shows stored-total mismatches on the group detail page", async () => {
@@ -110,7 +110,7 @@ describeWithEnv("server (admin groups) — attendee stats", { db: true }, () => 
       expectStatus(200)(response);
       const html = await response.text();
       expectIncludesAll(html, [
-        "Attendees Checked In",
+        "Customers Checked In",
         "Tickets Checked In",
         // 0 / 2 tickets checked in, 0 / 4 attendees checked in
         "0 / 2",

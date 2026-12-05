@@ -77,11 +77,11 @@ const REFUSED: [string, string | null, string][] = [
 
 /** The refusal of an answer whose words the page cannot build. */
 const NOT_OFFERED =
-  "One answer is for something that you did not book. Reload the page and try again.";
+  "One answer is for something that you did not order. Reload the page and try again.";
 
 /** A refusal that names the question and the line. */
 const notBooked = (line: string) =>
-  `You did not book this, so clear its answer: Pupil name (${line})`;
+  `You did not order this, so clear its answer: Pupil name (${line})`;
 
 const FORGED_FIELDS: [string, (shop: PupilShop) => string, string][] = [
   [
@@ -117,7 +117,7 @@ const FORGED_FIELDS: [string, (shop: PupilShop) => string, string][] = [
  * at, the places booked on disco A, and the words the total names. */
 const RUNNING_TOTALS: [AnswerLevel, string, string][] = [
   ["listing", "2", "Pupil name (Disco A)"],
-  ["quantity", "1", "Pupil name (Disco A, ticket 1)"],
+  ["quantity", "1", "Pupil name (Disco A, item 1)"],
 ];
 
 describeWithEnv(

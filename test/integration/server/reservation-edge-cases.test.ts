@@ -151,7 +151,7 @@ describeWithEnv(
       );
       attendeeStatuses.invalidate();
       await expect(captureCheckoutIntent(listing)).rejects.toThrow(
-        "No attendee status has the required is_public_default flag",
+        "No customer status has the required is_public_default flag",
       );
     });
 

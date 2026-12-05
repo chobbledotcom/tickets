@@ -64,7 +64,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("closes_at (single ticket)", () => {
-      test("shows 'Registration closed.' when closes_at is in the past", async () => {
+      test("shows 'This listing is closed.' when closes_at is in the past", async () => {
         const listing = await createTestListing({
           closesAt: pastCloseTime(),
         });
@@ -75,7 +75,7 @@ describeWithEnv(
         const html = await expectHtmlResponse(
           response,
           200,
-          "Registration closed.",
+          "This listing is closed.",
         );
         assert(!html.includes("Continue"));
       });
@@ -99,14 +99,14 @@ describeWithEnv(
     });
 
     describe("closes_at (ticket)", () => {
-      test("shows 'Registration closed.' when all listings are closed", async () => {
+      test("shows 'This listing is closed.' when all listings are closed", async () => {
         const pastDate = pastCloseTime();
         const listing1 = await createTestListing({ closesAt: pastDate });
         const listing2 = await createTestListing({ closesAt: pastDate });
 
         const html = await assertPublicHtml(
           `/ticket/${listing1.slug}+${listing2.slug}`,
-          "Registration closed.",
+          "This listing is closed.",
         );
         // The story owns the customer-facing claim; this owns the render
         // branch: a fully-closed page carries no booking controls at all.
@@ -114,7 +114,7 @@ describeWithEnv(
         assert(!html.includes(`name="quantity${listing1.id}"`));
       });
 
-      test("shows 'Registration Closed' label for individual closed listing in ticket", async () => {
+      test("shows 'Closed' label for individual closed listing in ticket", async () => {
         const listing1 = await createTestListing({
           closesAt: pastCloseTime(),
         });
@@ -122,7 +122,7 @@ describeWithEnv(
 
         await assertPublicHtml(
           `/ticket/${listing1.slug}+${listing2.slug}`,
-          "Registration Closed",
+          "Closed",
           listing2.name, // open listing shows form
         );
       });

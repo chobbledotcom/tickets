@@ -21,7 +21,7 @@ describe("generateAttendeesCsv", () => {
   test("generates CSV header for empty attendees", () => {
     const csv = generateAttendeesCsv([]);
     expect(csv).toBe(
-      "Name,Email,Phone,Address,Special Instructions,Quantity,Registered,Price Paid,Transaction ID,Checked In,Ticket Token,Ticket URL",
+      "Name,Email,Phone,Address,Special Instructions,Quantity,Ordered,Price Paid,Transaction ID,Checked In,Order Token,Order URL",
     );
   });
 
@@ -32,7 +32,7 @@ describe("generateAttendeesCsv", () => {
     const csv = generateAttendeesCsv(attendees);
     const lines = csv.split("\n");
     expect(lines[0]).toBe(
-      "Name,Email,Phone,Address,Special Instructions,Quantity,Registered,Price Paid,Transaction ID,Checked In,Ticket Token,Ticket URL",
+      "Name,Email,Phone,Address,Special Instructions,Quantity,Ordered,Price Paid,Transaction ID,Checked In,Order Token,Order URL",
     );
     expectTestAttendeeCsvColumns(lines[1], 2);
     assertStringIncludes(lines[1] ?? "", "2024-01-15T10:30:00.000Z");
@@ -178,7 +178,7 @@ describe("generateAttendeesCsv", () => {
   test("includes Date column when includeDate is true", () => {
     const csv = generateAttendeesCsv([], true);
     expect(csv).toBe(
-      "Date,Name,Email,Phone,Address,Special Instructions,Quantity,Registered,Price Paid,Transaction ID,Checked In,Ticket Token,Ticket URL",
+      "Date,Name,Email,Phone,Address,Special Instructions,Quantity,Ordered,Price Paid,Transaction ID,Checked In,Order Token,Order URL",
     );
   });
 

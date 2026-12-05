@@ -213,7 +213,7 @@ export const handleAttendeesCsvExport: TypedRouteHandler<
         undefined,
         settings.timezone,
       );
-      await logActivity("Attendees CSV exported");
+      await logActivity("Customers CSV exported");
       return csvResponse(csv, "attendees.csv");
     },
   );

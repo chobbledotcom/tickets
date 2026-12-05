@@ -127,7 +127,7 @@ describe("ticketPage (single listing)", () => {
     });
     const html = await renderTicket(multiQtyListing);
     expectIncludesAll(html, [
-      "Number of Tickets",
+      "Quantity",
       `name="quantity${multiQtyListing.id}"`,
       '<option value="1">1</option>',
       '<option value="5">5</option>',
@@ -141,10 +141,7 @@ describe("ticketPage (single listing)", () => {
       maxQuantity: 10,
     });
     const html = await renderTicket(limitedListing);
-    expectIncludesAll(html, [
-      "Number of Tickets",
-      '<option value="3">3</option>',
-    ]);
+    expectIncludesAll(html, ["Quantity", '<option value="3">3</option>']);
     assert(!html.includes('<option value="4">4</option>'));
   });
 
@@ -163,13 +160,13 @@ describe("ticketPage (single listing)", () => {
       '<option value="1">3 months</option>',
       '<option value="3">9 months</option>',
     ]);
-    assert(!html.includes("Number of Tickets"));
+    assert(!html.includes("Quantity"));
     assert(!html.includes('">3</option>'));
   });
 
   test("hides quantity selector when max_quantity is 1", async () => {
     const html = await renderTicket(listing); // max_quantity is 1
-    assert(!html.includes("Number of Tickets"));
+    assert(!html.includes("Quantity"));
     expect(hasInputWithValue(html, `quantity${listing.id}`, "1")).toBe(true);
     assertStringIncludes(html, "Continue");
   });

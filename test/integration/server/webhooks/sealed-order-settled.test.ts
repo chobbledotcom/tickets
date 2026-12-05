@@ -312,7 +312,7 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
     expectIncludesAll(String(sentMail.emailCall()?.body?.text), [
       "Booking note: Call my parent",
       "Listing note (Quiz Night): Ask for Ava",
-      "Ticket note (Quiz Night, ticket 1): Leave a blue badge",
+      "Ticket note (Quiz Night, item 1): Leave a blue badge",
     ]);
     expect(await stored(checkout)).toEqual(
       holding({

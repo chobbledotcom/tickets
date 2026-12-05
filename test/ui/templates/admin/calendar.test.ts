@@ -64,12 +64,12 @@ describe("adminCalendarPage", () => {
 
   test("shows prompt when no date selected", () => {
     const html = calendarHtml();
-    assertStringIncludes(html, "Select a date above to view attendees");
+    assertStringIncludes(html, "Select a date above to view customers");
   });
 
   test("shows no attendees message when date selected but empty", () => {
     const html = calendarHtml({ dateFilter: "2026-03-15" });
-    assertStringIncludes(html, "No attendees for this date");
+    assertStringIncludes(html, "No customers for this date");
   });
 
   test("shows formatted date label when date is selected", () => {
@@ -119,7 +119,7 @@ describe("adminCalendarPage", () => {
       "2026-03-10",
     );
     assert(!html.includes("<th>Date</th>"));
-    assertStringIncludes(html, "Attendees</th><td>1</td>");
+    assertStringIncludes(html, "Customers</th><td>1</td>");
     assert(!html.includes("Total Revenue"));
   });
 
@@ -171,7 +171,7 @@ describe("adminCalendarPage", () => {
       "Checked In",
       // No capacity is set for a day, so the count is a plain number and the
       // calendar page never claims revenue (the roster does not know it).
-      "Attendees</",
+      "Customers</",
     ]);
     assert(!html.includes("Total Revenue"));
   });
@@ -375,6 +375,6 @@ describe("adminCalendarPage availability checker", () => {
 
   test("shows a fallback when there are no bookable listings", () => {
     const html = checkerHtml([]);
-    expectIncludesAll(html, ["Check availability", "No bookable listings"]);
+    expectIncludesAll(html, ["Check availability", "No available listings"]);
   });
 });

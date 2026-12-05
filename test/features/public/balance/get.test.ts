@@ -73,7 +73,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
       sql`UPDATE listing_attendees SET quantity = 0 WHERE attendee_id = ${attendeeId}`,
     );
     // An honest "no tickets to pay for" message, not a misleading "link invalid".
-    assertStringIncludes(await getPayPage(attendeeId), "no tickets to pay for");
+    assertStringIncludes(await getPayPage(attendeeId), "no items to pay for");
   });
 
   test("GET hides concealed package members behind the package name", async () => {

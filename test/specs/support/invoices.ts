@@ -160,7 +160,7 @@ const DETAILS_MARKERS = [
 /** Just the summary rows of one page, so a status cannot answer for some other
  *  word further down the page. */
 export const detailsOnPage = (page: string, what: string): string => {
-  const detailsHeading = page.indexOf("<h3>Attendee Details</h3>");
+  const detailsHeading = page.indexOf("<h3>Customer Details</h3>");
   const scope = detailsHeading === -1 ? page : page.slice(detailsHeading);
   for (const [open, close] of DETAILS_MARKERS) {
     const opened = scope.indexOf(open);

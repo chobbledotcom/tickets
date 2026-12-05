@@ -309,7 +309,7 @@ describe("scanner offline sync", {
       expect(rowWords(h)).toEqual([
         "Was already checked in",
         "Refunded — not checked in",
-        "This ticket was not found. Check that it is for this event.",
+        "This ticket was not found. Check that it is for this listing.",
       ]);
     } finally {
       fetchStub.restore();

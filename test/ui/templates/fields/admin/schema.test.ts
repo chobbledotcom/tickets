@@ -135,7 +135,7 @@ describe("admin field schemas", () => {
         type: "select",
       },
       {
-        hint: "Make this site available for automatic assignment when a ticket is purchased",
+        hint: "Make this site available for automatic assignment when an item is purchased",
         label: "Assignable",
         name: "assignable",
         options: [

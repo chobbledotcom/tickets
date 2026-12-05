@@ -61,7 +61,7 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     assertStringIncludes(
       await adminPageHtml(bookingPagePath(this, "ledger")),
-      "This booking is fully paid",
+      "This order is fully paid",
     );
   },
 );

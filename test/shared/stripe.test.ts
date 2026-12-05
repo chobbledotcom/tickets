@@ -80,7 +80,7 @@ describeStripe("what Stripe is asked to charge for", () => {
           checkoutIntent({ items: [checkoutItem({ quantity: 3 })] }),
         ),
       ),
-    ).toBe("Tickets (x3)");
+    ).toBe("Items (x3)");
   });
 
   test("labels a one-ticket line with the same count", async () => {
@@ -90,7 +90,7 @@ describeStripe("what Stripe is asked to charge for", () => {
           checkoutIntent({ items: [checkoutItem({ quantity: 1 })] }),
         ),
       ),
-    ).toBe("Tickets (x1)");
+    ).toBe("Items (x1)");
   });
 
   test("names a site plan line by its plan, not its ticket count", async () => {
@@ -179,7 +179,7 @@ describeStripe("reading back a checkout Stripe will not show us", () => {
   test("reads a checkout Stripe says is gone as simply absent", async () => {
     expect(
       await readFailing(transportError.answered(providerDetail.stripe(), 404)),
-    ).toBeUndefined();
+    ).toStrictEqual(undefined);
   });
 
   test("names why a checkout could not be read, in closed words", async () => {

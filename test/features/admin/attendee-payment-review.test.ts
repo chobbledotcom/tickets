@@ -187,7 +187,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
 
       await expectFlashRedirect(
         reviewUrl(context.attendeeId),
-        "Attendee name does not match. Please type the exact attendee name to confirm payment review.",
+        "Customer name does not match. Please type the exact customer name to confirm payment review.",
         false,
       )(
         await submitReview(context, {

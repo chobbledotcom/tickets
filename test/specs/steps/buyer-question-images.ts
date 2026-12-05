@@ -114,7 +114,7 @@ When(
 When(
   "the organiser sends the form without a name",
   async function (this: TicketsWorld): Promise<void> {
-    await scenarioBrowser(this).submitForm({ name: "" }, "Save Attendee");
+    await scenarioBrowser(this).submitForm({ name: "" }, "Save Customer");
   },
 );
 

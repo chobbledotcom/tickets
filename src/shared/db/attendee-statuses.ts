@@ -124,7 +124,7 @@ export const statusDeleteProspects = async (
 }> => {
   const status = requireValue(
     await getAttendeeStatus(id),
-    `Attendee status ${id} does not exist`,
+    `Customer status ${id} does not exist`,
   );
   const others = (await attendeeStatuses.getAll()).filter(
     (other) => other.id !== id,
@@ -169,7 +169,7 @@ const getFlaggedStatus =
   async (): Promise<AttendeeStatus> =>
     requireValue(
       await findStatus((item) => item[flag]),
-      `No attendee status has the required ${columnName(flag)} flag`,
+      `No customer status has the required ${columnName(flag)} flag`,
     );
 
 /** The status new public bookings start in. */
@@ -222,7 +222,7 @@ const getCurrentDefaults = async (
   id: number,
 ): Promise<DefaultRow> => {
   const [current] = resultRows(await tx.execute(statusDefaults(id)));
-  if (!current) throw new Error(`Attendee status ${id} does not exist`);
+  if (!current) throw new Error(`Customer status ${id} does not exist`);
   return current;
 };
 
@@ -378,7 +378,7 @@ const reassignHeldAttendees = async (
     }),
   );
   await logActivity(
-    `${held} attendee(s) moved from status '${names.fromName}' to '${names.toName}'`,
+    `${held} customer(s) moved from status '${names.fromName}' to '${names.toName}'`,
     null,
     null,
     tx,

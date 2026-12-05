@@ -110,7 +110,7 @@ describe("ticketPage — packages", () => {
       listings: [ticketListing({ name: "Listing heading" })],
       slugs: ["group-page"],
     });
-    assertStringIncludes(html, "<title>Reserve Tickets</title>");
+    assertStringIncludes(html, "<title>Choose items</title>");
     assert(!html.includes("<h1>Listing heading</h1>"));
   });
 
@@ -152,7 +152,7 @@ describe("ticketPage — packages", () => {
     });
     assertStringIncludes(
       html,
-      '<fieldset class="ticket-listings"><legend>Select Tickets</legend>',
+      '<fieldset class="ticket-listings"><legend>Select items</legend>',
     );
   });
 
@@ -169,7 +169,7 @@ describe("ticketPage — packages", () => {
     ];
     const html = ticketPage({ listings, slugs: ["ab12c", "cd34e"] });
     assertStringIncludes(html, "Sorry, all listings are sold out.");
-    assert(!html.includes("Reserve Tickets</button>"));
+    assert(!html.includes("Choose items</button>"));
   });
 
   test("renders a package quantity selector and member rows with fixed quantities", () => {

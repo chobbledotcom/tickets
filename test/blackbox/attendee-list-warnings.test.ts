@@ -26,17 +26,17 @@ const LIST_PAGES: [string, (shop: Shop) => string, string][] = [
   [
     "the attendees page",
     () => "/admin/attendees",
-    "1 attendee on this page has warnings about their whole booking",
+    "1 customer on this page has warnings about their whole order",
   ],
   [
     "a listing's attendees tab",
     (shop) => `/admin/listing/${shop.discoA.id}/attendees`,
-    "1 attendee has warnings about their whole booking",
+    "1 customer has warnings about their whole order",
   ],
 ];
 
 /** The summary words on a listing's attendees tab. */
-const ROSTER_SUMMARY = "attendee has warnings about their whole booking";
+const ROSTER_SUMMARY = "customer has warnings about their whole order";
 
 /** The text of a listing's attendees tab, with the query `query`. */
 const rosterText = async (
@@ -50,7 +50,7 @@ const rosterText = async (
 
 /** The warning about a listing booked without its Glow Pack. */
 const withoutGlowPack = (parent: string) =>
-  `${parent} needs one of its child listings booked too (Glow Pack). Add one on the attendee's Edit tab.`;
+  `${parent} needs one of its child listings booked too (Glow Pack). Add one on the customer's Edit tab.`;
 
 describeWithEnv(
   "the warnings summary on a list of attendees",

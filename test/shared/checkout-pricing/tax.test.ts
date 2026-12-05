@@ -69,7 +69,7 @@ describe("VAT checkout contract", () => {
     },
   );
   testWithSetting(
-    "adds VAT once and keeps the booking fee outside VAT",
+    "adds VAT once and keeps the order fee outside VAT",
     { booking_fee: "5" },
     () => {
       const order = priceCheckout(intent());

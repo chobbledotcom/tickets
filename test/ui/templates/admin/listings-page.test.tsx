@@ -80,7 +80,7 @@ describe("adminListingsPage", () => {
         '<a href="/admin/listings/csv">Export CSV</a>',
         "<h2>Deactivated</h2>",
         "Old Show",
-        "<details><summary>Multi-booking link</summary>",
+        "<details><summary>Combined order link</summary>",
         '<a href="/admin/log">Log</a> &middot; <a href="/admin/guide">Guide</a>',
         '<p class="guide-footer"><a class="guide-link" href="/admin/guide#listings">',
         "<span>Listings guide</span>",
@@ -101,7 +101,7 @@ describe("adminListingsPage", () => {
       assert(!html.includes('href="/admin/listings/csv"'));
       expectIncludesAll(html, [
         "<h2>Deactivated</h2>",
-        "<details><summary>Multi-booking link</summary>",
+        "<details><summary>Combined order link</summary>",
       ]);
       assert(!html.includes('href="/admin/guide#listings"'));
       expectIncludesAll(html, [

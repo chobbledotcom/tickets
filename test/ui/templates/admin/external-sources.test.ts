@@ -87,7 +87,7 @@ describeWithEnv("external sources page", { encryptionKey: true }, () => {
         source,
       },
     ]);
-    assertStringIncludes(html, '<a href="/admin/attendees/3">Attendee 3</a>');
+    assertStringIncludes(html, '<a href="/admin/attendees/3">Customer 3</a>');
     assertStringIncludes(html, '<a href="/admin/groups/4">Group 4</a>');
   });
 

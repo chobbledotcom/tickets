@@ -104,7 +104,7 @@ describeWithEnv("admin seeds handler", { db: true }, () => {
   test("rejects a non-numeric attendees per listing", async () => {
     await expectSeedsAnswer(
       { attendeesPerListing: "abc", listingCount: "1" },
-      "Attendees per listing must be a whole number",
+      "Customers per listing must be a whole number",
     );
   });
 

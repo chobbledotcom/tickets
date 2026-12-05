@@ -161,7 +161,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
     const html = await (await adminGet("/admin/")).text();
     assertStringIncludes(
       html,
-      "Make a test booking and check the money and emails arrive",
+      "Make a test order and check the money and emails arrive",
     );
     assert(!html.includes('href="/listings"'));
   });

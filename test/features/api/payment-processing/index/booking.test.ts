@@ -125,7 +125,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     // sends adds no second copy: the post-commit path writes nothing.
     expect(
       (await getAllActivityLog()).filter((entry) =>
-        entry.message.includes("Attendee registered"),
+        entry.message.includes("Customer registered"),
       ),
     ).toHaveLength(1);
   });
@@ -249,7 +249,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
       ).not.toBeNull();
       assertStringIncludes(
         fetch.getFetchJsonBody().text,
-        `Pupil name (${listing.name}, ticket 1): Ava`,
+        `Pupil name (${listing.name}, item 1): Ava`,
       );
     });
   }
@@ -276,7 +276,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     expect(await queryOne(sql`SELECT 1 FROM strings LIMIT 1`)).toBeNull();
     expect(
       (await getAllActivityLog()).filter((entry) =>
-        entry.message.includes("Attendee registered"),
+        entry.message.includes("Customer registered"),
       ),
     ).toEqual([]);
     expect(await openCheckoutBundle(bundle)).toMatchObject({

@@ -120,7 +120,7 @@ export const applyCreate = async (
   // stays the only create line.
   queueManualAddWebhooks(createdBookingEntries(attendees, listingsById));
   await logActivity(
-    `Attendee '${parsed.name}' added manually`,
+    `Customer '${parsed.name}' added manually`,
     firstListingId,
     newId,
   );
@@ -173,7 +173,7 @@ export const applyEdit = async (
   }
 
   const outcome = await saveAttendeeEdit({
-    activity: `Attendee '${parsed.name}' updated`,
+    activity: `Customer '${parsed.name}' updated`,
     answers,
     attendee,
     contact: parsed,

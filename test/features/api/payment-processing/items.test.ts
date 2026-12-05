@@ -80,7 +80,7 @@ const movedBoundCases = [
   {
     // The buyer opened the checkout at one ticket; the owner then raised the
     // stored minimum to three. The webhook is the last minimum check.
-    error: "Sorry, Raised floor sells at least 3 tickets per booking.",
+    error: "Sorry, Raised floor sells at least 3 per order.",
     listingName: "Raised floor",
     quantity: 1,
     refundId: "re_items_minimum",
@@ -93,7 +93,7 @@ const movedBoundCases = [
   {
     // The buyer opened the checkout at two tickets; the owner then lowered the
     // stored maximum to one.
-    error: "Sorry, Lowered ceiling sells at most 1 ticket per booking.",
+    error: "Sorry, Lowered ceiling sells at most 1 per order.",
     listingName: "Lowered ceiling",
     quantity: 2,
     refundId: "re_items_maximum",
@@ -225,7 +225,7 @@ describeWithEnv("paid item validation", { db: true }, () => {
       ),
     );
     expectRefunded(result, refund, {
-      error: "Sorry, this listing sells at most 1 ticket per booking.",
+      error: "Sorry, this listing sells at most 1 per order.",
       paymentIntentId: "pi_cs_items_hidden_maximum",
       total: amount,
     });

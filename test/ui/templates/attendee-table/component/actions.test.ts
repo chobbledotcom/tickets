@@ -122,7 +122,7 @@ attendeeTableSuite(() => {
 
   describe("empty state", () => {
     test("shows the default empty message", () => {
-      assertStringIncludes(render(makeOpts({ rows: [] })), "No attendees yet");
+      assertStringIncludes(render(makeOpts({ rows: [] })), "No customers yet");
     });
 
     test("shows a custom empty message", () => {

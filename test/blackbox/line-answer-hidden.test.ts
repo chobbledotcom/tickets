@@ -23,7 +23,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const SECRET = "Secret Hall";
 
 const NOT_OFFERED =
-  "One answer is for something that you did not book. Reload the page and try again.";
+  "One answer is for something that you did not order. Reload the page and try again.";
 
 /** A "Pupil name" shop with a hidden "Party Pack" of the Secret Hall. */
 type HiddenHall = PupilShop & { hall: SeededListing; pack: SeededListing };

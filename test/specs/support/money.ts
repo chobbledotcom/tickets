@@ -129,7 +129,7 @@ export const askForRefund = async (
   await refundByTyping(
     world,
     {
-      buttonText: "Refund Attendee",
+      buttonText: "Refund Customer",
       page: bookingPagePath(world, "refund"),
       typed: requiredWorldValue(world.attendeeName, "attendee name"),
     },

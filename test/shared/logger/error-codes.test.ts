@@ -82,7 +82,7 @@ const CODE_LABELS = {
   E_INVARIANT_REPORTED: "System invariant broken",
   E_KEY_DERIVATION: "Key derivation failed",
   E_LEDGER_POST: "Ledger post failed",
-  E_NOT_FOUND_ATTENDEE: "Attendee not found",
+  E_NOT_FOUND_ATTENDEE: "Customer not found",
   E_NOT_FOUND_LISTING: "Listing not found",
   E_PAYMENT_CHECKOUT: "Payment checkout failed",
   E_PAYMENT_REFUND: "Payment refund failed",

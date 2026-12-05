@@ -52,9 +52,9 @@ describe("question/answer form field rendering", () => {
     expectIncludesAll(html, [
       "Ask",
       'name="answerLevel"',
-      '<option value="booking">One per booking</option>',
+      '<option value="booking">One per order</option>',
       '<option value="listing">One per listing</option>',
-      "Only a free-text question can ask once for each listing or ticket. You cannot change this after you add the question.",
+      "Only a free-text question can ask once for each listing or item. You cannot change this after you add the question.",
     ]);
   });
 

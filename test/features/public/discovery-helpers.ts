@@ -86,6 +86,6 @@ export const assertBookable = async (parentSlug: string) => {
 /** Assert the add-on note is shown and the child has no standalone link. */
 export const assertAddOnNote = async (childSlug: string) => {
   const body = await publicBody("/listings");
-  assertStringIncludes(body, "Available as an add-on to another booking");
+  assertStringIncludes(body, "Available as an add-on to another order");
   assert(!body.includes(`href="/ticket/${childSlug}"`));
 };
