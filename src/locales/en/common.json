@@ -68,5 +68,8 @@
   "common.view_review": "View review",
   "common.view_on_google": "View on Google",
   "common.enabled": "Enabled",
+  "common.message": "Message",
+  "common.send_message": "Send message",
+  "common.time": "Time",
   "form.required": "Required"
 }

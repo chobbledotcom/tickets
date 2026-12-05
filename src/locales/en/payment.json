@@ -88,5 +88,21 @@
   "public_balance.link_expired_or_mistyped": "The link may have expired or been mistyped. Please ask the organiser for a new one.",
   "public_balance.no_tickets_title": "No items to pay for",
   "public_balance.no_tickets_heading": "This order has no items to pay for",
-  "public_balance.no_tickets_message": "This order has no items to pay for, so there is nothing to pay online. Please contact the site owner if you think this is a mistake."
+  "public_balance.no_tickets_message": "This order has no items to pay for, so there is nothing to pay online. Please contact the site owner if you think this is a mistake.",
+  "email.default.confirmation_subject": "Your order for {listing_names}",
+  "email.default.thanks": "Thanks for your order!",
+  "email.default.confirmed_for": "You're confirmed for {listing_names}.",
+  "email.default.col_listing": "Listing",
+  "email.default.col_qty": "Qty",
+  "email.default.col_price": "Price",
+  "email.default.amount_owed": "Amount owed:",
+  "email.default.view_tickets": "View your order",
+  "email.default.copy_link": "Or copy this link: {ticket_url}",
+  "email.default.admin_subject": "New order: {attendee_name} for {listing_names}",
+  "email.default.new_registration": "New order",
+  "email.default.label_name": "Name:",
+  "email.default.label_email": "Email:",
+  "email.default.label_phone": "Phone:",
+  "email.default.label_address": "Address:",
+  "email.default.label_notes": "Notes:"
 }
