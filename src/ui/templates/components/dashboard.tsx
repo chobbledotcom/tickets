@@ -1,0 +1,150 @@
+// effects: pure
+/**
+ * Standardised admin dashboard layout primitives.
+ *
+ * Designed for entity overview pages and multi-section admin screens:
+ * - {@link StatStrip}: compact horizontal bar of key at-a-glance facts.
+ * - {@link Panel}: clean bordered card with header, optional action, body,
+ *   and optional footer.
+ * - {@link DashboardGrid}: responsive two-column layout (asymmetric main +
+ *   sidebar, or even split) that collapses cleanly to one column on narrow
+ *   screens.
+ * - {@link KeyValueList}: dense label/value definition list for metadata.
+ */
+
+import { compact } from "#fp";
+import type { Child } from "#jsx/jsx-runtime.ts";
+
+/** One at-a-glance metric or status cell in a {@link StatStrip}. */
+export type StatItem = {
+  /** Optional secondary context line below the main value. */
+  detail?: Child;
+  label: string;
+  value: Child;
+};
+
+/** Shared definition-list shell used by {@link StatStrip} and {@link KeyValueList}. */
+const renderDefinitionList = <Item extends { label: string }>(
+  listClass: string,
+  itemClass: string,
+  items: readonly (Item | null | undefined)[],
+  renderValue: (item: Item) => Child,
+): JSX.Element | null => {
+  const present = compact([...items]);
+  if (present.length === 0) return null;
+  return (
+    <dl class={listClass}>
+      {present.map((item) => (
+        <div class={itemClass}>
+          <dt>{item.label}</dt>
+          <dd>{renderValue(item)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+/** Render a value as a link when `href` is present, or plain content otherwise. */
+export const linkedValue = (item: {
+  external?: boolean | undefined;
+  href?: string | undefined;
+  value: Child;
+}): Child =>
+  item.href ? (
+    <a
+      href={item.href}
+      {...(item.external ? { rel: "noopener", target: "_blank" } : {})}
+    >
+      {item.value}
+    </a>
+  ) : (
+    item.value
+  );
+
+/** Horizontal strip of compact summary metrics. Returns null when empty. */
+export const StatStrip = ({
+  items,
+}: {
+  items: readonly (StatItem | null | undefined)[];
+}): JSX.Element | null =>
+  renderDefinitionList("stat-strip", "stat-item", items, (item) => (
+    <>
+      <div class="stat-value">{item.value}</div>
+      {item.detail !== undefined && item.detail !== null && (
+        <div class="stat-detail">{item.detail}</div>
+      )}
+    </>
+  ));
+
+/** One bordered card section with an optional header action and footer. */
+export const Panel = ({
+  action,
+  children,
+  className,
+  flush = false,
+  footer,
+  title,
+}: {
+  action?: Child;
+  children: Child;
+  className?: string | undefined;
+  /** Remove inner body padding so a table sits flush against the card edges. */
+  flush?: boolean;
+  footer?: Child;
+  title: string;
+}): JSX.Element => (
+  <section class={className ? `panel ${className}` : "panel"}>
+    <header class="panel-header">
+      <h3>{title}</h3>
+      {action !== undefined && action !== null && (
+        <div class="panel-action">{action}</div>
+      )}
+    </header>
+    <div class={flush ? "panel-body panel-body--flush" : "panel-body"}>
+      {children}
+    </div>
+    {footer !== undefined && footer !== null && (
+      <footer class="panel-footer">{footer}</footer>
+    )}
+  </section>
+);
+
+/** Responsive two-column grid that stacks to one column below 960px. */
+export const DashboardGrid = ({
+  className,
+  layout = "asymmetric",
+  main,
+  side,
+}: {
+  className?: string | undefined;
+  layout?: "asymmetric" | "even";
+  main: Child;
+  side: Child;
+}): JSX.Element => (
+  <div
+    class={
+      className
+        ? `dashboard-grid dashboard-grid--${layout} ${className}`
+        : `dashboard-grid dashboard-grid--${layout}`
+    }
+  >
+    <div class="dashboard-col dashboard-col--main">{main}</div>
+    <div class="dashboard-col dashboard-col--side">{side}</div>
+  </div>
+);
+
+/** One label/value entry in a {@link KeyValueList}. */
+export type KeyValueItem = {
+  external?: boolean | undefined;
+  href?: string | undefined;
+  label: string;
+  value: Child;
+};
+
+/** Compact label/value list for entity details and metadata cards. */
+export const KeyValueList = ({
+  items,
+}: {
+  items: readonly (KeyValueItem | null | undefined)[];
+}): JSX.Element | null =>
+  renderDefinitionList("kv-list", "kv-row", items, linkedValue);

@@ -1,31 +1,23 @@
 /**
- * Previous bookings for the attendee Contact History panel.
+ * Previous bookings for the attendee Overview and Contact History panels.
  */
 
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import {
   type AttendeeBookingRows,
   getAttendeeBookingRowsByTokens,
 } from "#db/attendees/tokens.ts";
-import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
-import { getRecentBookingTokens } from "#db/contact-tokens.ts";
-import { listingNamesByIds } from "#db/listings/records.ts";
-import { compact, requiredMapValue, unique } from "#fp";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import type { ContactPreferenceRow } from "#db/contact-preferences.ts";
+import { decodeRecentBookingTokens } from "#db/contact-tokens.ts";
+import { compact, unique } from "#fp";
+import {
+  type AttendeeContactHashes,
+  presentContactHashes,
+} from "#routes/admin/contact-records.ts";
 import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";
-import type { Attendee } from "#types";
 
 const PREVIOUS_BOOKINGS_LIMIT = 100;
 const TOKENS_PER_CHANNEL_LIMIT = PREVIOUS_BOOKINGS_LIMIT * 4;
-
-/** The contact hashes to gather previous bookings from. */
-const contactHashesFor = async (attendee: Attendee): Promise<string[]> =>
-  Promise.all(
-    compact([
-      attendee.email.trim() ? hashEmail(attendee.email) : null,
-      attendee.phone.trim() ? hashPhone(attendee.phone) : null,
-    ]),
-  );
 
 const newestTokensForChannel = (
   tokens: { token: string }[],
@@ -47,68 +39,56 @@ const cappedTokensFor = (
     ),
   );
 
-const listingIdsFor = (bookings: AttendeeBookingRows[]): number[] =>
-  unique(
-    bookings.flatMap((booking) =>
-      booking.bookings.map((line) => line.listing_id),
-    ),
-  );
-
 /** Build one Previous bookings row from already-loaded booking rows. */
 const previousBookingRow = (
   booked: AttendeeBookingRows,
   statusNameById: Map<number, string>,
-  listingNameById: Map<number, string>,
 ): PreviousBooking => ({
   attendeeId: booked.id,
   created: booked.created,
   items: booked.bookings.map((line) => ({
-    name: requiredMapValue(listingNameById, line.listing_id),
+    name: line.listing_name,
     quantity: line.quantity,
   })),
   statusName: statusNameById.get(booked.status_id ?? -1) ?? null,
-  totalValue: booked.bookings.reduce((sum, line) => sum + line.price_paid, 0),
+  totalValue: booked.total_value,
 });
 
-/**
- * Load the other bookings this contact made.
- *
- * The table is deliberately a shown-history preview, not an unbounded audit.
- * Each contact channel contributes only its newest token window. Empty and
- * no-real bookings are dropped before the display cap. The rows are resolved
- * without selecting attendee PII.
- */
-export const loadPreviousBookings = async (
-  attendee: Attendee,
+/** Resolve previous bookings from already-loaded contact preference rows and
+ * statuses (one batched round trip when previous tokens exist, zero when none). */
+export const loadPreviousBookingsFromRows = async (
+  currentTicketToken: string,
+  hashes: AttendeeContactHashes,
+  rowsByHash: ReadonlyMap<string, ContactPreferenceRow>,
+  privateKey: CryptoKey,
+  statuses: readonly AttendeeStatus[],
 ): Promise<PreviousBooking[]> => {
-  const hashes = await contactHashesFor(attendee);
-  if (hashes.length === 0) return [];
-  const privateKey = await requireRequestPrivateKey();
+  const present = presentContactHashes(hashes);
+  if (present.length === 0) return [];
   const tokenLists = await Promise.all(
-    hashes.map((hash) =>
-      getRecentBookingTokens(hash, privateKey, TOKENS_PER_CHANNEL_LIMIT),
+    present.map((hash) =>
+      decodeRecentBookingTokens(
+        rowsByHash.get(hash)?.attendeeTokensBlob ?? null,
+        privateKey,
+        TOKENS_PER_CHANNEL_LIMIT,
+      ),
     ),
   );
-  const tokens = cappedTokensFor(tokenLists, attendee.ticket_token);
+  const tokens = cappedTokensFor(tokenLists, currentTicketToken);
   if (tokens.length === 0) return [];
 
-  const resolved = compact(await getAttendeeBookingRowsByTokens(tokens)).filter(
+  const resolvedRaw = await getAttendeeBookingRowsByTokens(tokens);
+  const resolved = compact(resolvedRaw).filter(
     (booking) => booking.bookings.length > 0,
   );
   if (resolved.length === 0) return [];
 
-  const [statuses, listingNameById] = await Promise.all([
-    attendeeStatuses.getAll(),
-    listingNamesByIds(listingIdsFor(resolved)),
-  ]);
   const statusNameById = new Map(
     statuses.map((status) => [status.id, status.name]),
   );
 
   return resolved
-    .map((booked) =>
-      previousBookingRow(booked, statusNameById, listingNameById),
-    )
+    .map((booked) => previousBookingRow(booked, statusNameById))
     .sort((left, right) => right.created.localeCompare(left.created))
     .slice(0, PREVIOUS_BOOKINGS_LIMIT);
 };

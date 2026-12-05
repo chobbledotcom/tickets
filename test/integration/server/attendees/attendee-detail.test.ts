@@ -49,7 +49,7 @@ describeWithEnv(
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         expect(response.status).toBe(200);
         const html = await response.text();
-        assertStringIncludes(html, "Attendee: John Doe");
+        assertStringIncludes(html, "<h1>John Doe</h1>");
         assert(
           !html.includes(`/admin/attendee/${attendee.id}/note?return_url=`),
         );

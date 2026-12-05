@@ -30,13 +30,10 @@ import { pendingNotificationBadges } from "#templates/admin/attendee-notificatio
 import { AttendeeWarningsBox } from "#templates/admin/attendee-warnings.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
 import { MaybeButtonLink } from "#templates/components/actions.tsx";
+import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
-import {
-  PageBlock,
-  PageRegions,
-} from "#templates/components/page-structure.tsx";
+import { PageBlock } from "#templates/components/page-structure.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
-import { ProseSection } from "#templates/components/prose-section.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { quantityLabel } from "#templates/public/order-summary.tsx";
 import type { Attendee } from "#types";
@@ -176,10 +173,8 @@ export const attendeeSummaryRows = ({
     invoiceSummaryRow(invoices),
   ]);
 
-/** Render one channel's outreach detail: the last-contact recap, the
- * markdown-rendered private note, and an Edit link to its history page. The
- * booking and message counts are shown once in the shared summary above, so
- * this panel only carries the per-channel outreach fields. */
+/** Render one channel's outreach detail: heading + edit link, last-contact
+ * recap, and markdown-rendered private note. */
 const ContactRecordSection = ({
   channel,
   label,
@@ -189,108 +184,81 @@ const ContactRecordSection = ({
 }): JSX.Element => {
   const { hashParam, record } = channel;
   return (
-    <ProseSection
-      footer={
-        <>
-          {record.adminNotes && <ContactNotes notes={record.adminNotes} />}
-          <p>
-            <a href={`/admin/history/${hashParam}`}>
-              {t("attendee_form.edit_contact_record")}
-            </a>
-          </p>
-        </>
-      }
-      headingTag="h4"
-      title={label}
-    >
-      {record.lastContact && (
-        <p>
-          <strong>{t("attendee_form.last_contacted")}:</strong>{" "}
-          {formatDatetimeShort(record.lastContact)}
-        </p>
-      )}
-      {record.lastSubject && (
-        <p>
-          <strong>{t("attendee_form.last_subject")}:</strong>{" "}
-          {record.lastSubject}
-        </p>
-      )}
-    </ProseSection>
+    <section class="panel-subsection">
+      <div class="panel-subsection-header">
+        <h4>{label}</h4>
+        <a class="small" href={`/admin/history/${hashParam}`}>
+          {t("attendee_form.edit_contact_record")}
+        </a>
+      </div>
+      <KeyValueList
+        items={[
+          record.lastContact
+            ? {
+                label: t("attendee_form.last_contacted"),
+                value: formatDatetimeShort(record.lastContact),
+              }
+            : null,
+          record.lastSubject
+            ? {
+                label: t("attendee_form.last_subject"),
+                value: record.lastSubject,
+              }
+            : null,
+        ]}
+      />
+      {record.adminNotes && <ContactNotes notes={record.adminNotes} />}
+    </section>
   );
 };
 
-/** The Previous bookings table: one row per other booking made by this contact,
- * newest first, each row's date linking through to that attendee. */
-const PreviousBookingsTable = ({
+const previousBookingsTable = defineTable<PreviousBooking>([
+  {
+    cell: (booking) => (
+      <a href={`/admin/attendees/${booking.attendeeId}`}>
+        {formatDatetimeShort(booking.created)}
+      </a>
+    ),
+    header: t("attendee_form.col_booking_date"),
+    key: "date",
+  },
+  {
+    cell: (booking) => booking.statusName ?? t("attendee_form.status_none"),
+    header: t("attendee_form.col_status"),
+    key: "status",
+  },
+  {
+    cell: (booking) =>
+      booking.items
+        .map((item) => quantityLabel(item.quantity, item.name))
+        .join(", "),
+    header: t("attendee_form.col_items"),
+    key: "items",
+  },
+  {
+    cell: (booking) => formatCurrency(booking.totalValue),
+    class: "amount",
+    header: t("attendee_form.col_value"),
+    key: "value",
+  },
+]);
+
+/** The Previous bookings card: one row per other booking made by this contact,
+ * newest first, each row's date linking through to that attendee. Returns null
+ * when empty so the dashboard omits the panel. */
+export const PreviousBookingsPanel = ({
   bookings,
 }: {
   bookings: PreviousBooking[];
-}): JSX.Element =>
-  renderTable(
-    defineTable<PreviousBooking>([
-      {
-        cell: (booking) => (
-          <a href={`/admin/attendees/${booking.attendeeId}`}>
-            {formatDatetimeShort(booking.created)}
-          </a>
-        ),
-        header: t("attendee_form.col_booking_date"),
-        key: "date",
-      },
-      {
-        cell: (booking) => booking.statusName ?? t("attendee_form.status_none"),
-        header: t("attendee_form.col_status"),
-        key: "status",
-      },
-      {
-        cell: (booking) =>
-          booking.items
-            .map((item) => quantityLabel(item.quantity, item.name))
-            .join(", "),
-        header: t("attendee_form.col_items"),
-        key: "items",
-      },
-      {
-        cell: (booking) => formatCurrency(booking.totalValue),
-        class: "amount",
-        header: t("attendee_form.col_value"),
-        key: "value",
-      },
-    ]),
-    bookings,
+}): JSX.Element | null =>
+  bookings.length === 0 ? null : (
+    <Panel flush title={t("attendee_detail.previous_bookings")}>
+      {renderTable(previousBookingsTable, bookings)}
+    </Panel>
   );
 
-/** The shared summary line count above the tables: total previous bookings plus
- * each channel's message total. */
-const ContactSummary = ({
-  contactRecords,
-  previousBookings,
-}: {
-  contactRecords: ContactRecordsByChannel;
-  previousBookings: PreviousBooking[];
-}): JSX.Element => (
-  <ul>
-    <li>
-      <strong>{t("attendee_form.previous_bookings_shown")}:</strong>{" "}
-      {previousBookings.length}
-    </li>
-    {contactRecords.email && (
-      <li>
-        <strong>{t("attendee_form.total_email_messages")}:</strong>{" "}
-        {contactRecords.email.record.contactCount}
-      </li>
-    )}
-    {contactRecords.phone && (
-      <li>
-        <strong>{t("attendee_form.total_phone_messages")}:</strong>{" "}
-        {contactRecords.phone.record.contactCount}
-      </li>
-    )}
-  </ul>
-);
-
-/** Render contact history: a shared booking/message summary, the Previous
- * bookings table, and each channel's outreach detail. */
+/** Render contact history: summary counts, per-channel outreach detail + notes,
+ * and the owner-only "Send an email" button. */
 export const ContactHistory = ({
   attendee,
   contactRecords,
@@ -303,26 +271,50 @@ export const ContactHistory = ({
   isOwner: boolean;
 }): JSX.Element => {
   const hasEmail = Boolean(attendee.email);
+  const footer = isOwner ? (
+    <MaybeButtonLink
+      class="btn"
+      disabled={!hasEmail}
+      href={`/admin/emails${targetQuery({
+        kind: "attendee",
+        token: attendee.ticket_token,
+      })}`}
+      {...(hasEmail
+        ? {}
+        : { title: t("attendee_form.no_email_disabled_title") })}
+    >
+      {t("attendee_form.send_email_to_attendee")}
+    </MaybeButtonLink>
+  ) : undefined;
+
   return (
-    <PageRegions>
-      <PageBlock>
-        <div class="prose">
-          <h3>{t("attendee_form.contact_history")}</h3>
-          {!contactRecords.email && (
-            <p>{t("attendee_form.no_email_on_file")}</p>
-          )}
-          {!contactRecords.phone && (
-            <p>{t("attendee_form.no_phone_on_file")}</p>
-          )}
-          <ContactSummary
-            contactRecords={contactRecords}
-            previousBookings={previousBookings}
-          />
-        </div>
-        {previousBookings.length > 0 && (
-          <PreviousBookingsTable bookings={previousBookings} />
-        )}
-      </PageBlock>
+    <Panel footer={footer} title={t("attendee_form.contact_history")}>
+      <KeyValueList
+        items={[
+          {
+            label: t("attendee_form.previous_bookings_shown"),
+            value: previousBookings.length,
+          },
+          contactRecords.email
+            ? {
+                label: t("attendee_form.total_email_messages"),
+                value: contactRecords.email.record.contactCount,
+              }
+            : null,
+          contactRecords.phone
+            ? {
+                label: t("attendee_form.total_phone_messages"),
+                value: contactRecords.phone.record.contactCount,
+              }
+            : null,
+        ]}
+      />
+      {!contactRecords.email && (
+        <p class="muted small">{t("attendee_form.no_email_on_file")}</p>
+      )}
+      {!contactRecords.phone && (
+        <p class="muted small">{t("attendee_form.no_phone_on_file")}</p>
+      )}
       {contactRecords.email && (
         <ContactRecordSection
           channel={contactRecords.email}
@@ -335,24 +327,7 @@ export const ContactHistory = ({
           label={t("attendee_form.stats_for", { value: attendee.phone })}
         />
       )}
-      {isOwner && (
-        <p>
-          <MaybeButtonLink
-            class="btn"
-            disabled={!hasEmail}
-            href={`/admin/emails${targetQuery({
-              kind: "attendee",
-              token: attendee.ticket_token,
-            })}`}
-            {...(hasEmail
-              ? {}
-              : { title: t("attendee_form.no_email_disabled_title") })}
-          >
-            {t("attendee_form.send_email_to_attendee")}
-          </MaybeButtonLink>
-        </p>
-      )}
-    </PageRegions>
+    </Panel>
   );
 };
 

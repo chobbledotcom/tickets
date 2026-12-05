@@ -33,20 +33,14 @@ const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
   ...(answer.lineRemoved ? [t("attendee_detail.no_longer_booked")] : []),
 ];
 
-/** The answers of one scope: `booked` gives the answers on booked tickets and
- * the original answers of removed lines. `hidden` gives the answers on
- * tickets that the booking no longer holds. */
-export const loadLineAnswerRows = async (
-  attendeeId: number,
-  scope: LineAnswerScope,
+/** Format already-loaded line answers into display rows, reusing known listing
+ * names to avoid extra queries. */
+export const buildLineAnswerRows = async (
+  answers: readonly BookedLineAnswer[],
+  knownListingNames?: ReadonlyMap<number, string>,
 ): Promise<KeyedLineAnswerRow[]> => {
-  const answers = await getBookedLineAnswers(
-    attendeeId,
-    requireRequestPrivateKey,
-    scope,
-  );
   if (answers.length === 0) return [];
-  const names = await loadAnswerLineNames(answers);
+  const names = await loadAnswerLineNames(answers, knownListingNames);
   return answers.map((answer) => {
     const showOriginal = answer.lineRemoved || answer.question === null;
     const wording = requireValue(
@@ -69,3 +63,16 @@ export const loadLineAnswerRows = async (
     };
   });
 };
+
+/** The answers of one scope: `booked` gives the answers on booked tickets and
+ * the original answers of removed lines. `hidden` gives the answers on
+ * tickets that the booking no longer holds. */
+export const loadLineAnswerRows = async (
+  attendeeId: number,
+  scope: LineAnswerScope,
+  knownListingNames?: ReadonlyMap<number, string>,
+): Promise<KeyedLineAnswerRow[]> =>
+  buildLineAnswerRows(
+    await getBookedLineAnswers(attendeeId, requireRequestPrivateKey, scope),
+    knownListingNames,
+  );

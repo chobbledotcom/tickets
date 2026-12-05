@@ -22,6 +22,7 @@ import type {
 } from "#db/question-types.ts";
 import {
   type OwnerKeyReader,
+  openOwnerAnswerRows,
   type ownerAnswerText,
   readOwnerAnswers,
 } from "#db/questions/attendee-answers/owner-text.ts";
@@ -37,11 +38,13 @@ import { lineSlotOfRow } from "#db/questions/line-answers.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlSlot,
   type SqlStatement,
   sql,
   sqlList,
   sqlRows,
+  typedSql,
 } from "#db/sql.ts";
 
 /** Save the booking's questions and the answers on its lines. `attendee` is
@@ -205,25 +208,22 @@ export const moveRemovedLineAnswerHistory = (
           WHERE line.id = original.booking_row_id
             AND line.attendee_id = original.attendee_id)`;
 
-/** Each question that an attendee with a record was asked at booking or
- * answers now, joined to both answers. Only an attendee with a record has
- * rows, so a booking from before the record existed shows no changes. */
+/** Each question that an attendee was asked at booking or answers now, joined
+ * to both answers. Pre-snapshot bookings are backfilled by migration, so every
+ * booking reads through this single comparison. */
 const comparedAnswers = (
   attendeeIds: readonly number[],
   columns: SqlStatement,
   where: SqlStatement,
 ): SqlStatement =>
-  sql`WITH recorded AS (
-      SELECT DISTINCT attendee_id FROM answers_at_booking
-      WHERE attendee_id IN (${sqlList(attendeeIds)}) AND booking_row_id IS NULL
-    ), pair AS (
+  sql`WITH pair AS (
       SELECT booked.attendee_id, booked.question_id FROM answers_at_booking AS booked
-      INNER JOIN recorded ON recorded.attendee_id = booked.attendee_id
-      WHERE booked.booking_row_id IS NULL
+      WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
+        AND booked.booking_row_id IS NULL
       UNION
       SELECT given.attendee_id, given.question_id FROM attendee_answers AS given
-      INNER JOIN recorded ON recorded.attendee_id = given.attendee_id
-      WHERE given.booking_row_id IS NULL
+      WHERE given.attendee_id IN (${sqlList(attendeeIds)})
+        AND given.booking_row_id IS NULL
     )
     SELECT ${columns}
     FROM pair
@@ -278,7 +278,7 @@ export const attendeesWithChangedAnswers = async (
     ).map((row) => row.attendee_id),
   );
 
-type ComparedRow = {
+export type ComparedRow = {
   question_id: number;
   question_text: string | null;
   booked_question_text: string | null;
@@ -336,14 +336,12 @@ const COMPARED_TEXTS = pickedColumns({
   booked_answer_text: tableNode(tables.answers_at_booking, "booked").answerText,
 });
 
-/** One attendee's answers now and at booking, in question order, with the
- * deleted questions last. Empty when the attendee has no record. The key is
- * fetched only when there is free text to read. */
-export async function getBookedAnswers(
+/** The typed statement for one attendee's booking-level answers, so a caller
+ * can batch it with other reads in one round trip. */
+export const bookedAnswersStatement = (
   attendeeId: number,
-  privateKey: OwnerKeyReader,
-): Promise<BookedAnswer[]> {
-  return readOwnerAnswers(
+): RowsStatement<ComparedRow> =>
+  typedSql<RowsStatement<ComparedRow>>(
     COMPARED_TEXTS.decoded(
       comparedAnswers(
         [attendeeId],
@@ -352,16 +350,45 @@ export async function getBookedAnswers(
         sql`ORDER BY question.id IS NULL, question.sort_order, pair.question_id`,
       ),
     ),
+  );
+
+const toBookedAnswer = async (
+  row: ComparedRow,
+  readFreeText: ReturnType<typeof ownerAnswerText>,
+): Promise<BookedAnswer> => {
+  const texts = await comparedTexts(row, readFreeText);
+  return {
+    ...texts,
+    answer: row.answer_text ?? texts.answer,
+    answerAtBooking: row.booked_answer_text ?? texts.answerAtBooking,
+    changesPrice: row.changes_price === 1,
+  };
+};
+
+const openBookedWith =
+  <Row, Out>(
+    toAnswer: (
+      row: Row,
+      read: (value: OwnerKeyEncrypted) => Promise<string>,
+    ) => Promise<Out>,
+  ) =>
+  (rows: readonly Row[], privateKey: OwnerKeyReader): Promise<Out[]> =>
+    openOwnerAnswerRows(rows, privateKey, toAnswer);
+
+/** Open already-fetched rows from {@link bookedAnswersStatement}. */
+export const openBookedAnswers = openBookedWith(toBookedAnswer);
+
+/** One attendee's answers now and at booking, in question order, with the
+ * deleted questions last. The key is fetched only when there is free text to
+ * read. */
+export function getBookedAnswers(
+  attendeeId: number,
+  privateKey: OwnerKeyReader,
+): Promise<BookedAnswer[]> {
+  return readOwnerAnswers(
+    bookedAnswersStatement(attendeeId),
     privateKey,
-    async (row: ComparedRow, readFreeText): Promise<BookedAnswer> => {
-      const texts = await comparedTexts(row, readFreeText);
-      return {
-        ...texts,
-        answer: row.answer_text ?? texts.answer,
-        answerAtBooking: row.booked_answer_text ?? texts.answerAtBooking,
-        changesPrice: row.changes_price === 1,
-      };
-    },
+    toBookedAnswer,
   );
 }
 
@@ -371,15 +398,17 @@ export type BookedLineAnswer = BookedAnswer &
   LineTicket & {
     answerLevel: QuestionAnswerLevel;
     bookingRowId: number;
+    hidden: boolean;
     lineRemoved: boolean;
     startAt: string | null;
     stringId: number | null;
   };
 
-type ComparedLineRow = ComparedTextRow &
+export type ComparedLineRow = ComparedTextRow &
   AnswerBookingColumns & {
     answer_level: QuestionAnswerLevel;
     booking_row_id: number;
+    is_hidden: number;
     line_removed: number;
     string_id: number | null;
     unit_index: number;
@@ -387,22 +416,25 @@ type ComparedLineRow = ComparedTextRow &
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
-export type LineAnswerScope = "booked" | "hidden";
+export type LineAnswerScope = "all" | "booked" | "hidden";
 
 const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`;
 
 /** A hidden row can hold only its original, when staff cleared the answer
  * before the ticket stopped being booked. */
 const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
+  all: HAS_TEXT,
   booked: sql`(line.id IS NULL OR pair.unit_index < line.quantity) AND ${HAS_TEXT}`,
   hidden: sql`pair.unit_index >= line.quantity AND ${HAS_TEXT}`,
 };
 
-const comparedLineAnswers = (
+/** The typed statement for one attendee's line answers, for batched reads. */
+export const comparedLineAnswersStatement = (
   attendeeId: number,
   scope: LineAnswerScope,
-): SqlStatement =>
-  COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
+): RowsStatement<ComparedLineRow> =>
+  typedSql<RowsStatement<ComparedLineRow>>(
+    COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
       SELECT booking_row_id, question_id, unit_index FROM attendee_answers
       WHERE attendee_id = ${attendeeId} AND booking_row_id IS NOT NULL
       UNION
@@ -417,6 +449,7 @@ const comparedLineAnswers = (
       COALESCE(line.package_group_id, booked.package_group_id) AS package_group_id,
       CASE WHEN line.id IS NULL THEN booked.start_at ELSE line.start_at END AS start_at,
       line.id IS NULL AS line_removed,
+      (line.id IS NOT NULL AND pair.unit_index >= line.quantity) AS is_hidden,
       (booked.question_text IS NOT NULL
         AND booked.free_text_index IS NOT givenString.text_index) AS changed
     FROM pair
@@ -432,27 +465,37 @@ const comparedLineAnswers = (
     LEFT JOIN questions AS question ON question.id = pair.question_id
     WHERE ${LINE_SCOPE[scope]}
     ORDER BY question.id IS NULL, question.sort_order,
-      pair.question_id, pair.booking_row_id, pair.unit_index`);
+      pair.question_id, pair.booking_row_id, pair.unit_index`),
+  );
+
+const toBookedLineAnswer = async (
+  row: ComparedLineRow,
+  readFreeText: ReturnType<typeof ownerAnswerText>,
+): Promise<BookedLineAnswer> => ({
+  ...lineSlotOfRow(row),
+  ...(await comparedTexts(row, readFreeText)),
+  answerLevel: row.answer_level,
+  bookingRowId: row.booking_row_id,
+  changesPrice: false,
+  hidden: row.is_hidden === 1,
+  lineRemoved: row.line_removed === 1,
+  startAt: row.start_at,
+  stringId: row.string_id,
+  unit: row.unit_index,
+});
+
+/** Open already-fetched rows from {@link comparedLineAnswersStatement}. */
+export const openBookedLineAnswers = openBookedWith(toBookedLineAnswer);
 
 /** Answers for each line or ticket on the attendee detail page, including
  * answers given before an operator changed or removed them. */
-export const getBookedLineAnswers = async (
+export const getBookedLineAnswers = (
   attendeeId: number,
   privateKey: OwnerKeyReader,
   scope: LineAnswerScope,
-) =>
+): Promise<BookedLineAnswer[]> =>
   readOwnerAnswers(
-    comparedLineAnswers(attendeeId, scope),
+    comparedLineAnswersStatement(attendeeId, scope),
     privateKey,
-    async (row: ComparedLineRow, readFreeText): Promise<BookedLineAnswer> => ({
-      ...lineSlotOfRow(row),
-      ...(await comparedTexts(row, readFreeText)),
-      answerLevel: row.answer_level,
-      bookingRowId: row.booking_row_id,
-      changesPrice: false,
-      lineRemoved: row.line_removed === 1,
-      startAt: row.start_at,
-      stringId: row.string_id,
-      unit: row.unit_index,
-    }),
+    toBookedLineAnswer,
   );
