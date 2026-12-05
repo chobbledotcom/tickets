@@ -1,3 +1,4 @@
+import type { InStatement } from "@libsql/client";
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
@@ -5,11 +6,15 @@ import { execute, getDb, queryAll } from "#db/client.ts";
 import noteEntities from "#db/migrations/2026-07-28_note_entities.ts";
 import { MIGRATION_IDS } from "#db/migrations/registry.ts";
 import { recreateTable, syncIndexes } from "#db/migrations/schema-sync.ts";
-import type { Migration, MigrationContext } from "#db/migrations/types.ts";
-import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
+import type { Migration } from "#db/migrations/types.ts";
+import { sql, sqlName } from "#db/sql.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { columnNames } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  emptyResultSet,
+  stubClient,
+} from "#test-utils/db-helpers/result-set.ts";
 import { expectIndexRepaired } from "#test-utils/migration-index-repair.ts";
 import { buildMigrationContext, indexExists } from "#test-utils/migrations.ts";
 
@@ -171,20 +176,24 @@ describeWithEnv(
       await downgradeToAttendeeNotes();
       // What a finished table answers to each step, when the read that chose
       // to run them was a moment out of date.
-      const finishedDatabase = () => ({
-        execute: (statement: SqlStatement) =>
-          Promise.reject(
-            new Error(
-              statement.sql.startsWith("ALTER")
-                ? "duplicate column name: entity_type"
-                : "no such column: attendee_id",
-            ),
-          ),
-      });
+      const finishedDatabase = () =>
+        stubClient({
+          execute: (statement: InStatement) => {
+            const sqlText =
+              typeof statement === "string" ? statement : statement.sql;
+            return Promise.reject(
+              new Error(
+                sqlText.startsWith("ALTER")
+                  ? "duplicate column name: entity_type"
+                  : "no such column: attendee_id",
+              ),
+            );
+          },
+        });
 
       await noteEntities(
         buildMigrationContext({
-          getDb: finishedDatabase as unknown as MigrationContext["getDb"],
+          getDb: finishedDatabase,
           recreateTable,
           syncIndexes,
         }),
@@ -198,17 +207,21 @@ describeWithEnv(
         await downgradeToAttendeeNotes();
         // Only this one statement fails, and not with an "already so" answer,
         // so each step's tolerance has to be about its own answer alone.
-        const database = () => ({
-          execute: (statement: SqlStatement) =>
-            statement.sql.startsWith(failing)
-              ? Promise.reject(new Error("database or disk is full"))
-              : Promise.resolve({}),
-        });
+        const database = () =>
+          stubClient({
+            execute: (statement: InStatement) => {
+              const sqlText =
+                typeof statement === "string" ? statement : statement.sql;
+              return sqlText.startsWith(failing)
+                ? Promise.reject(new Error("database or disk is full"))
+                : Promise.resolve(emptyResultSet());
+            },
+          });
 
         await expect(
           noteEntities(
             buildMigrationContext({
-              getDb: database as unknown as MigrationContext["getDb"],
+              getDb: database,
               recreateTable,
               syncIndexes,
             }),

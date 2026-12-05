@@ -185,15 +185,17 @@ describe("writeRowState", () => {
   });
 
   test("refuses to store a claim the reader could not trust", () => {
-    const bad = {
-      claim: {
-        attendeeIds: [7],
-        commandId: "bad-command",
-        phase: "working",
-        scope: "attendee_set",
-        writtenAt: "now",
-      },
-    } as unknown as PaymentRowState;
+    const bad = JSON.parse(
+      JSON.stringify({
+        claim: {
+          attendeeIds: [7],
+          commandId: "bad-command",
+          phase: "working",
+          scope: "attendee_set",
+          writtenAt: "now",
+        },
+      }),
+    );
     expect(() => writeRowState(bad, CONTEXT)).toThrow(CONTEXT);
   });
 });

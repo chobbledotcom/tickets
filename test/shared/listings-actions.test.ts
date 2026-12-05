@@ -70,8 +70,7 @@ describe("keepDailyListingDate", () => {
 
 describe("listingInputToEdge", () => {
   test("defaults every optional field for a sparse input", () => {
-    const sparse = { name: "Bare" } as unknown as ListingInput;
-    expect(listingInputToEdge(sparse, 7)).toEqual({
+    expect(listingInputToEdge({ name: "Bare" }, 7)).toEqual({
       assignBuiltSite: false,
       customisableDays: false,
       dayPrices: {},
@@ -90,10 +89,10 @@ describe("listingInputToEdge", () => {
       customisableDays: true,
       dayPrices: { 1: 100, 2: 200 },
       durationDays: 2,
-      listingType: "daily",
+      listingType: "daily" as const,
       monthsPerUnit: 12,
       name: "Full",
-    } as unknown as ListingInput;
+    };
     expect(listingInputToEdge(input, 3)).toEqual({
       assignBuiltSite: true,
       customisableDays: true,

@@ -42,7 +42,7 @@ export const hasPendingWorkScope = (): boolean =>
   currentRequestStore() !== undefined;
 
 /** Queue a promise that must complete before the response is sent */
-export const addPendingWork = (p: Promise<unknown>): void => {
+export const addPendingWork = (p: PromiseLike<unknown>): void => {
   requestSlot(PENDING_SLOT)?.push(p);
 };
 

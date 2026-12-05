@@ -37,15 +37,23 @@ export type FakeSumupParts = {
   merchantGet?: (merchantCode: string) => Promise<unknown>;
 };
 
+const sumupMethod = <K extends keyof SumupClient>(
+  name: K,
+  fn: unknown,
+): SumupClient[K] =>
+  (fn ??
+    (() => {
+      throw new Error(`Fake SumUp client did not stub ${name}`);
+    })) as SumupClient[K];
+
 /** Build a minimal fake SumUp client exposing only the methods under test. */
-export const makeSumupClient = (p: FakeSumupParts): SumupClient =>
-  ({
-    createCheckout: p.create,
-    readCheckout: p.get,
-    readMerchant: p.merchantGet,
-    readTransaction: p.txnGet,
-    refundTransaction: p.refund,
-  }) as unknown as SumupClient;
+export const makeSumupClient = (p: FakeSumupParts): SumupClient => ({
+  createCheckout: sumupMethod("createCheckout", p.create),
+  readCheckout: sumupMethod("readCheckout", p.get),
+  readMerchant: sumupMethod("readMerchant", p.merchantGet),
+  readTransaction: sumupMethod("readTransaction", p.txnGet),
+  refundTransaction: sumupMethod("refundTransaction", p.refund),
+});
 
 /** Run `body` with the SumUp client replaced by `client` (or made absent).
  * Gives back what `body` gives back. */
