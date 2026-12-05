@@ -27,10 +27,11 @@ const childFixture = (id: number, slug: string): TicketListing =>
 /** Build the minimal ctx `applyChildSelectionsToForm` reads: one parent's
  * resolved children. The rest of {@link TicketCtx} is unused by that function,
  * so the cast keeps the fixture to exactly the field under test. */
-const ctxWithChildren = (children: TicketListing[]): TicketCtx =>
-  ({
-    childrenByParentId: new Map([[PARENT_ID, children]]),
-  }) as unknown as TicketCtx;
+const ctxWithChildren = (
+  children: TicketListing[],
+): Pick<TicketCtx, "childrenByParentId"> => ({
+  childrenByParentId: new Map([[PARENT_ID, children]]),
+});
 
 /** Read a `Response | null` from {@link applyChildSelectionsToForm} as a 400
  * JSON error body, asserting it is a Response first so a `null` (success)

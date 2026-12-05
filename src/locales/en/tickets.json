@@ -79,5 +79,11 @@
   "public.addons.heading": "Add-ons",
   "public.addons.quantity": "Quantity",
   "public.promo.heading": "Promo code",
-  "public.promo.placeholder": "Optional"
+  "public.promo.placeholder": "Optional",
+  "fields.ticket.name": "Your Name",
+  "fields.ticket.email": "Your Email",
+  "fields.ticket.phone": "Your Phone Number",
+  "fields.ticket.phone_title": "Phone number (digits, spaces, hyphens, parentheses, optional leading +)",
+  "fields.ticket.address": "Your Address",
+  "fields.ticket.special_instructions": "Special Instructions"
 }

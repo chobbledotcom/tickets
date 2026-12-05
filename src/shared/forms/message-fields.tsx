@@ -1,4 +1,5 @@
 // effects: pure
+import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 
@@ -9,7 +10,7 @@ export const MessageFields = ({
 }): JSX.Element => (
   <>
     <label>
-      Message
+      {t("common.message")}
       <textarea
         maxlength={MAX_TEXTAREA_LENGTH}
         name="message"
@@ -17,6 +18,6 @@ export const MessageFields = ({
       ></textarea>
     </label>
     {children}
-    <button type="submit">Send message</button>
+    <button type="submit">{t("common.send_message")}</button>
   </>
 );

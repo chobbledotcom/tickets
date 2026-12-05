@@ -15,11 +15,20 @@ export const jsonResponse = (data: unknown) => ({
 });
 
 /** Create a mock fetch with the given implementation and assign to globalThis.
- * Returns the spy so the test can inspect the calls it recorded. */
+ * Returns the recorded calls list so the test can inspect them. */
 export const installMockFetch = (
   impl: (...args: unknown[]) => unknown,
 ): { calls: FetchCall[] } => {
-  const mockFetch = spy(impl) as unknown as { calls: FetchCall[] };
-  globalThis.fetch = mockFetch as unknown as typeof fetch;
-  return mockFetch;
+  const mockFetch = spy(impl);
+  Reflect.set(globalThis, "fetch", mockFetch);
+  return {
+    get calls(): FetchCall[] {
+      return mockFetch.calls.map((call) => ({
+        args: [
+          String(call.args[0]),
+          (call.args[1] ?? {}) as FetchCall["args"][1],
+        ],
+      }));
+    },
+  };
 };

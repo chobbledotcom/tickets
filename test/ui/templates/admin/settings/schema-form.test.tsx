@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it as test } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
+import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -78,8 +79,8 @@ describe("settingsForm", () => {
     // locks each name to its literal value, so the probe needs a cast.
     const probe = {
       ...SETTINGS_FORMS.businessEmail,
-      name: "emailTemplatesAdmin",
-    } as unknown as typeof SETTINGS_FORMS.businessEmail;
+      name: "emailTemplatesAdmin" as const,
+    };
     const html = String(settingsForm(probe, state));
 
     expectIncludesAll(html, [
@@ -239,16 +240,28 @@ describe("settingsForm multi-field forms", () => {
  *  top, standing in for definitions that use the newer schema options. The
  *  registry locks each definition to its literal values, so probes need a
  *  cast. */
+type TextSettingsForm = Extract<SettingsFormConfig, { kind: "text" }>;
+type TextCopyOverrides = {
+  [K in keyof TextSettingsForm["copy"]]?:
+    | TextSettingsForm["copy"][K]
+    | undefined;
+};
+
 const textProbe = (
-  extras: object,
-  copyExtras: object = {},
-): typeof SETTINGS_FORMS.businessEmail => {
+  extras: Partial<Omit<TextSettingsForm, "copy" | "kind" | "stateField">>,
+  copyExtras: TextCopyOverrides = {},
+): TextSettingsForm & { readonly stateField: "businessEmail" } => {
   const base = SETTINGS_FORMS.businessEmail;
+  const copy = Object.fromEntries(
+    Object.entries({ ...base.copy, ...copyExtras }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  ) as TextSettingsForm["copy"];
   return {
     ...base,
     ...extras,
-    copy: { ...base.copy, ...copyExtras },
-  } as unknown as typeof base;
+    copy,
+  };
 };
 
 describe("settingsForm schema options", () => {
@@ -294,8 +307,8 @@ describe("settingsForm schema options", () => {
       settingsForm(
         textProbe({
           inputType: "number",
-          max: "10",
-          min: "0",
+          max: 10,
+          min: 0,
           minlength: 2,
           required: true,
           step: "0.1",

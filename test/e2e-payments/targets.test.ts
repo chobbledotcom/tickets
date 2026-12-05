@@ -87,15 +87,13 @@ describe("live target selection", () => {
 describe("executed-case counting", () => {
   /** A minimal finished-case envelope; Envelope's oneof shape has dozens of
    * members, so only the fields the counter reads are populated. */
-  const finished = (id: string): Envelope =>
-    ({
-      testCaseFinished: {
-        testCaseId: id,
-        testCaseStartedId: `${id}-started`,
-        timestamp: { nanos: 0, seconds: 0 },
-        willBeRetried: false,
-      },
-    }) as unknown as Envelope;
+  const finished = (id: string): Envelope => ({
+    testCaseFinished: {
+      testCaseStartedId: `${id}-started`,
+      timestamp: { nanos: 0, seconds: 0 },
+      willBeRetried: false,
+    },
+  });
 
   it("counts only finished cases", () => {
     const messages = [

@@ -20,7 +20,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
       description={
         <p>
           {t("settings.advanced.email_notifications_hint")}{" "}
-          <a href={guideHref("email")}>Setup guide</a>.
+          <a href={guideHref("email")}>{t("settings.advanced.setup_guide")}</a>.
         </p>
       }
       endpoint="email"
