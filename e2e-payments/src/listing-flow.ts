@@ -301,7 +301,9 @@ export const lowerFirstLineQuantity = async (
   const input = owner.page.locator("input.line-qty").first();
   // single-assignment-ignore: Playwright locator fill is not array mutation
   await input.fill(quantity, { timeout: config.actionTimeoutMs });
-  await owner.clickButton(await catalogWords("common", "common.save_changes"));
+  await owner.clickButton(
+    await catalogWords("attendees", "attendee_form.save"),
+  );
 };
 
 /** Assert the cancel page heading and whether the retry link points at the listing. */
