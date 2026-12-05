@@ -51,7 +51,7 @@ describe("db > client transport retry", () => {
     );
     const result = await withVirtualBackoff(() => execute(sql`SELECT 1 AS ok`));
     expect(attempts).toBe(2);
-    expect(Array.from(result.rows)).toEqual([{ ok: 1 }]);
+    expect(result.rows.map((row) => ({ ok: row.ok }))).toEqual([{ ok: 1 }]);
   });
 
   test("a write that cannot connect once retries a single time and completes", async () => {
