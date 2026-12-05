@@ -9,6 +9,23 @@ const httpsUrl = (text: string | null): URL | null => {
     : null;
 };
 
+export const googleCollection = (placeId: string): string | null =>
+  /^[\w-]+$/.test(placeId)
+    ? `https://www.google.com/maps/place/?q=place_id:${placeId}`
+    : null;
+
+export const googlePermalink = (text: string | null): string | null => {
+  const url = httpsUrl(text);
+  if (url === null || !/^(?:www\.|maps\.)?google\.com$/.test(url.hostname)) {
+    return null;
+  }
+  const path = url.pathname;
+  return /^\/maps\/reviews\/[^/]/.test(path) ||
+    (path === "/local/reviews" && Boolean(url.searchParams.get("reviewid")))
+    ? url.href
+    : null;
+};
+
 const facebookUrl = (text: string | null): URL | null => {
   const url = httpsUrl(text);
   return url !== null &&
@@ -16,11 +33,6 @@ const facebookUrl = (text: string | null): URL | null => {
     ? url
     : null;
 };
-
-export const googleCollection = (placeId: string): string | null =>
-  /^[\w-]+$/.test(placeId)
-    ? `https://www.google.com/maps/place/?q=place_id:${placeId}`
-    : null;
 
 const NUMERIC_ID = /^[1-9]\d*$/;
 const FACEBOOK_POST_ID = /^(?:[1-9]\d*|pfbid[A-Za-z0-9]+)$/;
@@ -42,16 +54,32 @@ export const facebookCollection = (page: string): string | null => {
     : null;
 };
 
-export const googlePermalink = (text: string | null): string | null => {
-  const url = httpsUrl(text);
-  if (url === null || !/^(?:www\.|maps\.)?google\.com$/.test(url.hostname)) {
-    return null;
+type FacebookPermalink = { readonly id: string; readonly url: string | null };
+const FACEBOOK_POST_PATH = /^\/(?:[^/]+\/)?(?:posts|reviews)\/([^/]+)\/?$/i;
+
+export const facebookPermalink = (
+  text: string | null,
+): FacebookPermalink | null => {
+  const url = facebookUrl(text);
+  if (url === null) return null;
+  const urlId = FACEBOOK_POST_PATH.exec(url.pathname)?.[1] ?? "";
+  if (FACEBOOK_POST_ID.test(urlId)) {
+    return {
+      id: urlId,
+      url: `https://www.facebook.com${url.pathname.replace(/\/$/, "")}`,
+    };
   }
-  const path = url.pathname;
-  return /^\/maps\/reviews\/[^/]/.test(path) ||
-    (path === "/local/reviews" && Boolean(url.searchParams.get("reviewid")))
-    ? url.href
-    : null;
+  if (!/^\/(?:permalink|story)\.php$/i.test(url.pathname)) return null;
+  const storyId = url.searchParams.get("story_fbid") ?? "";
+  const pageId = url.searchParams.get("id") ?? "";
+  if (!FACEBOOK_POST_ID.test(storyId)) return null;
+  // A story ID can identify the review even when the URL needs a missing page ID.
+  return {
+    id: storyId,
+    url: NUMERIC_ID.test(pageId)
+      ? `https://www.facebook.com${url.pathname}?story_fbid=${storyId}&id=${pageId}`
+      : null,
+  };
 };
 
 const ETSY_HANDLE = /^[a-z0-9]+$/i;
@@ -109,31 +137,3 @@ export const etsyReviewUrl = (shopName: string, reviewId: string): string =>
     `/shop/${shopName}/reviews#review-${reviewId}`,
     "https://www.etsy.com",
   ).href;
-
-type FacebookPermalink = { readonly id: string; readonly url: string | null };
-const FACEBOOK_POST_PATH = /^\/(?:[^/]+\/)?(?:posts|reviews)\/([^/]+)\/?$/i;
-
-export const facebookPermalink = (
-  text: string | null,
-): FacebookPermalink | null => {
-  const url = facebookUrl(text);
-  if (url === null) return null;
-  const urlId = FACEBOOK_POST_PATH.exec(url.pathname)?.[1] ?? "";
-  if (FACEBOOK_POST_ID.test(urlId)) {
-    return {
-      id: urlId,
-      url: `https://www.facebook.com${url.pathname.replace(/\/$/, "")}`,
-    };
-  }
-  if (!/^\/(?:permalink|story)\.php$/i.test(url.pathname)) return null;
-  const storyId = url.searchParams.get("story_fbid") ?? "";
-  const pageId = url.searchParams.get("id") ?? "";
-  if (!FACEBOOK_POST_ID.test(storyId)) return null;
-  // A story ID can identify the review even when the URL needs a missing page ID.
-  return {
-    id: storyId,
-    url: NUMERIC_ID.test(pageId)
-      ? `https://www.facebook.com${url.pathname}?story_fbid=${storyId}&id=${pageId}`
-      : null,
-  };
-};

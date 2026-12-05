@@ -25,29 +25,18 @@ import {
 
 const reviewBase = "/api/admin/reviews";
 
-const deps = (
-  transport: Parameters<typeof runReviewImport>[1]["transport"],
-  dataset: unknown,
-) => {
-  const run = reviewRun(dataset);
-  return {
-    deps: {
-      fetch: run.fetch,
-      sleep: () => Promise.resolve(),
-      token: "test-token",
-      transport,
-    },
-    run,
-  };
-};
-
 const imported = (
   transport: Parameters<typeof runReviewImport>[1]["transport"],
   dataset: unknown,
   plan = false,
 ) => {
-  const { deps: runDeps } = deps(transport, dataset);
-  return runReviewImport(options("etsy", { plan }), runDeps);
+  const run = reviewRun(dataset);
+  return runReviewImport(options("etsy", { plan }), {
+    fetch: run.fetch,
+    sleep: () => Promise.resolve(),
+    token: "test-token",
+    transport,
+  });
 };
 
 const createRoutes = (source = etsyReviewSource()) => ({

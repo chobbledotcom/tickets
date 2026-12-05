@@ -19,6 +19,7 @@ import {
   changesTo,
   type LinkedReview,
   pendingRows,
+  planReviews,
   prepareReviewRows,
   type RowOutcome,
   type RowReport,
@@ -62,14 +63,12 @@ type Scraper = (
   transport: AdminApiTransport,
 ) => Promise<DatasetReview[]>;
 
-const scrapeShared: Scraper = (options, deps) => scrapeReviews(options, deps);
-
 const noLegacyLinks: LegacyLinker = () => Promise.resolve([]);
 
 const scrapers: Readonly<Record<Provider, Scraper>> = {
   etsy: scrapeEtsyReviews,
-  facebook: scrapeShared,
-  google: scrapeShared,
+  facebook: scrapeReviews,
+  google: scrapeReviews,
 };
 
 const legacyLinkers: Readonly<Record<Provider, LegacyLinker>> = {
@@ -189,6 +188,16 @@ const importRows = async (
   return rows;
 };
 
+const sourceStatus = (
+  existing: SiteSource | null,
+  source: SiteSource | null,
+  canImport: boolean,
+): "existing" | "created" | "would-create" | "not-needed" => {
+  if (existing !== null) return "existing";
+  if (source !== null) return "created";
+  return canImport ? "would-create" : "not-needed";
+};
+
 const reportSource = (
   name: string,
   existing: SiteSource | null,
@@ -197,14 +206,7 @@ const reportSource = (
 ) => ({
   id: source?.id ?? null,
   name,
-  status:
-    existing !== null
-      ? "existing"
-      : source !== null
-        ? "created"
-        : canImport
-          ? "would-create"
-          : "not-needed",
+  status: sourceStatus(existing, source, canImport),
 });
 
 export const runReviewImport = async (
@@ -227,6 +229,7 @@ export const runReviewImport = async (
   const existingLinks =
     existing === null ? [] : await sourceLinkRows(transport, existing.id);
   const scraped = await scrapers[provider](options, deps, transport);
+  const reviewPlan = planReviews(scraped, reviews);
   const synthetic = await legacyLinkers[provider]({
     links: existingLinks,
     plan: true,
@@ -234,11 +237,10 @@ export const runReviewImport = async (
     source: null,
     transport,
   });
-  const firstPrepared = prepareReviewRows(
-    scraped,
-    [...externalClaims(existingLinks), ...synthetic],
-    reviews,
-  );
+  const firstPrepared = prepareReviewRows(reviewPlan, [
+    ...externalClaims(existingLinks),
+    ...synthetic,
+  ]);
   const firstPending = pendingRows(firstPrepared);
   const source =
     existing ??
@@ -258,11 +260,10 @@ export const runReviewImport = async (
   const prepared =
     plan || source === null || (synthetic.length === 0 && applied.length === 0)
       ? firstPrepared
-      : prepareReviewRows(
-          scraped,
-          [...externalClaims(existingLinks), ...applied],
-          reviews,
-        );
+      : prepareReviewRows(reviewPlan, [
+          ...externalClaims(existingLinks),
+          ...applied,
+        ]);
   const pending = pendingRows(prepared);
   const canImport = pending.length > 0;
   const reports = plan

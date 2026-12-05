@@ -34,7 +34,7 @@ export type SkippedReview = {
 export type DatasetReview = ScrapedReview | SkippedReview;
 
 /** One external link that claims a provider id. */
-export type ReviewClaim = {
+export type ExternalClaim = {
   readonly external_id: string;
   /** Set when this run created the link, so the write needs no fresh read. */
   readonly fresh?: boolean;
@@ -66,7 +66,7 @@ export type LegacyLinkInput = {
 
 export type LegacyLinker = (
   input: LegacyLinkInput,
-) => Promise<readonly ReviewClaim[]>;
+) => Promise<readonly ExternalClaim[]>;
 
 export type ActorRow = Readonly<Record<string, unknown>>;
 
@@ -118,7 +118,7 @@ export const literalProse = (text: string): string =>
 /** The external ids the source's links claim, including conflicting kinds. */
 export const externalClaims = (
   links: readonly AdminApiExternalSourceLink[],
-): ReviewClaim[] =>
+): ExternalClaim[] =>
   links.flatMap((link) =>
     link.external_id === null
       ? []

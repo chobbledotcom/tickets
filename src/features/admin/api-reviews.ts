@@ -7,17 +7,18 @@ import {
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { settings } from "#db/settings.ts";
-import { itemTargetOf, wireItemTargets } from "#shared/admin-api-item-links.ts";
+import {
+  itemTargetOf,
+  type WireItem,
+  wireItemTargets,
+} from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type CreateReviewBody,
   createReviewInput,
   updateReviewInput,
 } from "#shared/admin-api-reviews.ts";
-import type {
-  ItemLinkTarget,
-  ItemLinkType,
-} from "#shared/item-links/target.ts";
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
@@ -29,8 +30,6 @@ import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { AdminSession } from "#types";
 import { externalLinkReference } from "./api-external-sources.ts";
-
-type WireItem = { readonly item_id: number; readonly item_type: ItemLinkType };
 
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map(itemTargetOf);

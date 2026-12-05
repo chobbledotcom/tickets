@@ -3,16 +3,13 @@
 
 import type {
   DatasetReview,
-  ReviewClaim,
+  ExternalClaim,
   ReviewFields,
   ScrapedReview,
   StoredReview,
 } from "#scripts/importers/reviews/dataset.ts";
-import { itemTargetOf } from "#shared/admin-api-item-links.ts";
-import type {
-  ItemLinkTarget,
-  ItemLinkType,
-} from "#shared/item-links/target.ts";
+import { itemTargetOf, type WireItem } from "#shared/admin-api-item-links.ts";
+import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 
 export type Status =
   | "created"
@@ -33,21 +30,21 @@ export type RowReport = {
 
 export type ListedReview = ReviewFields & {
   readonly id: number;
-  readonly items: readonly {
-    readonly item_id: number;
-    readonly item_type: ItemLinkType;
-  }[];
+  readonly items: readonly WireItem[];
 };
 
-type ImportContext = {
-  readonly linksById: ReadonlyMap<string, readonly ReviewClaim[]>;
+type ReviewFacts = {
   readonly reviewsById: ReadonlyMap<number, StoredReview>;
   readonly sharedUrls: ReadonlySet<string | null>;
   readonly storedByUrl: ReadonlyMap<string, number>;
 };
 
+type ImportContext = ReviewFacts & {
+  readonly linksById: ReadonlyMap<string, readonly ExternalClaim[]>;
+};
+
 export type LinkedReview = {
-  readonly claim: ReviewClaim;
+  readonly claim: ExternalClaim;
   readonly current: StoredReview;
 };
 
@@ -110,17 +107,32 @@ const toStoredReview = (review: ListedReview): StoredReview => ({
   url: review.url,
 });
 
-const buildContext = (
-  valid: readonly ScrapedReview[],
-  claims: readonly ReviewClaim[],
+/** The facts every preparation pass reads from the scrape and the site. */
+export type ReviewPlan = ReviewFacts & {
+  readonly byExternalId: ReadonlyMap<string, readonly ScrapedReview[]>;
+  readonly conflicts: ReadonlySet<string>;
+  readonly scraped: readonly DatasetReview[];
+};
+
+/** Read the review facts once, before one or more preparation passes. */
+export const planReviews = (
+  scraped: readonly DatasetReview[],
   reviews: readonly ListedReview[],
-): ImportContext => {
+): ReviewPlan => {
+  const valid = scraped.filter((row): row is ScrapedReview => "fields" in row);
+  const byExternalId = Map.groupBy(valid, (row) => row.externalId);
   const byUrl = Map.groupBy(valid, (row) => row.fields.url);
   return {
-    linksById: Map.groupBy(claims, (claim) => claim.external_id),
+    byExternalId,
+    conflicts: new Set(
+      [...byExternalId]
+        .filter(([, peers]) => conflictingRows(peers))
+        .map(([id]) => id),
+    ),
     reviewsById: new Map(
       reviews.map((review) => [review.id, toStoredReview(review)] as const),
     ),
+    scraped,
     sharedUrls: new Set(
       [...byUrl]
         .filter(
@@ -213,22 +225,19 @@ const prepareRow = (
   return prepareFields(row, { claim, current }, context);
 };
 
-/** Compare every scraped row with the links and stored reviews it meets. */
+/** Compare every scraped row with the links it meets. */
 export const prepareReviewRows = (
-  scraped: readonly DatasetReview[],
-  claims: readonly ReviewClaim[],
-  reviews: readonly ListedReview[],
+  plan: ReviewPlan,
+  claims: readonly ExternalClaim[],
 ): PreparedRow[] => {
-  const valid = scraped.filter((row): row is ScrapedReview => "fields" in row);
-  const byExternalId = Map.groupBy(valid, (row) => row.externalId);
-  const conflicts = new Set(
-    [...byExternalId]
-      .filter(([, peers]) => conflictingRows(peers))
-      .map(([id]) => id),
-  );
-  const context = buildContext(valid, claims, reviews);
-  return scraped.map((row) =>
-    prepareRow(row, byExternalId, conflicts, context),
+  const context: ImportContext = {
+    linksById: Map.groupBy(claims, (claim) => claim.external_id),
+    reviewsById: plan.reviewsById,
+    sharedUrls: plan.sharedUrls,
+    storedByUrl: plan.storedByUrl,
+  };
+  return plan.scraped.map((row) =>
+    prepareRow(row, plan.byExternalId, plan.conflicts, context),
   );
 };
 

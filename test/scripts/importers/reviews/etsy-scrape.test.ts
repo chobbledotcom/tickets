@@ -1,9 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import {
-  reviewLinkTargets,
-  scrapeEtsyReviews,
-} from "#scripts/importers/reviews/etsy.ts";
+import { scrapeEtsyReviews } from "#scripts/importers/reviews/etsy.ts";
+import { reviewLinkTargets } from "#scripts/importers/reviews/etsy-links.ts";
 import { etsyCollection } from "#scripts/importers/reviews/urls.ts";
 import { callPaths } from "#test/scripts/importers/transport-support.ts";
 import { itemOptions, reviewData, reviewRun, site } from "./etsy-support.ts";

@@ -10,16 +10,19 @@ import {
 } from "#scripts/importers/etsy/site.ts";
 import {
   type DatasetReview,
+  type ExternalClaim,
   type LegacyLinker,
-  type LegacyLinkInput,
   literalProse,
-  type ReviewClaim,
   type ReviewFields,
   readDate,
   readText,
 } from "#scripts/importers/reviews/dataset.ts";
 import {
-  etsyReviewId,
+  type LegacyCandidate,
+  legacyCandidates,
+  reviewLinkTargets,
+} from "#scripts/importers/reviews/etsy-links.ts";
+import {
   etsyReviewUrl,
   etsyShopName,
 } from "#scripts/importers/reviews/urls.ts";
@@ -29,12 +32,7 @@ import {
   adminApiChildCreate,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import {
-  type ItemLinkOption,
-  type ItemLinkTarget,
-  isSiteContentItemLinkType,
-  itemLinkTargets,
-} from "#shared/item-links/target.ts";
+import type { ItemLinkOption } from "#shared/item-links/target.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import { isRating } from "#shared/validation/rating.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
@@ -65,48 +63,6 @@ const ReviewRowSchema = v.object({
 });
 
 type ReviewRow = v.InferOutput<typeof ReviewRowSchema>;
-
-export type ReviewLinkFacts = {
-  readonly groupIds: readonly number[];
-  readonly listingId: number | null;
-  readonly options: readonly ItemLinkOption[];
-  readonly text: string;
-};
-
-const words = (text: string): string =>
-  text.toLowerCase().replace(/\s+/g, " ").trim();
-
-/** The page and news options whose names the text names. A name shorter than
- *  four letters is too common to use as a match. */
-const namedContent = (
-  options: readonly ItemLinkOption[],
-  text: string,
-): ItemLinkTarget[] => {
-  const haystack = words(text);
-  return options
-    .filter(
-      (option) =>
-        isSiteContentItemLinkType(option.type) &&
-        option.label.trim().length >= 4 &&
-        haystack.includes(words(option.label)),
-    )
-    .map((option) => itemLinkTargets.of(option.type)(option.id));
-};
-
-/** The targets for one review, with one entry for each kind and id. */
-export const reviewLinkTargets = ({
-  groupIds,
-  listingId,
-  options,
-  text,
-}: ReviewLinkFacts): ItemLinkTarget[] => {
-  const targets = [
-    ...(listingId === null ? [] : [itemLinkTargets.of("listing")(listingId)]),
-    ...groupIds.map(itemLinkTargets.of("group")),
-    ...namedContent(options, text),
-  ];
-  return itemLinkTargets.unique(targets);
-};
 
 type EtsyLinkContext = {
   readonly listingByEtsyId: ReadonlyMap<string, number>;
@@ -226,44 +182,6 @@ export const scrapeEtsyReviews = async (
   return rows.map((row, index) => toEtsyReview(row, index, shop, context));
 };
 
-type LegacyCandidate = {
-  readonly externalId: string;
-  readonly reviewId: number;
-};
-
-const legacyCandidates = (
-  reviews: LegacyLinkInput["reviews"],
-  links: LegacyLinkInput["links"],
-): readonly LegacyCandidate[] => {
-  const externalIds = new Set(
-    links.flatMap((link) =>
-      link.external_id === null ? [] : [link.external_id],
-    ),
-  );
-  const reviewIds = new Set(
-    links
-      .filter((link) => link.link_type === "review")
-      .map((link) => link.link_id),
-  );
-  const candidates = reviews.flatMap((review) => {
-    const externalId = review.url === null ? null : etsyReviewId(review.url);
-    return externalId === null ||
-      externalIds.has(externalId) ||
-      reviewIds.has(review.id)
-      ? []
-      : [{ externalId, reviewId: review.id }];
-  });
-  const duplicate = [
-    ...Map.groupBy(candidates, ({ externalId }) => externalId),
-  ].find(([, group]) => group.length > 1);
-  if (duplicate !== undefined) {
-    throw new Error(
-      `More than one review uses Etsy review ${duplicate[0]}. Keep one.`,
-    );
-  }
-  return candidates;
-};
-
 /** Link the reviews that the old Etsy importer saved before this source
  *  existed. A plan returns the links it would create. */
 export const etsyLegacyLinks: LegacyLinker = async ({
@@ -295,7 +213,7 @@ export const etsyLegacyLinks: LegacyLinker = async ({
     }));
   }
   if (source === null) return [];
-  const created: ReviewClaim[] = [];
+  const created: ExternalClaim[] = [];
   for (const { externalId, reviewId } of available) {
     const { link } = await adminApiChildCreate(
       transport,

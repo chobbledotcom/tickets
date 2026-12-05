@@ -20,6 +20,8 @@ export const ItemRefSchema = v.object({
   item_type: v.picklist(ItemLinkTypeSchema.options, ITEM_REFUSAL),
 });
 
+export type WireItem = v.InferOutput<typeof ItemRefSchema>;
+
 /** One link option the admin can pick. */
 export const ItemLinkOptionSchema = v.object({
   active: v.boolean(),
