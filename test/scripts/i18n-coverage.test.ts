@@ -4,9 +4,7 @@ import {
   EXTRA_SCAN_FILES,
   flashLiterals,
   isTsModule,
-  LEFTOVER_ALLOWLIST,
   leftoverLiterals,
-  relFromSrc,
   T_CALL,
   TEMPLATES_DIR,
 } from "#scripts/check-i18n/rules.ts";
@@ -19,8 +17,7 @@ import { walkSourceFiles as walk } from "#test-utils/walk-src.ts";
  *   forward  — every t("key") reference in the source resolves to a real
  *              locale key (no typos / dangling references);
  *   backward — no user-facing string is left hard-coded in a scanned source
- *              file (everything goes through t()), except a budget of strings
- *              still pending wiring, recorded per file in LEFTOVER_ALLOWLIST;
+ *              file (everything goes through t());
  *   unused   — every locale key has a reference in the source.
  *              scripts/check-i18n/unused.ts holds the rule and says what
  *              counts as a reference.
@@ -28,20 +25,12 @@ import { walkSourceFiles as walk } from "#test-utils/walk-src.ts";
  * The per-string detection lives in scripts/check-i18n/rules.ts, which the
  * grader's i18n_catalog check shares. This file owns the tree-wide scans:
  * the forward key resolution, the reviewed prose that
- * must stay catalog-backed, the backward budget, and the allowlist ratchet.
+ * must stay catalog-backed, and the backward scan.
  *
  * The backward scan covers JSX templates (.tsx) AND the .ts modules that hold
  * field/copy definitions (e.g. fields/*.ts, email/defaults.ts) plus the shared
  * form framework — places where hard-coded labels used to slip through because
  * the scan only looked at .tsx text/attributes.
- *
- * LEFTOVER_ALLOWLIST is a ratchet, not a free pass: it records the EXACT number
- * of hard-coded strings each unfinished file still has. The backward test fails
- * if a file grows past its number (so a migrated file can never gain new
- * hard-coded copy), and the stale test fails if a file drops below its number
- * (lower it to lock in the progress) or reaches zero (remove the entry). The
- * debt can therefore only shrink, and every change to it shows up as a diff
- * here for review.
  */
 
 const messages = await allEnglishMessages();
@@ -105,48 +94,22 @@ describe("i18n coverage", () => {
     expect(missing).toEqual([]);
   });
 
-  test("backward: no hard-coded user-facing strings beyond each file's budget", () => {
+  test("backward: no hard-coded user-facing strings in scanned files", () => {
     const offenders: string[] = [];
     for (const file of scanTargets()) {
-      const rel = relFromSrc(file);
-      const allowed = LEFTOVER_ALLOWLIST.get(rel) ?? 0;
       const hits = leftoverLiterals(
         Deno.readTextFileSync(file),
         isTsModule(file),
       );
-      if (hits.length > allowed) {
+      if (hits.length > 0) {
         offenders.push(
-          `${rel}: ${hits.length} hard-coded (budget ${allowed}) — wire with ` +
-            "t(), or bump its allowlist count if still mid-migration: " +
-            hits.slice(0, 3).join("; "),
+          `${file}: ${hits.length} hard-coded — wire with t(): ${hits
+            .slice(0, 3)
+            .join("; ")}`,
         );
       }
     }
     expect(offenders).toEqual([]);
-  });
-
-  test("the leftover allowlist ratchets down (no stale or inflated entries)", () => {
-    const stale: string[] = [];
-    for (const [rel, allowed] of LEFTOVER_ALLOWLIST) {
-      const path = `${SRC_DIR}/${rel}`;
-      const src = (() => {
-        try {
-          return Deno.readTextFileSync(path);
-        } catch {
-          return null;
-        }
-      })();
-      if (src === null) {
-        stale.push(`${rel} (missing — remove from allowlist)`);
-        continue;
-      }
-      const count = leftoverLiterals(src, isTsModule(path)).length;
-      if (count === 0) stale.push(`${rel} (now clean — remove from allowlist)`);
-      else if (count < allowed) {
-        stale.push(`${rel} (down to ${count} — lower its allowlist count)`);
-      }
-    }
-    expect(stale).toEqual([]);
   });
 });
 
