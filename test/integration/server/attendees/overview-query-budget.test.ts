@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "server (admin attendees) > overview dashboard and query budget",
   { db: true },
   () => {
-    test("loads an attendee overview in batched round trips without full listing scans or duplicate contact reads", async () => {
+    it("loads an attendee overview in batched round trips without full listing scans or duplicate contact reads", async () => {
       const listing = await createTestListing({
         maxAttendees: 20,
         name: "Autumn Retreat",
@@ -90,7 +90,7 @@ describeWithEnv(
       assertStringIncludes(allSql, "+attendee.kind =");
     });
 
-    test("gates owner-only ledger and send-email controls for managers on the overview dashboard", async () => {
+    it("gates owner-only ledger and send-email controls for managers on the overview dashboard", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Paid Retreat",
@@ -124,7 +124,7 @@ describeWithEnv(
       assert(!managerHtml.includes("Send an email to this customer"));
     });
 
-    test("shows Free for zero-price attendees and omits empty previous-bookings and payment panels", async () => {
+    it("shows Free for zero-price attendees and omits empty previous-bookings and payment panels", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Free Meetup",

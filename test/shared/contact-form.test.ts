@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
 import { sendContactMessage } from "#shared/contact-form.ts";
@@ -27,7 +27,7 @@ describe("contact form availability", () => {
 
   afterEach(sandbox.teardown);
 
-  test("isContactFormActive is true with the toggle on and a business email", () => {
+  it("isContactFormActive is true with the toggle on and a business email", () => {
     settings.setForTest({
       business_email: "owner@example.com",
       contact_form_enabled: true,
@@ -35,7 +35,7 @@ describe("contact form availability", () => {
     expect(isContactFormActive()).toBe(true);
   });
 
-  test("isContactFormActive does not require Botpoison", () => {
+  it("isContactFormActive does not require Botpoison", () => {
     sandbox.setEnv(NO_KEYS);
     settings.setForTest({
       business_email: "owner@example.com",
@@ -44,7 +44,7 @@ describe("contact form availability", () => {
     expect(isContactFormActive()).toBe(true);
   });
 
-  test("isContactFormActive is false when the toggle is off", () => {
+  it("isContactFormActive is false when the toggle is off", () => {
     settings.setForTest({
       business_email: "owner@example.com",
       contact_form_enabled: false,
@@ -52,7 +52,7 @@ describe("contact form availability", () => {
     expect(isContactFormActive()).toBe(false);
   });
 
-  test("isContactFormActive is false when no business email is set", () => {
+  it("isContactFormActive is false when no business email is set", () => {
     settings.setForTest({
       business_email: "",
       contact_form_enabled: true,
@@ -80,14 +80,14 @@ describe("sendContactMessage", () => {
     });
   };
 
-  test("returns false and sends nothing when no email provider is set", async () => {
+  it("returns false and sends nothing when no email provider is set", async () => {
     settings.setForTest({ business_email: "owner@example.com" });
     await expectSendNoop(sandbox, () =>
       sendContactMessage(validEmail("visitor@example.com"), "Hi"),
     );
   });
 
-  test("returns false when no business email is set", async () => {
+  it("returns false when no business email is set", async () => {
     settings.setForTest({
       business_email: "",
       email_api_key: "re_test_key",
@@ -99,7 +99,7 @@ describe("sendContactMessage", () => {
     );
   });
 
-  test("delivers to the business email with the sender as Reply-To", async () => {
+  it("delivers to the business email with the sender as Reply-To", async () => {
     configureEmail();
     const captured = sandbox.captureFetchCall();
 
@@ -118,7 +118,7 @@ describe("sendContactMessage", () => {
     assert(!String(captured.body.html).includes("spoof"));
   });
 
-  test("warns about spoofing the owner when the submitter shares the business email host", async () => {
+  it("warns about spoofing the owner when the submitter shares the business email host", async () => {
     settings.setForTest({
       business_email: "owner@example.com",
       email_api_key: "re_test_key",
@@ -138,7 +138,7 @@ describe("sendContactMessage", () => {
     assertStringIncludes(String(captured.body.text), "spoof you");
   });
 
-  test("warns about spoofing the host when the submitter shares the sending email host", async () => {
+  it("warns about spoofing the host when the submitter shares the sending email host", async () => {
     settings.setForTest({
       business_email: "owner@business.test",
       email_api_key: "re_test_key",
@@ -158,7 +158,7 @@ describe("sendContactMessage", () => {
     assertStringIncludes(String(captured.body.text), "spoof the host");
   });
 
-  test("returns false when the email provider responds with an error", async () => {
+  it("returns false when the email provider responds with an error", async () => {
     configureEmail();
     sandbox.stubFetch(() =>
       Promise.resolve(new Response("nope", { status: 422 })),
@@ -168,7 +168,7 @@ describe("sendContactMessage", () => {
     ).toBe(false);
   });
 
-  test("escapes HTML in the message body", async () => {
+  it("escapes HTML in the message body", async () => {
     configureEmail();
     const captured = sandbox.captureFetchCall();
 

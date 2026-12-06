@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { App, Fields } from "#test/blackbox/driver.ts";
 import {
   boxText,
@@ -51,13 +51,13 @@ describeWithEnv(
   "the setting /admin/settings/logistics-run-sheet",
   { db: true },
   () => {
-    test("the page hides the boxes until the logistics feature is on", async () => {
+    it("the page hides the boxes until the logistics feature is on", async () => {
       const page = await (await loggedIn()).get(RUN_SHEET.page);
       expect(page.html).not.toContain(RUN_SHEET.action);
       expect(await templatesNow(await withLogistics())).toEqual(NOTHING_KEPT);
     });
 
-    test("a save says so beside its form and keeps both templates, without the space around them", async () => {
+    it("a save says so beside its form and keeps both templates, without the space around them", async () => {
       const app = await withLogistics();
       const written = {
         body: "{% for booking in day.bookings %}{{ booking.name }}{% endfor %}",
@@ -84,7 +84,7 @@ describeWithEnv(
     ];
 
     for (const [fields, box] of REFUSED) {
-      test(`refuses heading "${fields.heading}" with body "${fields.body}", names the ${box}, and keeps nothing`, async () => {
+      it(`refuses heading "${fields.heading}" with body "${fields.body}", names the ${box}, and keeps nothing`, async () => {
         const app = await withLogistics();
         expect(await save(app, { ...fields })).toContain(
           `Invalid template syntax in the ${box}: `,
@@ -93,7 +93,7 @@ describeWithEnv(
       });
     }
 
-    test("empty boxes clear both templates", async () => {
+    it("empty boxes clear both templates", async () => {
       const app = await withLogistics();
       await save(app, { ...KEPT });
       expect(await templatesNow(app)).toEqual(KEPT);
@@ -101,7 +101,7 @@ describeWithEnv(
       expect(await templatesNow(app)).toEqual(NOTHING_KEPT);
     });
 
-    test("a form sent with no boxes at all clears both templates", async () => {
+    it("a form sent with no boxes at all clears both templates", async () => {
       const app = await withLogistics();
       await save(app, { ...KEPT });
       await save(app, { body: null, heading: null });

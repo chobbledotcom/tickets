@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   cloneContent,
   createButton,
@@ -21,7 +21,7 @@ describe("client dom helpers", () => {
   const dom = createDomInstaller();
   afterEach(() => dom.cleanup());
 
-  test("createButton and createHiddenInput make their elements", () => {
+  it("createButton and createHiddenInput make their elements", () => {
     dom.installDom("");
     const button = createButton("cart-add");
     const input = createHiddenInput("csrfToken", "page-token");
@@ -38,7 +38,7 @@ describe("client dom helpers", () => {
     ]);
   });
 
-  test("setButtonBusy toggles disabled and aria-busy together", () => {
+  it("setButtonBusy toggles disabled and aria-busy together", () => {
     dom.installDom("");
     const button = createButton("save");
     setButtonBusy(button, true);
@@ -49,7 +49,7 @@ describe("client dom helpers", () => {
     expect(button.getAttribute("aria-busy")).toBeNull();
   });
 
-  test("createThumbnail makes a picture with its source, hint, and no alt text", () => {
+  it("createThumbnail makes a picture with its source, hint, and no alt text", () => {
     dom.installDom("");
     const lazy = createThumbnail("/image/one.webp", "lazy");
     expect(lazy.tagName).toBe("IMG");
@@ -59,7 +59,7 @@ describe("client dom helpers", () => {
     expect(createThumbnail("/image/two.webp", "eager").loading).toBe("eager");
   });
 
-  test("cloneContent copies the whole subtree into a new node", () => {
+  it("cloneContent copies the whole subtree into a new node", () => {
     dom.installDom('<div id="source"><span>inner</span></div>');
     const source = requiredChild<HTMLElement>(document, "#source");
     const copy = cloneContent(source);
@@ -67,7 +67,7 @@ describe("client dom helpers", () => {
     expect(requiredChild(copy, "span").textContent).toBe("inner");
   });
 
-  test("postJson posts the body with the CSRF header and reads the JSON answer", async () => {
+  it("postJson posts the body with the CSRF header and reads the JSON answer", async () => {
     using _fetch = stubFetch((url, init) => {
       expect(url).toBe("/admin/scan");
       expect(init?.method).toBe("POST");
@@ -84,7 +84,7 @@ describe("client dom helpers", () => {
     ).toEqual({ status: "checked_in" });
   });
 
-  test("postJson refuses an answer that is not JSON", async () => {
+  it("postJson refuses an answer that is not JSON", async () => {
     using _fetch = stubFetch(
       () =>
         new Response("<h1>Busy</h1>", {
@@ -102,7 +102,7 @@ describe("client dom helpers", () => {
     );
   });
 
-  test("requiredChild answers the one element the selector names", () => {
+  it("requiredChild answers the one element the selector names", () => {
     dom.installDom('<form><input name="name" value="Harbour"></form>');
     const form = requiredChild<HTMLFormElement>(document, "form");
     expect(requiredChild<HTMLInputElement>(form, "input").value).toBe(
@@ -110,14 +110,14 @@ describe("client dom helpers", () => {
     );
   });
 
-  test("requiredChild names the selector that matched nothing", () => {
+  it("requiredChild names the selector that matched nothing", () => {
     dom.installDom("<form></form>");
     expect(() => requiredChild(document, "dialog")).toThrow(
       "Missing element: dialog",
     );
   });
 
-  test("requiredAttribute answers the attribute's text, even when empty", () => {
+  it("requiredAttribute answers the attribute's text, even when empty", () => {
     dom.installDom(
       '<div data-scan-path="/admin/listing/9/scan" data-empty=""></div>',
     );
@@ -128,14 +128,14 @@ describe("client dom helpers", () => {
     expect(requiredAttribute(div, "data-empty")).toBe("");
   });
 
-  test("requiredAttribute names the attribute the element lacks", () => {
+  it("requiredAttribute names the attribute the element lacks", () => {
     dom.installDom("<div></div>");
     expect(() =>
       requiredAttribute(requiredChild(document, "div"), "data-scan-path"),
     ).toThrow("Missing attribute: data-scan-path");
   });
 
-  test("csrfTokenFor reads the token from the element's form", () => {
+  it("csrfTokenFor reads the token from the element's form", () => {
     dom.installDom(
       '<form><input name="csrfToken" value="page-token"><textarea></textarea></form>',
     );
@@ -143,13 +143,13 @@ describe("client dom helpers", () => {
     expect(csrfTokenFor(textarea)).toBe("page-token");
   });
 
-  test("csrfTokenFor answers empty without a form or a token field", () => {
+  it("csrfTokenFor answers empty without a form or a token field", () => {
     dom.installDom("<p>Loose</p><form></form>");
     expect(csrfTokenFor(requiredChild(document, "p"))).toBe("");
     expect(csrfTokenFor(requiredChild(document, "form"))).toBe("");
   });
 
-  test("forEachMatch runs fn for every matching element, and no others", () => {
+  it("forEachMatch runs fn for every matching element, and no others", () => {
     dom.installDom(
       '<a class="x" href="/1"></a><a class="x" href="/2"></a>' +
         '<a class="y" href="/3"></a>',

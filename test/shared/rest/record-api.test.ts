@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Holiday, HolidayInput } from "#db/holidays.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -37,7 +37,7 @@ const holidayMappers = {
   toUpdateInput: refuseWrite,
 };
 
-test("refuses a record with no JSON resource", () => {
+it("refuses a record with no JSON resource", () => {
   const record = defineRecord<HolidayShape>()(holidayFields);
   expect(() =>
     // @ts-expect-error A page-only record cannot declare JSON routes.
@@ -45,7 +45,7 @@ test("refuses a record with no JSON resource", () => {
   ).toThrow("The record for holidays declares no JSON resource");
 });
 
-test("recordApi takes a record that names its display-name column", () => {
+it("recordApi takes a record that names its display-name column", () => {
   const record = defineRecord<HolidayShape>()({
     ...holidayFields,
     api: ADMIN_API_RESOURCES.holidays,
@@ -58,7 +58,7 @@ test("recordApi takes a record that names its display-name column", () => {
   );
 });
 
-test("the record JSON policy admits an API key and the list roles", () => {
+it("the record JSON policy admits an API key and the list roles", () => {
   expect(recordJsonPolicy(recordSurfaceOf("groups"))).toEqual({
     allowApiKey: true,
     body: "json",
@@ -66,7 +66,7 @@ test("the record JSON policy admits an API key and the list roles", () => {
   });
 });
 
-test("the record delete policy admits the delete page roles", () => {
+it("the record delete policy admits the delete page roles", () => {
   expect(recordJsonDeletePolicy(recordSurfaceOf("groups"))).toEqual({
     allowApiKey: true,
     body: "json",
@@ -74,7 +74,7 @@ test("the record delete policy admits the delete page roles", () => {
   });
 });
 
-test("the route table carries the standard, child, and custom routes", async () => {
+it("the route table carries the standard, child, and custom routes", async () => {
   const archive: RouteHandlerFn = () => Promise.resolve(new Response("a"));
   const optionCreate: RouteHandlerFn = () => Promise.resolve(new Response("c"));
   const routes = widgetRoutes({
@@ -106,7 +106,7 @@ test("the route table carries the standard, child, and custom routes", async () 
   expect(await answer.text()).toBe("unused");
 });
 
-test("an override replaces each standard route it names", () => {
+it("an override replaces each standard route it names", () => {
   const overrides = {
     create: (() => Promise.resolve(new Response("create"))) as RouteHandlerFn,
     delete: (() => Promise.resolve(new Response("delete"))) as RouteHandlerFn,
@@ -131,7 +131,7 @@ test("an override replaces each standard route it names", () => {
   ]);
 });
 
-test("a resource with no children or custom routes serves the five routes", () => {
+it("a resource with no children or custom routes serves the five routes", () => {
   const record = defineRecord<HolidayShape>()({
     ...holidayFields,
     api: ADMIN_API_RESOURCES.holidays,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -41,7 +41,7 @@ describeWithEnv(
   "db > attendees > createAttendeeAtomic + ledger",
   { db: true },
   () => {
-    test("posts the ledger legs atomically with the booking", async () => {
+    it("posts the ledger legs atomically with the booking", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const postLedger = async (
         tx: TxScope,
@@ -70,7 +70,7 @@ describeWithEnv(
       ).toBe(2);
     });
 
-    test("rolls back the attendee and bookings when the ledger post throws", async () => {
+    it("rolls back the attendee and bookings when the ledger post throws", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       const failingPost = (): Promise<void> => {
         throw new Error("ledger boom");
@@ -108,7 +108,7 @@ describeWithEnv(
       return { posted, postLedger };
     };
 
-    test("rolls back the whole order (and posts nothing) on a partial create", async () => {
+    it("rolls back the whole order (and posts nothing) on a partial create", async () => {
       // Two listings, one already full: the paid path is all-or-nothing, so the
       // create must roll back rather than post legs for the line that did book.
       const open = await createTestListing({ maxAttendees: 5 });
@@ -133,7 +133,7 @@ describeWithEnv(
       expect((await allTransfers()).length).toBe(0);
     });
 
-    test("returns capacity_exceeded without posting when no booking fits", async () => {
+    it("returns capacity_exceeded without posting when no booking fits", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       const { posted, postLedger } = makeTrackingPostLedger(listing.id);
 

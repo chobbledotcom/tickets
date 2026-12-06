@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { denoDeployApi, denoHostingProvider } from "#shared/deno-deploy-api.ts";
 import { okResult } from "#shared/result.ts";
@@ -36,7 +36,7 @@ const captureRequest =
 describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
   // ── createApp ──────────────────────────────────────────────────────────────
 
-  test("createApp POSTs to /v2/apps with orgId and slug", async () => {
+  it("createApp POSTs to /v2/apps with orgId and slug", async () => {
     const captured: CapturedRequest = { body: undefined, url: undefined };
     using _fetch = stubFetch(
       captureRequest({ id: "app_abc123", slug: "my-app" }, captured),
@@ -53,7 +53,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     expect(captured.method).toBe("POST");
   });
 
-  test("createApp uses Bearer auth header", async () => {
+  it("createApp uses Bearer auth header", async () => {
     let authHeader: string | undefined;
 
     using _fetch = stubFetch((_url, init) => {
@@ -64,7 +64,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     expect(authHeader).toBe("Bearer test-deno-token");
   });
 
-  test("createApp returns error when API responds with failure", async () => {
+  it("createApp returns error when API responds with failure", async () => {
     using _fetch = stubFetch(
       new Response(JSON.stringify({ message: "Invalid slug" }), {
         status: 400,
@@ -82,7 +82,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
 
   // ── setEnvVars ─────────────────────────────────────────────────────────────
 
-  test("setEnvVars PATCHes only the supplied vars (no GET)", async () => {
+  it("setEnvVars PATCHes only the supplied vars (no GET)", async () => {
     const captured: CapturedRequest = { body: undefined, url: undefined };
     let callCount = 0;
 
@@ -112,7 +112,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("setEnvVars returns error when PATCH fails", async () => {
+  it("setEnvVars returns error when PATCH fails", async () => {
     using _fetch = stubFetch(
       new Response(JSON.stringify({ error: "invalid env var name" }), {
         status: 422,
@@ -127,7 +127,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
       ]);
     }
   });
-  test("setEnvVar PATCHes one secret, production entry by default", async () => {
+  it("setEnvVar PATCHes one secret, production entry by default", async () => {
     const captured: CapturedRequest = { body: undefined, url: undefined };
     using _fetch = stubFetch(captureRequest({ env_vars: [] }, captured));
     const result = await denoDeployApi.setEnvVar("app_sv", {
@@ -148,7 +148,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
       ],
     });
   });
-  test("setEnvVar passes a plain entry's own secret flag and contexts", async () => {
+  it("setEnvVar passes a plain entry's own secret flag and contexts", async () => {
     const captured: CapturedRequest = { body: undefined, url: undefined };
     using _fetch = stubFetch(captureRequest({ env_vars: [] }, captured));
     const result = await denoDeployApi.setEnvVar("app_plain", {
@@ -172,7 +172,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("setEnvVar returns the labelled error when PATCH fails", async () => {
+  it("setEnvVar returns the labelled error when PATCH fails", async () => {
     using _fetch = stubFetch(new Response("{}", { status: 401 }));
     const result = await denoDeployApi.setEnvVar("app_svf", {
       key: "SUPPORT_PAGE_TEXT",
@@ -184,7 +184,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     }
   });
 
-  test("getAppEnvVars returns the labelled error when GET fails", async () => {
+  it("getAppEnvVars returns the labelled error when GET fails", async () => {
     using _fetch = stubFetch(new Response("{}", { status: 401 }));
     const result = await denoDeployApi.getAppEnvVars("app_gev");
     expect(result.ok).toBe(false);
@@ -195,7 +195,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
 
   // ── deployCode ─────────────────────────────────────────────────────────────
 
-  test("deployCode POSTs assets and config to the revision endpoint", async () => {
+  it("deployCode POSTs assets and config to the revision endpoint", async () => {
     const captured: CapturedRequest = { body: undefined, url: undefined };
     using _fetch = stubFetch(
       captureRequest({ id: "dep_123", status: "succeeded" }, captured),
@@ -220,7 +220,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("deployCode waits for an accepted revision to succeed", async () => {
+  it("deployCode waits for an accepted revision to succeed", async () => {
     const requests: string[] = [];
     const requestTimes: number[] = [];
     const responses = [
@@ -247,7 +247,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     ]);
   });
 
-  test("deployCode reports a failed accepted revision", async () => {
+  it("deployCode reports a failed accepted revision", async () => {
     using _fetch = stubFetch(
       Response.json({
         failure_reason: "error",
@@ -262,7 +262,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("deployCode reports a skipped accepted revision", async () => {
+  it("deployCode reports a skipped accepted revision", async () => {
     using _fetch = stubFetch(
       Response.json({ id: "revision-skipped", status: "skipped" }),
     );
@@ -273,7 +273,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("deployCode reports a revision that never finishes", async () => {
+  it("deployCode reports a revision that never finishes", async () => {
     using _fetch = stubFetch(() =>
       Response.json({ id: "revision-pending", status: "queued" }),
     );
@@ -286,7 +286,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("deployCode reports repeated revision read failures", async () => {
+  it("deployCode reports repeated revision read failures", async () => {
     const calls = { value: 0 };
     using _fetch = stubFetch(() => {
       calls.value += 1;
@@ -304,7 +304,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("deployCode rejects an undocumented revision response", async () => {
+  it("deployCode rejects an undocumented revision response", async () => {
     using _fetch = stubFetch(
       Response.json({ id: "revision-unknown", status: "running" }),
     );
@@ -312,7 +312,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     await expect(denoDeployApi.deployCode("app_1", "code")).rejects.toThrow();
   });
 
-  test("deployCode returns error when API responds with failure", async () => {
+  it("deployCode returns error when API responds with failure", async () => {
     using _fetch = stubFetch(
       new Response(JSON.stringify({ message: "app not found" }), {
         status: 404,
@@ -328,11 +328,11 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     }
   });
 
-  test("hosting provider names its required credential", () => {
+  it("hosting provider names its required credential", () => {
     expect(denoHostingProvider.configEnvVar).toBe("DENO_DEPLOY_TOKEN");
   });
 
-  test("hosting provider builds the Deno v2 production domain", async () => {
+  it("hosting provider builds the Deno v2 production domain", async () => {
     using _create = stub(denoDeployApi, "createApp", () =>
       Promise.resolve(okResult({ appId: "app_1", slug: "child" })),
     );
@@ -349,7 +349,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("hosting publish returns only provider success", async () => {
+  it("hosting publish returns only provider success", async () => {
     using _fetch = stubFetch(Response.json({ id: "dep", status: "succeeded" }));
 
     expect(await denoHostingProvider.publishSite("app_1", "code")).toEqual({
@@ -357,7 +357,7 @@ describeWithEnv("deno-deploy-api", { env: DENO_ENV }, () => {
     });
   });
 
-  test("hosting publish preserves provider failure", async () => {
+  it("hosting publish preserves provider failure", async () => {
     using _fetch = stubFetch(new Response("failed", { status: 500 }));
 
     expect(await denoHostingProvider.publishSite("app_1", "code")).toEqual({

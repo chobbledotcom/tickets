@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resetI18nForTest, t } from "#i18n";
 import { UptimeKumaError } from "#shared/uptime-kuma/error.ts";
 import { UPTIME_KUMA_GROUP_NAME } from "#shared/uptime-kuma/monitor-input.ts";
@@ -31,7 +31,7 @@ const expectMonitorReuse = async (
 };
 
 describe("adding Uptime Kuma built-site monitors", () => {
-  test("does not add when Kuma is not configured", async () => {
+  it("does not add when Kuma is not configured", async () => {
     using _env = withEnv({
       CAN_BUILD_SITES: "true",
       UPTIME_KUMA_PASSWORD: undefined,
@@ -45,7 +45,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   });
 
-  test("adds a POST monitor when only a GET check exists", async () => {
+  it("adds a POST monitor when only a GET check exists", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([group(), { ...siteMonitor(), method: "GET" }]);
 
@@ -57,14 +57,14 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(fake.added[0]).toMatchObject({ method: "POST", parent: 11 });
   });
 
-  test("reuses an equivalent scheduled URL with a trailing slash", async () => {
+  it("reuses an equivalent scheduled URL with a trailing slash", async () => {
     await expectMonitorReuse({
       ...siteMonitor(),
       url: "https://child.example.test/scheduled/",
     });
   });
 
-  test("adds an authenticated monitor when a POST check has no authorization", async () => {
+  it("adds an authenticated monitor when a POST check has no authorization", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([
       group(),
@@ -82,7 +82,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   });
 
-  test("includes the Uptime Kuma JSON defaults", async () => {
+  it("includes the Uptime Kuma JSON defaults", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([group()]);
 
@@ -97,7 +97,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
   });
 
   for (const scenario of addRaceCases) {
-    test(scenario.name, async () => {
+    it(scenario.name, async () => {
       const outcome = await runChangingAdd(scenario.reads);
 
       expect(outcome.result).toEqual({
@@ -118,7 +118,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   }
 
-  test("does not delete a group after another request can attach a monitor", async () => {
+  it("does not delete a group after another request can attach a monitor", async () => {
     const outcome = await runChangingAdd(
       [
         [],
@@ -137,7 +137,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(outcome.deleted).toEqual([]);
   });
 
-  test("reports a created group that Kuma omits from its list", async () => {
+  it("reports a created group that Kuma omits from its list", async () => {
     const outcome = await runChangingAdd([[], []]);
 
     expect(outcome.result).toEqual({
@@ -148,7 +148,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   });
 
-  test("reports a created monitor that Kuma omits from its list", async () => {
+  it("reports a created monitor that Kuma omits from its list", async () => {
     const outcome = await runChangingAdd([[group()], [group()], [group()]]);
 
     expect(outcome.result).toEqual({
@@ -159,7 +159,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   });
 
-  test("refuses to add when the shared group has duplicate monitors", async () => {
+  it("refuses to add when the shared group has duplicate monitors", async () => {
     using _env = withEnv(kumaEnv);
     using _fake = connectFake([
       group(),
@@ -175,7 +175,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   });
 
-  test("creates the shared group and an authenticated POST monitor", async () => {
+  it("creates the shared group and an authenticated POST monitor", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([]);
 
@@ -203,7 +203,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(fake.disconnected()).toBe(true);
   });
 
-  test("adds only the monitor when the shared group exists", async () => {
+  it("adds only the monitor when the shared group exists", async () => {
     using _env = withEnv({
       ...kumaEnv,
       UPTIME_KUMA_INTERVAL_MINUTES: "3",
@@ -217,7 +217,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(fake.added[0]).toMatchObject({ interval: 180, parent: 44 });
   });
 
-  test("uses the lowest duplicate shared group without deleting either", async () => {
+  it("uses the lowest duplicate shared group without deleting either", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([group(100), group(99)]);
 
@@ -227,11 +227,11 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(fake.deleted).toEqual([]);
   });
 
-  test("reuses a monitor that was added by another request", async () => {
+  it("reuses a monitor that was added by another request", async () => {
     await expectMonitorReuse(siteMonitor());
   });
 
-  test("requires the retained scheduled task key before connecting", async () => {
+  it("requires the retained scheduled task key before connecting", async () => {
     const outcome = await runWithKeylessSite((site) =>
       uptimeKumaMonitorService.add(site),
     );
@@ -243,7 +243,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(outcome.connections).toBe(0);
   });
 
-  test("reports add failures and still disconnects", async () => {
+  it("reports add failures and still disconnects", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([group()]);
     fake.client.addMonitor = () => Promise.reject(new Error("add failed"));
@@ -255,7 +255,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(fake.disconnected()).toBe(true);
   });
 
-  test("uses catalog copy for an unsupported Kuma version", async () => {
+  it("uses catalog copy for an unsupported Kuma version", async () => {
     using _env = withEnv(kumaEnv);
     using fake = connectFake([]);
     fake.client.login = () =>
@@ -267,7 +267,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     });
   });
 
-  test("uses catalog copy when Kuma rejects with a non-error value", async () => {
+  it("uses catalog copy when Kuma rejects with a non-error value", async () => {
     using _env = withEnv({
       ...kumaEnv,
       I18N_REPLACEMENTS: "failed|stopped",

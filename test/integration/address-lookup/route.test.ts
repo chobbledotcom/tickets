@@ -7,7 +7,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
@@ -81,11 +81,11 @@ describeWithEnv("GET /address-lookup", { db: true }, () => {
     );
   });
 
-  test("404s while no provider is configured", async () => {
+  it("404s while no provider is configured", async () => {
     expectStatus(404)(await lookupGet("SW1A 2AA"));
   });
 
-  test("an anonymous lookup gets address lines but never coordinates", async () => {
+  it("an anonymous lookup gets address lines but never coordinates", async () => {
     await enableEasypostcodes();
     using _fetch = stubFetch(new Response(PROVIDER_BODY));
 
@@ -95,7 +95,7 @@ describeWithEnv("GET /address-lookup", { db: true }, () => {
     expect(await response.json()).toEqual(DOWNING_STREET_LINES);
   });
 
-  test("400s with the validation message for a malformed postcode", async () => {
+  it("400s with the validation message for a malformed postcode", async () => {
     await enableEasypostcodes();
     using _fetch = stubFetch(new Error("should not be called"));
 
@@ -107,7 +107,7 @@ describeWithEnv("GET /address-lookup", { db: true }, () => {
     });
   });
 
-  test("400s when the search parameter is missing entirely", async () => {
+  it("400s when the search parameter is missing entirely", async () => {
     await enableEasypostcodes();
     using _fetch = stubFetch(new Error("should not be called"));
 
@@ -127,7 +127,7 @@ describeWithEnv("GET /address-lookup", { db: true }, () => {
     );
   };
 
-  test("429s while the client IP is locked out", async () => {
+  it("429s while the client IP is locked out", async () => {
     await enableEasypostcodes();
     using _fetch = stubFetch(new Response(PROVIDER_BODY));
     await lockOutTestIp();
@@ -140,7 +140,7 @@ describeWithEnv("GET /address-lookup", { db: true }, () => {
     });
   });
 
-  test("authenticated staff are never rate limited", async () => {
+  it("authenticated staff are never rate limited", async () => {
     await enableEasypostcodes();
     using _fetch = stubFetch(new Response(PROVIDER_BODY));
     await lockOutTestIp();
@@ -153,7 +153,7 @@ describeWithEnv("GET /address-lookup", { db: true }, () => {
     expect(await response.json()).toEqual(DOWNING_STREET_WITH_MATCHES);
   });
 
-  test("a restricted editor session gets lines but never coordinates", async () => {
+  it("a restricted editor session gets lines but never coordinates", async () => {
     await enableEasypostcodes();
     using _fetch = stubFetch(new Response(PROVIDER_BODY));
     const { cookie } = await createTestEditorSession();
@@ -174,14 +174,14 @@ const bookingFormHtml = async (slug: string): Promise<string> => {
 };
 
 describeWithEnv("address lookup search panels", { db: true }, () => {
-  test("the booking form has no panel while lookup is off", async () => {
+  it("the booking form has no panel while lookup is off", async () => {
     const { listing } = await setupListingAndLogin({ fields: "address" });
     const html = await bookingFormHtml(listing.slug);
     assertStringIncludes(html, 'name="address"');
     assert(!html.includes("data-address-lookup"));
   });
 
-  test("the booking form renders the panel when a provider is set", async () => {
+  it("the booking form renders the panel when a provider is set", async () => {
     const { listing } = await setupListingAndLogin({ fields: "address" });
     await enableEasypostcodes();
     const html = await bookingFormHtml(listing.slug);
@@ -195,7 +195,7 @@ describeWithEnv("address lookup search panels", { db: true }, () => {
     assert(!html.includes("data-address-edit"));
   });
 
-  test("the admin attendee form renders the panel", async () => {
+  it("the admin attendee form renders the panel", async () => {
     await setupListingAndLogin();
     await enableEasypostcodes();
     const { cookie } = await getTestSession();

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { setSumupCheckoutId, storeSumupCheckout } from "#db/sumup-checkouts.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
@@ -61,7 +61,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     ["a blank id", ""],
     ["an id too long to be real", "x".repeat(256)],
   ] as const) {
-    test(`refuses ${name} without any lookup`, async () => {
+    it(`refuses ${name} without any lookup`, async () => {
       await withSumupCheckoutRead({ status: "missing" }, async (calls) => {
         expect(await resolve(id)).toBe("retry");
         expect(calls()).toEqual([]);
@@ -69,7 +69,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     });
   }
 
-  test("treats a 255-byte id like any other staged checkout", async () => {
+  it("treats a 255-byte id like any other staged checkout", async () => {
     const longId = "x".repeat(255);
     const sessionId = await storeSumupCheckout("ref255", SUMUP_META);
     await setSumupCheckoutId(sessionId, longId);
@@ -83,7 +83,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     );
   });
 
-  test("asks ids we never created to be retried without calling SumUp", async () => {
+  it("asks ids we never created to be retried without calling SumUp", async () => {
     // Refusing retryably (not acknowledging) covers a real callback racing
     // our own staging write, and costs a forger nothing but one indexed read.
     await stageSumupCheckout();
@@ -107,7 +107,7 @@ describe("sumup-provider resolveWebhookSession", () => {
       { reason: "mismatched_account", status: "invalid" },
     ],
   ] as const) {
-    test(`asks to be retried when ${name}`, async () => {
+    it(`asks to be retried when ${name}`, async () => {
       await stageSumupCheckout();
       await withSumupCheckoutRead(read, async () => {
         expect(await resolveStaged()).toBe("retry");
@@ -120,7 +120,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     ["a paid charge with no readable amount", { amountMinor: null }],
     ["a paid charge with no currency", { currency: null }],
   ] as const) {
-    test(`returns a refundable rejection for ${name}`, async () => {
+    it(`returns a refundable rejection for ${name}`, async () => {
       const sessionId = await stageSumupCheckout();
       await withFetchedSumupCheckout(
         sumupCheckout(checkoutOverrides),
@@ -131,7 +131,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     });
   }
 
-  test("hands a paid charge SumUp priced in a malformed currency to the refund path", async () => {
+  it("hands a paid charge SumUp priced in a malformed currency to the refund path", async () => {
     const sessionId = await stageSumupCheckout();
     // The real adapter reads this response through the real classifier: the
     // ownership facts (id, merchant, named transaction) all agree, so the
@@ -177,7 +177,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     ["matches no staged row", "unrelated"],
     ["maps to a different staged row", "ref_other"],
   ] as const) {
-    test(`asks to be retried when the checkout reference ${name}`, async () => {
+    it(`asks to be retried when the checkout reference ${name}`, async () => {
       await stageSumupCheckout();
       const sessionId = await storeSumupCheckout("ref_other", SUMUP_META);
       await setSumupCheckoutId(sessionId, "co_other");
@@ -187,7 +187,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     });
   }
 
-  test("skips when the payment is not yet paid", async () => {
+  it("skips when the payment is not yet paid", async () => {
     await stageSumupCheckout();
     await withFetchedSumupCheckout(
       sumupCheckout({ status: "PENDING", transactionId: "" }),
@@ -197,7 +197,7 @@ describe("sumup-provider resolveWebhookSession", () => {
     );
   });
 
-  test("fetches the checkout by listing id and returns the paid session", async () => {
+  it("fetches the checkout by listing id and returns the paid session", async () => {
     const sessionId = await stageSumupCheckout();
     await withFetchedSumupCheckout(sumupCheckout(), async (calls) => {
       const result = await resolveStaged();

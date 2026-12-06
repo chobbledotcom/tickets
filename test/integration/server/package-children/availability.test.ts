@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
@@ -16,7 +16,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("package child availability", { db: true }, () => {
-  test("the package page renders the member's child selectors", async () => {
+  it("the package page renders the member's child selectors", async () => {
     const { child, childB, group, parent } = await packageWithChild(
       "Kit",
       "kit-child-pkg",
@@ -36,7 +36,7 @@ describeWithEnv("package child availability", { db: true }, () => {
     );
   });
 
-  test("the package selector is capped by a member's child capacity", async () => {
+  it("the package selector is capped by a member's child capacity", async () => {
     const { child, childB, group } = await packageWithChild(
       "Capped",
       "capped-child-pkg",
@@ -50,7 +50,7 @@ describeWithEnv("package child availability", { db: true }, () => {
     assert(!body.includes('<option value="4">4</option>'));
   });
 
-  test("a crafted POST above the bundle ceiling refuses and books nothing", async () => {
+  it("a crafted POST above the bundle ceiling refuses and books nothing", async () => {
     const { child, childB, group, other, parent } = await packageWithChild(
       "Clamp",
       "clamp-pkg",
@@ -76,7 +76,7 @@ describeWithEnv("package child availability", { db: true }, () => {
     expect((await bookingRows(other.id)).length).toBe(0);
   });
 
-  test("a package whose required add-ons are exhausted is gated off entirely", async () => {
+  it("a package whose required add-ons are exhausted is gated off entirely", async () => {
     const { child, childB, group } = await packageWithChild(
       "Gone Addons",
       "gone-addons-pkg",
@@ -106,7 +106,7 @@ describeWithEnv("package child availability", { db: true }, () => {
     expect(page.status).toBe(404);
   });
 
-  test("/calculate prices member lines × package count and the child mix exactly once", async () => {
+  it("/calculate prices member lines × package count and the child mix exactly once", async () => {
     const { postCalculate } = await import("#test-utils/parents.ts");
     const { child, childB, group, parent } = await packageWithChild(
       "Priced Kit",

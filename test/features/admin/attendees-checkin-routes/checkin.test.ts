@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -65,7 +65,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
   };
 
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/checkin", () => {
-    test("returns 404 for non-existent attendee", async () => {
+    it("returns 404 for non-existent attendee", async () => {
       await setupCheckinListingAndAttendee();
 
       const { response } = await adminFormPost(
@@ -74,7 +74,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    test("checks in an attendee and redirects to the roster with a flash", async () => {
+    it("checks in an attendee and redirects to the roster with a flash", async () => {
       const { response, listing } = await checkinAction({
         checkIn: "true",
         quantity: "1",
@@ -94,7 +94,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
     // Regression: the paired load used to read the attendee's first booking
     // line and 404 when it belonged to another listing, so pressing Check in
     // on the roster sent the operator to the 404 page.
-    test("checks in a booking whose attendee also booked another listing", async () => {
+    it("checks in a booking whose attendee also booked another listing", async () => {
       const { attendee, other } = await brunoOnTwoListings(true);
 
       const { response } = await adminFormPost(
@@ -105,7 +105,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expectFlash(response, expect.stringContaining("Checked Bruno in"));
     });
 
-    test("redirects to the in-filtered roster when returnFilter is set", async () => {
+    it("redirects to the in-filtered roster when returnFilter is set", async () => {
       const { response, listing } = await checkinAction({
         returnFilter: "in",
       })();
@@ -115,7 +115,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       );
     });
 
-    test("redirects to the out-filtered roster when returnFilter is out", async () => {
+    it("redirects to the out-filtered roster when returnFilter is out", async () => {
       // Check in first, then check out with returnFilter=out
       const { response, listing } = await checkInThenPost({
         returnFilter: "out",
@@ -126,7 +126,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       );
     });
 
-    test("redirects to the unfiltered roster when returnFilter is all", async () => {
+    it("redirects to the unfiltered roster when returnFilter is all", async () => {
       const { response, listing } = await checkinAction({
         returnFilter: "all",
       })();
@@ -137,7 +137,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       assert(!location.includes("filter="));
     });
 
-    test("redirects to returnUrl when provided", async () => {
+    it("redirects to returnUrl when provided", async () => {
       const { response } = await checkinAction({
         checkIn: "true",
         quantity: "1",
@@ -152,20 +152,20 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expectFlash(response, expect.stringContaining("Checked"));
     });
 
-    test("checks out an already checked-in attendee", async () => {
+    it("checks out an already checked-in attendee", async () => {
       // First check in via the curried helper, then a second POST checks out.
       const { response } = await checkInThenPost();
       expectFlash(response, expect.stringContaining("Checked John Doe out"));
     });
 
-    test("roster shows Check in button for unchecked attendee", async () => {
+    it("roster shows Check in button for unchecked attendee", async () => {
       const { response } = await adminListingPage(
         (ctx) => `/admin/listing/${ctx.listing.id}/attendees`,
       )();
       await expectHtmlResponse(response, 200, "Check in", "/checkin");
     });
 
-    test("roster shows Check out button for checked-in attendee", async () => {
+    it("roster shows Check out button for checked-in attendee", async () => {
       // Check in first, then view the roster tab
       const { listing } = await checkinAction({
         checkIn: "true",
@@ -178,7 +178,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       );
     });
 
-    test("routes a qty-1 line of a multi-row pair through the quantity page", async () => {
+    it("routes a qty-1 line of a multi-row pair through the quantity page", async () => {
       // A person merged from two bookings on one listing holds two rows. The
       // qty-1 row belongs to a three-ticket booking, so both rows link to the
       // quantity page.
@@ -207,7 +207,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       assert(!html.includes('name="checkIn"'));
     });
 
-    test("a date's line of a two-date booking opens the quantity page", async () => {
+    it("a date's line of a two-date booking opens the quantity page", async () => {
       // Filtered to one date, the roster shows one qty-1 line, but the
       // booking holds two tickets and a check-in moves the whole booking.
       const listing = await createDailyTestListing();
@@ -236,7 +236,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       assert(!html.includes('name="checkIn"'));
     });
 
-    test("a checked-in line beside a hidden part line opens the quantity page", async () => {
+    it("a checked-in line beside a hidden part line opens the quantity page", async () => {
       // The "Checked In" filter hides the part-admitted package line, so the
       // roster shows only the full qty-1 line. The booking still holds three
       // tickets, so the line must not offer the one-ticket toggle.
@@ -293,7 +293,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       return { listingId: ctx.listing.id, response };
     };
 
-    test("check-in refuses a no-quantity row and leaves it unchecked", async () => {
+    it("check-in refuses a no-quantity row and leaves it unchecked", async () => {
       const { response, listingId } = await ghostRowAction(
         "checkin",
         "listing",
@@ -311,7 +311,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expect(Number(row.rows[0]!.checked_in)).toBe(0);
     });
 
-    test("re-send notification refuses a no-quantity row", async () => {
+    it("re-send notification refuses a no-quantity row", async () => {
       const { response } = await ghostRowAction("resend-notification");
       expectFlash(
         response,
@@ -320,7 +320,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       );
     });
 
-    test("refund refuses a no-quantity row (no payment to refund)", async () => {
+    it("refund refuses a no-quantity row (no payment to refund)", async () => {
       const { response } = await ghostRowAction("refund");
       // The listing-scoped refund hides on a ghost row rather than refunding a
       // charge from a listing it doesn't belong to.

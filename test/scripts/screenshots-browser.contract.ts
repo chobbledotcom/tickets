@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser } from "playwright";
 import sharp from "sharp";
 import { withStrictBrowserTimeouts } from "#scripts/browser-options.ts";
@@ -23,7 +23,7 @@ describe("screenshot browser contracts", () => {
     await browser.close();
   });
 
-  test("waits for a delayed external SVG before declaring the page ready", async () => {
+  it("waits for a delayed external SVG before declaring the page ready", async () => {
     let releaseSprite = () => {};
     const spriteReady = new Promise<void>((resolve) => {
       releaseSprite = resolve;
@@ -88,7 +88,7 @@ describe("screenshot browser contracts", () => {
     }
   });
 
-  test("captures a tall element without changing its responsive viewport", async () => {
+  it("captures a tall element without changing its responsive viewport", async () => {
     const page = await browser.newPage({
       deviceScaleFactor: 2,
       viewport: { height: 844, width: 390 },
@@ -138,7 +138,7 @@ describe("screenshot browser contracts", () => {
     }
   });
 
-  test("separates select chrome from its lettering", async () => {
+  it("separates select chrome from its lettering", async () => {
     await withPage(
       browser,
       '<select style="background: rgb(255, 0, 0); color: rgb(0, 0, 255)"><option>Chosen value</option></select>',
@@ -164,7 +164,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("keeps placeholder lettering out of the controls layer", async () => {
+  it("keeps placeholder lettering out of the controls layer", async () => {
     await withPage(
       browser,
       '<input placeholder="Your name" style="color: rgb(0, 0, 255)">',
@@ -179,7 +179,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("keeps native widget chrome out of the text layer", async () => {
+  it("keeps native widget chrome out of the text layer", async () => {
     await withPage(
       browser,
       '<input type="checkbox" checked><input type="date"><select><option>One</option></select>',
@@ -212,7 +212,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("keeps text stroke and decoration paint out of non-text layers", async () => {
+  it("keeps text stroke and decoration paint out of non-text layers", async () => {
     await withPage(
       browser,
       `<style>
@@ -260,7 +260,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("removes pseudo-element chrome from the text layer", async () => {
+  it("removes pseudo-element chrome from the text layer", async () => {
     await withPage(
       browser,
       `<style>
@@ -303,7 +303,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("puts btn links in the controls layer", async () => {
+  it("puts btn links in the controls layer", async () => {
     await withPage(
       browser,
       '<a class="btn" href="/next">Continue</a>',
@@ -318,7 +318,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("layer masks override ID-based element isolation", async () => {
+  it("layer masks override ID-based element isolation", async () => {
     await withPage(
       browser,
       '<div id="page"><div id="dialog"><div id="target"><button>Save</button><img alt="Square" src="data:image/svg+xml,<svg xmlns=&quot;http://www.w3.org/2000/svg&quot;/>"></div></div></div>',
@@ -337,7 +337,7 @@ describe("screenshot browser contracts", () => {
     );
   });
 
-  test("keeps SVG text while removing its graphics from the text layer", async () => {
+  it("keeps SVG text while removing its graphics from the text layer", async () => {
     await withPage(
       browser,
       '<svg><rect width="20" height="20"></rect><text x="2" y="12">Map</text></svg>',

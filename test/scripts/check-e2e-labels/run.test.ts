@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readCatalog, runLabelCheck } from "#scripts/check-e2e-labels/run.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
 
@@ -18,7 +18,7 @@ const tempFile = async (
 };
 
 describe("e2e label check run", () => {
-  test("reads the catalog files as keys and values", async () => {
+  it("reads the catalog files as keys and values", async () => {
     const dir = await Deno.makeTempDir();
     try {
       await tempFile(dir, "settings.json", `{"spec.login": "Login"}`);
@@ -34,7 +34,7 @@ describe("e2e label check run", () => {
     }
   });
 
-  test("says so when the catalog directory is empty", async () => {
+  it("says so when the catalog directory is empty", async () => {
     const dir = await Deno.makeTempDir();
     try {
       expect(await readCatalog(dir)).toBeNull();
@@ -43,7 +43,7 @@ describe("e2e label check run", () => {
     }
   });
 
-  test("says so when a catalog file holds the wrong shape", async () => {
+  it("says so when a catalog file holds the wrong shape", async () => {
     const dir = await Deno.makeTempDir();
     try {
       await tempFile(dir, "settings.json", `{"spec.count": 3}`);
@@ -54,7 +54,7 @@ describe("e2e label check run", () => {
     }
   });
 
-  test("raises when the catalog path is not a directory at all", async () => {
+  it("raises when the catalog path is not a directory at all", async () => {
     const file = await Deno.makeTempFile();
 
     try {
@@ -64,7 +64,7 @@ describe("e2e label check run", () => {
     }
   });
 
-  test("passes a scan whose labels all come from the catalog", async () => {
+  it("passes a scan whose labels all come from the catalog", async () => {
     const root = await Deno.makeTempDir();
     const output = capturedCheckOutput();
     try {
@@ -83,7 +83,7 @@ describe("e2e label check run", () => {
     }
   });
 
-  test("fails a scan whose label no message renders, and names file and line", async () => {
+  it("fails a scan whose label no message renders, and names file and line", async () => {
     const root = await Deno.makeTempDir();
     const output = capturedCheckOutput();
     try {
@@ -116,7 +116,7 @@ describe("e2e label check run", () => {
     }
   });
 
-  test("fails when the catalog cannot be read", async () => {
+  it("fails when the catalog cannot be read", async () => {
     const root = await Deno.makeTempDir();
     const output = capturedCheckOutput();
     try {

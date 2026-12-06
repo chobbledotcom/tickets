@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
@@ -136,8 +136,7 @@ const assertChildName = async (
 describeWithEnv("paid child names", { db: true }, () => {
   for (const scenario of cases) {
     for (const state of ["inactive", "closed", "active"] as const) {
-      test(`${state}: ${scenario.name}`, () =>
-        assertChildName(scenario, state));
+      it(`${state}: ${scenario.name}`, () => assertChildName(scenario, state));
     }
   }
 });

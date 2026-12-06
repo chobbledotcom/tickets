@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decrypt, ENCRYPTION_PREFIX, encrypt } from "#crypto/encryption.ts";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 
@@ -28,7 +28,7 @@ const rawMessage = async (id: number): Promise<string> =>
   ))!.message;
 
 describeWithEnv("db > activity log", { db: true }, () => {
-  test("writes nothing, and asks the database for nothing, for an empty list", async () => {
+  it("writes nothing, and asks the database for nothing, for an empty list", async () => {
     const logged: unknown[] = [];
 
     const calls = await countDatabaseCalls(0, async () => {
@@ -39,7 +39,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(logged).toEqual([]);
   });
 
-  test("logActivity creates log entry with message", async () => {
+  it("logActivity creates log entry with message", async () => {
     const entry = await logActivity("Test action");
 
     expect(entry.id).toBe(1);
@@ -50,7 +50,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     );
   });
 
-  test("logActivity creates log entry with listing ID", async () => {
+  it("logActivity creates log entry with listing ID", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -64,7 +64,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entry.message).toBe("Created listing 'Test Listing'");
   });
 
-  test("stores messages encrypted with the owner key, not DB_ENCRYPTION_KEY", async () => {
+  it("stores messages encrypted with the owner key, not DB_ENCRYPTION_KEY", async () => {
     const entry = await logActivity("Sensitive note");
     const stored = await rawMessage(entry.id);
 
@@ -78,7 +78,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     await expect(decrypt(stored as EnvKeyEncrypted)).rejects.toThrow();
   });
 
-  test("reading owner-key entries fails closed without a session", async () => {
+  it("reading owner-key entries fails closed without a session", async () => {
     await logActivity("Owner-key entry");
 
     await expect(getAllActivityLog()).rejects.toThrow(
@@ -86,7 +86,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     );
   });
 
-  test("loads the public key on demand when the snapshot was reset", async () => {
+  it("loads the public key on demand when the snapshot was reset", async () => {
     // A mid-request cache reset (setup, restore, database reset) blanks the
     // snapshot while the key is still in the DB; logActivity must reload it
     // rather than fall back to the env key.
@@ -97,7 +97,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect((await rawMessage(entry.id)).startsWith(HYBRID_PREFIX)).toBe(true);
   });
 
-  test("reads legacy env-key rows without a session", async () => {
+  it("reads legacy env-key rows without a session", async () => {
     // A row written before the owner-key switch (env-key format). Such rows
     // decrypt with the env key, so they still render with no session in scope.
     await execute(
@@ -109,7 +109,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries[0]!.message).toBe("legacy entry");
   });
 
-  test("logActivity records attendee id 0 and getAttendeeActivityLog filters by it", async () => {
+  it("logActivity records attendee id 0 and getAttendeeActivityLog filters by it", async () => {
     await logActivity("Unrelated entry");
     await logActivity("Balance paid", null, 0);
     await logActivity("Other attendee", null, 99);
@@ -120,7 +120,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries[0]!.attendeeId).toBe(0);
   });
 
-  test("getListingActivityLog returns entries for specific listing", async () => {
+  it("getListingActivityLog returns entries for specific listing", async () => {
     const listing1 = await createTestListing({
       maxAttendees: 50,
       name: "Listing One",
@@ -145,14 +145,14 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(listing1Log[1]?.message).toBe("Action for listing 1");
   });
 
-  test("getListingActivityLog returns empty array when no entries", async () => {
+  it("getListingActivityLog returns empty array when no entries", async () => {
     const entries = await getListingActivityLog(999);
     expect(entries).toEqual([]);
   });
 
   // Listing 0 is still a listing filter, not "no filter" — asking for a listing
   // that cannot exist must return nothing rather than every listing's entries.
-  test("getListingActivityLog for listing 0 returns no entries", async () => {
+  it("getListingActivityLog for listing 0 returns no entries", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       name: "Has entries",
@@ -165,7 +165,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries).toEqual([]);
   });
 
-  test("getListingActivityLog respects limit", async () => {
+  it("getListingActivityLog respects limit", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -181,7 +181,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries.length).toBe(2);
   });
 
-  test("getAllActivityLog returns all entries", async () => {
+  it("getAllActivityLog returns all entries", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       name: "Test Listing",
@@ -196,7 +196,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries.length).toBe(3);
   });
 
-  test("getAllActivityLog returns entries in descending order", async () => {
+  it("getAllActivityLog returns entries in descending order", async () => {
     await logActivity("First action");
     await logActivity("Second action");
     await logActivity("Third action");
@@ -207,7 +207,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries[2]?.message).toBe("First action");
   });
 
-  test("getAllActivityLog respects limit", async () => {
+  it("getAllActivityLog respects limit", async () => {
     await logActivity("Action 1");
     await logActivity("Action 2");
     await logActivity("Action 3");
@@ -216,7 +216,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(entries.length).toBe(2);
   });
 
-  test("getListingWithActivityLogOrNull returns listing and activity log together", async () => {
+  it("getListingWithActivityLogOrNull returns listing and activity log together", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       name: "Batch Test Listing",
@@ -239,7 +239,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect(result?.entries[1]?.message).toBe("First action");
   });
 
-  test("getListingWithActivityLogOrNull returns null for non-existent listing", async () => {
+  it("getListingWithActivityLogOrNull returns null for non-existent listing", async () => {
     const result = await getListingWithActivityLogOrNull(999);
     expect(result).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { holidays } from "#db/holidays.ts";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
 import { records } from "#db/record-table.ts";
@@ -19,7 +19,7 @@ describe("requestCache", () => {
     return { cache, getCalls: () => calls };
   };
 
-  test("fetches on first call and caches within request", async () => {
+  it("fetches on first call and caches within request", async () => {
     const { cache, getCalls } = makeCountingCache();
 
     await withRequestContext(async () => {
@@ -31,7 +31,7 @@ describe("requestCache", () => {
     });
   });
 
-  test("each request gets a fresh cache", async () => {
+  it("each request gets a fresh cache", async () => {
     let counter = 0;
     const cache = requestCache(() => Promise.resolve([++counter]));
 
@@ -41,7 +41,7 @@ describe("requestCache", () => {
     expect(second).toEqual([2]);
   });
 
-  test("invalidate clears cache within request", async () => {
+  it("invalidate clears cache within request", async () => {
     let counter = 0;
     const cache = requestCache(() => Promise.resolve([++counter]));
 
@@ -52,7 +52,7 @@ describe("requestCache", () => {
     });
   });
 
-  test("refills from primary across requests while replicas catch up", async () => {
+  it("refills from primary across requests while replicas catch up", async () => {
     const reads: boolean[] = [];
     const cache = requestCache(() => {
       reads.push(mustReadFromPrimary());
@@ -66,7 +66,7 @@ describe("requestCache", () => {
     expect(reads).toEqual([true, true]);
   });
 
-  test("fetches directly without request context", async () => {
+  it("fetches directly without request context", async () => {
     let calls = 0;
     const cache = requestCache(() => {
       calls++;
@@ -78,7 +78,7 @@ describe("requestCache", () => {
     expect(calls).toBe(2); // no caching
   });
 
-  test("reads that inherit a finished request's context fetch fresh", async () => {
+  it("reads that inherit a finished request's context fetch fresh", async () => {
     // A continuation registered inside a request keeps the request's async
     // context when it runs later — the runtime can hand that context to work
     // that starts long after the request finished (observed after a forced GC
@@ -104,7 +104,7 @@ describe("requestCache", () => {
     expect(await afterRequest).toBe(3);
   });
 
-  test("concurrent reads within request share one fetch", async () => {
+  it("concurrent reads within request share one fetch", async () => {
     const { cache, getCalls } = makeCountingCache();
 
     await withRequestContext(async () => {
@@ -114,7 +114,7 @@ describe("requestCache", () => {
     });
   });
 
-  test("a failed fetch is not cached: the next read fetches fresh", async () => {
+  it("a failed fetch is not cached: the next read fetches fresh", async () => {
     // The cold-boot path prefetches the settings version before the schema
     // state check, so the first fetch can legitimately fail (fresh install).
     // A cached failure — or worse, a never-resolving placeholder — would
@@ -134,7 +134,7 @@ describe("requestCache", () => {
     });
   });
 
-  test("concurrent reads sharing a failed fetch all receive the failure", async () => {
+  it("concurrent reads sharing a failed fetch all receive the failure", async () => {
     let calls = 0;
     const cache = requestCache(() => {
       calls++;
@@ -150,7 +150,7 @@ describe("requestCache", () => {
     });
   });
 
-  test("size returns 0 before fetch and count after", async () => {
+  it("size returns 0 before fetch and count after", async () => {
     const cache = requestCache(() => Promise.resolve([1, 2, 3]));
 
     await withRequestContext(async () => {
@@ -160,7 +160,7 @@ describe("requestCache", () => {
     });
   });
 
-  test("size returns 0 after invalidate", async () => {
+  it("size returns 0 after invalidate", async () => {
     const cache = requestCache(() => Promise.resolve([1, 2, 3]));
 
     await withRequestContext(async () => {
@@ -171,18 +171,18 @@ describe("requestCache", () => {
     });
   });
 
-  test("size returns 0 without request context", () => {
+  it("size returns 0 without request context", () => {
     const cache = requestCache(() => Promise.resolve([1, 2, 3]));
     expect(cache.size()).toBe(0);
   });
 
-  test("invalidate is safe without request context", () => {
+  it("invalidate is safe without request context", () => {
     const cache = requestCache(() => Promise.resolve([1, 2, 3]));
     cache.invalidate(); // should not throw
     expect(cache.size()).toBe(0);
   });
 
-  test("multiple caches are independent", async () => {
+  it("multiple caches are independent", async () => {
     const cacheA = requestCache(() => Promise.resolve(["a"]));
     const cacheB = requestCache(() => Promise.resolve(["b"]));
 
@@ -197,7 +197,7 @@ describe("requestCache", () => {
 });
 
 describeWithEnv("caching integration", { db: true }, () => {
-  test("caches holidays within a request and serves fresh data across requests", async () => {
+  it("caches holidays within a request and serves fresh data across requests", async () => {
     await records.holidays.insert({
       endDate: parseDateStringOrThrow(
         "2026-07-31",
@@ -220,7 +220,7 @@ describeWithEnv("caching integration", { db: true }, () => {
     });
   });
 
-  test("each request gets fresh data after writes", async () => {
+  it("each request gets fresh data after writes", async () => {
     const first = await withRequestContext(() => holidays.getAll());
     expect(first).toHaveLength(0);
 
@@ -241,7 +241,7 @@ describeWithEnv("caching integration", { db: true }, () => {
     expect(second[0]!.name).toBe("Winter Break");
   });
 
-  test("cache-registry collects stats from request caches", async () => {
+  it("cache-registry collects stats from request caches", async () => {
     const cache = requestCache(() => Promise.resolve([1, 2, 3]));
     const unregister = registerCache(() => ({
       entries: cache.size(),

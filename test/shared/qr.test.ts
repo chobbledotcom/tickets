@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { encode } from "uqr";
 import { decodeImage } from "#shared/images/codecs.ts";
 import {
@@ -15,7 +15,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const SCALE = 8;
 const URL = "https://example.com/t/abc123";
 
-test("renders a QR code as a square PNG on the module grid", async () => {
+it("renders a QR code as a square PNG on the module grid", async () => {
   const png = await qrPng(URL);
 
   expect([...png.slice(0, 8)]).toEqual(PNG_SIGNATURE);
@@ -24,7 +24,7 @@ test("renders a QR code as a square PNG on the module grid", async () => {
   expect(image.height).toBe(image.width);
 });
 
-test("draws one quiet border of white and a black square per dark module", async () => {
+it("draws one quiet border of white and a black square per dark module", async () => {
   const png = await qrPng(URL);
   const image = await decodeImage(png, "image/png");
   const qr = encode(URL, { border: 1 });
@@ -40,7 +40,7 @@ test("draws one quiet border of white and a black square per dark module", async
   );
 });
 
-test("different URLs produce different pictures", async () => {
+it("different URLs produce different pictures", async () => {
   const pictures = await Promise.all([
     qrPng("https://example.com/t/aaa"),
     qrPng("https://example.com/t/bbb"),
@@ -49,7 +49,7 @@ test("different URLs produce different pictures", async () => {
   expect(pictures[0]).not.toEqual(pictures[1]);
 });
 
-test("keeps the quiet border in the SVG that a page shows", () => {
+it("keeps the quiet border in the SVG that a page shows", () => {
   const size = encode(URL, { border: 1 }).size;
 
   expect(generateQrSvg(URL)).toContain(
@@ -58,19 +58,19 @@ test("keeps the quiet border in the SVG that a page shows", () => {
 });
 
 describeWithEnv("listingSupportsDirectCheckout", { db: true }, () => {
-  test("sends a scanner to checkout when the listing asks nothing", async () => {
+  it("sends a scanner to checkout when the listing asks nothing", async () => {
     const listing = await createTestListing({ fields: "" });
 
     expect(await listingSupportsDirectCheckout(listing)).toBe(true);
   });
 
-  test("keeps the ticket page when the listing collects a contact field", async () => {
+  it("keeps the ticket page when the listing collects a contact field", async () => {
     const listing = await createTestListing({ fields: "email" });
 
     expect(await listingSupportsDirectCheckout(listing)).toBe(false);
   });
 
-  test("keeps the ticket page when the listing has a question", async () => {
+  it("keeps the ticket page when the listing has a question", async () => {
     const listing = await createTestListing({ fields: "" });
     await createQuestionWithAnswer([listing.id]);
 

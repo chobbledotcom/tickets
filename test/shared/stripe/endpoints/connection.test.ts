@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
@@ -76,7 +76,7 @@ describeStripe("Stripe connection health", () => {
   ];
 
   for (const entry of cases) {
-    test(`reports ${entry.name} as ${entry.expected ? "ok" : "not ok"}`, async () => {
+    it(`reports ${entry.name} as ${entry.expected ? "ok" : "not ok"}`, async () => {
       await configureOwnEndpoint();
       const client = {
         balance: {
@@ -92,7 +92,7 @@ describeStripe("Stripe connection health", () => {
     });
   }
 
-  test("reports the endpoint listing error word for word", async () => {
+  it("reports the endpoint listing error word for word", async () => {
     await configureOwnEndpoint();
     const client = {
       balance: {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runGradeCodeCli } from "#scripts/grade-code/cli.ts";
 import { gradeCode } from "#scripts/grade-code/grade.ts";
 import {
@@ -19,7 +19,7 @@ import {
 const call = { ctx: { aliases: [] }, jev: null };
 
 describe("language-specific grading profiles", () => {
-  test("keeps TypeScript evidence, questions and one-call Jev cost without registry/context reads", async () => {
+  it("keeps TypeScript evidence, questions and one-call Jev cost without registry/context reads", async () => {
     const deps = depsOver({ files: { "src/features/sample.ts": CLEAN_CODE } });
     deps.grade.verificationModule = () => {
       throw new Error("TS read metadata");
@@ -60,7 +60,7 @@ describe("language-specific grading profiles", () => {
     });
   });
 
-  test("retains concrete TypeScript mechanical failures", async () => {
+  it("retains concrete TypeScript mechanical failures", async () => {
     const deps = depsOver({ files: { "src/features/sample.ts": BROKEN_CODE } });
     const row = await gradeCode(deps.grade, call, "src/features/sample.ts");
     expect(row.error).toBeNull();
@@ -68,7 +68,7 @@ describe("language-specific grading profiles", () => {
     expect(row.checks.empty_catch?.critical).toBe(true);
   });
 
-  test("grades a TLA helper without a key and never requests paid review", async () => {
+  it("grades a TLA helper without a key and never requests paid review", async () => {
     const deps = tlaDeps(declaration("helper"), {
       "verification/Laws.tla": HELPER_SOURCE,
     });
@@ -85,14 +85,14 @@ describe("language-specific grading profiles", () => {
     expect(err.some((line) => line.includes("no Jev API key"))).toBe(true);
   });
 
-  test("does not silently accept missing declared context with Jev disabled", async () => {
+  it("does not silently accept missing declared context with Jev disabled", async () => {
     const deps = tlaDeps(declaration("model", ["scripts/missing.ts"]));
     const row = await gradeCode(deps.grade, call, "verification/Sample.tla");
     expect(row.score).toBeNull();
     expect(row.error).toContain("scripts/missing.ts");
   });
 
-  test("classifying stateful source as a helper produces a located mechanical failure", async () => {
+  it("classifying stateful source as a helper produces a located mechanical failure", async () => {
     const deps = tlaDeps(declaration("helper"), {
       "verification/Laws.tla": HELPER_SOURCE.replace(
         "Nonnegative(value)",
@@ -105,7 +105,7 @@ describe("language-specific grading profiles", () => {
     expect(row.checks.tla_structure?.note).toMatch(/line 2:.*variables/i);
   });
 
-  test("TLA strings resembling TS constructs never become TS findings", async () => {
+  it("TLA strings resembling TS constructs never become TS findings", async () => {
     const deps = tlaDeps(declaration(), {
       "verification/Sample.tla": MODEL_SOURCE.replace(
         "====",

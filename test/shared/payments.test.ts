@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import {
@@ -13,7 +13,7 @@ import { testListing } from "#test-utils/factories.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describe("checkoutItem terms", () => {
-  test("carries the plan's initial term for an assigned-site listing", () => {
+  it("carries the plan's initial term for an assigned-site listing", () => {
     const plan = testListing({
       assignBuiltSite: true,
       initialSiteMonths: 3,
@@ -30,7 +30,7 @@ describe("checkoutItem terms", () => {
     });
   });
 
-  test("carries no unit when an ordinary listing lacks the flags entirely", () => {
+  it("carries no unit when an ordinary listing lacks the flags entirely", () => {
     const listing = testListing({ name: "Gala", slug: "gala" });
     delete (listing as { assign_built_site?: unknown }).assign_built_site;
     delete (listing as { initial_site_months?: number }).initial_site_months;
@@ -40,7 +40,7 @@ describe("checkoutItem terms", () => {
     );
   });
 
-  test("keeps an ordinary listing a ticket line", () => {
+  it("keeps an ordinary listing a ticket line", () => {
     const listing = testListing({ name: "Gala", slug: "gala" });
     expect(checkoutItem(listing, 3, 1000)).toEqual({
       listingId: listing.id,
@@ -51,7 +51,7 @@ describe("checkoutItem terms", () => {
     });
   });
 
-  test("carries a listing's recurring price and frequency", () => {
+  it("carries a listing's recurring price and frequency", () => {
     const club = testListing({
       name: "Club",
       recurringInterval: "month",
@@ -68,7 +68,7 @@ describe("checkoutItem terms", () => {
     });
   });
 
-  test("sells no subscription without both a recurring price and a frequency", () => {
+  it("sells no subscription without both a recurring price and a frequency", () => {
     const noFrequency = testListing({ recurringPrice: 500 });
     const noPrice = testListing({ recurringInterval: "week" });
     expect([
@@ -77,7 +77,7 @@ describe("checkoutItem terms", () => {
     ]).toEqual([false, false]);
   });
 
-  test("sells a subscription at the smallest recurring price", () => {
+  it("sells a subscription at the smallest recurring price", () => {
     const penny = testListing({ recurringInterval: "week", recurringPrice: 1 });
     expect(checkoutItem(penny, 1, 1000).recurring).toEqual({
       interval: "week",
@@ -85,7 +85,7 @@ describe("checkoutItem terms", () => {
     });
   });
 
-  test("prices a renewal purchase by the tier's months per unit", () => {
+  it("prices a renewal purchase by the tier's months per unit", () => {
     const tier = testListing({
       hidden: true,
       monthsPerUnit: 2,
@@ -103,7 +103,7 @@ describe("checkoutItem terms", () => {
     });
   });
 
-  test("keeps a tier-priced listing on tickets outside a renewal", () => {
+  it("keeps a tier-priced listing on tickets outside a renewal", () => {
     const tier = testListing({
       hidden: true,
       monthsPerUnit: 2,
@@ -116,7 +116,7 @@ describe("checkoutItem terms", () => {
     );
   });
 
-  test("throws when the stated initial months are zero", () => {
+  it("throws when the stated initial months are zero", () => {
     const listing = testListing({
       assignBuiltSite: true,
       initialSiteMonths: 0,
@@ -128,7 +128,7 @@ describe("checkoutItem terms", () => {
     );
   });
 
-  test("throws when the initial months are unstated", () => {
+  it("throws when the initial months are unstated", () => {
     const listing = testListing({
       assignBuiltSite: true,
       name: "Unstated",
@@ -142,7 +142,7 @@ describe("checkoutItem terms", () => {
 });
 
 describeWithEnv("provider resolution labels", { db: true }, () => {
-  test("resolves no provider when settings configure none", async () => {
+  it("resolves no provider when settings configure none", async () => {
     const missing = stub(paymentsApi, "getConfiguredProvider", () => null);
     const noneConfigured: string[] = [];
     const debug = stub(console, "debug", (line: unknown) => {
@@ -165,7 +165,7 @@ describeWithEnv("provider resolution labels", { db: true }, () => {
     }
   });
 
-  test("logs each lookup under its own route's words", async () => {
+  it("logs each lookup under its own route's words", async () => {
     await setupStripe();
     const logged: string[] = [];
     const debug = stub(console, "debug", (line: unknown) => {

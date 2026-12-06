@@ -9,7 +9,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { listingReader } from "#db/listings/select.ts";
 
@@ -27,13 +27,13 @@ const tail = (sql: string): string =>
   sql.slice(Math.max(sql.indexOf(LISTINGS_FROM), sql.indexOf(GROUPS_FROM)));
 
 describe("the listing reader's statement", () => {
-  test("an empty filter reads every listing, unordered", () => {
+  it("an empty filter reads every listing, unordered", () => {
     const { sql, args } = listingReader.statement({ where: {} });
     expect(tail(sql)).toBe(LISTINGS_FROM);
     expect(args).toEqual([]);
   });
 
-  test("always projects the money, day-price, image and count values", () => {
+  it("always projects the money, day-price, image and count values", () => {
     const { sql } = listingReader.statement({ where: {} });
     for (const projection of [
       "AS income",
@@ -46,19 +46,19 @@ describe("the listing reader's statement", () => {
     }
   });
 
-  test("filters by id with one placeholder per id", () => {
+  it("filters by id with one placeholder per id", () => {
     const { sql, args } = listingReader.statement({ where: { ids: [7, 9] } });
     expect(tail(sql)).toBe(`${LISTINGS_FROM} WHERE listing.id IN (?1, ?2)`);
     expect(args).toEqual([7, 9]);
   });
 
-  test("an empty id list matches nothing and stays valid SQL", () => {
+  it("an empty id list matches nothing and stays valid SQL", () => {
     const { sql, args } = listingReader.statement({ where: { ids: [] } });
     expect(tail(sql)).toBe(`${LISTINGS_FROM} WHERE listing.id IN (NULL)`);
     expect(args).toEqual([]);
   });
 
-  test("filters by slug index", () => {
+  it("filters by slug index", () => {
     const { sql, args } = listingReader.statement({
       where: { slugIndexes: ["abc" as BlindIndex] },
     });
@@ -66,7 +66,7 @@ describe("the listing reader's statement", () => {
     expect(args).toEqual(["abc"]);
   });
 
-  test("an empty slug index list matches nothing", () => {
+  it("an empty slug index list matches nothing", () => {
     const { sql, args } = listingReader.statement({
       where: { slugIndexes: [] },
     });
@@ -76,7 +76,7 @@ describe("the listing reader's statement", () => {
     expect(args).toEqual([]);
   });
 
-  test("reading by group joins the membership rows and names the groups", () => {
+  it("reading by group joins the membership rows and names the groups", () => {
     const { sql, args } = listingReader.statement({
       where: { inGroups: [3, 4] },
     });
@@ -90,14 +90,14 @@ describe("the listing reader's statement", () => {
     expect(args).toEqual([3, 4]);
   });
 
-  test("a read that is not by group has no join, group column, or grouping", () => {
+  it("a read that is not by group has no join, group column, or grouping", () => {
     const { sql } = listingReader.statement({ where: { ids: [1] } });
     assert(!sql.includes("group_listings"));
     assert(!sql.includes("group_ids"));
     assert(!tail(sql).includes("GROUP BY"));
   });
 
-  test("keeps only active listings when asked", () => {
+  it("keeps only active listings when asked", () => {
     const { sql, args } = listingReader.statement({
       where: { activeOnly: true },
     });
@@ -105,7 +105,7 @@ describe("the listing reader's statement", () => {
     expect(args).toEqual([]);
   });
 
-  test("does not constrain on activity when not asked", () => {
+  it("does not constrain on activity when not asked", () => {
     for (const where of [{}, { activeOnly: false }]) {
       assert(
         !tail(listingReader.statement({ where }).sql).includes(
@@ -115,7 +115,7 @@ describe("the listing reader's statement", () => {
     }
   });
 
-  test("joins several filters with AND, args in clause order", () => {
+  it("joins several filters with AND, args in clause order", () => {
     const { sql, args } = listingReader.statement({
       where: { activeOnly: true, ids: [5], inGroups: [8] },
     });
@@ -127,7 +127,7 @@ describe("the listing reader's statement", () => {
     expect(args).toEqual([5, 8]);
   });
 
-  test("orders newest first when asked", () => {
+  it("orders newest first when asked", () => {
     const { sql } = listingReader.statement({
       order: "created_desc",
       where: {},
@@ -137,7 +137,7 @@ describe("the listing reader's statement", () => {
     );
   });
 
-  test("puts the order after the grouping for a by-group read", () => {
+  it("puts the order after the grouping for a by-group read", () => {
     const { sql } = listingReader.statement({
       order: "created_desc",
       where: { inGroups: [1] },

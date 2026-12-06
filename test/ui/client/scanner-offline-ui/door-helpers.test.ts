@@ -12,7 +12,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   whenStoreHolds,
   withEmptyCache,
@@ -36,7 +36,7 @@ describe("scanner offline door helpers", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("waits for the list the page's own load stores later", async () => {
+  it("waits for the list the page's own load stores later", async () => {
     using _fetch = stubFetch(withEmptyCache(() => Response.json({})));
     // A door with offline mode on downloads its list on load. The download
     // stores it after the fetch's own promises, so the wait hops real turns.
@@ -48,7 +48,7 @@ describe("scanner offline door helpers", {
     });
   });
 
-  test("gives up when the store never holds the key", async () => {
+  it("gives up when the store never holds the key", async () => {
     const h = fresh({ onLine: false });
     // The offline page writes nothing to the queue store: the wait runs
     // out and names the key it never saw.
@@ -57,7 +57,7 @@ describe("scanner offline door helpers", {
     );
   });
 
-  test("reads one queued check-in back from the store", async () => {
+  it("reads one queued check-in back from the store", async () => {
     const h = fresh({
       onLine: false,
       seed: (store) =>
@@ -66,7 +66,7 @@ describe("scanner offline door helpers", {
     await expectOneStoredCheckIn(h, TOKEN);
   });
 
-  test("throws when the queue panel carries no first row", () => {
+  it("throws when the queue panel carries no first row", () => {
     const h = fresh({ onLine: false });
     // Nothing was queued, so the panel carries no rows.
     expect(() => firstRow(h)).toThrow("The queue panel carries no first row");

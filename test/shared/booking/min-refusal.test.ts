@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   belowMinError,
   packageBundleMembers,
@@ -8,12 +8,12 @@ import {
 } from "#booking/min-refusal.ts";
 
 describe("belowMinError", () => {
-  test("answers the caller's message for a count below the minimum", () => {
+  it("answers the caller's message for a count below the minimum", () => {
     expect(belowMinError(2, 3, "refused")).toBe("refused");
     expect(belowMinError(1, 3, "refused")).toBe("refused");
   });
 
-  test("answers null for zero and for a count the minimum allows", () => {
+  it("answers null for zero and for a count the minimum allows", () => {
     expect(belowMinError(0, 3, "refused")).toBeNull();
     expect(belowMinError(3, 3, "refused")).toBeNull();
     expect(belowMinError(5, 3, "refused")).toBeNull();
@@ -21,7 +21,7 @@ describe("belowMinError", () => {
 });
 
 describe("packageBundleMembers", () => {
-  test("carries each loaded member's fixed units, minimum, and name", () => {
+  it("carries each loaded member's fixed units, minimum, and name", () => {
     expect(
       packageBundleMembers(
         new Map([
@@ -39,7 +39,7 @@ describe("packageBundleMembers", () => {
     ]);
   });
 
-  test("drops an id whose listing row is not loaded", () => {
+  it("drops an id whose listing row is not loaded", () => {
     // A member deactivated after the package was saved leaves the stored
     // member list, so the row is absent from the page's listings.
     expect(
@@ -61,7 +61,7 @@ describe("packageBundleMinError", () => {
     name: `Member ${fixed}`,
   });
 
-  test("refuses the first member whose units the bundles cannot serve", () => {
+  it("refuses the first member whose units the bundles cannot serve", () => {
     // One bundle gives a fixed-1 member 1 unit against a minimum of 2.
     assertStringIncludes(
       packageBundleMinError([member(1, 2), member(3, 3)], 1) ?? "",
@@ -69,7 +69,7 @@ describe("packageBundleMinError", () => {
     );
   });
 
-  test("multiplies the fixed count by the bundle count", () => {
+  it("multiplies the fixed count by the bundle count", () => {
     // Three units per bundle serve a minimum of 2 from the first bundle; a
     // subtraction instead of a product would read 1 and refuse.
     expect(packageBundleMinError([member(3, 2)], 2)).toBeNull();
@@ -79,7 +79,7 @@ describe("packageBundleMinError", () => {
     );
   });
 
-  test("answers null for zero bundles and for counts every member serves", () => {
+  it("answers null for zero bundles and for counts every member serves", () => {
     expect(packageBundleMinError([member(1, 2)], 0)).toBeNull();
     expect(packageBundleMinError([member(2, 2)], 1)).toBeNull();
     expect(packageBundleMinError([member(2, 2), member(1, 5)], 5)).toBeNull();

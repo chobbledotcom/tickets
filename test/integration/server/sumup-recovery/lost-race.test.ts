@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -14,7 +14,7 @@ import {
 const CHECKOUT_ID = "co_beaten";
 
 describeWithEnv("server > SumUp recovery loses a race", { db: true }, () => {
-  test("gives up its write when another runner answered first", async () => {
+  it("gives up its write when another runner answered first", async () => {
     // Asking SumUp is the slow part, so that is the window another runner
     // lands in. The stub answers the read and, while it is doing so, moves
     // the row on the way a second runner would.

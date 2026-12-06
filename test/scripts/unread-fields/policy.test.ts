@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { FindingIdentity } from "#scripts/unread-fields/identity.ts";
 import {
   type ExemptionRule,
@@ -22,14 +22,14 @@ const reported: readonly FindingIdentity[] = [
 ];
 
 describe("unread-field policy", () => {
-  test("builds a reason of one kind", () => {
+  it("builds a reason of one kind", () => {
     expect(reason).toEqual({
       evidence: "sendSample serialises the complete value",
       kind: "external-output",
     });
   });
 
-  test("covers only the reported fields under the rule's exact owner path", () => {
+  it("covers only the reported fields under the rule's exact owner path", () => {
     const rule: ExemptionRule = {
       exportedFrom: "src/sample.ts",
       path: [{ name: "Sample" }],
@@ -48,7 +48,7 @@ describe("unread-field policy", () => {
     ]);
   });
 
-  test("covers nothing when the rule's owner holds no reported field", () => {
+  it("covers nothing when the rule's owner holds no reported field", () => {
     expect(
       exemptionsOf(reported)({
         exportedFrom: "src/sample.ts",

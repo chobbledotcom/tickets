@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ADMIN_API_EXAMPLE_EXTERNAL_SOURCE,
   ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK,
@@ -34,12 +34,12 @@ const LINK = {
 const NAMED_LINKS = { links: [{ ...LINK, source_name: "Stripe invoices" }] };
 
 describe("documented external source endpoints", () => {
-  test("the example source and the example link hold the documented values", () => {
+  it("the example source and the example link hold the documented values", () => {
     expect(ADMIN_API_EXAMPLE_EXTERNAL_SOURCE).toEqual(SOURCE);
     expect(ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK).toEqual(LINK);
   });
 
-  test("every source route and every link route is documented in order", () => {
+  it("every source route and every link route is documented in order", () => {
     expect(documentedRoutes(EXTERNAL_SOURCE_ENDPOINTS)).toEqual([
       `GET ${SOURCES}`,
       `GET ${ONE_SOURCE}`,
@@ -55,7 +55,7 @@ describe("documented external source endpoints", () => {
     ]);
   });
 
-  test("every route says what it does", () => {
+  it("every route says what it does", () => {
     const short = EXTERNAL_SOURCE_ENDPOINTS.filter(
       ({ description }) => description.length < 20,
     );
@@ -63,7 +63,7 @@ describe("documented external source endpoints", () => {
     expect(short).toEqual([]);
   });
 
-  test("a source create, update, and delete carry the documented bodies", () => {
+  it("a source create, update, and delete carry the documented bodies", () => {
     const created = {
       name: "Shipping labels",
       url_pattern: "https://carrier.example/labels/{external_id}",
@@ -82,13 +82,13 @@ describe("documented external source endpoints", () => {
     });
   });
 
-  test("the link reads answer with the example link", () => {
+  it("the link reads answer with the example link", () => {
     expect(bodiesOf("GET", `${SOURCES}/lookup`).response).toEqual(NAMED_LINKS);
     expect(bodiesOf("GET", `${SOURCES}/links`).response).toEqual(NAMED_LINKS);
     expect(bodiesOf("GET", LINKS).response).toEqual({ links: [LINK] });
   });
 
-  test("a link create, update, and delete carry the documented bodies", () => {
+  it("a link create, update, and delete carry the documented bodies", () => {
     const sent = {
       external_id: "in_3Nx8Yz",
       link_id: 7,

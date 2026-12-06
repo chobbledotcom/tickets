@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
 import { assertPublicHtml } from "#test-utils/assertions.ts";
@@ -45,7 +45,7 @@ describeWithEnv(
 
     for (const kind of groupKinds) {
       for (const visibility of visibilityCases) {
-        test(`${kind.label} ${visibility.name}`, async () => {
+        it(`${kind.label} ${visibility.name}`, async () => {
           const group = await createTestGroup({
             hidden: visibility.groupHidden,
             isPackage: kind.isPackage,
@@ -65,14 +65,14 @@ describeWithEnv(
       }
     }
 
-    test("tells robots to index a listing anybody can find", async () => {
+    it("tells robots to index a listing anybody can find", async () => {
       const listing = await createTestListing();
       expect(
         (await robotsTagFor(`/ticket/${listing.slug}`)).get("x-robots-tag"),
       ).toBe("index, follow");
     });
 
-    test("indexes a visible listing inside a concealing package", async () => {
+    it("indexes a visible listing inside a concealing package", async () => {
       await enablePublicSite();
       const group = await createHiddenPackageGroup("Private Kit");
       const listing = await createTestListing({
@@ -91,7 +91,7 @@ describeWithEnv(
       ).toBe("index, follow");
     });
 
-    test("mixed carts follow each package root's visibility, not its members", async () => {
+    it("mixed carts follow each package root's visibility, not its members", async () => {
       await enablePublicSite();
       const hiddenPackage = await createTestGroup({
         hidden: true,
@@ -129,7 +129,7 @@ describeWithEnv(
       }
     });
 
-    test("a hidden standalone root hides its whole mixed cart", async () => {
+    it("a hidden standalone root hides its whole mixed cart", async () => {
       await enablePublicSite();
       const packageGroup = await createTestGroup({
         isPackage: true,
@@ -155,14 +155,14 @@ describeWithEnv(
       expect(packageMember.hidden).toBe(false);
     });
 
-    test("tells robots to leave a listing kept off the list alone", async () => {
+    it("tells robots to leave a listing kept off the list alone", async () => {
       const listing = await createTestListing({ hidden: true });
       const headers = await robotsTagFor(`/ticket/${listing.slug}`);
       expect(headers.get("x-robots-tag")).toBe("noindex, nofollow");
       expect(headers.has("x-robots-noindex")).toBe(false);
     });
 
-    test("a public site page drops noindex while the site feature is on", async () => {
+    it("a public site page drops noindex while the site feature is on", async () => {
       await createTestSitePage("about-us");
       await createTestNewsPost("Spring fair");
       await enablePublicSite();
@@ -177,7 +177,7 @@ describeWithEnv(
       }
     });
 
-    test("a hidden public page keeps noindex while the site feature is on", async () => {
+    it("a hidden public page keeps noindex while the site feature is on", async () => {
       await createTestSitePage("unlisted-page", { hidden: true });
       await enablePublicSite();
       try {
@@ -193,7 +193,7 @@ describeWithEnv(
       }
     });
 
-    test("an unknown public slug stays noindex while the site feature is on", async () => {
+    it("an unknown public slug stays noindex while the site feature is on", async () => {
       await enablePublicSite();
       try {
         for (const path of ["/page/unknown-page", "/news/unknown-post"]) {
@@ -208,7 +208,7 @@ describeWithEnv(
       }
     });
 
-    test("a public site page keeps noindex while the site feature is off", async () => {
+    it("a public site page keeps noindex while the site feature is off", async () => {
       await disablePublicSite();
       for (const path of ["/", "/listings"]) {
         expect((await robotsTagFor(path)).get("x-robots-tag")).toBe(
@@ -217,7 +217,7 @@ describeWithEnv(
       }
     });
 
-    test("a private page keeps noindex even with the public site on", async () => {
+    it("a private page keeps noindex even with the public site on", async () => {
       await enablePublicSite();
       try {
         expect((await robotsTagFor("/admin/login")).get("x-robots-tag")).toBe(

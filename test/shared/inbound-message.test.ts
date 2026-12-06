@@ -11,7 +11,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { type EmailConfig, hostEmail } from "#shared/email.ts";
 import {
@@ -27,26 +27,26 @@ import { emailTestSandbox, validEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
 describe("inbound-message", () => {
-  test("MESSAGE_SEND_FAILED is the submitter-facing failure copy", () => {
+  it("MESSAGE_SEND_FAILED is the submitter-facing failure copy", () => {
     expect(MESSAGE_SEND_FAILED).toBe(
       "Sorry, your message could not be sent. Please try again later.",
     );
   });
 
   describe("validateMessageText", () => {
-    test("rejects an empty message", () => {
+    it("rejects an empty message", () => {
       expect(validateMessageText("")).toBe("Please enter a message.");
     });
 
-    test("accepts a normal message", () => {
+    it("accepts a normal message", () => {
       expect(validateMessageText("Hello there")).toBeNull();
     });
 
-    test("accepts a message exactly at the length limit", () => {
+    it("accepts a message exactly at the length limit", () => {
       expect(validateMessageText("a".repeat(MAX_TEXTAREA_LENGTH))).toBeNull();
     });
 
-    test("rejects a message one character over the limit", () => {
+    it("rejects a message one character over the limit", () => {
       expect(validateMessageText("a".repeat(MAX_TEXTAREA_LENGTH + 1))).toBe(
         `Message must be ${MAX_TEXTAREA_LENGTH} characters or fewer.`,
       );
@@ -54,7 +54,7 @@ describe("inbound-message", () => {
   });
 
   describe("buildMessageHtml", () => {
-    test("lays out intro, from, and message with no warning", () => {
+    it("lays out intro, from, and message with no warning", () => {
       const html = buildMessageHtml(
         { fromLabel: "a@b.com", message: "hello", warning: null },
         "New message",
@@ -66,7 +66,7 @@ describe("inbound-message", () => {
       );
     });
 
-    test("prepends a bold warning paragraph when one is given", () => {
+    it("prepends a bold warning paragraph when one is given", () => {
       const html = buildMessageHtml(
         { fromLabel: "a@b.com", message: "hello", warning: "Heads up" },
         "New message",
@@ -79,7 +79,7 @@ describe("inbound-message", () => {
       );
     });
 
-    test("turns newlines in the message into <br>", () => {
+    it("turns newlines in the message into <br>", () => {
       const html = buildMessageHtml(
         { fromLabel: "a@b.com", message: "line1\nline2", warning: null },
         "New message",
@@ -91,7 +91,7 @@ describe("inbound-message", () => {
       );
     });
 
-    test("HTML-escapes the intro, from label, message, and warning", () => {
+    it("HTML-escapes the intro, from label, message, and warning", () => {
       const html = buildMessageHtml(
         { fromLabel: "<a>", message: '1 < 2 & "q"', warning: "<b>" },
         "in<ro",
@@ -106,7 +106,7 @@ describe("inbound-message", () => {
   });
 
   describe("buildMessageText", () => {
-    test("lays out intro, from, and message with no warning", () => {
+    it("lays out intro, from, and message with no warning", () => {
       const text = buildMessageText(
         { fromLabel: "a@b.com", message: "hello", warning: null },
         "New message",
@@ -114,7 +114,7 @@ describe("inbound-message", () => {
       expect(text).toBe("New message\n\nFrom: a@b.com\n\nMessage:\nhello");
     });
 
-    test("prepends the warning followed by a blank line", () => {
+    it("prepends the warning followed by a blank line", () => {
       const text = buildMessageText(
         { fromLabel: "a@b.com", message: "hello", warning: "Heads up" },
         "New message",
@@ -124,7 +124,7 @@ describe("inbound-message", () => {
       );
     });
 
-    test("leaves the plain-text body unescaped", () => {
+    it("leaves the plain-text body unescaped", () => {
       const text = buildMessageText(
         { fromLabel: "<a>", message: "1 < 2", warning: null },
         "intro",
@@ -144,7 +144,7 @@ describe("inbound-message", () => {
       provider: "resend",
     };
 
-    test("falls back to the host provider config when settings has none", async () => {
+    it("falls back to the host provider config when settings has none", async () => {
       settings.setForTest({ email_api_key: "", email_provider: "" });
       hostEmail.setOverride(hostConfig);
       expect(await resolveMessageEmailConfig()).toEqual(hostConfig);
@@ -152,7 +152,7 @@ describe("inbound-message", () => {
       expect(errors.contains("no email provider configured")).toBe(false);
     });
 
-    test("prefers the settings provider config over the host one", async () => {
+    it("prefers the settings provider config over the host one", async () => {
       settings.setForTest({
         business_email: "owner@example.com",
         email_api_key: "settings-key",
@@ -166,7 +166,7 @@ describe("inbound-message", () => {
       });
     });
 
-    test("returns null and logs the miss when no provider is configured", async () => {
+    it("returns null and logs the miss when no provider is configured", async () => {
       settings.setForTest({ email_api_key: "", email_provider: "" });
       hostEmail.setOverride(null);
       expect(await resolveMessageEmailConfig()).toBeNull();
@@ -202,7 +202,7 @@ describe("inbound-message", () => {
       return deliverMessage(config, opts());
     };
 
-    test("sends the full built payload to the provider on success", async () => {
+    it("sends the full built payload to the provider on success", async () => {
       const captured = sandbox.captureFetchCall(200);
       expect(await deliverMessage(config, opts())).toBe(true);
       expect(captured.url).toBe("https://api.resend.com/emails");
@@ -219,14 +219,14 @@ describe("inbound-message", () => {
       );
     });
 
-    test("counts a response below 300 as delivered, 300 and above as failed", async () => {
+    it("counts a response below 300 as delivered, 300 and above as failed", async () => {
       // The contract is `status < 300`, so 299 delivers and 300 does not — this
       // pins the exact boundary rather than a vaguer "2xx" range.
       expect(await deliverWith(299)).toBe(true);
       expect(await deliverWith(300)).toBe(false);
     });
 
-    test("returns false when the provider responds with a 5xx error", async () => {
+    it("returns false when the provider responds with a 5xx error", async () => {
       expect(await deliverWith(500)).toBe(false);
     });
   });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { linkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { tables } from "#db/select/tables.ts";
@@ -34,11 +34,11 @@ const callsInOneRequest = (
   withRequestContext(async () => countDatabaseCalls(limit, work));
 
 describeWithEnv("db link-table", { db: true }, () => {
-  test("getIds returns [] when the key has no links", async () => {
+  it("getIds returns [] when the key has no links", async () => {
     expect(await byUser.getIds(99)).toEqual([]);
   });
 
-  test("getIdsByKeys buckets links and seeds unlinked keys", async () => {
+  it("getIdsByKeys buckets links and seeds unlinked keys", async () => {
     await byUser.setIds(1, [5, 3]);
     await byUser.setIds(2, [4]);
     expect(await byUser.getIdsByKeys([2, 3, 1])).toEqual(
@@ -50,53 +50,53 @@ describeWithEnv("db link-table", { db: true }, () => {
     );
   });
 
-  test("getIdsByKeys dedupes keys and short-circuits an empty list", async () => {
+  it("getIdsByKeys dedupes keys and short-circuits an empty list", async () => {
     await byUser.setIds(1, [2]);
     expect(await byUser.getIdsByKeys([1, 1])).toEqual(new Map([[1, [2]]]));
     expect(await byUser.getIdsByKeys([])).toEqual(new Map());
   });
 
-  test("setIds stores the set; getIds reads it back ascending", async () => {
+  it("setIds stores the set; getIds reads it back ascending", async () => {
     await byUser.setIds(1, [3, 1, 2]);
     expect(await byUser.getIds(1)).toEqual([1, 2, 3]);
   });
 
-  test("setIds dedupes repeated ids", async () => {
+  it("setIds dedupes repeated ids", async () => {
     await byUser.setIds(1, [5, 5, 7]);
     expect(await byUser.getIds(1)).toEqual([5, 7]);
   });
 
-  test("setIds replaces the previous set", async () => {
+  it("setIds replaces the previous set", async () => {
     await byUser.setIds(1, [1, 2, 3]);
     await byUser.setIds(1, [9]);
     expect(await byUser.getIds(1)).toEqual([9]);
   });
 
-  test("setIds with [] clears every link for the key", async () => {
+  it("setIds with [] clears every link for the key", async () => {
     await byUser.setIds(1, [1, 2]);
     await byUser.setIds(1, []);
     expect(await byUser.getIds(1)).toEqual([]);
   });
 
-  test("the reverse side reads the same rows from the other column", async () => {
+  it("the reverse side reads the same rows from the other column", async () => {
     await byUser.setIds(1, [4]);
     await byUser.setIds(2, [4]);
     expect(await byAgent.getIds(4)).toEqual([1, 2]);
   });
 
-  test("setIdsTx replaces the set inside a caller's transaction", async () => {
+  it("setIdsTx replaces the set inside a caller's transaction", async () => {
     await byUser.setIds(1, [1, 2]);
     await withTransaction((tx) => byUser.setIdsTx(tx, 1, [8, 8, 6]));
     expect(await byUser.getIds(1)).toEqual([6, 8]);
   });
 
-  test("setIdsTx with [] only deletes", async () => {
+  it("setIdsTx with [] only deletes", async () => {
     await byUser.setIds(1, [1]);
     await withTransaction((tx) => byUser.setIdsTx(tx, 1, []));
     expect(await byUser.getIds(1)).toEqual([]);
   });
 
-  test("setIdsTx rolls back with the surrounding transaction", async () => {
+  it("setIdsTx rolls back with the surrounding transaction", async () => {
     await byUser.setIds(1, [1, 2]);
     await expect(
       withTransaction(async (tx) => {
@@ -107,14 +107,14 @@ describeWithEnv("db link-table", { db: true }, () => {
     expect(await byUser.getIds(1)).toEqual([1, 2]);
   });
 
-  test("getIds on a transaction sees earlier transaction writes, ascending", async () => {
+  it("getIds on a transaction sees earlier transaction writes, ascending", async () => {
     await withTransaction(async (tx) => {
       await byUser.setIdsTx(tx, 1, [9, 3, 7]);
       expect(await byUser.getIds(1, tx)).toEqual([3, 7, 9]);
     });
   });
 
-  test("getIdsByKeys on a transaction reads the transaction's own writes", async () => {
+  it("getIdsByKeys on a transaction reads the transaction's own writes", async () => {
     await byUser.setIds(1, [2]);
     await withTransaction(async (tx) => {
       await byUser.setIdsTx(tx, 2, [1]);
@@ -127,7 +127,7 @@ describeWithEnv("db link-table", { db: true }, () => {
     });
   });
 
-  test("clear removes every row for the key", async () => {
+  it("clear removes every row for the key", async () => {
     await byUser.setIds(1, [4, 5]);
     await byUser.setIds(2, [4]);
     await byAgent.clear(4);
@@ -136,7 +136,7 @@ describeWithEnv("db link-table", { db: true }, () => {
   });
 
   describe("both directions of a self-linking table", () => {
-    test("each side reads its own direction, ascending", async () => {
+    it("each side reads its own direction, ascending", async () => {
       await edges.pointsAt.setIds(1, [7, 3]);
       await edges.pointsAt.setIds(2, [3]);
 
@@ -144,7 +144,7 @@ describeWithEnv("db link-table", { db: true }, () => {
       expect(await edges.pointedAtBy.getIds(3)).toEqual([1, 2]);
     });
 
-    test("asking both ways round about one record costs a single read", async () => {
+    it("asking both ways round about one record costs a single read", async () => {
       await edges.pointsAt.setIds(1, [3]);
       await edges.pointedAtBy.setIds(1, [4]);
 
@@ -156,7 +156,7 @@ describeWithEnv("db link-table", { db: true }, () => {
       expect(both).toBe(1);
     });
 
-    test("asking both ways round at once costs a single read", async () => {
+    it("asking both ways round at once costs a single read", async () => {
       await edges.pointsAt.setIds(1, [3]);
       await edges.pointsAt.setIds(2, [3]);
 
@@ -184,7 +184,7 @@ describeWithEnv("db link-table", { db: true }, () => {
       expect(both).toBe(1);
     });
 
-    test("a record nobody links to comes back empty both ways", async () => {
+    it("a record nobody links to comes back empty both ways", async () => {
       await edges.pointsAt.setIds(1, [3]);
 
       expect(await edges.pointsAt.getIdsByKeys([9])).toEqual(
@@ -195,7 +195,7 @@ describeWithEnv("db link-table", { db: true }, () => {
       );
     });
 
-    test("an empty list of records reads nothing at all", async () => {
+    it("an empty list of records reads nothing at all", async () => {
       const calls = await callsInOneRequest(0, async () => {
         expect(await edges.pointsAt.getIdsByKeys([])).toEqual(new Map());
         expect(await edges.pointedAtBy.getIdsByKeys([])).toEqual(new Map());
@@ -204,7 +204,7 @@ describeWithEnv("db link-table", { db: true }, () => {
       expect(calls).toBe(0);
     });
 
-    test("a write makes the next read fetch again", async () => {
+    it("a write makes the next read fetch again", async () => {
       await edges.pointsAt.setIds(1, [3]);
       await withRequestContext(async () => {
         expect(await edges.pointedAtBy.getIds(3)).toEqual([1]);
@@ -214,7 +214,7 @@ describeWithEnv("db link-table", { db: true }, () => {
     });
   });
 
-  test("a write makes a plain side's next read fetch again", async () => {
+  it("a write makes a plain side's next read fetch again", async () => {
     await byUser.setIds(1, [3]);
     await withRequestContext(async () => {
       expect(await byAgent.getIds(3)).toEqual([1]);

@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   commentSteRatchet,
   readCommentFiles,
@@ -12,7 +12,7 @@ import { checkScriptRun } from "#test-utils/check-script.ts";
 describe("comment language baseline", () => {
   const run = checkScriptRun();
 
-  test("records only files with findings, one count per rule, in scan order", async () => {
+  it("records only files with findings, one count per rule, in scan order", async () => {
     await run.write("src/b.ts", "// don't ship. It can't wait.\n");
     await run.write("src/c.ts", "// Ship it; now.\n");
     await run.write("src/d.ts", "// Ship it.\n");
@@ -32,7 +32,7 @@ describe("comment language baseline", () => {
 describe("comment language scan", () => {
   const run = checkScriptRun();
 
-  test("reads the published documentation barrels", async () => {
+  it("reads the published documentation barrels", async () => {
     await run.write("src/doc.ts", "// don't ship this.\n");
     await run.write("src/docs/notes.ts", "// simply wait.\n");
 
@@ -44,7 +44,7 @@ describe("comment language scan", () => {
     ]);
   });
 
-  test("leaves shipped migrations, built bundles, and JavaScript out", async () => {
+  it("leaves shipped migrations, built bundles, and JavaScript out", async () => {
     await run.write(
       "src/db/migrations/2062-01-01_note.ts",
       "// don't ship this.\n",
@@ -71,7 +71,7 @@ describe("comment language check shell", () => {
   const runCommentSteCheck = async (baseline: Registry): Promise<number> =>
     await (await commentSteRatchet(run.path)).run(baseline, run.output);
 
-  test("a risen finding names its file, line, and rule", async () => {
+  it("a risen finding names its file, line, and rule", async () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     await writeBaselineFile({});
 
@@ -88,7 +88,7 @@ describe("comment language check shell", () => {
     );
   });
 
-  test("a held finding stays quiet and reports success", async () => {
+  it("a held finding stays quiet and reports success", async () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     await writeBaselineFile(await scan());
 
@@ -101,7 +101,7 @@ describe("comment language check shell", () => {
     );
   });
 
-  test("a fallen count asks for --update and fails until it is recorded", async () => {
+  it("a fallen count asks for --update and fails until it is recorded", async () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     const recorded = await scan();
     recorded[join(run.path, "src/a.ts")] = { contraction: 2, wordy: 1 };
@@ -116,7 +116,7 @@ describe("comment language check shell", () => {
     expect(run.errors.some((line) => line.includes("--update"))).toBe(true);
   });
 
-  test("a rule the file no longer carries also asks for --update", async () => {
+  it("a rule the file no longer carries also asks for --update", async () => {
     await run.write("src/a.ts", "// don't ship this.\n");
     const file = join(run.path, "src/a.ts");
 
@@ -130,7 +130,7 @@ describe("comment language check shell", () => {
     ).toBe(true);
   });
 
-  test("a baseline entry whose file the scan no longer reads fails", async () => {
+  it("a baseline entry whose file the scan no longer reads fails", async () => {
     await run.write("src/a.ts", "// clean prose.\n");
     const gone = join(run.path, "src/gone.ts");
     await writeBaselineFile({ [gone]: { contraction: 1 } });
@@ -143,7 +143,7 @@ describe("comment language check shell", () => {
     ).toBe(true);
   });
 
-  test("a shipped-migration file is not scanned", async () => {
+  it("a shipped-migration file is not scanned", async () => {
     await run.write(
       "src/db/migrations/2062-01-01_note.ts",
       "// don't ship this.\n",

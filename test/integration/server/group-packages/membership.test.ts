@@ -10,7 +10,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
@@ -69,7 +69,7 @@ describeWithEnv(
   "server (admin group packages) — what may join a package",
   { db: true },
   () => {
-    test("edit POST accepts is_package on a group with a daily listing", async () => {
+    it("edit POST accepts is_package on a group with a daily listing", async () => {
       // Daily members are packageable: the bundle books every member from one
       // shared date selector (the group invariant keeps members homogeneous).
       const group = await createTestGroup({ name: "Daily", slug: "daily-pkg" });
@@ -80,7 +80,7 @@ describeWithEnv(
       await expectPackageAccepted(group);
     });
 
-    test("edit POST accepts is_package with a parent member, but not hidden", async () => {
+    it("edit POST accepts is_package with a parent member, but not hidden", async () => {
       const group = await createTestGroup({
         name: "ParentG",
         slug: "parent-g",
@@ -105,7 +105,7 @@ describeWithEnv(
       expect(refused.hidePackageListings).toBe(false);
     });
 
-    test("edit POST rejects is_package on a group whose member is another listing's child", async () => {
+    it("edit POST rejects is_package on a group whose member is another listing's child", async () => {
       const group = await createTestGroup({ name: "ChildG", slug: "child-g" });
       const childMember = await member(group, "Child Member");
       const parent = await createTestListing({ name: "Outside Gate" });
@@ -115,7 +115,7 @@ describeWithEnv(
       await expectPackageRejected(group);
     });
 
-    test("add-listings rejects a child listing into a package group", async () => {
+    it("add-listings rejects a child listing into a package group", async () => {
       const group = await packageGroup("PkgChild", "pkg-child");
       const { child } = await makeParent({
         children: [{ name: "Child Add" }],
@@ -125,7 +125,7 @@ describeWithEnv(
       await expectAddListingRejected(group, child.id);
     });
 
-    test("the listings API rejects a pay-what-you-want listing joining a package group", async () => {
+    it("the listings API rejects a pay-what-you-want listing joining a package group", async () => {
       const group = await packageGroup("ApiPkg", "api-pkg");
       await expectApiRefused(
         "/api/admin/listings",
@@ -140,7 +140,7 @@ describeWithEnv(
       );
     });
 
-    test("the listings API lets a parent join a visible package but not a hidden one", async () => {
+    it("the listings API lets a parent join a visible package but not a hidden one", async () => {
       const { child, parent } = await makeParent({
         children: [{ name: "Child List" }],
         parent: { name: "Parent List" },
@@ -172,7 +172,7 @@ describeWithEnv(
       );
     });
 
-    test("the listings API accepts a plain standard listing joining a package group", async () => {
+    it("the listings API accepts a plain standard listing joining a package group", async () => {
       const group = await packageGroup("OkApiPkg", "ok-api-pkg");
       const listing = await createTestListing({ name: "Plain List" });
 
@@ -185,7 +185,7 @@ describeWithEnv(
       );
     });
 
-    test("the listings API accepts new child edges into a visible package but not a hidden one", async () => {
+    it("the listings API accepts new child edges into a visible package but not a hidden one", async () => {
       const child = await createTestListing({ name: "Edge Child" });
 
       const visible = await packageGroup("ChildEdgePkg", "child-edge-pkg");
@@ -216,7 +216,7 @@ describeWithEnv(
       );
     });
 
-    test("the listings API rejects choosing a package member as a child", async () => {
+    it("the listings API rejects choosing a package member as a child", async () => {
       const group = await packageGroup("MemberChildPkg", "member-child-pkg");
       const memberListing = await member(group, "Pkg Member");
 
@@ -231,7 +231,7 @@ describeWithEnv(
       );
     });
 
-    test("the children sub-form rejects choosing a package member as a child", async () => {
+    it("the children sub-form rejects choosing a package member as a child", async () => {
       const group = await packageGroup("MemberChildForm", "member-child-form");
       const memberListing = await member(group, "Form Member");
       const parent = await createTestListing({ name: "Form Parent" });
@@ -245,7 +245,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
-    test("the children sub-form lets a visible package's member gain children, but not a hidden one's", async () => {
+    it("the children sub-form lets a visible package's member gain children, but not a hidden one's", async () => {
       const group = await packageGroup("ChildFormPkg", "child-form-pkg");
       const memberListing = await member(group, "Pkg Member");
       const child = await createTestListing({ name: "Would-be Child" });
@@ -270,7 +270,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(memberListing.id)).toEqual([]);
     });
 
-    test("edit POST accepts is_package on a group with a customisable-days listing", async () => {
+    it("edit POST accepts is_package on a group with a customisable-days listing", async () => {
       const group = await createTestGroup({ name: "Cust", slug: "cust" });
       await member(group, "Flexible", {
         customisableDays: true,
@@ -280,13 +280,13 @@ describeWithEnv(
       await expectPackageAccepted(group);
     });
 
-    test("edit POST rejects is_package on a group with a pay-what-you-want listing", async () => {
+    it("edit POST rejects is_package on a group with a pay-what-you-want listing", async () => {
       const group = await createTestGroup({ name: "Pay", slug: "pay" });
       await member(group, "Donate", { canPayMore: true });
       await expectPackageRejected(group);
     });
 
-    test("add-listings rejects a pay-what-you-want listing", async () => {
+    it("add-listings rejects a pay-what-you-want listing", async () => {
       // The one remaining type restriction: a package needs an operator-set
       // price per member, so buyer-priced listings can't join.
       const group = await packageGroup("PkgAdd", "pkg-add");
@@ -298,7 +298,7 @@ describeWithEnv(
       await expectAddListingRejected(group, donate.id);
     });
 
-    test("add-listings accepts a customisable-days listing into a package group", async () => {
+    it("add-listings accepts a customisable-days listing into a package group", async () => {
       const group = await packageGroup("PkgFlex", "pkg-flex");
       const flexible = await createTestListing({
         customisableDays: true,
@@ -318,7 +318,7 @@ describeWithEnv(
       );
     });
 
-    test("add-listings accepts a fixed-price listing into a package group", async () => {
+    it("add-listings accepts a fixed-price listing into a package group", async () => {
       const group = await packageGroup("PkgOk", "pkg-ok");
       const fixed = await createTestListing({ name: "Fixed Add" });
 

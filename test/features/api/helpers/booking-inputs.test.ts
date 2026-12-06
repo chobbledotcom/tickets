@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkBookingRateLimit,
   readBookingBody,
@@ -31,7 +31,7 @@ const expectError = async (
 };
 
 describe("readBookingBody", () => {
-  test("answers each refused quantity with a 400 and its message", async () => {
+  it("answers each refused quantity with a 400 and its message", async () => {
     const refusals: [Record<string, unknown>, string][] = [
       [{}, "Quantity is required"],
       [{ quantity: "2.5" }, "Quantity must be a whole number of 1 or more"],
@@ -46,7 +46,7 @@ describe("readBookingBody", () => {
     }
   });
 
-  test("returns the read body", () => {
+  it("returns the read body", () => {
     expect(
       readBookingBody(ListingBookingBodySchema, { name: "Ada", quantity: "3" }),
     ).toEqual({ children: [], date: null, name: "Ada", quantity: 3 });
@@ -54,7 +54,7 @@ describe("readBookingBody", () => {
 });
 
 describeWithEnv("API booking helper inputs", { db: true }, () => {
-  test("loads only an active listing and returns the exact missing error", async () => {
+  it("loads only an active listing and returns the exact missing error", async () => {
     const active = await createTestListing({ name: "Active listing" });
     const inactive = await createTestListing({ name: "Inactive listing" });
     await deactivateTestListing(inactive.id);
@@ -78,7 +78,7 @@ describeWithEnv("API booking helper inputs", { db: true }, () => {
     );
   });
 
-  test("parses a custom price only for a pay-more listing", async () => {
+  it("parses a custom price only for a pay-more listing", async () => {
     const fixed = await createTestListing({ unitPrice: 1000 });
     const flexible = await createTestListing({
       canPayMore: true,
@@ -94,7 +94,7 @@ describeWithEnv("API booking helper inputs", { db: true }, () => {
     ]).toEqual([undefined, 1500]);
   });
 
-  test("returns the custom-price validation message", async () => {
+  it("returns the custom-price validation message", async () => {
     const listing = await createTestListing({
       canPayMore: true,
       maxPrice: 2000,
@@ -111,7 +111,7 @@ describeWithEnv("API booking helper inputs", { db: true }, () => {
     });
   });
 
-  test("records attempts per client IP and returns the exact rate-limit response", async () => {
+  it("records attempts per client IP and returns the exact rate-limit response", async () => {
     await withRequestContext(
       async () => {
         for (let attempt = 0; attempt < MAX_BOOKING_ATTEMPTS; attempt++) {
@@ -138,7 +138,7 @@ describeWithEnv("API booking helper inputs", { db: true }, () => {
 });
 
 describe("API helper composition", () => {
-  test("passes a valid body to its handler", async () => {
+  it("passes a valid body to its handler", async () => {
     const response = await withApiBody(
       new Request("http://localhost/api", {
         body: '{"quantity":2}',
@@ -151,7 +151,7 @@ describe("API helper composition", () => {
     expect(await response.json()).toEqual({ body: { quantity: 2 } });
   });
 
-  test("passes a loader response through without calling the handler", async () => {
+  it("passes a loader response through without calling the handler", async () => {
     const failure = Response.json({ error: "Gone" }, { status: 404 });
     let handled = false;
     const wrapped = withSlugLoaded(() => Promise.resolve(failure))(() => {
@@ -165,7 +165,7 @@ describe("API helper composition", () => {
     expect(handled).toBe(false);
   });
 
-  test("passes the loaded value to the handler", async () => {
+  it("passes the loaded value to the handler", async () => {
     const wrapped = withSlugLoaded((slug: string) =>
       Promise.resolve({ slug: `${slug}-loaded` }),
     )((_request, loaded) => Promise.resolve(Response.json({ loaded })));
@@ -176,7 +176,7 @@ describe("API helper composition", () => {
     expect(await response.json()).toEqual({ loaded: { slug: "item-loaded" } });
   });
 
-  test("converts present values to form strings", () => {
+  it("converts present values to form strings", () => {
     const params = toFormParams({
       count: 2,
       empty: null,
@@ -190,7 +190,7 @@ describe("API helper composition", () => {
     ]);
   });
 
-  test("names each box by its camelCase field, from a snake or camel key", () => {
+  it("names each box by its camelCase field, from a snake or camel key", () => {
     const params = toFormParams({
       dayCount: 3,
       special_instructions: "Ground floor",

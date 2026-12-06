@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   computeHmacSha256,
   hmacToBase64,
@@ -11,41 +11,41 @@ const encode = (s: string) => new TextEncoder().encode(s);
 
 describe("payment-crypto", () => {
   describe("secureCompare", () => {
-    test("returns true for identical strings", () => {
+    it("returns true for identical strings", () => {
       expect(secureCompare("abc123", "abc123")).toBe(true);
     });
 
-    test("returns false for strings differing in one character", () => {
+    it("returns false for strings differing in one character", () => {
       expect(secureCompare("abc123", "abc124")).toBe(false);
     });
 
-    test("returns false for strings differing in first character", () => {
+    it("returns false for strings differing in first character", () => {
       expect(secureCompare("Xbcdef", "abcdef")).toBe(false);
     });
 
-    test("returns false for strings of different lengths", () => {
+    it("returns false for strings of different lengths", () => {
       // Must differ regardless of which argument is longer: both orderings matter
       // because the impl must not leak length via early-return.
       expect(secureCompare("short", "longer")).toBe(false);
       expect(secureCompare("longer", "short")).toBe(false);
     });
 
-    test("returns true when both strings are empty", () => {
+    it("returns true when both strings are empty", () => {
       expect(secureCompare("", "")).toBe(true);
     });
 
-    test("returns false when only one string is empty", () => {
+    it("returns false when only one string is empty", () => {
       expect(secureCompare("", "nonempty")).toBe(false);
       expect(secureCompare("nonempty", "")).toBe(false);
     });
 
-    test("returns true for identical hex signatures (webhook use case)", () => {
+    it("returns true for identical hex signatures (webhook use case)", () => {
       // Realistic case: comparing 64-char hex HMAC signatures
       const sig = "a".repeat(64);
       expect(secureCompare(sig, sig)).toBe(true);
     });
 
-    test("returns false when hex signatures differ only in final char", () => {
+    it("returns false when hex signatures differ only in final char", () => {
       // A length-aware early exit would pass this; this guards against that.
       const a = `${"a".repeat(63)}0`;
       const b = `${"a".repeat(63)}1`;
@@ -56,7 +56,7 @@ describe("payment-crypto", () => {
   describe("computeHmacSha256", () => {
     // RFC 4231 test vector #1: proves algorithm correctness against the spec.
     // key = 0x0b * 20 ("\v\v..."), data = "Hi There"
-    test("matches RFC 4231 test vector 1", async () => {
+    it("matches RFC 4231 test vector 1", async () => {
       const key = "\x0b".repeat(20);
       const buf = await computeHmacSha256(encode("Hi There"), key);
       expect(hmacToHex(buf)).toBe(
@@ -65,7 +65,7 @@ describe("payment-crypto", () => {
     });
 
     // RFC 4231 test vector #2: short key, short data
-    test("matches RFC 4231 test vector 2", async () => {
+    it("matches RFC 4231 test vector 2", async () => {
       const buf = await computeHmacSha256(
         encode("what do ya want for nothing?"),
         "Jefe",
@@ -75,19 +75,19 @@ describe("payment-crypto", () => {
       );
     });
 
-    test("produces different signatures for different payloads under same secret", async () => {
+    it("produces different signatures for different payloads under same secret", async () => {
       const a = await computeHmacSha256(encode("payload-a"), "secret");
       const b = await computeHmacSha256(encode("payload-b"), "secret");
       expect(hmacToHex(a)).not.toBe(hmacToHex(b));
     });
 
-    test("produces different signatures for same payload under different secrets", async () => {
+    it("produces different signatures for same payload under different secrets", async () => {
       const a = await computeHmacSha256(encode("payload"), "secret1");
       const b = await computeHmacSha256(encode("payload"), "secret2");
       expect(hmacToHex(a)).not.toBe(hmacToHex(b));
     });
 
-    test("handles empty payload", async () => {
+    it("handles empty payload", async () => {
       // HMAC-SHA256(key="key", data="") — verified against openssl:
       //   printf '' | openssl dgst -sha256 -hmac 'key' -hex
       const buf = await computeHmacSha256(encode(""), "key");
@@ -96,7 +96,7 @@ describe("payment-crypto", () => {
       );
     });
 
-    test("handles multi-byte UTF-8 payload", async () => {
+    it("handles multi-byte UTF-8 payload", async () => {
       // Real webhook payloads often contain non-ASCII (customer names, notes).
       // Expected value produced independently by openssl:
       //   printf 'café ☕' | openssl dgst -sha256 -hmac 'secret' -hex
@@ -108,34 +108,34 @@ describe("payment-crypto", () => {
   });
 
   describe("hmacToHex", () => {
-    test("pads single-digit hex bytes to two chars", () => {
+    it("pads single-digit hex bytes to two chars", () => {
       const buf = new Uint8Array([0, 1, 15]).buffer;
       expect(hmacToHex(buf)).toBe("00010f");
     });
 
-    test("emits full-byte values without truncation", () => {
+    it("emits full-byte values without truncation", () => {
       const buf = new Uint8Array([0xde, 0xad, 0xbe, 0xef, 0xff]).buffer;
       expect(hmacToHex(buf)).toBe("deadbeefff");
     });
 
-    test("uses lowercase hex (required by Stripe signature format)", () => {
+    it("uses lowercase hex (required by Stripe signature format)", () => {
       const buf = new Uint8Array([0xab, 0xcd]).buffer;
       expect(hmacToHex(buf)).toBe("abcd");
     });
 
-    test("returns empty string for empty buffer", () => {
+    it("returns empty string for empty buffer", () => {
       expect(hmacToHex(new Uint8Array([]).buffer)).toBe("");
     });
   });
 
   describe("hmacToBase64", () => {
-    test("matches standard base64 encoding of ASCII bytes", () => {
+    it("matches standard base64 encoding of ASCII bytes", () => {
       // "Hello" → [72, 101, 108, 108, 111]
       const buf = new Uint8Array([72, 101, 108, 108, 111]).buffer;
       expect(hmacToBase64(buf)).toBe(btoa("Hello"));
     });
 
-    test("encodes full byte range (0x00–0xFF) without corruption", () => {
+    it("encodes full byte range (0x00–0xFF) without corruption", () => {
       // Square's signature uses base64; high-bit bytes must survive encoding.
       const bytes = new Uint8Array([0, 128, 255]);
       const b64 = hmacToBase64(bytes.buffer);
@@ -143,7 +143,7 @@ describe("payment-crypto", () => {
       expect(Array.from(decoded)).toEqual([0, 128, 255]);
     });
 
-    test("returns empty string for empty buffer", () => {
+    it("returns empty string for empty buffer", () => {
       expect(hmacToBase64(new Uint8Array([]).buffer)).toBe("");
     });
   });
@@ -156,7 +156,7 @@ describe("payment-crypto", () => {
     //   printf '<payload>' | openssl dgst -sha256 -hmac '<secret>' -hex
     //   printf '<payload>' | openssl dgst -sha256 -hmac '<secret>' -binary | base64
 
-    test("Stripe-style hex signature matches openssl reference", async () => {
+    it("Stripe-style hex signature matches openssl reference", async () => {
       // Stripe signs `${timestamp}.${payload}` with the webhook secret
       const secret = "whsec_test_secret";
       const payload = '1700000000.{"id":"evt_test","type":"payment_intent"}';
@@ -168,7 +168,7 @@ describe("payment-crypto", () => {
       );
     });
 
-    test("Stripe-style signature rejects tampered payload", async () => {
+    it("Stripe-style signature rejects tampered payload", async () => {
       const secret = "whsec_test_secret";
       const original = '1700000000.{"id":"evt_test","amount":1000}';
       const tampered = '1700000000.{"id":"evt_test","amount":9999}';
@@ -181,7 +181,7 @@ describe("payment-crypto", () => {
       expect(secureCompare(sigOriginal, sigTampered)).toBe(false);
     });
 
-    test("Stripe-style signature rejects wrong secret", async () => {
+    it("Stripe-style signature rejects wrong secret", async () => {
       // Attacker without the webhook secret cannot forge a matching signature.
       const payload = '1700000000.{"id":"evt_test","amount":1000}';
       const sigReal = hmacToHex(
@@ -193,7 +193,7 @@ describe("payment-crypto", () => {
       expect(secureCompare(sigReal, sigGuessed)).toBe(false);
     });
 
-    test("Square-style base64 signature matches openssl reference", async () => {
+    it("Square-style base64 signature matches openssl reference", async () => {
       // Square signs `${notificationUrl}${payload}` and sends the result base64
       const secret = "square_signing_key";
       const url = "https://example.com/webhook";
@@ -204,7 +204,7 @@ describe("payment-crypto", () => {
       expect(signature).toBe("Ueb2OY8fGwUjI6YeHenKIn/vGU7+BujNk3TJugwLe5I=");
     });
 
-    test("Square-style signature rejects tampered notification URL", async () => {
+    it("Square-style signature rejects tampered notification URL", async () => {
       // Square binds the URL into the signature so attackers can't replay a
       // valid signed payload against a different endpoint.
       const secret = "square_signing_key";

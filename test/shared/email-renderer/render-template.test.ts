@@ -9,7 +9,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import {
   renderEmailContent,
@@ -38,23 +38,23 @@ const sendsWith = async (
 
 describeEmailRenderer(() => {
   describe("what a custom template can say", () => {
-    test("renders simple variable interpolation", async () => {
+    it("renders simple variable interpolation", async () => {
       expect(await sendsWith("Hello {{ attendee.name }}")).toBe("Hello Jane");
     });
 
-    test("renders listing_names variable", async () => {
+    it("renders listing_names variable", async () => {
       expect(await sendsWith("For {{ listing_names }}")).toBe("For Concert");
     });
 
-    test("renders ticket_url variable", async () => {
+    it("renders ticket_url variable", async () => {
       expect(await sendsWith("{{ ticket_url }}")).toBe(TICKET_URL);
     });
 
-    test("renders currency filter", async () => {
+    it("renders currency filter", async () => {
       expect(await sendsWith("{{ 2000 | currency }}")).toBe("£20");
     });
 
-    test("renders currency filter with string value", async () => {
+    it("renders currency filter with string value", async () => {
       expect(
         await sendsWith(
           "{% for entry in entries %}{{ entry.attendee.price_paid | currency }}{% endfor %}",
@@ -62,7 +62,7 @@ describeEmailRenderer(() => {
       ).toBe("£20");
     });
 
-    test("renders pluralize filter for singular", async () => {
+    it("renders pluralize filter for singular", async () => {
       const data = {
         ...sampleData,
         entries: [
@@ -80,7 +80,7 @@ describeEmailRenderer(() => {
       ).toBe("1 ticket");
     });
 
-    test("renders pluralize filter for plural", async () => {
+    it("renders pluralize filter for plural", async () => {
       expect(
         await sendsWith(
           '{% for entry in entries %}{{ entry.attendee.quantity }} {{ entry.attendee.quantity | pluralize: "ticket", "tickets" }}{% endfor %}',
@@ -88,7 +88,7 @@ describeEmailRenderer(() => {
       ).toBe("2 tickets");
     });
 
-    test("renders for loop over entries", async () => {
+    it("renders for loop over entries", async () => {
       const data: TemplateData = {
         ...sampleData,
         entries: [
@@ -110,7 +110,7 @@ describeEmailRenderer(() => {
       ).toBe("Listing A Listing B");
     });
 
-    test("renders conditional on is_paid", async () => {
+    it("renders conditional on is_paid", async () => {
       expect(
         await sendsWith(
           "{% for entry in entries %}{% if entry.listing.is_paid %}paid{% else %}free{% endif %}{% endfor %}",
@@ -118,7 +118,7 @@ describeEmailRenderer(() => {
       ).toBe("paid");
     });
 
-    test("renders conditional on attendee date", async () => {
+    it("renders conditional on attendee date", async () => {
       const data: TemplateData = {
         ...sampleData,
         entries: [
@@ -139,7 +139,7 @@ describeEmailRenderer(() => {
       ).toBe("2026-04-15");
     });
 
-    test("trims whitespace from rendered output", async () => {
+    it("trims whitespace from rendered output", async () => {
       expect(await sendsWith("  hello  ")).toBe("hello");
     });
   });

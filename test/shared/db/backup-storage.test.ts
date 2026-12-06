@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   BACKUP_REQUIRED_WITHIN_MS,
@@ -23,12 +23,12 @@ import { tempDir } from "#test-utils/files.ts";
 
 describeWithEnv("backup storage", { db: true }, () => {
   describe("dbName", () => {
-    test("returns 'local' for in-memory databases", () => {
+    it("returns 'local' for in-memory databases", () => {
       using _env = withEnv({ DB_URL: ":memory:" });
       expect(dbName()).toBe("local");
     });
 
-    test("extracts name from libsql:// URL", () => {
+    it("extracts name from libsql:// URL", () => {
       using _env = withEnv({
         DB_URL:
           "libsql://01KFXBFGMADR58XZ2PBX7HCB5Y-tickets-spencer.lite.bunnydb.net/",
@@ -36,41 +36,41 @@ describeWithEnv("backup storage", { db: true }, () => {
       expect(dbName()).toBe("tickets-spencer");
     });
 
-    test("uses full first segment for Turso URLs (db-name and org are both unique identity)", () => {
+    it("uses full first segment for Turso URLs (db-name and org are both unique identity)", () => {
       using _env = withEnv({
         DB_URL: "https://my-site-myorg.turso.io",
       });
       expect(dbName()).toBe("my-site-myorg");
     });
 
-    test("drops only the part before the first dash", () => {
+    it("drops only the part before the first dash", () => {
       using _env = withEnv({ DB_URL: "libsql://a-tickets.lite.bunnydb.net" });
       expect(dbName()).toBe("tickets");
     });
 
-    test("returns full hostname segment when no dash", () => {
+    it("returns full hostname segment when no dash", () => {
       using _env = withEnv({ DB_URL: "libsql://standalone.turso.io" });
       expect(dbName()).toBe("standalone");
     });
 
-    test("returns 'local' for invalid URLs", () => {
+    it("returns 'local' for invalid URLs", () => {
       using _env = withEnv({ DB_URL: "not-a-url" });
       expect(dbName()).toBe("local");
     });
 
-    test("names a database from an explicitly passed URL (another instance)", () => {
+    it("names a database from an explicitly passed URL (another instance)", () => {
       // The per-site upgrade gate passes a built site's own DB URL, not env.
       expect(dbName("libsql://01ABC-client-acme.lite.bunnydb.net/")).toBe(
         "client-acme",
       );
     });
 
-    test("files a parseable local file: URL under 'local'", () => {
+    it("files a parseable local file: URL under 'local'", () => {
       // An empty name would put backups under a bare "/" folder.
       expect(dbName("file:database.db")).toBe("local");
     });
 
-    test("keeps the full first segment for hosts it does not recognise", () => {
+    it("keeps the full first segment for hosts it does not recognise", () => {
       // Only Bunny's lite hostnames carry a UUID prefix to drop. Stripping
       // the first dashed part from other hosts would file distinct databases
       // in one folder — "alpha-db" and "beta-db" must not both become "db".
@@ -78,31 +78,31 @@ describeWithEnv("backup storage", { db: true }, () => {
       expect(dbName("https://beta-db.example.com")).toBe("beta-db");
     });
 
-    test("keeps the full first segment for a Bunny hostname outside the lite shape", () => {
+    it("keeps the full first segment for a Bunny hostname outside the lite shape", () => {
       // Only {uuid}-{name}.lite.bunnydb.net addresses carry a UUID prefix;
       // any other Bunny-owned hostname must not lose its first dashed part.
       expect(dbName("libsql://alpha-db.bunnydb.net")).toBe("alpha-db");
     });
 
-    test("returns the full segment for a Bunny hostname with no dash", () => {
+    it("returns the full segment for a Bunny hostname with no dash", () => {
       expect(dbName("libsql://tickets.lite.bunnydb.net")).toBe("tickets");
     });
   });
 
   describe("backupDir", () => {
-    test("defaults to the current DB's folder", () => {
+    it("defaults to the current DB's folder", () => {
       // An in-memory DB_URL makes dbName() fall back to "local".
       using _env = withEnv({ DB_URL: ":memory:" });
       expect(backupDir()).toBe("local/");
     });
 
-    test("scopes to a named database when given one", () => {
+    it("scopes to a named database when given one", () => {
       expect(backupDir(dbName("libsql://client-acme-myorg.turso.io"))).toBe(
         "client-acme-myorg/",
       );
     });
 
-    test("a name that extends another is a distinct folder, not a prefix", () => {
+    it("a name that extends another is a distinct folder, not a prefix", () => {
       // The exact bug this scheme prevents: "tickets" must not be a string
       // prefix that swallows "tickets-spencer". As folders, the "/" boundary
       // keeps them separate.
@@ -115,13 +115,13 @@ describeWithEnv("backup storage", { db: true }, () => {
   });
 
   describe("backupLeaf / backupKey / backupTimestamp", () => {
-    test("backupLeaf names the file with .zip extension, no folder", () => {
+    it("backupLeaf names the file with .zip extension, no folder", () => {
       expect(backupLeaf("2024-01-15T12-30-00-000Z")).toBe(
         "backup-2024-01-15T12-30-00-000Z.zip",
       );
     });
 
-    test("backupKey nests the leaf inside the current DB's folder", () => {
+    it("backupKey nests the leaf inside the current DB's folder", () => {
       // An in-memory DB_URL makes dbName() return "local".
       using _env = withEnv({ DB_URL: ":memory:" });
       expect(backupKey("2024-01-15T12-30-00-000Z")).toBe(
@@ -129,13 +129,13 @@ describeWithEnv("backup storage", { db: true }, () => {
       );
     });
 
-    test("backupKey scopes to a named database when given one", () => {
+    it("backupKey scopes to a named database when given one", () => {
       expect(backupKey("2024-01-15T12-30-00-000Z", "client-acme")).toBe(
         "client-acme/backup-2024-01-15T12-30-00-000Z.zip",
       );
     });
 
-    test("returns ISO-like timestamp with dashes", () => {
+    it("returns ISO-like timestamp with dashes", () => {
       expect(backupTimestamp()).toMatch(
         /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/,
       );
@@ -145,23 +145,23 @@ describeWithEnv("backup storage", { db: true }, () => {
   describe("isBackupLeaf / isBackupPath", () => {
     const leaf = backupLeaf(backupTimestamp(new Date("2024-01-15T12:30:00Z")));
 
-    test("isBackupLeaf accepts an exact backup leaf", () => {
+    it("isBackupLeaf accepts an exact backup leaf", () => {
       expect(isBackupLeaf(leaf)).toBe(true);
     });
 
-    test("isBackupLeaf rejects non-backup or malformed leaves", () => {
+    it("isBackupLeaf rejects non-backup or malformed leaves", () => {
       expect(isBackupLeaf("restore-pending-abc.zip")).toBe(false);
       expect(isBackupLeaf("backup-not-a-date.zip")).toBe(false);
       expect(isBackupLeaf("notes.txt")).toBe(false);
     });
 
-    test("isBackupLeaf rejects anything carrying a path separator", () => {
+    it("isBackupLeaf rejects anything carrying a path separator", () => {
       // The download route relies on this to refuse traversal payloads.
       expect(isBackupLeaf(`local/${leaf}`)).toBe(false);
       expect(isBackupLeaf(`../${leaf}`)).toBe(false);
     });
 
-    test("isBackupPath matches a backup by its leaf, ignoring the folder", () => {
+    it("isBackupPath matches a backup by its leaf, ignoring the folder", () => {
       expect(
         isBackupPath(backupKey(backupTimestamp(), "tickets-spencer")),
       ).toBe(true);
@@ -171,18 +171,18 @@ describeWithEnv("backup storage", { db: true }, () => {
   });
 
   describe("parseBackupTime", () => {
-    test("round-trips a key produced by backupKey/backupTimestamp", () => {
+    it("round-trips a key produced by backupKey/backupTimestamp", () => {
       const when = new Date("2024-01-15T12:30:00.000Z");
       const filename = backupKey(backupTimestamp(when));
       expect(parseBackupTime(filename)).toBe(when.getTime());
     });
 
-    test("returns null for filenames that are not backups", () => {
+    it("returns null for filenames that are not backups", () => {
       expect(parseBackupTime("image.png")).toBeNull();
       expect(parseBackupTime("local/backup-not-a-date.zip")).toBeNull();
     });
 
-    test("returns null when the digits form an impossible date", () => {
+    it("returns null when the digits form an impossible date", () => {
       expect(
         parseBackupTime("local/backup-2024-13-45T99-99-99-999Z.zip"),
       ).toBeNull();
@@ -208,35 +208,35 @@ describeWithEnv("backup storage", { db: true }, () => {
       return await hasRecentBackup();
     };
 
-    test("fresh from the moment it is taken until the window closes", async () => {
+    it("fresh from the moment it is taken until the window closes", async () => {
       expect(await gateWithBackupAt(NOW)).toBe(true);
       expect(await gateWithBackupAt(NOW - MAX + 1)).toBe(true);
     });
 
-    test("no longer fresh exactly at the window edge", async () => {
+    it("no longer fresh exactly at the window edge", async () => {
       expect(await gateWithBackupAt(NOW - MAX)).toBe(false);
     });
 
-    test("tolerates a backup dated ahead of the clock up to the skew allowance", async () => {
+    it("tolerates a backup dated ahead of the clock up to the skew allowance", async () => {
       // Out-of-band backups come from machines whose clocks can run a
       // little ahead; a just-taken backup must still open the gate.
       expect(await gateWithBackupAt(NOW + SKEW)).toBe(true);
     });
 
-    test("rejects a backup dated further ahead than the skew allowance", async () => {
+    it("rejects a backup dated further ahead than the skew allowance", async () => {
       // A wrongly future-dated file must not satisfy the gate — a negative
       // age is not a young age.
       expect(await gateWithBackupAt(NOW + SKEW + 1)).toBe(false);
     });
 
-    test("true when a backup is within the freshness window", async () => {
+    it("true when a backup is within the freshness window", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       await seedBackup(new Date(Date.now() - 60_000));
       expect(await hasRecentBackup()).toBe(true);
     });
 
-    test("false when the newest backup is older than the window", async () => {
+    it("false when the newest backup is older than the window", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       await seedBackup(
@@ -245,7 +245,7 @@ describeWithEnv("backup storage", { db: true }, () => {
       expect(await hasRecentBackup()).toBe(false);
     });
 
-    test("checks a passed maxAge and name (another instance's backup)", async () => {
+    it("checks a passed maxAge and name (another instance's backup)", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       const site = dbName("libsql://01-client-acme.lite.bunnydb.net");
@@ -258,7 +258,7 @@ describeWithEnv("backup storage", { db: true }, () => {
       expect(await hasRecentBackup(60 * 60 * 1000)).toBe(false);
     });
 
-    test("a site's backup never satisfies a site whose name it extends", async () => {
+    it("a site's backup never satisfies a site whose name it extends", async () => {
       // The reported bug: "tickets" must not pick up "tickets-spencer"'s
       // backups just because one name is a string prefix of the other.
       using tmpDir = tempDir();
@@ -276,13 +276,13 @@ describeWithEnv("backup storage", { db: true }, () => {
       expect(await hasRecentBackup(60 * 60 * 1000, "tickets")).toBe(false);
     });
 
-    test("false when no backups exist", async () => {
+    it("false when no backups exist", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       expect(await hasRecentBackup()).toBe(false);
     });
 
-    test("ignores files in the folder that are not valid backups", async () => {
+    it("ignores files in the folder that are not valid backups", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       // A fresh file with a valid timestamp tail but not a "backup-…" name
@@ -300,7 +300,7 @@ describeWithEnv("backup storage", { db: true }, () => {
     const seed = (when: Date) =>
       uploadRaw(new Uint8Array([1]), backupKey(backupTimestamp(when)));
 
-    test("removes the oldest backups beyond the keep count, ignoring non-backup files", async () => {
+    it("removes the oldest backups beyond the keep count, ignoring non-backup files", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       const d1 = new Date("2024-01-01T00:00:00Z");
@@ -324,7 +324,7 @@ describeWithEnv("backup storage", { db: true }, () => {
       ]);
     });
 
-    test("keeps everything when the count is within the limit", async () => {
+    it("keeps everything when the count is within the limit", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       await seed(new Date("2024-01-01T00:00:00Z"));
@@ -332,7 +332,7 @@ describeWithEnv("backup storage", { db: true }, () => {
       expect(removed).toEqual([]);
     });
 
-    test("never throws when a delete fails, returning no removed files", async () => {
+    it("never throws when a delete fails, returning no removed files", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       await seed(new Date("2024-01-01T00:00:00Z"));
@@ -351,16 +351,16 @@ describeWithEnv("backup storage", { db: true }, () => {
   });
 
   describe("isRemoteDatabase", () => {
-    test("returns false for local URLs", () => {
+    it("returns false for local URLs", () => {
       expect(isRemoteDatabase()).toBe(false);
     });
 
-    test("returns true for libsql:// URLs", () => {
+    it("returns true for libsql:// URLs", () => {
       using _env = withEnv({ DB_URL: "libsql://db.turso.io" });
       expect(isRemoteDatabase()).toBe(true);
     });
 
-    test("returns true for https:// URLs", () => {
+    it("returns true for https:// URLs", () => {
       using _env = withEnv({ DB_URL: "https://db.turso.io" });
       expect(isRemoteDatabase()).toBe(true);
     });

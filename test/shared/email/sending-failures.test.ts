@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import {
   deliverRegistrationEmail,
@@ -101,7 +101,7 @@ describe("sendEmail", () => {
   ];
 
   for (const [reply, status, reason, provider] of REPLY_CASES) {
-    test(`reads the ${provider ?? "resend"} reply "${reason.slice(0, 24)}"`, async () => {
+    it(`reads the ${provider ?? "resend"} reply "${reason.slice(0, 24)}"`, async () => {
       restubReply(reply, status);
       const config =
         provider === undefined
@@ -116,7 +116,7 @@ describe("sendEmail", () => {
   }
 
   for (const [reply, reason] of SENDGRID_REPLIES) {
-    test(`reads SendGrid's reason "${reason.slice(0, 24)}"`, async () => {
+    it(`reads SendGrid's reason "${reason.slice(0, 24)}"`, async () => {
       restubReply(reply, 403);
       await expectSendEmailError(
         { ...testEmailConfig, provider: "sendgrid" },
@@ -130,7 +130,7 @@ describe("sendEmail", () => {
     });
   }
 
-  test("marks a reason that the activity log carries", async () => {
+  it("marks a reason that the activity log carries", async () => {
     restubReply("provider-reply-marker", 500);
 
     const { logs } = await withErrorLog(() =>
@@ -141,7 +141,7 @@ describe("sendEmail", () => {
     expect(line).toContain('operatorDetail="(activity log)"');
   });
 
-  test("scrubs the send's own addresses from the reason", async () => {
+  it("scrubs the send's own addresses from the reason", async () => {
     restubReply(
       '{"message":"a@b.com reply@test.com and tickets@example.com are not allowed"}',
       400,
@@ -158,7 +158,7 @@ describe("sendEmail", () => {
     );
   });
 
-  test("returns no status on fetch failure", async () => {
+  it("returns no status on fetch failure", async () => {
     fetch.restubFetch(() => Promise.reject(new Error("Network error")));
 
     await expectSendEmailError(testEmailConfig, minimalEmailMessage, {
@@ -168,7 +168,7 @@ describe("sendEmail", () => {
     });
   });
 
-  test("returns no status for non-Error thrown values", async () => {
+  it("returns no status for non-Error thrown values", async () => {
     fetch.restubFetch(() => Promise.reject("string error"));
 
     await expectSendEmailError(testEmailConfig, minimalEmailMessage, {
@@ -177,7 +177,7 @@ describe("sendEmail", () => {
     });
   });
 
-  test("registration delivery returns network failures", async () => {
+  it("registration delivery returns network failures", async () => {
     fetch.restubFetch(() => Promise.reject(new TypeError("Network error")));
 
     expect(
@@ -190,7 +190,7 @@ describe("sendEmail", () => {
     });
   });
 
-  test("registration delivery throws internal failures", async () => {
+  it("registration delivery throws internal failures", async () => {
     const failure = new Error("Internal error");
     fetch.restubFetch(() => Promise.reject(failure));
 

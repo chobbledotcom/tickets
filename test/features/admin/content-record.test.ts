@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { contentRecordPage } from "#routes/admin/content-record.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getTestSession } from "#test-utils/session.ts";
@@ -13,7 +13,7 @@ describeWithEnv("content record gate", { db: true }, () => {
     });
   };
 
-  test("a falsy record that is not null reaches the page body", async () => {
+  it("a falsy record that is not null reaches the page body", async () => {
     const seen: boolean[] = [];
     const response = await contentRecordPage<boolean>(
       await gatedRequest(),
@@ -28,7 +28,7 @@ describeWithEnv("content record gate", { db: true }, () => {
     expect(seen).toEqual([false]);
   });
 
-  test("a null load answers 404", async () => {
+  it("a null load answers 404", async () => {
     const response = await contentRecordPage<object>(
       await gatedRequest(),
       1,

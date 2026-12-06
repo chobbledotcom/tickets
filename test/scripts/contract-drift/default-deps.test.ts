@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ContractsSchema } from "#scripts/contract-drift/dump.ts";
 import {
@@ -93,14 +93,14 @@ const fakeGit =
   };
 
 describe("contract drift default dependencies", () => {
-  test("captures a real git run", async () => {
+  it("captures a real git run", async () => {
     const deps = defaultDriftDeps();
     const result = await deps.git(["--version"]);
     expect(result.success).toBe(true);
     assertStringIncludes(result.stdout, "git version");
   });
 
-  test("copies the dump module into a fresh directory", async () => {
+  it("copies the dump module into a fresh directory", async () => {
     const deps = defaultDriftDeps();
     const dir = await deps.makeTempDir();
     await deps.copyDumpModule(dir);
@@ -112,12 +112,12 @@ describe("contract drift default dependencies", () => {
     await expect(Deno.stat(dir)).rejects.toThrow();
   });
 
-  test("runs the real dump entry and prints contracts", async () => {
+  it("runs the real dump entry and prints contracts", async () => {
     const deps = defaultDriftDeps();
     expect(dumpedMachines(await deps.runBaseDump(projectRoot))).toHaveLength(6);
   });
 
-  test("runs the copied dump entry in a worktree at the merge base", async () => {
+  it("runs the copied dump entry in a worktree at the merge base", async () => {
     const deps = defaultDriftDeps();
     // The copied dump must run in a tree without this branch's helpers,
     // so the worktree sits at the merge base.
@@ -142,7 +142,7 @@ describe("contract drift default dependencies", () => {
     }
   });
 
-  test("creates the base worktree under the checkout context a git hook leaks", async () => {
+  it("creates the base worktree under the checkout context a git hook leaks", async () => {
     // A pre-commit or pre-push hook runs its steps with GIT_DIR,
     // GIT_INDEX_FILE, and GIT_WORK_TREE pointed at this checkout. A worktree
     // child that inherits them wrote the base index through the worktree's
@@ -173,7 +173,7 @@ describe("contract drift default dependencies", () => {
     }
   });
 
-  test("drops the hook's checkout context and keeps the rest of the env", () => {
+  it("drops the hook's checkout context and keeps the rest of the env", () => {
     expect(
       withoutCheckoutContext({
         GIT_ALTERNATE_OBJECT_DIRECTORIES: ".git/objects",
@@ -195,7 +195,7 @@ describe("contract drift default dependencies", () => {
     });
   });
 
-  test("resolves the base without a fetch when the checkout holds origin/main", async () => {
+  it("resolves the base without a fetch when the checkout holds origin/main", async () => {
     const calls: string[][] = [];
     const deps = defaultDriftDeps({
       git: fakeGit(calls, {
@@ -206,7 +206,7 @@ describe("contract drift default dependencies", () => {
     expect(calls).toEqual([MERGE_BASE]);
   });
 
-  test("fetches main when the checkout holds no origin/main", async () => {
+  it("fetches main when the checkout holds no origin/main", async () => {
     const calls: string[][] = [];
     let fetchedMain = false;
     const deps = defaultDriftDeps({
@@ -223,7 +223,7 @@ describe("contract drift default dependencies", () => {
     expect(calls).toEqual([MERGE_BASE, FETCH_MAIN, MERGE_BASE]);
   });
 
-  test("fetches the full history when main alone brings no origin/main", async () => {
+  it("fetches the full history when main alone brings no origin/main", async () => {
     const calls: string[][] = [];
     let unshallowed = false;
     const deps = defaultDriftDeps({
@@ -242,7 +242,7 @@ describe("contract drift default dependencies", () => {
     expect(calls).toEqual(FULL_HISTORY_CALLS);
   });
 
-  test("throws when a complete checkout still holds no origin/main", async () => {
+  it("throws when a complete checkout still holds no origin/main", async () => {
     const calls: string[][] = [];
     const deps = defaultDriftDeps({
       git: fakeGit(calls, {
@@ -255,7 +255,7 @@ describe("contract drift default dependencies", () => {
     expect(calls).toEqual([MERGE_BASE, FETCH_MAIN, MERGE_BASE, SHALLOW_CHECK]);
   });
 
-  test("throws when the full history still holds no origin/main", async () => {
+  it("throws when the full history still holds no origin/main", async () => {
     const calls: string[][] = [];
     const deps = defaultDriftDeps({
       git: fakeGit(calls, {
@@ -270,7 +270,7 @@ describe("contract drift default dependencies", () => {
     expect(calls).toEqual(FULL_HISTORY_CALLS);
   });
 
-  test("dumps the head's contracts in process", async () => {
+  it("dumps the head's contracts in process", async () => {
     const deps = defaultDriftDeps();
     const head = await deps.headContracts();
     expect(Object.keys(head.machines)).toHaveLength(6);

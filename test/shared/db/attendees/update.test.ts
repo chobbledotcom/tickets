@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   checkGroupCapAfterDurationChange,
   incrementAttachmentDownloads,
@@ -40,7 +40,7 @@ describeWithEnv(
       return row!.attachment_downloads;
     };
 
-    test("adds 1 per call for the matching pair, leaving other rows alone", async () => {
+    it("adds 1 per call for the matching pair, leaving other rows alone", async () => {
       const [listingA, listingB] = await createListingPair({
         maxAttendees: 10,
       });
@@ -60,7 +60,7 @@ describeWithEnv(
       expect(await downloadsFor(onB.id, listingB.id)).toBe(0);
     });
 
-    test("a mismatched attendee+listing pair matches no row", async () => {
+    it("a mismatched attendee+listing pair matches no row", async () => {
       const [listingA, listingB] = await createListingPair({
         maxAttendees: 10,
       });
@@ -79,7 +79,7 @@ describeWithEnv(
 );
 
 describeWithEnv("db > attendees > updateAttendeePII", { db: true }, () => {
-  test("rewrites the stored PII blob for that attendee only", async () => {
+  it("rewrites the stored PII blob for that attendee only", async () => {
     const [listingA, listingB] = await createListingPair({ maxAttendees: 10 });
     const [{ attendee: edited }, { attendee: other }] = await bookAttendeePair(
       [listingA, listingB],
@@ -143,7 +143,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     );
   };
 
-  test("recomputes the stored end date from the booking start", async () => {
+  it("recomputes the stored end date from the booking start", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 10,
       maximumDaysAfter: 100,
@@ -162,7 +162,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     });
   });
 
-  test("an uncapped group cannot overflow", async () => {
+  it("an uncapped group cannot overflow", async () => {
     const { group, target } = await cappedDailyPair();
     await bookAttendee(target, { date: DAY_1, quantity: 50 });
     expect(
@@ -170,7 +170,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("a positive cap of one still reports an overflow", async () => {
+  it("a positive cap of one still reports an overflow", async () => {
     const { group, target } = await cappedDailyPair();
     await bookAttendee(target, { date: DAY_1, quantity: 2 });
     await setCap(group.id, 1);
@@ -179,7 +179,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     );
   });
 
-  test("reports the earliest overlap introduced by a longer duration", async () => {
+  it("reports the earliest overlap introduced by a longer duration", async () => {
     const { group, sibling, target } = await cappedDailyPair();
     await bookAttendee(target, { date: DAY_1, quantity: 6 });
     await bookAttendee(sibling, { date: DAY_2, quantity: 6 });
@@ -192,7 +192,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     );
   });
 
-  test("back-to-back ranges do not overlap on their shared boundary", async () => {
+  it("back-to-back ranges do not overlap on their shared boundary", async () => {
     const { group, target } = await cappedDailyPair();
     await bookAttendee(target, { date: DAY_1, quantity: 6 });
     await bookAttendee(target, { date: DAY_2, quantity: 6 });
@@ -203,7 +203,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("a non-daily booking counts on every covered day", async () => {
+  it("a non-daily booking counts on every covered day", async () => {
     const { group, target } = await cappedDailyPair();
     const standard = await createTestListing({
       groupId: group.id,
@@ -218,7 +218,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     );
   });
 
-  test("ignores incomplete legacy daily ranges", async () => {
+  it("ignores incomplete legacy daily ranges", async () => {
     const { group, sibling, target } = await cappedDailyPair();
     const legacyEnd = await createDailyTestListing({
       groupId: group.id,
@@ -245,7 +245,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("checks a later target range after an earlier range ends", async () => {
+  it("checks a later target range after an earlier range ends", async () => {
     const { group, sibling, target } = await cappedDailyPair();
     await bookAttendee(target, { date: DAY_1, quantity: 2 });
     await bookAttendee(target, { date: "2026-09-05", quantity: 2 });
@@ -258,7 +258,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
     );
   });
 
-  test("does not report an overflow before the target's first range", async () => {
+  it("does not report an overflow before the target's first range", async () => {
     const { group, sibling, target } = await cappedDailyPair();
     await bookAttendee(sibling, { date: DAY_1, quantity: 20 });
     await bookAttendee(target, { date: "2026-09-05", quantity: 2 });
@@ -270,7 +270,7 @@ describeWithEnv("db > attendees > booking ranges", { db: true }, () => {
 });
 
 describeWithEnv("db > attendees > moveTickets", { db: true }, () => {
-  test("writes the moved count into the booking line's checked_in", async () => {
+  it("writes the moved count into the booking line's checked_in", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee } = await createTestAttendeeDirect(
       listing.id,

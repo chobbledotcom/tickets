@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { sumupApi } from "#shared/sumup.ts";
@@ -14,7 +14,7 @@ describe("sumup", () => {
   const { loggedDebug } = setupSumupSuite();
 
   describe("getSumupClient", () => {
-    test("returns null and says why when no API key is configured", () => {
+    it("returns null and says why when no API key is configured", () => {
       settings.setForTest({ sumup_api_key: "" });
       expect(sumupApi.getSumupClient()).toBeNull();
       expect(loggedDebug("No API key configured, cannot create client")).toBe(
@@ -22,13 +22,13 @@ describe("sumup", () => {
       );
     });
 
-    test("returns a client when an API key is configured", () => {
+    it("returns a client when an API key is configured", () => {
       expect(sumupApi.getSumupClient()).not.toBeNull();
     });
   });
 
   describe("createCheckout", () => {
-    test("propagates unexpected application checkout failures", async () => {
+    it("propagates unexpected application checkout failures", async () => {
       const failure = new Error("SumUp checkout mapper failed");
       const client = makeSumupClient({
         create: () => Promise.reject(failure),
@@ -65,7 +65,7 @@ describe("sumup", () => {
       ...over,
     });
 
-    test("reads an owned paid checkout, converting to minor units", async () => {
+    it("reads an owned paid checkout, converting to minor units", async () => {
       const client = makeSumupClient({
         get: () => Promise.resolve(paidWire("co_a")),
       });
@@ -83,7 +83,7 @@ describe("sumup", () => {
       });
     });
 
-    test("converts with the site currency when the checkout carries none", async () => {
+    it("converts with the site currency when the checkout carries none", async () => {
       // Wiring proof: the classifier's site-currency fact comes from
       // settings (the suite's site is GBP, two minor places).
       const client = makeSumupClient({
@@ -114,7 +114,7 @@ describe("sumup", () => {
       });
     });
 
-    test("refuses a checkout answering for a different id", async () => {
+    it("refuses a checkout answering for a different id", async () => {
       // Wiring proof: the id the caller asked for reaches the classifier.
       const client = makeSumupClient({
         get: () => Promise.resolve(paidWire("co_other")),
@@ -127,7 +127,7 @@ describe("sumup", () => {
       });
     });
 
-    test("refuses a paid checkout that does not name its transaction", async () => {
+    it("refuses a paid checkout that does not name its transaction", async () => {
       const client = makeSumupClient({
         get: () =>
           Promise.resolve(paidWire("co_c", { transaction_id: undefined })),
@@ -140,7 +140,7 @@ describe("sumup", () => {
       });
     });
 
-    test("reads an expired checkout with no transaction id", async () => {
+    it("reads an expired checkout with no transaction id", async () => {
       const client = makeSumupClient({
         get: () =>
           Promise.resolve({
@@ -163,7 +163,7 @@ describe("sumup", () => {
       });
     });
 
-    test("reads SumUp's 404 as an authoritative missing", async () => {
+    it("reads SumUp's 404 as an authoritative missing", async () => {
       const client = makeSumupClient({
         get: () =>
           Promise.reject(
@@ -178,7 +178,7 @@ describe("sumup", () => {
       });
     });
 
-    test("reads any other SumUp error as unavailable", async () => {
+    it("reads any other SumUp error as unavailable", async () => {
       const client = makeSumupClient({
         get: () =>
           Promise.reject(
@@ -198,7 +198,7 @@ describe("sumup", () => {
       });
     });
 
-    test("reads a failure before SumUp answered as unavailable", async () => {
+    it("reads a failure before SumUp answered as unavailable", async () => {
       const client = makeSumupClient({
         get: () =>
           Promise.reject(
@@ -216,7 +216,7 @@ describe("sumup", () => {
       });
     });
 
-    test("answers unavailable when no API key is configured", async () => {
+    it("answers unavailable when no API key is configured", async () => {
       settings.setForTest({ sumup_api_key: "" });
       expect(await sumupApi.readCheckoutById("co_x")).toEqual({
         reason: "not_configured",
@@ -224,7 +224,7 @@ describe("sumup", () => {
       });
     });
 
-    test("answers unavailable when no merchant code is configured", async () => {
+    it("answers unavailable when no merchant code is configured", async () => {
       settings.setForTest({ sumup_merchant_code: "" });
       expect(await sumupApi.readCheckoutById("co_x")).toEqual({
         reason: "not_configured",

@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { timeLimit } from "#scripts/mutation/plan.ts";
 import { evaluatePlanned, plannedTwoRuns, setup } from "./fixtures.ts";
 
 describe("planned mutant evaluation", () => {
-  test("runs a planned set in order, with each run's own limit, and stops at the first failure", async () => {
+  it("runs a planned set in order, with each run's own limit, and stops at the first failure", async () => {
     const state = setup();
     const limits: Array<number | null> = [];
     const staged: string[][] = [];
@@ -41,7 +41,7 @@ describe("planned mutant evaluation", () => {
     });
   });
 
-  test("stops before the next planned run when the first one fails", async () => {
+  it("stops before the next planned run when the first one fails", async () => {
     const state = setup();
     let runs = 0;
     state.deps.runTests = ({ testFiles }) => {
@@ -61,7 +61,7 @@ describe("planned mutant evaluation", () => {
     });
   });
 
-  test("stops a planned set when its run is cancelled", async () => {
+  it("stops a planned set when its run is cancelled", async () => {
     const state = setup();
     let runs = 0;
     state.deps.runTests = () => {
@@ -78,7 +78,7 @@ describe("planned mutant evaluation", () => {
     });
   });
 
-  test("survives without a test run when the plan is empty", async () => {
+  it("survives without a test run when the plan is empty", async () => {
     const state = setup();
     state.deps.runTests = () => Promise.reject(new Error("no run expected"));
     const result = await evaluatePlanned(state, () => []);

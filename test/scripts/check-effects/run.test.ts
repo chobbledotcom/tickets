@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runEffectsCheck } from "#scripts/check-effects/run.ts";
 import type { CheckOutput } from "#scripts/check-report.ts";
 
@@ -34,7 +34,7 @@ const checkOver = (
 const fix = 'Split the IO shell out, or remove the "// effects: pure" line.';
 
 describe("effects check", () => {
-  test("checks only the modules that carry the pure line", async () => {
+  it("checks only the modules that carry the pure line", async () => {
     const output = capture();
     const code = await runEffectsCheck({
       configPath: `${CLEAN}/aliases.json`,
@@ -46,7 +46,7 @@ describe("effects check", () => {
     expect(output.logs).toEqual(["Every one of 1 pure modules stays pure."]);
   });
 
-  test("reports each marked module that reaches a root, with its chain", async () => {
+  it("reports each marked module that reaches a root, with its chain", async () => {
     const output = capture();
     const code = await runEffectsCheck(checkOver(output));
     expect(code).toBe(1);
@@ -63,7 +63,7 @@ describe("effects check", () => {
     ]);
   });
 
-  test("reports an effect root that names no file", async () => {
+  it("reports an effect root that names no file", async () => {
     const output = capture();
     const code = await runEffectsCheck(
       checkOver(output, { clock: ["#clock"], db: ["#io/missing.ts"] }),
@@ -75,7 +75,7 @@ describe("effects check", () => {
     ]);
   });
 
-  test("stops when the alias table cannot be read", async () => {
+  it("stops when the alias table cannot be read", async () => {
     const output = capture();
     const code = await runEffectsCheck({
       ...checkOver(output),

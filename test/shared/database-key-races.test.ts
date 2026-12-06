@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import type { BuiltSite } from "#db/built-sites/types.ts";
@@ -77,7 +77,7 @@ describeWithEnv(
     env: { BUNNY_API_KEY: "host-key" },
   },
   () => {
-    test("does not issue while a newer invalidation is in flight", async () => {
+    it("does not issue while a newer invalidation is in flight", async () => {
       const entered = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
       let removals = 0;
@@ -107,7 +107,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps the claim until the host receives its key", async () => {
+    it("keeps the claim until the host receives its key", async () => {
       const entered = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
       await withRotation(
@@ -137,7 +137,7 @@ describeWithEnv(
       );
     });
 
-    test("gives same-tick restarts distinct identities and enforces their pause", () =>
+    it("gives same-tick restarts distinct identities and enforces their pause", () =>
       withRotation({}, async (site, { clock, issued }) => {
         const first = requireSuccess(await startDatabaseKeyRotation(site));
         const second = requireSuccess(await startDatabaseKeyRotation(site));
@@ -155,7 +155,7 @@ describeWithEnv(
         expect(issued.calls.length).toBe(1);
       }));
 
-    test("releases the claim when token creation throws", async () => {
+    it("releases the claim when token creation throws", async () => {
       const failure = new Error("provider transport stopped");
       await withRotation(
         { issue: () => Promise.reject(failure) },

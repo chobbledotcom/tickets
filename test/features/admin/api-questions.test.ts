@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { adminApiTestTransport } from "#test-utils/admin-api-transport.ts";
 import {
@@ -88,7 +88,7 @@ const expectCreateRefused = (body: JsonBody, message: string) =>
 
 describeWithQuestions("Admin API - Questions", { db: true }, () => {
   describe("GET /api/admin/questions", () => {
-    test("lists questions with their answers in display order", async () => {
+    it("lists questions with their answers in display order", async () => {
       await createQuestionId("First?");
       const second = await createQuestionId("Second?");
       await answersApi(second).create({ text: "Only" });
@@ -104,7 +104,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       });
     });
 
-    test("returns empty array when no questions exist", async () => {
+    it("returns empty array when no questions exist", async () => {
       await assertJson(apiRequest(QUESTIONS), 200, (body) => {
         expect(body.questions).toEqual([]);
       });
@@ -112,7 +112,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
   });
 
   describe("GET /api/admin/questions/:questionId", () => {
-    test("returns one question with its answers", async () => {
+    it("returns one question with its answers", async () => {
       const id = await createQuestionId("Shirt size?");
       const small = await answersApi(id).create({ text: "Small" });
       const large = await answersApi(id).create({ text: "Large" });
@@ -133,7 +133,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
   });
 
   describe("POST /api/admin/questions", () => {
-    test("creates a question with no answers", async () => {
+    it("creates a question with no answers", async () => {
       await expectQuestion(
         postJson(QUESTIONS, { display_type: "radio", text: "Game length?" }),
         201,
@@ -151,13 +151,13 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       expect(all.map((question) => question.text)).toEqual(["Game length?"]);
     });
 
-    test("places each new question after the stored ones", async () => {
+    it("places each new question after the stored ones", async () => {
       const first = await createQuestionId("First?");
       const second = await createQuestionId("Second?");
       expect(second).toBeGreaterThan(first);
     });
 
-    test("creates a free-text question", async () => {
+    it("creates a free-text question", async () => {
       await expectQuestion(
         postJson(QUESTIONS, {
           display_type: "free_text",
@@ -171,7 +171,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("accepts listing and ticket answer levels for free-text questions", async () => {
+    it("accepts listing and ticket answer levels for free-text questions", async () => {
       for (const answer_level of ["listing", "quantity"]) {
         await expectQuestion(
           postJson(QUESTIONS, {
@@ -185,7 +185,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       }
     });
 
-    test("assigns the question to every listing when asked", async () => {
+    it("assigns the question to every listing when asked", async () => {
       await expectQuestion(
         postJson(QUESTIONS, {
           assign_all: true,
@@ -197,25 +197,25 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("returns error when text is missing", async () => {
+    it("returns error when text is missing", async () => {
       await expectCreateRefused({ display_type: "radio" }, "text is required");
     });
 
-    test("returns error when display_type is missing", async () => {
+    it("returns error when display_type is missing", async () => {
       await expectCreateRefused(
         { text: "No type?" },
         "display_type is required",
       );
     });
 
-    test("returns the form's own refusal for an unknown display type", async () => {
+    it("returns the form's own refusal for an unknown display type", async () => {
       await expectCreateRefused(
         { display_type: "dropdown", text: "Which?" },
         UNKNOWN_DISPLAY_TYPE,
       );
     });
 
-    test("refuses a text past the form's textarea cap", async () => {
+    it("refuses a text past the form's textarea cap", async () => {
       const id = await createQuestionId("Cap?");
       const requests = [
         postJson(QUESTIONS, {
@@ -235,7 +235,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
   });
 
   describe("PUT /api/admin/questions/:questionId", () => {
-    test("updates the text and keeps the answers", async () => {
+    it("updates the text and keeps the answers", async () => {
       const id = await createQuestionId("Old text?");
       await answersApi(id).create({ text: "Kept" });
 
@@ -251,7 +251,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("switches a choice question between radio and select", async () => {
+    it("switches a choice question between radio and select", async () => {
       await expectQuestionChange(
         { text: "Pick one?" },
         { display_type: "select" },
@@ -259,7 +259,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("keeps a free-text question free-text whatever the body asks", async () => {
+    it("keeps a free-text question free-text whatever the body asks", async () => {
       await expectQuestionChange(
         { displayType: "free_text", text: "Notes?" },
         { display_type: "radio", text: "Still free?" },
@@ -270,7 +270,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("keeps a choice question choice when the body asks free text", async () => {
+    it("keeps a choice question choice when the body asks free text", async () => {
       await expectQuestionChange(
         { text: "Pick one?" },
         { display_type: "free_text" },
@@ -278,7 +278,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("moves the question onto every listing", async () => {
+    it("moves the question onto every listing", async () => {
       await expectQuestionChange(
         { text: "Assign me?" },
         { assign_all: true },
@@ -286,18 +286,18 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       );
     });
 
-    test("returns error when text is missing", async () => {
+    it("returns error when text is missing", async () => {
       await expectChangeRefused({ text: "" }, "text cannot be empty");
     });
 
-    test("returns the form's own refusal for an unknown display type", async () => {
+    it("returns the form's own refusal for an unknown display type", async () => {
       await expectChangeRefused(
         { display_type: "dropdown" },
         UNKNOWN_DISPLAY_TYPE,
       );
     });
 
-    test("returns error when assign_all is not a boolean", async () => {
+    it("returns error when assign_all is not a boolean", async () => {
       await expectCreateRefused(
         { assign_all: "yes", display_type: "radio", text: "Bool?" },
         "assign_all must be a boolean",
@@ -306,7 +306,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/questions/:questionId", () => {
-    test("deletes a question and its answers", async () => {
+    it("deletes a question and its answers", async () => {
       const id = await createQuestionId("To delete?");
       await answersApi(id).create({ text: "Gone" });
 
@@ -320,7 +320,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
   // reject managers too (a cookie-authenticated manager would otherwise reach
   // owner-gated operations through the API).
   describe("owner-only authorization", () => {
-    test("rejects a manager creating a question with 403 Forbidden", async () => {
+    it("rejects a manager creating a question with 403 Forbidden", async () => {
       const res = await requestAsManager(QUESTIONS, {
         body: { display_type: "radio", text: "Nope?" },
         method: "POST",
@@ -328,7 +328,7 @@ describeWithQuestions("Admin API - Questions", { db: true }, () => {
       expect(res.status).toBe(403);
     });
 
-    test("accepts an owner cookie session", async () => {
+    it("accepts an owner cookie session", async () => {
       await assertJson(
         requestAs(
           { cookie: await testCookie(), csrfToken: await testCsrfToken() },

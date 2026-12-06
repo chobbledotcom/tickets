@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   contractsFromAtlas,
   currentContracts,
@@ -70,7 +70,7 @@ const checkCells = (
 };
 
 describe("contract dump", () => {
-  test("dumps every machine the atlas maps", async () => {
+  it("dumps every machine the atlas maps", async () => {
     const dump = await currentContracts();
     expect(Object.keys(dump.machines)).toEqual([
       "refund",
@@ -82,7 +82,7 @@ describe("contract dump", () => {
     ]);
   });
 
-  test("pins the refund contract", async () => {
+  it("pins the refund contract", async () => {
     const dump = await currentContracts();
     const refund = requireValue(
       dump.machines.refund,
@@ -108,7 +108,7 @@ describe("contract dump", () => {
     });
   });
 
-  test("pins the row, review, and sumup contracts", async () => {
+  it("pins the row, review, and sumup contracts", async () => {
     const machines = (await currentContracts()).machines;
     const row = requireValue(machines.row, "row machine in the dump");
     const review = requireValue(machines.review, "review machine in the dump");
@@ -132,7 +132,7 @@ describe("contract dump", () => {
     ]);
   });
 
-  test("keeps every edge inside its machine's states", async () => {
+  it("keeps every edge inside its machine's states", async () => {
     for (const machine of Object.values((await currentContracts()).machines)) {
       for (const [from, edges] of Object.entries(machine.edges)) {
         assertArrayIncludes(machine.states, [from], `edges from ${from}`);
@@ -147,13 +147,13 @@ describe("contract dump", () => {
     }
   });
 
-  test("refuses a machine the loaders do not know", async () => {
+  it("refuses a machine the loaders do not know", async () => {
     await expect(contractsFromAtlas([machineWith([])])).rejects.toThrow(
       "Machine m joined the atlas; the drift dump must learn its events and declared moves",
     );
   });
 
-  test("dumps every machine's declared table", async () => {
+  it("dumps every machine's declared table", async () => {
     const machines = (await currentContracts()).machines;
     const declared = (id: string) =>
       requireValue(machines[id], `${id} machine in the dump`).declaredMoves;
@@ -189,7 +189,7 @@ describe("contract dump", () => {
     });
   });
 
-  test("keeps every declared cell inside its machine's states and events", async () => {
+  it("keeps every declared cell inside its machine's states and events", async () => {
     let checked = 0;
     for (const machine of Object.values((await currentContracts()).machines)) {
       const events = new Set(
@@ -204,14 +204,14 @@ describe("contract dump", () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  test("refuses an edge without an event", () => {
+  it("refuses an edge without an event", () => {
     const state = oneState("schema.m.edge.unknown", true);
     expect(() => dumpMachine(machineWith([state]), [oneEvent])).toThrow(
       "No machine event carries the label key schema.m.edge.unknown",
     );
   });
 
-  test("sorts the declared table's keys", () => {
+  it("sorts the declared table's keys", () => {
     const state = oneState("schema.m.edge.e", true);
     // The keys go in backwards, so the sort has to swap a pair.
     const table: DumpedDeclaredMoves = {
@@ -228,7 +228,7 @@ describe("contract dump", () => {
     });
   });
 
-  test("dumps no declared table when the machine has none", () => {
+  it("dumps no declared table when the machine has none", () => {
     const state = oneState("schema.m.edge.e", true);
     const dumped = dumpMachine(machineWith([state]), [oneEvent]);
     // The machine's own shape dumps whole; only the table is absent.
@@ -237,14 +237,14 @@ describe("contract dump", () => {
     expect(dumped.states).toEqual([state.id]);
   });
 
-  test("refuses a machine with no start", () => {
+  it("refuses a machine with no start", () => {
     const state = oneState("schema.m.edge.e", undefined);
     expect(() => dumpMachine(machineWith([state]), [oneEvent])).toThrow(
       "Machine m must declare exactly one start",
     );
   });
 
-  test("refuses a machine with two starts", () => {
+  it("refuses a machine with two starts", () => {
     const states = [
       oneState("schema.m.edge.e", true),
       oneState("schema.m.edge.e", true),
@@ -258,13 +258,13 @@ describe("contract dump", () => {
 describe("declaredTableOrNone", () => {
   const load = (value: unknown) => () => value;
 
-  test("validates and returns the machine's table", async () => {
+  it("validates and returns the machine's table", async () => {
     expect(await declaredTableOrNone("m", load({ a: { e: "b" } }))).toEqual({
       a: { e: "b" },
     });
   });
 
-  test("reads a table module the tree does not have as no table", async () => {
+  it("reads a table module the tree does not have as no table", async () => {
     expect(
       await declaredTableOrNone(
         "m",
@@ -278,7 +278,7 @@ describe("declaredTableOrNone", () => {
     ).toEqual(undefined);
   });
 
-  test("reads a bare quoted specifier as no table too", async () => {
+  it("reads a bare quoted specifier as no table too", async () => {
     expect(
       await declaredTableOrNone(
         "m",
@@ -292,7 +292,7 @@ describe("declaredTableOrNone", () => {
     ).toEqual(undefined);
   });
 
-  test("reads a module the real loader cannot find as no table", async () => {
+  it("reads a module the real loader cannot find as no table", async () => {
     // The synthetic errors above pin the matcher's logic; this one pins the
     // agreement to the runtime: Deno's own not-found error for a mapped
     // specifier must carry the bare path the matcher looks for.
@@ -309,7 +309,7 @@ describe("declaredTableOrNone", () => {
     ).toEqual(undefined);
   });
 
-  test("hands every test-module table load its own specifier", async () => {
+  it("hands every test-module table load its own specifier", async () => {
     // The specifier must name the very module the load imports, or the base
     // dump misreads a missing table (or a break one level below it, issue
     // #2740). The load keeps a literal import — a variable specifier would
@@ -331,7 +331,7 @@ describe("declaredTableOrNone", () => {
     }
   });
 
-  test("stops when a module one level below the table is missing", async () => {
+  it("stops when a module one level below the table is missing", async () => {
     await expect(
       declaredTableOrNone(
         "m",
@@ -345,7 +345,7 @@ describe("declaredTableOrNone", () => {
     ).rejects.toThrow("its-helper.ts");
   });
 
-  test("stops on a missing module when the load names no specifier", async () => {
+  it("stops on a missing module when the load names no specifier", async () => {
     await expect(
       declaredTableOrNone("m", () => {
         throw new TypeError(
@@ -355,7 +355,7 @@ describe("declaredTableOrNone", () => {
     ).rejects.toThrow("Module not found");
   });
 
-  test("stops on a failure that is not a missing module", async () => {
+  it("stops on a failure that is not a missing module", async () => {
     await expect(
       declaredTableOrNone("m", () => {
         throw new Error("the table module is broken");
@@ -363,7 +363,7 @@ describe("declaredTableOrNone", () => {
     ).rejects.toThrow("the table module is broken");
   });
 
-  test("stops when the table is not the dumped shape", async () => {
+  it("stops when the table is not the dumped shape", async () => {
     await expect(
       declaredTableOrNone("m", load({ a: { e: 42 } })),
     ).rejects.toThrow("Machine m's declared table is not the dumped shape");

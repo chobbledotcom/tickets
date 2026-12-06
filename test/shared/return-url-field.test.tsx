@@ -2,11 +2,11 @@
  * hands the URL back to the handler that reads it. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ReturnUrlField, withReturnUrl } from "#shared/return-url-field.tsx";
 
 describe("withReturnUrl", () => {
-  test("appends the encoded return URL to a plain admin path", () => {
+  it("appends the encoded return URL to a plain admin path", () => {
     // The ledger entry shape: an edit href returning to the statement page.
     expect(
       withReturnUrl(
@@ -18,7 +18,7 @@ describe("withReturnUrl", () => {
     );
   });
 
-  test("keeps the path when the return URL holds query-like characters", () => {
+  it("keeps the path when the return URL holds query-like characters", () => {
     // The attendee note shape: the return target itself carries a filter.
     expect(
       withReturnUrl("/admin/attendee/5/note/9/delete", "/admin/attendee/5?a=1"),
@@ -29,13 +29,13 @@ describe("withReturnUrl", () => {
 });
 
 describe("ReturnUrlField", () => {
-  test("renders the URL into a hidden input for the form handler", () => {
+  it("renders the URL into a hidden input for the form handler", () => {
     expect(String(ReturnUrlField({ returnUrl: "/admin/ledger" }))).toBe(
       '<input name="returnUrl" type="hidden" value="/admin/ledger">',
     );
   });
 
-  test("renders nothing when there is no return URL", () => {
+  it("renders nothing when there is no return URL", () => {
     expect(String(ReturnUrlField({}))).toBe("");
   });
 });

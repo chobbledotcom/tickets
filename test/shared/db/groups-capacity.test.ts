@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { checkListingAvailability } from "#db/attendees/capacity/checks.ts";
 import {
   getGroupRemainingByGroupId,
@@ -24,7 +24,7 @@ import { expectMapValues } from "#test-utils/map-values.ts";
 
 describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
   describe("capacity", () => {
-    test("createAttendeeAtomic enforces group max_attendees across listings", async () => {
+    it("createAttendeeAtomic enforces group max_attendees across listings", async () => {
       const { e1, e2 } = await createCappedGroupWithListings(5, "capped");
 
       expect((await book(e1.id, 3)).success).toBe(true);
@@ -36,7 +36,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect((await book(e2.id, 2)).success).toBe(true);
     });
 
-    test("createAttendeeAtomic allows booking when group has no max (0)", async () => {
+    it("createAttendeeAtomic allows booking when group has no max (0)", async () => {
       const { listing } = await groupWithListing(
         { name: "unlimited", slug: "unlimited" },
         "unlimited-listing",
@@ -46,14 +46,14 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect((await book(listing.id, 50)).success).toBe(true);
     });
 
-    test("hasAvailableSpots checks group capacity", async () => {
+    it("hasAvailableSpots checks group capacity", async () => {
       const { e2 } = await bookedCappedGroup(3, "spots", 2);
 
       expect(await checkListingAvailability(e2.id, 1)).toBe(true);
       expect(await checkListingAvailability(e2.id, 2)).toBe(false);
     });
 
-    test("checkBatchAvailability checks group capacity", async () => {
+    it("checkBatchAvailability checks group capacity", async () => {
       const { e1, e2 } = await createCappedGroupWithListings(4, "batch");
 
       expect(
@@ -71,7 +71,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       ).toBe(true);
     });
 
-    test("checkBatchAvailability skips group check when group has no limit", async () => {
+    it("checkBatchAvailability skips group check when group has no limit", async () => {
       const { listing: e1 } = await groupWithListing(
         { name: "no-limit", slug: "no-limit" },
         "no-limit-a",
@@ -90,7 +90,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       ).toBe(true);
     });
 
-    test("checkBatchAvailability handles listings from multiple groups", async () => {
+    it("checkBatchAvailability handles listings from multiple groups", async () => {
       const { e1: eA } = await createCappedGroupWithListings(3, "multi-a");
       const { e1: eB } = await createCappedGroupWithListings(3, "multi-b");
 
@@ -102,7 +102,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       ).toBe(true);
     });
 
-    test("capacity check handles deleted group gracefully", async () => {
+    it("capacity check handles deleted group gracefully", async () => {
       const { group, listing } = await groupWithListing(
         { maxAttendees: 5, name: "delete-me", slug: "delete-me" },
         "orphan-listing",
@@ -112,7 +112,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(await checkListingAvailability(listing.id, 1)).toBe(true);
     });
 
-    test("max_attendees is per-date for daily listings", async () => {
+    it("max_attendees is per-date for daily listings", async () => {
       const { e1: listing } = await createCappedGroupWithListings(3, "daily", {
         listingType: "daily",
       });
@@ -122,7 +122,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect((await book(listing.id, 3, "2026-07-02")).success).toBe(true);
     });
 
-    test("daily group cap counts across multiple listings for same date", async () => {
+    it("daily group cap counts across multiple listings for same date", async () => {
       const { e1, e2 } = await createCappedGroupWithListings(4, "daily-multi", {
         listingType: "daily",
       });
@@ -133,7 +133,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect((await book(e2.id, 3, "2026-07-02")).success).toBe(true);
     });
 
-    test("hasAvailableSpots checks group capacity for daily listings with date", async () => {
+    it("hasAvailableSpots checks group capacity for daily listings with date", async () => {
       const { e1, e2 } = await createCappedGroupWithListings(3, "daily-spots", {
         listingType: "daily",
       });
@@ -147,7 +147,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(await checkListingAvailability(e2.id, 3, "2026-08-02")).toBe(true);
     });
 
-    test("checkBatchAvailability checks group capacity with date for daily listings", async () => {
+    it("checkBatchAvailability checks group capacity with date for daily listings", async () => {
       const { e1, e2 } = await createCappedGroupWithListings(5, "daily-batch", {
         listingType: "daily",
       });
@@ -173,7 +173,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       ).toBe(true);
     });
 
-    test("checkBatchAvailability considers pre-existing attendees in group", async () => {
+    it("checkBatchAvailability considers pre-existing attendees in group", async () => {
       const { e2 } = await bookedCappedGroup(5, "pre-exist", 3);
 
       expect(await batchFits([[e2, 3]])).toBe(false);
@@ -181,7 +181,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(await batchFits([[e2, 2]])).toBe(true);
     });
 
-    test("listing-level cap rejects even when group has room", async () => {
+    it("listing-level cap rejects even when group has room", async () => {
       const { listing } = await groupWithListing(
         { maxAttendees: 100, name: "big-group", slug: "big-group" },
         "small-listing",
@@ -194,7 +194,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       if (!r.success) expect(r.reason).toBe("capacity_exceeded");
     });
 
-    test("hasAvailableSpots respects listing cap even when group has room", async () => {
+    it("hasAvailableSpots respects listing cap even when group has room", async () => {
       const { listing } = await groupWithListing(
         { maxAttendees: 100, name: "big-group2", slug: "big-group2" },
         "tiny-listing",
@@ -205,7 +205,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(await checkListingAvailability(listing.id, 1)).toBe(false);
     });
 
-    test("checkBatchAvailability rejects when one group is full and another has room", async () => {
+    it("checkBatchAvailability rejects when one group is full and another has room", async () => {
       const { e1: fullGroupListing } = await createCappedGroupWithListings(
         2,
         "full-grp",
@@ -259,7 +259,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
         0,
       ],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         const { group } = await bookedCappedGroup(max, slug, quantity);
 
         const map = await getGroupRemainingByGroupId([group.id]);
@@ -267,7 +267,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       });
     }
 
-    test("getGroupRemainingByGroupId uses editable booked quantities", async () => {
+    it("getGroupRemainingByGroupId uses editable booked quantities", async () => {
       const { e1, group } = await createCappedGroupWithListings(
         5,
         "manual-remaining",
@@ -281,7 +281,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(map.get(group.id)).toBe(1);
     });
 
-    test("getGroupRemainingByGroupId omits groups with no max set", async () => {
+    it("getGroupRemainingByGroupId omits groups with no max set", async () => {
       const group = await createTestGroup({
         name: "unbounded",
         slug: "unbounded",
@@ -290,12 +290,12 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(map.has(group.id)).toBe(false);
     });
 
-    test("getGroupRemainingByGroupId returns empty map for empty input", async () => {
+    it("getGroupRemainingByGroupId returns empty map for empty input", async () => {
       const map = await getGroupRemainingByGroupId([]);
       expect(map.size).toBe(0);
     });
 
-    test("getGroupRemainingByListingId keys remaining by listing id", async () => {
+    it("getGroupRemainingByListingId keys remaining by listing id", async () => {
       const { e1, e2 } = await bookedCappedGroup(6, "for-listings", 4);
 
       const map = await getGroupRemainingByListingId([e1, e2]);
@@ -323,14 +323,14 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
     ];
 
     for (const { listing, name } of skippedListings) {
-      test(name, async () => {
+      it(name, async () => {
         const skipped = await listing();
         const map = await getGroupRemainingByListingId([skipped]);
         expect(map.has(skipped.id)).toBe(false);
       });
     }
 
-    test("getGroupRemainingForListing returns remaining for standard listing", async () => {
+    it("getGroupRemainingForListing returns remaining for standard listing", async () => {
       const { e2 } = await bookedCappedGroup(4, "single-evt", 1);
       expect(await getGroupRemainingForListing(e2)).toBe(3);
     });
@@ -354,14 +354,14 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
     ];
 
     for (const { listing, name } of noRemainingListings) {
-      test(name, async () => {
+      it(name, async () => {
         expect(await getGroupRemainingForListing(await listing())).toBe(
           undefined,
         );
       });
     }
 
-    test("getGroupRemainingByGroupId is per-date for daily-listing groups", async () => {
+    it("getGroupRemainingByGroupId is per-date for daily-listing groups", async () => {
       const { group } = await dailyGroupBookedOn(4, "by-id-daily", [
         ["2026-09-01", 3],
         ["2026-09-02", 1],
@@ -373,7 +373,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       expect(onSep2.get(group.id)).toBe(3);
     });
 
-    test("getGroupRemainingByListingId returns daily listings when date is given", async () => {
+    it("getGroupRemainingByListingId returns daily listings when date is given", async () => {
       const { e1, e2 } = await dailyGroupBookedOn(4, "by-evt-daily", [
         ["2026-10-01", 1],
       ]);
@@ -385,7 +385,7 @@ describeWithEnv("db > groups > capacity", { db: true, triggers: true }, () => {
       ]);
     });
 
-    test("getGroupRemainingForListing returns per-date remaining for daily listing", async () => {
+    it("getGroupRemainingForListing returns per-date remaining for daily listing", async () => {
       const { e2 } = await dailyGroupBookedOn(5, "single-daily-date", [
         ["2026-11-15", 2],
       ]);

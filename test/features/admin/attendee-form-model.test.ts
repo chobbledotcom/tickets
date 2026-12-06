@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
 import {
   ATTENDEE_FORM_ID,
@@ -15,7 +15,7 @@ import {
 import { bookingRow, testListingWithCount } from "#test-utils/factories.ts";
 
 describe("toLedgerOrder", () => {
-  test("a zero package override keeps the leg at zero, not the listing price", () => {
+  it("a zero package override keeps the leg at zero, not the listing price", () => {
     const listing = testListingWithCount({ id: 3, unitPrice: 900 });
     const parsed = parsedBase({
       lines: [
@@ -35,7 +35,7 @@ describe("toLedgerOrder", () => {
 });
 
 describe("ATTENDEE_FORM_ID", () => {
-  test("matches the anchor the saved redirect scrolls to", () => {
+  it("matches the anchor the saved redirect scrolls to", () => {
     // The form template renders id={ATTENDEE_FORM_ID} and attendee-edit.test.ts
     // asserts the redirect lands on "#attendee-form", so the string is the
     // contract between the two.
@@ -44,7 +44,7 @@ describe("ATTENDEE_FORM_ID", () => {
 });
 
 describe("bookingsFromExisting", () => {
-  test("projects stored booking rows and listing metadata onto summary rows", () => {
+  it("projects stored booking rows and listing metadata onto summary rows", () => {
     const bookings = bookingsFromExisting(
       [
         {
@@ -77,7 +77,7 @@ describe("bookingsFromExisting", () => {
     ]);
   });
 
-  test("carries a folded child row's parent listing id onto the summary", () => {
+  it("carries a folded child row's parent listing id onto the summary", () => {
     const bookings = bookingsFromExisting(
       [
         {
@@ -93,7 +93,7 @@ describe("bookingsFromExisting", () => {
     expect(bookings[0]!.parentListingId).toBe(7);
   });
 
-  test("drops a booking whose listing metadata is missing", () => {
+  it("drops a booking whose listing metadata is missing", () => {
     const bookings = bookingsFromExisting(
       [
         {
@@ -108,7 +108,7 @@ describe("bookingsFromExisting", () => {
 });
 
 describe("parseAttendeeForm", () => {
-  test("reads attendee fields, the shared range, and one editor line", () => {
+  it("reads attendee fields, the shared range, and one editor line", () => {
     const parsed = parseAttendeeForm(
       makeForm({
         address: "1 St",
@@ -139,7 +139,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.key).toBe("5|||0");
   });
 
-  test("reads one line per lineListing<i>, de-duplicated by index", () => {
+  it("reads one line per lineListing<i>, de-duplicated by index", () => {
     const parsed = parseAttendeeForm(
       new FormParams(
         "name=X&lineListing0=3&qty0=1&lineListing1=7&qty1=0&lineListing1=9",
@@ -150,7 +150,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines.map((l) => l.listingId)).toEqual([3, 7]);
   });
 
-  test("ignores line fields whose indexes are invalid", () => {
+  it("ignores line fields whose indexes are invalid", () => {
     const parsed = parseAttendeeForm(
       new FormParams(
         "name=X&lineListingBad=3&qtyBad=1&lineListing-1=4&qty-1=1&lineListing2=5&qty2=1",
@@ -160,7 +160,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines.map((line) => line.listingId)).toEqual([5]);
   });
 
-  test("two lines may target the SAME listing — one per booking path", () => {
+  it("two lines may target the SAME listing — one per booking path", () => {
     const parsed = parseAttendeeForm(
       makeForm({
         lineListing0: "3",
@@ -182,7 +182,7 @@ describe("parseAttendeeForm", () => {
     ]);
   });
 
-  test("resolves listing references against the provided map", () => {
+  it("resolves listing references against the provided map", () => {
     const listing = testListingWithCount({ id: 7, name: "Resolved" });
     const parsed = parseAttendeeForm(
       makeForm({ lineListing0: "7", name: "X", qty0: "1" }),
@@ -191,7 +191,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.listing?.name).toBe("Resolved");
   });
 
-  test("ignores lines whose listing value is not a positive id", () => {
+  it("ignores lines whose listing value is not a positive id", () => {
     const parsed = parseAttendeeForm(
       makeForm({
         lineListing0: "0",
@@ -209,7 +209,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines.map((l) => l.listingId)).toEqual([4]);
   });
 
-  test("a blank line's package path only sticks for a real membership", () => {
+  it("a blank line's package path only sticks for a real membership", () => {
     const memberships = new Map([[4, new Map([[7, 250]])]]);
     const parsed = parseAttendeeForm(
       makeForm({
@@ -236,7 +236,7 @@ describe("parseAttendeeForm", () => {
     );
   });
 
-  test("an existing row's path comes from the row, never linePackage", () => {
+  it("an existing row's path comes from the row, never linePackage", () => {
     const row = bookingRow({ listing_id: 4, package_group_id: 7 });
     const parsed = parseAttendeeForm(
       makeForm({
@@ -253,7 +253,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.existingBooking).toBe(row);
   });
 
-  test("treats empty and non-numeric quantity as null", () => {
+  it("treats empty and non-numeric quantity as null", () => {
     const parsed = parseAttendeeForm(
       makeForm({
         lineListing0: "1",
@@ -268,7 +268,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[1]!.quantity).toBeNull();
   });
 
-  test("rejects malformed quantity values instead of parsing their prefix", () => {
+  it("rejects malformed quantity values instead of parsing their prefix", () => {
     const parsed = parseAttendeeForm(
       makeForm({
         lineListing0: "1",
@@ -280,7 +280,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.quantity).toBeNull();
   });
 
-  test("clamps the day count to the valid range", () => {
+  it("clamps the day count to the valid range", () => {
     expect(
       parseAttendeeForm(makeForm({ dayCount: "0", name: "X" }), new Map())
         .dayCount,
@@ -299,7 +299,7 @@ describe("parseAttendeeForm", () => {
     ).toBe(1);
   });
 
-  test("reads a selected status id, blank and non-positive as none", () => {
+  it("reads a selected status id, blank and non-positive as none", () => {
     expect(
       parseAttendeeForm(makeForm({ name: "X", statusId: "4" }), new Map())
         .statusId,
@@ -319,7 +319,7 @@ describe("parseAttendeeForm", () => {
     ).toBeNull();
   });
 
-  test("attaches an existing booking row by key", () => {
+  it("attaches an existing booking row by key", () => {
     const booking = bookingRow({ listing_id: 5, quantity: 3 });
     const parsed = parseAttendeeForm(
       makeForm({
@@ -334,7 +334,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.existingBooking).toEqual(booking);
   });
 
-  test("a ticked no-quantity box forces quantity 0 and ignores the qty input", () => {
+  it("a ticked no-quantity box forces quantity 0 and ignores the qty input", () => {
     const parsed = parseAttendeeForm(
       // The qty input is CSS-hidden but a stale value can still be submitted;
       // it must be ignored in favour of the sentinel 0.
@@ -345,7 +345,7 @@ describe("parseAttendeeForm", () => {
     expect(parsed.lines[0]!.quantity).toBe(0);
   });
 
-  test("an unticked no-quantity box keeps the entered quantity", () => {
+  it("an unticked no-quantity box keeps the entered quantity", () => {
     const parsed = parseAttendeeForm(
       makeForm({ lineListing0: "5", name: "X", qty0: "2" }),
       new Map(),

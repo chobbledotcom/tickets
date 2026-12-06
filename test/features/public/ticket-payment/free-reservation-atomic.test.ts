@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
@@ -48,7 +48,7 @@ const reservationParts = async (
 };
 
 describeWithEnv("free reservation atomic failures", { db: true }, () => {
-  test("rolls back an available listing when a later listing has no capacity", async () => {
+  it("rolls back an available listing when a later listing has no capacity", async () => {
     const first = await createTestListing({ maxAttendees: 5 });
     const full = await createTestListing({ maxAttendees: 0 });
     const { items, listingRows } = await reservationParts([first, full]);
@@ -65,7 +65,7 @@ describeWithEnv("free reservation atomic failures", { db: true }, () => {
     await expectNoAttendeesForListings([first.id, full.id]);
   });
 
-  test("rolls back every listing and propagates an unexpected database error", async () => {
+  it("rolls back every listing and propagates an unexpected database error", async () => {
     const first = await createTestListing({ maxAttendees: 5 });
     const rejected = await createTestListing({ maxAttendees: 5 });
     const { items, listingRows } = await reservationParts([first, rejected]);

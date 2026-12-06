@@ -5,12 +5,12 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PREFIXES_A_L } from "#routes/app/prefixes-a-l.ts";
 import { PREFIXES_M_Z } from "#routes/app/prefixes-m-z.ts";
 
 describe("the app prefix declaration", () => {
-  test("names each prefix in one half only", () => {
+  it("names each prefix in one half only", () => {
     const declaredInBothHalves = Object.keys(PREFIXES_M_Z).filter((prefix) =>
       Object.hasOwn(PREFIXES_A_L, prefix),
     );

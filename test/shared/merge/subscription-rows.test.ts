@@ -2,7 +2,7 @@
  * booking whose subscription still charges. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
@@ -81,26 +81,26 @@ const DECISIONS = [
 ];
 
 describe("subscription rows in an attendee merge", () => {
-  test("a copied booking keeps its booking columns and its whole plan", () => {
+  it("a copied booking keeps its booking columns and its whole plan", () => {
     expect(copiedBookingColumns(bookingRow(COPIED))).toEqual(
       camelCaseKeys(COPIED),
     );
   });
 
-  test("a copied booking leaves out a column that only a read computes", () => {
+  it("a copied booking leaves out a column that only a read computes", () => {
     const tokenRow = { ...bookingRow(COPIED), email_owed: 1 };
     expect(copiedBookingColumns(tokenRow)).toEqual(camelCaseKeys(COPIED));
   });
 
   for (const decision of DECISIONS) {
-    test(decision.name, () => {
+    it(decision.name, () => {
       expect(
         droppedSubscriptionErrors([decision.item], decision.choice),
       ).toEqual(decision.errors);
     });
   }
 
-  test("lets a merge throw away a booking whose subscription ended", () => {
+  it("lets a merge throw away a booking whose subscription ended", () => {
     expect(
       droppedSubscriptionErrors(
         [item("active", "canceled"), item("canceled", "trialing")],

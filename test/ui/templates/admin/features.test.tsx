@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   ADMIN_FEATURES,
   parseEnabledFeatures,
@@ -32,7 +32,7 @@ const renderFeature = (
 describe("admin feature templates", () => {
   beforeAll(setupAdminPageTest);
 
-  test("lists every feature with its configured status and detail link", () => {
+  it("lists every feature with its configured status and detail link", () => {
     const enabledFeatures = setFeatureEnabled(
       parseEnabledFeatures(""),
       FEATURE.key,
@@ -49,7 +49,7 @@ describe("admin feature templates", () => {
     ]);
   });
 
-  test("renders an enabled feature as an editable checkbox form", () => {
+  it("renders an enabled feature as an editable checkbox form", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = renderFeature({ enabled: true });
 
@@ -62,7 +62,7 @@ describe("admin feature templates", () => {
     assert(!html.includes("This feature is in use."));
   });
 
-  test("shows an in-use feature status without a form", () => {
+  it("shows an in-use feature status without a form", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = renderFeature({ enabled: true, inUse: true });
 
@@ -75,7 +75,7 @@ describe("admin feature templates", () => {
     assert(!html.includes('name="enabled"'));
   });
 
-  test("shows a disabled read-only status without in-use help or controls", () => {
+  it("shows a disabled read-only status without in-use help or controls", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = renderFeature();
 
@@ -85,7 +85,7 @@ describe("admin feature templates", () => {
     assert(!html.includes('name="enabled"'));
   });
 
-  test("renders submitted error and success notices", () => {
+  it("renders submitted error and success notices", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = renderFeature({
       error: "Choose a value.",

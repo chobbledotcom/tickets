@@ -6,7 +6,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
@@ -19,7 +19,7 @@ const PATH = "/admin/settings/statuses";
 const seedStatus = async () => (await attendeeStatuses.getAll())[0]!;
 
 describeWithEnv("the attendee status page", { db: true }, () => {
-  test("opens on the edit form for the status named in the path", async () => {
+  it("opens on the edit form for the status named in the path", async () => {
     const status = await seedStatus();
 
     const response = await adminGet(`${PATH}/${status.id}`);
@@ -32,7 +32,7 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     ]);
   });
 
-  test("marks the statuses list as the section it belongs to", async () => {
+  it("marks the statuses list as the section it belongs to", async () => {
     const status = await seedStatus();
 
     const html = await (await adminGet(`${PATH}/${status.id}`)).text();
@@ -40,7 +40,7 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     assertStringIncludes(html, `<a class="active" href="${PATH}">`);
   });
 
-  test("offers deleting the status on its actions tab", async () => {
+  it("offers deleting the status on its actions tab", async () => {
     const status = await seedStatus();
 
     const response = await adminGet(`${PATH}/${status.id}/actions`);
@@ -53,11 +53,11 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     ]);
   });
 
-  test("answers 404 for a status that is not there", async () => {
+  it("answers 404 for a status that is not there", async () => {
     expect((await adminGet(`${PATH}/99999`)).status).toBe(404);
   });
 
-  test("keeps a rejected edit's values and says why it was rejected", async () => {
+  it("keeps a rejected edit's values and says why it was rejected", async () => {
     // A failed save re-renders the form in place rather than redirecting, so
     // the operator does not lose what they typed.
     const status = await seedStatus();

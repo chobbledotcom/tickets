@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/groups/:id — revenue & roster", () => {
-      test("decrypts the roster for a package whose member is paid only via its override", async () => {
+      it("decrypts the roster for a package whose member is paid only via its override", async () => {
         // A package member can be free on its own (unit_price 0) yet paid through
         // its package_price override; the roster must still decrypt payment data.
         const group = await createTestGroup({
@@ -61,7 +61,7 @@ describeWithEnv(
         ]);
       });
 
-      test("decrypts the roster for a package paid only via a per-day override", async () => {
+      it("decrypts the roster for a package paid only via a per-day override", async () => {
         // Same principle one layer deeper: a customisable member free on its own
         // (zero base and day prices) can still charge through a per-day package
         // override, so the paid check must consult the group_day rows too.
@@ -109,7 +109,7 @@ describeWithEnv(
         assertStringIncludes(await response.text(), "Total income earned");
       });
 
-      test("hides revenue for a package whose free member has no override", async () => {
+      it("hides revenue for a package whose free member has no override", async () => {
         // A package group still reaches the override check (unlike a non-package
         // group, which returns early): a free member with a null override (no
         // positive price anywhere) is not paid, so no revenue row is shown.
@@ -171,7 +171,7 @@ describeWithEnv(
         return response.text();
       };
 
-      test("hides total revenue for free listings", async () => {
+      it("hides total revenue for free listings", async () => {
         const { group } = await createGroupWithListing(
           "Free Group",
           "free-group",
@@ -182,7 +182,7 @@ describeWithEnv(
         assert(!html.includes("Total income earned"));
       });
 
-      test("shows attendees from multiple listings in group", async () => {
+      it("shows attendees from multiple listings in group", async () => {
         const { group, listing: listing1 } = await createGroupWithListing(
           "Multi Group",
           "multi-group",
@@ -215,7 +215,7 @@ describeWithEnv(
         ]);
       });
 
-      test("shows no attendees message for group with listings but no registrations", async () => {
+      it("shows no attendees message for group with listings but no registrations", async () => {
         const { group } = await createGroupWithListing(
           "No Reg Group",
           "no-reg-group",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   createDomInstaller,
   fireEvent,
@@ -13,13 +13,13 @@ afterEach(async () => {
 });
 
 describe("happy-dom helpers", () => {
-  test("requireElement returns the one element the selector names", () => {
+  it("requireElement returns the one element the selector names", () => {
     installDom('<p id="greeting">Hello</p>');
     const p = requireElement<HTMLParagraphElement>(document, "#greeting");
     expect(p.textContent).toBe("Hello");
   });
 
-  test("requireElement throws naming the selector when the page lacks it", () => {
+  it("requireElement throws naming the selector when the page lacks it", () => {
     installDom("<p></p>");
     try {
       requireElement(document, "#missing");
@@ -29,7 +29,7 @@ describe("happy-dom helpers", () => {
     }
   });
 
-  test("an injected iframe never opens a child page", () => {
+  it("an injected iframe never opens a child page", () => {
     installDom('<iframe src="https://fair.example/ticket/sunday"></iframe>');
     const iframe = requireElement<HTMLIFrameElement>(document, "iframe");
     // Opening the child page starts a real navigation with its own timer,
@@ -37,7 +37,7 @@ describe("happy-dom helpers", () => {
     expect(iframe.contentWindow).toBeNull();
   });
 
-  test("an iframe the test appends never opens a child page", () => {
+  it("an iframe the test appends never opens a child page", () => {
     installDom("");
     const iframe = document.createElement("iframe");
     iframe.src = "https://fair.example/ticket/sunday";
@@ -47,7 +47,7 @@ describe("happy-dom helpers", () => {
     expect(iframe.contentWindow).toBeNull();
   });
 
-  test("fireEvent dispatches the event at the target", () => {
+  it("fireEvent dispatches the event at the target", () => {
     const window = installDom("<button></button>");
     const button = requireElement<HTMLButtonElement>(document, "button");
     let heard = 0;

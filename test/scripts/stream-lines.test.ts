@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readStream } from "#scripts/stream-lines.ts";
 
 const streamOf = (...chunks: string[]): ReadableStream<Uint8Array> => {
@@ -8,7 +8,7 @@ const streamOf = (...chunks: string[]): ReadableStream<Uint8Array> => {
 };
 
 describe("readStream", () => {
-  test("returns the full text and delivers each line, flushing the tail", async () => {
+  it("returns the full text and delivers each line, flushing the tail", async () => {
     const lines: string[] = [];
     const text = await readStream(streamOf("a\nb", "c\nd"), (line) =>
       lines.push(line),
@@ -19,7 +19,7 @@ describe("readStream", () => {
     expect(lines).toEqual(["a", "bc", "d"]);
   });
 
-  test("joins a character split across two chunks", async () => {
+  it("joins a character split across two chunks", async () => {
     const pound = new TextEncoder().encode("£");
     const stream = ReadableStream.from([
       pound.slice(0, 1),
@@ -29,12 +29,12 @@ describe("readStream", () => {
     expect(await readStream(stream)).toBe("£");
   });
 
-  test("accumulates text without a line callback", async () => {
+  it("accumulates text without a line callback", async () => {
     const text = await readStream(streamOf("hello ", "world"));
     expect(text).toBe("hello world");
   });
 
-  test("does not emit a trailing empty line when input ends in a newline", async () => {
+  it("does not emit a trailing empty line when input ends in a newline", async () => {
     const lines: string[] = [];
     await readStream(streamOf("x\n"), (line) => lines.push(line));
     expect(lines).toEqual(["x"]);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   duplicateRankModalData,
   forgottenPositionModalData,
@@ -55,7 +55,7 @@ for (const [
   expected,
   validTarget,
 ] of controls) {
-  test(name, async () => {
+  it(name, async () => {
     const clean = await modalLifecycleModelData();
     const corrupted = await source();
     const cleanFacts = parsedModalFacts(clean);

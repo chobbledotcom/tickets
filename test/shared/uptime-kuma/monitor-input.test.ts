@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   groupMonitorInput,
   scheduledUrl,
@@ -52,7 +52,7 @@ const site = testBuiltSite({
 });
 
 describe("Uptime Kuma monitor input", () => {
-  test("builds the shared group", () => {
+  it("builds the shared group", () => {
     expect(groupMonitorInput()).toEqual({
       ...monitorDefaults,
       name: "Chobble Tickets",
@@ -62,7 +62,7 @@ describe("Uptime Kuma monitor input", () => {
     expect(UPTIME_KUMA_GROUP_NAME).toBe("Chobble Tickets");
   });
 
-  test("builds the authenticated scheduled monitor", () => {
+  it("builds the authenticated scheduled monitor", () => {
     expect(
       siteMonitorInput(
         site,
@@ -88,7 +88,7 @@ describe("Uptime Kuma monitor input", () => {
     });
   });
 
-  test("gives each monitor its own array defaults", () => {
+  it("gives each monitor its own array defaults", () => {
     const first = groupMonitorInput();
     const second = groupMonitorInput();
 
@@ -96,7 +96,7 @@ describe("Uptime Kuma monitor input", () => {
     expect(first.rabbitmqNodes).not.toBe(second.rabbitmqNodes);
   });
 
-  test("monitors a bunny.run child at its stable b-cdn.net address", () => {
+  it("monitors a bunny.run child at its stable b-cdn.net address", () => {
     expect(scheduledUrl(testBuiltSite({ siteUrl: "child.bunny.run" }))).toBe(
       "https://child.b-cdn.net/scheduled",
     );

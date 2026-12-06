@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { getEnv } from "#shared/env.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { type EnvScope, getRealEnv, withEnv } from "#test-utils/env.ts";
@@ -25,7 +25,7 @@ describeWithEnv(
       inner.dispose();
     });
 
-    test("sees the outer and inner env enabled inside the suite", () => {
+    it("sees the outer and inner env enabled inside the suite", () => {
       expect(getEnv(OUTER_KEY)).toBe("on");
       expect(getEnv(INNER_KEY)).toBe("set");
     });
@@ -39,9 +39,9 @@ describeWithEnv(
 // the outer env layer over the cleared overlay, leaking it across the suite
 // boundary.
 describeWithEnv("describeWithEnv nested env (ambient after)", {}, () => {
-  test("does not inherit the previous suite's outer env", () => {
-    expect(getRealEnv(OUTER_KEY)).toBeUndefined();
-    expect(getEnv(OUTER_KEY)).toBeUndefined();
+  it("does not inherit the previous suite's outer env", () => {
+    expect(getRealEnv(OUTER_KEY)).toBe(undefined);
+    expect(getEnv(OUTER_KEY)).toBe(undefined);
   });
 });
 
@@ -50,17 +50,17 @@ describeWithEnv(
   "describeWithEnv nested env (inner key ambient after)",
   {},
   () => {
-    test("does not inherit the inner scope's key", () => {
-      expect(getRealEnv(INNER_KEY)).toBeUndefined();
-      expect(getEnv(INNER_KEY)).toBeUndefined();
+    it("does not inherit the inner scope's key", () => {
+      expect(getRealEnv(INNER_KEY)).toBe(undefined);
+      expect(getEnv(INNER_KEY)).toBe(undefined);
     });
   },
 );
 
 describe("describeWithEnv overlay cleanup (sanity)", () => {
-  test("the real process env is never touched", () => {
-    expect(getRealEnv(OUTER_KEY)).toBeUndefined();
-    expect(getRealEnv(INNER_KEY)).toBeUndefined();
+  it("the real process env is never touched", () => {
+    expect(getRealEnv(OUTER_KEY)).toBe(undefined);
+    expect(getRealEnv(INNER_KEY)).toBe(undefined);
   });
 });
 
@@ -70,7 +70,7 @@ describe("describeWithEnv overlay cleanup (sanity)", () => {
 const realDbUrl = getRealEnv("DB_URL");
 const suiteTempDbUrl: { value: string | undefined } = { value: undefined };
 describeWithEnv("describeWithEnv DB env (temp file)", { db: true }, () => {
-  test("overlays DB_URL with a fresh temp file during the test", () => {
+  it("overlays DB_URL with a fresh temp file during the test", () => {
     const url = getEnv("DB_URL");
     expect(url?.startsWith("file:")).toBe(true);
     expect(url).not.toBe(realDbUrl);
@@ -79,7 +79,7 @@ describeWithEnv("describeWithEnv DB env (temp file)", { db: true }, () => {
 });
 
 describe("describeWithEnv DB env (restored after)", () => {
-  test("DB_URL overlay does not keep the deleted temp file from the suite", () => {
+  it("DB_URL overlay does not keep the deleted temp file from the suite", () => {
     expect(getEnv("DB_URL")).not.toBe(suiteTempDbUrl.value);
   });
 });
@@ -92,7 +92,7 @@ describeWithEnv(
   "describeWithEnv mixed DB+env (stacked)",
   { db: true, env: { [OUTER_KEY]: "on" } },
   () => {
-    test("sees both DB_URL and outer env during the test", () => {
+    it("sees both DB_URL and outer env during the test", () => {
       expect(getEnv("DB_URL")?.startsWith("file:")).toBe(true);
       mixedSuiteTempDbUrl.value = getEnv("DB_URL");
       expect(getEnv(OUTER_KEY)).toBe("on");
@@ -101,9 +101,9 @@ describeWithEnv(
 );
 
 describe("describeWithEnv mixed DB+env (restored after)", () => {
-  test("neither DB_URL nor outer env leaks the deleted temp file", () => {
+  it("neither DB_URL nor outer env leaks the deleted temp file", () => {
     expect(getEnv("DB_URL")).not.toBe(mixedSuiteTempDbUrl.value);
-    expect(getEnv(OUTER_KEY)).toBeUndefined();
+    expect(getEnv(OUTER_KEY)).toBe(undefined);
   });
 });
 
@@ -118,7 +118,7 @@ describeWithEnv(
       withEnv({ [INNER_KEY]: "set" });
     });
 
-    test("sees both scopes", () => {
+    it("sees both scopes", () => {
       expect(getEnv(OUTER_KEY)).toBe("on");
       expect(getEnv(INNER_KEY)).toBe("set");
     });
@@ -129,9 +129,9 @@ describeWithEnv(
   "describeWithEnv cleanup (outer env gone after leak)",
   {},
   () => {
-    test("does not inherit the outer env despite the inner scope leak", () => {
-      expect(getRealEnv(OUTER_KEY)).toBeUndefined();
-      expect(getEnv(OUTER_KEY)).toBeUndefined();
+    it("does not inherit the outer env despite the inner scope leak", () => {
+      expect(getRealEnv(OUTER_KEY)).toBe(undefined);
+      expect(getEnv(OUTER_KEY)).toBe(undefined);
     });
   },
 );

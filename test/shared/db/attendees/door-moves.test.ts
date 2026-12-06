@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import {
   deliveredScanOperation,
@@ -12,7 +12,7 @@ import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 
 describe("ticketsWord", () => {
-  test("words one ticket and many tickets the way the log says them", () => {
+  it("words one ticket and many tickets the way the log says them", () => {
     expect(ticketsWord(1)).toBe("1 ticket");
     expect(ticketsWord(3)).toBe("3 tickets");
     expect(ticketsWord(0)).toBe("0 tickets");
@@ -20,7 +20,7 @@ describe("ticketsWord", () => {
 });
 
 describeWithEnv("moveTicketsAndLog", { db: true }, () => {
-  test("moves the tickets and logs each move that moved some", async () => {
+  it("moves the tickets and logs each move that moved some", async () => {
     const { attendee, listing } = await createTestAttendeeWithToken(
       "Hal",
       "hal@x.com",
@@ -52,7 +52,7 @@ describeWithEnv("moveTicketsAndLog", { db: true }, () => {
     ]);
   });
 
-  test("writes no activity row for a move that moved nothing", async () => {
+  it("writes no activity row for a move that moved nothing", async () => {
     const { attendee, listing } = await createTestAttendeeWithToken(
       "Ivy",
       "ivy@x.com",
@@ -71,7 +71,7 @@ describeWithEnv("moveTicketsAndLog", { db: true }, () => {
     expect((await activityMessages()).length).toBe(before);
   });
 
-  test("a guard that reserves admits inside the same write", async () => {
+  it("a guard that reserves admits inside the same write", async () => {
     const { attendee, listing } = await createTestAttendeeWithToken(
       "Lena",
       "lena@x.com",
@@ -91,7 +91,7 @@ describeWithEnv("moveTicketsAndLog", { db: true }, () => {
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 1 }]);
   });
 
-  test("a guard that reserves nothing moves nothing and writes no row", async () => {
+  it("a guard that reserves nothing moves nothing and writes no row", async () => {
     // A queued delivery that lost its first answer replays with the id it
     // made up. The reserve answers false, so the replay moves nothing, and
     // one delivery never admits a second ticket.
@@ -115,7 +115,7 @@ describeWithEnv("moveTicketsAndLog", { db: true }, () => {
     expect((await activityMessages()).length).toBe(before);
   });
 
-  test("a failed settle rolls the move back with it", async () => {
+  it("a failed settle rolls the move back with it", async () => {
     // The settle corrects the delivery's stored admission inside the write
     // that moved the tickets. A failure in either write rolls both back, so
     // the ledger never records an admission the write undid.
@@ -142,7 +142,7 @@ describeWithEnv("moveTicketsAndLog", { db: true }, () => {
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 0 }]);
   });
 
-  test("a door race settles the delivery's record to what the write really moved", async () => {
+  it("a door race settles the delivery's record to what the write really moved", async () => {
     // Another door checked one of the party's two remaining places in
     // between the delivery's decision and its write. The write then moves
     // one place where the delivery claimed two, and the stored admission

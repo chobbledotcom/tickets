@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type {
   ExternalSource,
   ExternalSourceLink,
@@ -44,13 +44,13 @@ const pageOf = (entries: readonly ExternalSourceEntry[]): string =>
 
 describeWithEnv("external sources page", { encryptionKey: true }, () => {
   useSetting(featureSetting("externalSources"));
-  test("names the directory and marks its own menu entry", () => {
+  it("names the directory and marks its own menu entry", () => {
     const html = pageOf([{ links: [link()], source }]);
     assertStringIncludes(html, "External sources");
     assertStringIncludes(html, 'class="active" href="/admin/external-sources"');
   });
 
-  test("shows each source's stored name, pattern, and added date", () => {
+  it("shows each source's stored name, pattern, and added date", () => {
     const html = pageOf([{ links: [], source }]);
     assertStringIncludes(html, "<h2>Village diary</h2>");
     assertStringIncludes(
@@ -60,7 +60,7 @@ describeWithEnv("external sources page", { encryptionKey: true }, () => {
     assertStringIncludes(html, source.created);
   });
 
-  test("names the record a link belongs to and opens its own page", () => {
+  it("names the record a link belongs to and opens its own page", () => {
     const html = pageOf([{ links: [link()], source }]);
     assertStringIncludes(html, '<a href="/admin/listing/7">Listing 7</a>');
     assertStringIncludes(
@@ -70,14 +70,14 @@ describeWithEnv("external sources page", { encryptionKey: true }, () => {
     assertStringIncludes(html, "EVT-1");
   });
 
-  test("says a record has no external id yet", () => {
+  it("says a record has no external id yet", () => {
     const html = pageOf([{ links: [link({ externalId: null })], source }]);
     assertStringIncludes(html, "Not named yet");
     // The pattern itself still shows; only the filled address is absent.
     assert(!html.includes('href="https://diary.example/events/'));
   });
 
-  test("opens attendee and group records on their own pages", () => {
+  it("opens attendee and group records on their own pages", () => {
     const html = pageOf([
       {
         links: [
@@ -91,15 +91,15 @@ describeWithEnv("external sources page", { encryptionKey: true }, () => {
     assertStringIncludes(html, '<a href="/admin/groups/4">Group 4</a>');
   });
 
-  test("says when the directory holds no sources", () => {
+  it("says when the directory holds no sources", () => {
     assertStringIncludes(pageOf([]), "No sources yet.");
   });
 
-  test("says when one source holds no links", () => {
+  it("says when one source holds no links", () => {
     assertStringIncludes(pageOf([{ links: [], source }]), "No links yet.");
   });
 
-  test("links to the guide section that explains the directory", () => {
+  it("links to the guide section that explains the directory", () => {
     expectIncludesAll(pageOf([{ links: [link()], source }]), [
       '<a class="guide-link" href="/admin/guide#external-sources">',
       "<span>External sources guide</span>",

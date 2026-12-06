@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runImport } from "#scripts/importers/etsy/listings.ts";
 import {
   callBody,
@@ -29,7 +29,7 @@ const fail = (message: string) => () => {
 };
 
 describe("Etsy import", () => {
-  test("plans a new listing without a source or a write", async () => {
+  it("plans a new listing without a source or a write", async () => {
     const { calls, report } = await run(stateOf(), optionsOf({ plan: true }));
     expect(onlyRow(report)).toMatchObject({
       action: "would-create",
@@ -45,7 +45,7 @@ describe("Etsy import", () => {
     expect(report.summary.wouldCreate).toBe(1);
   });
 
-  test("creates a hidden listing, source, link, and price", async () => {
+  it("creates a hidden listing, source, link, and price", async () => {
     const { calls, report } = await run(stateOf());
     expect(onlyRow(report)).toMatchObject({
       action: "created",
@@ -75,7 +75,7 @@ describe("Etsy import", () => {
     expect(report.summary.created).toBe(1);
   });
 
-  test("updates the price of a linked listing and links no image twice", async () => {
+  it("updates the price of a linked listing and links no image twice", async () => {
     const site = existingState({
       images: [
         imageRow(50, "etsy-111-1", [{ item_id: 9, item_type: "listing" }]),
@@ -101,7 +101,7 @@ describe("Etsy import", () => {
     expect(callPaths(calls)).not.toContain("POST /api/admin/images");
   });
 
-  test("links a manual match and updates its price", async () => {
+  it("links a manual match and updates its price", async () => {
     const { calls, report } = await manualRun();
     expect(onlyRow(report)).toMatchObject({
       action: "linked",
@@ -123,7 +123,7 @@ describe("Etsy import", () => {
   });
 
   for (const plan of [true, false]) {
-    test(`refuses both claims on one listing with plan=${plan}`, async () => {
+    it(`refuses both claims on one listing with plan=${plan}`, async () => {
       const { calls, report } = await run(
         existingState({ links: [linkRow("111", 9)] }),
         optionsOf({ plan }),
@@ -137,7 +137,7 @@ describe("Etsy import", () => {
     });
   }
 
-  test("refuses two new matches on one listing before either can write", async () => {
+  it("refuses two new matches on one listing before either can write", async () => {
     const { calls, report } = await run(existingState(), optionsOf(), [
       rowOf({ id: "222" }),
       rowOf({ id: "111" }),
@@ -146,7 +146,7 @@ describe("Etsy import", () => {
     expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
   });
 
-  test("refuses a foreign currency before the first write", async () => {
+  it("refuses a foreign currency before the first write", async () => {
     const { calls, transport } = scriptedTransport(siteRoutes(stateOf()));
     await expect(
       runImport({
@@ -159,7 +159,7 @@ describe("Etsy import", () => {
     expect(callPaths(calls)).toEqual(["GET /api/admin/listings"]);
   });
 
-  test("leaves a price in another currency alone and updates the description", async () => {
+  it("leaves a price in another currency alone and updates the description", async () => {
     const { calls, report } = await manualRun([usdRow()]);
     expect(onlyRow(report).price).toBe("pending");
     expect(listingUpdate(calls)).toEqual({
@@ -168,7 +168,7 @@ describe("Etsy import", () => {
     expect(report.summary.pricePending).toBe(1);
   });
 
-  test("updates a price without writing an empty description", async () => {
+  it("updates a price without writing an empty description", async () => {
     const { calls, report } = await manualRun([rowOf({ description: "" })]);
     expect(listingUpdate(calls)).toEqual({
       unit_price: 1250,
@@ -176,7 +176,7 @@ describe("Etsy import", () => {
     expect(onlyRow(report).price).toBe("updated");
   });
 
-  test("skips an empty description and a price in another currency", async () => {
+  it("skips an empty description and a price in another currency", async () => {
     const { calls, report } = await manualRun([
       rowOf({ description: "", price: { amount: 12.5, currency: "USD" } }),
     ]);
@@ -184,7 +184,7 @@ describe("Etsy import", () => {
     expect(onlyRow(report).price).toBe("pending");
   });
 
-  test("reports a broken link and an ambiguous name", async () => {
+  it("reports a broken link and an ambiguous name", async () => {
     const broken = await run(existingState({ links: [linkRow("111", 99)] }));
     expect(onlyRow(broken.report).action).toBe("error");
     expect(onlyRow(broken.report).errors[0]).toMatch(/listing 99/);
@@ -200,7 +200,7 @@ describe("Etsy import", () => {
     expect(onlyRow(ambiguous.report).errors[0]).toMatch(/Use --link/);
   });
 
-  test("stops before a write when the site has two Etsy sources", async () => {
+  it("stops before a write when the site has two Etsy sources", async () => {
     const { calls, transport } = scriptedTransport(
       siteRoutes(stateOf({ sources: [sourceRow(), sourceRow(3)] })),
     );
@@ -218,7 +218,7 @@ describe("Etsy import", () => {
     ]);
   });
 
-  test("reports an image failure and keeps the created listing", async () => {
+  it("reports an image failure and keeps the created listing", async () => {
     const { report } = await run(stateOf(), optionsOf(), [
       rowOf({ images: ["https://i.etsystatic.com/1.jpg"] }),
     ]);
@@ -231,7 +231,7 @@ describe("Etsy import", () => {
     expect(report.summary.imageFailures).toBe(1);
   });
 
-  test("creates a listing at zero when the price is in another currency", async () => {
+  it("creates a listing at zero when the price is in another currency", async () => {
     const { calls, report } = await run(stateOf(), optionsOf(), [usdRow()]);
     expect(onlyRow(report).action).toBe("created");
     expect(onlyRow(report).price).toBe("pending");
@@ -240,7 +240,7 @@ describe("Etsy import", () => {
     });
   });
 
-  test("reports external link conflicts", async () => {
+  it("reports external link conflicts", async () => {
     await expect(
       run(existingState({ links: [linkRow("111", 9), linkRow("111", 10)] })),
     ).rejects.toThrow("more than one link");
@@ -257,7 +257,7 @@ describe("Etsy import", () => {
     ).rejects.toThrow("lookup failed");
   });
 
-  test("ignores a link without an external id", async () => {
+  it("ignores a link without an external id", async () => {
     const { report } = await run(
       existingState({ links: [linkRow(null, 9)] }),
       optionsOf({ plan: true }),
@@ -265,7 +265,7 @@ describe("Etsy import", () => {
     expect(onlyRow(report).action).toBe("would-link");
   });
 
-  test("reports a manual miss and a row without a title", async () => {
+  it("reports a manual miss and a row without a title", async () => {
     const manual = await run(
       existingState(),
       optionsOf({ links: new Map([["111", 99]]) }),
@@ -278,7 +278,7 @@ describe("Etsy import", () => {
     expect(onlyRow(untitled.report).errors[0]).toContain("no title");
   });
 
-  test("reports create, link, and price failures", async () => {
+  it("reports create, link, and price failures", async () => {
     const created = await run(stateOf(), optionsOf(), [rowOf()], noFetch, {
       "POST /api/admin/listings": fail("create failed"),
     });
@@ -315,7 +315,7 @@ describe("Etsy import", () => {
     });
   });
 
-  test("skips images when the site does not serve the library", async () => {
+  it("skips images when the site does not serve the library", async () => {
     const skipped = await run(
       stateOf(),
       optionsOf(),
@@ -345,7 +345,7 @@ describe("Etsy import", () => {
     ).rejects.toThrow("status 500");
   });
 
-  test("imports listings without images when storage is off", async () => {
+  it("imports listings without images when storage is off", async () => {
     const { calls, report } = await run(
       stateOf(),
       optionsOf(),

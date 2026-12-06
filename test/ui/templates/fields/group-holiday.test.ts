@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { getHolidayForm } from "#templates/fields/admin.ts";
 import { getGroupCreateForm } from "#templates/fields/group.ts";
@@ -11,7 +11,7 @@ import {
 import { expectInvalid, expectValid } from "#test-utils/validation.ts";
 
 describe("group create form", () => {
-  test("rejects terms_and_conditions exceeding MAX_TEXTAREA_LENGTH", () => {
+  it("rejects terms_and_conditions exceeding MAX_TEXTAREA_LENGTH", () => {
     const termsField = getGroupCreateForm().fields.find(
       (f) => f.name === "termsAndConditions",
     )!;
@@ -21,7 +21,7 @@ describe("group create form", () => {
     );
   });
 
-  test("accepts terms_and_conditions within MAX_TEXTAREA_LENGTH", () => {
+  it("accepts terms_and_conditions within MAX_TEXTAREA_LENGTH", () => {
     const termsField = getGroupCreateForm().fields.find(
       (f) => f.name === "termsAndConditions",
     )!;
@@ -39,7 +39,7 @@ describe("holiday form", () => {
     ...overrides,
   });
 
-  test("rejects missing name, start_date, or end_date", () => {
+  it("rejects missing name, start_date, or end_date", () => {
     expectInvalid("Holiday name is required")(
       getHolidayForm().fields,
       holidayForm({ name: "" }),
@@ -54,7 +54,7 @@ describe("holiday form", () => {
     );
   });
 
-  test("rejects malformed dates", () => {
+  it("rejects malformed dates", () => {
     expectInvalid("Please enter a valid date (YYYY-MM-DD)")(
       getHolidayForm().fields,
       holidayForm({ startDate: "25-12-2026" }),
@@ -65,7 +65,7 @@ describe("holiday form", () => {
     );
   });
 
-  test("accepts valid single-day and multi-day holidays", () => {
+  it("accepts valid single-day and multi-day holidays", () => {
     const values = expectValid(getHolidayForm().fields, holidayForm());
     expect(values.name).toBe("Bank Holiday");
 
@@ -77,12 +77,12 @@ describe("holiday form", () => {
 });
 
 describe("validateDate", () => {
-  test("returns null for a valid date", () => {
+  it("returns null for a valid date", () => {
     expect(validateDate("2026-12-25")).toBeNull();
     expect(validateDate("2028-02-29")).toBeNull();
   });
 
-  test("returns the error message for an invalid date", () => {
+  it("returns the error message for an invalid date", () => {
     // Exhaustive format/calendar coverage lives in the isIsoDate unit test;
     // this only verifies validateDate maps a rejection to its message.
     expect(validateDate("12/25/2026")).toBe(
@@ -96,20 +96,20 @@ describe("validateDate", () => {
 });
 
 describe("validateBookableDays", () => {
-  test("accepts valid day names with and without whitespace", () => {
+  it("accepts valid day names with and without whitespace", () => {
     expect(validateBookableDays("Monday")).toBeNull();
     expect(validateBookableDays("Monday,Wednesday,Friday")).toBeNull();
     expect(validateBookableDays(" Monday , Friday ")).toBeNull();
   });
 
-  test("rejects invalid day name", () => {
+  it("rejects invalid day name", () => {
     assertStringIncludes(
       validateBookableDays("Monday,Funday") ?? "",
       "Invalid day: Funday",
     );
   });
 
-  test("rejects empty or blank-only values", () => {
+  it("rejects empty or blank-only values", () => {
     expect(validateBookableDays(",")).toBe("At least one day is required");
     expect(validateBookableDays("  ")).toBe("At least one day is required");
   });

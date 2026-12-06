@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { t } from "#i18n";
@@ -15,7 +15,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("validateListingInput boundaries", { db: true }, () => {
-  test("accepts a maximum price at least one currency unit above the ticket price", async () => {
+  it("accepts a maximum price at least one currency unit above the ticket price", async () => {
     await expect(
       validateListingInput(
         inputFor({
@@ -28,7 +28,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("states the exact minimum when a pay-more maximum is too low", async () => {
+  it("states the exact minimum when a pay-more maximum is too low", async () => {
     await expect(
       validateListingInput(
         inputFor({
@@ -43,7 +43,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     );
   });
 
-  test("uses zero as the ticket price when an optional unit price is absent", async () => {
+  it("uses zero as the ticket price when an optional unit price is absent", async () => {
     const input = inputFor({
       canPayMore: true,
       maxPrice: 100,
@@ -54,7 +54,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     await expect(validateListingInput(input)).resolves.toBeNull();
   });
 
-  test("keeps a minimum of one when no maximum is set", async () => {
+  it("keeps a minimum of one when no maximum is set", async () => {
     await expect(
       validateListingInput(
         inputFor({ maxAttendees: 10, minQuantity: 1, name: "Min One" }),
@@ -62,7 +62,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("refuses a minimum above a maximum of zero", async () => {
+  it("refuses a minimum above a maximum of zero", async () => {
     await expect(
       validateListingInput(
         inputFor({ maxQuantity: 0, minQuantity: 1, name: "Zero Max" }),
@@ -70,7 +70,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     ).resolves.toBe(t("error.listing_min_quantity_above_max"));
   });
 
-  test("rejects a group id that does not exist", async () => {
+  it("rejects a group id that does not exist", async () => {
     await expect(
       validateListingInput(
         inputFor({ groupIds: [999_999], name: "Missing Group" }),
@@ -78,7 +78,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     ).resolves.toBe(t("error.selected_group_deleted"));
   });
 
-  test("checks every existing group member when creating a listing", async () => {
+  it("checks every existing group member when creating a listing", async () => {
     const group = await createTestGroup({ name: "Daily Group" });
     await createTestListing({
       groupId: group.id,
@@ -92,7 +92,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     assertStringIncludes(error ?? "", "same type");
   });
 
-  test("throws when the loaded group members leave out a group it joins", async () => {
+  it("throws when the loaded group members leave out a group it joins", async () => {
     const group = await createTestGroup({ name: "Unloaded Group" });
 
     await expect(
@@ -104,7 +104,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     ).rejects.toThrow(`Missing map key ${group.id}`);
   });
 
-  test("refuses a contact field it does not know, and only that field", async () => {
+  it("refuses a contact field it does not know, and only that field", async () => {
     const withFields = (fields: string) =>
       validateListingInput(inputFor({ fields, name: "Odd Fields" }));
 
@@ -114,7 +114,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     await expect(withFields("email,phone")).resolves.toBeNull();
   });
 
-  test("defaults an omitted customisable-days flag to false for group checks", async () => {
+  it("defaults an omitted customisable-days flag to false for group checks", async () => {
     const group = await createTestGroup({ name: "Standard Group" });
     await createTestListing({ groupId: group.id, name: "Standard Member" });
     const input = inputFor({
@@ -126,7 +126,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     await expect(validateListingInput(input)).resolves.toBeNull();
   });
 
-  test("rejects an update that takes another listing's slug", async () => {
+  it("rejects an update that takes another listing's slug", async () => {
     const owner = await createTestListing({ name: "Slug Owner" });
     const editor = await createTestListing({ name: "Slug Editor" });
     const input = await storedInputFor(editor.id, {
@@ -139,7 +139,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
     );
   });
 
-  test("a create leaves slug collision handling to unique slug generation", async () => {
+  it("a create leaves slug collision handling to unique slug generation", async () => {
     const owner = await createTestListing({ name: "Create Slug Owner" });
     const input = inputFor({ name: "Create Slug Candidate" });
 
@@ -154,7 +154,7 @@ describeWithEnv("validateListingInput boundaries", { db: true }, () => {
 });
 
 describeWithEnv("validateListingInput package edges", { db: true }, () => {
-  test("allows a visible package member that gates its own children", async () => {
+  it("allows a visible package member that gates its own children", async () => {
     const member = await createTestListing({ name: "Visible Member" });
     const child = await createTestListing({ name: "Visible Child" });
     await listingChildren.setIds(member.id, [child.id]);
@@ -171,7 +171,7 @@ describeWithEnv("validateListingInput package edges", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("rejects months per unit when No check-in is set without Hidden", async () => {
+  it("rejects months per unit when No check-in is set without Hidden", async () => {
     await expect(
       validateListingInput(
         inputFor({
@@ -188,7 +188,7 @@ describeWithEnv("validateListingInput package edges", { db: true }, () => {
 });
 
 describeWithEnv("validateListingInput minimum quantity", { db: true }, () => {
-  test("refuses a minimum below one with the exact catalog text", async () => {
+  it("refuses a minimum below one with the exact catalog text", async () => {
     await expect(
       validateListingInput(
         inputFor({ maxQuantity: 10, minQuantity: 0, name: "Min Zero" }),
@@ -196,7 +196,7 @@ describeWithEnv("validateListingInput minimum quantity", { db: true }, () => {
     ).resolves.toBe(t("error.listing_min_quantity_whole"));
   });
 
-  test("refuses a fractional minimum from the number-typed API body", async () => {
+  it("refuses a fractional minimum from the number-typed API body", async () => {
     await expect(
       validateListingInput(
         inputFor({ maxQuantity: 10, minQuantity: 1.5, name: "Min Half" }),
@@ -204,7 +204,7 @@ describeWithEnv("validateListingInput minimum quantity", { db: true }, () => {
     ).resolves.toBe(t("error.listing_min_quantity_whole"));
   });
 
-  test("refuses a minimum above the maximum with the exact catalog text", async () => {
+  it("refuses a minimum above the maximum with the exact catalog text", async () => {
     await expect(
       validateListingInput(
         inputFor({ maxQuantity: 5, minQuantity: 6, name: "Min High" }),
@@ -212,7 +212,7 @@ describeWithEnv("validateListingInput minimum quantity", { db: true }, () => {
     ).resolves.toBe(t("error.listing_min_quantity_above_max"));
   });
 
-  test("accepts a minimum equal to the maximum", async () => {
+  it("accepts a minimum equal to the maximum", async () => {
     await expect(
       validateListingInput(
         inputFor({ maxQuantity: 8, minQuantity: 8, name: "Min Equal" }),
@@ -220,14 +220,14 @@ describeWithEnv("validateListingInput minimum quantity", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("accepts an absent minimum on create", async () => {
+  it("accepts an absent minimum on create", async () => {
     const input = inputFor({ maxQuantity: 5, name: "No Minimum" });
     delete input.minQuantity;
 
     await expect(validateListingInput(input)).resolves.toBeNull();
   });
 
-  test("pairs an absent maximum with its stored default of one", async () => {
+  it("pairs an absent maximum with its stored default of one", async () => {
     // A create body that omits max_quantity stores 1, so a minimum above 1
     // pairs against that default and refuses.
     const input = inputFor({ minQuantity: 2, name: "Default Max" });
@@ -238,7 +238,7 @@ describeWithEnv("validateListingInput minimum quantity", { db: true }, () => {
     );
   });
 
-  test("re-checks a merged update input against its maximum", async () => {
+  it("re-checks a merged update input against its maximum", async () => {
     // The admin JSON API merges the body over the stored row before calling
     // this rule, so the stored maximum arrives beside the body's minimum.
     const listing = await createTestListing({ maxQuantity: 3 });

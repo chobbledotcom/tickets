@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getTemplateSubjectOrNull,
   getTemplateSubjects,
@@ -20,18 +20,18 @@ import { adminGet, withTestSession } from "#test-utils/session.ts";
 
 describeWithEnv("server bulk email > templates", { db: true }, () => {
   describe("template subject reads", () => {
-    test("getTemplateSubjectOrNull opens the subject of the template it names", async () => {
+    it("getTemplateSubjectOrNull opens the subject of the template it names", async () => {
       const id = await seedTemplate("Hello subject", "Hello body");
       expect(await withTestSession(() => getTemplateSubjectOrNull(id))).toEqual(
         { id, subject: "Hello subject" },
       );
     });
 
-    test("getTemplateSubjectOrNull returns null for an unknown id", async () => {
+    it("getTemplateSubjectOrNull returns null for an unknown id", async () => {
       expect(await getTemplateSubjectOrNull(9999)).toBeNull();
     });
 
-    test("records.email_templates.delete removes the row", async () => {
+    it("records.email_templates.delete removes the row", async () => {
       const doomed = await seedTemplate("bye-subject", "bye-body");
       const kept = await seedTemplate("stay-subject", "stay-body");
 
@@ -47,7 +47,7 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
       ).toEqual([null, { id: kept, subject: "stay-subject" }]);
     });
 
-    test("getTemplateSubjects lists every subject newest-first", async () => {
+    it("getTemplateSubjects lists every subject newest-first", async () => {
       const first = await seedTemplate("first-subject", "first-body");
       const second = await seedTemplate("second-subject", "second-body");
       expect(await withTestSession(getTemplateSubjects)).toEqual([
@@ -58,7 +58,7 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
   });
 
   describe("email templates", () => {
-    test("compose page lists saved templates", async () => {
+    it("compose page lists saved templates", async () => {
       await seedTemplate("My Newsletter", "Hello everyone");
       const html = await (
         await adminGet("/admin/emails?audience=active")
@@ -66,7 +66,7 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
       expectIncludesAll(html, ["Load a template", "My Newsletter"]);
     });
 
-    test("?template=N pre-fills subject and body from the template", async () => {
+    it("?template=N pre-fills subject and body from the template", async () => {
       const id = await seedTemplate("Pre-fill Subject", "Pre-fill body");
       const html = await (
         await adminGet(`/admin/emails?audience=active&template=${id}`)
@@ -82,14 +82,14 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
       assert(!html.includes('checked name="marketing"'));
     });
 
-    test("?template=N for an unknown id still renders the compose page", async () => {
+    it("?template=N for an unknown id still renders the compose page", async () => {
       expectHtmlResponse(
         await adminGet("/admin/emails?audience=active&template=9999"),
         200,
       );
     });
 
-    test("?template=N keeps the saved draft's marketing flag while overriding subject and body", async () => {
+    it("?template=N keeps the saved draft's marketing flag while overriding subject and body", async () => {
       const id = await seedTemplate("Template Subject", "Template body");
       await seedDraft({
         body: "Draft body",
@@ -113,15 +113,15 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
   describe("record declaration", () => {
     const input = { body: "<p>Body</p>", subject: "Welcome" };
 
-    test("declares no collection read of its own", async () => {
+    it("declares no collection read of its own", async () => {
       expect(await emailTemplateRecord.getAll()).toEqual([]);
     });
 
-    test("logs the template by the subject the write saved", () => {
+    it("logs the template by the subject the write saved", () => {
       expect(emailTemplateRecord.logName(input)).toBe("Welcome");
     });
 
-    test("accepts every input its command writes", () => {
+    it("accepts every input its command writes", () => {
       expect(emailTemplateRecord.rule(input, null)).toEqual({
         ok: true,
         value: input,

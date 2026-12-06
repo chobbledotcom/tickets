@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   adminModifierDeletePage,
@@ -20,7 +20,7 @@ describe("modifierPages list page", () => {
   beforeAll(setupModifierPageTest);
   afterAll(resetFeaturePageTest);
 
-  test("renders a rule summary and edit link for each modifier", () => {
+  it("renders a rule summary and edit link for each modifier", () => {
     const html = modifierPages.listPage(
       [
         testModifier({ calcKind: "percent", direction: "discount", id: 1 }),
@@ -44,7 +44,7 @@ describe("modifierPages list page", () => {
     ]);
   });
 
-  test("shows the trigger-maintained usage figures", () => {
+  it("shows the trigger-maintained usage figures", () => {
     const html = modifierPages.listPage(
       [
         testModifier({
@@ -68,12 +68,12 @@ describe("modifierPages list page", () => {
     ]);
   });
 
-  test("shows an empty state when there are no modifiers", () => {
+  it("shows an empty state when there are no modifiers", () => {
     const html = modifierPages.listPage([], OWNER_SESSION);
     assertStringIncludes(html, "<p>No modifiers configured.</p>");
   });
 
-  test("hides create and edit actions in read-only mode", () => {
+  it("hides create and edit actions in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = modifierPages.listPage([testModifier()], OWNER_SESSION);
     assert(!html.includes("Add Modifier"));
@@ -86,7 +86,7 @@ describe("modifierPages new page", () => {
   beforeAll(setupModifierPageTest);
   afterAll(resetFeaturePageTest);
 
-  test("renders the create form", () => {
+  it("renders the create form", () => {
     const html = modifierPages.newPage(OWNER_SESSION);
     expectIncludesAll(html, [
       "Add Modifier",
@@ -106,7 +106,7 @@ describe("adminModifierDeletePage", () => {
   beforeAll(setupModifierPageTest);
   afterAll(resetFeaturePageTest);
 
-  test("renders a confirmation form keyed on the modifier name", () => {
+  it("renders a confirmation form keyed on the modifier name", () => {
     const html = adminModifierDeletePage(
       testModifier({ name: "Loyalty" }),
       OWNER_SESSION,

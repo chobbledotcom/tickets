@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { fromFileUrl } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import type {
   OnLoadArgs,
@@ -58,7 +58,7 @@ const fakePluginBuild = (): {
 };
 
 describe("isBytesImport", () => {
-  test("matches the shared image wasm module and rejects unrelated imports", () => {
+  it("matches the shared image wasm module and rejects unrelated imports", () => {
     const imagesDir = "/repo/src/shared/images";
     expect(
       isBytesImport(
@@ -81,7 +81,7 @@ describe("isBytesImport", () => {
     expect(isBytesImport("./other.ts", imagesDir, imagesDir)).toBe(false);
   });
 
-  test("normalizes Windows package paths", () => {
+  it("normalizes Windows package paths", () => {
     expect(
       isBytesImport(
         ".\\wasm-bytes.ts",
@@ -93,7 +93,7 @@ describe("isBytesImport", () => {
 });
 
 describe("buildModule", () => {
-  test("builds working base64-backed exports from supplied bytes", async () => {
+  it("builds working base64-backed exports from supplied bytes", async () => {
     const source = buildModule(
       [{ exportName: "jpegDec" }, { exportName: "webpEnc" }] as const,
       (asset) =>
@@ -112,7 +112,7 @@ describe("buildModule", () => {
     expect([...(await generated.webpEnc())]).toEqual([4, 5]);
   });
 
-  test("builds the real jSquash module with every expected export", () => {
+  it("builds the real jSquash module with every expected export", () => {
     const source = buildPackageModule();
     for (const asset of ASSETS) {
       assertStringIncludes(source, `export const ${asset.exportName} = () =>`);
@@ -122,7 +122,7 @@ describe("buildModule", () => {
 });
 
 describe("buildRemoteModule", () => {
-  test("builds checked fetch-backed exports for published wasm", async () => {
+  it("builds checked fetch-backed exports for published wasm", async () => {
     const source = buildRemoteModule(
       [{ exportName: "jpegDec" }, { exportName: "webpEnc" }] as const,
       {
@@ -138,7 +138,7 @@ describe("buildRemoteModule", () => {
     ]);
   });
 
-  test("reports the URL and status when published wasm cannot load", async () => {
+  it("reports the URL and status when published wasm cannot load", async () => {
     const url = "https://assets.example.com/release/webpEnc.wasm";
     const source = buildRemoteModule([{ exportName: "webpEnc" }] as const, {
       "webpEnc.wasm": url,
@@ -150,7 +150,7 @@ describe("buildRemoteModule", () => {
     );
   });
 
-  test("aborts a stalled published wasm request after 30 seconds", async () => {
+  it("aborts a stalled published wasm request after 30 seconds", async () => {
     using time = new FakeTime();
     const source = buildRemoteModule([{ exportName: "webpEnc" }] as const, {
       "webpEnc.wasm": "https://assets.example.com/release/webpEnc.wasm",
@@ -189,7 +189,7 @@ describe("buildRemoteModule", () => {
     }
   });
 
-  test("rejects a release missing one of its wasm URLs", () => {
+  it("rejects a release missing one of its wasm URLs", () => {
     expect(() =>
       buildRemoteModule([{ exportName: "jpegDec" }] as const, {}),
     ).toThrow("jpegDec.wasm");
@@ -197,7 +197,7 @@ describe("buildRemoteModule", () => {
 });
 
 describe("createPlugin", () => {
-  test("registers a resolver and loader for the wasm-bytes module", async () => {
+  it("registers a resolver and loader for the wasm-bytes module", async () => {
     const { build, loadCallbacks, resolveCallbacks } = fakePluginBuild();
     const plugin = createPlugin(() => "export const ok = true;");
     plugin.setup(build);

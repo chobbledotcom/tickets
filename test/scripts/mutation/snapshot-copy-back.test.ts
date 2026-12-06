@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { withCopyBackLock } from "#scripts/mutation/isolation-lock.ts";
 import {
@@ -73,7 +73,7 @@ const keepTwoFiles = async (
 };
 
 describe("bringing files back out of a snapshot", () => {
-  test("keeps nothing when interrupted while waiting for the copy-back lock", async () => {
+  it("keeps nothing when interrupted while waiting for the copy-back lock", async () => {
     await withCheckoutAndCopy("live\n", "copy\n", async (roots) => {
       const files = await readCopyBackFiles(roots.root, [KEPT]);
       const lockTaken = Promise.withResolvers<void>();
@@ -100,7 +100,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("copies a file the run changed into the checkout", async () => {
+  it("copies a file the run changed into the checkout", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       const run = await keepFile(roots);
 
@@ -110,7 +110,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("leaves a file the run did not change alone", async () => {
+  it("leaves a file the run did not change alone", async () => {
     await withCheckoutAndCopy("same\n", "same\n", async (roots) => {
       const before = await Deno.stat(join(roots.root, KEPT));
 
@@ -124,7 +124,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("refuses to overwrite an edit made while the run was going", async () => {
+  it("refuses to overwrite an edit made while the run was going", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       const run = await keepFile(roots, () =>
         Deno.writeTextFile(join(roots.root, KEPT), "one\ntwo\nthree\n"),
@@ -141,7 +141,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("writes no file when a later one changed during the run", async () => {
+  it("writes no file when a later one changed during the run", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       // The second kept file is edited in the checkout mid-run. Every check
       // runs before any write, so the first file must stay untouched too.
@@ -160,7 +160,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("stops when a file changes after the first checks", async () => {
+  it("stops when a file changes after the first checks", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       const files = await prepareTwoFiles(roots);
       const readTextFile = Deno.readTextFile.bind(Deno);
@@ -186,7 +186,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("puts back an already-written file when a later one fails", async () => {
+  it("puts back an already-written file when a later one fails", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       // The second kept file's copy in the work tree vanishes after the
       // preflight, so the failure lands mid-loop — after the first file has
@@ -204,7 +204,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("keeps an edit made after its own write when putting files back", async () => {
+  it("keeps an edit made after its own write when putting files back", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       // The checkout copy was edited again after this run wrote it, so the
       // undo must keep that newer edit rather than restore the pre-run text.
@@ -223,7 +223,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("still puts back later files when an earlier one cannot be read", async () => {
+  it("still puts back later files when an earlier one cannot be read", async () => {
     await withCheckoutAndCopy("one\ntwo\n", "one\n", async (roots) => {
       // The first written file has vanished from the checkout, so its restore
       // fails; the second must still be put back, and the failure reported.
@@ -248,7 +248,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("reports each file it could not put back on its own line", async () => {
+  it("reports each file it could not put back on its own line", async () => {
     await withCheckoutAndCopy("one\n", "one\n", async (roots) => {
       const run = await captureConsole(async () => {
         await putBackOwnWrites(roots.root, [
@@ -264,7 +264,7 @@ describe("bringing files back out of a snapshot", () => {
     });
   });
 
-  test("reads nothing when no files are kept", async () => {
+  it("reads nothing when no files are kept", async () => {
     await withCheckoutAndCopy("one\n", "one\n", async (roots) => {
       expect(await readCopyBackFiles(roots.root, [])).toEqual([]);
     });

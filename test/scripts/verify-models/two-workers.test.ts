@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type ClaimRequest, decideClaim } from "#payment/claim.ts";
 import {
   EMPTY_ROW_STATE,
@@ -17,7 +17,7 @@ import { registeredModel } from "./registered-model.ts";
 
 const { data: twoWorkersModelData, controls } = registeredModel("TwoWorkers");
 
-test("the stale-worker control accepts a fence belonging to the replaced run", async () => {
+it("the stale-worker control accepts a fence belonging to the replaced run", async () => {
   const clean = records(await twoWorkersModelData(), "SettleFacts");
   const corrupted = records(await controls[0].data(), "SettleFacts");
   expect(
@@ -66,7 +66,7 @@ const w1Fence = {
 };
 
 describe("two-worker claim ownership data", () => {
-  test("keeps command, time and phase as separate fence facts", async () => {
+  it("keeps command, time and phase as separate fence facts", async () => {
     const data = await twoWorkersModelData();
 
     expect(members(data, "Workers")).toEqual(
@@ -90,7 +90,7 @@ describe("two-worker claim ownership data", () => {
     );
   });
 
-  test("grants an absent row and resumes an expired claim", async () => {
+  it("grants an absent row and resumes an expired claim", async () => {
     const data = await twoWorkersModelData();
     const takes = records(data, "TakeFacts");
 
@@ -115,7 +115,7 @@ describe("two-worker claim ownership data", () => {
     }
   });
 
-  test("refuses a live claim another run holds", async () => {
+  it("refuses a live claim another run holds", async () => {
     const data = await twoWorkersModelData();
     const takes = records(data, "TakeFacts");
 
@@ -134,7 +134,7 @@ describe("two-worker claim ownership data", () => {
     }
   });
 
-  test("an exact fence releases the owner's claim", async () => {
+  it("an exact fence releases the owner's claim", async () => {
     const data = await twoWorkersModelData();
     const settles = records(data, "SettleFacts");
 
@@ -162,7 +162,7 @@ describe("two-worker claim ownership data", () => {
     });
   });
 
-  test("a fence that omits any one comparison fact never settles", async () => {
+  it("a fence that omits any one comparison fact never settles", async () => {
     const data = await twoWorkersModelData();
     const settles = records(data, "SettleFacts");
     const ownStored = {
@@ -191,7 +191,7 @@ describe("two-worker claim ownership data", () => {
     }
   });
 
-  test("a stale run cannot settle the replacement's claim", async () => {
+  it("a stale run cannot settle the replacement's claim", async () => {
     const data = await twoWorkersModelData();
     const settles = records(data, "SettleFacts");
 
@@ -208,7 +208,7 @@ describe("two-worker claim ownership data", () => {
     });
   });
 
-  test("the claim comparison refuses each omitted component on the real claim", () => {
+  it("the claim comparison refuses each omitted component on the real claim", () => {
     expect(claimHeldBy(w2Claim, w1Fence)).toBe(false);
     expect(
       claimHeldBy(w1Claim, {
@@ -234,7 +234,7 @@ describe("two-worker claim ownership data", () => {
     expect(claimHeldBy(w1Claim, w1Fence)).toBe(true);
   });
 
-  test("the row transition leaves the replacement claim untouched", () => {
+  it("the row transition leaves the replacement claim untouched", () => {
     const underW2 = grantClaim(EMPTY_ROW_STATE, w2Claim);
     expect(
       settledRowState(
@@ -254,7 +254,7 @@ describe("two-worker claim ownership data", () => {
     ).not.toBeNull();
   });
 
-  test("a live replacement claim is not taken over until it expires", () => {
+  it("a live replacement claim is not taken over until it expires", () => {
     expect(decideClaim(w2Claim, REQUEST, W2_WRITTEN)).toEqual({ kind: "held" });
     expect(decideClaim(w2Claim, REQUEST, FAR_FUTURE)).toEqual({
       kind: "resume",

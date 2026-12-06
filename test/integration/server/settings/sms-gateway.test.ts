@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
@@ -13,7 +13,7 @@ const post = (data: Record<string, string>) =>
 
 describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
   describe("POST /admin/settings/sms-gateway", () => {
-    test("saves credentials, passphrase and base URL", async () => {
+    it("saves credentials, passphrase and base URL", async () => {
       const { response } = await post({
         smsGatewayBaseUrl: "https://sms.example.com",
         smsGatewayPassphrase: "long-enough-passphrase",
@@ -35,7 +35,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(cfg!.baseUrl).toBe("https://sms.example.com");
     });
 
-    test("rejects a passphrase shorter than the minimum length", async () => {
+    it("rejects a passphrase shorter than the minimum length", async () => {
       const { response } = await post({
         smsGatewayPassphrase: "a".repeat(SMS_PASSPHRASE_MIN_LENGTH - 1),
         smsGatewayPassword: "pw",
@@ -49,7 +49,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(settings.smsGatewayPassphrase).toBe("");
     });
 
-    test("rejects any field past the input length", async () => {
+    it("rejects any field past the input length", async () => {
       // The browser maxlength on each control is skipped by a crafted POST,
       // so the server carries the cap for every single-line value, including
       // newly chosen secrets (these choose a secret, they never re-enter one
@@ -84,7 +84,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       );
     });
 
-    test("rejects a newly chosen secret past the input length", async () => {
+    it("rejects a newly chosen secret past the input length", async () => {
       const { response } = await post({
         smsGatewayBaseUrl: "https://sms.example.com",
         smsGatewayUsername: "user",
@@ -101,7 +101,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(settings.smsGatewayWebhookSecret).toBe("");
     });
 
-    test("accepts a passphrase exactly at the minimum length", async () => {
+    it("accepts a passphrase exactly at the minimum length", async () => {
       const { response } = await post({
         smsGatewayPassphrase: "a".repeat(SMS_PASSPHRASE_MIN_LENGTH),
         smsGatewayPassword: "pw",
@@ -114,7 +114,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       );
     });
 
-    test("masked secrets leave the stored values unchanged", async () => {
+    it("masked secrets leave the stored values unchanged", async () => {
       await post({
         smsGatewayPassphrase: "first-passphrase",
         smsGatewayPassword: "pw1",
@@ -133,7 +133,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(cfg!.passphrase).toBe("first-passphrase");
     });
 
-    test("empty secrets clear the stored values", async () => {
+    it("empty secrets clear the stored values", async () => {
       await post({
         smsGatewayPassphrase: "first-passphrase",
         smsGatewayPassword: "pw1",
@@ -152,7 +152,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(settings.smsGatewayPassphrase).toBe("");
     });
 
-    test("rejects an invalid server URL", async () => {
+    it("rejects an invalid server URL", async () => {
       const { response } = await post({
         smsGatewayBaseUrl: "not a url",
         smsGatewayUsername: "user",
@@ -168,7 +168,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       expect(settings.smsGatewayUsername).toBe("");
     });
 
-    test("rejects a plaintext http URL", async () => {
+    it("rejects a plaintext http URL", async () => {
       const { response } = await post({
         smsGatewayBaseUrl: "http://sms.example.com",
         smsGatewayUsername: "user",
@@ -182,7 +182,7 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
       );
     });
 
-    test("rejects localhost, internal hosts and IP addresses", async () => {
+    it("rejects localhost, internal hosts and IP addresses", async () => {
       for (const url of [
         "https://localhost",
         "https://api.localhost",

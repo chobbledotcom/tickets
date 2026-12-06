@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Flash } from "#shared/forms/flash.tsx";
 import {
   AdminPage,
@@ -42,13 +42,13 @@ const pickerTemplates = (html: string): string[] =>
 describe("the admin page shell", () => {
   beforeAll(setupAdminPageTest);
 
-  test("titles the page and puts the body inside it", () => {
+  it("titles the page and puts the body inside it", () => {
     const html = page();
 
     expectIncludesAll(html, ["<title>Page title</title>", "<p>Body</p>"]);
   });
 
-  test("names the content admin-page unless the caller names it", () => {
+  it("names the content admin-page unless the caller names it", () => {
     assertStringIncludes(page(), 'class="page-regions admin-page"');
     assertStringIncludes(
       page({ contentClassName: "wide-page" }),
@@ -56,7 +56,7 @@ describe("the admin page shell", () => {
     );
   });
 
-  test("leaves the body class alone unless a class is given", () => {
+  it("leaves the body class alone unless a class is given", () => {
     assertStringIncludes(page(), '<body data-page-family="admin">');
     assertStringIncludes(
       page({ bodyClass: "ticket-body" }),
@@ -64,12 +64,12 @@ describe("the admin page shell", () => {
     );
   });
 
-  test("previews the theme it is given", () => {
+  it("previews the theme it is given", () => {
     assert(!page().includes('data-theme="dark"'));
     assertStringIncludes(page({ theme: "dark" }), 'data-theme="dark"');
   });
 
-  test("shows the flash between the nav and the body", () => {
+  it("shows the flash between the nav and the body", () => {
     const html = page({ flash: <Flash success="Saved" /> });
 
     assertStringIncludes(html, "Saved");
@@ -77,7 +77,7 @@ describe("the admin page shell", () => {
     expect(html.indexOf("</nav>")).toBeLessThan(html.indexOf("Saved"));
   });
 
-  test("wraps an action row, and renders none when there is none", () => {
+  it("wraps an action row, and renders none when there is none", () => {
     assertStringIncludes(
       page({ actions: <a href="/admin/new">Add</a> }),
       '<p class="actions"><a href="/admin/new">Add</a></p>',
@@ -85,14 +85,14 @@ describe("the admin page shell", () => {
     assert(!page().includes('<p class="actions">'));
   });
 
-  test("carries one image picker only when storage is on", () => {
+  it("carries one image picker only when storage is on", () => {
     expect(pickerTemplates(withStorageEnabled(page))).toEqual([
       '<template id="md-image-picker">',
     ]);
     expect(pickerTemplates(withStorageDisabled(page))).toEqual([]);
   });
 
-  test("carries the shared modal and preview templates", () => {
+  it("carries the shared modal and preview templates", () => {
     expectIncludesAll(page(), [
       '<template id="admin-modal">',
       '<template id="markdown-preview">',
@@ -103,7 +103,7 @@ describe("the admin page shell", () => {
 describe("rendering an admin page to a string", () => {
   beforeAll(setupAdminPageTest);
 
-  test("marks the nav link the page belongs to", () => {
+  it("marks the nav link the page belongs to", () => {
     const html = renderAdminPageSpec({
       body: <p>Plain body</p>,
       route: "settings",
@@ -131,7 +131,7 @@ describe("the page staff and agents share", () => {
       title: "Deliveries",
     });
 
-  test("gives staff the heading the caller passed", () => {
+  it("gives staff the heading the caller passed", () => {
     const html = staffPage(OWNER_SESSION);
 
     assertStringIncludes(html, "<h1>For staff</h1>");
@@ -139,7 +139,7 @@ describe("the page staff and agents share", () => {
     assertStringIncludes(html, "<p>Run sheet</p>");
   });
 
-  test("gives an agent the bare agent header instead", () => {
+  it("gives an agent the bare agent header instead", () => {
     const html = staffPage(AGENT_SESSION);
 
     assert(!html.includes("<h1>For staff</h1>"));
@@ -153,7 +153,7 @@ describe("the page staff and agents share", () => {
 describe("the guide link of a route's area", () => {
   beforeAll(setupAdminPageTest);
 
-  test("links the guide section of the area when the page asks for it", () => {
+  it("links the guide section of the area when the page asks for it", () => {
     const html = renderAdminPageSpec({
       body: <p>Body</p>,
       guide: true,
@@ -165,7 +165,7 @@ describe("the guide link of a route's area", () => {
     assertStringIncludes(html, 'href="/admin/guide#calendar"');
   });
 
-  test("refuses to derive a guide for an area that has none", () => {
+  it("refuses to derive a guide for an area that has none", () => {
     expect(() =>
       renderAdminPageSpec({
         body: <p>Body</p>,
@@ -190,7 +190,7 @@ describe("the guide link a page names", () => {
       title: "Settings",
     });
 
-  test("links the section it names under the body", () => {
+  it("links the section it names under the body", () => {
     const html = guidePage("import-export");
 
     assertStringIncludes(html, 'href="/admin/guide#import-export"');
@@ -199,7 +199,7 @@ describe("the guide link a page names", () => {
     );
   });
 
-  test("shows no guide footer when it names none", () => {
+  it("shows no guide footer when it names none", () => {
     assert(!guidePage().includes("guide-footer"));
   });
 });
@@ -220,7 +220,7 @@ describe("the notices of a page", () => {
       title: "Database backup",
     });
 
-  test("shows an error and a success in their own channels", () => {
+  it("shows an error and a success in their own channels", () => {
     const html = noticePage({ error: "Restore failed", success: "Saved" });
 
     expectIncludesAll(html, [
@@ -230,7 +230,7 @@ describe("the notices of a page", () => {
     ]);
   });
 
-  test("puts the notices before the body and the body before the guide link", () => {
+  it("puts the notices before the body and the body before the guide link", () => {
     const html = noticePage({ error: "Restore failed" });
 
     expect(html.indexOf("Restore failed")).toBeLessThan(
@@ -241,12 +241,12 @@ describe("the notices of a page", () => {
     );
   });
 
-  test("an empty bag renders no notice", () => {
+  it("an empty bag renders no notice", () => {
     assert(!noticePage({}).includes('role="alert"'));
     assert(!noticePage().includes('role="alert"'));
   });
 
-  test("a route that the nav does not link marks nothing", () => {
+  it("a route that the nav does not link marks nothing", () => {
     const html = noticePage(undefined, "update");
 
     assert(!html.includes('class="active"'));
@@ -264,7 +264,7 @@ describe("the page that shows loaded data", () => {
     true,
   );
 
-  test("titles itself from the catalog and builds the body from the data", () => {
+  it("titles itself from the catalog and builds the body from the data", () => {
     const html = dataPage(OWNER_SESSION, { note: "Snapshot" });
 
     expectIncludesAll(html, [
@@ -276,7 +276,7 @@ describe("the page that shows loaded data", () => {
     assert(!html.includes('role="alert"'));
   });
 
-  test("shows the notices its route passes back", () => {
+  it("shows the notices its route passes back", () => {
     const html = dataPage(
       OWNER_SESSION,
       { note: "Snapshot" },
@@ -290,7 +290,7 @@ describe("the page that shows loaded data", () => {
     ]);
   });
 
-  test("links no guide when the page asks for none", () => {
+  it("links no guide when the page asks for none", () => {
     const html = dataPageRenderer("backup", "backup.page_title", () => (
       <p>Plain</p>
     ))(OWNER_SESSION, undefined);

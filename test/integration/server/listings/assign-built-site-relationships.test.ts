@@ -3,7 +3,7 @@
  *  possible, and the children form refuses a plan parent. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -40,7 +40,7 @@ describeWithEnv(
   "server listings > assign_built_site relationships",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("the create form refuses a built-site plan that joins a group", async () => {
+    it("the create form refuses a built-site plan that joins a group", async () => {
       const group = await createTestGroup({ name: "Create Form Group" });
 
       const { response } = await adminFormPost("/admin/listing", {
@@ -61,7 +61,7 @@ describeWithEnv(
       expect(await getListingWithCount(1)).toBeNull();
     });
 
-    test("the edit form refuses turning on assign-built-site inside a group", async () => {
+    it("the edit form refuses turning on assign-built-site inside a group", async () => {
       const group = await createTestGroup({ name: "Edit Form Group" });
       const listing = await createTestListing({
         groupId: group.id,
@@ -79,7 +79,7 @@ describeWithEnv(
       );
     });
 
-    test("the edit form allows removing the group from a built-site plan", async () => {
+    it("the edit form allows removing the group from a built-site plan", async () => {
       const group = await createTestGroup({ name: "Edit Removal Group" });
       const plan = await createTestListing({
         assignBuiltSite: true,
@@ -95,7 +95,7 @@ describeWithEnv(
       expect(await listingGroups.getIds(plan.id)).toEqual([]);
     });
 
-    test("the edit form refuses turning on assign-built-site while children exist", async () => {
+    it("the edit form refuses turning on assign-built-site while children exist", async () => {
       const { parent } = await makeParent({
         children: [{ name: "Gated Child" }],
         parent: { name: "Gated Parent" },
@@ -109,7 +109,7 @@ describeWithEnv(
       );
     });
 
-    test("the children form refuses children for a built-site plan", async () => {
+    it("the children form refuses children for a built-site plan", async () => {
       const plan = await createTestListing({
         assignBuiltSite: true,
         initialSiteMonths: 1,

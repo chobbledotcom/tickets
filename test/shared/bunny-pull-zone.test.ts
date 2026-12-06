@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -42,7 +42,7 @@ describeWithEnv(
   "getEdgeScript",
   { env: { BUNNY_API_KEY: "test-bunny-key", BUNNY_SCRIPT_ID: "99" } },
   () => {
-    test("returns edge script data on success", async () => {
+    it("returns edge script data on success", async () => {
       const response = edgeScriptResponse(SINGLE_PULL_ZONE);
       await withMocks(
         () => stubFetch(new Response(JSON.stringify(response))),
@@ -53,7 +53,7 @@ describeWithEnv(
       );
     });
 
-    test("returns error when API request fails", async () => {
+    it("returns error when API request fails", async () => {
       await withMocks(
         () => stubFetch(new Response("Unauthorized", { status: 401 })),
         async () => {
@@ -66,7 +66,7 @@ describeWithEnv(
       );
     });
 
-    test("extracts errorKey from JSON error response", async () => {
+    it("extracts errorKey from JSON error response", async () => {
       const jsonBody = JSON.stringify({
         ErrorKey: "script.not_found",
         Message: "Script not found.",
@@ -90,7 +90,7 @@ describeWithEnv(
   "findPullZoneId",
   { env: { BUNNY_API_KEY: "test-bunny-key", BUNNY_SCRIPT_ID: "99" } },
   () => {
-    test("returns pull zone ID from first linked pull zone", async () => {
+    it("returns pull zone ID from first linked pull zone", async () => {
       const response = edgeScriptResponse(SINGLE_PULL_ZONE);
       await withMocks(
         () => stubFetch(new Response(JSON.stringify(response))),
@@ -101,7 +101,7 @@ describeWithEnv(
       );
     });
 
-    test("returns error when no linked pull zones", async () => {
+    it("returns error when no linked pull zones", async () => {
       await withMocks(
         () => stubFetch(new Response(JSON.stringify(edgeScriptResponse([])))),
         async () => {
@@ -114,7 +114,7 @@ describeWithEnv(
       );
     });
 
-    test("returns error when edge script API fails", async () => {
+    it("returns error when edge script API fails", async () => {
       await withMocks(
         () => stubFetch(new Response("Unauthorized", { status: 401 })),
         async () => {
@@ -127,7 +127,7 @@ describeWithEnv(
       );
     });
 
-    test("goes through the bunnyCdnApi.getEdgeScript entry", async () => {
+    it("goes through the bunnyCdnApi.getEdgeScript entry", async () => {
       await expectViaReplacedEdgeScript(() => bunnyCdnApi.findPullZoneId(), {
         id: 222,
         ok: true,
@@ -148,15 +148,15 @@ describeWithEnv(
       expect(result).toEqual({ hostname: "mysite.b-cdn.net", ok: true });
     };
 
-    test("converts .bunny.run hostname to .b-cdn.net", async () => {
+    it("converts .bunny.run hostname to .b-cdn.net", async () => {
       await expectCdnHostname("https://mysite.bunny.run");
     });
 
-    test("passes through already-correct b-cdn.net hostname", async () => {
+    it("passes through already-correct b-cdn.net hostname", async () => {
       await expectCdnHostname("mysite.b-cdn.net");
     });
 
-    test("returns error when edge script API fails", async () => {
+    it("returns error when edge script API fails", async () => {
       await withMocks(
         () => stubFetch(new Response("Not found", { status: 404 })),
         async () => {
@@ -169,7 +169,7 @@ describeWithEnv(
       );
     });
 
-    test("goes through the bunnyCdnApi.getEdgeScript entry", async () => {
+    it("goes through the bunnyCdnApi.getEdgeScript entry", async () => {
       await expectViaReplacedEdgeScript(() => bunnyCdnApi.getCdnHostname(), {
         hostname: "mysite.b-cdn.net",
         ok: true,
@@ -182,7 +182,7 @@ describeWithEnv(
   "updatePullZone",
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
-    test("sends POST to pull zone with settings payload", async () => {
+    it("sends POST to pull zone with settings payload", async () => {
       using fetchStub = stubFetch(new Response());
       const result = await bunnyCdnApi.updatePullZone(99, {
         DisableCookies: false,
@@ -200,7 +200,7 @@ describeWithEnv(
       expect(body.DisableCookies).toBe(false);
     });
 
-    test("returns error on API failure", async () => {
+    it("returns error on API failure", async () => {
       using _fetch = stubFetch(new Response("Server Error", { status: 500 }));
       const result = await bunnyCdnApi.updatePullZone(99, {
         DisableCookies: false,
@@ -245,7 +245,7 @@ describeWithEnv(
       findPullZoneId: () => Promise.resolve({ id: 12345, ok: true as const }),
     };
 
-    test("adds the hostname, loads a free certificate, and forces SSL, in that order", async () => {
+    it("adds the hostname, loads a free certificate, and forces SSL, in that order", async () => {
       await withMockBunnyCdnApi(fixedPullZone, async () => {
         using fetchStub = stubFetch(NO_CONTENT());
 
@@ -272,7 +272,7 @@ describeWithEnv(
       });
     });
 
-    test("carries on after a hostname that is already registered, and stops on any other error key", async () => {
+    it("carries on after a hostname that is already registered, and stops on any other error key", async () => {
       await withMockBunnyCdnApi(fixedPullZone, async () => {
         const failure = (errorKey: string) =>
           new Response(JSON.stringify({ ErrorKey: errorKey, Message: "No." }), {
@@ -309,7 +309,7 @@ describeWithEnv(
       [1, "Load free certificate failed (500): boom"],
       [2, "Set force SSL failed (500): boom"],
     ] as const) {
-      test(`names the step that failed: ${message}`, async () => {
+      it(`names the step that failed: ${message}`, async () => {
         await withMockBunnyCdnApi(fixedPullZone, async () => {
           using _fetch = stubFetch(
             ...afterSuccesses(

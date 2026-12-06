@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   getGroupPackagePrices,
   getListingsByGroupId,
@@ -130,7 +130,7 @@ describeWithEnv(
   "server > duplication copies parent/child edges",
   { db: true },
   () => {
-    test("duplicating a parent copies its child edges onto the copy", async () => {
+    it("duplicating a parent copies its child edges onto the copy", async () => {
       const { parent, child } = await makeParent({
         children: [{ name: "Add-on" }],
         parent: { name: "Base unit" },
@@ -144,7 +144,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
     });
 
-    test("duplicating a parent whose child became a parent skips the invalid edge", async () => {
+    it("duplicating a parent whose child became a parent skips the invalid edge", async () => {
       // A nested state the editor forbids but `setChildIds` can force: the child
       // C is both a child of P and a parent of D. Re-validating the copy's edge
       // P'->C fails (a child can't be a parent), so the copy gets no gate rather
@@ -162,7 +162,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(copy.id)).toEqual([]);
     });
 
-    test("duplicating a parent whose child carries a {parent,child}-scoped opt-in add-on warns and does not silently copy a gateless standalone", async () => {
+    it("duplicating a parent whose child carries a {parent,child}-scoped opt-in add-on warns and does not silently copy a gateless standalone", async () => {
       // The child has an active opt-in add-on scoped to {originalParent, child}
       // (valid originally — reachable from the original parent's page). On the
       // COPY the add-on is reachable only through the original parent and the
@@ -197,7 +197,7 @@ describeWithEnv(
       await expectFlashRedirect("/admin", expectedMessage, false)(response);
     });
 
-    test("duplicating a non-parent listing adds no edges", async () => {
+    it("duplicating a non-parent listing adds no edges", async () => {
       const standalone = await createTestListing({ name: "Standalone" });
 
       const copy = await duplicateTestListing(standalone.id, {
@@ -207,7 +207,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(copy.id)).toEqual([]);
     });
 
-    test("duplicating a child yields a standalone copy with no edges", async () => {
+    it("duplicating a child yields a standalone copy with no edges", async () => {
       const { parent, child } = await makeParent({
         children: [{ name: "Child" }],
         parent: { name: "Parent" },
@@ -221,7 +221,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
     });
 
-    test("group duplicate remaps an intra-group parent/child edge to the clones", async () => {
+    it("group duplicate remaps an intra-group parent/child edge to the clones", async () => {
       const { child, group } = await makeParent({
         children: [{ name: "Group child" }],
         group: { name: "Bundle" },
@@ -244,7 +244,7 @@ describeWithEnv(
       expect(childCopy.id).not.toBe(child.id);
     });
 
-    test("group duplicate keeps an edge to a child outside the group", async () => {
+    it("group duplicate keeps an edge to a child outside the group", async () => {
       const group = await createTestGroup({ name: "External" });
       const parent = await createTestListing({
         groupId: group.id,
@@ -267,7 +267,7 @@ describeWithEnv(
       ]);
     });
 
-    test("group duplicate remaps an incoming edge from a parent outside the group", async () => {
+    it("group duplicate remaps an incoming edge from a parent outside the group", async () => {
       // When a cloned member is a CHILD whose parent lives OUTSIDE the
       // group, the incoming `outsideParent -> clonedChild` edge must be
       // recreated, so the clone stays a child (never standalone-bookable) — the
@@ -297,7 +297,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(childCopy.id)).toEqual([]);
     });
 
-    test("group duplicate whose cloned parent's edge copy fails surfaces a warning and leaves no gateless clone", async () => {
+    it("group duplicate whose cloned parent's edge copy fails surfaces a warning and leaves no gateless clone", async () => {
       const group = await createTestGroup({ name: "Stranded bundle" });
       const parent = await createTestListing({
         groupId: group.id,
@@ -336,7 +336,7 @@ describeWithEnv(
       );
     });
 
-    test("group duplicate surfaces a warning when an incoming external-parent edge fails re-validation", async () => {
+    it("group duplicate surfaces a warning when an incoming external-parent edge fails re-validation", async () => {
       const { child, group, outsideParent } =
         await makeExternalBundle("Incoming bundle");
       await optInAddOnScopedTo("Child-only extra", [child.id]);
@@ -370,7 +370,7 @@ describeWithEnv(
       );
     });
 
-    test("a member-only-child group's cloned child 404s on its own ticket page", async () => {
+    it("a member-only-child group's cloned child 404s on its own ticket page", async () => {
       await enablePublicSite();
       const { group } = await makeExternalBundle("Outside-parent bundle");
 
@@ -388,7 +388,7 @@ describeWithEnv(
       expect(response.status).toBe(404);
     });
 
-    test("duplicating a package member copies its price, quantity, and per-day overrides", async () => {
+    it("duplicating a package member copies its price, quantity, and per-day overrides", async () => {
       const { getGroupDayPrices } = await import("#db/listing-prices.ts");
       const group = await createTestGroup({ isPackage: true, name: "Bundle" });
       const source = await createTestListing({
@@ -432,7 +432,7 @@ describeWithEnv(
       );
     });
 
-    test("does not copy a package override for a group the duplicate did not join", async () => {
+    it("does not copy a package override for a group the duplicate did not join", async () => {
       const { queryAll } = await import("#db/client.ts");
       const group = await createTestGroup({
         isPackage: true,
@@ -458,7 +458,7 @@ describeWithEnv(
       ).toEqual([]);
     });
 
-    test("duplicating a parent into a package keeps children when visible, drops them when hidden", async () => {
+    it("duplicating a parent into a package keeps children when visible, drops them when hidden", async () => {
       const child = await createTestListing({ name: "Child" });
       const parent = await createTestListing({
         maxAttendees: 10,

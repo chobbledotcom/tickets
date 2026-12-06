@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sql, sqlName } from "#db/sql.ts";
 import { runSumupRecovery } from "#shared/sumup/recovery-run.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -32,7 +32,7 @@ const withStateWriteFault = <T>(body: () => Promise<T>): Promise<T> =>
   );
 
 describeWithEnv("server > SumUp recovery crash windows", { db: true }, () => {
-  test("finishes the row on the next check when the state write failed", async () => {
+  it("finishes the row on the next check when the state write failed", async () => {
     // The booking commits and then the row cannot be moved. Nothing is lost:
     // the row is still due, the next check replays the same answer, and the
     // buyer is not booked twice.

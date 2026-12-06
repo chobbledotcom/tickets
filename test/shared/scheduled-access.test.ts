@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkScheduledAccess,
   scheduledResponse,
@@ -20,13 +20,13 @@ const request = (
   });
 
 describe("scheduled access", () => {
-  test("leaves every other path to the normal app", () => {
+  it("leaves every other path to the normal app", () => {
     expect(
       checkScheduledAccess(request("GET", undefined, "/health"), undefined),
     ).toEqual({ kind: "not_scheduled" });
   });
 
-  test("hides every non-POST method", () => {
+  it("hides every non-POST method", () => {
     for (const method of ["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       expect(
         checkScheduledAccess(
@@ -37,7 +37,7 @@ describe("scheduled access", () => {
     }
   });
 
-  test("hides POST when the active key is unset", () => {
+  it("hides POST when the active key is unset", () => {
     expect(
       checkScheduledAccess(
         request("POST", scheduledAuthorization().authorization),
@@ -46,7 +46,7 @@ describe("scheduled access", () => {
     ).toEqual({ kind: "rejected", status: 404 });
   });
 
-  test("rejects missing, malformed, and wrong bearer values", () => {
+  it("rejects missing, malformed, and wrong bearer values", () => {
     for (const authorization of [
       undefined,
       `Basic ${TEST_SCHEDULED_KEY}`,
@@ -63,7 +63,7 @@ describe("scheduled access", () => {
     }
   });
 
-  test("accepts only the configured key", () => {
+  it("accepts only the configured key", () => {
     expect(
       checkScheduledAccess(
         request("POST", scheduledAuthorization().authorization),
@@ -72,7 +72,7 @@ describe("scheduled access", () => {
     ).toEqual({ kind: "authorized" });
   });
 
-  test("accepts the configured key with a trailing path slash", () => {
+  it("accepts the configured key with a trailing path slash", () => {
     expect(
       checkScheduledAccess(
         request("POST", scheduledAuthorization().authorization, "/scheduled/"),
@@ -81,7 +81,7 @@ describe("scheduled access", () => {
     ).toEqual({ kind: "authorized" });
   });
 
-  test("returns an empty no-store response for every outcome", async () => {
+  it("returns an empty no-store response for every outcome", async () => {
     for (const status of [204, 401, 404, 503] as const) {
       const response = scheduledResponse(status);
       expect(response.status).toBe(status);
@@ -90,7 +90,7 @@ describe("scheduled access", () => {
     }
   });
 
-  test("adds a bearer challenge only to an unauthorized response", () => {
+  it("adds a bearer challenge only to an unauthorized response", () => {
     expect(scheduledResponse(401).headers.get("www-authenticate")).toBe(
       "Bearer",
     );

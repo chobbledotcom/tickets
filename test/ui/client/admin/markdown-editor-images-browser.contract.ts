@@ -15,7 +15,7 @@
 import { Buffer } from "node:buffer";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Locator, Page } from "playwright";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
@@ -85,7 +85,7 @@ describeWithBrowser(
       await typeIntoEditorBody(page, text);
     };
 
-    test("shows the library's thumbnails, in name order", async () => {
+    it("shows the library's thumbnails, in name order", async () => {
       // Lighthouse is made first, so id order differs from name order and the
       // assert proves the names, not the row order.
       await makeImage("Lighthouse");
@@ -109,7 +109,7 @@ describeWithBrowser(
       });
     });
 
-    test("reaches a long library's lower rows by scrolling the grid", async () => {
+    it("reaches a long library's lower rows by scrolling the grid", async () => {
       /* jscpd:ignore-start -- a list of strings, not code */
       const names = [
         "Alder",
@@ -171,7 +171,7 @@ describeWithBrowser(
       });
     });
 
-    test("inserts the chosen image at the caret and keeps the surrounding words", async () => {
+    it("inserts the chosen image at the caret and keeps the surrounding words", async () => {
       const harbour = await makeImage("Harbour");
       await withPage(async (page) => {
         await openEditorAndType(page, "Where to find us");
@@ -194,7 +194,7 @@ describeWithBrowser(
       });
     });
 
-    test("uploads a new image and inserts it at the caret", async () => {
+    it("uploads a new image and inserts it at the caret", async () => {
       await withPage(async (page) => {
         await openEditorAndType(page, "Fresh from the camera.");
         await page.keyboard.press("Enter");
@@ -243,7 +243,7 @@ describeWithBrowser(
       });
     });
 
-    test("stores the short reference through a real save and shows it on reopen", async () => {
+    it("stores the short reference through a real save and shows it on reopen", async () => {
       const harbour = await makeImage("Harbour");
       await withPage(async (page) => {
         await openPageEditor(page);
@@ -280,7 +280,7 @@ describeWithBrowser(
       });
     });
 
-    test("the preview renders the chosen image's address and its alt text", async () => {
+    it("the preview renders the chosen image's address and its alt text", async () => {
       await makeImage("Harbour");
       await withPage(async (page) => {
         await openEditorAndType(page, "The harbour from the sea.");
@@ -298,7 +298,7 @@ describeWithBrowser(
       });
     });
 
-    test("a plain-text edit and a visual/markdown switch keep the content", async () => {
+    it("a plain-text edit and a visual/markdown switch keep the content", async () => {
       await makeImage("Harbour");
       await withPage(async (page) => {
         await openEditorAndType(page, "Written in the visual editor.");
@@ -350,7 +350,7 @@ describeWithBrowser(
       expect(answered.content).toBe("Unchanged words.");
     };
 
-    test("says the library is empty and offers nothing to choose", async () => {
+    it("says the library is empty and offers nothing to choose", async () => {
       await withPage(async (page) => {
         const answered = await openDialogOverUnchangedWords(
           page,
@@ -361,7 +361,7 @@ describeWithBrowser(
       });
     });
 
-    test("the page stays usable behind the window, and the dim follows the focus", async () => {
+    it("the page stays usable behind the window, and the dim follows the focus", async () => {
       await makeImage("Harbour");
       await withPage(async (page) => {
         await openPageEditor(page);
@@ -397,7 +397,7 @@ describeWithBrowser(
       });
     });
 
-    test("closes on Escape and puts focus back in the editor", async () => {
+    it("closes on Escape and puts focus back in the editor", async () => {
       await makeImage("Harbour");
       await withPage(async (page) => {
         await openPageEditor(page);
@@ -409,7 +409,7 @@ describeWithBrowser(
       });
     });
 
-    test("stays closed when the library answers after the owner dismissed it", async () => {
+    it("stays closed when the library answers after the owner dismissed it", async () => {
       await makeImage("Harbour");
       await withPage(async (page) => {
         // The gate holds the answer until Escape has dismissed the window,
@@ -443,7 +443,7 @@ describeWithBrowser(
         expect(await page.locator(DIALOG).count()).toBe(0);
       });
     });
-    test("the new listing form's Images field opens the shared picker", async () => {
+    it("the new listing form's Images field opens the shared picker", async () => {
       await makeImage("Harbour");
       await withPage(async (page) => {
         await page.goto("/admin/listing/new?template=physical-product");

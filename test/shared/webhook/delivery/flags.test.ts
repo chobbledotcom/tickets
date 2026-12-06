@@ -1,6 +1,6 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
@@ -65,7 +65,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
     );
   };
 
-  test("logs a failed pending-flag settle batch locally", async () => {
+  it("logs a failed pending-flag settle batch locally", async () => {
     // The accepted send earned a flag clear, but the batch died one database
     // call. Starving the budget one call short makes the batch fail: the
     // failure reaches the log, and the accepted send's report is not
@@ -116,7 +116,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
     );
   });
 
-  test("a rejected send with owned flags reports but writes no failure line", async () => {
+  it("a rejected send with owned flags reports but writes no failure line", async () => {
     // The booking's sends own the attendee's pending flags. The webhook is
     // refused, so the flag must stay up for the admin, the unexpected
     // rejection must still reach the log and alert, and no failure activity
@@ -140,7 +140,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
     );
   });
 
-  test("a send that dies before its deliveries keeps both flags up", async () => {
+  it("a send that dies before its deliveries keeps both flags up", async () => {
     // The email send's answer-lines read dies before any delivery was
     // attempted: no side's outcome is known. Both flags stay up for the
     // admin, the error reports, and no failure activity is written.
@@ -181,7 +181,7 @@ describeWithEnv("registration delivery flags", { db: true }, () => {
     );
   });
 
-  test("an owner-only copy never clears the buyer's email flag", async () => {
+  it("an owner-only copy never clears the buyer's email flag", async () => {
     // The attendee carries no address, so the send delivers the owner's
     // admin copy alone. The owner's copy is accepted, but it is not the
     // buyer's confirmation: the flag that says the buyer's confirmation is

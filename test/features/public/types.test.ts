@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   applyHiddenNoindex,
   applyNoindex,
@@ -8,26 +8,26 @@ import {
 } from "#routes/public/types.ts";
 
 describe("public ticket route helpers", () => {
-  test("reads one or more listing slugs", () => {
+  it("reads one or more listing slugs", () => {
     expect(parseSlugs("a+")).toEqual(["a"]);
     expect(parseSlugs("first")).toEqual(["first"]);
     expect(parseSlugs("first+second+")).toEqual(["first", "second"]);
   });
 
-  test("keeps the closed-registration message", () => {
+  it("keeps the closed-registration message", () => {
     expect(REGISTRATION_CLOSED_SUBMIT_MESSAGE).toBe(
       "Sorry, registration closed while you were submitting.",
     );
   });
 
-  test("marks a response for the robots middleware", () => {
+  it("marks a response for the robots middleware", () => {
     const response = new Response();
 
     expect(applyNoindex(response)).toBe(response);
     expect(response.headers.get("x-robots-noindex")).toBe("true");
   });
 
-  test("marks only a hidden page", () => {
+  it("marks only a hidden page", () => {
     const visibleResponse = new Response();
     const hiddenResponse = new Response();
 

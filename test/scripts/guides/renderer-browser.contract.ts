@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser, Page } from "playwright";
 import sharp from "sharp";
 import { startGuideRenderServer } from "#scripts/guides/render/server.ts";
@@ -154,7 +154,7 @@ describe("guide renderer browser contract", () => {
     return result;
   };
 
-  test("shows the first frame and hides nothing before a focus", () =>
+  it("shows the first frame and hides nothing before a focus", () =>
     withRendererPage(async (page) => {
       const result = await showsFrame(page, 0, "frame-00001.jpg", isRed);
       expect(result.camera.zoom).toBe(1);
@@ -165,14 +165,14 @@ describe("guide renderer browser contract", () => {
       ).toBe("1");
     }));
 
-  test("zooms into a focused rectangle and changes frame on time", () =>
+  it("zooms into a focused rectangle and changes frame on time", () =>
     withRendererPage(async (page) => {
       const focused = await showsFrame(page, 300, "frame-00001.jpg", isRed);
       expect(focused.camera.zoom).toBeGreaterThan(1);
       await showsFrame(page, 1100, "frame-00002.jpg", isBlue);
     }));
 
-  test("paints at the guide's device scale so a zoom keeps its detail", async () => {
+  it("paints at the guide's device scale so a zoom keeps its detail", async () => {
     const page = await newGuidePage(
       browser,
       VIEWPORT,

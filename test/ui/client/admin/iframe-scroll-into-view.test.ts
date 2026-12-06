@@ -1,6 +1,6 @@
 import type { iframeResizer } from "@iframe-resizer/child";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initIframeScrollIntoView } from "#src/ui/client/admin/iframe-scroll-into-view.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
@@ -23,7 +23,7 @@ describe("iframe scroll into view", () => {
     return calls;
   };
 
-  test("scrolls the parent to the iframe's top-left corner", () => {
+  it("scrolls the parent to the iframe's top-left corner", () => {
     installDom("<div data-scroll-into-view></div>");
     const calls = installParentIframe();
 
@@ -32,7 +32,7 @@ describe("iframe scroll into view", () => {
     expect(calls).toEqual([[0, 0]]);
   });
 
-  test("does nothing when the page carries no scroll target", () => {
+  it("does nothing when the page carries no scroll target", () => {
     installDom("<div></div>");
     const calls = installParentIframe();
 
@@ -41,7 +41,7 @@ describe("iframe scroll into view", () => {
     expect(calls).toEqual([]);
   });
 
-  test("does nothing when the child bundle has not created the handle", () => {
+  it("does nothing when the child bundle has not created the handle", () => {
     installDom("<div data-scroll-into-view></div>");
 
     expect(() => initIframeScrollIntoView()).not.toThrow();

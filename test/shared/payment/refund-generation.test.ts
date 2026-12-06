@@ -1,13 +1,13 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { requireRefundGeneration } from "#payment/refund-generation.ts";
 
 const REFUSAL = "Refund generation must be a positive safe integer";
 
 describe("refusing a refund generation that cannot be stored exactly", () => {
   for (const generation of [1, 2, Number.MAX_SAFE_INTEGER]) {
-    test(`accepts generation ${generation}`, () => {
-      expect(requireRefundGeneration(generation)).toBeUndefined();
+    it(`accepts generation ${generation}`, () => {
+      expect(requireRefundGeneration(generation)).toBe(undefined);
     });
   }
 
@@ -21,7 +21,7 @@ describe("refusing a refund generation that cannot be stored exactly", () => {
     ["is too large to hold exactly", Number.MAX_SAFE_INTEGER + 1],
     ["has no end", Number.POSITIVE_INFINITY],
   ] as const) {
-    test(`refuses a generation that ${name}`, () => {
+    it(`refuses a generation that ${name}`, () => {
       expect(() => requireRefundGeneration(generation)).toThrow(REFUSAL);
     });
   }

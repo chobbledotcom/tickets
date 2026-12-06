@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   adminUserDeletePage,
   adminUserNewPage,
@@ -28,7 +28,7 @@ const displayUser = (overrides: Partial<DisplayUser> = {}): DisplayUser => ({
 describe("adminUsersPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders statuses and links each username to its manage page", () => {
+  it("renders statuses and links each username to its manage page", () => {
     const users: DisplayUser[] = [
       displayUser(),
       displayUser({
@@ -62,7 +62,7 @@ describe("adminUsersPage", () => {
     assert(!html.includes("/delete"));
   });
 
-  test("renders Invite Expired status for expired invite", () => {
+  it("renders Invite Expired status for expired invite", () => {
     const users: DisplayUser[] = [
       displayUser(),
       displayUser({
@@ -81,7 +81,7 @@ describe("adminUsersPage", () => {
     assertStringIncludes(html, "Invite Expired");
   });
 
-  test("renders invite, success, and error messages when provided", () => {
+  it("renders invite, success, and error messages when provided", () => {
     const users: DisplayUser[] = [
       {
         activated: true,
@@ -108,7 +108,7 @@ describe("adminUsersPage", () => {
     ]);
   });
 
-  test("marks the Users nav link active and links to the roles guide", () => {
+  it("marks the Users nav link active and links to the roles guide", () => {
     const html = adminUsersPage([displayUser()], OWNER_SESSION, {
       inviteLink: "",
     });
@@ -118,7 +118,7 @@ describe("adminUsersPage", () => {
     ]);
   });
 
-  test("shows an agent user's single assigned agent name", () => {
+  it("shows an agent user's single assigned agent name", () => {
     const html = adminUsersPage(
       [
         displayUser({
@@ -139,7 +139,7 @@ describe("adminUsersPage", () => {
 describe("adminUserDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders delete confirmation form with username", () => {
+  it("renders delete confirmation form with username", () => {
     const user: DisplayUser = {
       activated: true,
       adminLevel: "manager",
@@ -158,7 +158,7 @@ describe("adminUserDeletePage", () => {
     ]);
   });
 
-  test("renders error message when provided", () => {
+  it("renders error message when provided", () => {
     const user: DisplayUser = {
       activated: true,
       adminLevel: "owner",
@@ -203,14 +203,14 @@ describe("adminUsersPage agent names", () => {
       { inviteLink: "" },
     );
 
-  test("joins several agent names with a comma and a space", () => {
+  it("joins several agent names with a comma and a space", () => {
     assertStringIncludes(
       agentRow(["Van 1", "Van 2"]),
       "<small>Van 1, Van 2</small>",
     );
   });
 
-  test("shows the placeholder when an agent user has no agents", () => {
+  it("shows the placeholder when an agent user has no agents", () => {
     assertStringIncludes(agentRow([]), "<small>No agents assigned</small>");
   });
 });
@@ -218,7 +218,7 @@ describe("adminUsersPage agent names", () => {
 describe("adminUserNewPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the invite form with its title, heading, and button", () => {
+  it("renders the invite form with its title, heading, and button", () => {
     const html = adminUserNewPage(OWNER_SESSION, []);
     expectIncludesAll(html, [
       "<title>Invite User</title>",
@@ -229,13 +229,13 @@ describe("adminUserNewPage", () => {
     ]);
   });
 
-  test("omits the agent selector when no agents exist", () => {
+  it("omits the agent selector when no agents exist", () => {
     const html = adminUserNewPage(OWNER_SESSION, []);
     assert(!html.includes("Assigned logistics agents"));
     assert(!html.includes('name="agentIds"'));
   });
 
-  test("renders the agent selector with its legend, hint, and class", () => {
+  it("renders the agent selector with its legend, hint, and class", () => {
     const html = adminUserNewPage(OWNER_SESSION, VANS);
     expectIncludesAll(html, [
       '<fieldset class="checkboxes">',
@@ -247,7 +247,7 @@ describe("adminUserNewPage", () => {
     ]);
   });
 
-  test("renders the agent selector for exactly one agent", () => {
+  it("renders the agent selector for exactly one agent", () => {
     const html = adminUserNewPage(OWNER_SESSION, [VANS[0] as LogisticsAgent]);
     expectIncludesAll(html, ['name="agentIds"', "Van 1"]);
   });
@@ -256,7 +256,7 @@ describe("adminUserNewPage", () => {
 describe("UserAgentsPanel", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the heading, selector, and save button when agents exist", () => {
+  it("renders the heading, selector, and save button when agents exist", () => {
     const html = panelHtml(VANS);
     expectIncludesAll(html, [
       "<h2>Assigned agents for driver</h2>",
@@ -270,13 +270,13 @@ describe("UserAgentsPanel", () => {
     assert(!html.includes("No logistics agents exist yet"));
   });
 
-  test("renders the form for exactly one agent", () => {
+  it("renders the form for exactly one agent", () => {
     const html = panelHtml([VANS[0] as LogisticsAgent]);
     expectIncludesAll(html, ["Save Agents", 'name="agentIds"']);
     assert(!html.includes("No logistics agents exist yet"));
   });
 
-  test("links to Logistics when no agents exist", () => {
+  it("links to Logistics when no agents exist", () => {
     const html = panelHtml([]);
     expectIncludesAll(html, [
       "<h2>Assigned agents for driver</h2>",

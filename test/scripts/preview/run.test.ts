@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   PREVIEW_USAGE,
   type PreviewIo,
@@ -87,7 +87,7 @@ describe("runPreview", () => {
     ];
 
     for (const [label, args] of bad) {
-      test(`refuses ${label}`, async () => {
+      it(`refuses ${label}`, async () => {
         const { err, io } = harness(args);
 
         expect(await runPreview(io)).toBe(1);
@@ -96,7 +96,7 @@ describe("runPreview", () => {
     }
   });
 
-  test("needs the account key", async () => {
+  it("needs the account key", async () => {
     const { err, io } = harness(["remove", "branch"], {});
 
     expect(await runPreview(io)).toBe(1);
@@ -106,7 +106,7 @@ describe("runPreview", () => {
   });
 
   describe("ensure", () => {
-    test("prints the output lines for the workflow and nothing else on stdout", async () => {
+    it("prints the output lines for the workflow and nothing else on stdout", async () => {
       const { bunny, io, out, reads } = harness([
         "ensure",
         "fix/a",
@@ -129,7 +129,7 @@ describe("runPreview", () => {
       ).toEqual(["encryption-key", "task-key", "staging-key"]);
     });
 
-    test("names the preview and says whether it published", async () => {
+    it("names the preview and says whether it published", async () => {
       const { err, io } = harness(["ensure", "fix/a", "bundle.ts"]);
 
       await runPreview(io);
@@ -140,7 +140,7 @@ describe("runPreview", () => {
       );
     });
 
-    test("says when the caller must deploy the code", async () => {
+    it("says when the caller must deploy the code", async () => {
       const bunny = fakeBunny();
       const first = harness(["ensure", "fix/a", "bundle.ts"], ENV, { bunny });
       await runPreview(first.io);
@@ -151,7 +151,7 @@ describe("runPreview", () => {
       expect(second.err[0]).toContain("did not publish the code");
     });
 
-    test("never prints a secret value", async () => {
+    it("never prints a secret value", async () => {
       const { err, io, out } = harness(["ensure", "fix/a", "bundle.ts"]);
 
       await runPreview(io);
@@ -167,7 +167,7 @@ describe("runPreview", () => {
       }
     });
 
-    test("fails before any Bunny call when a copied secret is missing", async () => {
+    it("fails before any Bunny call when a copied secret is missing", async () => {
       const { bunny, err, io } = harness(["ensure", "b", "bundle.ts"], {
         ...ENV,
         HOST_EMAIL_API_KEY: undefined,
@@ -182,7 +182,7 @@ describe("runPreview", () => {
   });
 
   describe("remove", () => {
-    test("deletes the preview of the branch and says what it deleted", async () => {
+    it("deletes the preview of the branch and says what it deleted", async () => {
       const bunny = fakeBunny();
       await runPreview(harness(["ensure", "fix/a", "b.ts"], ENV, { bunny }).io);
       const { err, io, out } = harness(["remove", "fix/a"], ENV, { bunny });
@@ -195,14 +195,14 @@ describe("runPreview", () => {
       expect(bunny.scripts.size).toBe(0);
     });
 
-    test("succeeds when there is nothing to delete", async () => {
+    it("succeeds when there is nothing to delete", async () => {
       const { err, io } = harness(["remove", "fix/a"]);
 
       expect(await runPreview(io)).toBe(0);
       expect(err[0]).toMatch(/does not exist\. Nothing to delete\.$/);
     });
 
-    test("deletes the Stripe webhooks of the site, and no others", async () => {
+    it("deletes the Stripe webhooks of the site, and no others", async () => {
       const bunny = fakeBunny();
       await runPreview(harness(["ensure", "fix/a", "b.ts"], ENV, { bunny }).io);
       const stripe = fakeStripe([
@@ -223,7 +223,7 @@ describe("runPreview", () => {
       ).toBe(true);
     });
 
-    test("needs the Stripe key, before it deletes anything", async () => {
+    it("needs the Stripe key, before it deletes anything", async () => {
       const bunny = fakeBunny();
       await runPreview(harness(["ensure", "fix/a", "b.ts"], ENV, { bunny }).io);
       const { err, io } = harness(
@@ -241,7 +241,7 @@ describe("runPreview", () => {
   });
 
   describe("configure", () => {
-    test("sets up the site at its stable address, and needs no Bunny key", async () => {
+    it("sets up the site at its stable address, and needs no Bunny key", async () => {
       const { err, io, out, sent } = harness(
         ["configure", "https://site-1.bunny.run"],
         { ...ENV, BUNNY_ACCESS_KEY: undefined },
@@ -255,7 +255,7 @@ describe("runPreview", () => {
       expect(sent[0]).toBe("https://site-1.b-cdn.net/setup/");
     });
 
-    test("names the secrets that the setup misses", async () => {
+    it("names the secrets that the setup misses", async () => {
       const { err, io, sent } = harness(
         ["configure", "https://site-1.bunny.run"],
         {
@@ -271,7 +271,7 @@ describe("runPreview", () => {
       expect(sent).toEqual([]);
     });
 
-    test("fails with the reason when the site never answers", async () => {
+    it("fails with the reason when the site never answers", async () => {
       const { err, io } = harness(
         ["configure", "https://site-1.bunny.run"],
         ENV,
@@ -289,7 +289,7 @@ describe("runPreview", () => {
     ["ensure", "b", "bundle.ts"],
     ["remove", "b"],
   ]) {
-    test(`${args[0]} fails with the Bunny error`, async () => {
+    it(`${args[0]} fails with the Bunny error`, async () => {
       const { err, io } = harness(args, ENV, {
         bunny: fakeBunny({ fails: { "GET /compute/script": 401 } }),
       });

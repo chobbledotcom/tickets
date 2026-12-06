@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { SystemNote } from "#db/notes/types.ts";
 import {
   AddNoteLink,
@@ -29,7 +29,7 @@ const note = (overrides: Partial<SystemNote> = {}): SystemNote => ({
 describe("AttendeeNotesSection", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders a system note as a red alert with its markdown link", () => {
+  it("renders a system note as a red alert with its markdown link", () => {
     const html = String(<AttendeeNotesSection isOwner notes={[note()]} />);
     expectIncludesAll(html, [
       "system-note-alert",
@@ -41,7 +41,7 @@ describe("AttendeeNotesSection", () => {
     ]);
   });
 
-  test("demotes the ledger link to plain text for a non-owner admin", () => {
+  it("demotes the ledger link to plain text for a non-owner admin", () => {
     const html = String(
       <AttendeeNotesSection isOwner={false} notes={[note()]} />,
     );
@@ -51,7 +51,7 @@ describe("AttendeeNotesSection", () => {
     assert(!html.includes('href="/admin/ledger?attendee=5"'));
   });
 
-  test("demotes the attendee ledger-tab link too, not just standalone /admin/ledger", () => {
+  it("demotes the attendee ledger-tab link too, not just standalone /admin/ledger", () => {
     // The attendee page's ledger tab (/admin/attendees/:id/ledger) is also
     // owner-only — PaymentDetails links to it, and an operator could paste it
     // into a note. Without catching it, a non-owner would see a dead link.
@@ -70,7 +70,7 @@ describe("AttendeeNotesSection", () => {
     assertStringIncludes(ownerHtml, 'href="/admin/attendees/5/ledger"');
   });
 
-  test("renders an owner note without the alert styling", () => {
+  it("renders an owner note without the alert styling", () => {
     const html = String(
       <AttendeeNotesSection
         isOwner={false}
@@ -81,14 +81,14 @@ describe("AttendeeNotesSection", () => {
     assert(!html.includes("system-note-alert"));
   });
 
-  test("renders nothing when there are no notes", () => {
+  it("renders nothing when there are no notes", () => {
     // The empty section is dropped entirely (null renders as "" inside its
     // parent fragment) — the "Add a note" affordance now lives beside the page
     // heading (see AddNoteLink), not here.
     expect(AttendeeNotesSection({ isOwner: false, notes: [] })).toBeNull();
   });
 
-  test("hides the delete link in read-only mode", () => {
+  it("hides the delete link in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = String(<AttendeeNotesSection isOwner notes={[note()]} />);
     assertStringIncludes(html, "Refunded");
@@ -99,7 +99,7 @@ describe("AttendeeNotesSection", () => {
 describe("AddNoteLink", () => {
   beforeAll(setupAdminPageTest);
 
-  test("links to the add-note page, returning to the attendee page", () => {
+  it("links to the add-note page, returning to the attendee page", () => {
     const html = String(
       <AddNoteLink href="/admin/attendee/7/note?return_url=%2Fadmin%2Fattendees%2F7" />,
     );
@@ -113,7 +113,7 @@ describe("AddNoteLink", () => {
 describe("AttendeeNotesSummary", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders an expandable grouped by attendee with the count", () => {
+  it("renders an expandable grouped by attendee with the count", () => {
     const names = new Map([
       [5, "Alice"],
       [6, "Bob"],
@@ -139,7 +139,7 @@ describe("AttendeeNotesSummary", () => {
     ]);
   });
 
-  test("falls back to the id when a name is unknown", () => {
+  it("falls back to the id when a name is unknown", () => {
     const html = String(
       <AttendeeNotesSummary
         isOwner={false}
@@ -150,7 +150,7 @@ describe("AttendeeNotesSummary", () => {
     assertStringIncludes(html, "#9");
   });
 
-  test("demotes a note's ledger link for non-owners but keeps it for owners", () => {
+  it("demotes a note's ledger link for non-owners but keeps it for owners", () => {
     // A rendered link is a promise that it works: the ledger pages are
     // owner-only, so a non-owner sees the words without the link.
     const staffHtml = String(
@@ -173,7 +173,7 @@ describe("AttendeeNotesSummary", () => {
     assertStringIncludes(ownerHtml, 'href="/admin/ledger?attendee=5"');
   });
 
-  test("renders nothing when there are no notes", () => {
+  it("renders nothing when there are no notes", () => {
     const html = String(
       <AttendeeNotesSummary isOwner={false} names={new Map()} notes={[]} />,
     );
@@ -185,7 +185,7 @@ describe("AttendeeNotesSummary", () => {
 describe("adminNoteNewPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the add form scoped to the attendee", () => {
+  it("renders the add form scoped to the attendee", () => {
     const html = adminNoteNewPage({
       noteAction: "/admin/attendee/5/note",
       recordName: "Alice Example",
@@ -202,7 +202,7 @@ describe("adminNoteNewPage", () => {
     ]);
   });
 
-  test("shows a flash error when re-rendered after a rejected save", () => {
+  it("shows a flash error when re-rendered after a rejected save", () => {
     const html = adminNoteNewPage({
       error: "Enter a note before saving.",
       noteAction: "/admin/attendee/5/note",
@@ -218,7 +218,7 @@ describe("adminNoteNewPage", () => {
 describe("adminNoteDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("asks for confirmation without a copy/paste field", () => {
+  it("asks for confirmation without a copy/paste field", () => {
     const html = adminNoteDeletePage({
       note: note({ note: "delete this" }),
       noteAction: (note) =>

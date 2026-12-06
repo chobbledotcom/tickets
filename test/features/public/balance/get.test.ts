@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
@@ -24,33 +24,33 @@ import { postListingSale } from "#test-utils/ledger.ts";
 import { mockRequest } from "#test-utils/mocks.ts";
 
 describeWithEnv("server (public balance page) > GET", { db: true }, () => {
-  test("GET shows the recap and balance due for a reserved attendee", async () => {
+  it("GET shows the recap and balance due for a reserved attendee", async () => {
     const html = await getPayPage(await createReserved(1500));
     expectRecap(html);
     // No PII (the booker's name) is shown.
     assert(!html.includes("Guest"));
   });
 
-  test("GET shows a settled message once the balance is cleared", async () => {
+  it("GET shows a settled message once the balance is cleared", async () => {
     const attendeeId = await createReserved(1500);
     await settleAttendeeBalance(attendeeId, 1500, settle());
     assertStringIncludes(await getPayPage(attendeeId), "Nothing to pay");
   });
 
-  test("GET rejects an invalid token", async () => {
+  it("GET rejects an invalid token", async () => {
     const response = await handleRequest(mockRequest("/pay/bal1.bogus.bogus"));
     const html = await response.text();
     assertStringIncludes(html, "not valid");
   });
 
-  test("GET rejects a validly-signed token for a missing attendee", async () => {
+  it("GET rejects a validly-signed token for a missing attendee", async () => {
     // The token verifies, but no attendee row matches, so the balance state is
     // null. The handler must short-circuit to the not-valid page rather than
     // dereference the absent state.
     assertStringIncludes(await getPayPage(999_999), "not valid");
   });
 
-  test("GET shows the recap for a non-reservation attendee with an outstanding balance", async () => {
+  it("GET shows the recap for a non-reservation attendee with an outstanding balance", async () => {
     // Removing the reservation-only restriction: any attendee who still owes
     // money can pay it online, whatever status the booking sits in.
     const html = await getPayPage(await createNonReservation(1500));
@@ -58,7 +58,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     assert(!html.includes("Nothing to pay"));
   });
 
-  test("GET shows the recap when just 1 is still owed", async () => {
+  it("GET shows the recap when just 1 is still owed", async () => {
     // Boundary guard: only a non-positive balance is 'settled', so a single
     // penny still outstanding shows the pay page rather than "Nothing to pay".
     const html = await getPayPage(await createNonReservation(1));
@@ -66,7 +66,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     assert(!html.includes("Nothing to pay"));
   });
 
-  test("GET refuses a reserved balance whose only line is no-quantity", async () => {
+  it("GET refuses a reserved balance whose only line is no-quantity", async () => {
     const attendeeId = await createReserved(1500);
     // Turn the only line into a no-quantity sentinel: nothing real to pay into.
     await getDb().execute(
@@ -76,7 +76,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     assertStringIncludes(await getPayPage(attendeeId), "no items to pay for");
   });
 
-  test("GET hides concealed package members behind the package name", async () => {
+  it("GET hides concealed package members behind the package name", async () => {
     // A mixed booking keeps the standalone line's own name while the tagged
     // rows collapse behind the package, matching the ticket and email recap.
     const group = await createHiddenPackageGroup("Mystery Box");
@@ -88,7 +88,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     expectIncludesAll(html, ["Mystery Box", "Workshop Ticket", "Balance due"]);
   });
 
-  test("GET uses the generic package label when the package row is gone", async () => {
+  it("GET uses the generic package label when the package row is gone", async () => {
     // A deleted concealed package still conceals its members: no name recovery.
     const group = await createHiddenPackageGroup("Vanished Bundle");
     const member = await createTestListing({
@@ -127,7 +127,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     assertStringIncludes(html, "Package");
   });
 
-  test("non-matching /pay requests fall through", async () => {
+  it("non-matching /pay requests fall through", async () => {
     // The bare prefix and an unsupported method are not handled here (→ not 200).
     expect((await handleRequest(mockRequest("/pay"))).status).not.toBe(200);
     expect((await handleRequest(mockRequest("/pay/"))).status).not.toBe(200);
@@ -137,7 +137,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     expect(del.status).not.toBe(200);
   });
 
-  test("routeBalance delegates (returns null) for a non-/pay path or unsupported method", async () => {
+  it("routeBalance delegates (returns null) for a non-/pay path or unsupported method", async () => {
     // The dispatcher must return exactly null (not undefined) to delegate: a
     // path outside /pay/, and an unsupported method on a /pay/ path.
     const request = mockRequest("/pay/bal1.x.y");

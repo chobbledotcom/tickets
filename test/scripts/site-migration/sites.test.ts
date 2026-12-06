@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fetchSites } from "#scripts/site-migration/sites.ts";
 
 const instance = { key: "main-key", url: "https://main.example.com/" };
@@ -9,7 +9,7 @@ const jsonResponse = (body: unknown): Response =>
   new Response(JSON.stringify(body), { status: 200 });
 
 describe("site credentials", () => {
-  test("asks the main site and names each database host", async () => {
+  it("asks the main site and names each database host", async () => {
     const calls: [string, RequestInit | undefined][] = [];
     const sites = await fetchSites(
       instance,
@@ -63,7 +63,7 @@ describe("site credentials", () => {
     ]);
   });
 
-  test("refuses to send the key over a plain connection", async () => {
+  it("refuses to send the key over a plain connection", async () => {
     let called = false;
     await expect(
       fetchSites(
@@ -80,7 +80,7 @@ describe("site credentials", () => {
     expect(called).toBe(false);
   });
 
-  test("allows a plain connection to this machine", async () => {
+  it("allows a plain connection to this machine", async () => {
     const sites = await fetchSites(
       { key: "main-key", url: "http://localhost:3000" },
       () => Promise.resolve(jsonResponse({ sites: [] })),
@@ -90,7 +90,7 @@ describe("site credentials", () => {
     expect(sites).toEqual([]);
   });
 
-  test("fails when the main site refuses the key", async () => {
+  it("fails when the main site refuses the key", async () => {
     await expect(
       fetchSites(
         instance,
@@ -103,7 +103,7 @@ describe("site credentials", () => {
     ).rejects.toThrow("The main site refused the request: 401 Unauthorized");
   });
 
-  test("fails when a site is missing its database address", async () => {
+  it("fails when a site is missing its database address", async () => {
     await expect(
       fetchSites(
         instance,

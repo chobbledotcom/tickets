@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { insertImageRecord, setItemsForImage } from "#db/images.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -19,7 +19,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("GET /ticket/:slug", () => {
-      test("renders ticket page for group slug", async () => {
+      it("renders ticket page for group slug", async () => {
         const group = await createTestGroup({
           name: "Public Group",
           slug: "public-group",
@@ -48,7 +48,7 @@ describeWithEnv(
         );
       });
 
-      test("shows group name and description on multi-listing group page", async () => {
+      it("shows group name and description on multi-listing group page", async () => {
         const group = await createTestGroup({
           description: "A wonderful festival with multiple listings",
           name: "Festival Group",
@@ -72,7 +72,7 @@ describeWithEnv(
         );
       });
 
-      test("shows the linked group image on the group ticket page", async () => {
+      it("shows the linked group image on the group ticket page", async () => {
         const group = await createTestGroup({
           name: "Poster Group",
           slug: "poster-group",
@@ -97,7 +97,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 when group has no active listings", async () => {
+      it("returns 404 when group has no active listings", async () => {
         const group = await createTestGroup({
           name: "Empty Group",
           slug: "empty-group",
@@ -115,7 +115,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("group terms override global terms", async () => {
+      it("group terms override global terms", async () => {
         await settings.update.terms("GLOBAL TERMS UNIQUE");
         const group = await createTestGroup({
           name: "Terms Group",
@@ -136,7 +136,7 @@ describeWithEnv(
         assert(!html.includes("GLOBAL TERMS UNIQUE"));
       });
 
-      test("group terms fall back to global when group terms are empty", async () => {
+      it("group terms fall back to global when group terms are empty", async () => {
         await settings.update.terms("GLOBAL FALLBACK UNIQUE");
         const group = await createTestGroup({
           name: "Fallback Group",
@@ -156,7 +156,7 @@ describeWithEnv(
         assertStringIncludes(html, "GLOBAL FALLBACK UNIQUE");
       });
 
-      test("group page shows shared date selector for daily listings", async () => {
+      it("group page shows shared date selector for daily listings", async () => {
         const group = await createTestGroup({
           name: "Daily Group",
           slug: "daily-group",

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   apiBookPackage,
   bookingRows,
@@ -10,7 +10,7 @@ import {
 import { apiGet } from "#test-utils/parents.ts";
 
 describePackageBooking(() => {
-  test("POST requires a valid date for a dated bundle and a day count for a customisable one", async () => {
+  it("POST requires a valid date for a dated bundle and a day count for a customisable one", async () => {
     const { group } = await customisablePackage("Gate Kit", "gate-kit");
     const noDate = await apiBookPackage(group.slug, {
       dayCount: 2,
@@ -31,7 +31,7 @@ describePackageBooking(() => {
     assertStringIncludes(noDays.body.error ?? "", "days");
   });
 
-  test("POST books a customisable bundle at the chosen span's package prices", async () => {
+  it("POST books a customisable bundle at the chosen span's package prices", async () => {
     const { boat, group, hut } = await customisablePackage(
       "Span Kit",
       "span-kit",

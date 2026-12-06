@@ -2,7 +2,7 @@
  * bookings endpoint reads each answer with its line. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type { Api } from "#test/blackbox/api.ts";
 import {
@@ -161,7 +161,7 @@ describeWithEnv(
   "answers for each line through the admin API",
   { db: true },
   () => {
-    test("creates an answer for each line, and the bookings endpoint names each line", async () => {
+    it("creates an answer for each line, and the bookings endpoint names each line", async () => {
       const booked = await bookedBoth();
       const { api, discoA, discoB } = booked.shop;
 
@@ -171,7 +171,7 @@ describeWithEnv(
       ]);
     });
 
-    test("an update changes one line, clears one with blank text, and keeps the booking answer", async () => {
+    it("an update changes one line, clears one with blank text, and keeps the booking answer", async () => {
       const booked = await bookedBoth();
       const { id, pupil, shop } = booked;
       const { api, discoA, discoB } = shop;
@@ -189,7 +189,7 @@ describeWithEnv(
       ]);
     });
 
-    test("an empty answers list clears the booking answer and keeps the line answers", async () => {
+    it("an empty answers list clears the booking answer and keeps the line answers", async () => {
       const { id, note, pupil, shop } = await bookedBoth();
 
       const cleared = await shop.api.put(`${CREATE}/${id}`, { answers: [] });
@@ -199,7 +199,7 @@ describeWithEnv(
       expect(await storedAnswers(shop.api, pupil)).toHaveLength(2);
     });
 
-    test("the attendee table marks a booking whose line answer changed", async () => {
+    it("the attendee table marks a booking whose line answer changed", async () => {
       const { id, pupil, shop } = await bookedBoth();
       const { api, discoA, owner } = shop;
       const table = async () =>
@@ -214,7 +214,7 @@ describeWithEnv(
     });
 
     for (const [name, body, error] of REFUSALS) {
-      test(`refuses ${name} and books nothing`, async () => {
+      it(`refuses ${name} and books nothing`, async () => {
         const shop = await openDiscos();
         const pupil = await addQuestion(shop.owner, "Pupil name", "listing");
         const note = await addQuestion(shop.owner, "Booking note", "booking");
@@ -232,7 +232,7 @@ describeWithEnv(
       });
     }
 
-    test("refuses a line on a listing that the question does not ask", async () => {
+    it("refuses a line on a listing that the question does not ask", async () => {
       const shop = await openDiscos();
       const { api, discoA, discoB, owner } = shop;
       const pupil = await addQuestion(owner, "Pupil name", "listing", discoA);
@@ -250,7 +250,7 @@ describeWithEnv(
       ]);
     });
 
-    test("finds a child's line by its parent, named or not", async () => {
+    it("finds a child's line by its parent, named or not", async () => {
       const {
         api,
         child,
@@ -289,7 +289,7 @@ describeWithEnv(
       ]);
     });
 
-    test("needs the date of a line when one listing is booked on two dates", async () => {
+    it("needs the date of a line when one listing is booked on two dates", async () => {
       const {
         api,
         fair,

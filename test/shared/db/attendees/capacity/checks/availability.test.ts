@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   checkListingAvailability,
   unfitListingIds,
@@ -58,23 +58,23 @@ describeWithEnv(
   "db > attendees > checkListingAvailability",
   { db: true },
   () => {
-    test("throws for a non-existent listing", async () => {
+    it("throws for a non-existent listing", async () => {
       await expect(checkListingAvailability(999)).rejects.toThrow(
         "Listing not found: 999",
       );
     });
 
-    test("returns true when spots available", async () => {
+    it("returns true when spots available", async () => {
       const listing = await createTestListing({ maxAttendees: 2 });
       expect(await checkListingAvailability(listing.id)).toBe(true);
     });
 
-    test("returns true when some spots taken", async () => {
+    it("returns true when some spots taken", async () => {
       const listing = await createCappedListingWithJohn();
       await expectHasAvailableSpots(listing.id, true);
     });
 
-    test("returns false when listing is full", async () => {
+    it("returns false when listing is full", async () => {
       const listing = await createCappedListingWithJohn();
       await createTestAttendee(
         listing.id,
@@ -85,7 +85,7 @@ describeWithEnv(
       await expectHasAvailableSpots(listing.id, false);
     });
 
-    test("checks per-date capacity for daily listings", async () => {
+    it("checks per-date capacity for daily listings", async () => {
       const listing = await createDailyTestListing({ maxAttendees: 1 });
       await bookAttendee(listing, { date: "2026-02-10" });
       expect(await checkListingAvailability(listing.id, 1, "2026-02-10")).toBe(
@@ -171,7 +171,7 @@ describeWithEnv(
     ];
 
     for (const { arrange, checks, name } of rangeCases) {
-      test(name, async () => {
+      it(name, async () => {
         const { listing } = await arrange();
         for (const [quantity, from, days, expected] of checks) {
           expect(
@@ -181,7 +181,7 @@ describeWithEnv(
       });
     }
 
-    test("checks a grouped daily listing without a query per day or group", async () => {
+    it("checks a grouped daily listing without a query per day or group", async () => {
       const group = await createTestGroup({ maxAttendees: 5 });
       const listing = await createDailyTestListing({
         groupId: group.id,
@@ -202,7 +202,7 @@ describeWithEnv(
 );
 
 describeWithEnv("db > attendees > unfitListingIds", { db: true }, () => {
-  test("keeps only the lines that do not fit", async () => {
+  it("keeps only the lines that do not fit", async () => {
     const roomy = await createTestListing({ maxAttendees: 10 });
     const full = await createTestListing({ maxAttendees: 1 });
     await createTestAttendee(full.id, full.slug, "Full", "full@example.com");
@@ -215,7 +215,7 @@ describeWithEnv("db > attendees > unfitListingIds", { db: true }, () => {
     ).toEqual([full.id]);
   });
 
-  test("an all-zero-quantity edit preflights with the exclusion set", async () => {
+  it("an all-zero-quantity edit preflights with the exclusion set", async () => {
     // The edit preflight passes the attendee whose own rows must not count.
     // A quantity-0 line carries no capacity clause, so when every line is
     // zero the statement holds no placeholder while the exclusion stays

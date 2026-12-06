@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createSession, getSession } from "#db/sessions.ts";
 import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
@@ -23,7 +23,7 @@ import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin sessions)", { db: true }, () => {
   describe("GET /admin/sessions", () => {
-    test("shows sessions page when authenticated", async () => {
+    it("shows sessions page when authenticated", async () => {
       await assertAdminHtml(
         "/admin/sessions",
         "Sessions",
@@ -33,7 +33,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       );
     });
 
-    test("highlights current session with mark", async () => {
+    it("highlights current session with mark", async () => {
       const { cookie } = await loginAsAdmin();
 
       const response = await awaitTestRequest("/admin/sessions", { cookie });
@@ -41,7 +41,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       assertStringIncludes(html, "<mark>Current</mark>");
     });
 
-    test("shows logout button when other sessions exist", async () => {
+    it("shows logout button when other sessions exist", async () => {
       // Create an extra session
       await createLiveSessions(["other-session"]);
 
@@ -52,7 +52,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       assertStringIncludes(html, "Log out of all other sessions");
     });
 
-    test("does not show logout button when no other sessions", async () => {
+    it("does not show logout button when no other sessions", async () => {
       const { cookie } = await loginAsAdmin();
 
       const response = await awaitTestRequest("/admin/sessions", { cookie });
@@ -62,7 +62,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
   });
 
   describe("POST /admin/sessions", () => {
-    test("displays success message from flash cookie on sessions page", async () => {
+    it("displays success message from flash cookie on sessions page", async () => {
       const { cookie } = await loginAsAdmin();
 
       const response = await awaitTestRequest(
@@ -81,7 +81,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       );
     });
 
-    test("logs out other sessions and shows success message", async () => {
+    it("logs out other sessions and shows success message", async () => {
       // Create other sessions before login
       await createLiveSessions(["other1", "other2"]);
 
@@ -102,7 +102,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       expect(other2).toBeNull();
     });
 
-    test("keeps current session active after logging out others", async () => {
+    it("keeps current session active after logging out others", async () => {
       await createLiveSessions(["other"]);
 
       const { cookie, csrfToken } = await loginAsAdmin();
@@ -125,12 +125,12 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
   });
 
   describe("session expiration", () => {
-    test("nonexistent session shows login page", async () => {
+    it("nonexistent session shows login page", async () => {
       const response = await awaitTestRequest("/admin/", "nonexistent");
       await expectHtmlResponse(response, 200, "Login");
     });
 
-    test("expired session is deleted and shows login page", async () => {
+    it("expired session is deleted and shows login page", async () => {
       // Add an expired session directly to the database
       await createSession(
         "expired-token",
@@ -149,7 +149,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
     });
   });
   describe("session expiration (blank screen test)", () => {
-    test("expired session shows login page, not blank screen", async () => {
+    it("expired session shows login page, not blank screen", async () => {
       // Create an expired session using the real createSession function
       const expiredToken = "expired-blank-screen-test-token";
       await createSession(
@@ -176,7 +176,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       expect(deletedSession).toBeNull();
     });
 
-    test("multiple requests with expired session consistently show login page", async () => {
+    it("multiple requests with expired session consistently show login page", async () => {
       // Create an expired session using the real createSession function
       const expiredToken = "expired-multi-request-test-token";
       await createSession(
@@ -205,7 +205,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       expect(deletedSession).toBeNull();
     });
 
-    test("dashboard always contains expected content structure", async () => {
+    it("dashboard always contains expected content structure", async () => {
       const { cookie } = await loginAsAdmin();
 
       const response = await awaitTestRequest("/admin/", { cookie });
@@ -223,7 +223,7 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
       expect(html.length).toBeGreaterThan(500); // Substantial content
     });
 
-    test("login page always contains expected content structure", async () => {
+    it("login page always contains expected content structure", async () => {
       const response = await handleRequest(mockRequest("/admin/"));
       expect(response.status).toBe(200);
       const html = await response.text();

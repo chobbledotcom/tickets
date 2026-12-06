@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   assertAdminHtml,
   expectIncludesAll,
@@ -49,7 +49,7 @@ describeWithEnv("server listings > check-in filter", { db: true }, () => {
     describe(`GET /admin/listing/:id/${tab}`, () => {
       testRequiresAuth(`/admin/listing/1/${tab}`);
 
-      test("returns 404 for non-existent listing", async () => {
+      it("returns 404 for non-existent listing", async () => {
         const response = await adminGet(`/admin/listing/999/${tab}`);
         expect(response.status).toBe(404);
       });
@@ -57,7 +57,7 @@ describeWithEnv("server listings > check-in filter", { db: true }, () => {
   }
 
   describe("the checked-in filter", () => {
-    test("shows only checked-in attendees", async () => {
+    it("shows only checked-in attendees", async () => {
       const { listing } = await setupListingWithCheckedInAndOutAttendees();
 
       const html = await assertAdminHtml(
@@ -69,7 +69,7 @@ describeWithEnv("server listings > check-in filter", { db: true }, () => {
     });
   });
   describe("the checked-out filter", () => {
-    test("shows only checked-out attendees", async () => {
+    it("shows only checked-out attendees", async () => {
       const { listing, cookie } =
         await setupListingWithCheckedInAndOutAttendees();
 

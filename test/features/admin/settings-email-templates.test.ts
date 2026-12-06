@@ -14,7 +14,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -77,7 +77,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
     return { html: kept.html, subject: kept.subject, text: kept.text };
   };
 
-  test("stores the owner's wording encrypted at rest", async () => {
+  it("stores the owner's wording encrypted at rest", async () => {
     // The wording carries a business's own voice and often its addresses, so
     // it is encrypted like every other stored setting. A story cannot see
     // this: it reads what the site would send, which is the decrypted value.
@@ -112,7 +112,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
     });
   });
 
-  test("refuses wording past the ceiling, and keeps nothing", async () => {
+  it("refuses wording past the ceiling, and keeps nothing", async () => {
     // The boundary read from the constant the route enforces, so a changed
     // ceiling moves this test with it rather than leaving it asserting a
     // number nothing uses any more.
@@ -133,7 +133,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
     expect(await storedTemplate()).toEqual(NOTHING_KEPT);
   });
 
-  test("accepts wording exactly at the ceiling", async () => {
+  it("accepts wording exactly at the ceiling", async () => {
     // The other side of the same boundary, so an off-by-one in the guard
     // fails here rather than silently refusing wording that should fit.
     const atTheLimit = "x".repeat(MAX_EMAIL_TEMPLATE_LENGTH);
@@ -148,7 +148,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
   });
 
   for (const box of ["subject", "html", "text"] as const) {
-    test(`names the ${box} box when it holds wording the site cannot read`, async () => {
+    it(`names the ${box} box when it holds wording the site cannot read`, async () => {
       // The story reads the refusal, but a Cucumber run does not count towards
       // coverage, so this arm needs direct tests. One per box, because a
       // refusal that does not say which box is one the owner cannot act on.
@@ -168,7 +168,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
   }
 
   for (const { formId, path, said } of SAVING_EACH_EMAIL) {
-    test(`says "${said}" and lands beside those boxes`, async () => {
+    it(`says "${said}" and lands beside those boxes`, async () => {
       // Where a save lands is a URL contract a story cannot see, because the
       // browser follows the redirect before the scenario reads the page.
       expectRedirectWithFlash(
@@ -178,7 +178,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
     });
   }
 
-  test("treats a send carrying no fields at all as clearing the wording", async () => {
+  it("treats a send carrying no fields at all as clearing the wording", async () => {
     // The form always carries all three boxes, so this send is one no browser
     // could have made. The story owns clearing them on the page.
     const response = await postTemplateForm({});

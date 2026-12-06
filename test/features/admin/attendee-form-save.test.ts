@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { settings } from "#db/settings.ts";
@@ -41,7 +41,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     );
   };
 
-  test("saves an edited attendee and renames it", async () => {
+  it("saves an edited attendee and renames it", async () => {
     const { attendee } = await listingWithAttendee(5, "Before", "b@e.com");
     const form = await buildAttendeeEditForm(attendee.id, { name: "After" });
     const { response } = await adminFormPost(
@@ -56,7 +56,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     expect(stored!.name).toBe("After");
   });
 
-  test("demands a fresh tax preview when the tax setting changed", async () => {
+  it("demands a fresh tax preview when the tax setting changed", async () => {
     const { attendee, form } = await taxSaveForm("stale@e.com", false);
     const { response } = await adminFormPost(
       `/admin/attendees/${attendee.id}`,
@@ -65,7 +65,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     await expectTaxConflict(response);
   });
 
-  test("keeps the save when the assessment changed under the save", async () => {
+  it("keeps the save when the assessment changed under the save", async () => {
     const { attendee, form } = await taxSaveForm("conflict@e.com", true);
     await withDbFault(
       // The guard abort surfaces as a NOT NULL constraint failure naming the
@@ -87,7 +87,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     ).toEqual([0]);
   });
 
-  test("saves through the changed-tax preview and raises the revision", async () => {
+  it("saves through the changed-tax preview and raises the revision", async () => {
     const { attendee, form } = await taxSaveForm("taxed@e.com", true);
     const { response } = await adminFormPost(
       `/admin/attendees/${attendee.id}`,
@@ -101,7 +101,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     ).toEqual([0, 1]);
   });
 
-  test("reports a save that keeps no line", async () => {
+  it("reports a save that keeps no line", async () => {
     const { attendee } = await listingWithAttendee(
       5,
       "Before",
@@ -124,7 +124,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     );
   });
 
-  test("rethrows a save failure that is not a tax assessment conflict", async () => {
+  it("rethrows a save failure that is not a tax assessment conflict", async () => {
     const { attendee, form } = await taxSaveForm("boom@e.com", true);
     await withDbFault(
       sql`CREATE TRIGGER tax_assessment_fault BEFORE INSERT ON booking_tax_assessments WHEN NEW.revision > 0 BEGIN SELECT RAISE(ABORT, 'tax assessment unavailable'); END`,

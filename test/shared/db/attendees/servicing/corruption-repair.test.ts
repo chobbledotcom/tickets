@@ -11,7 +11,7 @@
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getServicingEvent } from "#db/attendees/servicing.ts";
 import { getDb } from "#db/client.ts";
@@ -59,7 +59,7 @@ describeWithEnv(
   "servicing edge cases — kind corruption & data repair",
   { db: true },
   () => {
-    test("an unknown kind value is excluded from both attendee and servicing readers", async () => {
+    it("an unknown kind value is excluded from both attendee and servicing readers", async () => {
       // A 'staff' row (neither 'attendee' nor 'servicing') must appear in NO
       // reader — every surface filters on one of the two valid kinds. The row
       // is written past the CHECK so this exercises the reader predicates, not
@@ -74,7 +74,7 @@ describeWithEnv(
       expect(await getServicingEvent(id)).toBeNull();
     });
 
-    test("the CHECK constraint rejects writing an unknown kind directly", async () => {
+    it("the CHECK constraint rejects writing an unknown kind directly", async () => {
       // The first line of defence: without the pragma bypass, the DB itself
       // refuses an out-of-range kind, so a corrupt row can't be created through
       // normal SQL at all.
@@ -89,7 +89,7 @@ describeWithEnv(
       ).rejects.toThrow();
     });
 
-    test("an operator flipping kind from servicing to attendee via direct SQL flips the route guard", async () => {
+    it("an operator flipping kind from servicing to attendee via direct SQL flips the route guard", async () => {
       // Malleable-software data repair: the operator edits kind directly.
       // The next read must pick up the new kind — the servicing route 404s,
       // the attendee route succeeds.
@@ -101,7 +101,7 @@ describeWithEnv(
       expect(await kindOf(id)).toBe("attendee");
     });
 
-    test("a servicing event on a listing with another servicing event: both are visible to the servicing reader", async () => {
+    it("a servicing event on a listing with another servicing event: both are visible to the servicing reader", async () => {
       // Multiple servicing events on the same listing are independent rows;
       // neither hides the other.
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
@@ -111,7 +111,7 @@ describeWithEnv(
       expect((await servicingRowsForListing(listing.id)).length).toBe(2);
     });
 
-    test("a future-dated real attendee is NOT listed in the service-events table", async () => {
+    it("a future-dated real attendee is NOT listed in the service-events table", async () => {
       // The upcoming-events table on the admin home must exclude real
       // attendees even when they're future-dated — it's a servicing-only view.
       await createTestListing({ maxAttendees: 10, name: "L" });

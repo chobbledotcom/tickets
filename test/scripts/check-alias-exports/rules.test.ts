@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type AliasExportIssue,
   findIssues,
@@ -31,7 +31,7 @@ describe("check-alias-exports rules", () => {
     return issue;
   };
 
-  test("flags an exported const whose whole value is one imported name", () => {
+  it("flags an exported const whose whole value is one imported name", () => {
     const issues = findIssues(
       "one.ts",
       importing("export const getChildIds = byParent.getIds;\n"),
@@ -42,13 +42,13 @@ describe("check-alias-exports rules", () => {
     expect(issues[0]?.line).toBe(2);
   });
 
-  test("flags a renamed export clause of a local import", () => {
+  it("flags a renamed export clause of a local import", () => {
     expectCheckinEntryRename(
       tokenIssues(importingToken("export { TokenEntry as CheckinEntry };\n")),
     );
   });
 
-  test("flags an export of a name the import itself renamed", () => {
+  it("flags an export of a name the import itself renamed", () => {
     expectCheckinEntryRename(
       tokenIssues(
         `import { TokenEntry as CheckinEntry } from "#routes/tickets/token-utils.ts";\n` +
@@ -57,13 +57,13 @@ describe("check-alias-exports rules", () => {
     );
   });
 
-  test("flags an exported type alias of an imported type", () => {
+  it("flags an exported type alias of an imported type", () => {
     expectCheckinEntryRename(
       tokenIssues(importingToken("export type CheckinEntry = TokenEntry;\n")),
     );
   });
 
-  test("flags a local type alias exported by name", () => {
+  it("flags a local type alias exported by name", () => {
     const issues = tokenIssues(
       importingToken(
         "type CheckinEntry = TokenEntry;\nexport { CheckinEntry };\n",
@@ -92,10 +92,10 @@ describe("check-alias-exports rules", () => {
       'export { TokenEntry } from "#routes/tickets/token-utils.ts";\n',
     ],
   ] as const) {
-    test(name, () => expect(tokenIssues(source)).toEqual([]));
+    it(name, () => expect(tokenIssues(source)).toEqual([]));
   }
 
-  test("flags a re-export that renames the foreign name", () => {
+  it("flags a re-export that renames the foreign name", () => {
     const issue = expectCheckinEntryRename(
       findIssues(
         "seventeen.ts",
@@ -105,7 +105,7 @@ describe("check-alias-exports rules", () => {
     assertStringIncludes(issue.fix, "its own module");
   });
 
-  test("lets a wrapper that adds something stand", () => {
+  it("lets a wrapper that adds something stand", () => {
     const content =
       'import { byParent } from "#shared/parents.ts";\n' +
       "export const ok = makeOutcome(true);\n" +
@@ -114,14 +114,14 @@ describe("check-alias-exports rules", () => {
     expect(findIssues("four.ts", content)).toEqual([]);
   });
 
-  test("lets a declared type contract stand", () => {
+  it("lets a declared type contract stand", () => {
     const content =
       'import system from "./en/system.json" with { type: "json" };\n' +
       "export const SYSTEM_MESSAGES: Messages = system;\n";
     expect(findIssues("five.ts", content)).toEqual([]);
   });
 
-  test("lets a local value, and an import published unrenamed, stand", () => {
+  it("lets a local value, and an import published unrenamed, stand", () => {
     const content =
       'import { compact } from "#fp";\n' +
       "const local = 3;\n" +
@@ -130,7 +130,7 @@ describe("check-alias-exports rules", () => {
     expect(findIssues("six.ts", content)).toEqual([]);
   });
 
-  test("flags a rename spelled as a string", () => {
+  it("flags a rename spelled as a string", () => {
     const issues = findIssues(
       "eight.ts",
       'import { TokenEntry } from "#routes/tickets/token-utils.ts";\n' +
@@ -141,7 +141,7 @@ describe("check-alias-exports rules", () => {
     expect(issues[0]?.target).toBe("TokenEntry");
   });
 
-  test("flags a computed member reached through an import, by its own text", () => {
+  it("flags a computed member reached through an import, by its own text", () => {
     const issues = findIssues(
       "nine.ts",
       importing("export const getChildIds = byParent[choice];\n"),
@@ -150,7 +150,7 @@ describe("check-alias-exports rules", () => {
     expect(issues[0]?.target).toBe("byParent[choice]");
   });
 
-  test("lets a member reached through a local value stand", () => {
+  it("lets a member reached through a local value stand", () => {
     expect(
       findIssues(
         "eleven.ts",
@@ -160,13 +160,13 @@ describe("check-alias-exports rules", () => {
     ).toEqual([]);
   });
 
-  test("lets a declared const with no value stand", () => {
+  it("lets a declared const with no value stand", () => {
     expect(
       findIssues("ten.ts", importing("export declare const choice: string;\n")),
     ).toEqual([]);
   });
 
-  test("flags a member pulled from an import by destructuring,", () => {
+  it("flags a member pulled from an import by destructuring,", () => {
     const issues = findIssues(
       "eleven.ts",
       importing("export const { getIds, both } = byParent;\n"),
@@ -178,7 +178,7 @@ describe("check-alias-exports rules", () => {
     expect(issues[1]?.target).toBe("byParent.both");
   });
 
-  test("flags an array element pulled from an import by destructuring", () => {
+  it("flags an array element pulled from an import by destructuring", () => {
     const issues = findIssues(
       "twelve.ts",
       importing("export const [first, , third] = byParent;\n"),
@@ -190,7 +190,7 @@ describe("check-alias-exports rules", () => {
     expect(issues[1]?.target).toBe("byParent[2]");
   });
 
-  test("lets a binding that adds something of its own stand", () => {
+  it("lets a binding that adds something of its own stand", () => {
     expect(
       findIssues(
         "thirteen.ts",
@@ -201,7 +201,7 @@ describe("check-alias-exports rules", () => {
     ).toEqual([]);
   });
 
-  test("lets a destructuring from a local value stand", () => {
+  it("lets a destructuring from a local value stand", () => {
     expect(
       findIssues(
         "fourteen.ts",
@@ -214,7 +214,7 @@ describe("check-alias-exports rules", () => {
     ).toEqual([]);
   });
 
-  test("flags a local destructured member exported by name", () => {
+  it("flags a local destructured member exported by name", () => {
     const issues = findIssues(
       "fifteen.ts",
       importing("const { getIds } = byParent;\nexport { getIds };\n"),
@@ -224,7 +224,7 @@ describe("check-alias-exports rules", () => {
     expect(issues[0]?.target).toBe("byParent.getIds");
   });
 
-  test("lets an exported let stand, because its target is no longer certain", () => {
+  it("lets an exported let stand, because its target is no longer certain", () => {
     expect(
       findIssues(
         "sixteen.ts",
@@ -239,7 +239,7 @@ describe("check-alias-exports rules", () => {
     return issues.length === 1 ? issues[0] : null;
   };
 
-  test("flags a local const alias exported by name", () => {
+  it("flags a local const alias exported by name", () => {
     const issue = soleFinding(
       "twelve.ts",
       "const getChildIds = byParent.getIds;\nexport { getChildIds };\n",
@@ -250,7 +250,7 @@ describe("check-alias-exports rules", () => {
     expect(issue.line).toBe(3);
   });
 
-  test("flags a local const alias exported under a second new name", () => {
+  it("flags a local const alias exported under a second new name", () => {
     const issue = soleFinding(
       "thirteen.ts",
       "const getChildIds = byParent.getIds;\nexport { getChildIds as Kids };\n",
@@ -260,7 +260,7 @@ describe("check-alias-exports rules", () => {
     expect(issue.target).toBe("byParent.getIds");
   });
 
-  test("flags an annotated alias that only repeats the imported type", () => {
+  it("flags an annotated alias that only repeats the imported type", () => {
     const issues = findIssues(
       "fourteen.ts",
       importing(
@@ -271,7 +271,7 @@ describe("check-alias-exports rules", () => {
     expect(issues[0]?.target).toBe("byParent.getIds");
   });
 
-  test("lets a local const built from a local stand, exported or not", () => {
+  it("lets a local const built from a local stand, exported or not", () => {
     const content =
       "const local = { one: 1 };\n" +
       "const named = local.one;\n" +
@@ -279,7 +279,7 @@ describe("check-alias-exports rules", () => {
     expect(findIssues("fifteen.ts", content)).toEqual([]);
   });
 
-  test("lets a reassigned let stand, because its target is no longer certain", () => {
+  it("lets a reassigned let stand, because its target is no longer certain", () => {
     const content = importing(
       "let getChildIds = byParent.getIds;\n" +
         "getChildIds = other;\n" +
@@ -288,7 +288,7 @@ describe("check-alias-exports rules", () => {
     expect(findIssues("sixteen.ts", content)).toEqual([]);
   });
 
-  test("reports each finding with the fix a reader needs", () => {
+  it("reports each finding with the fix a reader needs", () => {
     const [issue] = findIssues(
       "seven.ts",
       'import { byParent } from "#shared/parents.ts";\n' +

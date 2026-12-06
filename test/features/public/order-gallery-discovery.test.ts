@@ -5,7 +5,7 @@
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -39,7 +39,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("/order gallery", () => {
-      test("does not offer a child as a selectable card", async () => {
+      it("does not offer a child as a selectable card", async () => {
         const { parent, child } = await makeParent({
           children: [{ name: "GalChild" }],
           parent: { name: "GalParent" },
@@ -50,7 +50,7 @@ describeWithEnv(
         assert(!body.includes("GalChild"));
       });
 
-      test("a selection redirect never contains a child slug", async () => {
+      it("a selection redirect never contains a child slug", async () => {
         const { parent, child } = await makeParent({
           children: [{ name: "GalChild" }],
           parent: { name: "GalParent" },
@@ -61,7 +61,7 @@ describeWithEnv(
         assert(!location.includes(child.slug));
       });
 
-      test("a parent with no bookable child is dimmed, not pre-filled", async () => {
+      it("a parent with no bookable child is dimmed, not pre-filled", async () => {
         const parent = await createTestListing({ name: "GalSoldParent" });
         const child = await createTestListing({
           maxAttendees: 1,
@@ -76,7 +76,7 @@ describeWithEnv(
         assert(!location.includes(`q_${parent.id}=1`));
       });
 
-      test("a registration-closed listing is carried as a slug but never pre-filled", async () => {
+      it("a registration-closed listing is carried as a slug but never pre-filled", async () => {
         // A closed selection still appears on the booking page (as a slug) so the
         // buyer sees why it can't be booked, but it must NOT receive a `q_<id>=1`
         // quantity pre-fill — the availability filter requires not-closed AND

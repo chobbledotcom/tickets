@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { encrypt } from "#crypto/encryption.ts";
 import { execute, getDb } from "#db/client.ts";
@@ -10,7 +10,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { loadRawSetting } from "#test-utils/settings-load.ts";
 
 describeWithEnv("db > settings > load", { db: true }, () => {
-  test("reloads setting values from primary after a write", async () => {
+  it("reloads setting values from primary after a write", async () => {
     await settings.update.paymentProvider("stripe");
     const staleReplicaResult = await getDb().execute(
       sql`SELECT key, value FROM settings WHERE key = ${CONFIG_KEYS.PAYMENT_PROVIDER}`,
@@ -41,19 +41,19 @@ describeWithEnv("db > settings > load", { db: true }, () => {
   });
 
   describe("buildSnapshot via loadKeys", () => {
-    test("loads valid payment provider from raw settings", async () => {
+    it("loads valid payment provider from raw settings", async () => {
       await loadRawSetting(CONFIG_KEYS.PAYMENT_PROVIDER, "stripe");
       expect(settings.paymentProvider).toBe("stripe");
     });
 
-    test("ignores invalid payment provider in raw settings", async () => {
+    it("ignores invalid payment provider in raw settings", async () => {
       await loadRawSetting(CONFIG_KEYS.PAYMENT_PROVIDER, "not-a-provider");
       expect(settings.paymentProvider).toBeNull();
     });
   });
 
   describe("loadKeys (on-demand)", () => {
-    test("resolves only the requested key into the snapshot", async () => {
+    it("resolves only the requested key into the snapshot", async () => {
       await settings.setRaw(CONFIG_KEYS.THEME, "dark");
       await settings.setRaw(CONFIG_KEYS.BUSINESS_EMAIL, await encrypt("a@b.c"));
       settings.invalidateCache();
@@ -65,7 +65,7 @@ describeWithEnv("db > settings > load", { db: true }, () => {
       expect(settings.businessEmail).toBe("");
     });
 
-    test("decrypts an encrypted key it is asked to load", async () => {
+    it("decrypts an encrypted key it is asked to load", async () => {
       await loadRawSetting(
         CONFIG_KEYS.BUSINESS_EMAIL,
         await encrypt("owner@example.com"),
@@ -74,7 +74,7 @@ describeWithEnv("db > settings > load", { db: true }, () => {
       expect(settings.businessEmail).toBe("owner@example.com");
     });
 
-    test("retries a key when snapshot application fails", async () => {
+    it("retries a key when snapshot application fails", async () => {
       await getDb().execute(
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${CONFIG_KEYS.BUSINESS_EMAIL}, ${"not encrypted"})`,
       );
@@ -92,14 +92,14 @@ describeWithEnv("db > settings > load", { db: true }, () => {
       expect(settings.businessEmail).toBe("fixed@example.com");
     });
 
-    test("applies country-derived fields", async () => {
+    it("applies country-derived fields", async () => {
       await loadRawSetting(CONFIG_KEYS.COUNTRY, "US");
 
       expect(settings.country).toBe("US");
       expect(settings.currency).toBe("USD");
     });
 
-    test("re-reads an already-loaded key without re-querying", async () => {
+    it("re-reads an already-loaded key without re-querying", async () => {
       // isSetupComplete calls loadKeys, which serves the already-resolved key
       // from the cache while the settings version is unchanged (no full reload).
       // Setup must be incomplete so the permanent-cache short-circuit doesn't
@@ -117,7 +117,7 @@ describeWithEnv("db > settings > load", { db: true }, () => {
       expect(await settings.setup.isComplete()).toBe(false);
     });
 
-    test("is a no-op when the requested key is already loaded", async () => {
+    it("is a no-op when the requested key is already loaded", async () => {
       await loadRawSetting(CONFIG_KEYS.THEME, "dark");
 
       // Mutate the DB after the load; loadKeys must not re-fetch a key

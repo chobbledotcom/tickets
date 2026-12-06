@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
   expectFlash,
@@ -12,7 +12,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions/:id/delete", () => {
-    test("shows delete confirmation page", async () => {
+    it("shows delete confirmation page", async () => {
       const id = await createQuestion("To be deleted");
       const response = await adminGet(`/admin/questions/${id}/delete`);
       await expectHtmlResponse(
@@ -25,7 +25,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/delete", () => {
-    test("deletes question with correct text confirmation", async () => {
+    it("deletes question with correct text confirmation", async () => {
       const id = await createQuestion("Confirm Delete");
       const { response } = await adminFormPost(
         `/admin/questions/${id}/delete`,
@@ -41,7 +41,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(found).toBeNull();
     });
 
-    test("deletes a multiline question via its flattened confirmation text", async () => {
+    it("deletes a multiline question via its flattened confirmation text", async () => {
       // A question editor is a textarea, so the text can contain newlines. The
       // confirmation page (and the single-line confirm input) shows the
       // flattened "Line 1 / Line 2" form, so deletion must verify against that
@@ -59,7 +59,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await records.questions.find(id)).toBeNull();
     });
 
-    test("confirmation is case-insensitive", async () => {
+    it("confirmation is case-insensitive", async () => {
       const id = await createQuestion("Case Test");
       const { response } = await adminFormPost(
         `/admin/questions/${id}/delete`,
@@ -71,7 +71,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects deletion when confirmIdentifier is missing", async () => {
+    it("rejects deletion when confirmIdentifier is missing", async () => {
       const id = await createQuestion("No Confirm");
       const { response } = await adminFormPost(
         `/admin/questions/${id}/delete`,

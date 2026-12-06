@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
 import { signedMeta, singleItem } from "#test-utils/factories.ts";
@@ -9,7 +9,7 @@ import {
 } from "#test-utils/webhooks.ts";
 
 describeWithEnv("server webhooks > single-ticket booking", { db: true }, () => {
-  test("dates booking ledger legs from the checkout time, not now", async () => {
+  it("dates booking ledger legs from the checkout time, not now", async () => {
     const listing = await createStripeTestListing();
 
     // Stripe stamps `created` (Unix seconds) when the checkout is made. Even a

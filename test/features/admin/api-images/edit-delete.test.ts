@@ -4,7 +4,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { getImagesForItem, getImageUsesForImage } from "#db/images.ts";
@@ -47,7 +47,7 @@ describeWithEnv(
   { db: true, storage: "cdn" },
   () => {
     describe("PUT /api/admin/images/:imageId", () => {
-      test("renames the image and replaces the records that show it", async () => {
+      it("renames the image and replaces the records that show it", async () => {
         const { image, listingId } = await imageOnListing("Before");
         const group = await createTestGroup({ name: "Series" });
 
@@ -83,7 +83,7 @@ describeWithEnv(
         assertArrayIncludes(await loggedMessages(), ["Image 'After' updated"]);
       });
 
-      test("leaves the links alone when the body names none", async () => {
+      it("leaves the links alone when the body names none", async () => {
         const { image, listingId } = await imageOnListing("Keeps links");
 
         await assertJson(
@@ -98,7 +98,7 @@ describeWithEnv(
         expect(await getImageUsesForImage(image.id)).toHaveLength(1);
       });
 
-      test("clears every link when the body names an empty list", async () => {
+      it("clears every link when the body names an empty list", async () => {
         const { image } = await imageOnListing("Unlinked");
 
         await assertJson(putImage(image.id, { items: [] }), 200, (body) =>
@@ -107,7 +107,7 @@ describeWithEnv(
         expect(await getImageUsesForImage(image.id)).toEqual([]);
       });
 
-      test("answers with the links the primary holds, not a lagging replica", async () => {
+      it("answers with the links the primary holds, not a lagging replica", async () => {
         const { image, listingId } = await imageOnListing("Replica lag");
 
         const db = getDb();
@@ -131,7 +131,7 @@ describeWithEnv(
         );
       });
 
-      test("refuses an image a page shows, for a manager", async () => {
+      it("refuses an image a page shows, for a manager", async () => {
         const image = await imageOnPage("On a page", "visit", "Visit");
 
         const response = await apiPutAs(
@@ -149,7 +149,7 @@ describeWithEnv(
         ]);
       });
 
-      test("lets a manager rename an image not on site content without changing links", async () => {
+      it("lets a manager rename an image not on site content without changing links", async () => {
         const { image, listingId } = await imageOnListing("Manager ok");
 
         await assertJson<{ image: ApiImageRow }>(
@@ -169,7 +169,7 @@ describeWithEnv(
         await expectImageName(image.id, "Manager renamed");
       });
 
-      test("refuses a manager's news post link", async () => {
+      it("refuses a manager's news post link", async () => {
         const image = await makeImage("Manager link");
 
         const response = await apiPutAs(
@@ -184,7 +184,7 @@ describeWithEnv(
         expect(await getImageUsesForImage(image.id)).toEqual([]);
       });
 
-      test("lets an editor link a page", async () => {
+      it("lets an editor link a page", async () => {
         const image = await makeImage("Editor link");
         const page = await createTestSitePage("plan", { name: "Plan" });
         const { cookie } = await createTestEditorSession();
@@ -204,7 +204,7 @@ describeWithEnv(
         );
       });
 
-      test("refuses a link that names no stored record and keeps the row as it was", async () => {
+      it("refuses a link that names no stored record and keeps the row as it was", async () => {
         const image = await makeImage("Kept");
         const missingId = 4242;
 
@@ -220,7 +220,7 @@ describeWithEnv(
         expect(await getImageUsesForImage(image.id)).toEqual([]);
       });
 
-      test("refuses a malformed link", async () => {
+      it("refuses a malformed link", async () => {
         const image = await makeImage("Malformed");
 
         await expectApiError(
@@ -232,7 +232,7 @@ describeWithEnv(
         );
       });
 
-      test("refuses an empty name", async () => {
+      it("refuses an empty name", async () => {
         const image = await makeImage("Named");
         await expectApiError(
           putImage(image.id, { name: " " }),
@@ -241,7 +241,7 @@ describeWithEnv(
         );
       });
 
-      test("refuses a body field of the wrong type", async () => {
+      it("refuses a body field of the wrong type", async () => {
         const image = await makeImage("Wrong type");
         const cases = [
           { body: { name: 7 }, error: "name must be a string" },
@@ -252,7 +252,7 @@ describeWithEnv(
           await expectApiError(putImage(image.id, body), 400, error);
         }
       });
-      test("answers 404 when the image vanished before the update committed", async () => {
+      it("answers 404 when the image vanished before the update committed", async () => {
         const image = await makeImage("Vanished");
         using _update = stub(imageRecord, "update", () =>
           Promise.resolve({ kind: "not-found" as const }),
@@ -267,7 +267,7 @@ describeWithEnv(
     });
 
     describe("DELETE /api/admin/images/:imageId", () => {
-      test("deletes the stored files, the links, and the record", async () => {
+      it("deletes the stored files, the links, and the record", async () => {
         const { image } = await imageOnListing("Discard");
 
         await withStorageMock(async (fetchCalls) => {
@@ -286,7 +286,7 @@ describeWithEnv(
         ]);
       });
 
-      test("refuses a confirmation that is not the image name", async () => {
+      it("refuses a confirmation that is not the image name", async () => {
         const image = await makeImage("Keep me");
         await expectImageDeleteError(
           image,
@@ -297,7 +297,7 @@ describeWithEnv(
         await expectImageName(image.id, "Keep me");
       });
 
-      test("refuses deleting an image when storage is off", async () => {
+      it("refuses deleting an image when storage is off", async () => {
         const image = await makeImage("No storage");
         await withStorageDisabled(() =>
           expectImageDeleteError(image, 400, "File storage is not configured."),
@@ -305,7 +305,7 @@ describeWithEnv(
         await expectImageName(image.id, "No storage");
       });
 
-      test("keeps the image when its stored files cannot be deleted", async () => {
+      it("keeps the image when its stored files cannot be deleted", async () => {
         const image = await makeImage("Storage failure");
         await withCdnRejecting(new Error("delete down"), async () => {
           await expectImageDeleteError(
@@ -317,7 +317,7 @@ describeWithEnv(
         await expectImageName(image.id, "Storage failure");
       });
 
-      test("refuses deleting an image a page shows, for a manager", async () => {
+      it("refuses deleting an image a page shows, for a manager", async () => {
         const image = await imageOnPage("Page image", "visit", "Visit");
 
         const response = await apiDeleteAs(
@@ -329,7 +329,7 @@ describeWithEnv(
         await expectImageName(image.id, "Page image");
       });
 
-      test("answers 404 when the row vanished before the delete committed", async () => {
+      it("answers 404 when the row vanished before the delete committed", async () => {
         const { image } = await imageOnListing("Vanishes");
         using _remove = stub(imageRecord, "remove", () =>
           Promise.resolve({ kind: "not-found" as const }),

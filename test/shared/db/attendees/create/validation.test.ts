@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -15,7 +15,7 @@ const CAPACITY_FAILURE = {
 };
 
 describeWithEnv("db > attendees > create validation", { db: true }, () => {
-  test("rejects an empty booking list", async () => {
+  it("rejects an empty booking list", async () => {
     expect(
       await createAttendeeAtomicImpl({
         bookings: [],
@@ -25,7 +25,7 @@ describeWithEnv("db > attendees > create validation", { db: true }, () => {
     ).toEqual(CAPACITY_FAILURE);
   });
 
-  test("rejects a negative quantity", async () => {
+  it("rejects a negative quantity", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     expect(
@@ -37,7 +37,7 @@ describeWithEnv("db > attendees > create validation", { db: true }, () => {
     ).toEqual(CAPACITY_FAILURE);
   });
 
-  test("rejects duplicate booking slots", async () => {
+  it("rejects duplicate booking slots", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     expect(
@@ -52,7 +52,7 @@ describeWithEnv("db > attendees > create validation", { db: true }, () => {
     ).toEqual(CAPACITY_FAILURE);
   });
 
-  test("stores zero quantity without contact activity", async () => {
+  it("stores zero quantity without contact activity", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const result = await createAttendeeAtomicImpl({
       bookings: [{ listingId: listing.id, quantity: 0 }],

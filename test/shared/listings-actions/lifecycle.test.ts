@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import {
@@ -16,7 +16,7 @@ import { rescuingPageSetup } from "#test-utils/listing-parents/helpers.ts";
 describeWithEnv("listing action lifecycle", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("duplicates listing fields but clears source-owned attachment data", async () => {
+  it("duplicates listing fields but clears source-owned attachment data", async () => {
     const source = await createTestListing({
       attachmentName: "guide.pdf",
       attachmentUrl: "guide.pdf",
@@ -34,7 +34,7 @@ describeWithEnv("listing action lifecycle", { db: true }, () => {
     expect("created" in duplicate).toBe(false);
   });
 
-  test("labels an attachment failure while still deleting the listing", async () => {
+  it("labels an attachment failure while still deleting the listing", async () => {
     const listing = await createTestListing({ name: "Delete Failure" });
     await updateListing(listing.id, {
       attachmentName: "guide.pdf",
@@ -51,7 +51,7 @@ describeWithEnv("listing action lifecycle", { db: true }, () => {
     expect(await getListingWithCount(listing.id)).toBeNull();
   });
 
-  test("does not toggle off the only page that can offer a child add-on", async () => {
+  it("does not toggle off the only page that can offer a child add-on", async () => {
     const { thatPage } = await rescuingPageSetup();
     const listing = (await getListingWithCount(thatPage.id))!;
 

@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { mergePageImageUrls } from "#db/image-urls.ts";
 import type { ModifierLine } from "#routes/tickets/modifier-shares.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
@@ -28,7 +28,7 @@ describe("ticketViewPage ticket cards", () => {
       },
     ]);
 
-  test("shows listing date when entry has non-empty listing date", () => {
+  it("shows listing date when entry has non-empty listing date", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -41,7 +41,7 @@ describe("ticketViewPage ticket cards", () => {
     assertStringIncludes(html, "Monday 15 June 2026 at 15:00 GMT+1");
   });
 
-  test("does not show listing date when listing has empty date", () => {
+  it("does not show listing date when listing has empty date", () => {
     const cards = [
       {
         entry: testTokenEntry({ listing: { date: "" } }),
@@ -52,7 +52,7 @@ describe("ticketViewPage ticket cards", () => {
     assert(!html.includes("ticket-card-date"));
   });
 
-  test("shows a single booking date for a one-day daily booking", () => {
+  it("shows a single booking date for a one-day daily booking", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -71,7 +71,7 @@ describe("ticketViewPage ticket cards", () => {
     assert(!html.includes("15–"));
   });
 
-  test("shows location when entry has non-empty location", () => {
+  it("shows location when entry has non-empty location", () => {
     const cards = [
       {
         entry: testTokenEntry({ listing: { location: "Village Hall" } }),
@@ -82,7 +82,7 @@ describe("ticketViewPage ticket cards", () => {
     assertStringIncludes(html, "Village Hall");
   });
 
-  test("does not show location when listing has empty location", () => {
+  it("does not show location when listing has empty location", () => {
     const cards = [
       {
         entry: testTokenEntry({ listing: { location: "" } }),
@@ -93,7 +93,7 @@ describe("ticketViewPage ticket cards", () => {
     assert(!html.includes("ticket-card-location"));
   });
 
-  test("shows both listing date and location when both are present", () => {
+  it("shows both listing date and location when both are present", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -112,7 +112,7 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("shows each ticket as separate card with SVG endpoint reference", () => {
+  it("shows each ticket as separate card with SVG endpoint reference", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -140,12 +140,12 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("hides QR code and token for purchase_only listings", () => {
+  it("hides QR code and token for purchase_only listings", () => {
     const html = purchaseOnlyViewHtml();
     expectExcludesAll(html, ["ticket-card-qr", "ticket-card-token", "/svg"]);
   });
 
-  test("hides wallet links for purchase_only listings", () => {
+  it("hides wallet links for purchase_only listings", () => {
     const cards = [
       {
         entry: testTokenEntry({ listing: { purchaseOnly: true } }),
@@ -156,7 +156,7 @@ describe("ticketViewPage ticket cards", () => {
     expectExcludesAll(html, ["wallet-link", "Apple Wallet", "Google Wallet"]);
   });
 
-  test("hides non-transferable notice for purchase_only listings", () => {
+  it("hides non-transferable notice for purchase_only listings", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -172,13 +172,13 @@ describe("ticketViewPage ticket cards", () => {
     assert(!html.includes("Non-transferable"));
   });
 
-  test("shows Your Purchase heading for purchase_only listings", () => {
+  it("shows Your Purchase heading for purchase_only listings", () => {
     const html = purchaseOnlyViewHtml();
     assertStringIncludes(html, "Your order");
     assert(!html.includes("Ticket"));
   });
 
-  test("shows ticket count heading for mixed listings", () => {
+  it("shows ticket count heading for mixed listings", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -213,12 +213,12 @@ describe("ticketViewPage ticket cards", () => {
   ): string =>
     ticketViewPage([{ entry: testTokenEntry(entry), token, ...onTheCard }]);
 
-  test("shows the organiser's description of the thing booked", () => {
+  it("shows the organiser's description of the thing booked", () => {
     const html = oneCardPage({ listing: { description: "A night of song" } });
     expectIncludesAll(html, ["ticket-card-description", "A night of song"]);
   });
 
-  test("leaves the description out when the organiser wrote none", () => {
+  it("leaves the description out when the organiser wrote none", () => {
     assert(
       !oneCardPage({ listing: { description: "" } }).includes(
         "ticket-card-description",
@@ -226,7 +226,7 @@ describe("ticketViewPage ticket cards", () => {
     );
   });
 
-  test("shows what was paid for a booking that cost money", () => {
+  it("shows what was paid for a booking that cost money", () => {
     const html = oneCardPage({ attendee: { price_paid: "1500" } });
     expectIncludesAll(html, [
       "ticket-card-price",
@@ -234,7 +234,7 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("says nothing about price for a free booking", () => {
+  it("says nothing about price for a free booking", () => {
     assert(
       !oneCardPage({ attendee: { price_paid: "0" } }).includes(
         "ticket-card-price",
@@ -242,7 +242,7 @@ describe("ticketViewPage ticket cards", () => {
     );
   });
 
-  test("lists the modifiers that changed the price, then the total", () => {
+  it("lists the modifiers that changed the price, then the total", () => {
     const html = oneCardPage(
       { attendee: { price_paid: "1500" } },
       {
@@ -260,7 +260,7 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("shows the modifier total when a free ticket carries a charge", () => {
+  it("shows the modifier total when a free ticket carries a charge", () => {
     const html = oneCardPage(
       { attendee: { price_paid: "0" } },
       { modifiers: [{ amount: 500, name: "Service charge" }] },
@@ -297,7 +297,7 @@ describe("ticketViewPage ticket cards", () => {
     ],
   ];
   for (const [name, pricePaid, onTheCard, shown] of adjustedCards) {
-    test(name, () => {
+    it(name, () => {
       const html = oneCardPage(
         { attendee: { price_paid: pricePaid } },
         onTheCard,
@@ -306,14 +306,14 @@ describe("ticketViewPage ticket cards", () => {
     });
   }
 
-  test("adds no modifier rows or total when no modifier changed the price", () => {
+  it("adds no modifier rows or total when no modifier changed the price", () => {
     const html = oneCardPage({ attendee: { price_paid: "1500" } });
     assert(!html.includes("ticket-card-modifiers"));
     assert(!html.includes("ticket-card-total"));
     assert(!html.includes("ticket-card-tax"));
   });
 
-  test("warns that a non-transferable ticket needs ID at the door", () => {
+  it("warns that a non-transferable ticket needs ID at the door", () => {
     const html = oneCardPage({
       listing: { nonTransferable: true, purchaseOnly: false },
     });
@@ -323,7 +323,7 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("offers the file the organiser attached, behind its signed link", () => {
+  it("offers the file the organiser attached, behind its signed link", () => {
     const html = oneCardPage(
       { listing: { attachmentName: "Guide.pdf" } },
       { attachmentUrl: "/attachment/42?a=7&exp=1&sig=x" },
@@ -334,7 +334,7 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("leaves out the download when the thing hands out no file", () => {
+  it("leaves out the download when the thing hands out no file", () => {
     assert(
       !oneCardPage({ listing: { attachmentName: "" } }).includes(
         "attachment-link",
@@ -342,7 +342,7 @@ describe("ticketViewPage ticket cards", () => {
     );
   });
 
-  test("a package card that names its members keeps each member's file", () => {
+  it("a package card that names its members keeps each member's file", () => {
     // The package card replaces the per-member cards, so a bundle buyer would
     // otherwise lose the per-listing file a standalone card would have shown.
     const html = ticketViewPage(
@@ -368,7 +368,7 @@ describe("ticketViewPage ticket cards", () => {
     ]);
   });
 
-  test("renders multi-day booking range when daily listing has duration > 1", () => {
+  it("renders multi-day booking range when daily listing has duration > 1", () => {
     const cards = [
       {
         entry: testTokenEntry({
@@ -386,7 +386,7 @@ describe("ticketViewPage ticket cards", () => {
     assertStringIncludes(html, "12–14 June 2026");
   });
 
-  test("resolves a card description's img#N reference to the image's URL", async () => {
+  it("resolves a card description's img#N reference to the image's URL", async () => {
     await withRequestContext(() => {
       mergePageImageUrls(new Map([[7, "/image/poster.webp"]]));
       const cards = [
@@ -405,7 +405,7 @@ describe("ticketViewPage ticket cards", () => {
     });
   });
 
-  test("renders an unresolved card description's reference as its alt text", async () => {
+  it("renders an unresolved card description's reference as its alt text", async () => {
     await withRequestContext(() => {
       const cards = [
         {

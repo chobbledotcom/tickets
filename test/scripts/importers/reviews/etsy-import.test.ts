@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { etsyLegacyLinks } from "#scripts/importers/reviews/etsy.ts";
 import { runReviewImport } from "#scripts/importers/reviews/import.ts";
 import {
@@ -59,7 +59,7 @@ const legacySite = (overrides: Routes = {}) =>
   );
 
 describe("Etsy review import", () => {
-  test("creates the source and links the listing, groups, and named page", async () => {
+  it("creates the source and links the listing, groups, and named page", async () => {
     const body = {
       date,
       external_id: "1",
@@ -95,7 +95,7 @@ describe("Etsy review import", () => {
     expect(report.summary).toMatchObject({ created: 1, errors: 0 });
   });
 
-  test("links a legacy review by its Etsy URL and updates it", async () => {
+  it("links a legacy review by its Etsy URL and updates it", async () => {
     const api = legacySite({
       [`POST ${sourceBase}/3/links`]: () => ({
         link: reviewLink("1", 1),
@@ -124,7 +124,7 @@ describe("Etsy review import", () => {
     ]);
   });
 
-  test("plans the legacy link without writing Tickets", async () => {
+  it("plans the legacy link without writing Tickets", async () => {
     const api = legacySite();
     const report = await imported(api.transport, [reviewData(1)], true);
     expect(report.rows).toEqual([
@@ -139,7 +139,7 @@ describe("Etsy review import", () => {
     expect(api.calls.every(({ method }) => method === "GET")).toBe(true);
   });
 
-  test("writes a review without a matching listing or groups", async () => {
+  it("writes a review without a matching listing or groups", async () => {
     const api = site(
       { listingLinks: [], listings: [listingRow] },
       createRoutes(),
@@ -163,7 +163,7 @@ describe("Etsy review import", () => {
     });
   });
 
-  test("links no legacy review without a source", async () => {
+  it("links no legacy review without a source", async () => {
     const api = site();
     await expect(
       etsyLegacyLinks({
@@ -176,7 +176,7 @@ describe("Etsy review import", () => {
     ).resolves.toEqual([]);
   });
 
-  test("links a linked listing and the news title that the review names", async () => {
+  it("links a linked listing and the news title that the review names", async () => {
     const api = site(
       {
         listingLinks: [listingLink("456", 6)],

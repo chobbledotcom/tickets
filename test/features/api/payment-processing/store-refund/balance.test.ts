@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { settleBalanceSession } from "#routes/api/payment-processing/store-refund.ts";
 import { processBooking } from "#shared/booking.ts";
@@ -51,7 +51,7 @@ describeWithEnv(
     };
 
     describe("when the balance changed while they were paying", () => {
-      test("does not settle for the wrong figure", async () => {
+      it("does not settle for the wrong figure", async () => {
         const { attendee, listing } = await owing(1500);
         // The checkout was made for a balance that no longer stands.
         const result = await settleFor(
@@ -63,7 +63,7 @@ describeWithEnv(
         expect(result.success).toBe(false);
       });
 
-      test("tells the customer the balance changed", async () => {
+      it("tells the customer the balance changed", async () => {
         const { attendee, listing } = await owing(1500);
         const result = await settleFor(
           "cs_stale_msg",
@@ -76,7 +76,7 @@ describeWithEnv(
         );
       });
 
-      test("asks the provider to try again later rather than acking", async () => {
+      it("asks the provider to try again later rather than acking", async () => {
         const { attendee, listing } = await owing(1500);
         const result = await settleFor(
           "cs_stale_status",
@@ -87,7 +87,7 @@ describeWithEnv(
         expect((result as { status: number }).status).toBe(409);
       });
 
-      test("leaves the balance untouched", async () => {
+      it("leaves the balance untouched", async () => {
         const { attendee, listing } = await owing(1500);
         await settleFor("cs_stale_keep", attendee.id, listing.id, 900);
         const state = await getAttendeeBalanceState(attendee.id);

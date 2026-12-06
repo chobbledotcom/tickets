@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import * as stripeWebhook from "#shared/stripe/webhook.ts";
@@ -19,7 +19,7 @@ const verifyWebhookSignature = (payload: string, signature: string) =>
   );
 
 describeStripe("stripe", () => {
-  test("logs when the webhook secret is missing", async () => {
+  it("logs when the webhook secret is missing", async () => {
     const errorSpy = spy(console, "error");
     try {
       const result = await verifyWebhookSignature("{}", "t=1,v1=abc");
@@ -59,7 +59,7 @@ describeStripe("stripe", () => {
       }
     };
 
-    test("accepts a generated event timestamp", async () => {
+    it("accepts a generated event timestamp", async () => {
       await activateStripe(TEST_SECRET, "we_test_ts");
 
       // Create listing with proper signature
@@ -75,7 +75,7 @@ describeStripe("stripe", () => {
       expect(result.valid).toBe(true);
     });
 
-    test("accepts a decimal timestamp, signed as its number", async () => {
+    it("accepts a decimal timestamp, signed as its number", async () => {
       await activateStripe(TEST_SECRET, "we_test_parse");
 
       const payload = '{"id": "evt_parse", "type": "test"}';
@@ -86,7 +86,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("rejects a timestamp key without a value", async () => {
+    it("rejects a timestamp key without a value", async () => {
       await activateStripe(TEST_SECRET, "we_test_nullish");
       await expectInvalidHeader(
         '{"test": true}',
@@ -95,17 +95,17 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("rejects a signature key without a value", async () => {
+    it("rejects a signature key without a value", async () => {
       await activateStripe(TEST_SECRET, "we_test_signature_without_value");
       await expectInvalidHeader("{}", "t=123,v1", "missing signature");
     });
 
-    test("ignores a bare signature key", async () => {
+    it("ignores a bare signature key", async () => {
       await activateStripe(TEST_SECRET, "we_test_bare_signature");
       await expectInvalidHeader("{}", "v1", "missing timestamp and signature");
     });
 
-    test("parses timestamps as decimal numbers", async () => {
+    it("parses timestamps as decimal numbers", async () => {
       await activateStripe(TEST_SECRET, "we_test_decimal");
       const result = await verifyWebhookSignature("{}", "t=0x10,v1=abc");
       expect(result).toEqual({
@@ -114,7 +114,7 @@ describeStripe("stripe", () => {
       });
     });
 
-    test("rejects a signed timestamp with a suffix", async () => {
+    it("rejects a signed timestamp with a suffix", async () => {
       await activateStripe(TEST_SECRET, "we_test_timestamp_suffix");
       const payload = "{}";
       const signed = await signedHeader(TEST_SECRET, payload);
@@ -125,7 +125,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("rejects a signed timestamp with an extra delimiter", async () => {
+    it("rejects a signed timestamp with an extra delimiter", async () => {
       await activateStripe(TEST_SECRET, "we_test_timestamp_delimiter");
       const payload = "{}";
       const signed = await signedHeader(TEST_SECRET, payload);
@@ -136,14 +136,14 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("rejects a signature with an extra delimiter", async () => {
+    it("rejects a signature with an extra delimiter", async () => {
       await activateStripe(TEST_SECRET, "we_test_signature_delimiter");
       const payload = "{}";
       const signed = await signedHeader(TEST_SECRET, payload);
       await expectInvalidHeader(payload, `${signed}=junk`, "invalid signature");
     });
 
-    test("rejects a timestamp outside the safe integer range", async () => {
+    it("rejects a timestamp outside the safe integer range", async () => {
       await activateStripe(TEST_SECRET, "we_test_unsafe_timestamp");
       await expectInvalidHeader(
         "{}",
@@ -152,12 +152,12 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("rejects a zero timestamp", async () => {
+    it("rejects a zero timestamp", async () => {
       await activateStripe(TEST_SECRET, "we_test_zero_timestamp");
       await expectInvalidHeader("{}", "t=0,v1=abc", "invalid timestamp");
     });
 
-    test("uses the last timestamp in the header", async () => {
+    it("uses the last timestamp in the header", async () => {
       await activateStripe(TEST_SECRET, "we_test_last_timestamp");
       const payload = "{}";
       const signed = await signedHeader(TEST_SECRET, payload);
@@ -165,7 +165,7 @@ describeStripe("stripe", () => {
       expect(result.valid).toBe(true);
     });
 
-    test("accepts the first of multiple v1 signatures", async () => {
+    it("accepts the first of multiple v1 signatures", async () => {
       await activateStripe(TEST_SECRET, "we_test_first_signature");
       using _time = new FakeTime(1_700_000_000_000);
       const payload = "{}";
@@ -177,7 +177,7 @@ describeStripe("stripe", () => {
       expect(result.valid).toBe(true);
     });
 
-    test("accepts the second of multiple v1 signatures", async () => {
+    it("accepts the second of multiple v1 signatures", async () => {
       await activateStripe(TEST_SECRET, "we_test_second_signature");
       using _time = new FakeTime(1_700_000_000_000);
       const payload = "{}";
@@ -195,7 +195,7 @@ describeStripe("stripe", () => {
       [300, true],
       [301, false],
     ] as const) {
-      test(`${delta >= 0 ? "+" : ""}${delta} seconds is ${valid ? "inside" : "outside"} the tolerance`, async () => {
+      it(`${delta >= 0 ? "+" : ""}${delta} seconds is ${valid ? "inside" : "outside"} the tolerance`, async () => {
         await activateStripe(TEST_SECRET, `we_test_tolerance_${delta}`);
         using _time = new FakeTime(1_700_000_000_000);
         const payload = "{}";
@@ -207,7 +207,7 @@ describeStripe("stripe", () => {
       });
     }
 
-    test("secureCompare handles strings of different lengths", async () => {
+    it("secureCompare handles strings of different lengths", async () => {
       await activateStripe(TEST_SECRET, "we_test_len");
 
       // Provide a signature that has different length than expected
@@ -231,7 +231,7 @@ describeStripe("stripe", () => {
       await activateStripe(TEST_SECRET, "we_test_details");
     });
 
-    test("logs 'missing timestamp' when header has signature but no timestamp", async () => {
+    it("logs 'missing timestamp' when header has signature but no timestamp", async () => {
       const errorSpy = spy(console, "error");
       try {
         await verifyWebhookSignature('{"test": true}', "v1=abc123");
@@ -245,7 +245,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("logs 'missing signature' when header has timestamp but no v1", async () => {
+    it("logs 'missing signature' when header has timestamp but no v1", async () => {
       const errorSpy = spy(console, "error");
       try {
         await verifyWebhookSignature('{"test": true}', "t=1234");
@@ -259,7 +259,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("logs 'missing timestamp and signature' for completely invalid header", async () => {
+    it("logs 'missing timestamp and signature' for completely invalid header", async () => {
       const errorSpy = spy(console, "error");
       try {
         await verifyWebhookSignature('{"test": true}', "invalid-header");
@@ -273,7 +273,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("logs timestamp delta and tolerance when out of tolerance", async () => {
+    it("logs timestamp delta and tolerance when out of tolerance", async () => {
       const errorSpy = spy(console, "error");
       const oldTimestamp = Math.floor(Date.now() / 1000) - 400;
       const payload = '{"test": true}';
@@ -295,7 +295,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("logs JSON parse error message for invalid payload", async () => {
+    it("logs JSON parse error message for invalid payload", async () => {
       const errorSpy = spy(console, "error");
       const payload = "not valid json {{{";
       const header = await signedHeader(TEST_SECRET, payload);
@@ -309,7 +309,7 @@ describeStripe("stripe", () => {
       }
     });
 
-    test("logs a signature mismatch", async () => {
+    it("logs a signature mismatch", async () => {
       const errorSpy = spy(console, "error");
       const timestamp = Math.floor(Date.now() / 1000);
       try {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   liveRunIdSet,
   runIsOwned,
@@ -14,7 +14,7 @@ import {
 } from "#test/scripts/mutation/isolation-helpers.ts";
 
 describe("which runs still have somebody to signal", () => {
-  test("owns a running run whose supervisor is recorded and claim is fresh", async () => {
+  it("owns a running run whose supervisor is recorded and claim is fresh", async () => {
     await withTempDir(async (root) => {
       // The child has already ended, so only the supervisor's pid is left to
       // go on — and it is the one a kill must reach.
@@ -29,7 +29,7 @@ describe("which runs still have somebody to signal", () => {
     });
   });
 
-  test("owns nothing for a running run whose supervisor pid is missing", async () => {
+  it("owns nothing for a running run whose supervisor pid is missing", async () => {
     await withTempDir(async (root) => {
       // A record from before the run started its child: nobody is signalable.
       const unrecorded = runningWithoutPid("unrecorded", root);
@@ -41,7 +41,7 @@ describe("which runs still have somebody to signal", () => {
     });
   });
 
-  test("owns nothing for a run whose status is over", async () => {
+  it("owns nothing for a run whose status is over", async () => {
     await withTempDir(async (root) => {
       // A finished run whose pids are still this very process and whose claim
       // is still fresh: only the status may keep it from being signalled.
@@ -59,7 +59,7 @@ describe("which runs still have somebody to signal", () => {
     });
   });
 
-  test("owns nothing for a run whose claim has gone", async () => {
+  it("owns nothing for a run whose claim has gone", async () => {
     await withTempDir(async (root) => {
       const walkedAway = runningRunApart("walked-away", root, {
         pid: Deno.ppid,

@@ -6,7 +6,7 @@
  * line-answer-form.test.ts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { deliverPayment, useCardShop } from "#test/blackbox/card-shop.ts";
@@ -65,7 +65,7 @@ describeWithEnv(
   () => {
     const cards = useCardShop();
 
-    test("a free order keeps one answer for each listing, and the attendee page shows each with its listing", async () => {
+    it("a free order keeps one answer for each listing, and the attendee page shows each with its listing", async () => {
       const shop = await withPupilName(await openDiscos());
 
       const booked = await book(shop, [2, 2], pupilNames(shop, "Ava", "Ben"));
@@ -76,7 +76,7 @@ describeWithEnv(
       expect(page).not.toContain("Pupil name (Disco A) Ben");
     });
 
-    test("a changed listing answer shows the answer given at booking beside the current answer", async () => {
+    it("a changed listing answer shows the answer given at booking beside the current answer", async () => {
       const shop = await withPupilName(await openDiscos());
       await book(shop, [1, 1], pupilNames(shop, "Ava", "Ben"));
       const [id] = await attendeeIds(shop.api, shop.discoA);
@@ -93,7 +93,7 @@ describeWithEnv(
       );
     });
 
-    test("marks an answer added after an API booking as blank at booking", async () => {
+    it("marks an answer added after an API booking as blank at booking", async () => {
       const shop = await withPupilName(await openDiscos());
       const id = await addBooking(shop.api, shop.discoA, {
         name: "PTA Parent",
@@ -117,7 +117,7 @@ describeWithEnv(
     });
 
     for (const replace of [false, true]) {
-      test(`keeps the original after a merge ${replace ? "replaces" : "moves"} a line`, async () => {
+      it(`keeps the original after a merge ${replace ? "replaces" : "moves"} a line`, async () => {
         const shop = await withPupilName(await openDiscos());
         const sourceToken = "source-line-history";
         const targetId = await addBooking(
@@ -164,7 +164,7 @@ describeWithEnv(
       });
     }
 
-    test("an API booking keeps a different original for each date on the same listing", async () => {
+    it("an API booking keeps a different original for each date on the same listing", async () => {
       const shop = await openDailyFair("Listing note", "listing");
       const { fair: listing, question: questionId } = shop;
       const created = await shop.api.post(
@@ -188,7 +188,7 @@ describeWithEnv(
       );
     });
 
-    test("a free order needs no answer for a listing that it does not book, and refuses one typed for it", async () => {
+    it("a free order needs no answer for a listing that it does not book, and refuses one typed for it", async () => {
       const shop = await withPupilName(await openDiscos());
       const buyer = createApp(inProcess);
 
@@ -212,7 +212,7 @@ describeWithEnv(
       );
     });
 
-    test("a removed listing still shows the answer given at booking", async () => {
+    it("a removed listing still shows the answer given at booking", async () => {
       const shop = await withPupilName(await openDiscos());
       await book(shop, [1, 1], pupilNames(shop, "Ava", "Ben"));
       const [id] = await attendeeIds(shop.api, shop.discoA);
@@ -238,7 +238,7 @@ describeWithEnv(
     });
 
     for (const [level, answers, shown, typed] of PAID_ORDERS) {
-      test(`a paid order asked ${level} keeps the answers out of Stripe, and the webhook files each against its line`, async () => {
+      it(`a paid order asked ${level} keeps the answers out of Stripe, and the webhook files each against its line`, async () => {
         const cardShop = await cards.open();
         const shop = await withPupilName(
           await addDiscos(cardShop.owner, cardShop.api, 500),
@@ -279,7 +279,7 @@ describeWithEnv(
       });
     }
 
-    test("the attendee page shows the answers in the order of the questions that the owner set", async () => {
+    it("the attendee page shows the answers in the order of the questions that the owner set", async () => {
       const shop = await withPupilName(await openDiscos());
       const allergy = await addQuestion(shop.owner, "Allergy", "listing");
       await shop.owner.submit(
@@ -299,7 +299,7 @@ describeWithEnv(
       );
     });
 
-    test("a choice question that asks once for the booking keeps that level", async () => {
+    it("a choice question that asks once for the booking keeps that level", async () => {
       const { api, owner } = await openDiscos();
 
       const added = await owner.submit("/admin/questions", {
@@ -315,14 +315,14 @@ describeWithEnv(
       });
     });
 
-    test("an attendee with no answer for a listing has no such section", async () => {
+    it("an attendee with no answer for a listing has no such section", async () => {
       const discos = await openDiscos();
       await addBooking(discos.api, discos.discoA, { name: "Walk In" });
 
       expect(await attendeePage(discos)).not.toContain(HEADING);
     });
 
-    test("the Edit tab pre-fills each booked listing's answer without adding booking-level fields for it", async () => {
+    it("the Edit tab pre-fills each booked listing's answer without adding booking-level fields for it", async () => {
       const shop = await withPupilName(await openDiscos());
       const note = await addQuestion(shop.owner, "Note", "booking");
       await book(shop, [1, 0], {

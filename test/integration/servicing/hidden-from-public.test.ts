@@ -15,7 +15,7 @@
  *   - `#test-utils/servicing.ts` exposes the servicing event's `ticketToken`.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobForToken } from "#db/attendees/pii.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
@@ -35,12 +35,12 @@ describeWithEnv(
   "servicing §5 — token ticket view 404s for a servicing token",
   { db: true },
   () => {
-    test("GET /t/:token and /t/:token/svg return 404 for a servicing token", async () => {
+    it("GET /t/:token and /t/:token/svg return 404 for a servicing token", async () => {
       const { ticketToken } = await createServicingHold();
       await assertTokenRoutes(ticketToken, 404);
     });
 
-    test("control: a normal attendee's token returns 200 on /t/ and /t/svg", async () => {
+    it("control: a normal attendee's token returns 200 on /t/ and /t/svg", async () => {
       const { token } = await createTestAttendeeWithToken(
         "Real Customer",
         "real@example.com",
@@ -48,7 +48,7 @@ describeWithEnv(
       await assertTokenRoutes(token, 200);
     });
 
-    test("a normal attendee booked alongside a servicing hold still gets 200", async () => {
+    it("a normal attendee booked alongside a servicing hold still gets 200", async () => {
       // Defence-in-depth: the kind predicate excludes only servicing rows; a real
       // customer on the same listing is unaffected by the hold existing.
       await createServicingHold({ name: "Hold" });
@@ -66,7 +66,7 @@ describeWithEnv(
   "servicing §5 — wallet and check-in routes 404 for a servicing token",
   { db: true },
   () => {
-    test("Apple Wallet pass build returns not-found for a servicing token", async () => {
+    it("Apple Wallet pass build returns not-found for a servicing token", async () => {
       const { ticketToken } = await createServicingHold();
       // Call the shared builder directly with a stub config so the kind gate
       // (not the config gate) is what's under test.
@@ -76,7 +76,7 @@ describeWithEnv(
       );
     });
 
-    test("the check-in page returns not-found for a servicing token", async () => {
+    it("the check-in page returns not-found for a servicing token", async () => {
       const { ticketToken } = await createServicingHold();
       expect((await awaitTestRequest(`/checkin/${ticketToken}`)).status).toBe(
         404,
@@ -89,12 +89,12 @@ describeWithEnv(
   "servicing §5 — token bulk-email lookup skips servicing",
   { db: true },
   () => {
-    test("getAttendeePiiBlobForToken returns null for a servicing token", async () => {
+    it("getAttendeePiiBlobForToken returns null for a servicing token", async () => {
       const { ticketToken } = await createServicingHold();
       expect(await getAttendeePiiBlobForToken(ticketToken)).toBeNull();
     });
 
-    test("control: a normal attendee's token resolves to its PII blob", async () => {
+    it("control: a normal attendee's token resolves to its PII blob", async () => {
       const { token } = await createTestAttendeeWithToken(
         "Real Customer",
         "real@example.com",

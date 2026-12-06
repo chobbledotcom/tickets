@@ -7,28 +7,28 @@
  */
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { MIGRATION_IDS, MIGRATION_REGISTRY } from "#db/migrations/registry.ts";
 
 const MIGRATIONS = await loadMigrations();
 
 describe("db > migration registry", () => {
-  test("every entry's id matches its loaded migration's id, in order", () => {
+  it("every entry's id matches its loaded migration's id, in order", () => {
     expect(MIGRATIONS.map((migration) => migration.id)).toEqual(
       MIGRATION_REGISTRY.map((entry) => entry.id),
     );
   });
 
-  test("ids are unique", () => {
+  it("ids are unique", () => {
     expect(new Set(MIGRATION_IDS).size).toBe(MIGRATION_IDS.length);
   });
 
-  test("MIGRATION_IDS lists the registry ids in run order", () => {
+  it("MIGRATION_IDS lists the registry ids in run order", () => {
     expect(MIGRATION_IDS).toEqual(MIGRATION_REGISTRY.map((entry) => entry.id));
   });
 
-  test("orders every scheduled-maintenance schema change", () => {
+  it("orders every scheduled-maintenance schema change", () => {
     const maintenanceOrder = [
       "2026-07-18_maintenance_tasks",
       "2026-07-18_drop_built_sites_last_pruned",
@@ -52,7 +52,7 @@ describe("db > migration registry", () => {
     return MIGRATION_IDS.indexOf(id);
   };
 
-  test("adds the payment record tables after the maintenance work", () => {
+  it("adds the payment record tables after the maintenance work", () => {
     // Compared by position rather than by being last, so a later migration
     // joining the list does not read as this one having moved.
     expect(positionOf("2026-07-26_payment_records")).toBeGreaterThan(
@@ -60,7 +60,7 @@ describe("db > migration registry", () => {
     );
   });
 
-  test("adds the payment record tables after notes learn what they are about", () => {
+  it("adds the payment record tables after notes learn what they are about", () => {
     // Creating the payment tables asks the database to match the whole current
     // schema, including the two columns notes gained. A site that skipped the
     // note release still has rows in system_notes without them, and SQLite

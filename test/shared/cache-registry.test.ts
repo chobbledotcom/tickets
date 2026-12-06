@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   getAllCacheStats,
   invalidateCachesForWrite,
@@ -30,14 +30,14 @@ describe("cache-registry", () => {
       .map((stat) => ({ entries: stat.entries, name: stat.name }));
 
   describe("registerCache / getAllCacheStats", () => {
-    test("collects a single registered cache's stat", () => {
+    it("collects a single registered cache's stat", () => {
       track(registerCache(() => ({ entries: 3, name: "registry-widgets" })));
       expect(ownStats("registry-widgets")).toEqual([
         { entries: 3, name: "registry-widgets" },
       ]);
     });
 
-    test("collects every registered cache's stat, in registration order", () => {
+    it("collects every registered cache's stat, in registration order", () => {
       track(registerCache(() => ({ entries: 1, name: "registry-a" })));
       track(registerCache(() => ({ entries: 2, name: "registry-b" })));
       expect(ownStats("registry-a", "registry-b")).toEqual([
@@ -46,7 +46,7 @@ describe("cache-registry", () => {
       ]);
     });
 
-    test("calls each provider fresh on every call, not a cached snapshot", () => {
+    it("calls each provider fresh on every call, not a cached snapshot", () => {
       let entries = 1;
       track(registerCache(() => ({ entries, name: "registry-widgets" })));
       expect(ownStats("registry-widgets")).toEqual([
@@ -58,7 +58,7 @@ describe("cache-registry", () => {
       ]);
     });
 
-    test("an unregistered provider no longer appears in the stats", () => {
+    it("an unregistered provider no longer appears in the stats", () => {
       const unregister = registerCache(() => ({
         entries: 1,
         name: "registry-gone",
@@ -69,13 +69,13 @@ describe("cache-registry", () => {
   });
 
   describe("registerTableInvalidation / invalidateCachesForWrite", () => {
-    test("does not fire for a table with no registrations", () => {
+    it("does not fire for a table with no registrations", () => {
       expect(() =>
         invalidateCachesForWrite("untouched", { updatedColumns: null }),
       ).not.toThrow();
     });
 
-    test("fires the invalidator when its exact table is written", () => {
+    it("fires the invalidator when its exact table is written", () => {
       let calls = 0;
       track(
         registerTableInvalidation(["listings"], () => {
@@ -86,7 +86,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(1);
     });
 
-    test("does not fire for a different table", () => {
+    it("does not fire for a different table", () => {
       let calls = 0;
       track(
         registerTableInvalidation(["listings"], () => {
@@ -97,7 +97,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(0);
     });
 
-    test("an unregistered invalidator no longer fires", () => {
+    it("an unregistered invalidator no longer fires", () => {
       let calls = 0;
       const unregister = registerTableInvalidation(
         ["listings", "attendees"],
@@ -111,7 +111,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(0);
     });
 
-    test("registers the same invalidator against every listed table", () => {
+    it("registers the same invalidator against every listed table", () => {
       let calls = 0;
       track(
         registerTableInvalidation(["listings", "attendees"], () => {
@@ -123,7 +123,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(2);
     });
 
-    test("fires every independently-registered invalidator for the same table", () => {
+    it("fires every independently-registered invalidator for the same table", () => {
       let firstCalls = 0;
       let secondCalls = 0;
       track(
@@ -164,7 +164,7 @@ describe("cache-registry", () => {
         return calls;
       };
 
-      test("an ungated dependency fires on update regardless of assigned columns", () => {
+      it("an ungated dependency fires on update regardless of assigned columns", () => {
         let calls = 0;
         track(
           registerTableInvalidation(["listings"], () => {
@@ -177,16 +177,16 @@ describe("cache-registry", () => {
         expect(calls).toBe(1);
       });
 
-      test("a gated dependency fires on update only when an assigned column is listed", () => {
+      it("a gated dependency fires on update only when an assigned column is listed", () => {
         expect(callsForGatedUpdate(["price", "name"], ["name"])).toBe(1);
         expect(callsForGatedUpdate(["price", "name"], ["description"])).toBe(0);
       });
 
-      test("an empty whenColumns list gates out every update, since no column can ever match", () => {
+      it("an empty whenColumns list gates out every update, since no column can ever match", () => {
         expect(callsForGatedUpdate([], ["name"])).toBe(0);
       });
 
-      test("a gated dependency always fires on a write that assigns nothing", () => {
+      it("a gated dependency always fires on a write that assigns nothing", () => {
         // No assigned columns means the write is not an UPDATE the gate can
         // narrow — a row entering or leaving always shifts the aggregates.
         let calls = 0;
@@ -206,7 +206,7 @@ describe("cache-registry", () => {
   });
 
   describe("registerDependencies", () => {
-    test("registers the own table unconditionally, even for an update touching unrelated columns", () => {
+    it("registers the own table unconditionally, even for an update touching unrelated columns", () => {
       let calls = 0;
       track(
         registerDependencies("listings", [], () => {
@@ -219,7 +219,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(1);
     });
 
-    test("registers a plain string dependency unconditionally", () => {
+    it("registers a plain string dependency unconditionally", () => {
       let calls = 0;
       track(
         registerDependencies("listings", ["listing_attendees"], () => {
@@ -232,7 +232,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(1);
     });
 
-    test("gates an object dependency's whenColumns on update", () => {
+    it("gates an object dependency's whenColumns on update", () => {
       let calls = 0;
       track(
         registerDependencies(
@@ -254,7 +254,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(1);
     });
 
-    test("fires once per independently-written table, not once overall", () => {
+    it("fires once per independently-written table, not once overall", () => {
       let calls = 0;
       track(
         registerDependencies("listings", ["listing_attendees"], () => {
@@ -266,7 +266,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(2);
     });
 
-    test("unregistering removes the own-table and every dependency registration", () => {
+    it("unregistering removes the own-table and every dependency registration", () => {
       let calls = 0;
       const unregister = registerDependencies(
         "listings",
@@ -289,7 +289,7 @@ describe("cache-registry", () => {
   });
 
   describe("resetAllCaches", () => {
-    test("fires every table-registered invalidator and every reset hook", () => {
+    it("fires every table-registered invalidator and every reset hook", () => {
       let tableCalls = 0;
       const hookCauses: string[] = [];
       track(
@@ -307,7 +307,7 @@ describe("cache-registry", () => {
       expect(hookCauses).toEqual(["write"]);
     });
 
-    test("fires an invalidator registered against several tables only once", () => {
+    it("fires an invalidator registered against several tables only once", () => {
       let calls = 0;
       track(
         registerTableInvalidation(["listings", "listing_attendees"], () => {
@@ -318,7 +318,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(1);
     });
 
-    test("fires a column-gated invalidator too — a full reset ignores gates", () => {
+    it("fires a column-gated invalidator too — a full reset ignores gates", () => {
       let calls = 0;
       track(
         registerTableInvalidation(
@@ -333,7 +333,7 @@ describe("cache-registry", () => {
       expect(calls).toBe(1);
     });
 
-    test("an unregistered reset hook no longer fires", () => {
+    it("an unregistered reset hook no longer fires", () => {
       let calls = 0;
       const unregister = registerCacheReset(() => {
         calls++;

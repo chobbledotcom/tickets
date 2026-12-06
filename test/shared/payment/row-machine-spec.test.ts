@@ -7,7 +7,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { PAYMENT_REVIEW_RETIREMENT } from "#payment/review.ts";
 import { ROW_EVENTS, ROW_NODES, rowNodeOf } from "#payment/row-machine-spec.ts";
 import type { PaymentRowState } from "#payment/row-state.ts";
@@ -60,15 +60,15 @@ describe("the payment row table", () => {
     registerTableChecks(ROW_SPEC, { events: 9, nodes: 9, shapes: 13 });
   });
 
-  test("a row that ended admits only the outcome replace", () => {
+  it("a row that ended admits only the outcome replace", () => {
     expect(EXPECTED_MOVES.settled).toEqual({ write_outcome: "settled" });
   });
 
-  test("no row event moves money", () => {
+  it("no row event moves money", () => {
     expect(ROW_EVENTS.filter(({ movesMoney }) => movesMoney)).toEqual([]);
   });
 
-  test("every declared review reason both opens and retires", () => {
+  it("every declared review reason both opens and retires", () => {
     const ids = new Set<string>(ROW_EVENTS.map(({ id }) => id));
     for (const kind of Object.keys(PAYMENT_REVIEW_RETIREMENT)) {
       expect(ids.has(`settle_open_${kind}`), kind).toBe(true);
@@ -76,7 +76,7 @@ describe("the payment row table", () => {
     }
   });
 
-  test("a mixed terminal slot is refused the way stored reads refuse it", () => {
+  it("a mixed terminal slot is refused the way stored reads refuse it", () => {
     expect(() =>
       rowNodeOf({
         claim: ROW_NODES[1]!.reps[0]!.state.claim,

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { sitePages } from "#db/site-pages.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
@@ -15,7 +15,7 @@ import { BASE, create, findPage } from "./helpers.ts";
 
 describeWithEnv("server (admin site pages)", { db: true }, () => {
   describe("delete", () => {
-    test("GET renders the confirmation, POST deletes on the right name", async () => {
+    it("GET renders the confirmation, POST deletes on the right name", async () => {
       await create("goner");
       const page = await findPage("goner");
       const getHtml = await expectHtmlResponse(
@@ -46,7 +46,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
     const order = async (): Promise<string[]> =>
       (await sitePages.getAll()).map((r) => r.slug);
 
-    test("moves roots before and after their neighbours", async () => {
+    it("moves roots before and after their neighbours", async () => {
       await create("r1");
       await create("r2");
       await create("r3");

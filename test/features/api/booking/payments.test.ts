@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   bookForToken,
@@ -20,7 +20,7 @@ import { setupStripe } from "#test-utils/settings.ts";
 
 describePublicApi(() => {
   describe("POST /api/listings/:slug/book", () => {
-    test("returns checkout URL for paid listing", async () => {
+    it("returns checkout URL for paid listing", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -32,7 +32,7 @@ describePublicApi(() => {
       expect(typeof body.booking?.checkoutUrl).toBe("string");
     });
 
-    test("returns 409 for paid listing when sold out", async () => {
+    it("returns 409 for paid listing when sold out", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 1,
@@ -46,7 +46,7 @@ describePublicApi(() => {
       expect(response.status).toBe(409);
     });
 
-    test("books a paid listing owing the full value when no payment provider is configured", async () => {
+    it("books a paid listing owing the full value when no payment provider is configured", async () => {
       // Don't call setupStripe — unit_price > 0 but payments are disabled, so
       // the booking is taken without checkout and the full value is recorded as
       // the amount owed (like a zero-deposit reservation), issuing a ticket.
@@ -74,7 +74,7 @@ describePublicApi(() => {
       expect(attendee?.status_id).toBe(await requirePublicStatusId());
     });
 
-    test("books a free listing without an owed balance when a provider is configured", async () => {
+    it("books a free listing without an owed balance when a provider is configured", async () => {
       // Payments are enabled but the listing is free, so it takes the no-charge
       // path and owes nothing — the provider is never invoked for checkout.
       await setupStripe();
@@ -91,7 +91,7 @@ describePublicApi(() => {
       expect(attendee?.remaining_balance).toBe(0);
     });
 
-    test("books daily listing with valid date", async () => {
+    it("books daily listing with valid date", async () => {
       const listing = await createDailyTestListing();
       // Get available dates
       const { body: detail } = await fetchListingBySlug(listing.slug);
@@ -108,14 +108,14 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[A-Za-z0-9_-]{8,}$/);
     });
 
-    test("returns 400 for daily listing without date", async () => {
+    it("returns 400 for daily listing without date", async () => {
       const listing = await createDailyTestListing();
       const { response, body } = await bookListing(listing.slug);
       expect(response.status).toBe(400);
       expect(body.error).toMatch(/valid date/i);
     });
 
-    test("returns 400 for daily listing with invalid date", async () => {
+    it("returns 400 for daily listing with invalid date", async () => {
       const listing = await createDailyTestListing();
       const { response, body } = await bookListing(listing.slug, {
         date: "1999-01-01",
@@ -126,7 +126,7 @@ describePublicApi(() => {
       expect(body.error).toMatch(/valid date/i);
     });
 
-    test("accepts custom price for pay-more listing", async () => {
+    it("accepts custom price for pay-more listing", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 0,
@@ -140,7 +140,7 @@ describePublicApi(() => {
       expect(response.status).toBe(200);
     });
 
-    test("returns 400 for invalid custom price", async () => {
+    it("returns 400 for invalid custom price", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 500,
@@ -154,7 +154,7 @@ describePublicApi(() => {
       expect(body.error).toMatch(/price/i);
     });
 
-    test("returns 400 for custom price below minimum", async () => {
+    it("returns 400 for custom price below minimum", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 500,
@@ -168,7 +168,7 @@ describePublicApi(() => {
       expect(body.error).toMatch(/minimum/i);
     });
 
-    test("returns 400 for custom price above maximum", async () => {
+    it("returns 400 for custom price above maximum", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 1000,
         unitPrice: 500,
@@ -182,7 +182,7 @@ describePublicApi(() => {
       expect(body.error).toMatch(/maximum/i);
     });
 
-    test("returns checkout URL for pay-more listing with custom price", async () => {
+    it("returns checkout URL for pay-more listing with custom price", async () => {
       await setupStripe();
       const listing = await createPayMoreListing({
         maxPrice: 10000,
@@ -197,7 +197,7 @@ describePublicApi(() => {
       expect(body.booking?.checkoutUrl).toMatch(/^https?:\/\//);
     });
 
-    test("allows omitting price for pay-what-you-want listing with zero base price", async () => {
+    it("allows omitting price for pay-what-you-want listing with zero base price", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 0,
@@ -207,7 +207,7 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[A-Za-z0-9_-]{8,}$/);
     });
 
-    test("requires price for pay-more listing with non-zero unit price", async () => {
+    it("requires price for pay-more listing with non-zero unit price", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 500,
@@ -217,7 +217,7 @@ describePublicApi(() => {
       expect(body.error).toMatch(/price/i);
     });
 
-    test("rejects a malformed booking quantity prefix", async () => {
+    it("rejects a malformed booking quantity prefix", async () => {
       const { listing, response, body } = await createAndBook(
         { maxAttendees: 10 },
         { quantity: "2x" },
@@ -231,7 +231,7 @@ describePublicApi(() => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("handles booking when email not in listing fields", async () => {
+    it("handles booking when email not in listing fields", async () => {
       const listing = await createTestListing({
         fields: "phone",
         maxAttendees: 10,
@@ -244,7 +244,7 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[A-Za-z0-9_-]{8,}$/);
     });
 
-    test("returns 500 when checkout session returns null", async () => {
+    it("returns 500 when checkout session returns null", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -257,7 +257,7 @@ describePublicApi(() => {
       });
     });
 
-    test("returns 400 when checkout session returns error", async () => {
+    it("returns 400 when checkout session returns error", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,

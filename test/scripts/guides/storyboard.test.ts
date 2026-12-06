@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseGuideStoryboard,
   storyboardEvidence,
@@ -28,7 +28,7 @@ const storyboard = {
 };
 
 describe("guide storyboard", () => {
-  test("reads a complete storyboard and lists its evidence once", () => {
+  it("reads a complete storyboard and lists its evidence once", () => {
     const parsed = parseGuideStoryboard(storyboard);
 
     expect(parsed.slug).toBe("create-a-listing");
@@ -40,7 +40,7 @@ describe("guide storyboard", () => {
     ]);
   });
 
-  test("rejects a storyboard that cannot be measured", () => {
+  it("rejects a storyboard that cannot be measured", () => {
     const invalid = [
       [{ ...storyboard, actions: [] }, "length"],
       [{ ...storyboard, actions: [{ kind: "wait", ms: 10 }] }, "evidence"],

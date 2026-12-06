@@ -3,7 +3,7 @@
  *  honest. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   clearPendingFlagStatement,
   restorePendingFlagStatement,
@@ -44,7 +44,7 @@ const claimOf = (
 });
 
 describe("notification flag lease checker data", () => {
-  test("records the claim facts both recoveries meet", () => {
+  it("records the claim facts both recoveries meet", () => {
     expect(claimFacts()).toEqual([
       claimOf(0, 0, false, false, "w1"),
       claimOf(0, 1, false, true, "w1"),
@@ -57,14 +57,14 @@ describe("notification flag lease checker data", () => {
     ]);
   });
 
-  test("a claim captures exactly the outstanding sides", () => {
+  it("a claim captures exactly the outstanding sides", () => {
     for (const fact of claimFacts()) {
       expect(fact.claimsEmail).toBe(fact.beforeEmail > 0);
       expect(fact.claimsWebhooks).toBe(fact.beforeWebhooks > 0);
     }
   });
 
-  test("the claim captures the representative's own colours", () => {
+  it("the claim captures the representative's own colours", () => {
     for (const fact of claimFacts()) {
       if (fact.claimsEmail) {
         expect(fact.beforeEmail).toBe(REPRESENTATIVE.email);
@@ -75,7 +75,7 @@ describe("notification flag lease checker data", () => {
     }
   });
 
-  test("the restore facts name each side subset at its own captured colour", () => {
+  it("the restore facts name each side subset at its own captured colour", () => {
     expect(restoreFacts()).toEqual([
       {
         emailValue: PENDING_NOTIFICATION.admin,
@@ -98,11 +98,11 @@ describe("notification flag lease checker data", () => {
     ]);
   });
 
-  test("the clear facts name both sides", () => {
+  it("the clear facts name both sides", () => {
     expect(clearFacts()).toEqual([{ side: "email" }, { side: "webhooks" }]);
   });
 
-  test("the production restore writes the captured colour back", () => {
+  it("the production restore writes the captured colour back", () => {
     for (const side of ["email", "webhooks"] as const) {
       expect(
         restorePendingFlagStatement(side, [1], REPRESENTATIVE[side]).args[0],
@@ -113,7 +113,7 @@ describe("notification flag lease checker data", () => {
     }
   });
 
-  test("the production clear statement zeroes an up flag", () => {
+  it("the production clear statement zeroes an up flag", () => {
     for (const side of ["email", "webhooks"] as const) {
       expect(placed(clearPendingFlagStatement(side, [1]))).toEqual({
         args: [0, 1, 0],
@@ -122,7 +122,7 @@ describe("notification flag lease checker data", () => {
     }
   });
 
-  test("emitted claims capture outstanding flags and restore only captured colours", async () => {
+  it("emitted claims capture outstanding flags and restore only captured colours", async () => {
     const data = await notificationFlagLeaseModelData();
     for (const fact of records(data, "ClaimFacts")) {
       expect(fact.claimsEmail).toBe(Number(fact.beforeEmail) > 0);
@@ -138,7 +138,7 @@ describe("notification flag lease checker data", () => {
     }
   });
 
-  test("the corrupted claim zeroes an up email flag without capturing it", async () => {
+  it("the corrupted claim zeroes an up email flag without capturing it", async () => {
     const corrupted = corruptClaimWithoutCapture();
     const unsafe = corrupted.filter(
       (fact) => fact.beforeEmail > 0 && !fact.claimsEmail,
@@ -164,13 +164,13 @@ describe("notification flag lease checker data", () => {
     );
   });
 
-  test("a corruption that matches no claim fact refuses to corrupt", () => {
+  it("a corruption that matches no claim fact refuses to corrupt", () => {
     expect(() => corruptClaimWithoutCapture([])).toThrow(
       "The claim-without-capture control matches no claim fact.",
     );
   });
 
-  test("the corrupted restore returns a colour the claim never captured", async () => {
+  it("the corrupted restore returns a colour the claim never captured", async () => {
     const invented = corruptRestoreColour().filter(
       (fact) => fact.returnsEmail && fact.emailValue !== REPRESENTATIVE.email,
     );

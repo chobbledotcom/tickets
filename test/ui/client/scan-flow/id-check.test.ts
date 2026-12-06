@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkedIn,
   type ManualCheckinPage,
@@ -20,7 +20,7 @@ const waitForConfirm = (): Promise<void> =>
 describe("manual check-in ID verification", () => {
   const { pickedPage } = useManualCheckinPage();
 
-  test("the bounded wait fails loudly when the page never settles", async () => {
+  it("the bounded wait fails loudly when the page never settles", async () => {
     await expect(
       waitUntilSettled(() => false, "the door answer"),
     ).rejects.toThrow("the door answer never settled");
@@ -94,7 +94,7 @@ describe("manual check-in ID verification", () => {
     return bodies;
   };
 
-  test("ID verification resubmits before showing success", async () => {
+  it("ID verification resubmits before showing success", async () => {
     const page = await pickedPage("12");
 
     expect(await confirmIdThen(page, BEA_IN)).toEqual([
@@ -104,7 +104,7 @@ describe("manual check-in ID verification", () => {
     expect(page.status.textContent).toBe("Bea checked in for Ceilidh (1 pass)");
   });
 
-  test("a declined ID verification skips the person and sends nothing more", async () => {
+  it("a declined ID verification skips the person and sends nothing more", async () => {
     expect(
       await dismissPrompt(() =>
         document
@@ -114,7 +114,7 @@ describe("manual check-in ID verification", () => {
     ).toEqual(SKIPPED);
   });
 
-  test("closing the ID prompt declines it", async () => {
+  it("closing the ID prompt declines it", async () => {
     expect(
       await dismissPrompt(() =>
         document
@@ -124,7 +124,7 @@ describe("manual check-in ID verification", () => {
     ).toEqual(SKIPPED);
   });
 
-  test("escape closes the ID prompt and declines it", async () => {
+  it("escape closes the ID prompt and declines it", async () => {
     expect(
       await dismissPrompt((page) =>
         // The dialog listens on the installed window's document, so the
@@ -139,7 +139,7 @@ describe("manual check-in ID verification", () => {
     ).toEqual(SKIPPED);
   });
 
-  test("an ask that comes back after the door answered it shows the error", async () => {
+  it("an ask that comes back after the door answered it shows the error", async () => {
     const page = await pickedPage("12");
 
     expect(

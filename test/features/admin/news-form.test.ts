@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 await allEnglishMessages();
@@ -8,7 +8,7 @@ const { newsPostEditForm, newsPostForm } = await import(
 );
 
 describe("news post forms", () => {
-  test("a new post has no slug box — its permalink is auto-generated", () => {
+  it("a new post has no slug box — its permalink is auto-generated", () => {
     expect(newsPostForm.fields.map((f) => f.name)).toEqual([
       "name",
       "metaTitle",
@@ -18,7 +18,7 @@ describe("news post forms", () => {
     ]);
   });
 
-  test("the edit form adds the slug, linked to the live news page", () => {
+  it("the edit form adds the slug, linked to the live news page", () => {
     expect(newsPostEditForm.fields.map((f) => f.name)).toEqual([
       "name",
       "slug",
@@ -33,7 +33,7 @@ describe("news post forms", () => {
     expect(slug.publicLinkPath?.("hello")).toBe("/news/hello");
   });
 
-  test("the snippet is a plain textarea capped at 500 characters", () => {
+  it("the snippet is a plain textarea capped at 500 characters", () => {
     const snippet = newsPostForm.fields.find((f) => f.name === "snippet");
     expect(snippet).toMatchObject({
       maxlength: 500,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { filter, flatMap, map, unique } from "#fp";
 
 const WORKFLOW_DIR = ".github/workflows";
@@ -237,18 +237,18 @@ const DATABASE_MASK_OR_OUTPUT = /^echo "(::add-mask::\$db_|db_\w+=)/;
 describe("workflow secrets", () => {
   // A repository secret is open to every branch a person pushes. An
   // environment secret is open only to the branches the environment allows.
-  test("every job that reads a secret names an environment", () => {
+  it("every job that reads a secret names an environment", () => {
     expect(flatMap(secretJobsWithoutEnvironment)(workflowFiles())).toEqual([]);
   });
 
   // A deploy that finds a missing secret part of the way through leaves a
   // site in update mode. The check runs before the build and names every
   // secret the job reads, so a new secret cannot skip it.
-  test("every deploy job checks each secret it reads before the build", () => {
+  it("every deploy job checks each secret it reads before the build", () => {
     expect(flatMap(deploySecretCheckProblems)(workflowFiles())).toEqual([]);
   });
 
-  test("the scan names a deploy job with an absent, late, or partial check", () => {
+  it("the scan names a deploy job with an absent, late, or partial check", () => {
     const found = deploySecretCheckProblems({
       path: "example.yml",
       text: DEPLOY_JOBS_FIXTURE,
@@ -263,18 +263,18 @@ describe("workflow secrets", () => {
   });
 
   // GitHub writes a run input to the public job log. Only a secret is masked.
-  test("no workflow reads a credential from a run input", () => {
+  it("no workflow reads a credential from a run input", () => {
     expect(flatMap(credentialInputs)(workflowFiles())).toEqual([]);
   });
 
   // GitHub pastes an expression into the script before the shell reads it,
   // so a caller's value there runs as code. An `env:` entry stays data.
-  test("no script expands a value the caller controls", () => {
+  it("no script expands a value the caller controls", () => {
     const files = [...workflowFiles(), ...actionFiles()];
     expect(flatMap(callerValuesInScripts)(files)).toEqual([]);
   });
 
-  test("the scan finds a caller's value in a script and ignores env", () => {
+  it("the scan finds a caller's value in a script and ignores env", () => {
     const found = callerValuesInScripts({
       path: "example.yml",
       text: SCRIPT_FIXTURE,
@@ -288,7 +288,7 @@ describe("workflow secrets", () => {
     ]);
   });
 
-  test("the scan names a job that reads a secret with no environment", () => {
+  it("the scan names a job that reads a secret with no environment", () => {
     const found = secretJobsWithoutEnvironment({
       path: "example.yml",
       text: JOBS_FIXTURE,
@@ -299,7 +299,7 @@ describe("workflow secrets", () => {
 
   // A step output is not a secret. GitHub prints it in the env of the step
   // that reads it unless a mask names the value first.
-  test("the credentials action masks each credential before it is an output", () => {
+  it("the credentials action masks each credential before it is an output", () => {
     const lines = map((line: string) => line.trim())(
       yamlFile(RESOLVE_ACTION_PATH).text.split("\n"),
     );
@@ -317,7 +317,7 @@ describe("workflow secrets", () => {
   // The site name is the client's own name, and this repository is public. A
   // log line and a step output both reach that public, and no job needs the
   // name to do its work.
-  test("no workflow or action carries a site name", () => {
+  it("no workflow or action carries a site name", () => {
     const found = flatMap(({ path, text }: YamlFile) =>
       codeLines(text)
         .filter((line) => /site_name/i.test(line))

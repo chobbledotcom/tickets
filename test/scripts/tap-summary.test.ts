@@ -1,17 +1,17 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { printed, summary } from "./tap-summary/printed-summary.ts";
 
 describe("printing the run summary", () => {
-  test("reports a pass when nothing failed and the run exited cleanly", async () => {
+  it("reports a pass when nothing failed and the run exited cleanly", async () => {
     const { errors, logs } = await printed(summary(), 0, "");
 
     expect(logs).toEqual(["\nPASS 3 passed"]);
     expect(errors).toEqual([]);
   });
 
-  test("states the exit facts when the run exited non-zero without failed tests", async () => {
+  it("states the exit facts when the run exited non-zero without failed tests", async () => {
     const { errors, logs } = await printed(
       summary({
         fileEstimate: 29548,
@@ -32,7 +32,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("names no shortfall when every expected test reported", async () => {
+  it("names no shortfall when every expected test reported", async () => {
     const { errors } = await printed(
       summary({ fileEstimate: 3, lastResultName: "the last result" }),
       1,
@@ -47,7 +47,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("says no result was shown when the worker died before one", async () => {
+  it("says no result was shown when the worker died before one", async () => {
     const { errors } = await printed(
       summary({ fileEstimate: 3, passed: 0 }),
       1,
@@ -63,7 +63,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("reports the shortfall beside the counted failures", async () => {
+  it("reports the shortfall beside the counted failures", async () => {
     const { errors } = await printed(
       summary({
         failed: 2,
@@ -83,7 +83,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("keeps suppressed parent summaries out of the shortfall", async () => {
+  it("keeps suppressed parent summaries out of the shortfall", async () => {
     // A complete BDD run whose child step failed: every TAP result arrived,
     // and the parent summaries the reporter drops must not read as lost.
     const { errors } = await printed(
@@ -105,7 +105,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("blames the reported error instead of a worker when stderr names one", async () => {
+  it("blames the reported error instead of a worker when stderr names one", async () => {
     const { errors } = await printed(
       summary(),
       1,
@@ -121,7 +121,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("filters Deno's own failure line even when it carries colour codes", async () => {
+  it("filters Deno's own failure line even when it carries colour codes", async () => {
     const { errors } = await printed(
       summary(),
       1,
@@ -136,7 +136,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("lists each failed test with where it failed", async () => {
+  it("lists each failed test with where it failed", async () => {
     const { errors } = await printed(
       summary({
         failed: 2,
@@ -161,7 +161,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("lists a lone failure under the same heading", async () => {
+  it("lists a lone failure under the same heading", async () => {
     const { errors } = await printed(
       summary({ failed: 1, failures: [{ message: "boom", name: "only" }] }),
       1,
@@ -175,7 +175,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("shows the run's own output, minus Deno's own failure line", async () => {
+  it("shows the run's own output, minus Deno's own failure line", async () => {
     const { errors } = await printed(
       summary({ failed: 1 }),
       1,
@@ -189,7 +189,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("says nothing extra when the run's output was only Deno's failure line", async () => {
+  it("says nothing extra when the run's output was only Deno's failure line", async () => {
     const { errors } = await printed(
       summary({ failed: 1 }),
       1,
@@ -199,13 +199,13 @@ describe("printing the run summary", () => {
     expect(errors).toEqual(["\nFAILED 3 passed, 1 failed"]);
   });
 
-  test("states the exit code when no test failed and the run errored", async () => {
+  it("states the exit code when no test failed and the run errored", async () => {
     const { errors } = await printed(summary(), 1, "");
 
     assertArrayIncludes(errors, ["deno exited with code 1"]);
   });
 
-  test("states the signal that killed the child", async () => {
+  it("states the signal that killed the child", async () => {
     const { errors } = await printed(
       summary(),
       { code: 137, signal: "SIGKILL" },
@@ -217,7 +217,7 @@ describe("printing the run summary", () => {
     ]);
   });
 
-  test("names the files deno's JUnit report holds uncaught errors for", async () => {
+  it("names the files deno's JUnit report holds uncaught errors for", async () => {
     const { errors } = await printed(
       summary({ lastResultName: "db > migration chain (shard 3/4)" }),
       1,
@@ -232,7 +232,7 @@ describe("printing the run summary", () => {
     assertArrayIncludes(errors, ["  ./.test-groups/group-40.test.ts"]);
   });
 
-  test("shows the stdout lines the TAP stream carried beside the results", async () => {
+  it("shows the stdout lines the TAP stream carried beside the results", async () => {
     const { errors } = await printed(
       summary({ droppedLines: ["error: Uncaught TypeError: boom"] }),
       1,
@@ -245,7 +245,7 @@ describe("printing the run summary", () => {
     assertArrayIncludes(errors, ["error: Uncaught TypeError: boom"]);
   });
 
-  test("shows those lines beside counted test failures too", async () => {
+  it("shows those lines beside counted test failures too", async () => {
     const { errors } = await printed(
       summary({
         droppedLines: ["error: Uncaught TypeError: boom"],

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { moveTickets } from "#db/attendees/update.ts";
 import { handleRequest } from "#routes";
@@ -56,7 +56,7 @@ const listingAttendees = async (
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("GET /api/admin/listings/:listingId/attendees", () => {
-    test("returns the listing's attendees with decrypted PII", async () => {
+    it("returns the listing's attendees with decrypted PII", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const other = await createTestListing({ maxAttendees: 10 });
       await createTestAttendeeDirect(
@@ -99,7 +99,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("reports how many of a line's tickets the doors admitted", async () => {
+    it("reports how many of a line's tickets the doors admitted", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { attendee } = await createTestAttendeeDirect(
         listing.id,
@@ -117,7 +117,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(row!.quantity).toBe(3);
     });
 
-    test("reports the amount paid and the payment reference", async () => {
+    it("reports the amount paid and the payment reference", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await bookAttendee(listing, {
         email: "buyer@example.com",
@@ -132,7 +132,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(row!.remaining_balance).toBe(0);
     });
 
-    test("hides the sealed PII blob and the token index", async () => {
+    it("hides the sealed PII blob and the token index", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await createTestAttendeeDirect(
         listing.id,
@@ -150,7 +150,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(rows[0]!.ticket_token).not.toBe("");
     });
 
-    test("returns one row per booking line, not per attendee", async () => {
+    it("returns one row per booking line, not per attendee", async () => {
       const listing = await createDailyTestListing({ maxAttendees: 10 });
       const dates = await bookableStartDates(listing.id);
       const dayA = dates[0]!;
@@ -173,7 +173,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("keeps a quantity-0 placeholder line", async () => {
+    it("keeps a quantity-0 placeholder line", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await createTestAttendeeDirect(
         listing.id,
@@ -188,13 +188,13 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(rows[0]!.quantity).toBe(0);
     });
 
-    test("returns an empty array for a listing with no bookings", async () => {
+    it("returns an empty array for a listing with no bookings", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
 
       expect(await listingAttendees(listing.id)).toEqual([]);
     });
 
-    test("works with cookie+CSRF auth", async () => {
+    it("works with cookie+CSRF auth", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await createTestAttendeeDirect(
         listing.id,

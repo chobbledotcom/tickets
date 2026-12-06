@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { account } from "#shared/ledger/account.ts";
 import { ledgerEntryMemo } from "#templates/admin/ledger/formatting.tsx";
@@ -17,7 +17,7 @@ import {
 describe("HumanLedgerTable", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders plain-language descriptions for every known ledger event family", () => {
+  it("renders plain-language descriptions for every known ledger event family", () => {
     const refs = names({
       attendees: attendeeLinkRefs([[1, "Ada"]]),
       listings: new Map([[1, "Concert"]]),
@@ -196,7 +196,7 @@ describe("HumanLedgerTable", () => {
     assertStringIncludes(rows[22] ?? "", "+£50");
   });
 
-  test("uses attendee-balance wording for adjustment legs against writeoff", () => {
+  it("uses attendee-balance wording for adjustment legs against writeoff", () => {
     const refs = names({ attendees: attendeeLinkRefs([[1, "Ada"]]) });
     const html = renderLedger(
       [
@@ -227,7 +227,7 @@ describe("HumanLedgerTable", () => {
     assertStringIncludes(rows[3] ?? "", "−£50");
   });
 
-  test("shows modifier income and refund directions with matching signs", () => {
+  it("shows modifier income and refund directions with matching signs", () => {
     const modifier = account("modifier", 1);
     const html = renderLedger(
       [
@@ -265,7 +265,7 @@ describe("HumanLedgerTable", () => {
     assertStringIncludes(rows[5] ?? "", "+£50");
   });
 
-  test("the operator's description suffix names only owner-entered entries", () => {
+  it("the operator's description suffix names only owner-entered entries", () => {
     // A manual attendee charge shows its memo as the description suffix.
     expect(
       ledgerEntryMemo(

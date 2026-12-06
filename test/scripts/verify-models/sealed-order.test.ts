@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sealedOrderDataWithFault } from "#scripts/verify-models/sealed-order.ts";
 import { observeReadableDeliveries } from "#scripts/verify-models/sealed-order-deliveries.ts";
 import {
@@ -135,7 +135,7 @@ const goneOnly = (facts: Fields[]) =>
   facts.filter((delivery) => delivery.bundle === "gone");
 
 describe("sealed order checker data", () => {
-  test("names the bundle, row and ledger states", async () => {
+  it("names the bundle, row and ledger states", async () => {
     const data = await sealedOrderModelData();
 
     expect(members(data, "BundleStates")).toEqual(["order", "receipt", "gone"]);
@@ -149,11 +149,11 @@ describe("sealed order checker data", () => {
     expect(members(data, "LedgerStates")).toEqual(["unrecorded", "recorded"]);
   });
 
-  test("answers a missing order as settled once the session is settled, and raises the alarm otherwise", async () => {
+  it("answers a missing order as settled once the session is settled, and raises the alarm otherwise", async () => {
     expect(goneOnly(await deliveries(sealedOrderModelData))).toEqual(MISSING);
   });
 
-  test("a reservation claims its session through the stale limit and not after it", async () => {
+  it("a reservation claims its session through the stale limit and not after it", async () => {
     expect((await observeSealedOrder()).reservationClaims).toEqual([
       true,
       true,
@@ -161,11 +161,11 @@ describe("sealed order checker data", () => {
     ]);
   });
 
-  test("real callbacks observe every readable order and receipt delivery", async () => {
+  it("real callbacks observe every readable order and receipt delivery", async () => {
     expect(await observeReadableDeliveries()).toEqual(OBSERVED_READABLE);
   });
 
-  test("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {
+  it("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {
     const facts = await deliveries(sealedOrderModelData);
 
     expect(facts.filter((delivery) => delivery.bundle !== "gone")).toEqual(
@@ -173,7 +173,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("writes each observed receipt only after the rows that its writer accepts", async () => {
+  it("writes each observed receipt only after the rows that its writer accepts", async () => {
     const receipts = await observeReceipts();
     expect(receipts.settledCases).toEqual([
       { row: "finalized", wroteReceipt: true },
@@ -206,13 +206,13 @@ describe("sealed order checker data", () => {
     ).toEqual([{ rowBefore: "failed" }, { rowBefore: "none" }]);
   });
 
-  test("a missing checkout bundle stops the receipt reader", () => {
+  it("a missing checkout bundle stops the receipt reader", () => {
     expect(() => isReceiptBundle({ status: "missing" })).toThrow(
       'Expected an opened checkout bundle, got "missing".',
     );
   });
 
-  test("pruning keeps both orders through the provider deadline and removes them after it", async () => {
+  it("pruning keeps both orders through the provider deadline and removes them after it", async () => {
     const facts = records(await sealedOrderModelData(), "RetentionFacts");
     expect(
       facts
@@ -239,7 +239,7 @@ describe("sealed order checker data", () => {
     ).toEqual([true, false]);
   });
 
-  test("observes one refund after cleanup and no booking or payment row after attendee deletion", async () => {
+  it("observes one refund after cleanup and no booking or payment row after attendee deletion", async () => {
     const steps = (data: string) =>
       records(data, "ReplayFacts").map(
         ({ answer, bookedRows, bundle, held, paymentRow, refunds }) => [
@@ -268,7 +268,7 @@ describe("sealed order checker data", () => {
     ]);
   });
 
-  test("the lost-order acknowledgement control preserves the alarm", async () => {
+  it("the lost-order acknowledgement control preserves the alarm", async () => {
     expect(
       (await deliveries(lostOrderAckData!)).filter(({ alarms }) => alarms),
     ).toEqual(
@@ -278,7 +278,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("a settle rule that splits the results of one row stops the producer", () => {
+  it("a settle rule that splits the results of one row stops the producer", () => {
     expect(() =>
       settledReceiptRowsFrom([
         { row: "failed", wroteReceipt: true },
@@ -287,7 +287,7 @@ describe("sealed order checker data", () => {
     ).toThrow("The results that leave a failed row disagree on the receipt.");
   });
 
-  test("a callback answer that the model does not hold stops the producer", async () => {
+  it("a callback answer that the model does not hold stops the producer", async () => {
     const faulty = sealedOrderDataWithFault({
       answerFor: () => ({
         // The table type holds no such answer, so the test forces one in.
@@ -301,7 +301,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("the receipt-books control books from a receipt with no row and no leg, and changes no delivery without a receipt", async () => {
+  it("the receipt-books control books from a receipt with no row and no leg, and changes no delivery without a receipt", async () => {
     const control = await deliveries(receiptBooksData!);
     const noReceipt = (facts: Fields[]) =>
       facts.filter(({ bundle }) => bundle !== "receipt");
@@ -312,7 +312,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("the settled-alarm control raises the alarm for a refunded session, and changes nothing else", async () => {
+  it("the settled-alarm control raises the alarm for a refunded session, and changes nothing else", async () => {
     const refunded = (delivery: Fields) =>
       delivery.rowBefore === "failed"
         ? { ...delivery, alarms: true, answer: "unreadable" }
@@ -323,7 +323,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("the missed-alarm control settles an open session quietly, and changes nothing else", async () => {
+  it("the missed-alarm control settles an open session quietly, and changes nothing else", async () => {
     const quiet = (delivery: Fields) =>
       delivery.alarms === true
         ? { ...delivery, alarms: false, answer: "settled" }
@@ -334,7 +334,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("the lost-order refund control refunds only the alarmed deliveries", async () => {
+  it("the lost-order refund control refunds only the alarmed deliveries", async () => {
     const facts = await deliveries(lostOrderRefundData!);
 
     expect(facts.filter((delivery) => delivery.refunds === true)).toEqual(
@@ -344,7 +344,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("the recorded-order refund control changes only the quiet ledger-only reply", async () => {
+  it("the recorded-order refund control changes only the quiet ledger-only reply", async () => {
     const clean = await deliveries(sealedOrderModelData);
     expect(await deliveries(recordedOrderRefundData!)).toEqual(
       clean.map((delivery) =>
@@ -357,7 +357,7 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("the racing-hold control adds only a rejected receipt beside a reserved row", async () => {
+  it("the racing-hold control adds only a rejected receipt beside a reserved row", async () => {
     const data = await racingRejectedReceiptData!();
     expect(records(data, "RejectedReceiptFacts")).toEqual([
       { rowBefore: "failed" },

@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -23,7 +23,7 @@ const editorCookie = async (): Promise<string> =>
   (await createTestEditorSession()).cookie;
 
 describeWithEnv("the group page", { db: true }, () => {
-  test("opens on the overview and titles it with the group's name", async () => {
+  it("opens on the overview and titles it with the group's name", async () => {
     const group = await createTestGroup({ name: "Summer Fete" });
 
     const response = await adminGet(`/admin/groups/${group.id}`);
@@ -33,7 +33,7 @@ describeWithEnv("the group page", { db: true }, () => {
     assertStringIncludes(html, "<h1>Summer Fete</h1>");
   });
 
-  test("shows the notes banner above every tab and the add-note link", async () => {
+  it("shows the notes banner above every tab and the add-note link", async () => {
     const group = await createTestGroup({ name: "Noted group" });
     await adminFormPost(`/admin/groups/${group.id}/note`, {
       note: "Check the **wording**",
@@ -51,7 +51,7 @@ describeWithEnv("the group page", { db: true }, () => {
     ]);
   });
 
-  test("marks the groups list as the section it belongs to", async () => {
+  it("marks the groups list as the section it belongs to", async () => {
     const group = await createTestGroup({ name: "Section Test" });
 
     const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
@@ -59,7 +59,7 @@ describeWithEnv("the group page", { db: true }, () => {
     assertStringIncludes(html, `<a class="active" href="/admin/groups">`);
   });
 
-  test("offers staff the export, the group actions, and delete", async () => {
+  it("offers staff the export, the group actions, and delete", async () => {
     const group = await createTestGroup({ name: "Full Actions" });
     await createTestListing({ groupId: group.id, name: "On sale member" });
 
@@ -75,7 +75,7 @@ describeWithEnv("the group page", { db: true }, () => {
     ]);
   });
 
-  test("offers an editor the export alone", async () => {
+  it("offers an editor the export alone", async () => {
     // The group-wide actions and delete are staff-only routes, so an editor
     // is shown none of their links rather than one that answers 403.
     const group = await createTestGroup({ name: "Editor Actions" });
@@ -91,7 +91,7 @@ describeWithEnv("the group page", { db: true }, () => {
     }
   });
 
-  test("opens an editor on edit and keeps the attendee tabs shut", async () => {
+  it("opens an editor on edit and keeps the attendee tabs shut", async () => {
     // The overview and attendees tabs decrypt attendee details, so an editor
     // sees neither. Asking for one by name is a 404; asking for the page
     // itself lands them on the first tab they can see, which is Edit.
@@ -114,7 +114,7 @@ describeWithEnv("the group page", { db: true }, () => {
     expect(attendees.status).toBe(404);
   });
 
-  test("names each tab by the path it opens", async () => {
+  it("names each tab by the path it opens", async () => {
     const group = await createTestGroup({ name: "Tab Paths" });
 
     const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
@@ -128,7 +128,7 @@ describeWithEnv("the group page", { db: true }, () => {
     ]);
   });
 
-  test("keeps an editor off the scanner tab", async () => {
+  it("keeps an editor off the scanner tab", async () => {
     // The scanner route is staff-only, so an editor is shown no tab for it
     // rather than one that answers 403.
     const group = await createTestGroup({ name: "Editor Scans" });
@@ -142,7 +142,7 @@ describeWithEnv("the group page", { db: true }, () => {
     assert(!html.includes("/scanner"));
   });
 
-  test("adds the images tab once a storage zone is configured", async () => {
+  it("adds the images tab once a storage zone is configured", async () => {
     // The tab is hidden without one, because the page behind it cannot store
     // an upload.
     const group = await createTestGroup({ name: "Has Images" });
@@ -161,7 +161,7 @@ describeWithEnv("the group page", { db: true }, () => {
     );
   });
 
-  test("keeps the delete apart, in the danger zone", async () => {
+  it("keeps the delete apart, in the danger zone", async () => {
     const group = await createTestGroup({ name: "Danger Zone" });
 
     const html = await (
@@ -182,7 +182,7 @@ describeWithEnv("the group page", { db: true }, () => {
     );
   });
 
-  test("keeps a hidden member in the roster while its group withholds the public share links", async () => {
+  it("keeps a hidden member in the roster while its group withholds the public share links", async () => {
     // The group opted out of hidden listings and has no public tier, so its
     // public page 404s — the overview must not offer a dead share link, but
     // the roster still names the hidden member for the operator.

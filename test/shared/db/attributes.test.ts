@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   attributeOptionIdsIn,
   attributeOptionsOrder,
@@ -38,7 +38,7 @@ const createListingsInOrder = async (listingNames: string[]) => {
 };
 
 describeWithEnv("db > attributes", { db: true }, () => {
-  test("lists attributes and options in their display order", async () => {
+  it("lists attributes and options in their display order", async () => {
     const first = await createTestAttributeWithOptions("Difficulty", [
       "Beginner",
       "Advanced",
@@ -62,7 +62,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     ]);
   });
 
-  test("loads one attribute with its options, or null for a missing attribute", async () => {
+  it("loads one attribute with its options, or null for a missing attribute", async () => {
     const attribute = await createTestAttributeWithOptions("Access", [
       "Step-free",
     ]);
@@ -73,7 +73,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(await getAttributeWithOptions(999_999)).toBeNull();
   });
 
-  test("stores selected option ids for a listing and replaces them on save", async () => {
+  it("stores selected option ids for a listing and replaces them on save", async () => {
     const listing = await createTestListing({ name: "Mapped listing" });
     const attribute = await createTestAttributeWithOptions("Level", [
       "Gentle",
@@ -98,7 +98,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     ]);
   });
 
-  test("resolves selected attributes for many listings", async () => {
+  it("resolves selected attributes for many listings", async () => {
     const morning = await createTestListing({ name: "Morning" });
     const evening = await createTestListing({ name: "Evening" });
     const difficulty = await createTestAttributeWithOptions("Difficulty", [
@@ -134,11 +134,11 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(byListing.has(999_999)).toBe(false);
   });
 
-  test("returns an empty map when no listing ids are requested", async () => {
+  it("returns an empty map when no listing ids are requested", async () => {
     expect(await getSelectedAttributesForListings([])).toEqual(new Map());
   });
 
-  test("deleting an option removes its listing assignments only", async () => {
+  it("deleting an option removes its listing assignments only", async () => {
     const listing = await createTestListing({ name: "Option delete listing" });
     const attribute = await createTestAttributeWithOptions("Season", [
       "Spring",
@@ -158,7 +158,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(optionTexts(found?.options ?? [])).toEqual(["Autumn"]);
   });
 
-  test("deleting an attribute removes its options and listing assignments", async () => {
+  it("deleting an attribute removes its options and listing assignments", async () => {
     const listing = await createTestListing({
       name: "Attribute delete listing",
     });
@@ -177,7 +177,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
   });
 
-  test("keeps only option ids that exist, in submitted order", async () => {
+  it("keeps only option ids that exist, in submitted order", async () => {
     const attribute = await createTestAttributeWithOptions("Food", [
       "Vegan",
       "Gluten-free",
@@ -203,7 +203,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     expect(await attributeOptionIdsIn([])).toEqual([]);
   });
 
-  test("lists the submitted option ids the site does not have", async () => {
+  it("lists the submitted option ids the site does not have", async () => {
     const attribute = await createTestAttributeWithOptions("Diet", [
       "Vegan",
       "Halal",
@@ -228,7 +228,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("reports which listings use each option, in listing id order", async () => {
+  it("reports which listings use each option, in listing id order", async () => {
     const [lower, higher] = await createListingsInOrder([
       "Lower id",
       "Higher id",

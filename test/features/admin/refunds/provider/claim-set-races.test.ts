@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
 import { execute, requireOne } from "#db/client.ts";
@@ -174,12 +174,12 @@ describeWithEnv(
     ];
 
     for (const [name, sessionId, paymentIntentId, change] of changedSetCases) {
-      test(name, async () => {
+      it(name, async () => {
         await expectRefusedAfterChange(sessionId, paymentIntentId, change);
       });
     }
 
-    test("does not refund after the attendee PII revision changes", async () => {
+    it("does not refund after the attendee PII revision changes", async () => {
       const attendeeId = await bookedWithPayment(
         "sess_edited_before_claim",
         "pi_edited_before_claim",

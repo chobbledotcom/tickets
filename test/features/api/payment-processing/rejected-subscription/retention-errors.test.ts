@@ -1,7 +1,7 @@
 // test-groups: run-alone
 // The production entry's memoized boot changes the process-wide query guard.
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bookingEventGroup } from "#accounting/mappers.ts";
 import type { CreateAttendeeResult } from "#db/attendee-types.ts";
@@ -124,7 +124,7 @@ const expectRefundRetry = async (
 
 describeWithEnv("rejected subscription retention errors", { db: true }, () => {
   for (const fault of ["reservation pruned", "booking refused"] as const) {
-    test(`recovers ${fault} before stopping future charges`, async () => {
+    it(`recovers ${fault} before stopping future charges`, async () => {
       await setupStripe();
       const listingId = await checkoutListingId();
       const started = startedCheckout(listingId);
@@ -236,7 +236,7 @@ describeWithEnv("rejected subscription retention errors", { db: true }, () => {
   }
 
   for (const failure of ["refused", "not sent"] as const) {
-    test(`keeps a ${failure} refund unsettled`, async () => {
+    it(`keeps a ${failure} refund unsettled`, async () => {
       await setupStripe();
       const listingId = await checkoutListingId();
       const started = startedCheckout(listingId);

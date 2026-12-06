@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { toAdminListing } from "#routes/admin/api.ts";
 import {
@@ -20,13 +20,13 @@ import {
 } from "./admin-api-example/helpers.ts";
 
 describe("admin API example", () => {
-  test("the documented example has every admin listing field", () => {
+  it("the documented example has every admin listing field", () => {
     expect(() =>
       v.parse(AdminListingSchema, ADMIN_API_EXAMPLE_ADMIN_LISTING),
     ).not.toThrow();
   });
 
-  test("an internal field leaking into a response is refused", () => {
+  it("an internal field leaking into a response is refused", () => {
     expect(() =>
       v.parse(AdminListingSchema, {
         ...ADMIN_API_EXAMPLE_ADMIN_LISTING,
@@ -35,13 +35,13 @@ describe("admin API example", () => {
     ).toThrow();
   });
 
-  test("a missing field is refused", () => {
+  it("a missing field is refused", () => {
     const { name: _, ...withoutName } = ADMIN_API_EXAMPLE_ADMIN_LISTING;
 
     expect(() => v.parse(AdminListingSchema, withoutName)).toThrow();
   });
 
-  test("a field of the wrong type is refused", () => {
+  it("a field of the wrong type is refused", () => {
     expect(() =>
       v.parse(AdminListingSchema, {
         ...ADMIN_API_EXAMPLE_ADMIN_LISTING,
@@ -50,17 +50,17 @@ describe("admin API example", () => {
     ).toThrow();
   });
 
-  test("the conversion drops the internal slug index", () => {
+  it("the conversion drops the internal slug index", () => {
     expect(toAdminListing(API_EXAMPLE_LISTING)).not.toHaveProperty("slugIndex");
   });
 
-  test("the conversion keeps every other listing field as it was", () => {
+  it("the conversion keeps every other listing field as it was", () => {
     const { slugIndex: _, ...expected } = API_EXAMPLE_LISTING;
 
     expect(toAdminListing(API_EXAMPLE_LISTING)).toEqual(expected);
   });
 
-  test("the documented example says which groups the listing is in", () => {
+  it("the documented example says which groups the listing is in", () => {
     expect(ADMIN_API_EXAMPLE_ADMIN_LISTING.group_ids).toEqual([]);
   });
 });
@@ -203,20 +203,20 @@ describe("documented record examples", () => {
   for (const record of RECORD_CASES) {
     const listKey = record.base.replace("/api/admin/", "");
 
-    test(`the ${record.title} example record is pinned`, () => {
+    it(`the ${record.title} example record is pinned`, () => {
       expect(responseOf("GET", record.byId)[record.singular]).toEqual(
         record.example,
       );
       expect(responseOf("GET", record.base)[listKey]).toEqual([record.example]);
     });
 
-    test(`the ${record.title} request bodies are pinned`, () => {
+    it(`the ${record.title} request bodies are pinned`, () => {
       expect(requestOf("POST", record.base)).toEqual(record.create);
       expect(requestOf("PUT", record.byId)).toEqual(record.update);
       expect(requestOf("DELETE", record.byId)).toEqual(record.deleteBody);
     });
 
-    test(`the ${record.title} routes are described in words`, () => {
+    it(`the ${record.title} routes are described in words`, () => {
       expect(descriptionsOf(crudRoutes(record.base, record.byId))).toEqual(
         record.descriptions,
       );
@@ -228,7 +228,7 @@ describe("documented listing examples", () => {
   const base = "/api/admin/listings";
   const byId = "/api/admin/listings/:listingId";
 
-  test("the running totals of a new listing are listed", () => {
+  it("the running totals of a new listing are listed", () => {
     expect(BOOKING_TOTAL_FIELDS).toEqual([
       "attendee_count",
       "cost",
@@ -238,7 +238,7 @@ describe("documented listing examples", () => {
     ]);
   });
 
-  test("the listing request bodies are pinned", () => {
+  it("the listing request bodies are pinned", () => {
     expect(requestOf("POST", base)).toEqual({
       can_pay_more: true,
       closes_at: "2025-08-19T17:00:00.000Z",
@@ -269,7 +269,7 @@ describe("documented listing examples", () => {
     });
   });
 
-  test("a created listing has nothing booked against it yet", () => {
+  it("a created listing has nothing booked against it yet", () => {
     expect(responseOf("POST", base).listing).toMatchObject({
       attendee_count: 0,
       cost: 0,
@@ -279,11 +279,11 @@ describe("documented listing examples", () => {
     });
   });
 
-  test("the listing list is answered for an owner", () => {
+  it("the listing list is answered for an owner", () => {
     expect(responseOf("GET", base).admin_level).toBe("owner");
   });
 
-  test("the listing routes are described in words", () => {
+  it("the listing routes are described in words", () => {
     expect(descriptionsOf(crudRoutes(base, byId))).toEqual([
       "List all listings with attendee counts",
       "Get a single listing by ID",
@@ -293,7 +293,7 @@ describe("documented listing examples", () => {
     ]);
   });
 
-  test("the listing switches are described and answer their new state", () => {
+  it("the listing switches are described and answer their new state", () => {
     const deactivate = endpointOf("POST", `${byId}/deactivate`);
     const reactivate = endpointOf("POST", `${byId}/reactivate`);
 
@@ -303,7 +303,7 @@ describe("documented listing examples", () => {
     expect(JSON.parse(reactivate.response).listing.active).toBe(true);
   });
 
-  test("the listing attendees route says what checked_in counts", () => {
+  it("the listing attendees route says what checked_in counts", () => {
     expect(endpointOf("GET", `${byId}/attendees`).description).toBe(
       "List the attendees booked on a listing. checked_in counts the tickets on each line that the doors admitted, from 0 up to quantity.",
     );
@@ -366,7 +366,7 @@ describe("documented attendee examples", () => {
   const create = "/api/admin/attendees";
   const update = "/api/admin/attendees/:attendeeId";
 
-  test("the attendee row is pinned in every answer that shows it", () => {
+  it("the attendee row is pinned in every answer that shows it", () => {
     expect(
       responseOf("GET", "/api/admin/listings/:listingId/attendees").attendees,
     ).toEqual([ATTENDEE]);
@@ -374,7 +374,7 @@ describe("documented attendee examples", () => {
     expect(responseOf("PUT", update).attendee).toEqual(ATTENDEE);
   });
 
-  test("the attendee request bodies are pinned", () => {
+  it("the attendee request bodies are pinned", () => {
     expect(requestOf("POST", create)).toEqual(CREATE_BODY);
     expect(requestOf("PUT", update)).toEqual({
       adjustments: [{ amount: 250, description: "Delivery" }],
@@ -384,7 +384,7 @@ describe("documented attendee examples", () => {
     });
   });
 
-  test("the attendee write routes are described in words", () => {
+  it("the attendee write routes are described in words", () => {
     const routes: [string, string][] = [
       ["POST", create],
       ["PUT", update],

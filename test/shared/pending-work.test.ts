@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   addPendingWork,
   flushPendingWork,
@@ -24,7 +24,7 @@ const nextTask = (): Promise<void> =>
   });
 
 describe("pending-work", () => {
-  test("has a queue inside a request context and none outside", async () => {
+  it("has a queue inside a request context and none outside", async () => {
     expect(hasPendingWorkScope()).toBe(false);
     await withRequestContext(() => {
       expect(hasPendingWorkScope()).toBe(true);
@@ -32,7 +32,7 @@ describe("pending-work", () => {
     expect(hasPendingWorkScope()).toBe(false);
   });
 
-  test("flushPendingWork settles queued work inside the request", async () => {
+  it("flushPendingWork settles queued work inside the request", async () => {
     let settled = false;
     await withRequestContext(async () => {
       addPendingWork(
@@ -46,7 +46,7 @@ describe("pending-work", () => {
     });
   });
 
-  test("work queued after the request's own flush still settles before the context ends", async () => {
+  it("work queued after the request's own flush still settles before the context ends", async () => {
     // An error logged while the response is finalised queues work *after*
     // handleRequest's flush already ran. The context must drain again on the
     // way out — work outliving its request is a killed fetch on Bunny and a
@@ -69,7 +69,7 @@ describe("pending-work", () => {
     expect(lateWorkSettled).toBe(true);
   });
 
-  test("work queued by work already flushing also settles", async () => {
+  it("work queued by work already flushing also settles", async () => {
     // A background job can queue more work while the flush awaits it — a
     // failed job queues its error's activity-log write. A single-pass flush
     // captured the queue once and discarded the late arrival unawaited.
@@ -93,7 +93,7 @@ describe("pending-work", () => {
     );
   });
 
-  test("work that finishes on the last allowed round still succeeds", async () => {
+  it("work that finishes on the last allowed round still succeeds", async () => {
     // Each piece yields to the event loop before queueing the next, so the
     // flush advances exactly one piece per round. That makes this the largest
     // chain the round cap admits: one more and the flush refuses it. Sitting on
@@ -119,7 +119,7 @@ describe("pending-work", () => {
     );
   });
 
-  test("work that queues fresh work forever fails loudly instead of spinning", async () => {
+  it("work that queues fresh work forever fails loudly instead of spinning", async () => {
     // The chain feeds itself, so it needs its own ceiling as well as the flag:
     // if the assertion below throws, `finally` still lowers the flag, and if
     // something stops the flush from ever throwing, this ceiling stops the
@@ -155,12 +155,12 @@ describe("pending-work", () => {
     expect(queued).toBeLessThan(QUEUE_CEILING);
   });
 
-  test("flushPendingWork outside a request is a no-op", async () => {
+  it("flushPendingWork outside a request is a no-op", async () => {
     await flushPendingWork(); // nothing to flush and no queue: must not throw
     expect(hasPendingWorkScope()).toBe(false);
   });
 
-  test("addPendingWork outside a request drops the promise instead of queueing", async () => {
+  it("addPendingWork outside a request drops the promise instead of queueing", async () => {
     // Documented behaviour: outside a request there is nothing to flush.
     addPendingWork(Promise.resolve());
     await withRequestContext(() => {
@@ -170,7 +170,7 @@ describe("pending-work", () => {
     });
   });
 
-  test("concurrent requests drain their own queues", async () => {
+  it("concurrent requests drain their own queues", async () => {
     // The second request's flush must not wait on the first request's still
     // pending work: a shared queue would splice it in and deadlock on the
     // gate, so the timeout itself pins the isolation.

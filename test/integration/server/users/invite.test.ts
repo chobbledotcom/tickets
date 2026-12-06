@@ -12,7 +12,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllUsers } from "#db/users.ts";
 import { t } from "#i18n";
 import {
@@ -28,7 +28,7 @@ import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("who may reach the invite pages", () => {
-    test("serves the invite form to the owner", async () => {
+    it("serves the invite form to the owner", async () => {
       await expectHtmlResponse(
         await adminGet("/admin/users/new"),
         200,
@@ -39,7 +39,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("what the list carries besides the people", () => {
-    test("shows the one-time link the owner was just given", async () => {
+    it("shows the one-time link the owner was just given", async () => {
       const response = await awaitTestRequest(
         `/admin/users?invite=${encodeURIComponent(
           "https://localhost/join/abc123",
@@ -54,7 +54,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("shows a message left behind by an action on another page", async () => {
+    it("shows a message left behind by an action on another page", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/users?flash=${FLASH_TEST_ID}`,
@@ -88,7 +88,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect((await getAllUsers()).length).toBe(before);
     };
 
-    test("refuses a role the form never offers", async () => {
+    it("refuses a role the form never offers", async () => {
       // The rendered form lists the site's own roles, so only a crafted send
       // can carry one that is not among them.
       await expectRefused(
@@ -97,7 +97,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("refuses a blank username", async () => {
+    it("refuses a blank username", async () => {
       // The username box is required, so a browser blocks this before it is
       // sent.
       await expectRefused(
@@ -106,7 +106,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("refuses a username already in use, whatever role it asks for", async () => {
+    it("refuses a username already in use, whatever role it asks for", async () => {
       // The story covers the owner meeting this refusal on the page; this one
       // pins that the check runs before anything is written, so an invite that
       // would have reserved the username leaves nothing behind.

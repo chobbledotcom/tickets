@@ -4,7 +4,7 @@
  */
 
 import { assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql, sqlCommas } from "#db/sql.ts";
 import { MAX_EMAIL_TEMPLATES } from "#shared/limits.ts";
@@ -83,7 +83,7 @@ const unknownTemplateRequests: {
 ];
 
 describeWithEnv("bulk email templates", { db: true }, () => {
-  test("POST /admin/emails/templates refuses to save when the template limit is reached", async () => {
+  it("POST /admin/emails/templates refuses to save when the template limit is reached", async () => {
     // Fill the table to the cap in one statement. The limit check only counts
     // rows, so the (opaque) content here need not be real encrypted blobs.
     const rows = Array.from(
@@ -100,7 +100,7 @@ describeWithEnv("bulk email templates", { db: true }, () => {
     );
   });
 
-  test("POST /admin/emails/templates saves a new template and redirects", async () => {
+  it("POST /admin/emails/templates saves a new template and redirects", async () => {
     const response = await postTemplate({
       body: "Template body",
       subject: "Template subject",
@@ -110,12 +110,12 @@ describeWithEnv("bulk email templates", { db: true }, () => {
   });
 
   for (const { name, fields, message } of refusedSaves) {
-    test(`POST /admin/emails/templates ${name}`, async () => {
+    it(`POST /admin/emails/templates ${name}`, async () => {
       expectFlash(await postTemplate(fields), message, false);
     });
   }
 
-  test("POST /admin/emails/templates updates an existing template", async () => {
+  it("POST /admin/emails/templates updates an existing template", async () => {
     const id = await seedTemplate("Old subject", "Old body");
     const response = await postTemplate({
       body: "Updated body",
@@ -127,7 +127,7 @@ describeWithEnv("bulk email templates", { db: true }, () => {
     expectFlash(response, "Template updated.");
   });
 
-  test("GET /admin/emails/templates/:id/delete shows the confirmation page with the decrypted subject", async () => {
+  it("GET /admin/emails/templates/:id/delete shows the confirmation page with the decrypted subject", async () => {
     const id = await seedTemplate("To delete", "Body");
     const response = await adminGet(`${TEMPLATES_PATH}/${id}/delete`);
     const html = await expectHtmlResponse(response, 200);
@@ -141,12 +141,12 @@ describeWithEnv("bulk email templates", { db: true }, () => {
   });
 
   for (const { name, send } of unknownTemplateRequests) {
-    test(name, async () => {
+    it(name, async () => {
       expectStatus(404)(await send());
     });
   }
 
-  test("POST /admin/emails/templates/:id/delete removes the template when the subject matches", async () => {
+  it("POST /admin/emails/templates/:id/delete removes the template when the subject matches", async () => {
     const { response } = await postDeleteConfirm("To delete");
     await expectFlashRedirect(
       "/admin/emails?audience=active",
@@ -154,7 +154,7 @@ describeWithEnv("bulk email templates", { db: true }, () => {
     )(response);
   });
 
-  test("POST /admin/emails/templates/:id/delete rejects a mismatched subject", async () => {
+  it("POST /admin/emails/templates/:id/delete rejects a mismatched subject", async () => {
     const { id, response } = await postDeleteConfirm("Wrong subject");
     expectFlash(
       response,

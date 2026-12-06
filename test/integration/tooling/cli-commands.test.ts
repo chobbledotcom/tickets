@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { bodySchemaFor, parseCommand } from "#cli/commands.ts";
 import { describeEntries } from "#cli/describe.ts";
@@ -53,7 +53,7 @@ const textChildDoc = (idParam: string, path: string) => ({
 });
 
 describe("CLI describe", () => {
-  test("answers one JSON-shaped document with every resource, verb, child, and route", () => {
+  it("answers one JSON-shaped document with every resource, verb, child, and route", () => {
     const doc = describeEntries(Object.entries(ADMIN_API_RESOURCES));
     expect(Object.keys(doc.resources).sort()).toEqual([
       "attendee-statuses",
@@ -127,7 +127,7 @@ describe("CLI describe", () => {
     });
   });
 
-  test("derives requiredness from the schema the table declares", () => {
+  it("derives requiredness from the schema the table declares", () => {
     const doc = describeEntries(Object.entries(ADMIN_API_RESOURCES));
     expect(doc.resources.holidays!.verbs.update).toEqual(
       fieldsBody(
@@ -150,7 +150,7 @@ describe("CLI describe", () => {
     );
   });
 
-  test("answers the resources of the table it is handed", () => {
+  it("answers the resources of the table it is handed", () => {
     const doc = describeEntries(Object.entries(testTable));
     assertArrayIncludes(Object.keys(doc.resources), ["gadgets"]);
     const parts = doc.resources.gadgets!.children.parts!;
@@ -163,7 +163,7 @@ describe("CLI describe", () => {
     });
   });
 
-  test("reads array, nullable, and unnamed field shapes off a schema", () => {
+  it("reads array, nullable, and unnamed field shapes off a schema", () => {
     const shapes: AdminApiResource = {
       createBodySchema: v.object({
         days: v.array(v.string()),
@@ -209,7 +209,7 @@ describe("CLI describe", () => {
     });
   });
 
-  test("refuses a body schema the walker cannot read as fields", () => {
+  it("refuses a body schema the walker cannot read as fields", () => {
     const broken: AdminApiResource = {
       createBodySchema: v.string(),
       label: "Broken",
@@ -224,7 +224,7 @@ describe("CLI describe", () => {
 });
 
 describe("CLI parser", () => {
-  test("parses the read verbs over a resource", () => {
+  it("parses the read verbs over a resource", () => {
     expect(parseCommand(testTable, ["list", "gadgets"])).toEqual({
       entry: gadgetEntry,
       kind: "list",
@@ -238,7 +238,7 @@ describe("CLI parser", () => {
     });
   });
 
-  test("the attendee resource serves only create and update", () => {
+  it("the attendee resource serves only create and update", () => {
     const attendeesTable = { attendees: ADMIN_API_RESOURCES.attendees };
     const served: [string, string[]][] = [
       ["create", ["create", "attendees", "{}"]],
@@ -266,7 +266,7 @@ describe("CLI parser", () => {
     }
   });
 
-  test("parses root and child writes with their bodies", () => {
+  it("parses root and child writes with their bodies", () => {
     expect(writeCommand(["create", "gadgets", '{"name":"N"}'])).toEqual({
       body: '{"name":"N"}',
       child: undefined,
@@ -298,7 +298,7 @@ describe("CLI parser", () => {
     });
   });
 
-  test("keeps a body argument that carries a slash", () => {
+  it("keeps a body argument that carries a slash", () => {
     expect(writeCommand(["create", "gadgets", '{"a/b":1}'])).toEqual({
       body: '{"a/b":1}',
       child: undefined,
@@ -310,25 +310,25 @@ describe("CLI parser", () => {
     });
   });
 
-  test("answers exit 2 with the valid choices for an unknown command", () => {
+  it("answers exit 2 with the valid choices for an unknown command", () => {
     const answer = parseOrUsage(["publish", "gadgets"]);
     expect(answer.code).toBe(2);
     assertStringIncludes(answer.message, "Unknown command 'publish'");
   });
 
-  test("answers exit 2 with the valid resources for an unknown resource", () => {
+  it("answers exit 2 with the valid resources for an unknown resource", () => {
     const answer = parseOrUsage(["list", "orders"]);
     expect(answer.code).toBe(2);
     expectIncludesAll(answer.message, ["The valid resources are:", "gadgets"]);
   });
 
-  test("answers exit 2 with the valid children for an unknown child", () => {
+  it("answers exit 2 with the valid children for an unknown child", () => {
     const answer = parseOrUsage(["update", "gadgets", "3/widgets/9", "{}"]);
     expect(answer.code).toBe(2);
     assertStringIncludes(answer.message, "has no child 'widgets'");
   });
 
-  test("answers exit 2 for a non-whole-number id", () => {
+  it("answers exit 2 for a non-whole-number id", () => {
     const answer = parseOrUsage(["get", "gadgets", "abc"]);
     expect(answer.code).toBe(2);
     expect(answer.message).toBe(
@@ -336,7 +336,7 @@ describe("CLI parser", () => {
     );
   });
 
-  test("answers exit 2 when a create or update misses its body", () => {
+  it("answers exit 2 when a create or update misses its body", () => {
     const create = parseOrUsage(["create", "gadgets"]);
     expect(create.code).toBe(2);
     expect(create.message).toBe(
@@ -345,7 +345,7 @@ describe("CLI parser", () => {
     expect(parseOrUsage(["update", "gadgets", "5"]).code).toBe(2);
   });
 
-  test("answers exit 2 for an id argument that fits no address shape", () => {
+  it("answers exit 2 for an id argument that fits no address shape", () => {
     const trailing = parseOrUsage(["update", "gadgets", "3/parts/9/12", "{}"]);
     expect(trailing.code).toBe(2);
     assertStringIncludes(trailing.message, "does not fit");
@@ -354,38 +354,38 @@ describe("CLI parser", () => {
     expect(emptyChild.code).toBe(2);
   });
 
-  test("answers exit 2 for extra arguments on the read and write verbs", () => {
+  it("answers exit 2 for extra arguments on the read and write verbs", () => {
     expect(parseOrUsage(["list", "gadgets", "extra"]).code).toBe(2);
     expect(parseOrUsage(["create", "gadgets", "{}", "extra"]).code).toBe(2);
     expect(parseOrUsage(["update", "gadgets", "5", "{}", "x"]).code).toBe(2);
   });
 
-  test("answers exit 2 for an unknown resource on a custom route", () => {
+  it("answers exit 2 for an unknown resource on a custom route", () => {
     const answer = parseOrUsage(["recalibrate", "orders", "5"]);
     expect(answer.code).toBe(2);
     assertStringIncludes(answer.message, "The valid resources are:");
   });
 
-  test("answers exit 2 when the resource is missing entirely", () => {
+  it("answers exit 2 when the resource is missing entirely", () => {
     expect(parseOrUsage(["list"]).code).toBe(2);
     expect(parseOrUsage(["get"]).code).toBe(2);
     expect(parseOrUsage(["create"]).code).toBe(2);
     expect(parseOrUsage(["delete", "orders", "5"]).code).toBe(2);
   });
 
-  test("answers exit 2 when a get misses its id", () => {
+  it("answers exit 2 when a get misses its id", () => {
     const answer = parseOrUsage(["get", "gadgets"]);
     expect(answer.code).toBe(2);
     expect(answer.message).toBe("The 'get' command needs the gadget id.");
   });
 
-  test("answers exit 2 when an update misses its id", () => {
+  it("answers exit 2 when an update misses its id", () => {
     const answer = parseOrUsage(["update", "gadgets"]);
     expect(answer.code).toBe(2);
     expect(answer.message).toBe("The 'update' command needs the gadget id.");
   });
 
-  test("names the empty route list of a resource without custom routes", () => {
+  it("names the empty route list of a resource without custom routes", () => {
     const answer = parseOrUsage(["recalibrate", "groups", "5"]);
     expect(answer.code).toBe(2);
     expect(answer.message).toBe(
@@ -393,7 +393,7 @@ describe("CLI parser", () => {
     );
   });
 
-  test("names the empty child list of a childless resource", () => {
+  it("names the empty child list of a childless resource", () => {
     const answer = parseOrUsage(["update", "groups", "5/widgets", "{}"]);
     expect(answer.code).toBe(2);
     expect(answer.message).toBe(
@@ -401,11 +401,11 @@ describe("CLI parser", () => {
     );
   });
 
-  test("answers exit 2 when a describe names a second argument", () => {
+  it("answers exit 2 when a describe names a second argument", () => {
     expect(parseOrUsage(["describe", "gadgets", "extra"]).code).toBe(2);
   });
 
-  test("parses a bare describe over the whole table and a named one", () => {
+  it("parses a bare describe over the whole table and a named one", () => {
     const all: unknown = parseCommand(testTable, ["describe"]);
     expect(all).toEqual({
       kind: "describe",
@@ -419,7 +419,7 @@ describe("CLI parser", () => {
     expect(parseOrUsage(["describe", "orders"]).code).toBe(2);
   });
 
-  test("answers exit 2 when a custom route misses the resource or the id", () => {
+  it("answers exit 2 when a custom route misses the resource or the id", () => {
     const bare = parseOrUsage(["deactivate"]);
     expect(bare.code).toBe(2);
     assertStringIncludes(bare.message, "needs the resource");
@@ -431,7 +431,7 @@ describe("CLI parser", () => {
     expect(extra.code).toBe(2);
   });
 
-  test("parses a delete with its confirmation body", () => {
+  it("parses a delete with its confirmation body", () => {
     expect(
       writeCommand(["delete", "gadgets", "5", '{"confirm_identifier":"N"}']),
     ).toEqual({
@@ -445,7 +445,7 @@ describe("CLI parser", () => {
     });
   });
 
-  test("refuses a child id on a create", () => {
+  it("refuses a child id on a create", () => {
     const answer = parseOrUsage(["create", "gadgets", "3/parts/9", "{}"]);
     expect(answer.code).toBe(2);
     assertStringIncludes(answer.message, "does not fit");
@@ -453,7 +453,7 @@ describe("CLI parser", () => {
 });
 
 describe("CLI body schemas", () => {
-  test("take the schema the table declares for the verb", () => {
+  it("take the schema the table declares for the verb", () => {
     expect(
       bodySchemaFor(gadgetEntry, writeCommand(["create", "gadgets", "{}"])),
     ).toBe(gadgetEntry.createBodySchema);

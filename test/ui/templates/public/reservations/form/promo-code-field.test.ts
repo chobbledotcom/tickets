@@ -3,7 +3,7 @@
  * cleared one) always wins over the `?promo=` URL pre-fill. */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
@@ -18,12 +18,12 @@ describe("the promo-code field", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("omits the field when promo codes are disabled", () => {
+  it("omits the field when promo codes are disabled", () => {
     const html = singleListingPageHtml();
     assert(!html.includes('name="promoCode"'));
   });
 
-  test("restores the submitted promo code", async () => {
+  it("restores the submitted promo code", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams({ promoCode: "SAVE20" }));
       const html = singleListingPageHtml({ promoCodesEnabled: true });
@@ -34,7 +34,7 @@ describe("the promo-code field", () => {
     });
   });
 
-  test("fills the box from the ?promo= prefill", () => {
+  it("fills the box from the ?promo= prefill", () => {
     const html = singleListingPageHtml({
       prefill: { listings: new Map(), promo: "summer25" },
       promoCodesEnabled: true,
@@ -45,7 +45,7 @@ describe("the promo-code field", () => {
     );
   });
 
-  test("restores the submitted promo code before the ?promo= prefill", async () => {
+  it("restores the submitted promo code before the ?promo= prefill", async () => {
     await withRequestContext(() => {
       setSavedFormData(new FormParams({ promoCode: "TYPED99" }));
       const html = singleListingPageHtml({
@@ -60,7 +60,7 @@ describe("the promo-code field", () => {
     });
   });
 
-  test("keeps an explicitly cleared promo code empty", async () => {
+  it("keeps an explicitly cleared promo code empty", async () => {
     // A buyer who deleted the code and failed validation submitted an empty
     // field: that choice wins, so the URL code must not come back.
     await withRequestContext(() => {
@@ -77,7 +77,7 @@ describe("the promo-code field", () => {
     });
   });
 
-  test("leaves the box empty with no ?promo= prefill", () => {
+  it("leaves the box empty with no ?promo= prefill", () => {
     const html = singleListingPageHtml({ promoCodesEnabled: true });
     assertStringIncludes(
       html,

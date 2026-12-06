@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -17,7 +17,7 @@ import {
 } from "#test-utils/webhooks.ts";
 
 describeWithEnv("server webhooks > session resolution", { db: true }, () => {
-  test("webhook with checkout listing type but no extractable session acknowledges without processing", async () => {
+  it("webhook with checkout listing type but no extractable session acknowledges without processing", async () => {
     await setupStripe();
 
     // Listing type matches checkoutCompletedEventTypes but data lacks metadata
@@ -36,7 +36,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
     });
   });
 
-  test("webhook returns pending when resolveWebhookSession returns skip", async () => {
+  it("webhook returns pending when resolveWebhookSession returns skip", async () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
@@ -60,7 +60,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
     );
   });
 
-  test("webhook acknowledges when resolveWebhookSession returns null", async () => {
+  it("webhook acknowledges when resolveWebhookSession returns null", async () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(
@@ -85,7 +85,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
     );
   });
 
-  test("webhook fails loudly for an invalid payment status", async () => {
+  it("webhook fails loudly for an invalid payment status", async () => {
     const listing = await createStripeTestListing();
 
     await expectWebhookRejected(
@@ -105,7 +105,7 @@ describeWithEnv("server webhooks > session resolution", { db: true }, () => {
     );
   });
 
-  test("webhook extracts amount_total as number from listing data", async () => {
+  it("webhook extracts amount_total as number from listing data", async () => {
     await setupStripe();
 
     const listing = await createTestListing({

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { expandChildAllocations } from "#db/attendees/child-allocations.ts";
 import { moveTickets } from "#db/attendees/update.ts";
@@ -56,7 +56,7 @@ describeWithEnv(
       return { attendee: result.attendees[0]!, child, parentA, parentB };
     };
 
-    test("the same child under two parents persists as two distinct rows", async () => {
+    it("the same child under two parents persists as two distinct rows", async () => {
       const { attendee, child, parentA, parentB } =
         await bookChildUnderTwoParents();
       const rows = await rowsFor(attendee.id, child.id);
@@ -72,7 +72,7 @@ describeWithEnv(
     const countsFor = async (attendeeId: number, listingId: number) =>
       (await rowsFor(attendeeId, listingId)).map((r) => Number(r.checked_in));
 
-    test("admitting one ticket moves one ticket across the per-parent rows", async () => {
+    it("admitting one ticket moves one ticket across the per-parent rows", async () => {
       const { attendee, child } = await bookChildUnderTwoParents();
       const move = { attendeeId: attendee.id, count: 1, listingId: child.id };
 
@@ -90,7 +90,7 @@ describeWithEnv(
       ]);
     });
 
-    test("releasing one ticket moves one ticket across the per-parent rows", async () => {
+    it("releasing one ticket moves one ticket across the per-parent rows", async () => {
       const { attendee, child } = await bookChildUnderTwoParents();
       const move = { attendeeId: attendee.id, listingId: child.id };
       await moveTickets("admit", [{ ...move, count: 2 }]);
@@ -99,7 +99,7 @@ describeWithEnv(
       expect(await countsFor(attendee.id, child.id)).toEqual([0, 1]);
     });
 
-    test("a refunded sibling row never takes the tickets a live row owes", async () => {
+    it("a refunded sibling row never takes the tickets a live row owes", async () => {
       const { attendee, child, parentB } = await bookChildUnderTwoParents();
       // Two separate paid orders, one per row — the row shape a person
       // merged from two bookings on one listing holds. postListingSale

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildMetadata,
   singleListingAnswerIds,
@@ -25,18 +25,18 @@ describe("payment-helpers", () => {
       value: 500,
     };
 
-    test("toModifierRefs compacts specs to id/quantity references", () => {
+    it("toModifierRefs compacts specs to id/quantity references", () => {
       expect(toModifierRefs([spec])).toEqual([{ i: 7, q: 2 }]);
     });
 
-    test("toModifierRefs returns undefined for no modifiers", () => {
+    it("toModifierRefs returns undefined for no modifiers", () => {
       expect([toModifierRefs(undefined), toModifierRefs([])]).toStrictEqual([
         undefined,
         undefined,
       ]);
     });
 
-    test("buildMetadata serializes modifier references and round-trips them", () => {
+    it("buildMetadata serializes modifier references and round-trips them", () => {
       const metadata = buildMetadata({
         date: null,
         email: "a@example.com",
@@ -49,7 +49,7 @@ describe("payment-helpers", () => {
       expect(JSON.parse(extracted.modifiers)).toEqual([{ i: 7, q: 2 }]);
     });
 
-    test("buildMetadata carries an explicit thank-you URL and round-trips it", () => {
+    it("buildMetadata carries an explicit thank-you URL and round-trips it", () => {
       const metadata = buildMetadata({
         date: null,
         email: "a@example.com",
@@ -63,7 +63,7 @@ describe("payment-helpers", () => {
       );
     });
 
-    test("buildMetadata omits modifiers when none apply", () => {
+    it("buildMetadata omits modifiers when none apply", () => {
       const metadata = buildMetadata({
         date: null,
         email: "a@example.com",
@@ -74,7 +74,7 @@ describe("payment-helpers", () => {
       expect(extractSessionMetadata(wireMetadata(metadata)).modifiers).toBe("");
     });
 
-    test("buildMetadata serializes allocations and round-trips them", () => {
+    it("buildMetadata serializes allocations and round-trips them", () => {
       const allocations = [{ childId: 2, parentId: 1, qty: 1 }];
       const metadata = buildMetadata({
         allocations,
@@ -89,7 +89,7 @@ describe("payment-helpers", () => {
       ).toEqual(allocations);
     });
 
-    test("buildMetadata carries the package id per signed line only", () => {
+    it("buildMetadata carries the package id per signed line only", () => {
       // The package id rides each member line (`k:"p"`/`r:<id>`); there is no
       // order-level package key in the metadata at all.
       const metadata = buildMetadata({
@@ -106,7 +106,7 @@ describe("payment-helpers", () => {
   });
 
   describe("metadata round-trip: build → validate → extract", () => {
-    test("single-listing metadata survives full pipeline", () => {
+    it("single-listing metadata survives full pipeline", () => {
       const metadata = buildMetadata({
         address: "123 Main St",
         balanceAttendeeId: 42,
@@ -132,7 +132,7 @@ describe("payment-helpers", () => {
       expect(JSON.parse(extracted.answer_ids)).toEqual({ "42": [10, 20] });
     });
 
-    test("cart metadata survives full pipeline", () => {
+    it("cart metadata survives full pipeline", () => {
       const intent = {
         address: "",
         date: null,
@@ -179,7 +179,7 @@ describe("payment-helpers", () => {
       });
     });
 
-    test("optional fields omitted during build normalize to empty on extract", () => {
+    it("optional fields omitted during build normalize to empty on extract", () => {
       const metadata = buildMetadata({
         address: "",
         date: null,
@@ -197,7 +197,7 @@ describe("payment-helpers", () => {
       expect(extracted.answer_ids).toBe("");
     });
 
-    test("cart with no phone, empty listingAnswerIds omits optional fields", () => {
+    it("cart with no phone, empty listingAnswerIds omits optional fields", () => {
       const intent = {
         address: "",
         date: null,
@@ -219,7 +219,7 @@ describe("payment-helpers", () => {
       expect("answer_ids" in metadata).toBe(false);
     });
 
-    test("single-listing with date null omits date", () => {
+    it("single-listing with date null omits date", () => {
       const metadata = buildMetadata({
         date: null,
         email: "x@x.com",
@@ -229,7 +229,7 @@ describe("payment-helpers", () => {
       expect("date" in metadata).toBe(false);
     });
 
-    test("cart with date null omits date", () => {
+    it("cart with date null omits date", () => {
       const intent = {
         address: "",
         date: null,
@@ -248,7 +248,7 @@ describe("payment-helpers", () => {
       expect("date" in metadata).toBe(false);
     });
 
-    test("single-listing with empty answerIds omits answer_ids", () => {
+    it("single-listing with empty answerIds omits answer_ids", () => {
       const metadata = buildMetadata({
         date: null,
         email: "x@x.com",
@@ -259,7 +259,7 @@ describe("payment-helpers", () => {
       expect("answer_ids" in metadata).toBe(false);
     });
 
-    test("buildMetadata includes site_token_index when present", () => {
+    it("buildMetadata includes site_token_index when present", () => {
       const metadata = buildMetadata({
         date: null,
         email: "renew@example.com",
@@ -270,7 +270,7 @@ describe("payment-helpers", () => {
       expect(metadata.site_token_index).toBe("hashed-index-value");
     });
 
-    test("buildMetadata omits site_token_index when absent", () => {
+    it("buildMetadata omits site_token_index when absent", () => {
       const metadata = buildMetadata({
         date: null,
         email: "x@x.com",
@@ -280,7 +280,7 @@ describe("payment-helpers", () => {
       expect("site_token_index" in metadata).toBe(false);
     });
 
-    test("buildMetadata includes day_count when present", () => {
+    it("buildMetadata includes day_count when present", () => {
       const metadata = buildMetadata({
         date: "2026-07-01",
         dayCount: 3,
@@ -291,7 +291,7 @@ describe("payment-helpers", () => {
       expect(metadata.day_count).toBe("3");
     });
 
-    test("buildMetadata omits day_count when absent", () => {
+    it("buildMetadata omits day_count when absent", () => {
       const metadata = buildMetadata({
         date: null,
         email: "x@x.com",
@@ -315,7 +315,7 @@ describe("payment-helpers", () => {
       ...extra,
     });
 
-    test("toBookingItems produces compact items with total price", () => {
+    it("toBookingItems produces compact items with total price", () => {
       const result = toBookingItems(
         checkoutIntent([
           { listingId: 10, name: "B", quantity: 3, slug: "b", unitPrice: 700 },
@@ -324,11 +324,11 @@ describe("payment-helpers", () => {
       expect(result).toEqual([{ e: 10, p: 2100, q: 3 }]);
     });
 
-    test("toBookingItems handles empty array", () => {
+    it("toBookingItems handles empty array", () => {
       expect(toBookingItems(checkoutIntent([]))).toEqual([]);
     });
 
-    test("toBookingItems tags a package member's line but not a folded child", () => {
+    it("toBookingItems tags a package member's line but not a folded child", () => {
       const result = toBookingItems(
         checkoutIntent(
           [
@@ -360,11 +360,11 @@ describe("payment-helpers", () => {
       ]);
     });
 
-    test("singleListingAnswerIds wraps answerIds for one listing", () => {
+    it("singleListingAnswerIds wraps answerIds for one listing", () => {
       expect(singleListingAnswerIds(42, [10, 20])).toEqual({ "42": [10, 20] });
     });
 
-    test("singleListingAnswerIds returns undefined for empty or missing", () => {
+    it("singleListingAnswerIds returns undefined for empty or missing", () => {
       expect([
         singleListingAnswerIds(1, []),
         singleListingAnswerIds(1, undefined),

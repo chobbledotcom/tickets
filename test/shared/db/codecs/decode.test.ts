@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
@@ -42,19 +42,19 @@ describeWithEnv(
   "decoding typed reads",
   { db: true, encryptionKey: true },
   () => {
-    test("encodes a sealed column before the write", async () => {
+    it("encodes a sealed column before the write", async () => {
       await addHoliday();
       const [row] = await queryAll<StoredName>(sql`SELECT name FROM holidays`);
       expect(row!.name).not.toBe("New year");
       expect(await decrypt(row!.name)).toBe("New year");
     });
 
-    test("decodes a picked column on a single read", async () => {
+    it("decodes a picked column on a single read", async () => {
       await addHoliday();
       expect(await queryAll(nameRead())).toEqual([{ id: 1, name: "New year" }]);
     });
 
-    test("decodes each read of a batch in its place", async () => {
+    it("decodes each read of a batch in its place", async () => {
       await addHoliday();
       const [count, names] = await executeBatchWithResults([
         sql`SELECT COUNT(*) AS total FROM holidays`,
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(resultRows(names)).toEqual([{ id: 1, name: "New year" }]);
     });
 
-    test("decodes reads and batches inside a transaction", async () => {
+    it("decodes reads and batches inside a transaction", async () => {
       await addHoliday();
       const read = await withTransaction(async (tx) => [
         resultRows(await tx.execute(nameRead())),
@@ -76,7 +76,7 @@ describeWithEnv(
       ]);
     });
 
-    test("decodes the rows that a write returns", async () => {
+    it("decodes the rows that a write returns", async () => {
       const rows = await queryAll(
         insertInto(
           tables.holidays,
@@ -86,7 +86,7 @@ describeWithEnv(
       expect(rows).toEqual([{ name: "New year" }]);
     });
 
-    test("leaves a value worked out from a column as it is stored", async () => {
+    it("leaves a value worked out from a column as it is stored", async () => {
       await addHoliday();
       const [row] = await queryAll(
         from(tables.holidays).select((table) => ({
@@ -96,13 +96,13 @@ describeWithEnv(
       expect(await decrypt(row!.name)).toBe("New year");
     });
 
-    test("leaves hand-written SQL as it is stored", async () => {
+    it("leaves hand-written SQL as it is stored", async () => {
       await addHoliday();
       const [row] = await queryAll<StoredName>(sql`SELECT name FROM holidays`);
       expect(row!.name.startsWith("enc:")).toBe(true);
     });
 
-    test("gives back the result of a plain-text statement unchanged", async () => {
+    it("gives back the result of a plain-text statement unchanged", async () => {
       await addHoliday();
       const result = await getDb().execute(sql`SELECT name FROM holidays`);
       expect(await decodeResult("SELECT name FROM holidays", result)).toBe(
@@ -110,7 +110,7 @@ describeWithEnv(
       );
     });
 
-    test("passes a column with no codec as it is", async () => {
+    it("passes a column with no codec as it is", async () => {
       expect(
         await encoded(tables.holidays, {
           endDate: "2026-01-02",

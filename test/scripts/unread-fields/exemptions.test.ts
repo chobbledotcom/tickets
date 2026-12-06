@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseExemptionRules,
   UNREAD_FIELD_EXEMPTION_RULES,
@@ -16,7 +16,7 @@ const rule = {
 const manifest = { "src/shared/api.ts": [rule] };
 
 describe("unread-field rule manifest", () => {
-  test("reads one rule into its file, owner path, and reason", () => {
+  it("reads one rule into its file, owner path, and reason", () => {
     expect(parseExemptionRules(manifest)).toEqual([
       {
         exportedFrom: "src/shared/api.ts",
@@ -29,7 +29,7 @@ describe("unread-field rule manifest", () => {
     ]);
   });
 
-  test("keeps a way step apart from a name it shares", () => {
+  it("keeps a way step apart from a name it shares", () => {
     expect(
       parseExemptionRules({
         "src/shared/api.ts": [
@@ -59,7 +59,7 @@ describe("unread-field rule manifest", () => {
     ["a mechanism outside the five", { kind: "guessed" }, "kind: Invalid type"],
   ]);
 
-  test("names each owner path once, so no field gains two reasons", () => {
+  it("names each owner path once, so no field gains two reasons", () => {
     const keys = UNREAD_FIELD_EXEMPTION_RULES.map((rule) =>
       ownerKey(rule.exportedFrom, rule.path),
     );

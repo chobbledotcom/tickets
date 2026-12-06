@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { corruptOneEdge } from "#scripts/verify-models/counterexample.ts";
 import {
   modelData,
@@ -13,7 +13,7 @@ import { registeredModel } from "./registered-model.ts";
 const counterexampleData = registeredModel("JointState").controls[0].data;
 
 describe("corrupted edge counterexample", () => {
-  test("changes the request of one emitted money edge", async () => {
+  it("changes the request of one emitted money edge", async () => {
     const model = await paymentModel();
     const honest = records(modelData(model), "AuthMoves");
     const data = await counterexampleData();
@@ -34,7 +34,7 @@ describe("corrupted edge counterexample", () => {
     expect(edge.after).toEqual({ ...edge.before, requestKept: false });
   });
 
-  test("throws when no money edge carries a preserved request", () => {
+  it("throws when no money edge carries a preserved request", () => {
     const bare: PaymentModel = {
       authorityMoves: [],
       authorityStates: ["absent"],

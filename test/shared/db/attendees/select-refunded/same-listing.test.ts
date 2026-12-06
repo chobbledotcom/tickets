@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTwoOrdersOnOneListing,
@@ -19,7 +19,7 @@ describeWithEnv(
   "db > attendees > refunded with two orders on one listing",
   { db: true },
   () => {
-    test("reversing one order's charge does not refund the other", async () => {
+    it("reversing one order's charge does not refund the other", async () => {
       const { attendeeId, listingId, secondGroup } =
         await bookTwoOrdersOnOneListing();
       await reverseOrderGroup(attendeeId, secondGroup);
@@ -28,7 +28,7 @@ describeWithEnv(
       expect(await refundedOn(listingId, attendeeId, DAYS[0])).toBe(0);
     });
 
-    test("before any reversal, neither order reads refunded", async () => {
+    it("before any reversal, neither order reads refunded", async () => {
       const { attendeeId, listingId } = await bookTwoOrdersOnOneListing();
 
       expect(await refundedOn(listingId, attendeeId, DAYS[0])).toBe(0);

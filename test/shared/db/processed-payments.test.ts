@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
@@ -43,7 +43,7 @@ import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("db > processed payments", { db: true }, () => {
   describe("reserveSession", () => {
-    test("succeeds on first call", async () => {
+    it("succeeds on first call", async () => {
       const calls = await countDatabaseCalls(1, async () => {
         const result = await reserveSession("sess_test_1");
         expect(result.reserved).toBe(true);
@@ -51,7 +51,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(calls).toBe(1);
     });
 
-    test("returns existing when session already reserved and finalized", async () => {
+    it("returns existing when session already reserved and finalized", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -80,7 +80,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(calls).toBe(1);
     });
 
-    test("returns existing when session is reserved but not finalized", async () => {
+    it("returns existing when session is reserved but not finalized", async () => {
       await reserveSession("sess_unfinalized");
 
       const calls = await countDatabaseCalls(1, async () => {
@@ -91,7 +91,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(calls).toBe(1);
     });
 
-    test("claims a stale reservation in one database call", async () => {
+    it("claims a stale reservation in one database call", async () => {
       const oldTimestamp = new Date(
         nowMs() - STALE_RESERVATION_MS - 1000,
       ).toISOString();
@@ -114,7 +114,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(processed).not.toBeNull();
     });
 
-    test("records and replays a terminal failure round-trip", async () => {
+    it("records and replays a terminal failure round-trip", async () => {
       await reserveSession("sess_failrt");
       await markSessionFailed("sess_failrt", {
         error: "Sold out",
@@ -129,7 +129,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       });
     });
 
-    test("stores failure_data encrypted at rest, not as plaintext", async () => {
+    it("stores failure_data encrypted at rest, not as plaintext", async () => {
       await reserveSession("sess_failenc");
       await markSessionFailed("sess_failenc", {
         error: "Private Listing Name sold out",
@@ -149,7 +149,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       });
     });
 
-    test("does not overwrite an already-recorded failure (first outcome wins)", async () => {
+    it("does not overwrite an already-recorded failure (first outcome wins)", async () => {
       await reserveSession("sess_failtwice");
       await markSessionFailed("sess_failtwice", {
         error: "First",
@@ -165,7 +165,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       );
     });
 
-    test("never stamps a failure onto a finalized (successful) session", async () => {
+    it("never stamps a failure onto a finalized (successful) session", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "https://example.com",
@@ -190,29 +190,29 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(row!.failureData).toBe("");
     });
 
-    test("parseSessionFailure returns null when no failure is recorded", async () => {
+    it("parseSessionFailure returns null when no failure is recorded", async () => {
       expect(await parseSessionFailure("")).toBeNull();
     });
 
-    test("parseSessionFailure rejects undecryptable stored data", async () => {
+    it("parseSessionFailure rejects undecryptable stored data", async () => {
       await expect(
         parseSessionFailure("not valid ciphertext{" as EnvKeyEncrypted),
       ).rejects.toThrow();
     });
 
-    test("parseSessionFailure rejects invalid stored fields at their boundary", async () => {
+    it("parseSessionFailure rejects invalid stored fields at their boundary", async () => {
       await expect(
         parseSessionFailure(await encrypt('{"error":42,"refunded":"yes"}')),
       ).rejects.toThrow("processed_payments.failure_data");
     });
 
-    test("parseSessionFailure rejects the obsolete bare failure shape", async () => {
+    it("parseSessionFailure rejects the obsolete bare failure shape", async () => {
       await expect(
         parseSessionFailure(await encrypt('{"error":"Gone"}')),
       ).rejects.toThrow("processed_payments.failure_data");
     });
 
-    test("parseSessionFailure rejects terminal outcomes mixed with live work", async () => {
+    it("parseSessionFailure rejects terminal outcomes mixed with live work", async () => {
       const mixed = writeRowState(
         {
           outcome: { error: "Gone" },
@@ -225,7 +225,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       );
     });
 
-    test("parseSessionFailure rejects a terminal outcome with a live claim", async () => {
+    it("parseSessionFailure rejects a terminal outcome with a live claim", async () => {
       const mixed = writeRowState(
         {
           claim: {
@@ -244,13 +244,13 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       );
     });
 
-    test("markSessionFailed throws a labelled error for an invalid failure", async () => {
+    it("markSessionFailed throws a labelled error for an invalid failure", async () => {
       await expect(
         markSessionFailed("sess_invalid", JSON.parse('{"error":42}')),
       ).rejects.toThrow("processed_payments.failure_data");
     });
 
-    test("re-throws non-unique-constraint errors", async () => {
+    it("re-throws non-unique-constraint errors", async () => {
       await getDb().execute(sql`DROP TABLE processed_payments`);
 
       try {
@@ -272,7 +272,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
     });
   });
 
-  test("rethrows the original non-constraint error", async () => {
+  it("rethrows the original non-constraint error", async () => {
     const sentinel = new Error("write transport failed");
     const client = getDb();
     using batchStub = stub(client, "batch", () => Promise.reject(sentinel));
@@ -280,7 +280,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
     expect(batchStub.calls).toHaveLength(1);
   });
 
-  test("throws when the atomic lookup does not return the session", async () => {
+  it("throws when the atomic lookup does not return the session", async () => {
     const client = getDb();
     using batchStub = stub(client, "batch", () =>
       Promise.resolve([emptyResultSet(), emptyResultSet()]),
@@ -291,18 +291,18 @@ describeWithEnv("db > processed payments", { db: true }, () => {
     expect(batchStub.calls).toHaveLength(1);
   });
 
-  test("encrypts multiple ticket tokens with their separator", async () => {
+  it("encrypts multiple ticket tokens with their separator", async () => {
     expect(
       await decryptSessionTokens(await encryptTicketTokens(["one", "two"])),
     ).toBe("one+two");
   });
 
-  test("returns an exact empty token value without decrypting", async () => {
+  it("returns an exact empty token value without decrypting", async () => {
     expect(await decryptSessionTokens("")).toBe("");
   });
 
   describe("finalizeSessionIfUnresolved", () => {
-    test("stamps attendee_id on an unresolved reservation, leaving tokens untouched", async () => {
+    it("stamps attendee_id on an unresolved reservation, leaving tokens untouched", async () => {
       await reserveSession("sess_heal");
 
       await finalizeSessionIfUnresolved("sess_heal", 42, null);
@@ -314,7 +314,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(row.paymentReference).toBe("");
     });
 
-    test("stores a supplied payment reference while healing", async () => {
+    it("stores a supplied payment reference while healing", async () => {
       await reserveSession("sess_heal_reference");
       const paymentReference = taggedPaymentReference("pi_healed", "square");
       const calls = await countDatabaseCalls(5, () =>
@@ -339,7 +339,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       );
     });
 
-    test("refuses to heal an equivalent reference under a refund claim", async () => {
+    it("refuses to heal an equivalent reference under a refund claim", async () => {
       const reference = "pi_heal_held";
       const attendeeId = await bookedWithPayment("sess_heal_holder", reference);
       const held = await claimCurrentAttendeeRows([attendeeId]);
@@ -360,7 +360,7 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       );
     });
 
-    test("is a no-op once resolved — preserves a racing delivery's attendee and tokens", async () => {
+    it("is a no-op once resolved — preserves a racing delivery's attendee and tokens", async () => {
       await reserveSession("sess_raced");
       // A racing delivery finalizes the row with its own attendee and real tokens.
       await finalizeReservedPayment("sess_raced", 7, "tok-real");
@@ -375,12 +375,12 @@ describeWithEnv("db > processed payments", { db: true }, () => {
       expect(await decryptSessionTokens(row.ticketTokens)).toBe("tok-real");
     });
 
-    test("is a no-op if the session was pruned", async () => {
+    it("is a no-op if the session was pruned", async () => {
       await finalizeSessionIfUnresolved("sess_gone", 1, null);
       expect(await getProcessedPayment("sess_gone")).toBeNull();
     });
 
-    test("clears stored ticket tokens", async () => {
+    it("clears stored ticket tokens", async () => {
       await reserveSession("sess_clear_tokens");
       await finalizeReservedPayment("sess_clear_tokens", 7, "secret-token");
       await clearSessionTokens("sess_clear_tokens");

@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { denoDeployApi } from "#shared/deno-deploy-api.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -13,7 +13,7 @@ describeWithEnv(
   "deno-deploy-api env vars",
   { env: { DENO_DEPLOY_ORG_ID: "org", DENO_DEPLOY_TOKEN: "token" } },
   () => {
-    test("getEnvVarNames returns names of set env vars", async () => {
+    it("getEnvVarNames returns names of set env vars", async () => {
       using _fetch = stubFetch(
         new Response(
           JSON.stringify({
@@ -35,7 +35,7 @@ describeWithEnv(
       }
     });
 
-    test("getEnvVarNames returns only the secret entries' keys", async () => {
+    it("getEnvVarNames returns only the secret entries' keys", async () => {
       // Plain entries are readable variables (the Support message tab edits
       // one), not secrets, so they stay off the secrets list.
       using _fetch = stubFetch(
@@ -60,7 +60,7 @@ describeWithEnv(
       expect(result).toEqual({ ok: true, value: ["DB_URL"] });
     });
 
-    test("getEnvVarNames returns empty array when no env vars are set", async () => {
+    it("getEnvVarNames returns empty array when no env vars are set", async () => {
       using _fetch = stubFetch(
         new Response(
           JSON.stringify({ env_vars: [], id: "app_empty", slug: "empty" }),
@@ -73,14 +73,14 @@ describeWithEnv(
       }
     });
 
-    test("getEnvVarNames rejects an app response without env vars", async () => {
+    it("getEnvVarNames rejects an app response without env vars", async () => {
       using _fetch = stubFetch(
         new Response(JSON.stringify({ id: "app_no_ev", slug: "no-ev" })),
       );
       await expect(denoDeployApi.getEnvVarNames("app_no_ev")).rejects.toThrow();
     });
 
-    test("getEnvVarNames returns error when API fails", async () => {
+    it("getEnvVarNames returns error when API fails", async () => {
       using _fetch = stubFetch(
         new Response(JSON.stringify({ error: "app not found" }), {
           status: 404,
@@ -96,7 +96,7 @@ describeWithEnv(
       }
     });
 
-    test("getAppEnvVars reports plain values and secret masking", async () => {
+    it("getAppEnvVars reports plain values and secret masking", async () => {
       using _fetch = stubFetch(
         new Response(
           JSON.stringify({
@@ -131,7 +131,7 @@ describeWithEnv(
       });
     });
 
-    test("getAppEnvVars rejects a plain entry that carries no value", async () => {
+    it("getAppEnvVars rejects a plain entry that carries no value", async () => {
       using _fetch = stubFetch(
         new Response(
           JSON.stringify({
@@ -151,7 +151,7 @@ describeWithEnv(
       await expect(denoDeployApi.getAppEnvVars("app_pv")).rejects.toThrow();
     });
 
-    test("setEnvVar PATCHes one entry with its plain/secret flag", async () => {
+    it("setEnvVar PATCHes one entry with its plain/secret flag", async () => {
       const captured: { body: unknown; method?: string | undefined } = {
         body: undefined,
       };
@@ -179,7 +179,7 @@ describeWithEnv(
       });
     });
 
-    test("setEnvVar returns error when PATCH fails", async () => {
+    it("setEnvVar returns error when PATCH fails", async () => {
       using _fetch = stubFetch(
         new Response(JSON.stringify({ error: "bad var" }), { status: 422 }),
       );

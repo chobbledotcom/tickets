@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
@@ -52,7 +52,7 @@ describeWithEnv(
         expect(await listingGroups.getIds(listing.id)).toEqual([groupId]);
       };
 
-      test("updates listing group_id", async () => {
+      it("updates listing group_id", async () => {
         const group1 = await createTestGroup({ name: "Group One" });
         const group2 = await createTestGroup({ name: "Group Two" });
         const { listing } = await setupListingAndLogin({
@@ -63,7 +63,7 @@ describeWithEnv(
         await expectMovedInto(listing, group2.id);
       });
 
-      test("rejects non-existent group_id on edit", async () => {
+      it("rejects non-existent group_id on edit", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 50,
           name: "Edit Bad Group",
@@ -77,7 +77,7 @@ describeWithEnv(
         );
       });
 
-      test("renders a rejected edit directly with its submitted groups", async () => {
+      it("renders a rejected edit directly with its submitted groups", async () => {
         const group = await createTestGroup({ name: "Direct group" });
         const { listing } = await setupListingAndLogin({ name: "Direct edit" });
         const response = await renderListingEditError(
@@ -121,7 +121,7 @@ describeWithEnv(
         return { group, listing };
       };
 
-      test("rejects listing type mismatch with group on edit", async () => {
+      it("rejects listing type mismatch with group on edit", async () => {
         const { group, listing } = await standardListingBesideGroupOf("daily");
 
         const { response } = await postEditWithGroupId(listing, group.id);
@@ -138,7 +138,7 @@ describeWithEnv(
         );
       });
 
-      test("allows same listing type in group on edit", async () => {
+      it("allows same listing type in group on edit", async () => {
         const { group, listing } =
           await standardListingBesideGroupOf("standard");
 
@@ -159,7 +159,7 @@ describeWithEnv(
         return (await getListingWithCount(listing.id))?.slug;
       };
 
-      test("updates, normalizes, and keeps the slug on update", async () => {
+      it("updates, normalizes, and keeps the slug on update", async () => {
         const { listing } = await setupListingAndLogin({
           name: "Slug Update Test",
         });
@@ -184,7 +184,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 400, message);
       };
 
-      test("rejects invalid slug characters", async () => {
+      it("rejects invalid slug characters", async () => {
         const { listing } = await setupListingAndLogin({
           name: "Invalid Slug Test",
         });
@@ -195,7 +195,7 @@ describeWithEnv(
         );
       });
 
-      test("rejects a slug used by another listing or by a group", async () => {
+      it("rejects a slug used by another listing or by a group", async () => {
         const other = await createTestListing({ name: "Listing One" });
         const group = await createTestGroup({
           name: "Slug Group",

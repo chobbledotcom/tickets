@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { claimIsFresh } from "#scripts/stale-claim.ts";
 import {
@@ -15,7 +15,7 @@ import {
 } from "#test/scripts/stale-claim/helpers.ts";
 
 describe("keeping a claim fresh while it is held", () => {
-  test("touches the claim on time, so it never reads as walked away", async () => {
+  it("touches the claim on time, so it never reads as walked away", async () => {
     await withClaimDir(async (path) => {
       const { held, time } = await holdOnFakeClock(path, 5);
       using _clock = time;
@@ -37,7 +37,7 @@ describe("keeping a claim fresh while it is held", () => {
     });
   });
 
-  test("a touch armed but not yet landed dies with the release", async () => {
+  it("a touch armed but not yet landed dies with the release", async () => {
     await withClaimDir(async (path) => {
       const { held, time } = await holdOnFakeClock(path, 2);
       using _clock = time;
@@ -56,7 +56,7 @@ describe("keeping a claim fresh while it is held", () => {
     });
   });
 
-  test("a touch already under way when the release starts is waited out", async () => {
+  it("a touch already under way when the release starts is waited out", async () => {
     await withClaimDir(async (path) => {
       // The second write to the claim — the first touch — is held in flight
       // until the test lets it finish.
@@ -100,14 +100,14 @@ describe("keeping a claim fresh while it is held", () => {
     });
   });
 
-  test("the patient wait for a look gives up loudly, never silently", async () => {
+  it("the patient wait for a look gives up loudly, never silently", async () => {
     // Two attempts, so the giving-up is proven without a real two-second wait.
     await expect(eventually(() => Promise.resolve(false), 2)).rejects.toThrow(
       "The looked-for state never arrived.",
     );
   });
 
-  test("a timer that fires after the release writes nothing", async () => {
+  it("a timer that fires after the release writes nothing", async () => {
     await withClaimDir(async (path) => {
       // Capture the touch timers instead of running them, so the test can
       // fire one "late" — after the release — the way a real timer can go

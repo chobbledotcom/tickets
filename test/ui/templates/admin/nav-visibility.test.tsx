@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { AdminNav } from "#templates/admin/nav.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,7 +25,7 @@ const subNav = (html: string): string => {
 describeWithEnv("AdminNav visibility", {}, () => {
   useSetting(featureSetting("money", "site"));
 
-  test("AdminNav hides optional features when they are disabled", async () => {
+  it("AdminNav hides optional features when they are disabled", async () => {
     await withSetting(featureSetting(), () => {
       const html = String(
         AdminNav({ active: "/admin/", session: { adminLevel: "owner" } }),
@@ -41,7 +41,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     });
   });
 
-  test("AdminNav hides feature links inside Users and Settings", async () => {
+  it("AdminNav hides feature links inside Users and Settings", async () => {
     await withSetting(featureSetting(), () => {
       const users = String(
         AdminNav({ active: "/admin/users", session: { adminLevel: "owner" } }),
@@ -59,7 +59,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     });
   });
 
-  test("AdminNav shows Money to owners but not managers", () => {
+  it("AdminNav shows Money to owners but not managers", () => {
     const ownerHtml = String(
       AdminNav({ active: "/admin/", session: { adminLevel: "owner" } }),
     );
@@ -71,14 +71,14 @@ describeWithEnv("AdminNav visibility", {}, () => {
     assert(!managerHtml.includes('href="/admin/ledger"'));
   });
 
-  test("owner sees a top-level Site link when Site is enabled", () => {
+  it("owner sees a top-level Site link when Site is enabled", () => {
     const html = String(
       AdminNav({ active: "/admin/", session: { adminLevel: "owner" } }),
     );
     assertStringIncludes(html, 'href="/admin/site"');
   });
 
-  test("owner does not see Site when Site is disabled", () =>
+  it("owner does not see Site when Site is disabled", () =>
     withSetting(featureSetting(), () => {
       const html = String(
         AdminNav({ active: "/admin/", session: { adminLevel: "owner" } }),
@@ -86,7 +86,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
       assert(!html.includes('href="/admin/site"'));
     }));
 
-  test("Site routes stay out of the nav while Site is disabled", () =>
+  it("Site routes stay out of the nav while Site is disabled", () =>
     withSetting(featureSetting(), () => {
       for (const active of ["/admin/site", "/admin/site/contact"]) {
         const html = String(
@@ -97,7 +97,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
       }
     }));
 
-  test("managers and agents never see the Site link", () => {
+  it("managers and agents never see the Site link", () => {
     for (const adminLevel of ["manager", "agent"] as const) {
       const html = String(
         AdminNav({ active: "/admin/", session: { adminLevel } }),
@@ -106,7 +106,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     }
   });
 
-  test("the Site section sub-nav shows for owner and editor on /admin/site", () => {
+  it("the Site section sub-nav shows for owner and editor on /admin/site", () => {
     for (const adminLevel of ["owner", "editor"] as const) {
       const html = String(
         AdminNav({ active: "/admin/site", session: { adminLevel } }),
@@ -118,7 +118,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     }
   });
 
-  test("Builds is a top-level link on a site that can build", () => {
+  it("Builds is a top-level link on a site that can build", () => {
     using _builder = withEnv({ CAN_BUILD_SITES: "true" });
     // The landing nav renders no section sub-nav, so a link here can only
     // sit at the top level.
@@ -128,14 +128,14 @@ describeWithEnv("AdminNav visibility", {}, () => {
     expectIncludesAll(html, ['href="/admin/built-sites"', "Builds"]);
   });
 
-  test("Builds is absent on a site that cannot build", () => {
+  it("Builds is absent on a site that cannot build", () => {
     const html = String(
       AdminNav({ active: "/admin/", session: { adminLevel: "owner" } }),
     );
     assert(!html.includes('href="/admin/built-sites"'));
   });
 
-  test("Builds no longer sits in the Settings sub-nav", () => {
+  it("Builds no longer sits in the Settings sub-nav", () => {
     using _builder = withEnv({ CAN_BUILD_SITES: "true" });
     const html = String(
       AdminNav({
@@ -147,7 +147,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     assert(!sub.includes('href="/admin/built-sites"'));
   });
 
-  test("editors get no section sub-nav away from the Site editor", () => {
+  it("editors get no section sub-nav away from the Site editor", () => {
     const html = String(
       AdminNav({
         active: "/admin/listings",
@@ -157,7 +157,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     assert(!html.includes('href="/admin/site/contact"'));
   });
 
-  test("the Images section sub-nav offers an Add link when storage is enabled", () =>
+  it("the Images section sub-nav offers an Add link when storage is enabled", () =>
     withStorageEnabled(() => {
       const html = String(
         AdminNav({ active: "/admin/images", session: { adminLevel: "owner" } }),
@@ -167,7 +167,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
       expectIncludesAll(sub, ['href="/admin/images/new"', "Add"]);
     }));
 
-  test("editors see the Images Add sub-nav link too when storage is enabled", () =>
+  it("editors see the Images Add sub-nav link too when storage is enabled", () =>
     withStorageEnabled(() => {
       const html = String(
         AdminNav({
@@ -178,7 +178,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
       assertStringIncludes(html, 'href="/admin/images/new"');
     }));
 
-  test("the Images section is absent when storage is disabled", () =>
+  it("the Images section is absent when storage is disabled", () =>
     withStorageDisabled(() => {
       const html = String(
         AdminNav({ active: "/admin/images", session: { adminLevel: "owner" } }),
@@ -186,7 +186,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
       assert(!html.includes('href="/admin/images/new"'));
     }));
 
-  test("Guide stays hidden from editors, scanners, and agents", () => {
+  it("Guide stays hidden from editors, scanners, and agents", () => {
     for (const adminLevel of ["editor", "scanner", "agent"] as const) {
       const html = String(
         AdminNav({ active: "/admin/", session: { adminLevel } }),
@@ -195,7 +195,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     }
   });
 
-  test("Support sits in the Guide sub-nav for owners when the host offers it", () => {
+  it("Support sits in the Guide sub-nav for owners when the host offers it", () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     const html = String(
       AdminNav({ active: "/admin/guide", session: { adminLevel: "owner" } }),
@@ -204,7 +204,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     expectIncludesAll(sub, ['href="/admin/support"', "Support"]);
   });
 
-  test("Support is hidden from managers even when the host offers it", () => {
+  it("Support is hidden from managers even when the host offers it", () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     const html = String(
       AdminNav({ active: "/admin/guide", session: { adminLevel: "manager" } }),
@@ -213,7 +213,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     assert(!html.includes('href="/admin/support"'));
   });
 
-  test("Support is hidden when the host has no admin contact address", () => {
+  it("Support is hidden when the host has no admin contact address", () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: undefined });
     const html = String(
       AdminNav({ active: "/admin/guide", session: { adminLevel: "owner" } }),
@@ -222,7 +222,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     assertStringIncludes(html, 'href="/admin/guide"');
   });
 
-  test("Support is gone from the Settings sub-nav", () => {
+  it("Support is gone from the Settings sub-nav", () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     const html = String(
       AdminNav({
@@ -233,7 +233,7 @@ describeWithEnv("AdminNav visibility", {}, () => {
     assert(!html.includes('href="/admin/support"'));
   });
 
-  test("the Support page highlights Guide and its own sub-nav link", () => {
+  it("the Support page highlights Guide and its own sub-nav link", () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     const html = String(
       AdminNav({ active: "/admin/support", session: { adminLevel: "owner" } }),

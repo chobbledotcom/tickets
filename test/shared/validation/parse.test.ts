@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   parseJson,
@@ -13,13 +13,13 @@ const trimmedText = v.pipe(v.string(), v.trim());
 const pointSchema = v.object({ x: v.number() });
 
 describe("schema parsing", () => {
-  test("returns a parsed value", () => {
+  it("returns a parsed value", () => {
     expect(
       parseOrThrow(trimmedText, " value ", () => new Error("invalid")),
     ).toBe("value");
   });
 
-  test("throws the requested error for an invalid value", () => {
+  it("throws the requested error for an invalid value", () => {
     const expected = new Error("invalid value");
     const error = thrownError(() =>
       parseOrThrow(trimmedText, 3, () => expected),
@@ -27,7 +27,7 @@ describe("schema parsing", () => {
     expect(error).toBe(expected);
   });
 
-  test("hands the issues to the error the caller builds", () => {
+  it("hands the issues to the error the caller builds", () => {
     const error = thrownError(() =>
       parseOrThrow(
         pointSchema,
@@ -40,25 +40,25 @@ describe("schema parsing", () => {
     );
   });
 
-  test("returns null for an invalid value", () => {
+  it("returns null for an invalid value", () => {
     expect(parseOrNull(trimmedText, 3)).toBeNull();
   });
 });
 
 describe("parseJson", () => {
-  test("reads JSON text and checks it against the schema", () => {
+  it("reads JSON text and checks it against the schema", () => {
     expect(parseJson(pointSchema, '{"x": 2}')).toEqual({ x: 2 });
   });
 
-  test("throws on text JSON cannot parse", () => {
+  it("throws on text JSON cannot parse", () => {
     expect(() => parseJson(pointSchema, "{")).toThrow();
   });
 
-  test("throws on JSON that is not the schema's shape", () => {
+  it("throws on JSON that is not the schema's shape", () => {
     expect(() => parseJson(pointSchema, '{"x": "two"}')).toThrow();
   });
 
-  test("throws on non-JSON text that JSON almost reads", () => {
+  it("throws on non-JSON text that JSON almost reads", () => {
     expect(() => parseJson(pointSchema, "point")).toThrow();
   });
 });

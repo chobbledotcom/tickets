@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { paymentSessionTable } from "#db/migrations/schema/payments/sessions.ts";
 import { sql } from "#db/sql.ts";
@@ -53,12 +53,12 @@ const SESSION_COLUMNS: readonly string[] = [
 ];
 /* jscpd:ignore-end */
 
-test("is what a payment itself is made of", () => {
+it("is what a payment itself is made of", () => {
   expectSchemaColumns(paymentSessionTable, "payment_sessions", SESSION_COLUMNS);
 });
 
 describeWithEnv("db > payment session rules", { db: true }, () => {
-  test("refuses a session with no id", async () => {
+  it("refuses a session with no id", async () => {
     // SQLite lets a text primary key hold NULL unless the table says
     // otherwise, and a payment with no id can never be looked up again.
     await expect(
@@ -73,23 +73,23 @@ describeWithEnv("db > payment session rules", { db: true }, () => {
   // all live behind an envelope. This is the one rule the table still keeps,
   // because it checks what landed rather than what the code meant to write.
   for (const [name, intent] of HIDDEN_VALUE_SHAPES) {
-    test(`refuses a booking held ${name}`, async () => {
+    it(`refuses a booking held ${name}`, async () => {
       await expectRefused(aPayment("plain", "plain-index", intent));
     });
   }
 
-  test("refuses a booking that is bytes only reading like an envelope", async () => {
+  it("refuses a booking that is bytes only reading like an envelope", async () => {
     await expectRefused(sql`INSERT INTO payment_sessions (${COLUMNS})
         VALUES ('bytes', 'current', 'stripe', 'test', 'acct', 100, 'GBP',
           ${new TextEncoder().encode("hyb:1:a:b:c")}, 'hyb:1:a:b:c', 'bytes-index', 'pending', 1, 1, 1,
           'none', 'none', 'none')`);
   });
 
-  test("accepts a booking held behind the owner's key", async () => {
+  it("accepts a booking held behind the owner's key", async () => {
     await expectAccepted(aPayment("hidden-ok", "hidden-index"));
   });
 
-  test("starts a payment at version one when the write does not say", async () => {
+  it("starts a payment at version one when the write does not say", async () => {
     await expectAccepted(sql`INSERT INTO payment_sessions
       (id, origin, state, created_at, updated_at, result_state, ticket_state,
        completion_state)
@@ -100,7 +100,7 @@ describeWithEnv("db > payment session rules", { db: true }, () => {
     expect(Number(saved.rows[0]?.revision)).toBe(1);
   });
 
-  test("refuses a second payment found by the same lookup code", async () => {
+  it("refuses a second payment found by the same lookup code", async () => {
     // The provider's callback finds its payment by this code, so two payments
     // sharing one would each answer to the other's money.
     await expectAccepted(aPayment("first-of-code", "shared-code"));

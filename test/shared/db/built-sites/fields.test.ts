@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   builtSiteBlobColumns,
   builtSitePlainColumns,
@@ -16,7 +16,7 @@ const plainFields = {
   updates: "beta",
 } as const;
 
-test("maps every plain site field to its column", () => {
+it("maps every plain site field to its column", () => {
   expect(plainColumnValues(plainFields)).toEqual({
     assignable: 1,
     assignedAttendeeId: 42,
@@ -28,7 +28,7 @@ test("maps every plain site field to its column", () => {
   });
 });
 
-test("maps false and null plain values without dropping them", () => {
+it("maps false and null plain values without dropping them", () => {
   expect(
     plainColumnValues({
       assignable: false,
@@ -55,7 +55,7 @@ test("maps false and null plain values without dropping them", () => {
   });
 });
 
-test("converts plain database values back to site fields", () => {
+it("converts plain database values back to site fields", () => {
   const row = {
     assignable: 1,
     assignedAttendeeId: 42,
@@ -85,7 +85,7 @@ test("converts plain database values back to site fields", () => {
   expect(builtSitePlainColumns[0].fromRow(0)).toBe(false);
 });
 
-test("defines exact blob mappings", () => {
+it("defines exact blob mappings", () => {
   expect(builtSiteBlobColumns).toEqual([
     {
       blobKey: "n",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { loadBundleWhen } from "#src/ui/client/admin/bundle-loader.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
@@ -8,7 +8,7 @@ const { installDom, cleanup } = createDomInstaller();
 describe("loadBundleWhen", () => {
   afterEach(cleanup);
 
-  test("loads nothing when the page has no matching element", () => {
+  it("loads nothing when the page has no matching element", () => {
     const window = installDom("<div></div>");
 
     loadBundleWhen("[data-widget]", "/widget.js", "/widget.css");
@@ -17,7 +17,7 @@ describe("loadBundleWhen", () => {
     expect(window.document.head.querySelector("link")).toBeNull();
   });
 
-  test("loads a script without a stylesheet", () => {
+  it("loads a script without a stylesheet", () => {
     const window = installDom("<div data-widget></div>");
 
     loadBundleWhen("[data-widget]", "/widget.js");
@@ -28,7 +28,7 @@ describe("loadBundleWhen", () => {
     expect(window.document.head.querySelector("link")).toBeNull();
   });
 
-  test("reuses the local admin bundle cache suffix", () => {
+  it("reuses the local admin bundle cache suffix", () => {
     const window = installDom(
       '<script src="/admin.js?ts=1234"></script><div data-widget></div>',
     );
@@ -43,7 +43,7 @@ describe("loadBundleWhen", () => {
     ).toBe("/widget.css?ts=1234");
   });
 
-  test("loads resources beside an absolute CDN admin bundle", () => {
+  it("loads resources beside an absolute CDN admin bundle", () => {
     const window = installDom(
       '<script src="/unrelated.js"></script><script src="https://assets.example.com/assets/release/admin.js?ts=1234"></script><div data-widget></div>',
     );

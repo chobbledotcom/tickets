@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import {
   bookingsForOrder,
@@ -33,7 +33,7 @@ const allocation = (
 ): ChildAllocation => ({ childId, parentId, qty });
 
 describe("checkoutBookingLines", () => {
-  test("keeps item order, quantities, package paths, and per-path prices", () => {
+  it("keeps item order, quantities, package paths, and per-path prices", () => {
     const source = listing(7);
     const packageItem = item(7, { packageGroupId: 5, quantity: 2 });
     const standaloneItem = item(7, { quantity: 3, unitPrice: 200 });
@@ -65,7 +65,7 @@ describe("checkoutBookingLines", () => {
     ]);
   });
 
-  test("keeps a real zero paid amount", () => {
+  it("keeps a real zero paid amount", () => {
     const source = listing(7);
     const checkoutItem = item(7);
     expect(
@@ -85,12 +85,12 @@ describe("checkoutBookingLines", () => {
     ]);
   });
 
-  test("leaves paid amounts off when the order has no paid map", () => {
+  it("leaves paid amounts off when the order has no paid map", () => {
     const lines = checkoutBookingLines([item(7)], listingMap(listing(7)));
     expect("pricePaid" in lines[0]!).toBe(false);
   });
 
-  test("allows the existing zero-unit item to have no priced line", () => {
+  it("allows the existing zero-unit item to have no priced line", () => {
     const checkoutItem = item(7, { quantity: 0 });
     const lines = checkoutBookingLines(
       [checkoutItem],
@@ -101,13 +101,13 @@ describe("checkoutBookingLines", () => {
     expect("pricePaid" in lines[0]!).toBe(false);
   });
 
-  test("names a listing that was not loaded", () => {
+  it("names a listing that was not loaded", () => {
     expect(() => checkoutBookingLines([item(42)], new Map())).toThrow(
       "Missing map key 42",
     );
   });
 
-  test("names a paid amount that was not loaded", () => {
+  it("names a paid amount that was not loaded", () => {
     const checkoutItem = item(42);
     expect(() =>
       checkoutBookingLines([checkoutItem], listingMap(listing(42)), new Map()),
@@ -116,7 +116,7 @@ describe("checkoutBookingLines", () => {
 });
 
 describe("bookingsForOrder", () => {
-  test("builds one dateless standalone row without parent details", () => {
+  it("builds one dateless standalone row without parent details", () => {
     const result = bookingsForOrder(
       { date: null },
       checkoutBookingLines([item(7, { quantity: 2 })], listingMap(listing(7))),
@@ -133,7 +133,7 @@ describe("bookingsForOrder", () => {
     ]);
   });
 
-  test("uses the order day count for a customisable daily listing", () => {
+  it("uses the order day count for a customisable daily listing", () => {
     const source = listing(7, {
       customisableDays: true,
       durationDays: 8,
@@ -155,7 +155,7 @@ describe("bookingsForOrder", () => {
     ]);
   });
 
-  test("empty allocations leave every row without parent details", () => {
+  it("empty allocations leave every row without parent details", () => {
     const result = bookingsForOrder(
       { allocations: [], date: null },
       checkoutBookingLines(
@@ -173,7 +173,7 @@ describe("bookingsForOrder", () => {
     expect(result).toStrictEqual([plainRow(7), plainRow(8)]);
   });
 
-  test("preserves allocation order, exact prices, and each parent package", () => {
+  it("preserves allocation order, exact prices, and each parent package", () => {
     const parentA = item(10, { packageGroupId: 7 });
     const child = item(20, { quantity: 3 });
     const parentB = item(30, { packageGroupId: 9 });
@@ -255,7 +255,7 @@ describe("bookingsForOrder", () => {
     for (const row of result) expect(row.orderToken).toBe(orderToken);
   });
 
-  test("does not stamp a child when its parent has mixed paths", () => {
+  it("does not stamp a child when its parent has mixed paths", () => {
     const packageParent = item(10, { packageGroupId: 7 });
     const standaloneParent = item(10);
     const child = item(20);

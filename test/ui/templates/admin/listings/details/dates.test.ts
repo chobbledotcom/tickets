@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
@@ -16,7 +16,7 @@ describe("listing details table date rows", () => {
   const countdown = (): RegExp =>
     / <small><em>\(\d+ days?(?: and \d+ hours?)? from now\)<\/em><\/small>/;
 
-  test("the listing date links to the calendar and carries its countdown", () => {
+  it("the listing date links to the calendar and carries its countdown", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -34,7 +34,7 @@ describe("listing details table date rows", () => {
     );
   });
 
-  test("a registration deadline shows its countdown; no deadline says so", () => {
+  it("a registration deadline shows its countdown; no deadline says so", () => {
     const deadline = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],

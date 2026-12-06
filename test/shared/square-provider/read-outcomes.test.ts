@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
@@ -54,7 +54,7 @@ const withSessionRead = (
 describe("square-provider read outcomes", () => {
   setupSquareProviderSuite();
 
-  test("treats a genuinely missing payment on an open order as unpaid", async () => {
+  it("treats a genuinely missing payment on an open order as unpaid", async () => {
     await withSessionRead({ status: "missing" }, async () => {
       const result = await squarePaymentProvider.retrieveSession(order.id);
       expect(asSession(result).paymentReference).toBe("pay_read");
@@ -62,7 +62,7 @@ describe("square-provider read outcomes", () => {
     });
   });
 
-  test("a payment read with no payment is the missing answer", () => {
+  it("a payment read with no payment is the missing answer", () => {
     expect(squarePaymentRead(null)).toEqual({ status: "missing" });
   });
 
@@ -70,7 +70,7 @@ describe("square-provider read outcomes", () => {
     { reason: "timeout", status: "unavailable" },
     { reason: "malformed_response", status: "invalid" },
   ] as const) {
-    test(`keeps a ${read.status} session read retryable`, async () => {
+    it(`keeps a ${read.status} session read retryable`, async () => {
       await withSessionRead(read, async () => {
         await expect(
           squarePaymentProvider.retrieveSession(order.id),
@@ -79,7 +79,7 @@ describe("square-provider read outcomes", () => {
     });
   }
 
-  test("keeps a payment whose order contradicts the event retryable", async () => {
+  it("keeps a payment whose order contradicts the event retryable", async () => {
     await withMocks(
       () => ({
         order: stub(squareApi, "readOrder", () =>
@@ -106,7 +106,7 @@ describe("square-provider read outcomes", () => {
     );
   });
 
-  test("keeps a completed event's stale payment read retryable", async () => {
+  it("keeps a completed event's stale payment read retryable", async () => {
     await withMocks(
       () => ({
         order: stub(squareApi, "readOrder", () =>
@@ -141,7 +141,7 @@ describe("square-provider read outcomes", () => {
     ],
     ["provider failure", transportError.answered(providerDetail.square(), 503)],
   ] as const) {
-    test(`keeps an order ${name} retryable after a completed event`, async () => {
+    it(`keeps an order ${name} retryable after a completed event`, async () => {
       await withSquareClient(
         { ordersGet: () => Promise.reject(error) },
         async () => {
@@ -153,7 +153,7 @@ describe("square-provider read outcomes", () => {
     });
   }
 
-  test("keeps a successful order response with no order retryable", async () => {
+  it("keeps a successful order response with no order retryable", async () => {
     await withSquareClient(
       { ordersGet: () => Promise.resolve({ order: null }) },
       async () => {
@@ -164,7 +164,7 @@ describe("square-provider read outcomes", () => {
     );
   });
 
-  test("keeps an order Square cannot find retryable after a completed event", async () => {
+  it("keeps an order Square cannot find retryable after a completed event", async () => {
     await withSquareClient(
       {
         ordersGet: () =>
@@ -186,7 +186,7 @@ describe("square-provider read outcomes", () => {
     );
   });
 
-  test("preserves every failed charge read exactly", async () => {
+  it("preserves every failed charge read exactly", async () => {
     const reads: FailedSquarePaymentRead[] = [
       { status: "missing" },
       { reason: "rate_limited", status: "unavailable" },
@@ -294,7 +294,7 @@ describe("square-provider read outcomes", () => {
     ];
 
     for (const { name, payment, expected } of cases) {
-      test(name, async () => {
+      it(name, async () => {
         await withMocks(
           () => stub(squareApi, "readPayment", () => Promise.resolve(payment)),
           async () => {

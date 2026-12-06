@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { STRIPE_API_VERSION } from "#shared/stripe/request.ts";
 import { stripeApi } from "#shared/stripe.ts";
@@ -50,7 +50,7 @@ const expectFailedResultWithNoDeletes = (
 
 describeStripe("Stripe webhook setup", () => {
   describe("endpoint setup", () => {
-    test("creates the new endpoint and does not delete any old ones", async () => {
+    it("creates the new endpoint and does not delete any old ones", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -71,7 +71,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(calls.deleted).toEqual([]);
     });
 
-    test("does not delete on create failure", async () => {
+    it("does not delete on create failure", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -87,7 +87,7 @@ describeStripe("Stripe webhook setup", () => {
       expectFailedResultWithNoDeletes(result, calls);
     });
 
-    test("deletes same-URL strays on limit error, then retries", async () => {
+    it("deletes same-URL strays on limit error, then retries", async () => {
       // When Stripe rejects the create because the account is at its webhook
       // endpoint cap, setup may free a stale same-URL slot. It must preserve
       // the endpoint named by the current database credentials until the new
@@ -114,7 +114,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(calls.liveEndpointIds.has("we_recorded")).toBe(true);
     });
 
-    test("keeps the recorded endpoint live when the cap retry fails", async () => {
+    it("keeps the recorded endpoint live when the cap retry fails", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
       await activateStripe("whsec_recorded", "we_recorded");
@@ -140,7 +140,7 @@ describeStripe("Stripe webhook setup", () => {
       );
     });
 
-    test("keeps the recorded endpoint when no stale slot can be freed", async () => {
+    it("keeps the recorded endpoint when no stale slot can be freed", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -161,7 +161,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(calls.liveEndpointIds.has("we_recorded")).toBe(true);
     });
 
-    test("falls back when create error message says maximum", async () => {
+    it("falls back when create error message says maximum", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -182,7 +182,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(calls.createAttempts).toBe(2);
     });
 
-    test("does not delete endpoints for a non-webhook maximum error", async () => {
+    it("does not delete endpoints for a non-webhook maximum error", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -197,7 +197,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(calls.createAttempts).toBe(1);
     });
 
-    test("re-throws when error is webhook but not limit or maximum", async () => {
+    it("re-throws when error is webhook but not limit or maximum", async () => {
       // A webhook error that doesn't mention "limit" or "maximum" is not a
       // cap error — it must re-throw to the outer catch and return an error.
       const webhookUrl = "https://example.com/payment/webhook";
@@ -215,7 +215,7 @@ describeStripe("Stripe webhook setup", () => {
       expectFailedResultWithNoDeletes(result, calls);
     });
 
-    test("re-throws create error when non-Error is thrown", async () => {
+    it("re-throws create error when non-Error is thrown", async () => {
       // A thrown non-Error (string) propagates through fetch to the Stripe
       // SDK, which wraps it. isEndpointLimitError checks instanceof Error,
       // so a non-Error can't match the limit path — it re-throws to the
@@ -235,7 +235,7 @@ describeStripe("Stripe webhook setup", () => {
       expectFailedResultWithNoDeletes(result, calls);
     });
 
-    test("subscribes to the checkout and each subscription delivery", async () => {
+    it("subscribes to the checkout and each subscription delivery", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const calls = newWebhookApiCalls();
 
@@ -251,7 +251,7 @@ describeStripe("Stripe webhook setup", () => {
       ]);
     });
 
-    test("rejects a creation response without a signing secret", async () => {
+    it("rejects a creation response without a signing secret", async () => {
       const webhookUrl = "https://example.com/payment/webhook";
       const result = await setupWithWebhookApi(
         webhookUrl,
@@ -266,7 +266,7 @@ describeStripe("Stripe webhook setup", () => {
       });
     });
 
-    test("delegates through the stubbable API", async () => {
+    it("delegates through the stubbable API", async () => {
       const originalSetup = stripeApi.setupWebhookEndpoint;
       stripeApi.setupWebhookEndpoint = () =>
         Promise.resolve({
@@ -290,7 +290,7 @@ describeStripe("Stripe webhook setup", () => {
       }
     });
 
-    test("returns the stubbable API error", async () => {
+    it("returns the stubbable API error", async () => {
       const originalSetup = stripeApi.setupWebhookEndpoint;
       stripeApi.setupWebhookEndpoint = () =>
         Promise.resolve({ error: "API rate limited", success: false });
@@ -306,7 +306,7 @@ describeStripe("Stripe webhook setup", () => {
       }
     });
 
-    test("returns an error when Stripe requests fail", async () => {
+    it("returns an error when Stripe requests fail", async () => {
       await expectFetchFailure(
         new TypeError("Network unavailable"),
         "https://example.com/webhook/error-test",
@@ -314,7 +314,7 @@ describeStripe("Stripe webhook setup", () => {
       );
     });
 
-    test("preserves a non-Error implementation failure", async () => {
+    it("preserves a non-Error implementation failure", async () => {
       await expectFetchFailure(
         "string_error",
         "https://example.com/webhook/non-error-throw",
@@ -322,7 +322,7 @@ describeStripe("Stripe webhook setup", () => {
       );
     });
 
-    test("retries a transient endpoint setup failure", async () => {
+    it("retries a transient endpoint setup failure", async () => {
       using _env = withEnv({
         STRIPE_MOCK_HOST: undefined,
         STRIPE_MOCK_PORT: undefined,

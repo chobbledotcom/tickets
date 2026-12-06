@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import {
@@ -27,7 +27,7 @@ import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
   describe("GET /checkin/:tokens (unauthenticated)", () => {
-    test("shows public check-in message for unauthenticated users", async () => {
+    it("shows public check-in message for unauthenticated users", async () => {
       const { token } = await createTestAttendeeWithToken(
         "Alice",
         "alice@test.com",
@@ -40,20 +40,20 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       expectIncludesAll(body, ["Check-in", "show this QR code"]);
     });
 
-    test("returns 404 for invalid token", async () => {
+    it("returns 404 for invalid token", async () => {
       const response = await awaitTestRequest("/checkin/bad-token");
       expect(response.status).toBe(404);
     });
   });
   describe("GET /checkin/:tokens (authenticated admin)", () => {
-    test("shows current status without auto-checking-in", async () => {
+    it("shows current status without auto-checking-in", async () => {
       const { token, session } = await setupCheckinTest("Bob", "bob@test.com");
       const body = await readTicketPage(token, session.cookie);
       expectIncludesAll(body, ["Check in", "Check In All"]);
       assert(!body.includes('class="success"'));
     });
 
-    test("keeps one row per booking line, each with its own listing's check-in button", async () => {
+    it("keeps one row per booking line, each with its own listing's check-in button", async () => {
       const first = await createTestListing({
         maxAttendees: 10,
         name: "First Listing",
@@ -81,7 +81,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       ]);
     });
 
-    test("shows attendee contact details in admin view", async () => {
+    it("shows attendee contact details in admin view", async () => {
       const { token, session } = await setupCheckinTest(
         "Bob",
         "bob@test.com",
@@ -93,7 +93,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       expectIncludesAll(body, ["Bob", "bob@test.com", "555-1234"]);
     });
 
-    test("shows multiple attendees from different listings", async () => {
+    it("shows multiple attendees from different listings", async () => {
       const { listing: listingA, token: tokenA } =
         await createTestAttendeeWithToken("Carol", "carol@test.com");
       const { listing: listingB, token: tokenB } =
@@ -122,7 +122,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       },
     });
 
-    test("shows listing name and quantity in admin view", async () => {
+    it("shows listing name and quantity in admin view", async () => {
       const { listing, token, session } = await setupCheckinTest(
         "Dave",
         "dave@test.com",
@@ -133,7 +133,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       expectIncludesAll(body, [listing.name, "3"]);
     });
 
-    test("links listing name to admin listing page", async () => {
+    it("links listing name to admin listing page", async () => {
       const { listing, token, session } = await setupCheckinTest(
         "Fay",
         "fay@test.com",
@@ -142,7 +142,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       assertStringIncludes(body, `href="/admin/listing/${listing.id}"`);
     });
 
-    test("shows green bulk check-in button when not checked in", async () => {
+    it("shows green bulk check-in button when not checked in", async () => {
       const { token, session } = await setupCheckinTest("Eve", "eve@test.com");
       const body = await readTicketPage(token, session.cookie);
       expectIncludesAll(body, [
@@ -156,7 +156,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       ]);
     });
 
-    test("displays booked date for daily listing in admin view", async () => {
+    it("displays booked date for daily listing in admin view", async () => {
       const date = "2026-02-15";
       const { token } = await createDailyTestAttendee(
         "Zara",
@@ -171,7 +171,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       expectIncludesAll(body, [formatDateLabel(date), "<th>Date</th>"]);
     });
 
-    test("shows the Date column when a daily listing attendee is combined with a standard one", async () => {
+    it("shows the Date column when a daily listing attendee is combined with a standard one", async () => {
       const date = "2026-02-15";
       const { token: tokenA } = await createDailyTestAttendee(
         "Zara",
@@ -199,7 +199,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       );
     });
 
-    test("renders an empty cell for an attendee with no email when another attendee has one", async () => {
+    it("renders an empty cell for an attendee with no email when another attendee has one", async () => {
       // The email and phone columns only render when at least one attendee
       // in the bundle has the field. Mix one attendee with contact details
       // and one without so the columns render, then check each attendee's own
@@ -235,7 +235,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       );
     });
 
-    test("does not show date column for standard listing in admin view", async () => {
+    it("does not show date column for standard listing in admin view", async () => {
       const { token, session } = await setupCheckinTest(
         "Alice",
         "alice@test.com",
@@ -244,7 +244,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       assert(!body.includes("<th>Date</th>"));
     });
 
-    test("keeps the check-in action while some eligible rows await check-in", async () => {
+    it("keeps the check-in action while some eligible rows await check-in", async () => {
       const { attendee, first } = await createTwoListingBooking(
         "Staff Mixed",
         "staffmixed@test.com",
@@ -273,7 +273,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       expectIncludesAll(body, ["Check In All", "Check out"]);
     });
 
-    test("offers checkout when every eligible row is checked in", async () => {
+    it("offers checkout when every eligible row is checked in", async () => {
       const { token } = await setupCheckinTest("Stella", "stella@test.com");
       const session = {
         cookie: await testCookie(),
@@ -290,7 +290,7 @@ describeWithEnv("check-in page (GET /checkin/:tokens)", { db: true }, () => {
       ]);
     });
 
-    test("hides the bulk action when no eligible row remains", async () => {
+    it("hides the bulk action when no eligible row remains", async () => {
       const { attendee, listing, token } = await createTestAttendeeWithToken(
         "Staff Refunded",
         "staffrefunded@test.com",

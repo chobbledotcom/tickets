@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { getLogisticsAssignments } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
@@ -52,12 +52,12 @@ const createBookingWithAgent = async (
 
 describeWithEnv("server (admin logistics)", { db: true }, () => {
   describe("GET /admin/logistics", () => {
-    test("shows logistics agent management", async () => {
+    it("shows logistics agent management", async () => {
       const response = await adminGet("/admin/logistics");
       await expectHtmlResponse(response, 200, "Logistics", "Logistics agents");
     });
 
-    test("nav hides Logistics until the feature is enabled", async () => {
+    it("nav hides Logistics until the feature is enabled", async () => {
       const body = await (await adminGet("/admin/logistics")).text();
       assert(!body.includes('class="active" href="/admin/logistics"'));
       await enableFeature("logistics");
@@ -68,7 +68,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       );
     });
 
-    test("highlights the Logistics sub-nav link on the logistics page", async () => {
+    it("highlights the Logistics sub-nav link on the logistics page", async () => {
       // Regression: the main /admin/logistics page used the admin-page helper's
       // default active route (/admin/settings), so the Logistics sub-nav link
       // never lit up on the page users actually land on.
@@ -79,7 +79,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
   });
 
   describe("logistics agent CRUD", () => {
-    test("creates an agent and lists it", async () => {
+    it("creates an agent and lists it", async () => {
       const { response } = await adminFormPost("/admin/logistics", {
         name: "Van 1",
       });
@@ -92,7 +92,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await storedFeatureEnabled("logistics")).toBe(true);
     });
 
-    test("does not assign users through a crafted create form", async () => {
+    it("does not assign users through a crafted create form", async () => {
       const userId = (await getAllUsers())[0]!.id;
       const { response } = await adminFormPost("/admin/logistics", {
         name: "Unassigned van",
@@ -109,7 +109,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       name: "",
     });
 
-    test("GET /admin/logistics/new renders the standalone form", async () => {
+    it("GET /admin/logistics/new renders the standalone form", async () => {
       const response = await adminGet("/admin/logistics/new");
       await expectHtmlResponse(
         response,
@@ -119,7 +119,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       );
     });
 
-    test("edits an agent", async () => {
+    it("edits an agent", async () => {
       const id = await createLogisticsAgent("Van A");
       const editForm = await adminGet(`/admin/logistics/${id}`);
       const editHtml = await editForm.text();
@@ -146,7 +146,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(agents.find((a) => a.id === id)!.name).toBe("Van B");
     });
 
-    test("assigns users to an agent, drops unknown ids, and pre-checks them", async () => {
+    it("assigns users to an agent, drops unknown ids, and pre-checks them", async () => {
       const {
         id,
         response: assigned,
@@ -172,7 +172,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await agentUsers.getIds(id)).toEqual([]);
     });
 
-    test("rolls back the name when assigned-user writes fail", async () => {
+    it("rolls back the name when assigned-user writes fail", async () => {
       const id = await createLogisticsAgent("Atomic van");
       const userId = (await getAllUsers())[0]!.id;
       await getDb().execute(sql`
@@ -200,7 +200,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await agentUsers.getIds(id)).toEqual([]);
     });
 
-    test("does not offer or accept editors as logistics drivers", async () => {
+    it("does not offer or accept editors as logistics drivers", async () => {
       const id = await createLogisticsAgent("No Editors Van");
       const { userId: agentUserId } = await createTestAgentSession({
         username: "drivableagent",
@@ -222,7 +222,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await agentUsers.getIds(id)).toEqual([]);
     });
 
-    test("shows a delete confirmation and deletes the agent", async () => {
+    it("shows a delete confirmation and deletes the agent", async () => {
       const id = await createLogisticsAgent("Doomed Van");
       const confirm = await adminGet(`/admin/logistics/${id}/delete`);
       const confirmHtml = await confirm.text();
@@ -244,7 +244,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await records.logistics_agents.find(id)).toBeNull();
     });
 
-    test("deleting an agent clears its booking references", async () => {
+    it("deleting an agent clears its booking references", async () => {
       const id = await createLogisticsAgent("Assigned Van");
       const { attendeeId, listingId } = await createBookingWithAgent(id);
 
@@ -261,7 +261,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       });
     });
 
-    test("rejects an empty name in place with submitted assignments", async () => {
+    it("rejects an empty name in place with submitted assignments", async () => {
       const id = await createLogisticsAgent("Keep Me");
       const userId = (await getAllUsers())[0]!.id;
       const { response } = await adminFormPost(`/admin/logistics/${id}/edit`, {
@@ -281,7 +281,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       expect(await agentUsers.getIds(id)).toEqual([]);
     });
 
-    test("keeps edit and actions unavailable in read-only mode", async () => {
+    it("keeps edit and actions unavailable in read-only mode", async () => {
       const id = await createLogisticsAgent("Read only van");
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 

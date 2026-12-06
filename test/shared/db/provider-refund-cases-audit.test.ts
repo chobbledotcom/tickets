@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
@@ -34,7 +34,7 @@ const resolveReturned = async (id: number): Promise<void> => {
 };
 
 describeWithEnv("provider refund case audit", { db: true }, () => {
-  test("commits the owner decision and its audit entry together", async () => {
+  it("commits the owner decision and its audit entry together", async () => {
     const id = await addProviderRefundTestCase("audited-return");
 
     await resolveReturned(id);
@@ -47,7 +47,7 @@ describeWithEnv("provider refund case audit", { db: true }, () => {
     ).toEqual([`Refund recovery ${id}: owner confirmed return`]);
   });
 
-  test("rolls the owner decision back when its audit entry cannot land", async () => {
+  it("rolls the owner decision back when its audit entry cannot land", async () => {
     const id = await addProviderRefundTestCase("audit-write-fails");
     const before = await storedCase(id);
     await execute(

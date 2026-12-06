@@ -4,7 +4,7 @@
  * two, so their shapes are pinned here without a route around them. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deriveDoorCacheKey } from "#crypto/hashing.ts";
 import type { AttendeeWithBookings } from "#db/attendee-types.ts";
 import { scopeAttendees } from "#routes/admin/scan-answer.ts";
@@ -52,13 +52,13 @@ const refusalBody = async (
 };
 
 describeWithEnv("the queued delivery's identity", { db: true }, () => {
-  test("answers the id and digest pair the body names", () => {
+  it("answers the id and digest pair the body names", () => {
     expect(
       queuedDelivery({ operation_id: "op-1", token_hash: "digest-a" }),
     ).toEqual({ operationId: "op-1", tokenHash: "digest-a" });
   });
 
-  test("carries the quantity pick the body names beside the pair", () => {
+  it("carries the quantity pick the body names beside the pair", () => {
     expect(
       queuedDelivery({
         operation_id: "op-1",
@@ -76,15 +76,15 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
     ).toEqual({ operationId: "op-1", tokenHash: "digest-a" });
   });
 
-  test("answers undefined when the body names no digest", () => {
-    expect(queuedDelivery({})).toBeUndefined();
-    expect(queuedDelivery({ attendee_id: 7 })).toBeUndefined();
-    expect(
-      queuedDelivery({ operation_id: "op-1", token_hash: 7 }),
-    ).toBeUndefined();
+  it("answers undefined when the body names no digest", () => {
+    expect(queuedDelivery({})).toBe(undefined);
+    expect(queuedDelivery({ attendee_id: 7 })).toBe(undefined);
+    expect(queuedDelivery({ operation_id: "op-1", token_hash: 7 })).toBe(
+      undefined,
+    );
   });
 
-  test("refuses a digest that names no operation", async () => {
+  it("refuses a digest that names no operation", async () => {
     expect(
       await refusalBody(queuedDelivery({ token_hash: "digest-a" })),
     ).toEqual({
@@ -92,7 +92,7 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
     });
   });
 
-  test("refuses an operation id that is not a plain short string", async () => {
+  it("refuses an operation id that is not a plain short string", async () => {
     for (const id of ["", 7, "x".repeat(101)]) {
       expect(
         await refusalBody(
@@ -102,7 +102,7 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
     }
   });
 
-  test("refuses an id beside a raw token or a picked attendee id", async () => {
+  it("refuses an id beside a raw token or a picked attendee id", async () => {
     for (const body of [
       { operation_id: "op-1", token: "raw-token" },
       { attendee_id: 7, operation_id: "op-1" },
@@ -115,7 +115,7 @@ describeWithEnv("the queued delivery's identity", { db: true }, () => {
 });
 
 describeWithEnv("the keyed digest match", { db: true }, () => {
-  test("resolves the attendee the digest belongs to", async () => {
+  it("resolves the attendee the digest belongs to", async () => {
     const door = await groupDoor(1);
     const attendee = await bookTestAttendee(
       [door.members[0]!.id],
@@ -130,14 +130,14 @@ describeWithEnv("the keyed digest match", { db: true }, () => {
     expect(resolved?.id).toBe(attendee.id);
   });
 
-  test("answers null for a digest nothing on the door holds", async () => {
+  it("answers null for a digest nothing on the door holds", async () => {
     const door = await groupDoor(1);
     expect(
       await resolveFor(door, "no-token-holds-this", `group:${door.group.id}`),
     ).toBeNull();
   });
 
-  test("never resolves a digest keyed for another door", async () => {
+  it("never resolves a digest keyed for another door", async () => {
     // The same token digests differently under each door's key, so a
     // digest keyed for another door opens nothing here.
     const door = await groupDoor(1);
@@ -151,7 +151,7 @@ describeWithEnv("the keyed digest match", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("fails loudly when the matched line's attendee is gone", async () => {
+  it("fails loudly when the matched line's attendee is gone", async () => {
     // The digest matched a line the door read moments ago. If the person
     // behind that line is gone, the read and the roster disagree — a
     // broken invariant, so the match throws instead of guessing.

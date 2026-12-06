@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { clearSessionTokens, reserveSession } from "#db/processed-payments.ts";
@@ -24,7 +24,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
       new Request(`http://localhost/payment/success?session_id=${sessionId}`),
     );
 
-  test("redirects a paid checkout to its token URL", async () => {
+  it("redirects a paid checkout to its token URL", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -42,7 +42,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     );
   });
 
-  test("renders the paid page with the intent's thank-you URL", async () => {
+  it("renders the paid page with the intent's thank-you URL", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -65,7 +65,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     ]);
   });
 
-  test("replays an already-processed checkout from the listing's thank-you URL", async () => {
+  it("replays an already-processed checkout from the listing's thank-you URL", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -87,7 +87,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     ]);
   });
 
-  test("keeps the intent's thank-you URL when a single-listing replay recomputes", async () => {
+  it("keeps the intent's thank-you URL when a single-listing replay recomputes", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -111,7 +111,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     assert(!page.includes("listing-thanks"));
   });
 
-  test("hides an explicit thank-you URL for a concealing package", async () => {
+  it("hides an explicit thank-you URL for a concealing package", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("Private route package");
     const listing = await createTestListing({
@@ -137,7 +137,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
   });
 
   for (const explicit of [false, true]) {
-    test(`keeps a mixed order's thank-you URL on replay (explicit: ${explicit})`, async () => {
+    it(`keeps a mixed order's thank-you URL on replay (explicit: ${explicit})`, async () => {
       await setupStripe();
       const group = await createHiddenPackageGroup("Mixed route package");
       const listing = await createTestListing({
@@ -175,7 +175,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     });
   }
 
-  test("a folded child cannot reveal a concealed parent's explicit URL", async () => {
+  it("a folded child cannot reveal a concealed parent's explicit URL", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("Parent package");
     const parent = await createTestListing({
@@ -206,7 +206,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     );
   });
 
-  test("replays several listings without a thank-you redirect", async () => {
+  it("replays several listings without a thank-you redirect", async () => {
     await setupStripe();
     const first = await createTestListing({
       maxAttendees: 50,
@@ -230,7 +230,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     assert(!page.includes('http-equiv="refresh"'));
   });
 
-  test("renders a replay without a thank-you URL when the listing was deleted", async () => {
+  it("renders a replay without a thank-you URL when the listing was deleted", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -252,7 +252,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     assert(!page.includes('http-equiv="refresh"'));
   });
 
-  test("accepts Square's orderId redirect parameter", async () => {
+  it("accepts Square's orderId redirect parameter", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,
@@ -272,7 +272,7 @@ describeWithEnv("the paid success redirect", { db: true }, () => {
     );
   });
 
-  test("logs the booked listing when the checkout is mid-flight", async () => {
+  it("logs the booked listing when the checkout is mid-flight", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 50,

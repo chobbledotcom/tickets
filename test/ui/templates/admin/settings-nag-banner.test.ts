@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getSettingsNagItems } from "#shared/settings/nags.ts";
 import { SettingsNagBanner } from "#templates/admin/settings-nag-banner.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -11,7 +11,7 @@ describeWithEnv(
   "SettingsNagBanner",
   { env: { BUNNY_API_KEY: "k", BUNNY_DNS_ZONE_ID: "z", BUNNY_SCRIPT_ID: "s" } },
   () => {
-    test("SettingsNagBanner() with no args renders base sync nags", async () => {
+    it("SettingsNagBanner() with no args renders base sync nags", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -32,7 +32,7 @@ describeWithEnv(
       );
     });
 
-    test("SettingsNagBanner({ items: undefined }) also falls back to base nags", async () => {
+    it("SettingsNagBanner({ items: undefined }) also falls back to base nags", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -56,7 +56,7 @@ describeWithEnv(
       label: "Choose whether to enable a superuser recovery account.",
     };
 
-    test("renders superuser nag link when items contain the superuser item", () => {
+    it("renders superuser nag link when items contain the superuser item", () => {
       const items = [superuserItem];
       const html = String(SettingsNagBanner({ items }));
       expectIncludesAll(html, [
@@ -65,7 +65,7 @@ describeWithEnv(
       ]);
     });
 
-    test("renders multiple nags when items contain both base and superuser nags", async () => {
+    it("renders multiple nags when items contain both base and superuser nags", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -87,12 +87,12 @@ describeWithEnv(
       );
     });
 
-    test("renders nothing (null) when items array is empty", () => {
+    it("renders nothing (null) when items array is empty", () => {
       const result = SettingsNagBanner({ items: [] });
       expect(result).toBeNull();
     });
 
-    test("superuser nag label text matches exactly", () => {
+    it("superuser nag label text matches exactly", () => {
       const items = [superuserItem];
       const html = String(SettingsNagBanner({ items }));
       assertStringIncludes(

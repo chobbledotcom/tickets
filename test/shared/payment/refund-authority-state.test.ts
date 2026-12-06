@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   markRefundCompleted,
   markRefundLocalRecorded,
@@ -27,7 +27,7 @@ import {
 } from "#test-utils/refund-authority.ts";
 
 describe("payment > stored refund authority state", () => {
-  test("zero is a valid recorded time", () => {
+  it("zero is a valid recorded time", () => {
     const state = readyRefundForTest("keyed", {
       nextActionAt: 0,
       now: 0,
@@ -37,7 +37,7 @@ describe("payment > stored refund authority state", () => {
     expect(state).toMatchObject({ nextActionAt: 0, readyAt: 0 });
   });
 
-  test("every keyed and keyless request generation starts at one", () => {
+  it("every keyed and keyless request generation starts at one", () => {
     const keyed = readyRefundForTest("keyed");
     const keyless = readyRefundForTest("keyless");
 
@@ -55,7 +55,7 @@ describe("payment > stored refund authority state", () => {
     ).toThrow();
   });
 
-  test("completedAtOf answers the return instant only once money came back", () => {
+  it("completedAtOf answers the return instant only once money came back", () => {
     const ready = readyRefundForTest("keyed");
     expect(completedAtOf(ready)).toBeNull();
     expect(completedAtOf(markRefundCompleted(ready, 140, "provider"))).toBe(
@@ -63,7 +63,7 @@ describe("payment > stored refund authority state", () => {
     );
   });
 
-  test("active evidence revisions start at one", () => {
+  it("active evidence revisions start at one", () => {
     const state = readyRefundForTest("keyless");
     const completed = markRefundCompleted(state, 140, "provider");
 
@@ -75,7 +75,7 @@ describe("payment > stored refund authority state", () => {
     ).toThrow();
   });
 
-  test("attention evidence revisions start at one", () => {
+  it("attention evidence revisions start at one", () => {
     const state = markRefundOwnerChoiceNeeded(
       keylessArmedRefundForTest(),
       180,
@@ -87,7 +87,7 @@ describe("payment > stored refund authority state", () => {
     ).toThrow();
   });
 
-  test("every stored owner reason is admitted by its real request state", () => {
+  it("every stored owner reason is admitted by its real request state", () => {
     const states = [
       markRefundOwnerChoiceNeeded(
         keylessArmedRefundForTest(),
@@ -138,7 +138,7 @@ describe("payment > stored refund authority state", () => {
     ]);
   });
 
-  test("owner reasons reject a request that cannot support them", () => {
+  it("owner reasons reject a request that cannot support them", () => {
     const expired = markRefundOwnerChoiceNeeded(
       keyedObservingRefundForTest(),
       510,
@@ -150,7 +150,7 @@ describe("payment > stored refund authority state", () => {
     ).toThrow("Owner choice reason does not match the refund request");
   });
 
-  test("provider conflicts store only under their matching attention state", () => {
+  it("provider conflicts store only under their matching attention state", () => {
     const ownerChoice = markRefundProviderConflict(
       keylessArmedRefundForTest(),
       180,
@@ -200,7 +200,7 @@ describe("payment > stored refund authority state", () => {
     );
   });
 
-  test("completed money stores exact proof and an immediately due local write", () => {
+  it("completed money stores exact proof and an immediately due local write", () => {
     const ownerCompleted = markRefundCompleted(
       readyRefundForTest("keyless"),
       140,
@@ -219,7 +219,7 @@ describe("payment > stored refund authority state", () => {
     ).toThrow("Returned money must make its local recording due now");
   });
 
-  test("stores one strict tagged state", () => {
+  it("stores one strict tagged state", () => {
     const state = readyRefundForTest("keyed");
     const stored = writeRefundAuthorityState(state, "test charge");
 
@@ -232,7 +232,7 @@ describe("payment > stored refund authority state", () => {
     ).toThrow("Invalid stored JSON");
   });
 
-  test("plain mirrors are always derived from the parsed state", () => {
+  it("plain mirrors are always derived from the parsed state", () => {
     const ready = readyRefundForTest("keyed");
     const completed = markRefundCompleted(ready, 140, "provider");
 

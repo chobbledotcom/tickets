@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import { showConfirm } from "#src/ui/client/confirm-dialog.ts";
 import {
@@ -47,7 +47,7 @@ describe("the door scan's confirm dialog", () => {
     };
   };
 
-  test("answers only through its buttons and the Escape key", async () => {
+  it("answers only through its buttons and the Escape key", async () => {
     const page = setup();
 
     const admitted = showConfirm("Check in anyway?");
@@ -80,7 +80,7 @@ describe("the door scan's confirm dialog", () => {
     expect(await kept).toBe(true);
   });
 
-  test("queues questions, so one click answers one prompt", async () => {
+  it("queues questions, so one click answers one prompt", async () => {
     const page = setup();
 
     const first = showConfirm("Check in anyway?");

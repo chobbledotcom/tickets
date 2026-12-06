@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
@@ -104,7 +104,7 @@ const expectFollowUpAfterFullBatch = async (
 };
 
 describeWithEnv("maintenance registry", { db: true }, () => {
-  test("each provider task is off until its provider is set up", async () => {
+  it("each provider task is off until its provider is set up", async () => {
     // With nothing set up there is nothing to ask about, so
     // syncMaintenanceTaskRows drops each task row.
     const names = [
@@ -117,7 +117,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     ).toEqual([false, false, false]);
   });
 
-  test("the subscription check needs both a Stripe key and the feature", async () => {
+  it("the subscription check needs both a Stripe key and the feature", async () => {
     const { enableFeature, setupStripe } = await import(
       "#test-utils/settings.ts"
     );
@@ -134,7 +134,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     expect([withKeyOnly, await enabled()]).toEqual([false, true]);
   });
 
-  test("the subscription check finishes its pass when no subscription waits", async () => {
+  it("the subscription check finishes its pass when no subscription waits", async () => {
     const { checkpoints, followUps } = await runRecorded(
       "subscription_status_check",
       { checkpoint: "7" },
@@ -142,7 +142,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     expect([checkpoints, followUps]).toEqual([[null], 0]);
   });
 
-  test("the SumUp recovery task runs its check and asks for more when full", async () => {
+  it("the SumUp recovery task runs its check and asks for more when full", async () => {
     // Driving the declared task, not the function behind it: the wiring in
     // the registry is what the scheduler actually calls.
     const { makeSumupCheckoutDue, stageSignedSumupCheckout } = await import(
@@ -168,7 +168,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     );
   });
 
-  test("the Square link expiry task runs its check and asks for more when full", async () => {
+  it("the Square link expiry task runs its check and asks for more when full", async () => {
     await configureSquare();
     for (let index = 0; index < SQUARE_LINK_EXPIRY_BATCH; index++) {
       const id = `sq_task_${index}`;
@@ -192,7 +192,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     );
   });
 
-  test("the pruning task runs one bounded database batch", async () => {
+  it("the pruning task runs one bounded database batch", async () => {
     expect(await taskNamed("database_pruning").check.enabled()).toBe(true);
     const ipHash = await insertLoginAttempt("192.0.2.10", 1, 0, 0);
     expect(await loginAttemptExists(ipHash)).toBe(true);
@@ -203,7 +203,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     expect(await loginAttemptExists(ipHash)).toBe(false);
   });
 
-  test("the pruning task requests a follow-up for a full batch", async () => {
+  it("the pruning task requests a follow-up for a full batch", async () => {
     const old = new Date(
       nowMs() - PRUNE_UNUSED_STRINGS_RETENTION_MS - 60_000,
     ).toISOString();
@@ -212,7 +212,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     expect((await runRecorded("database_pruning")).followUps).toBe(1);
   });
 
-  test("the activity task enables and drains legacy rows", async () => {
+  it("the activity task enables and drains legacy rows", async () => {
     const id = await insertLegacyActivity("registry legacy");
     const task = taskNamed("activity_log_backfill");
 
@@ -222,18 +222,18 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     expect((await rawActivityMessage(id)).startsWith(HYBRID_PREFIX)).toBe(true);
   });
 
-  test("the activity task stays available to preserve its checkpoint", async () => {
+  it("the activity task stays available to preserve its checkpoint", async () => {
     expect(await taskNamed("activity_log_backfill").check.enabled()).toBe(true);
   });
 
-  test("a completed activity checkpoint completes without scanning", async () => {
+  it("a completed activity checkpoint completes without scanning", async () => {
     const { completions } = await runRecorded("activity_log_backfill", {
       checkpoint: ACTIVITY_LOG_BACKFILL_COMPLETE,
     });
     expect(completions).toBe(1);
   });
 
-  test("the final activity batch saves its completed checkpoint", async () => {
+  it("the final activity batch saves its completed checkpoint", async () => {
     const { checkpoints, completions } = await runRecorded(
       "activity_log_backfill",
     );
@@ -243,7 +243,7 @@ describeWithEnv("maintenance registry", { db: true }, () => {
     ]);
   });
 
-  test("the activity task requests a follow-up after a full batch", async () => {
+  it("the activity task requests a follow-up after a full batch", async () => {
     const firstId = await insertLegacyActivity("full registry batch");
     const message = await rawActivityMessage(firstId);
     expect(message.startsWith(ENCRYPTION_PREFIX)).toBe(true);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import {
   countLegacyPaymentReferences,
@@ -73,7 +73,7 @@ const runFields = async (
 };
 
 describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
-  test("the page lists the waiting records and asks for a provider each", async () => {
+  it("the page lists the waiting records and asks for a provider each", async () => {
     await bookLegacyPaidAttendee("sess_route_waiting", "pi_route_waiting");
     await assertAdminHtml(
       REBUILD_PATH,
@@ -85,7 +85,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     );
   });
 
-  test("the page offers no form when nothing waits", async () => {
+  it("the page offers no form when nothing waits", async () => {
     await assertAdminHtml(
       REBUILD_PATH,
       "There are no payment records to rebuild.",
@@ -93,7 +93,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     );
   });
 
-  test("a submit without a provider for a listed record is refused", async () => {
+  it("a submit without a provider for a listed record is refused", async () => {
     await bookLegacyPaidAttendee("sess_route_noprov", "pi_route_noprov");
     await expectFlashRedirect(
       REBUILD_PATH,
@@ -107,7 +107,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     );
   });
 
-  test("a confirmation that does not count the records is refused", async () => {
+  it("a confirmation that does not count the records is refused", async () => {
     await bookLegacyPaidAttendee("sess_route_mismatch", "pi_route_mismatch");
     await expectFlashRedirect(
       REBUILD_PATH,
@@ -121,7 +121,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     );
   });
 
-  test("a rebuild within one page reports the finished run", async () => {
+  it("a rebuild within one page reports the finished run", async () => {
     await bookLegacyPaidAttendee("sess_route_done", "pi_route_done");
     await expectFlashRedirect(
       REBUILD_PATH,
@@ -130,7 +130,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     expect(await countLegacyPaymentReferences()).toBe(0);
   });
 
-  test("each listed record takes the provider the owner chose", async () => {
+  it("each listed record takes the provider the owner chose", async () => {
     await bookLegacyPaidAttendee("sess_route_stripe", "pi_route_stripe");
     await bookLegacyPaidAttendee("sess_route_square", "pi_route_square");
     await expectFlashRedirect(
@@ -140,7 +140,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     expect(await countLegacyPaymentReferences()).toBe(0);
   });
 
-  test("a record that already names its provider needs no choice", async () => {
+  it("a record that already names its provider needs no choice", async () => {
     await bookTaggedWithBlankIndex("sess_route_kept_tag", {
       email: "route-kept-tag@example.com",
       name: "Route Kept Tag",
@@ -159,7 +159,7 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
     expect(await countLegacyPaymentReferences()).toBe(0);
   });
 
-  test("a rebuild longer than one page asks to be run again", async () => {
+  it("a rebuild longer than one page asks to be run again", async () => {
     await bookLegacyPaidAttendee("sess_route_progress", "pi_route_progress");
     await cloneRebuildableRows("sess_route_progress", 51);
 

@@ -3,7 +3,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   dateToStartEnd,
   perDayLoads,
@@ -14,7 +14,7 @@ import { tables } from "#db/select/tables.ts";
 import { placed } from "#test-utils/sql-text.ts";
 
 describe("spanLoadsOf", () => {
-  test("reads the lines that overlap the span from its first day to its last", () => {
+  it("reads the lines that overlap the span from its first day to its last", () => {
     expect(
       placed(
         spanLoadsOf(
@@ -31,7 +31,7 @@ describe("spanLoadsOf", () => {
 });
 
 describe("dateToStartEnd", () => {
-  test("gives one day when the caller names no duration, or a duration of zero", () => {
+  it("gives one day when the caller names no duration, or a duration of zero", () => {
     const oneDay = {
       endAt: "2026-03-02T00:00:00.000Z",
       startAt: "2026-03-01T00:00:00Z",
@@ -48,7 +48,7 @@ describe("perDayLoads", () => {
     start_at,
   });
 
-  test("counts a line on each day that its range covers, and on no other day", () => {
+  it("counts a line on each day that its range covers, and on no other day", () => {
     const loads = perDayLoads(
       [
         // Ends as the second of March starts, so it does not reach that day.

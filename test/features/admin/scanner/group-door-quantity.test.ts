@@ -5,7 +5,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createMultiBookingAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -13,7 +13,7 @@ import { groupDoor, pickTicketsAtDoor, scanAtDoor } from "./support.ts";
 
 describeWithEnv("group scanner multi-ticket scans", { db: true }, () => {
   describe("decideScan's quantity ask at the group door", () => {
-    test("checks a member ticket in through the group door", async () => {
+    it("checks a member ticket in through the group door", async () => {
       const { group, members } = await groupDoor();
       const ticket = await createMultiBookingAttendee(
         "Ann",
@@ -36,7 +36,7 @@ describeWithEnv("group scanner multi-ticket scans", { db: true }, () => {
       expect(json.remaining).toBe(0);
     });
 
-    test("a part admission names its count against the line's total", async () => {
+    it("a part admission names its count against the line's total", async () => {
       const { group, members } = await groupDoor();
       const ticket = await createMultiBookingAttendee(
         "Bea",
@@ -62,7 +62,7 @@ describeWithEnv("group scanner multi-ticket scans", { db: true }, () => {
       expect(full.json.status).toBe("already_checked_in");
     });
 
-    test("records each scan's ticket count in the listing's history", async () => {
+    it("records each scan's ticket count in the listing's history", async () => {
       const { group, members } = await groupDoor();
       const ticket = await createMultiBookingAttendee(
         "Cal",
@@ -84,7 +84,7 @@ describeWithEnv("group scanner multi-ticket scans", { db: true }, () => {
       ]);
     });
 
-    test("walks a several-listing ticket one listing per scan", async () => {
+    it("walks a several-listing ticket one listing per scan", async () => {
       const { group, members } = await groupDoor(2);
       const ticket = await createMultiBookingAttendee(
         "Pat",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   createReviewInput,
   updateReviewInput,
@@ -18,7 +18,7 @@ const existing: Review = {
 };
 
 describe("review API input", () => {
-  test("builds a create input with links", () => {
+  it("builds a create input with links", () => {
     const input = createReviewInput(
       {
         date: "2026-11-02",
@@ -40,7 +40,7 @@ describe("review API input", () => {
     });
   });
 
-  test("keeps stored fields and links when omitted", () => {
+  it("keeps stored fields and links when omitted", () => {
     const input = updateReviewInput({ name: "Grace" }, existing, null);
     expect(input).toEqual({
       ok: true,
@@ -55,7 +55,7 @@ describe("review API input", () => {
     });
   });
 
-  test("clears links without changing omitted fields for empty items", () => {
+  it("clears links without changing omitted fields for empty items", () => {
     const input = updateReviewInput({ items: [] }, existing, []);
     expect(input).toEqual({
       ok: true,
@@ -70,7 +70,7 @@ describe("review API input", () => {
     });
   });
 
-  test("takes every field a full update supplies", () => {
+  it("takes every field a full update supplies", () => {
     const input = updateReviewInput(
       {
         date: "2026-11-03",

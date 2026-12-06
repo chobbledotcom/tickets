@@ -3,7 +3,7 @@
 // dir), which would pull the golden DB out from under any file sharing the
 // isolate.
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   cleanupTestDbPath,
   cleanupTrackedTestDbFiles,
@@ -19,7 +19,7 @@ describe("test-utils > temp DB files", () => {
     cleanupTrackedTestDbFiles();
   });
 
-  test("creates temp DB files in a shared disposable directory", async () => {
+  it("creates temp DB files in a shared disposable directory", async () => {
     const first = await createTrackedTestDbFile(".db");
     const second = await createTrackedTestDbFile(".db");
 
@@ -30,7 +30,7 @@ describe("test-utils > temp DB files", () => {
     );
   });
 
-  test("removes DB files and SQLite sidecars", async () => {
+  it("removes DB files and SQLite sidecars", async () => {
     const path = await createTrackedTestDbFile(".db");
     const sidecars = [`${path}-journal`, `${path}-shm`, `${path}-wal`];
     for (const sidecar of sidecars) {
@@ -46,7 +46,7 @@ describe("test-utils > temp DB files", () => {
     }
   });
 
-  test("removes every tracked DB file and the temp directory", async () => {
+  it("removes every tracked DB file and the temp directory", async () => {
     const first = await createTrackedTestDbFile(".db");
     const second = await createTrackedTestDbFile(".db");
     const tempDir = first.slice(0, first.lastIndexOf("/"));

@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type {
   ProviderRefundCase,
   ProviderRefundCasePage,
@@ -66,7 +66,7 @@ describe("provider refund recovery templates", () => {
     await ensureMessageGroups(MESSAGE_GROUPS);
   });
 
-  test("renders a bounded blind queue with a detail link and opaque cursor", () => {
+  it("renders a bounded blind queue with a detail link and opaque cursor", () => {
     const html = String(<ProviderRefundCaseQueue page={queue} />);
 
     expectIncludesAll(html, [
@@ -81,7 +81,7 @@ describe("provider refund recovery templates", () => {
     assert(!html.includes("charge-17"));
   });
 
-  test("requires an explicit owner choice and posts the seen revision", () => {
+  it("requires an explicit owner choice and posts the seen revision", () => {
     const html = adminProviderRefundCasePage(OWNER_SESSION, detail, {});
 
     expectIncludesAll(html, [
@@ -94,7 +94,7 @@ describe("provider refund recovery templates", () => {
     assert(!html.includes("checked"));
   });
 
-  test("shows the returned part and the missing part before an owner acts", () => {
+  it("shows the returned part and the missing part before an owner acts", () => {
     const partialCase: ProviderRefundCase = {
       ...detail,
       captured: money(2_500, "GBP")!,
@@ -140,7 +140,7 @@ describe("provider refund recovery templates", () => {
     assert(!nothingReturned.includes("Not returned"));
   });
 
-  test("separates a partial provider check from conclusive owner choices", () => {
+  it("separates a partial provider check from conclusive owner choices", () => {
     const partial = adminProviderRefundCasePage(
       OWNER_SESSION,
       {
@@ -193,7 +193,7 @@ describe("provider refund recovery templates", () => {
     assert(!notSent.includes('value="provider_confirmed_returned"'));
   });
 
-  test("makes inconclusive conflict evidence reachable only by rechecking", () => {
+  it("makes inconclusive conflict evidence reachable only by rechecking", () => {
     const html = adminProviderRefundCasePage(
       OWNER_SESSION,
       {
@@ -214,7 +214,7 @@ describe("provider refund recovery templates", () => {
     assert(!html.includes('type="radio"'));
   });
 
-  test("shows the charge's own currency beside an irreversible choice", () => {
+  it("shows the charge's own currency beside an irreversible choice", () => {
     const yenCase = {
       ...detail,
       captured: money(1_000, "JPY")!,
@@ -231,7 +231,7 @@ describe("provider refund recovery templates", () => {
     assert(!detailHtml.includes("£10"));
   });
 
-  test("labels provider checks as checks without offering another send", () => {
+  it("labels provider checks as checks without offering another send", () => {
     for (const state of ["send_armed", "observing"] as const) {
       const html = adminProviderRefundCasePage(
         OWNER_SESSION,
@@ -250,7 +250,7 @@ describe("provider refund recovery templates", () => {
     }
   });
 
-  test("labels a ready refund as the one money-sending owner action", () => {
+  it("labels a ready refund as the one money-sending owner action", () => {
     const html = adminProviderRefundCasePage(
       OWNER_SESSION,
       automaticCase("ready"),
@@ -266,7 +266,7 @@ describe("provider refund recovery templates", () => {
     assert(!html.includes("Check the provider again"));
   });
 
-  test("marks a choice as a money action only when it can re-queue a send", () => {
+  it("marks a choice as a money action only when it can re-queue a send", () => {
     const withNotSent = adminProviderRefundCasePage(OWNER_SESSION, detail, {});
     assertStringIncludes(withNotSent, '<button class="danger" type="submit">');
 
@@ -287,7 +287,7 @@ describe("provider refund recovery templates", () => {
     assert(!returnedOnly.includes('<button class="danger" type="submit">'));
   });
 
-  test("requires a specific Money-recorded confirmation for returned cash", () => {
+  it("requires a specific Money-recorded confirmation for returned cash", () => {
     const html = adminProviderRefundCasePage(
       OWNER_SESSION,
       automaticCase("completed"),
@@ -303,7 +303,7 @@ describe("provider refund recovery templates", () => {
     assert(!html.includes("Why this needs attention"));
   });
 
-  test("renders the queue link as plain text in read-only mode", () => {
+  it("renders the queue link as plain text in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = String(<ProviderRefundCaseQueue page={queue} />);
 

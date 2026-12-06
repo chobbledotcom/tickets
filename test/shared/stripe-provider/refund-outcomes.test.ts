@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
@@ -17,7 +17,7 @@ import {
 import { describeStripe } from "#test-utils/stripe/harness.ts";
 
 describeStripe("Stripe refund outcomes", () => {
-  test("names an unconfigured provider without sending", async () => {
+  it("names an unconfigured provider without sending", async () => {
     expect(await stripeApi.refundCharge(stripeRefundRequest())).toEqual({
       kind: "not_sent",
       reason: "not_configured",
@@ -29,7 +29,7 @@ describeStripe("Stripe refund outcomes", () => {
     ["pending", "accepted"],
     ["requires_action", "accepted"],
   ] as const) {
-    test(`maps ${status} to ${expected} with named proof`, async () => {
+    it(`maps ${status} to ${expected} with named proof`, async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -64,7 +64,7 @@ describeStripe("Stripe refund outcomes", () => {
   }
 
   for (const status of ["failed", "canceled"] as const) {
-    test(`maps ${status} to a definite rejection`, async () => {
+    it(`maps ${status} to a definite rejection`, async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -85,7 +85,7 @@ describeStripe("Stripe refund outcomes", () => {
     });
   }
 
-  test("sends the exact idempotency key carried by durable authority", async () => {
+  it("sends the exact idempotency key carried by durable authority", async () => {
     const client = await stripeClient();
     const create = stub(client.refunds, "create", () =>
       Promise.resolve(stripeRefund({ payment_intent: "pi_stable" })),
@@ -112,7 +112,7 @@ describeStripe("Stripe refund outcomes", () => {
     ]);
   });
 
-  test("sends the exact amount admitted from the charge reading", async () => {
+  it("sends the exact amount admitted from the charge reading", async () => {
     const client = await stripeClient();
     const create = stub(client.refunds, "create", () =>
       Promise.resolve(
@@ -152,7 +152,7 @@ describeStripe("Stripe refund outcomes", () => {
       "unsupported_status",
     ],
   ] as const) {
-    test(`refuses a refund answer with ${reason}`, async () => {
+    it(`refuses a refund answer with ${reason}`, async () => {
       const client = await stripeClient();
       await withMocks(
         () => stub(client.refunds, "create", () => Promise.resolve(refund)),
@@ -178,7 +178,7 @@ describeStripe("Stripe refund outcomes", () => {
     [transportError.unreachable(providerDetail.stripe(), "timeout"), "timeout"],
     [transportError.unusable(providerDetail.stripe()), "malformed_response"],
   ] as const) {
-    test(`classifies an uncertain ${reason} answer`, async () => {
+    it(`classifies an uncertain ${reason} answer`, async () => {
       const client = await stripeClient();
       await withMocks(
         () => stub(client.refunds, "create", () => Promise.reject(error)),
@@ -192,7 +192,7 @@ describeStripe("Stripe refund outcomes", () => {
   }
 
   for (const status of [400, 402, 404]) {
-    test(`treats an authoritative ${status} refusal as rejected`, async () => {
+    it(`treats an authoritative ${status} refusal as rejected`, async () => {
       const client = await stripeClient();
       await withMocks(
         () =>
@@ -208,7 +208,7 @@ describeStripe("Stripe refund outcomes", () => {
     });
   }
 
-  test("keeps a malformed 400 error body as a definite rejection", async () => {
+  it("keeps a malformed 400 error body as a definite rejection", async () => {
     const client = await stripeClient();
     const protocol = transportError.unusable(providerDetail.stripe(), 400);
     await withMocks(
@@ -221,7 +221,7 @@ describeStripe("Stripe refund outcomes", () => {
     );
   });
 
-  test("lets unexpected implementation errors propagate", async () => {
+  it("lets unexpected implementation errors propagate", async () => {
     const client = await stripeClient();
     await withMocks(
       () =>
@@ -236,7 +236,7 @@ describeStripe("Stripe refund outcomes", () => {
     );
   });
 
-  test("delegates a rejection and its fresh read through the adapter", async () => {
+  it("delegates a rejection and its fresh read through the adapter", async () => {
     const request = stripeRefundRequest("pi_refund");
     const answer = { kind: "rejected", reason: "rejected" } as const;
     using refund = stub(stripeApi, "refundCharge", () =>

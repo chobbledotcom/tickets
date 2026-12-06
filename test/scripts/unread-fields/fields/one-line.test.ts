@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import ts from "typescript";
 import { fieldNameText } from "#scripts/unread-fields/fields/names.ts";
 import {
@@ -236,22 +236,22 @@ describe("one line per field", () => {
       reaching(ownerPath(field.owner), fieldNameText(field.names[0])),
     );
 
-  test("names one place for a field written down once", () => {
+  it("names one place for a field written down once", () => {
     // The walk reads the declaration, and the checker hands the same one back
     // as a property of the alias. Two lookups of it answer alike.
     expect(namesFor("writtenDownOnce")).toHaveLength(1);
   });
 
-  test("names both places for a field written down twice", () => {
+  it("names both places for a field written down twice", () => {
     expect(namesFor("writtenDownTwice")).toHaveLength(2);
   });
 
-  test("walks through each named type a borrowed field holds", () => {
+  it("walks through each named type a borrowed field holds", () => {
     assertArrayIncludes(paths(), ["Public.detail.deep"]);
     assertArrayIncludes(paths(), ["Child.inherited.deep"]);
   });
 
-  test("keeps an exported target's fields under that target", () => {
+  it("keeps an exported target's fields under that target", () => {
     assertArrayIncludes(paths(), ["ExportedDetail.ownDeep"]);
     assertArrayIncludes(paths(), ["UsesExportedDetail.detail"]);
     assert(!paths().includes("UsesExportedDetail.detail.ownDeep"));
@@ -266,7 +266,7 @@ describe("one line per field", () => {
     );
   });
 
-  test("keeps a private type argument under its exported caller", () => {
+  it("keeps a private type argument under its exported caller", () => {
     assertArrayIncludes(paths(), ["UsesExportedBox.value.privateInline"]);
     assertArrayIncludes(paths(), [
       "PicksExportedBox.value.pickedPrivateInline",
@@ -274,7 +274,7 @@ describe("one line per field", () => {
     assert(!paths().includes("PicksExportedBox.value"));
   });
 
-  test("walks through each substituted generic value", () => {
+  it("walks through each substituted generic value", () => {
     assertArrayIncludes(paths(), ["NestedBoxes.value.value.id"]);
     assertArrayIncludes(paths(), ["PicksPrivateBox.value"]);
     assertArrayIncludes(paths(), [
@@ -304,19 +304,19 @@ describe("one line per field", () => {
     ]);
   });
 
-  test("walks a private shape for each exported route", () => {
+  it("walks a private shape for each exported route", () => {
     assertArrayIncludes(paths(), ["DirectBeforePick.nested.deep"]);
     assertArrayIncludes(paths(), ["PickAfterDirect.nested.deep"]);
     assertArrayIncludes(paths(), ["PickBeforeDirect.nested.deep"]);
     assertArrayIncludes(paths(), ["DirectAfterPick.nested.deep"]);
   });
 
-  test("walks a private shape at each path inside one export", () => {
+  it("walks a private shape at each path inside one export", () => {
     assertArrayIncludes(paths(), ["ReachesPrivateTwoWays.direct.nested.deep"]);
     assertArrayIncludes(paths(), ["ReachesPrivateTwoWays.nested.deep"]);
   });
 
-  test("stops below a recursive field", () => {
+  it("stops below a recursive field", () => {
     expect(paths().filter((path) => path.startsWith("Tree."))).toEqual([
       "Tree.next",
       "Tree.value",
@@ -333,14 +333,14 @@ describe("one line per field", () => {
     ]);
   });
 
-  test("walks the chosen output of a utility type", () => {
+  it("walks the chosen output of a utility type", () => {
     assertArrayIncludes(paths(), ["Filtered.nested.deep"]);
     assert(!paths().includes("Filtered.nested.gone"));
     assertArrayIncludes(paths(), ["MadeDetail.output.deep"]);
     assert(!paths().includes("MadeDetail.input.notOutput"));
   });
 
-  test("uses the source fields rather than a utility selector", () => {
+  it("uses the source fields rather than a utility selector", () => {
     assertArrayIncludes(paths(), ['ChosenDefinition.fields["[]"].stateField']);
     assertArrayIncludes(paths(), [
       'ChosenDefinition.fields["[]"].configuredStateField',
@@ -349,7 +349,7 @@ describe("one line per field", () => {
     expect(namesFor("configuredStateField")).toHaveLength(1);
   });
 
-  test("walks through the result of a Promise", () => {
+  it("walks through the result of a Promise", () => {
     assertArrayIncludes(paths(), ["AsyncResult.validate.result.error"]);
     assertArrayIncludes(paths(), ["AsyncResult.validate.result.value"]);
     assertArrayIncludes(paths(), ["AliasedAsyncResult.result.done"]);
@@ -359,7 +359,7 @@ describe("one line per field", () => {
     assert(!paths().includes("LocalPromiseResult.result.id"));
   });
 
-  test("keeps a result step apart from a field of that name", () => {
+  it("keeps a result step apart from a field of that name", () => {
     const owners = found
       .filter(
         (field) =>

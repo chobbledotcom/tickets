@@ -5,7 +5,7 @@
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildTicketListing } from "#booking/model.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -36,7 +36,7 @@ const mixedPage = (memberListing = member()) =>
 describe("ticketPage — package sections beside standalone rows", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the bundle as a titled section and keeps the listing's own row", () => {
+  it("renders the bundle as a titled section and keeps the listing's own row", () => {
     const html = mixedPage();
     expectIncludesAll(html, [
       'data-package-section="7"',
@@ -49,7 +49,7 @@ describe("ticketPage — package sections beside standalone rows", () => {
     assert(!html.includes('name="quantity1"'));
   });
 
-  test("a sold-out bundle dims to a label while the rest of the page books", () => {
+  it("a sold-out bundle dims to a label while the rest of the page books", () => {
     const html = mixedPage(
       ticketListing({
         attendeeCount: 100,
@@ -65,7 +65,7 @@ describe("ticketPage — package sections beside standalone rows", () => {
     assert(!html.includes("Sorry, all listings are sold out."));
   });
 
-  test("a fresh page selects the bundle minimum when it sits above one", () => {
+  it("a fresh page selects the bundle minimum when it sits above one", () => {
     // The select offers only the members' joint floor upward, so a fresh page
     // must open with the floor chosen — a default of one would match no
     // emitted option and the browser would fall back to zero.
@@ -94,7 +94,7 @@ describe("ticketPage — package sections beside standalone rows", () => {
     ]);
   });
 
-  test("a bundle whose floor exceeds its cap dims to a label while the rest books", () => {
+  it("a bundle whose floor exceeds its cap dims to a label while the rest books", () => {
     // A raised member minimum can lift the floor past the cap while both stay
     // positive: four units per bundle from ten spots cap the bundle at two,
     // and a minimum of nine needs three. The cart still sells the solo row.
@@ -122,7 +122,7 @@ describe("ticketPage — package sections beside standalone rows", () => {
     assertStringIncludes(html, 'name="quantity2"');
   });
 
-  test("a member also added by its own slug gets a standalone row beside its section", () => {
+  it("a member also added by its own slug gets a standalone row beside its section", () => {
     const html = ticketPage({
       listings: [member(), solo()],
       packages: [pagePackage(7, [1], { name: "Party Bundle" })],
@@ -132,7 +132,7 @@ describe("ticketPage — package sections beside standalone rows", () => {
     expectIncludesAll(html, ['name="packageQuantity7"', 'name="quantity1"']);
   });
 
-  test("a one-listing mixed page still NAMES the standalone row under the section", () => {
+  it("a one-listing mixed page still NAMES the standalone row under the section", () => {
     // The page's only listing books through the bundle AND its own row. The
     // page is "single listing" for its header, but the standalone selector
     // sits below a package section — it must render as a named row, never the
@@ -151,7 +151,7 @@ describe("ticketPage — package sections beside standalone rows", () => {
     ]);
   });
 
-  test("a single-package page keeps the classic layout (no section fieldset)", () => {
+  it("a single-package page keeps the classic layout (no section fieldset)", () => {
     const html = ticketPage({
       listings: [member()],
       packages: [pagePackage(7, [1], { name: "Party Bundle" })],

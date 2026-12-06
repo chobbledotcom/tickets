@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import type { EdgeScriptSecret } from "#shared/bunny-edge-script.ts";
@@ -47,7 +47,7 @@ describeWithEnv(
       return html;
     };
 
-    test("offers the Botpoison keys to copy when the host has them", async () => {
+    it("offers the Botpoison keys to copy when the host has them", async () => {
       const site = await createTestBuiltSite({
         hostingId: "8100",
         name: "Botpoison Copy",
@@ -67,7 +67,7 @@ describeWithEnv(
       assert(!html.includes("sk_host_7c2e"));
     });
 
-    test("leaves the Botpoison keys out when the host does not have them", async () => {
+    it("leaves the Botpoison keys out when the host does not have them", async () => {
       // A developer shell can already define either key. withEnv falls
       // through to the real value for a key the fixture does not name, so
       // the fixture clears both keys explicitly.

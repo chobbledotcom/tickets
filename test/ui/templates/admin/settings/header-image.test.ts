@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encryptBytes } from "#crypto/encryption.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -91,21 +91,21 @@ const expectSettingsRedirect = (response: Response): void => {
 
 describeWithEnv("server (header image settings)", { db: true }, () => {
   describe("GET /admin/settings (header image section)", () => {
-    test("shows header image section when storage is enabled", async () => {
+    it("shows header image section when storage is enabled", async () => {
       await withStorageEnabled(async () => {
         const response = await adminGet("/admin/settings");
         await expectHtmlResponse(response, 200, "Header Image");
       });
     });
 
-    test("hides header image section when storage is disabled", async () => {
+    it("hides header image section when storage is disabled", async () => {
       await withStorageDisabled(async () => {
         const html = await assertAdminHtml("/admin/settings");
         assert(!html.includes("Header Image"));
       });
     });
 
-    test("shows remove button and proxy URL when header image is set", async () => {
+    it("shows remove button and proxy URL when header image is set", async () => {
       await withStorageEnabled(async () => {
         await settings.update.headerImageUrl("existing.jpg");
         const response = await adminGet("/admin/settings");
@@ -123,7 +123,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("shows upload button when no header image exists", async () => {
+    it("shows upload button when no header image exists", async () => {
       await withStorageEnabled(async () => {
         const response = await adminGet("/admin/settings");
         const html = await expectHtmlResponse(response, 200, "Upload Image");
@@ -136,7 +136,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("advertises only image formats the server accepts", async () => {
+    it("advertises only image formats the server accepts", async () => {
       await withStorageEnabled(async () => {
         const html = await assertAdminHtml("/admin/settings");
         expectIncludesAll(html, [
@@ -147,7 +147,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("renders the iframe hint as inline code, not escaped markup", async () => {
+    it("renders the iframe hint as inline code, not escaped markup", async () => {
       await withStorageEnabled(async () => {
         const html = await assertAdminHtml("/admin/settings");
         assertStringIncludes(html, "<code>?iframe=true</code>");
@@ -157,7 +157,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/header-image", () => {
-    test("stores uploaded header image URL with .jpg extension", async () => {
+    it("stores uploaded header image URL with .jpg extension", async () => {
       await withStorageMock(async () => {
         const response = await submitHeaderJpeg("logo.jpg");
         expectSettingsRedirect(response);
@@ -166,7 +166,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("rejects non-image MIME type", async () => {
+    it("rejects non-image MIME type", async () => {
       await withStorageMock(async () => {
         const response = await submitHeaderImage({
           contentType: "application/pdf",
@@ -181,7 +181,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("rejects oversized image", async () => {
+    it("rejects oversized image", async () => {
       const oversized = new Uint8Array(MAX_IMAGE_SIZE + 1);
       oversized.set(JPEG_HEADER);
 
@@ -199,7 +199,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("rejects request with no file attached", async () => {
+    it("rejects request with no file attached", async () => {
       await withStorageEnabled(async () => {
         const request = mockMultipartRequest(
           HEADER_IMAGE_POST,
@@ -215,7 +215,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("reports error when storage is not configured", async () => {
+    it("reports error when storage is not configured", async () => {
       await withStorageDisabled(async () => {
         const response = await submitHeaderJpeg("logo.jpg");
         // Cookie-only: with storage disabled the upload form is hidden, so the
@@ -228,7 +228,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("deletes old header image when uploading a new one", async () => {
+    it("deletes old header image when uploading a new one", async () => {
       await settings.update.headerImageUrl("old-header.jpg");
 
       await withStorageMock(async (fetchCalls) => {
@@ -238,12 +238,12 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
         const deleteCall = fetchCalls.find((url) =>
           url.includes("old-header.jpg"),
         );
-        expect(deleteCall).not.toBeUndefined();
+        expect(deleteCall).not.toBe(undefined);
         expect(settings.headerImageUrl).not.toBe("old-header.jpg");
       });
     });
 
-    test("reports error when CDN upload fails", async () => {
+    it("reports error when CDN upload fails", async () => {
       await withCdnRejecting(new Error("CDN unreachable"), async () => {
         const response = await submitHeaderJpeg("logo.jpg");
         await expectFlashRedirect(
@@ -254,7 +254,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("rejects bytes whose magic number does not match declared type", async () => {
+    it("rejects bytes whose magic number does not match declared type", async () => {
       await withStorageMock(async () => {
         const response = await submitHeaderImage({
           contentType: "image/jpeg",
@@ -271,7 +271,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/header-image/delete", () => {
-    test("clears the stored header image URL", async () => {
+    it("clears the stored header image URL", async () => {
       await settings.update.headerImageUrl("to-delete.jpg");
 
       await withStorageMock(async () => {
@@ -281,7 +281,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("reports error when there is no header image to remove", async () => {
+    it("reports error when there is no header image to remove", async () => {
       await withStorageEnabled(async () => {
         const response = await submitHeaderImageDelete();
         await expectFlashRedirect(
@@ -292,7 +292,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       });
     });
 
-    test("keeps DB record when CDN delete fails", async () => {
+    it("keeps DB record when CDN delete fails", async () => {
       await settings.update.headerImageUrl("failing.jpg");
 
       await withCdnRejecting(new Error("CDN unreachable"), async () => {
@@ -308,7 +308,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
   });
 
   describe("GET /image/:filename (header image proxy)", () => {
-    test("streams decrypted bytes with immutable cache headers", async () => {
+    it("streams decrypted bytes with immutable cache headers", async () => {
       const encrypted = await encryptBytes(JPEG_HEADER);
 
       await withCdnProxy(
@@ -328,14 +328,14 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
       );
     });
 
-    test("returns 404 when storage is disabled", async () => {
+    it("returns 404 when storage is disabled", async () => {
       await withStorageDisabled(async () => {
         const response = await handleRequest(mockRequest(PROXY_URL));
         expect(response.status).toBe(404);
       });
     });
 
-    test("serves the uncached red pixel when CDN reports the object missing", async () => {
+    it("serves the uncached red pixel when CDN reports the object missing", async () => {
       await withCdnProxy(
         () => new Response(null, { status: 404 }),
         async () => {

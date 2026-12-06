@@ -6,7 +6,7 @@
 
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadAgentUserOptions } from "#routes/admin/logistics-agent-page.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,7 +19,7 @@ import {
 } from "#test-utils/session.ts";
 
 describeWithEnv("the logistics agent page", { db: true }, () => {
-  test("opens on the edit form for the agent named in the path", async () => {
+  it("opens on the edit form for the agent named in the path", async () => {
     const id = await createLogisticsAgent("Blue Van");
 
     const response = await adminGet(`/admin/logistics/${id}`);
@@ -32,7 +32,7 @@ describeWithEnv("the logistics agent page", { db: true }, () => {
     ]);
   });
 
-  test("opens on the edit tab and highlights the section it sits in", async () => {
+  it("opens on the edit tab and highlights the section it sits in", async () => {
     // Logistics is a link under Settings rather than a section of its own, so
     // the top-level link that lights up is Settings.
     const id = await createLogisticsAgent("Red Van");
@@ -45,7 +45,7 @@ describeWithEnv("the logistics agent page", { db: true }, () => {
     ]);
   });
 
-  test("offers deleting the agent on its actions tab", async () => {
+  it("offers deleting the agent on its actions tab", async () => {
     const id = await createLogisticsAgent("Spare Van");
 
     const response = await adminGet(`/admin/logistics/${id}/actions`);
@@ -55,7 +55,7 @@ describeWithEnv("the logistics agent page", { db: true }, () => {
     assertStringIncludes(html, `href="/admin/logistics/${id}/delete"`);
   });
 
-  test("keeps the drivers that were ticked when the edit is refused", async () => {
+  it("keeps the drivers that were ticked when the edit is refused", async () => {
     const id = await createLogisticsAgent("Refused Van");
     const { userId } = await createTestAgentSession({ username: "keptdriver" });
 
@@ -69,7 +69,7 @@ describeWithEnv("the logistics agent page", { db: true }, () => {
     expectIncludesAll(html, [`checked name="userIds"`, `value="${userId}"`]);
   });
 
-  test("offers only users who may drive", async () => {
+  it("offers only users who may drive", async () => {
     await createTestAgentSession({ username: "driver" });
     await createTestEditorSession();
 

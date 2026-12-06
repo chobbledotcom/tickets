@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   BASELINE_FILE_LIMIT_MS,
   type BaselineDeps,
@@ -49,7 +49,7 @@ const cancelled = (): TestRunResult => ({
 });
 
 describe("timing the unmutated files", () => {
-  test("runs every file on its own and keeps each time", async () => {
+  it("runs every file on its own and keeps each time", async () => {
     const calls: Call[] = [];
     const signal = new AbortController().signal;
     const measured = await timeTestFiles(
@@ -86,7 +86,7 @@ describe("timing the unmutated files", () => {
     expect(measured.result.timings.every(({ ms }) => ms >= 0)).toBe(true);
   });
 
-  test("stops on a failed file and keeps its output", async () => {
+  it("stops on a failed file and keeps its output", async () => {
     const measured = await timeTestFiles(
       ["test/a.test.ts"],
       options(),
@@ -102,7 +102,7 @@ describe("timing the unmutated files", () => {
     });
   });
 
-  test("names a file that ran past its limit or was cancelled", async () => {
+  it("names a file that ran past its limit or was cancelled", async () => {
     const cases = [
       [
         frozen(600_000),
@@ -133,7 +133,7 @@ describe("checking a plan's grouped runs", () => {
     { file: "test/c.test.ts", ms: 5_000 },
   ];
 
-  test("runs each shared group once, with that group's own limit", async () => {
+  it("runs each shared group once, with that group's own limit", async () => {
     const calls: Call[] = [];
     const failures = await verifyGroupedRuns(
       [
@@ -161,7 +161,7 @@ describe("checking a plan's grouped runs", () => {
     expect(calls[0]?.config.batchJobs).toBe(2);
   });
 
-  test("reports a shared group that does not pass together", async () => {
+  it("reports a shared group that does not pass together", async () => {
     const failures = await verifyGroupedRuns(
       [["test/a.test.ts", "test/b.test.ts"]],
       timings,
@@ -177,7 +177,7 @@ describe("checking a plan's grouped runs", () => {
     ]);
   });
 
-  test("runs nothing when every plan holds one file", async () => {
+  it("runs nothing when every plan holds one file", async () => {
     let calls = 0;
     const failures = await verifyGroupedRuns(
       [["test/c.test.ts"], ["test/a.test.ts", "test/c.test.ts"]],

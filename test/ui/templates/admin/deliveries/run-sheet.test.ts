@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type DeliveryBookingView,
   type DeliveryDayGroup,
@@ -67,7 +67,7 @@ const renderBody = async (
 ): Promise<string> => (await renderOne(day, templates)).bodyHtml;
 
 describe("renderRunSheetDays", () => {
-  test("reads a day against the real today as Today, Tomorrow, or a date", async () => {
+  it("reads a day against the real today as Today, Tomorrow, or a date", async () => {
     const days = await withRequestContext(() =>
       renderRunSheetDays(
         [
@@ -91,7 +91,7 @@ describe("renderRunSheetDays", () => {
     ]);
   });
 
-  test("renders a drop-off booking with labelled details, maps, phone and a done toggle", async () => {
+  it("renders a drop-off booking with labelled details, maps, phone and a done toggle", async () => {
     const html = await renderBody(group());
 
     expectIncludesAll(html, [
@@ -118,7 +118,7 @@ describe("renderRunSheetDays", () => {
     ]);
   });
 
-  test("shows both the drop-off and collection jobs for a same-day booking", async () => {
+  it("shows both the drop-off and collection jobs for a same-day booking", async () => {
     const html = await renderBody(
       group({
         bookings: [
@@ -137,7 +137,7 @@ describe("renderRunSheetDays", () => {
     expect(html.match(/Bouncy Castle/g)).toHaveLength(1);
   });
 
-  test("renders a collection job, a done job, and tolerates missing fields", async () => {
+  it("renders a collection job, a done job, and tolerates missing fields", async () => {
     const html = await renderBody(
       group({
         bookings: [
@@ -165,7 +165,7 @@ describe("renderRunSheetDays", () => {
     ]);
   });
 
-  test("omits the phone line entirely when there is no phone", async () => {
+  it("omits the phone line entirely when there is no phone", async () => {
     const html = await renderBody(
       group({ bookings: [booking({ phone: "" })] }),
     );
@@ -173,13 +173,13 @@ describe("renderRunSheetDays", () => {
     assert(!html.includes("delivery-phone"));
   });
 
-  test("says so when a day has no bookings", async () => {
+  it("says so when a day has no bookings", async () => {
     const html = await renderBody(group({ bookings: [] }));
 
     assertStringIncludes(html, "Nothing scheduled");
   });
 
-  test("escapes every value a person typed, and the listing name", async () => {
+  it("escapes every value a person typed, and the listing name", async () => {
     const html = await renderBody(
       group({
         bookings: [
@@ -202,7 +202,7 @@ describe("renderRunSheetDays", () => {
     ]);
   });
 
-  test("renders the owner's body template with the day's bookings", async () => {
+  it("renders the owner's body template with the day's bookings", async () => {
     const html = await renderBody(group(), {
       bodyTemplate:
         "{% for item in day.bookings %}<h3>{{ item.name }} at {{ item.listing }}</h3>{% endfor %}",
@@ -211,7 +211,7 @@ describe("renderRunSheetDays", () => {
     expect(html).toBe("<h3>Alice at Bouncy Castle</h3>");
   });
 
-  test("renders the owner's heading template with the day's facts", async () => {
+  it("renders the owner's heading template with the day's facts", async () => {
     const { heading } = await renderOne(
       group({ date: testDate("2026-06-17") }),
       {
@@ -222,7 +222,7 @@ describe("renderRunSheetDays", () => {
     expect(heading).toBe("tomorrow on 2026-06-17");
   });
 
-  test("leaves the mark toggle out when the owner's template drops it", async () => {
+  it("leaves the mark toggle out when the owner's template drops it", async () => {
     const html = await renderBody(group(), {
       bodyTemplate: "{{ day.bookings.size }} booking(s)",
     });
@@ -231,7 +231,7 @@ describe("renderRunSheetDays", () => {
     assert(!html.includes('action="/admin/deliveries/mark"'));
   });
 
-  test("uses the built-in wording when a template box is blank", async () => {
+  it("uses the built-in wording when a template box is blank", async () => {
     const blank = await renderBody(group(), {
       bodyTemplate: "   ",
       headingTemplate: "\n",

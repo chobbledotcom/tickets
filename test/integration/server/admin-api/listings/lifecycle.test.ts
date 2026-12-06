@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getListingWithCount,
   invalidateListingsCache,
@@ -13,7 +13,7 @@ import { apiRequest, createTestApiKeyToken } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("DELETE /api/admin/listings/:listingId", () => {
-    test("deletes listing with matching confirm_identifier", async () => {
+    it("deletes listing with matching confirm_identifier", async () => {
       const listing = await createTestListing({ name: "Delete Me" });
 
       await assertJson(
@@ -38,7 +38,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ).toBe(true);
     });
 
-    test("rejects without confirm_identifier", async () => {
+    it("rejects without confirm_identifier", async () => {
       const listing = await createTestListing({ name: "Need Confirm" });
 
       const response = await apiRequest(`/api/admin/listings/${listing.id}`, {
@@ -49,7 +49,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(response.status).toBe(400);
     });
 
-    test("confirm_identifier is case-insensitive", async () => {
+    it("confirm_identifier is case-insensitive", async () => {
       const listing = await createTestListing({ name: "Case Test" });
 
       const response = await apiRequest(`/api/admin/listings/${listing.id}`, {
@@ -62,7 +62,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("POST /api/admin/listings/:listingId/deactivate", () => {
-    test("deactivates an active listing", async () => {
+    it("deactivates an active listing", async () => {
       const listing = await createTestListing({ name: "Active Listing" });
 
       await assertJson(
@@ -77,7 +77,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 400 when listing is already deactivated", async () => {
+    it("returns 400 when listing is already deactivated", async () => {
       const listing = await createTestListing({ name: "Inactive Listing" });
       const apiKey = await createTestApiKeyToken();
 
@@ -102,7 +102,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("POST /api/admin/listings/:listingId/reactivate", () => {
-    test("reactivates a deactivated listing", async () => {
+    it("reactivates a deactivated listing", async () => {
       const listing = await createTestListing({ name: "Reactivate Listing" });
       const apiKey = await createTestApiKeyToken();
 
@@ -126,7 +126,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("returns 400 when listing is already active", async () => {
+    it("returns 400 when listing is already active", async () => {
       const listing = await createTestListing({ name: "Already Active" });
 
       await assertJson(
@@ -142,7 +142,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/listings/:listingId - with media", () => {
-    test("deletes listing with attachment_url", async () => {
+    it("deletes listing with attachment_url", async () => {
       const listing = await createTestListing({ name: "Media Listing" });
       await updateListing(listing.id, {
         attachmentUrl: "https://cdn.example.com/file.pdf",

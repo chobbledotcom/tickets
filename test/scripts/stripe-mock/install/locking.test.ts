@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { installLockPath } from "#scripts/stripe-mock/install.ts";
 import { tempDir } from "#test-utils/files.ts";
 import {
@@ -27,7 +27,7 @@ import {
 } from "./lock-fixture.ts";
 
 describe("stripe-mock install", () => {
-  test("downloads a missing binary before trying to start it", async () => {
+  it("downloads a missing binary before trying to start it", async () => {
     using gate = tempDir();
     const fakeArchive = await createFakeArchive();
     // A gate around the fake download: curl signals `readyPath` once it is
@@ -94,7 +94,7 @@ describe("stripe-mock install", () => {
     }
   });
 
-  test("throws when the download command fails", async () => {
+  it("throws when the download command fails", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withFakeCurl("exit 7", async (curl) => {
         await expectStartFails({ commands: { curl }, paths });
@@ -102,7 +102,7 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("surfaces download stderr when curl fails", async () => {
+  it("surfaces download stderr when curl fails", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withFakeCurl('echo "HTTP 404" >&2; exit 22', async (curl) => {
         await expectStartFails(
@@ -113,7 +113,7 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("throws when the install lock cannot be created", async () => {
+  it("throws when the install lock cannot be created", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withInstallLockOpenFailure(paths, async () => {
         await expectStartFails({ paths }, "install lock create failed");
@@ -121,7 +121,7 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("closes the install lock when writing its timestamp fails", async () => {
+  it("closes the install lock when writing its timestamp fails", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withInstallLockWriteFailure(paths, async (lock) => {
         await expectStartFails({ paths }, "install lock write failed");
@@ -130,7 +130,7 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("waits for another install before using the binary", async () => {
+  it("waits for another install before using the binary", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withInstallLockHeld(paths, async (releaseLock) => {
         await withBinaryReleasedAfterDelay(paths, releaseLock, async () => {
@@ -146,7 +146,7 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("times out when the install lock never clears", async () => {
+  it("times out when the install lock never clears", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withInstallLockHeld(paths, async () => {
         await expectStartFails(
@@ -163,7 +163,7 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("waits when a fresh empty install lock has not been written yet", async () => {
+  it("waits when a fresh empty install lock has not been written yet", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await withInstallLockHeld(
         paths,
@@ -187,15 +187,15 @@ describe("stripe-mock install", () => {
     });
   });
 
-  test("removes a stale install lock before downloading", async () => {
+  it("removes a stale install lock before downloading", async () => {
     await expectStaleLockRemoved(String(Date.now() - 1_000));
   });
 
-  test("removes an empty stale install lock before downloading", async () => {
+  it("removes an empty stale install lock before downloading", async () => {
     await expectStaleLockRemoved("");
   });
 
-  test("removes stale install temp directories before downloading", async () => {
+  it("removes stale install temp directories before downloading", async () => {
     const fakeArchive = await createFakeArchive();
 
     try {
@@ -222,7 +222,7 @@ describe("stripe-mock install", () => {
     }
   });
 
-  test("retries when the install lock disappears during the stale check", async () => {
+  it("retries when the install lock disappears during the stale check", async () => {
     const fakeArchive = await createFakeArchive();
 
     try {

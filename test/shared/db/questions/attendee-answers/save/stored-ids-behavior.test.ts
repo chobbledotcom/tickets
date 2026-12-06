@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import type { Answer, Question } from "#db/question-types.ts";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
@@ -71,7 +71,7 @@ const saveSeed = async (
 };
 
 describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
-  test("omits deleted choices and text questions", async () => {
+  it("omits deleted choices and text questions", async () => {
     const { attendee, calls } = await saveSeed(async (seed) => {
       await execute(sql`DELETE FROM answers WHERE id = ${seed.answer.id}`);
       await execute(
@@ -82,7 +82,7 @@ describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
     expect(await storedRowsFor(attendee.id)).toEqual([]);
   });
 
-  test("saves a choice and typed text in one database call", async () => {
+  it("saves a choice and typed text in one database call", async () => {
     const { answer, attendee, calls } = await saveSeed();
     expect(calls).toBe(1);
     expect(await storedRowsFor(attendee.id)).toEqual([
@@ -91,7 +91,7 @@ describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
     ]);
   });
 
-  test("saves answers to multiple text questions together", async () => {
+  it("saves answers to multiple text questions together", async () => {
     const {
       answer: choice,
       attendee,
@@ -121,7 +121,7 @@ describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
     ]);
   });
 
-  test("omits a deleted choice while saving plain text", async () => {
+  it("omits a deleted choice while saving plain text", async () => {
     const {
       answer: choice,
       attendee,
@@ -148,7 +148,7 @@ describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
     ]);
   });
 
-  test("rolls back the answer batch when an insert fails", async () => {
+  it("rolls back the answer batch when an insert fails", async () => {
     const {
       answer: oldAnswer,
       attendee,
@@ -188,7 +188,7 @@ describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
     );
   });
 
-  test("clears stored answers in one database call", async () => {
+  it("clears stored answers in one database call", async () => {
     const { answer, attendee } = await seedAnswerTargets("Choice", "Text");
     await saveAttendeeAnswers(
       new Map([[attendee.id, { answerIds: [answer.id] }]]),
@@ -202,13 +202,13 @@ describeWithEnv("db > attendee answers > save behavior", { db: true }, () => {
     expect(await storedRowsFor(attendee.id)).toEqual([]);
   });
 
-  test("does not call the database for no attendees", async () => {
+  it("does not call the database for no attendees", async () => {
     expect(
       await countDatabaseCalls(0, () => saveAttendeeAnswers(new Map())),
     ).toBe(0);
   });
 
-  test("saves the array form in one batch call", async () => {
+  it("saves the array form in one batch call", async () => {
     const attendee = await createAttendee((await createTestListing()).id);
     expect(
       await countDatabaseCalls(1, () =>

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { settings } from "#db/settings.ts";
 import { getSettingsNagItems } from "#shared/settings/nags.ts";
@@ -16,7 +16,7 @@ describeWithEnv(
   "getSettingsNagItems",
   { env: { BUNNY_API_KEY: "k", BUNNY_DNS_ZONE_ID: "z", BUNNY_SCRIPT_ID: "s" } },
   () => {
-    test("getSettingsNagItems() returns only base nags synchronously (no superuser)", async () => {
+    it("getSettingsNagItems() returns only base nags synchronously (no superuser)", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -34,7 +34,7 @@ describeWithEnv(
       );
     });
 
-    test("returns empty when all settings are configured", async () => {
+    it("returns empty when all settings are configured", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -48,7 +48,7 @@ describeWithEnv(
       );
     });
 
-    test("returns payment-provider nag when payment_provider_setting is null", async () => {
+    it("returns payment-provider nag when payment_provider_setting is null", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -64,7 +64,7 @@ describeWithEnv(
       );
     });
 
-    test("returns business-email nag when business_email is empty", async () => {
+    it("returns business-email nag when business_email is empty", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -80,7 +80,7 @@ describeWithEnv(
       );
     });
 
-    test("returns domain nag when domain is unset and bunny is enabled", async () => {
+    it("returns domain nag when domain is unset and bunny is enabled", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -96,7 +96,7 @@ describeWithEnv(
       );
     });
 
-    test("returns all three nags when all are unset and bunny is enabled", async () => {
+    it("returns all three nags when all are unset and bunny is enabled", async () => {
       await withSetting(
         {
           bunny_subdomain: "",
@@ -121,7 +121,7 @@ describeWithEnv(
 // ---------------------------------------------------------------------------
 
 describeWithEnv("getSettingsNagItemsForOwner", { db: true }, () => {
-  test("returns base nags plus superuser nag when env is set, choice empty, user nonexistent", async () => {
+  it("returns base nags plus superuser nag when env is set, choice empty, user nonexistent", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "" });
     const items = await getSettingsNagItemsForOwner();
@@ -137,39 +137,39 @@ describeWithEnv("getSettingsNagItemsForOwner", { db: true }, () => {
     expect(items.some((i) => i.id === "payment-provider")).toBe(true);
   });
 
-  test("does NOT show superuser nag when ADMIN_EMAIL_ADDRESS is unset", async () => {
+  it("does NOT show superuser nag when ADMIN_EMAIL_ADDRESS is unset", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: undefined });
     const items = await getSettingsNagItemsForOwner();
     expect(items.some((i) => i.id === "superuser")).toBe(false);
   });
 
-  test("does NOT show superuser nag when ADMIN_EMAIL_ADDRESS is invalid email", async () => {
+  it("does NOT show superuser nag when ADMIN_EMAIL_ADDRESS is invalid email", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "not-an-email" });
     const items = await getSettingsNagItemsForOwner();
     expect(items.some((i) => i.id === "superuser")).toBe(false);
   });
 
-  test("does NOT show superuser nag when derived username is invalid (dots)", async () => {
+  it("does NOT show superuser nag when derived username is invalid (dots)", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "john.doe@example.com" });
     const items = await getSettingsNagItemsForOwner();
     expect(items.some((i) => i.id === "superuser")).toBe(false);
   });
 
-  test("does NOT show superuser nag when superuser_choice is 'self-managed'", async () => {
+  it("does NOT show superuser nag when superuser_choice is 'self-managed'", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "self-managed" });
     const items = await getSettingsNagItemsForOwner();
     expect(items.some((i) => i.id === "superuser")).toBe(false);
   });
 
-  test("does NOT show superuser nag when superuser_choice is 'enabled'", async () => {
+  it("does NOT show superuser nag when superuser_choice is 'enabled'", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "enabled" });
     const items = await getSettingsNagItemsForOwner();
     expect(items.some((i) => i.id === "superuser")).toBe(false);
   });
 
-  test("does NOT show superuser nag when derived username exists AND is activated (has wrapped_data_key)", async () => {
+  it("does NOT show superuser nag when derived username exists AND is activated (has wrapped_data_key)", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "" });
     const { createUser } = await import("#db/users.ts");
@@ -181,7 +181,7 @@ describeWithEnv("getSettingsNagItemsForOwner", { db: true }, () => {
     expect(items.some((i) => i.id === "superuser")).toBe(false);
   });
 
-  test("shows superuser nag when derived username exists but is NOT activated (null wrapped_data_key)", async () => {
+  it("shows superuser nag when derived username exists but is NOT activated (null wrapped_data_key)", async () => {
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: "admin@example.com" });
     settings.setForTest({ superuser_choice: "" });
     const { createUser } = await import("#db/users.ts");

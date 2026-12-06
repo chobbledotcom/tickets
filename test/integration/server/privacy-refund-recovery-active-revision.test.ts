@@ -2,7 +2,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { loadRefundAuthorityById } from "#db/provider-refund-authority.ts";
 import { transitionRefundAuthority } from "#db/provider-refund-authority-change.ts";
 import { armRefundSend } from "#payment/refund-authority.ts";
@@ -19,7 +19,7 @@ import {
 } from "./privacy-refund-recovery-helpers.ts";
 
 describeWithEnv("owner active refund revision fence", { db: true }, () => {
-  test("a stale provider-check form stops before any provider call", async () => {
+  it("a stale provider-check form stops before any provider call", async () => {
     const rawReference = "owner-stale-active-reference";
     const identity = await refundRequestIdentityIndex(
       { kind: "tagged", provider: "sumup", reference: rawReference },

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   armRefundSend,
   markRefundCompleted,
@@ -12,7 +12,7 @@ import {
 import { readyRefundForTest } from "#test-utils/refund-authority.ts";
 
 describe("payment > refund authority transitions", () => {
-  test("sent-only transitions reject a ready refund", () => {
+  it("sent-only transitions reject a ready refund", () => {
     const ready = readyRefundForTest("keyed");
 
     expect(() => markRefundObservationDue(ready, 120, 150)).toThrow(
@@ -23,7 +23,7 @@ describe("payment > refund authority transitions", () => {
     );
   });
 
-  test("a keyed generation carries its finite exact replay window", () => {
+  it("a keyed generation carries its finite exact replay window", () => {
     const armed = armRefundSend(readyRefundForTest("keyed"), 120, 150);
     const observing = markRefundObservationDue(armed, 130, 170);
 
@@ -53,7 +53,7 @@ describe("payment > refund authority transitions", () => {
     ).toThrow("cannot start outside its replay window");
   });
 
-  test("a keyless send can never use the keyed replay transition", () => {
+  it("a keyless send can never use the keyed replay transition", () => {
     const observing = markRefundObservationDue(
       armRefundSend(readyRefundForTest("keyless"), 120, 150),
       130,
@@ -65,7 +65,7 @@ describe("payment > refund authority transitions", () => {
     );
   });
 
-  test("a conclusive not-sent answer is the only automatic way back to ready", () => {
+  it("a conclusive not-sent answer is the only automatic way back to ready", () => {
     const observing = markRefundObservationDue(
       armRefundSend(readyRefundForTest("keyless"), 120, 150),
       130,
@@ -83,7 +83,7 @@ describe("payment > refund authority transitions", () => {
     ).toThrow("not armed");
   });
 
-  test("completion and local recording are separate durable facts", () => {
+  it("completion and local recording are separate durable facts", () => {
     const completed = markRefundCompleted(
       readyRefundForTest("keyed"),
       140,

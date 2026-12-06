@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { checkGroupCapAfterDurationChange } from "#db/attendees/update.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -20,7 +20,7 @@ describeWithEnv("e2e: multi-day bookings — edge cases", { db: true }, () => {
      * other concurrency test (`create-attendee-atomic.test.ts`) races an undated
      * standard listing and so never touches the range check.
      */
-    test("two simultaneous multi-day bookings for one place — only one is taken", async () => {
+    it("two simultaneous multi-day bookings for one place — only one is taken", async () => {
       const listing = await createDailyTestListing({
         durationDays: 2,
         maxAttendees: 1,
@@ -43,7 +43,7 @@ describeWithEnv("e2e: multi-day bookings — edge cases", { db: true }, () => {
      * keeps the direct capacity contract the issue pinned: the bookings made
      * before the switch take up room on the day the organiser gave them.
      */
-    test("a listing flipped to daily counts bookings made before it had dates", async () => {
+    it("a listing flipped to daily counts bookings made before it had dates", async () => {
       const listing = await createDailyTestListing({
         listingType: "standard",
         maxAttendees: 2,
@@ -63,7 +63,7 @@ describeWithEnv("e2e: multi-day bookings — edge cases", { db: true }, () => {
       );
     });
 
-    test("checkGroupCapAfterDurationChange sort comparator with equal-start ranges", async () => {
+    it("checkGroupCapAfterDurationChange sort comparator with equal-start ranges", async () => {
       const group = await createTestGroup({ maxAttendees: 10 });
       const event = await createDailyTestListing({
         groupId: group.id,

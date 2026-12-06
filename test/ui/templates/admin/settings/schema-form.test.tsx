@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
@@ -41,7 +41,7 @@ const htmlFor = (name: StateFormName): string =>
   String(settingsForm(SETTINGS_FORMS[name], state));
 
 describe("settingsForm", () => {
-  test("renders a text setting from the schema", () => {
+  it("renders a text setting from the schema", () => {
     const html = htmlFor("businessEmail");
 
     expectIncludesAll(html, [
@@ -53,7 +53,7 @@ describe("settingsForm", () => {
     ]);
   });
 
-  test("renders an empty text value when the state has no value", () => {
+  it("renders an empty text value when the state has no value", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.businessEmail, { businessEmail: undefined }),
     );
@@ -65,7 +65,7 @@ describe("settingsForm", () => {
     ]);
   });
 
-  test("keeps a number written in the state as it was written", () => {
+  it("keeps a number written in the state as it was written", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.bookingFee, { bookingFee: 0 }),
     );
@@ -73,7 +73,7 @@ describe("settingsForm", () => {
     expectIncludesAll(html, ['name="bookingFee"', 'type="number" value="0"']);
   });
 
-  test("takes its action and form id from the endpoint it names", () => {
+  it("takes its action and form id from the endpoint it names", () => {
     // A probe definition that names an endpoint whose id its path cannot
     // give, so an id built from the action would fail this test. The registry
     // locks each name to its literal value, so the probe needs a cast.
@@ -89,7 +89,7 @@ describe("settingsForm", () => {
     ]);
   });
 
-  test("renders schema footer copy for text settings", () => {
+  it("renders schema footer copy for text settings", () => {
     const html = htmlFor("embedHosts");
 
     expectIncludesAll(html, [
@@ -98,7 +98,7 @@ describe("settingsForm", () => {
     ]);
   });
 
-  test("renders a textarea setting with its schema options", () => {
+  it("renders a textarea setting with its schema options", () => {
     const html = htmlFor("terms");
 
     expectIncludesAll(html, [
@@ -110,13 +110,13 @@ describe("settingsForm", () => {
     ]);
   });
 
-  test("renders trusted html description copy from the schema", () => {
+  it("renders trusted html description copy from the schema", () => {
     const html = htmlFor("showPublicApi");
 
     expectIncludesAll(html, ['href="/admin/guide#api"', "API guide"]);
   });
 
-  test("renders a boolean setting from the schema", () => {
+  it("renders a boolean setting from the schema", () => {
     const html = htmlFor("externalOrder");
 
     expectIncludesAll(html, [
@@ -129,7 +129,7 @@ describe("settingsForm", () => {
 });
 
 describe("settingsForm multi-field forms", () => {
-  test("renders the tax rate as decimal text and preserves the expected policy", () => {
+  it("renders the tax rate as decimal text and preserves the expected policy", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.tax, {
         expectedTax: '{"mode":"calculate_from_total","rateBasisPoints":725}',
@@ -151,7 +151,7 @@ describe("settingsForm multi-field forms", () => {
   });
   const themeState = { theme: "dark", underlineLinks: false };
 
-  test("checks exactly the radio matching the saved value", () => {
+  it("checks exactly the radio matching the saved value", () => {
     const html = String(settingsForm(SETTINGS_FORMS.theme, themeState));
 
     expectIncludesAll(html, [
@@ -161,7 +161,7 @@ describe("settingsForm multi-field forms", () => {
     ]);
   });
 
-  test("renders the checkbox with its class and hint, unchecked", () => {
+  it("renders the checkbox with its class and hint, unchecked", () => {
     const html = String(settingsForm(SETTINGS_FORMS.theme, themeState));
 
     expectIncludesAll(html, [
@@ -171,7 +171,7 @@ describe("settingsForm multi-field forms", () => {
     ]);
   });
 
-  test("checks the checkbox when the setting is on", () => {
+  it("checks the checkbox when the setting is on", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.theme, {
         theme: "light",
@@ -185,7 +185,7 @@ describe("settingsForm multi-field forms", () => {
     );
   });
 
-  test("labels a labelFor select separately and selects the saved value", () => {
+  it("labels a labelFor select separately and selects the saved value", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.calendarFeeds, {
         calendarFeedsEnabled: true,
@@ -202,7 +202,7 @@ describe("settingsForm multi-field forms", () => {
     ]);
   });
 
-  test("builds select options at render time and masks a stored secret", () => {
+  it("builds select options at render time and masks a stored secret", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.addressLookup, {
         addressLookupApiKeyConfigured: true,
@@ -223,7 +223,7 @@ describe("settingsForm multi-field forms", () => {
     assertStringIncludes(secret ?? "", `value="${MASK_SENTINEL}"`);
   });
 
-  test("leaves the secret input empty when nothing is stored", () => {
+  it("leaves the secret input empty when nothing is stored", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.addressLookup, {
         addressLookupApiKeyConfigured: false,
@@ -265,7 +265,7 @@ const textProbe = (
 };
 
 describe("settingsForm schema options", () => {
-  test("renders no placeholder when the copy declares none", () => {
+  it("renders no placeholder when the copy declares none", () => {
     const html = String(
       settingsForm(
         textProbe(
@@ -280,7 +280,7 @@ describe("settingsForm schema options", () => {
     assert(!html.includes("placeholder"));
   });
 
-  test("builds placeholder and footer text at render time", () => {
+  it("builds placeholder and footer text at render time", () => {
     const html = String(
       settingsForm(
         textProbe(
@@ -302,7 +302,7 @@ describe("settingsForm schema options", () => {
     ]);
   });
 
-  test("forwards number input constraints to the field", () => {
+  it("forwards number input constraints to the field", () => {
     const html = String(
       settingsForm(
         textProbe({
@@ -326,7 +326,7 @@ describe("settingsForm schema options", () => {
     assertStringIncludes(input ?? "", "required");
   });
 
-  test("renders a block html description without the paragraph wrapper", () => {
+  it("renders a block html description without the paragraph wrapper", () => {
     const html = String(
       settingsForm(
         textProbe(
@@ -345,7 +345,7 @@ describe("settingsForm schema options", () => {
     assert(!html.includes(`<p>${description}</p>`));
   });
 
-  test("shows the placeholder as the value when nothing is saved yet", () => {
+  it("shows the placeholder as the value when nothing is saved yet", () => {
     const probe = textProbe({ valueFallback: "placeholder" });
     const empty = String(settingsForm(probe, { businessEmail: "" }));
     const saved = String(settingsForm(probe, state));

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { App } from "#test/blackbox/driver.ts";
 import {
@@ -85,7 +85,7 @@ const save = (
 
 for (const setting of [BUSINESS_EMAIL, CUSTOM_CSS, SITE_FOOTER, TERMS]) {
   describeWithEnv(`the setting ${setting.action}`, { db: true }, () => {
-    test("the page shows the setting with an empty box", async () => {
+    it("the page shows the setting with an empty box", async () => {
       const app = await loggedIn();
       const page = await app.get(setting.page);
       expect(page.status).toBe(200);
@@ -93,14 +93,14 @@ for (const setting of [BUSINESS_EMAIL, CUSTOM_CSS, SITE_FOOTER, TERMS]) {
       expect(boxText(page.html, setting.field)).toBe("");
     });
 
-    test("a save says so, stays in the box, and shows in the activity log", async () => {
+    it("a save says so, stays in the box, and shows in the activity log", async () => {
       const app = await loggedIn();
       expect(await save(app, setting, setting.value)).toContain(setting.saved);
       expect(await textNow(app, setting)).toBe(setting.value);
       expect(await activityLog(app)).toContain(setting.saved);
     });
 
-    test("an empty box clears the saved text, and shows in the activity log", async () => {
+    it("an empty box clears the saved text, and shows in the activity log", async () => {
       const app = await loggedIn();
       await save(app, setting, setting.value);
       expect(await save(app, setting, "")).toContain(setting.cleared);
@@ -114,7 +114,7 @@ for (const setting of [BUSINESS_EMAIL, CUSTOM_CSS, SITE_FOOTER, TERMS]) {
 
 for (const setting of [CUSTOM_CSS, SITE_FOOTER, TERMS]) {
   describeWithEnv(`the limit of ${setting.action}`, { db: true }, () => {
-    test("text past the limit of the box is refused and keeps the saved text", async () => {
+    it("text past the limit of the box is refused and keeps the saved text", async () => {
       const app = await loggedIn();
       await save(app, setting, setting.value);
       const limit = boxLimit((await app.get(setting.page)).html, setting.field);
@@ -123,7 +123,7 @@ for (const setting of [CUSTOM_CSS, SITE_FOOTER, TERMS]) {
       expect(await textNow(app, setting)).toBe(setting.value);
     });
 
-    test("text at the limit of the box saves", async () => {
+    it("text at the limit of the box saves", async () => {
       const app = await loggedIn();
       const limit = boxLimit((await app.get(setting.page)).html, setting.field);
       const full = "x".repeat(limit);
@@ -137,21 +137,21 @@ describeWithEnv(
   "the setting texts that need their own rules",
   { db: true },
   () => {
-    test("a business email that is not an email address is refused", async () => {
+    it("a business email that is not an email address is refused", async () => {
       const app = await loggedIn();
       const after = await save(app, BUSINESS_EMAIL, "not-an-email");
       expect(after).toContain(t("error.email_format"));
       expect(await textNow(app, BUSINESS_EMAIL)).toBe("");
     });
 
-    test("terms sent with no box at all are cleared", async () => {
+    it("terms sent with no box at all are cleared", async () => {
       const app = await loggedIn();
       await save(app, TERMS, TERMS.value);
       expect(await save(app, TERMS, null)).toContain(TERMS.cleared);
       expect(await textNow(app, TERMS)).toBe("");
     });
 
-    test("the site footer and terms show their formatting help", async () => {
+    it("the site footer and terms show their formatting help", async () => {
       const app = await loggedIn();
       const page = await app.get("/admin/settings");
       const help = t("common.formatting_help");
@@ -167,7 +167,7 @@ describeWithEnv(
         return policy.includes("https://fonts.bunny.net");
       };
 
-      test("CSS that loads Bunny's fonts allows them, and other CSS does not", async () => {
+      it("CSS that loads Bunny's fonts allows them, and other CSS does not", async () => {
         const app = await loggedIn();
         expect(await fontsAllowed(app)).toBe(false);
 

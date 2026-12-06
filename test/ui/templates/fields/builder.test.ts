@@ -1,12 +1,12 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { builderForm } from "#templates/fields/builder.ts";
 import { byName } from "#test-utils/fields.ts";
 
 describe("builder form", () => {
-  test("offers the site name, provider choices, and both db boxes", () => {
+  it("offers the site name, provider choices, and both db boxes", () => {
     const names = builderForm.fields.map((field) => field.name);
     assertArrayIncludes(names, ["siteName"]);
     assertArrayIncludes(names, ["dbUrl"]);
@@ -17,14 +17,14 @@ describe("builder form", () => {
     expect(name.minlength).toBe(1);
   });
 
-  test("caps the pasted database token at the machine-credential limit", () => {
+  it("caps the pasted database token at the machine-credential limit", () => {
     const token = byName(builderForm.fields, "dbToken");
     // A libsql auth token is pasted, like the wallet PEM keys — its cap is
     // the shared textarea one, not the single-line rule.
     expect(token.maxlength).toBe(MAX_TEXTAREA_LENGTH);
   });
 
-  test("renders every provider choice with the value its route reads", () => {
+  it("renders every provider choice with the value its route reads", () => {
     const html = builderForm.render();
     for (const value of ["bunny", "turso", "manual"]) {
       assertStringIncludes(html, `value="${value}"`);

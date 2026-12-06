@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { requireElement } from "#test-utils/happy-dom.ts";
 import { cleanup, PICKER_CSRF_TOKEN } from "#test-utils/markdown-editor-dom.ts";
 import {
@@ -27,7 +27,7 @@ afterEach(cleanup);
 afterEach(restoreHeldStub);
 
 describe("the image picker dialog", () => {
-  test("keeps the upload's submit away from the page form", async () => {
+  it("keeps the upload's submit away from the page form", async () => {
     await withUploadFlow(
       async ({ dialog, handle, textarea, window }, flushSelection) => {
         // The window sits on the page, outside the page form, so the page
@@ -54,7 +54,7 @@ describe("the image picker dialog", () => {
     );
   });
 
-  test("shows the uploaded picture in the editor", async () => {
+  it("shows the uploaded picture in the editor", async () => {
     // The upload changed the library, so the inserted picture's lookup reads
     // it again and finds the new image.
     const harbour = {
@@ -84,7 +84,7 @@ describe("the image picker dialog", () => {
     );
   });
 
-  test("inserts the image when its edit page fails after the upload", async () => {
+  it("inserts the image when its edit page fails after the upload", async () => {
     // The redirect to the edit page proves the image exists. A retry after a
     // false failure note would store it twice.
     await withDialogClock(
@@ -99,7 +99,7 @@ describe("the image picker dialog", () => {
     );
   });
 
-  test("ignores a second submit press while an upload is in flight", async () => {
+  it("ignores a second submit press while an upload is in flight", async () => {
     await withUploadFlow(
       async ({ dialog, handle, textarea }, flushSelection) => {
         const form = dialog.querySelector<HTMLFormElement>(".md-image-upload")!;
@@ -127,7 +127,7 @@ describe("the image picker dialog", () => {
     );
   });
 
-  test("uploads through the images route and inserts the new image", async () => {
+  it("uploads through the images route and inserts the new image", async () => {
     await withUploadFlow(
       async ({ dialog, handle, textarea }, flushSelection) => {
         await submitUpload(dialog, "Harbour");

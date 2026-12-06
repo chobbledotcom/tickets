@@ -6,7 +6,7 @@
  *  provider configured posts no legs). */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { allTransfers } from "#accounting/queries.ts";
 import { queryOne } from "#db/client.ts";
@@ -59,7 +59,7 @@ describeWithEnv(
   () => {
     const fetch = useFetchStub();
 
-    test("the web submit route's owed booking rolls back and queues no sends", async () => {
+    it("the web submit route's owed booking rolls back and queues no sends", async () => {
       const listing = await createTestListing({
         fields: "email",
         maxAttendees: 50,
@@ -93,7 +93,7 @@ describeWithEnv(
       await expectNothingCommitted(fetch, kit.id);
     });
 
-    test("the folded API booking's free order rolls back and queues no sends", async () => {
+    it("the folded API booking's free order rolls back and queues no sends", async () => {
       // Payments enabled and the whole folded order free: the plain strategy
       // (no legs, no stock) rides the batch with the activities.
       await setupStripe();

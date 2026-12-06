@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import {
   createKeyedCache,
   type KeyedCache,
@@ -72,14 +72,14 @@ describe("db > keyed-cache", () => {
     };
   };
 
-  test("getById uses the batch loader once, then serves from cache", async () => {
+  it("getById uses the batch loader once, then serves from cache", async () => {
     const { cache, calls } = build([row(1), row(2)]);
     expect((await cache.getById(1))?.id).toBe(1);
     expect((await cache.getById(1))?.id).toBe(1);
     expect(calls.byIds).toEqual([[1]]);
   });
 
-  test("getById re-fetches only that record once its entry expires", async () => {
+  it("getById re-fetches only that record once its entry expires", async () => {
     const { cache, calls } = build([row(1)]);
     await cache.getById(1);
     clock += 1001; // past the TTL
@@ -87,14 +87,14 @@ describe("db > keyed-cache", () => {
     expect(calls.byIds).toEqual([[1], [1]]);
   });
 
-  test("getById returns null for a missing record and does not cache the miss", async () => {
+  it("getById returns null for a missing record and does not cache the miss", async () => {
     const { cache, calls } = build([row(1)]);
     expect(await cache.getById(99)).toBeNull();
     expect(await cache.getById(99)).toBeNull();
     expect(calls.byIds).toEqual([[99], [99]]);
   });
 
-  test("getByIds preserves missing and duplicate ids through one batch", async () => {
+  it("getByIds preserves missing and duplicate ids through one batch", async () => {
     const { cache, calls } = build([row(1), row(2)]);
     expect(
       (await cache.getByIds([2, 99, 1, 2])).map((item) => item?.id ?? null),
@@ -102,7 +102,7 @@ describe("db > keyed-cache", () => {
     expect(calls.byIds).toEqual([[2, 99, 1]]);
   });
 
-  test("getByIds keeps a cache hit that expires while misses load", async () => {
+  it("getByIds keeps a cache hit that expires while misses load", async () => {
     const { base } = makeFetchers([row(1), row(2)]);
     const cache = createKeyedCache({
       ...base,
@@ -121,7 +121,7 @@ describe("db > keyed-cache", () => {
     ).toEqual([1, 2]);
   });
 
-  test("getByKey fetches by key, then serves from cache, without loading all", async () => {
+  it("getByKey fetches by key, then serves from cache, without loading all", async () => {
     const { cache, calls } = build([row(1), row(2)]);
     expect((await cache.getByKey("k2"))?.id).toBe(2);
     expect((await cache.getByKey("k2"))?.id).toBe(2);
@@ -129,12 +129,12 @@ describe("db > keyed-cache", () => {
     expect(calls.byKeys).toEqual([["k2"]]); // one fetch, then cached
   });
 
-  test("getByKey returns null for a missing key", async () => {
+  it("getByKey returns null for a missing key", async () => {
     const { cache } = build([row(1)]);
     expect(await cache.getByKey("nope")).toBeNull();
   });
 
-  test("getByKeys batches only the misses and preserves input order", async () => {
+  it("getByKeys batches only the misses and preserves input order", async () => {
     const { cache, calls } = build([row(1), row(2), row(3)]);
     await cache.getByKey("k2"); // warm one entry
     const result = await cache.getByKeys(["k1", "k2", "k3", "missing"]);
@@ -143,7 +143,7 @@ describe("db > keyed-cache", () => {
     expect(calls.byKeys).toEqual([["k2"], ["k1", "k3", "missing"]]);
   });
 
-  test("getByKeys makes no query when every key is already cached", async () => {
+  it("getByKeys makes no query when every key is already cached", async () => {
     const { cache, calls } = build([row(1)]);
     await cache.getByKey("k1");
     const result = await cache.getByKeys(["k1", "k1"]);
@@ -151,7 +151,7 @@ describe("db > keyed-cache", () => {
     expect(calls.byKeys).toEqual([["k1"]]); // only the warming fetch
   });
 
-  test("without fetchById, getById resolves against the whole-set load", async () => {
+  it("without fetchById, getById resolves against the whole-set load", async () => {
     const { cache, calls } = buildLite([row(1), row(2)]);
     expect((await cache.getById(2))?.id).toBe(2);
     expect(await cache.getById(99)).toBeNull();
@@ -159,7 +159,7 @@ describe("db > keyed-cache", () => {
     expect(calls.all).toBe(1); // one whole-set load, reused for both reads
   });
 
-  test("without fetchByKeys, getByKey/getByKeys resolve against the whole-set load", async () => {
+  it("without fetchByKeys, getByKey/getByKeys resolve against the whole-set load", async () => {
     const { cache, calls } = buildLite([row(1), row(2)]);
     expect((await cache.getByKey("k1"))?.id).toBe(1);
     const many = await cache.getByKeys(["k2", "missing"]);
@@ -167,14 +167,14 @@ describe("db > keyed-cache", () => {
     expect(calls.byKeys).toEqual([]); // batch fetcher never used
   });
 
-  test("getAll loads the whole set once, then serves it within the TTL", async () => {
+  it("getAll loads the whole set once, then serves it within the TTL", async () => {
     const { cache, calls } = build([row(1), row(2)]);
     expect((await cache.getAll()).map((r) => r.id)).toEqual([1, 2]);
     await cache.getAll();
     expect(calls.all).toBe(1);
   });
 
-  test("getAll reloads the whole set once it expires", async () => {
+  it("getAll reloads the whole set once it expires", async () => {
     const { cache, calls } = build([row(1)]);
     await cache.getAll();
     clock += 1001;
@@ -182,7 +182,7 @@ describe("db > keyed-cache", () => {
     expect(calls.all).toBe(2);
   });
 
-  test("a whole-set load warms by-id and by-key reads so they need no query", async () => {
+  it("a whole-set load warms by-id and by-key reads so they need no query", async () => {
     const { cache, calls } = build([row(1), row(2)]);
     await cache.getAll();
     expect((await cache.getById(2))?.id).toBe(2);
@@ -191,7 +191,7 @@ describe("db > keyed-cache", () => {
     expect(calls.byKeys).toEqual([]);
   });
 
-  test("invalidate clears the full snapshot so the next getAll re-fetches", async () => {
+  it("invalidate clears the full snapshot so the next getAll re-fetches", async () => {
     const { cache, calls } = build([row(1)]);
     await cache.getAll();
     cache.invalidate();
@@ -199,7 +199,7 @@ describe("db > keyed-cache", () => {
     expect(calls.all).toBe(2);
   });
 
-  test("invalidate clears single-record entries so the next getById re-fetches", async () => {
+  it("invalidate clears single-record entries so the next getById re-fetches", async () => {
     const { cache, calls } = build([row(1)]);
     await cache.getById(1);
     await cache.getById(1); // cached — no second fetch
@@ -208,7 +208,7 @@ describe("db > keyed-cache", () => {
     expect(calls.byIds).toEqual([[1], [1]]);
   });
 
-  test("invalidate clears secondary-key entries", async () => {
+  it("invalidate clears secondary-key entries", async () => {
     const { base, store } = makeFetchers([row(1)]);
     const cache = createKeyedCache({ ...base, now, ttlMs: 1000 });
     expect((await cache.getByKey("k1"))?.id).toBe(1);
@@ -217,7 +217,7 @@ describe("db > keyed-cache", () => {
     expect(await cache.getByKey("k1")).toBeNull();
   });
 
-  test("refills from primary while replicas catch up after invalidation", async () => {
+  it("refills from primary while replicas catch up after invalidation", async () => {
     const reads: boolean[] = [];
     const cache = createKeyedCache<Row>({
       fetchAll: () => Promise.resolve([]),
@@ -238,7 +238,7 @@ describe("db > keyed-cache", () => {
     expect(reads).toEqual([false, true]);
   });
 
-  test("size reports the number of cached records", async () => {
+  it("size reports the number of cached records", async () => {
     const { cache } = build([row(1), row(2)]);
     expect(cache.size()).toBe(0);
     await cache.getById(1);
@@ -247,7 +247,7 @@ describe("db > keyed-cache", () => {
     expect(cache.size()).toBe(2);
   });
 
-  test("a single-record fetch racing an invalidation is returned but not cached", async () => {
+  it("a single-record fetch racing an invalidation is returned but not cached", async () => {
     // A controllable fetch lets us land an invalidate() between the fetch
     // starting and resolving — the in-flight row predates the write, so it must
     // be handed back to this caller but NOT installed into the cache.
@@ -270,7 +270,7 @@ describe("db > keyed-cache", () => {
     expect(cache.size()).toBe(0); // but it was not cached
   });
 
-  test("a whole-set load racing an invalidation is returned but not cached", async () => {
+  it("a whole-set load racing an invalidation is returned but not cached", async () => {
     let release!: (r: Row[]) => void;
     const { base } = makeFetchers([]);
     const cache = createKeyedCache<Row>({
@@ -290,7 +290,7 @@ describe("db > keyed-cache", () => {
     expect(cache.size()).toBe(0); // snapshot was discarded
   });
 
-  test("defaults the clock to wall time when none is injected", async () => {
+  it("defaults the clock to wall time when none is injected", async () => {
     const { base, calls } = makeFetchers([row(1)]);
     const cache = createKeyedCache<Row>({ ...base, ttlMs: 60_000 });
     await cache.getById(1);

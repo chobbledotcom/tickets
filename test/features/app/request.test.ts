@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -50,7 +50,7 @@ const brokenBodyPost = (path: string): Request =>
 describeWithEnv("request pipeline", { db: true }, () => {
   const errors = setupErrorSpy();
 
-  test("runs an ordinary page through routing and response security", async () => {
+  it("runs an ordinary page through routing and response security", async () => {
     await enablePublicSite();
     const response = await handleRequest(mockRequest("/"));
     expect(response.status).toBe(200);
@@ -59,7 +59,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  test("keeps ticket pages embeddable inside the request scopes", async () => {
+  it("keeps ticket pages embeddable inside the request scopes", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     const response = await handleRequest(
       mockRequest(`/ticket/${listing.slug}`),
@@ -69,7 +69,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(response.headers.get("x-robots-tag")).toBe("index, follow");
   });
 
-  test("uses the configured payment provider in response security", async () => {
+  it("uses the configured payment provider in response security", async () => {
     await settings.update.paymentProvider("square");
     await settings.update.square.sandbox(true);
     const response = await handleRequest(mockRequest("/"));
@@ -79,7 +79,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     );
   });
 
-  test("rejects a body-bearing POST with no content type", async () => {
+  it("rejects a body-bearing POST with no content type", async () => {
     const request = new Request("http://localhost/admin/login", {
       body: new Uint8Array([1]),
       method: "POST",
@@ -91,7 +91,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     assertStringIncludes(await response.text(), "Invalid Content-Type");
   });
 
-  test("redirects a tracked GET before touching the database", async () => {
+  it("redirects a tracked GET before touching the database", async () => {
     const queries: string[] = [];
     const restore = recordQueries(queries);
     let response: Response;
@@ -107,14 +107,14 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(queries).toEqual([]);
   });
 
-  test("does not clean tracking parameters from a POST", async () => {
+  it("does not clean tracking parameters from a POST", async () => {
     const response = await handleRequest(
       mockFormRequest("/admin/login?utm_source=test", { password: "test" }),
     );
     expect(response.status).not.toBe(301);
   });
 
-  test("serves the migration page while another request owns the lock", async () => {
+  it("serves the migration page while another request owns the lock", async () => {
     await withMigrationLock(async () => {
       const response = await handleRequest(mockRequest("/"));
       expect(response.status).toBe(503);
@@ -130,20 +130,20 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(errors.calls.length).toBe(0);
   };
 
-  test("answers a POST to a path nothing serves with a bare 404 and no error", async () => {
+  it("answers a POST to a path nothing serves with a bare 404 and no error", async () => {
     await expectBareSilent404("/signin");
   });
 
-  test("fast-404s a body-bearing POST to a GET-only static asset", async () => {
+  it("fast-404s a body-bearing POST to a GET-only static asset", async () => {
     await expectBareSilent404("/favicon.ico");
   });
 
-  test("fast-404s a body-bearing POST to a GET-only page", async () => {
+  it("fast-404s a body-bearing POST to a GET-only page", async () => {
     await expectBareSilent404("/");
     await expectBareSilent404("/listings");
   });
 
-  test("fast-404s a valid form POST to a GET-only page before any database work", async () => {
+  it("fast-404s a valid form POST to a GET-only page before any database work", async () => {
     const queries: string[] = [];
     const restore = recordQueries(queries);
     let response: Response;
@@ -157,7 +157,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(queries).toEqual([]);
   });
 
-  test("still reports a body that dies on a route the app serves", async () => {
+  it("still reports a body that dies on a route the app serves", async () => {
     using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
     const response = await handleRequest(brokenBodyPost("/payment/webhook"));
 
@@ -165,7 +165,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     await expectTemporaryError(false)(response);
   });
 
-  test("keeps the styled 404 page for GET and HEAD probes", async () => {
+  it("keeps the styled 404 page for GET and HEAD probes", async () => {
     const get = await handleRequest(mockRequest("/signin"));
     expect(get.status).toBe(404);
     assertStringIncludes(await get.text(), "Not Found");
@@ -178,7 +178,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
   });
 
   for (const method of ["GET", "HEAD"]) {
-    test(`refreshes a generic ${method} failure`, async () => {
+    it(`refreshes a generic ${method} failure`, async () => {
       const { getDb } = await import("#db/client.ts");
       using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
       using _fault = stub(getDb(), "execute", () => {
@@ -192,7 +192,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     });
   }
 
-  test("an exhausted transport failure keeps the auto-refresh page and groups its report", async () => {
+  it("an exhausted transport failure keeps the auto-refresh page and groups its report", async () => {
     const { getDb } = await import("#db/client.ts");
     using _env = withEnv({
       SENTRY_URL: "https://abc123@bugs.example.test/2",
@@ -225,7 +225,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     }
   });
 
-  test("rethrows unexpected errors in test mode", async () => {
+  it("rethrows unexpected errors in test mode", async () => {
     const { getDb } = await import("#db/client.ts");
     const { invalidateListingsCache } = await import("#db/listings/records.ts");
     invalidateListingsCache();
@@ -244,7 +244,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     }
   });
 
-  test("turns a busy database error into the retry page", async () => {
+  it("turns a busy database error into the retry page", async () => {
     const { DatabaseBusyError } = await import("#db/busy-error.ts");
     const { getDb } = await import("#db/client.ts");
     const executeStub = stub(getDb(), "execute", () => {
@@ -266,7 +266,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     }
   });
 
-  test("clears an unusable session and sends the user to login", async () => {
+  it("clears an unusable session and sends the user to login", async () => {
     await deleteSetting(CONFIG_KEYS.WRAPPED_PRIVATE_KEY);
     const response = await handleRequest(
       mockRequest("/admin", { headers: { cookie: await testCookie() } }),
@@ -277,7 +277,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expectIncludesAll(cookie, ["session=", "Max-Age=0"]);
   });
 
-  test("redirects an unsupported setup request while setup is incomplete", async () => {
+  it("redirects an unsupported setup request while setup is incomplete", async () => {
     await deleteSetting(CONFIG_KEYS.SETUP_COMPLETE);
     settings.setup.clearCache();
 
@@ -289,7 +289,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(response.headers.get("location")).toBe("/setup");
   });
 
-  test("reads and clears a keyed flash cookie", async () => {
+  it("reads and clears a keyed flash cookie", async () => {
     const cookie = buildFlashCookie("notice", "Saved from cookie", true).split(
       ";",
     )[0]!;

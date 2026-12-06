@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { releaseMigrationLock } from "#db/migrations/lock.ts";
 import {
@@ -30,7 +30,7 @@ import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 describe("db > migrations > runner", () => {
   const debugSpy = useDebugLogSpy();
-  test("waits a little longer before each fresh verify snapshot", () => {
+  it("waits a little longer before each fresh verify snapshot", () => {
     // The waits are what let a lagging schema settle; zero waits would retry
     // against the same stale snapshot every time.
     expect([...VERIFY_RETRY_BACKOFF_MS]).toEqual([50, 150, 350]);
@@ -44,7 +44,7 @@ describe("db > migrations > runner", () => {
       verify,
     });
 
-    test("retries a transient verify failure and then resolves", async () => {
+    it("retries a transient verify failure and then resolves", async () => {
       let attempts = 0;
       await withVirtualBackoff(() =>
         verifyMigrationWithRetry(
@@ -79,7 +79,7 @@ describe("db > migrations > runner", () => {
       return attempts;
     };
 
-    test("says which attempt failed, and stays quiet on the last one", async () => {
+    it("says which attempt failed, and stays quiet on the last one", async () => {
       await verifyAlwaysFailing();
 
       const retryLines = debugMessages(debugSpy())
@@ -92,7 +92,7 @@ describe("db > migrations > runner", () => {
       ).toEqual(["1", "2", "3"]);
     });
 
-    test("rethrows after exhausting every retry", async () => {
+    it("rethrows after exhausting every retry", async () => {
       // One initial attempt plus one per backoff entry.
       expect(await verifyAlwaysFailing()).toBe(
         VERIFY_RETRY_BACKOFF_MS.length + 1,
@@ -109,7 +109,7 @@ describe("db > migrations > runner", () => {
       ...overrides,
     });
 
-    test("resolves a transient verify-lag without re-running up()", async () => {
+    it("resolves a transient verify-lag without re-running up()", async () => {
       // Pure verify-lag: up() did its work, only verify()'s snapshot lagged.
       // up() must NOT be re-run (it may recopy large tables), so the cheap verify
       // retry alone resolves it.
@@ -171,13 +171,13 @@ describe("db > migrations > runner", () => {
       return upCalls;
     };
 
-    test("re-runs up() once when verify keeps failing, so a skipped index recovers", async () => {
+    it("re-runs up() once when verify keeps failing, so a skipped index recovers", async () => {
       // Twice — once initially, once to repair — never once per retry. It
       // resolving at all is what says the second up() created the index.
       expect(await repairsASkippedIndex()).toBe(2);
     });
 
-    test("says it is re-running up(), and what verify was still missing", async () => {
+    it("says it is re-running up(), and what verify was still missing", async () => {
       // Without this line the log shows a migration running, then nothing until
       // it either passes or fails, with no sign that up() was tried again.
       await repairsASkippedIndex();
@@ -192,7 +192,7 @@ describe("db > migrations > runner", () => {
       ).toBe(true);
     });
 
-    test("rethrows the original error after re-running up() once and still failing", async () => {
+    it("rethrows the original error after re-running up() once and still failing", async () => {
       let upCalls = 0;
       let verifyAttempts = 0;
       await expect(
@@ -245,7 +245,7 @@ describeWithEnv(
     const debugSpy = useDebugLogSpy();
     const debugLines = (): string[] => debugMessages(debugSpy()).map(String);
 
-    test("only the unrecorded migrations are outstanding", async () => {
+    it("only the unrecorded migrations are outstanding", async () => {
       expect(await missingMigrations()).toEqual([]);
 
       await forgetMigration(FIRST_MIGRATION_ID);
@@ -258,7 +258,7 @@ describeWithEnv(
       }
     });
 
-    test("baselining names how many already-applied migrations it recorded", async () => {
+    it("baselining names how many already-applied migrations it recorded", async () => {
       try {
         await forgetMigration(FIRST_MIGRATION_ID);
 
@@ -273,7 +273,7 @@ describeWithEnv(
       }
     });
 
-    test("baselining refuses to vouch for a schema that does not match", async () => {
+    it("baselining refuses to vouch for a schema that does not match", async () => {
       await forgetMigration(FIRST_MIGRATION_ID);
       await breakLiveSchema();
       try {
@@ -290,7 +290,7 @@ describeWithEnv(
       }
     });
 
-    test("running a migration says which one is running", async () => {
+    it("running a migration says which one is running", async () => {
       const lockToken = await takeMigrationLock();
       try {
         await runPendingMigrations(
@@ -313,7 +313,7 @@ describeWithEnv(
       }
     });
 
-    test("reports the failure and the lost progress together", async () => {
+    it("reports the failure and the lost progress together", async () => {
       // The lease is not held, so recording the finished migration fails too.
       const error = await runPendingMigrations(
         [
@@ -339,7 +339,7 @@ describeWithEnv(
       );
     });
 
-    test("records the finished migrations then rethrows the failure", async () => {
+    it("records the finished migrations then rethrows the failure", async () => {
       // The lease IS held, so the finished migration's progress is recorded;
       // the original failure is what surfaces, not a recording error.
       const lockToken = await takeMigrationLock();
@@ -380,7 +380,7 @@ describeWithEnv(
       }
     });
 
-    test("stale markers are restored once the schema checks out", async () => {
+    it("stale markers are restored once the schema checks out", async () => {
       await staleSchemaHash();
 
       await restoreStaleSchemaMarkers();
@@ -391,7 +391,7 @@ describeWithEnv(
       ]);
     });
 
-    test("stale markers are left alone when the schema does not match", async () => {
+    it("stale markers are left alone when the schema does not match", async () => {
       await staleSchemaHash();
       await breakLiveSchema();
       try {

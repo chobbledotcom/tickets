@@ -1,4 +1,4 @@
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -7,7 +7,7 @@ import { createTestAgentSession } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin logout)", { db: true }, () => {
   describe("GET /admin/logout", () => {
-    test("shows confirmation page to delivery agents", async () => {
+    it("shows confirmation page to delivery agents", async () => {
       const { cookie } = await createTestAgentSession();
 
       const response = await handleRequest(

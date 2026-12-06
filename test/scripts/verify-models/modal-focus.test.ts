@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type FocusFacts,
   focusDomain,
@@ -52,7 +52,7 @@ const differing = <Row>(clean: readonly Row[], corrupted: readonly Row[]) =>
   );
 
 describe("modal focus production facts", () => {
-  test("declares every screen and every event, including unchanged outcomes", () => {
+  it("declares every screen and every event, including unchanged outcomes", () => {
     // The empty screen, and 15 stacks of windows with two holders of the focus.
     expect(facts.snapshots).toHaveLength(31);
     expect(focusEvents).toHaveLength(10);
@@ -76,7 +76,7 @@ describe("modal focus production facts", () => {
     expect(modalTargets(facts)).toHaveLength(31);
   });
 
-  test("reaches every declared screen from the empty screen", () => {
+  it("reaches every declared screen from the empty screen", () => {
     const reachedIds = new Set([0]);
     for (let size = 0; size !== reachedIds.size; ) {
       size = reachedIds.size;
@@ -88,7 +88,7 @@ describe("modal focus production facts", () => {
     expect(focusDomain[0]).toBe(EMPTY_SCREEN);
   });
 
-  test("every edge links an actual reducer result to its declared screen", () => {
+  it("every edge links an actual reducer result to its declared screen", () => {
     for (const edge of facts.edges) {
       const observed = transitionScreen(
         requireValue(focusDomain[edge.source], "Missing source screen"),
@@ -102,7 +102,7 @@ describe("modal focus production facts", () => {
     }
   });
 
-  test("an open or a raise gives a window the focus", () => {
+  it("an open or a raise gives a window the focus", () => {
     const empty = screenId("page");
     expect(reached(empty, OPEN.a)).toBe(screenId("window", "a"));
     // A raise and a second open both bring the window to the top.
@@ -116,7 +116,7 @@ describe("modal focus production facts", () => {
     expect(reached(screenId("page", "a"), RAISE.c)).toBe(screenId("page", "a"));
   });
 
-  test("a press on the page gives the page the focus and moves no window", () => {
+  it("a press on the page gives the page the focus and moves no window", () => {
     expect(reached(screenId("window", "a", "b"), PRESS)).toBe(
       screenId("page", "a", "b"),
     );
@@ -126,7 +126,7 @@ describe("modal focus production facts", () => {
     expect(reached(screenId("page"), PRESS)).toBe(screenId("page"));
   });
 
-  test("a close keeps the focus, until the last window closes", () => {
+  it("a close keeps the focus, until the last window closes", () => {
     expect(reached(screenId("window", "a", "b"), CLOSE.b)).toBe(
       screenId("window", "a"),
     );
@@ -136,7 +136,7 @@ describe("modal focus production facts", () => {
     expect(reached(screenId("window", "a"), CLOSE.a)).toBe(screenId("page"));
   });
 
-  test("a producer fault reaches the facts, and an outside screen is refused", () => {
+  it("a producer fault reaches the facts, and an outside screen is refused", () => {
     const stuck = focusFacts((screen, event) =>
       event.type === "focus-page" ? screen : transitionScreen(screen, event),
     );
@@ -160,7 +160,7 @@ describe("modal focus production facts", () => {
     ).toThrow("Unknown window identity");
   });
 
-  test("the bright control corrupts exactly one dim flag and no edge", () => {
+  it("the bright control corrupts exactly one dim flag and no edge", () => {
     const corrupted: FocusFacts = twoBrightFocusFacts(facts);
     expect(corrupted.edges).toEqual(facts.edges);
     expect(differing(facts.snapshots, corrupted.snapshots)).toEqual([
@@ -174,7 +174,7 @@ describe("modal focus production facts", () => {
     ]);
   });
 
-  test("the focus control corrupts exactly one press and keeps its target declared", () => {
+  it("the focus control corrupts exactly one press and keeps its target declared", () => {
     const corrupted = stuckFocusFacts(facts);
     const id = screenId("window", "a");
     expect(corrupted.snapshots).toEqual(facts.snapshots);
@@ -183,7 +183,7 @@ describe("modal focus production facts", () => {
     ]);
   });
 
-  test("registration loads the lazy model and every control", async () => {
+  it("registration loads the lazy model and every control", async () => {
     const registered = requireValue(
       VERIFICATION_MODULES.find(({ module }) => module === "ModalFocus"),
       "ModalFocus is not registered",

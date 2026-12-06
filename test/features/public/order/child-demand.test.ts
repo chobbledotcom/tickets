@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { N_PLUS_ONE_THRESHOLD } from "#db/query-log.ts";
 import {
@@ -53,7 +53,7 @@ describeWithEnv(
     describe("GET /order/availability", () => {
       enablePublicOrder();
 
-      test("blocks the second parent that contends for one shared child pool", async () => {
+      it("blocks the second parent that contends for one shared child pool", async () => {
         // One child spot: one parent's auto-filled unit takes it, so the other
         // parent no longer fits beside the selection.
         const { parentA, parentB } = await sharedChildParents("Shared Kit", 1);
@@ -66,7 +66,7 @@ describeWithEnv(
         });
       });
 
-      test("keeps a parent available when the shared child has room", async () => {
+      it("keeps a parent available when the shared child has room", async () => {
         const { parentA, parentB } = await sharedChildParents("Roomy Kit", 5);
 
         const data = await fetchAvailability(`select_${parentA.id}=1`);
@@ -78,7 +78,7 @@ describeWithEnv(
         });
       });
 
-      test("a blocked alternative names its remover when a wider one never fits", async () => {
+      it("a blocked alternative names its remover when a wider one never fits", async () => {
         // The card's two-day span can never fit: its second day is already
         // sold. The one-day span fits a fresh pool, but the cart's selection
         // holds the shared group's first day — the card names that
@@ -119,7 +119,7 @@ describeWithEnv(
         });
       });
 
-      test("a child that is not the sole bookable one adds no demand", async () => {
+      it("a child that is not the sole bookable one adds no demand", async () => {
         // Two bookable children: the form asks the buyer to choose, so no
         // child quantity is certain yet and the gallery must not charge one.
         // A wrong fold on Kit would take its only spot and block the rival.
@@ -144,7 +144,7 @@ describeWithEnv(
         });
       });
 
-      test("a package charges the child its member parent auto-folds", async () => {
+      it("a package charges the child its member parent auto-folds", async () => {
         // The bundle's member is a parent with one bookable child: the form
         // auto-fills the child with the member's quantity. One bundle takes
         // the child's only spot, so the rival parent cannot join it.
@@ -176,7 +176,7 @@ describeWithEnv(
         });
       });
 
-      test("a sole daily child that cannot serve the chosen date blocks its parent", async () => {
+      it("a sole daily child that cannot serve the chosen date blocks its parent", async () => {
         // The fold is judged date-less, so the demand is charged, and the
         // child's per-date remaining reads zero on a date its calendar
         // refuses — the parent reads sold out for that date, as the form
@@ -212,7 +212,7 @@ describeWithEnv(
         });
       });
 
-      test("charges the sole child when the parent only books two days", async () => {
+      it("charges the sole child when the parent only books two days", async () => {
         // Both parents price one length: 2 days, and their sole child serves
         // exactly 2 days. The form folds the child at 2 days under the
         // selected parent, so its unit leaves the child pool and the rival
@@ -248,7 +248,7 @@ describeWithEnv(
         });
       });
 
-      test("judges the folded child over the fixed parent's three days", async () => {
+      it("judges the folded child over the fixed parent's three days", async () => {
         // The fixed 3-day parent folds its sole customisable child at 3 days,
         // so the child's pool must cover every day of that span: a child full
         // on the second day reads unavailable, as the form refuses it.
@@ -265,7 +265,7 @@ describeWithEnv(
         });
       });
 
-      test("charges the child at the span the form can book", async () => {
+      it("charges the child at the span the form can book", async () => {
         // The customisable parent offers 1-3 days and its sole child serves
         // only one day: the form can book the parent at one day and folds
         // the child there, so that unit leaves the child pool and the rival
@@ -295,7 +295,7 @@ describeWithEnv(
         });
       });
 
-      test("a customisable parent folds its child at the one span the child serves", async () => {
+      it("a customisable parent folds its child at the one span the child serves", async () => {
         // The parent prices 1-3 days; its sole required child prices only
         // one day, and a fixed one-day rival parent requires the same child.
         // The form can book the parent at one day only, folding the child
@@ -331,7 +331,7 @@ describeWithEnv(
         });
       });
 
-      test("judges each fixed parent over the span its own fold occupies", async () => {
+      it("judges each fixed parent over the span its own fold occupies", async () => {
         // A one-day and a three-day parent share a customisable child with
         // one spot; the child is free on the start day and full the day
         // after. The one-day parent's fold needs the child on the start day
@@ -357,7 +357,7 @@ describeWithEnv(
         });
       });
 
-      test("a child that cannot hold the parent's span refuses the start date", async () => {
+      it("a child that cannot hold the parent's span refuses the start date", async () => {
         // The fixed three-day parent's sole customisable child serves early
         // weekdays only: starting Wednesday, the span runs into days the
         // child refuses, and the form cannot book it — the parent reads sold
@@ -380,7 +380,7 @@ describeWithEnv(
     describe("loadOrderCatalog", () => {
       enablePublicOrder();
 
-      test("reads many parents' shared child once, not once per parent", async () => {
+      it("reads many parents' shared child once, not once per parent", async () => {
         // A capped group makes each per-parent child hydration read the
         // group's remaining again: one parent past the N+1 guard (25) would
         // cross it before the fold charges a single unit.

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { fillSoldOutListing } from "#test/integration/server/payments/_shared-setup.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
@@ -24,12 +24,12 @@ import {
 
 describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
   describe("GET /payment/success", () => {
-    test("returns error for missing session_id", async () => {
+    it("returns error for missing session_id", async () => {
       const response = await handleRequest(mockRequest("/payment/success"));
       await expectHtmlResponse(response, 400, "Invalid payment callback");
     });
 
-    test("returns error when no provider configured", async () => {
+    it("returns error when no provider configured", async () => {
       const response = await handleRequest(
         mockRequest("/payment/success?session_id=cs_invalid"),
       );
@@ -40,7 +40,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("returns error when session not found", async () => {
+    it("returns error when session not found", async () => {
       await setupStripe();
       // When session ID doesn't exist in Stripe, retrieveCheckoutSession returns null
       const response = await handleRequest(
@@ -53,7 +53,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("shows the waiting page when the payment is not verified yet", async () => {
+    it("shows the waiting page when the payment is not verified yet", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -88,7 +88,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("returns error for invalid session metadata", async () => {
+    it("returns error for invalid session metadata", async () => {
       await setupStripe();
 
       await withMocks(
@@ -113,7 +113,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("rejects payment for inactive listing and refunds", async () => {
+    it("rejects payment for inactive listing and refunds", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -156,7 +156,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("refunds payment when listing is sold out at confirmation time", async () => {
+    it("refunds payment when listing is sold out at confirmation time", async () => {
       // A sold-out listing: confirmation must refund because no spot remains.
       const listing = await fillSoldOutListing();
 

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { holidayRecord, holidayRule } from "#shared/records/holidays.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -38,7 +38,7 @@ describeRuleCases("the holiday rule", holidayRule, [
 ]);
 
 describeRecord(holidayRecord, "Holiday", "Holiday name", () => {
-  test("creates a holiday and logs it with the holiday name", async () => {
+  it("creates a holiday and logs it with the holiday name", async () => {
     const input = holidayInput("Summer", "2026-07-01", "2026-07-02");
 
     expect(await holidayRecord.create(input)).toEqual({

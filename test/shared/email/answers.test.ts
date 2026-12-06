@@ -3,7 +3,7 @@
  * questions its own listing asks. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { saveAttendeeAnswers } from "#db/questions/attendee-answers/save.ts";
 import { questionListings } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
@@ -95,7 +95,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     return entries.map((entry) => lines.get(entryKey(entry)));
   };
 
-  test("shows the chosen answer of a question the listing asks", async () => {
+  it("shows the chosen answer of a question the listing asks", async () => {
     const { attendee, listing } = await buyerWithChosenAnswer("Fete");
 
     expect(await shownLines(attendee.id, [listing])).toEqual([
@@ -103,7 +103,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  test("keeps a question off a listing it was not assigned to", async () => {
+  it("keeps a question off a listing it was not assigned to", async () => {
     const { attendee, listing: asking } = await bookedBuyer("Asking");
     const other = await createTestListing({ name: "Other" });
     const { answerId } = await seedChoiceQuestion([asking.id]);
@@ -112,14 +112,14 @@ describeWithEnv("order answer lines", { db: true }, () => {
     expect(await shownLines(attendee.id, [other])).toEqual([[]]);
   });
 
-  test("skips a question the attendee left unanswered", async () => {
+  it("skips a question the attendee left unanswered", async () => {
     const { attendee, listing } = await bookedBuyer("Fete");
     await seedChoiceQuestion([listing.id]);
 
     expect(await shownLines(attendee.id, [listing])).toEqual([[]]);
   });
 
-  test("places each entry's answers under its own listing", async () => {
+  it("places each entry's answers under its own listing", async () => {
     const { attendee, listing: first } = await bookedBuyer("One");
     const second = await createTestListing({ name: "Two" });
     const onFirst = await seedChoiceQuestion([first.id], "Diet?");
@@ -132,7 +132,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  test("names a item answer in a package by its package", async () => {
+  it("names a item answer in a package by its package", async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });
     const { question } = await seedListingLevelQuestion(
@@ -159,7 +159,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  test("names the dates of two answers for the same listing", async () => {
+  it("names the dates of two answers for the same listing", async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const { question } = await seedListingLevelQuestion([listing.id], "Note");
     const first = "2027-01-02";
@@ -195,7 +195,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ]);
   });
 
-  test("names the package of a row that rests under a parent", async () => {
+  it("names the package of a row that rests under a parent", async () => {
     const { attendee, listing } = await bookedBuyer("Hall");
     const pack = await createTestGroup({ isPackage: true, name: "Party Pack" });
     const { question } = await seedListingLevelQuestion(
@@ -244,7 +244,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
   ];
 
   for (const [name, fieldFor, words, packageId, parentId] of MISSING_NAMES) {
-    test(`names a line by its number when it rests under ${name}`, async () => {
+    it(`names a line by its number when it rests under ${name}`, async () => {
       const { attendee, listing } = await bookedBuyer("Hall");
       const { question } = await seedListingLevelQuestion(
         [listing.id],
@@ -284,7 +284,7 @@ describeWithEnv("order answer lines", { db: true }, () => {
     ];
 
   for (const [name, entryCount, freeTexts] of TWO_READS) {
-    test(`spends fixed database reads ${name}`, async () => {
+    it(`spends fixed database reads ${name}`, async () => {
       const { attendee, listing } = await buyerWithChosenAnswer("Fete");
       const entry = makeTestEntry({ id: listing.id }, { id: attendee.id });
 
@@ -312,13 +312,13 @@ describe("entryAnswerLines", () => {
   const entry = makeTestEntry({ id: 3 }, { id: 9 });
   const line = { question: "Diet?", text: "Vegan" };
 
-  test("reads one entry's lines", () => {
+  it("reads one entry's lines", () => {
     expect(
       entryAnswerLines(new Map([[entryKey(entry), [line]]]))(entry),
     ).toEqual([line]);
   });
 
-  test("throws for a booking row the loader never filled", () => {
+  it("throws for a booking row the loader never filled", () => {
     expect(() => entryAnswerLines(new Map())(entry)).toThrow(
       `Missing map key ${entryKey(entry)}`,
     );
@@ -326,7 +326,7 @@ describe("entryAnswerLines", () => {
 });
 
 describe("eachAnswerOnce", () => {
-  test("keeps the first of two equal lines and every different one", () => {
+  it("keeps the first of two equal lines and every different one", () => {
     const vegan = { question: "Diet?", text: "Vegan" };
     expect(
       eachAnswerOnce([

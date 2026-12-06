@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   signAttachmentUrl,
@@ -20,19 +20,19 @@ describe("signAttachmentUrl", () => {
     fakeTime.restore();
   });
 
-  test("produces URL with correct path format", async () => {
+  it("produces URL with correct path format", async () => {
     const url = await signAttachmentUrl(42, 7);
     expect(url).toMatch(/^\/attachment\/42\?a=7&exp=\d+&sig=.+$/);
   });
 
-  test("includes numeric expiry timestamp roughly 3600s in the future", async () => {
+  it("includes numeric expiry timestamp roughly 3600s in the future", async () => {
     const url = await signAttachmentUrl(1, 2);
     const exp = Number.parseInt(matchGroup(url, /exp=(\d+)/), 10);
     const nowS = Math.floor(1700000000000 / 1000);
     expect(exp - nowS).toBe(3600);
   });
 
-  test("generates unique signatures for different listing/attendee combos", async () => {
+  it("generates unique signatures for different listing/attendee combos", async () => {
     const url1 = await signAttachmentUrl(1, 2);
     const url2 = await signAttachmentUrl(1, 3);
     const url3 = await signAttachmentUrl(2, 2);
@@ -44,7 +44,7 @@ describe("signAttachmentUrl", () => {
     expect(sig2).not.toBe(sig3);
   });
 
-  test("uses base64url encoding in signature", async () => {
+  it("uses base64url encoding in signature", async () => {
     const url = await signAttachmentUrl(1, 2);
     const sig = new URL(`http://x${url}`).searchParams.get("sig")!;
     expect(sig).not.toMatch(/[+/=]/);
@@ -70,11 +70,11 @@ describe("verifyAttachmentUrl", () => {
     return verifyAttachmentUrl(5, 10, params.get("exp")!, params.get("sig")!);
   };
 
-  test("accepts a freshly signed URL's parameters", async () => {
+  it("accepts a freshly signed URL's parameters", async () => {
     expect(await signAndVerify()).toBe(true);
   });
 
-  test("rejects tampered signature", async () => {
+  it("rejects tampered signature", async () => {
     const url = await signAttachmentUrl(5, 10);
     const params = new URL(`http://x${url}`).searchParams;
     const tampered = `${params.get("sig")?.slice(0, -4)}XXXX`;
@@ -87,7 +87,7 @@ describe("verifyAttachmentUrl", () => {
     expect(result).toBe(false);
   });
 
-  test("rejects wrong listing ID", async () => {
+  it("rejects wrong listing ID", async () => {
     const url = await signAttachmentUrl(5, 10);
     const params = new URL(`http://x${url}`).searchParams;
     const result = await verifyAttachmentUrl(
@@ -99,7 +99,7 @@ describe("verifyAttachmentUrl", () => {
     expect(result).toBe(false);
   });
 
-  test("rejects wrong attendee ID", async () => {
+  it("rejects wrong attendee ID", async () => {
     const url = await signAttachmentUrl(5, 10);
     const params = new URL(`http://x${url}`).searchParams;
     const result = await verifyAttachmentUrl(
@@ -111,22 +111,22 @@ describe("verifyAttachmentUrl", () => {
     expect(result).toBe(false);
   });
 
-  test("rejects expired URL", async () => {
+  it("rejects expired URL", async () => {
     expect(await signAndVerify(() => fakeTime.tick(3601 * 1000))).toBe(false);
   });
 
-  test("rejects non-numeric exp", async () => {
+  it("rejects non-numeric exp", async () => {
     const result = await verifyAttachmentUrl(5, 10, "notanumber", "somesig");
     expect(result).toBe(false);
   });
 
-  test("rejects exp far in the future beyond MAX_AGE_S + 60", async () => {
+  it("rejects exp far in the future beyond MAX_AGE_S + 60", async () => {
     const farFutureExp = String(Math.floor(1700000000000 / 1000) + 3600 + 61);
     const result = await verifyAttachmentUrl(5, 10, farFutureExp, "somesig");
     expect(result).toBe(false);
   });
 
-  test("rejects empty string sig", async () => {
+  it("rejects empty string sig", async () => {
     const url = await signAttachmentUrl(5, 10);
     const params = new URL(`http://x${url}`).searchParams;
     const result = await verifyAttachmentUrl(5, 10, params.get("exp")!, "");

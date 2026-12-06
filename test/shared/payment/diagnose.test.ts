@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { refundOutcomeOf } from "#payment/diagnose.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import {
@@ -138,12 +138,12 @@ describe("what charges alone come to, with no agreed total", () => {
   ];
 
   for (const [name, charges, expected] of readings) {
-    test(`calls ${name} ${expected}`, () => {
+    it(`calls ${name} ${expected}`, () => {
       expect(verdict(...charges)).toBe(expected);
     });
   }
 
-  test("parks a reading holding two refunds in flight for owner review", () => {
+  it("parks a reading holding two refunds in flight for owner review", () => {
     expect(
       verdict(
         chargeMoneyWith({ refunds: [stillGoing(40), stillGoing(40, "re_2")] }),

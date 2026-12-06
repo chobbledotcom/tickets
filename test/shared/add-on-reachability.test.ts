@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
@@ -62,7 +62,7 @@ const deactivateListing = (
   tx.execute(sql`UPDATE listings SET active = 0 WHERE id = ${listingId}`);
 
 describeWithEnv("add-on reachability guards", { db: true }, () => {
-  test("rejects moving a parent away from its group-scoped child add-on", async () => {
+  it("rejects moving a parent away from its group-scoped child add-on", async () => {
     const { child, parent } = await groupScopedAddOn();
     await listingChildren.setIds(parent.id, [child.id]);
 
@@ -73,7 +73,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     );
   });
 
-  test("rejects moving a child into a group-scoped add-on its parent cannot offer", async () => {
+  it("rejects moving a child into a group-scoped add-on its parent cannot offer", async () => {
     const { child } = await linkedParentChild();
     const group = await createTestGroup({ name: "Child Destination" });
     await linkGroupAddOn(group.id);
@@ -85,7 +85,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     );
   });
 
-  test("blocks deactivating a standalone child that is its add-on's only page", async () => {
+  it("blocks deactivating a standalone child that is its add-on's only page", async () => {
     const { child } = await soloChildAddOn();
 
     await expect(
@@ -93,7 +93,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     ).resolves.toBe(childAddOnError("Child-only extra"));
   });
 
-  test("blocks clearing the standalone flag when it is the add-on's only page", async () => {
+  it("blocks clearing the standalone flag when it is the add-on's only page", async () => {
     const { child } = await soloChildAddOn();
 
     await expect(
@@ -101,7 +101,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     ).resolves.toBe(childAddOnError("Child-only extra"));
   });
 
-  test("blocks deactivating a standalone child through the save guard", async () => {
+  it("blocks deactivating a standalone child through the save guard", async () => {
     const { child } = await soloChildAddOn();
 
     await expect(saveGuard(child.id, { active: false })).resolves.toBe(
@@ -109,7 +109,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     );
   });
 
-  test("blocks an edit that deactivates an ordinary page rescuing a child add-on", async () => {
+  it("blocks an edit that deactivates an ordinary page rescuing a child add-on", async () => {
     const { thatPage } = await rescuingPageSetup();
 
     await expect(saveGuard(thatPage.id, { active: false })).resolves.toBe(
@@ -117,7 +117,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     );
   });
 
-  test("blocks moving an ordinary page out of the group its child add-on needs", async () => {
+  it("blocks moving an ordinary page out of the group its child add-on needs", async () => {
     const { rescuer } = await groupRescuedChildAddOn();
 
     await expect(saveGuard(rescuer.id, { groupIds: [] })).resolves.toBe(
@@ -125,20 +125,20 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     );
   });
 
-  test("allows leaving a group when another page still offers its child add-on", async () => {
+  it("allows leaving a group when another page still offers its child add-on", async () => {
     const { group, rescuer } = await groupRescuedChildAddOn();
     await createTestListing({ groupId: group.id, name: "Second page" });
 
     await expect(saveGuard(rescuer.id, { groupIds: [] })).resolves.toBeNull();
   });
 
-  test("allows saving a standalone child when its page remains available", async () => {
+  it("allows saving a standalone child when its page remains available", async () => {
     const { child } = await soloChildAddOn();
 
     await expect(saveGuard(child.id)).resolves.toBeNull();
   });
 
-  test("allows clearing the standalone flag on a listing that is not a child", async () => {
+  it("allows clearing the standalone flag on a listing that is not a child", async () => {
     const listing = await createTestListing({
       bookableAlone: true,
       name: "Ordinary Page",
@@ -150,7 +150,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     ).resolves.toBeNull();
   });
 
-  test("the save guard throws on an update input with no would-be groups", async () => {
+  it("the save guard throws on an update input with no would-be groups", async () => {
     const { parent } = await groupScopedAddOn();
     const { groupIds: _groupIds, ...input } = await storedInputFor(parent.id);
     await expect(
@@ -160,7 +160,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     );
   });
 
-  test("refuses the second of two page-removing saves inside its write transaction", async () => {
+  it("refuses the second of two page-removing saves inside its write transaction", async () => {
     const { first, second } = await twoRescuingPages();
 
     // The first save alone keeps the add-on reachable through the second page.
@@ -181,7 +181,7 @@ describeWithEnv("add-on reachability guards", { db: true }, () => {
     });
   });
 
-  test("refuses a bulk deactivation whose co-rescuer a concurrent write took offline", async () => {
+  it("refuses a bulk deactivation whose co-rescuer a concurrent write took offline", async () => {
     const { first, second } = await twoRescuingPages();
 
     // Deactivating one page alone leaves the add-on reachable.

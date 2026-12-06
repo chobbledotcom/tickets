@@ -4,7 +4,7 @@ import {
   type Pickle,
 } from "@cucumber/messages";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import sharp from "sharp";
 import {
   buildEvidenceBundle,
@@ -132,7 +132,7 @@ const buildOutlineBundle = async () => {
 };
 
 describe("Cucumber evidence manifest", () => {
-  test("builds the same compact manifest and assets for any message order", async () => {
+  it("builds the same compact manifest and assets for any message order", async () => {
     const fixture = compileEvidenceFeature(validFeature);
     const declarations = parseEvidenceDeclarations(
       [declaration],
@@ -207,7 +207,7 @@ describe("Cucumber evidence manifest", () => {
     );
   });
 
-  test("fails for missing duplicate and unexpected attachments", async () => {
+  it("fails for missing duplicate and unexpected attachments", async () => {
     const fixture = compileEvidenceFeature(validFeature);
     const declarations = parseEvidenceDeclarations(
       [declaration],
@@ -244,7 +244,7 @@ describe("Cucumber evidence manifest", () => {
     );
   });
 
-  test("links an Outline attachment to its row case_id", async () => {
+  it("links an Outline attachment to its row case_id", async () => {
     const bundle = await buildOutlineBundle();
 
     expect(bundle.manifest.captures[0]?.case).toEqual({
@@ -253,7 +253,7 @@ describe("Cucumber evidence manifest", () => {
     });
   });
 
-  test("rejects malformed attachment links and image data", async () => {
+  it("rejects malformed attachment links and image data", async () => {
     const input = await plainBundleInput();
     const withoutAttachmentField = (
       field: "fileName" | "testCaseStartedId",
@@ -322,7 +322,7 @@ describe("Cucumber evidence manifest", () => {
     ).rejects.toThrow("Evidence attachment is not a sized PNG");
   });
 
-  test("sorts captures by their stable capture id", async () => {
+  it("sorts captures by their stable capture id", async () => {
     const second = {
       ...declaration,
       id: "accounting-result",
@@ -346,7 +346,7 @@ describe("Cucumber evidence manifest", () => {
     ]);
   });
 
-  test("replaces stale output with only the public manifest and assets", async () => {
+  it("replaces stale output with only the public manifest and assets", async () => {
     const directory = await Deno.makeTempDir();
     const output = `${directory}/evidence`;
     await Deno.mkdir(output);

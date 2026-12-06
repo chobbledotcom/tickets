@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import {
@@ -46,7 +46,7 @@ const staleListingDraftHtml = async (): Promise<string> => {
 
 describeWithEnv("server bulk email > preview", { db: true }, () => {
   describe("POST /admin/emails/preview", () => {
-    test("saves the draft and redirects to the preview", async () => {
+    it("saves the draft and redirects to the preview", async () => {
       const { response } = await adminFormPost("/admin/emails/preview", {
         audience: "active",
         body: "Hello everyone",
@@ -59,7 +59,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       expect(settings.bulkEmailDraft).not.toBe("");
     });
 
-    test("defaults the audience when none is posted", async () => {
+    it("defaults the audience when none is posted", async () => {
       const { response } = await adminFormPost("/admin/emails/preview", {
         body: "Hello",
         subject: "News",
@@ -67,7 +67,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       expectRedirect(response, "/admin/emails/preview");
     });
 
-    test("rejects an empty subject", async () => {
+    it("rejects an empty subject", async () => {
       const { response } = await adminFormPost("/admin/emails/preview", {
         audience: "active",
         body: "Body",
@@ -83,7 +83,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       );
     });
 
-    test("rejects a posted listing that no longer exists", async () => {
+    it("rejects a posted listing that no longer exists", async () => {
       const { response } = await adminFormPost("/admin/emails/preview", {
         body: "Body",
         listingId: "9999",
@@ -96,7 +96,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       )(response);
     });
 
-    test("rejects a posted non-positive listing id", async () => {
+    it("rejects a posted non-positive listing id", async () => {
       const { response } = await adminFormPost("/admin/emails/preview", {
         body: "Body",
         listingId: "0",
@@ -111,12 +111,12 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
   });
 
   describe("GET /admin/emails/preview", () => {
-    test("redirects to compose when there is no draft", async () => {
+    it("redirects to compose when there is no draft", async () => {
       const response = await adminGet("/admin/emails/preview");
       expectRedirect(response, "/admin/emails");
     });
 
-    test("renders the draft with a working send button when sendable", async () => {
+    it("renders the draft with a working send button when sendable", async () => {
       useResend();
       const listing = await seedListingWithAttendees();
       const html = await postPreviewHtml({
@@ -135,7 +135,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       ]);
     });
 
-    test("BCCs several recipients from the owner's business email", async () => {
+    it("BCCs several recipients from the owner's business email", async () => {
       useResend();
       settings.setForTest({ business_email: "owner@example.com" });
       const listing = await seedListingWithAttendees();
@@ -151,7 +151,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       ]);
     });
 
-    test("addresses a lone recipient directly instead of using BCC", async () => {
+    it("addresses a lone recipient directly instead of using BCC", async () => {
       useResend();
       // A business email is set but must be ignored for a single recipient.
       settings.setForTest({ business_email: "owner@example.com" });
@@ -170,7 +170,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       assert(!html.includes("everyone in BCC"));
     });
 
-    test("resolves the picture reference in the mailto draft", async () => {
+    it("resolves the picture reference in the mailto draft", async () => {
       useResend();
       const image = await makeImage("Poster [blue]");
       const listing = await seedSingleAttendeeListing();
@@ -189,7 +189,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       );
     });
 
-    test("shows the picture in the message preview", async () => {
+    it("shows the picture in the message preview", async () => {
       useResend();
       const image = await makeImage("Poster");
       const listing = await seedSingleAttendeeListing();
@@ -202,7 +202,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       assertStringIncludes(html, `src="/image/${image.filename}"`);
     });
 
-    test("keeps a reference inside code as code in the mailto draft", async () => {
+    it("keeps a reference inside code as code in the mailto draft", async () => {
       useResend();
       const image = await makeImage("Poster");
       const listing = await seedSingleAttendeeListing();
@@ -221,13 +221,13 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       ]);
     });
 
-    test("omits the address list when there are no recipients", async () => {
+    it("omits the address list when there are no recipients", async () => {
       useResend();
       const html = await staleListingDraftHtml();
       assert(!html.includes('class="recipient-emails"'));
     });
 
-    test("disables sending and explains marketing when not sendable", async () => {
+    it("disables sending and explains marketing when not sendable", async () => {
       const listing = await seedListingWithAttendees();
       const html = await postPreviewHtml({
         body: "Promo time",
@@ -242,7 +242,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       ]);
     });
 
-    test("shows the audience description for an audience send", async () => {
+    it("shows the audience description for an audience send", async () => {
       useResend();
       await seedSingleAttendeeListing();
       const html = await postPreviewHtml({
@@ -264,7 +264,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
      * same thing in the owner's terms; this owns the direct cover of the
      * branch, which a Cucumber journey may never be the only one of.
      */
-    test("notes how many unsubscribed recipients are skipped", async () => {
+    it("notes how many unsubscribed recipients are skipped", async () => {
       useResend();
       await seedMarketingDraftWithUnsubscriber();
       const html = await getPreviewHtml();
@@ -275,7 +275,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       ]);
     });
 
-    test("skips nobody when the same audience gets a plain send", async () => {
+    it("skips nobody when the same audience gets a plain send", async () => {
       useResend();
       const listing = await seedMarketingDraftWithUnsubscriber();
       // Same audience, same unsubscriber, but not marketing. The
@@ -293,7 +293,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       assertStringIncludes(html, "2 recipients");
     });
 
-    test("labels a target whose listing has since been deleted", async () => {
+    it("labels a target whose listing has since been deleted", async () => {
       useResend();
       const html = await staleListingDraftHtml();
       assertStringIncludes(html, "Listing customers");

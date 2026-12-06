@@ -1,6 +1,6 @@
 import { LibsqlError } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute, getDb, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -39,11 +39,11 @@ const replaceExpiredClaim = async () => {
 };
 
 describeWithEnv("maintenance task claims", { db: true }, () => {
-  test("does not claim when no task is allowed", async () => {
+  it("does not claim when no task is allowed", async () => {
     expect(await claimNextMaintenanceTask([], 60_000)).toBeNull();
   });
 
-  test("creates a missing task once and gives one concurrent caller the lease", async () => {
+  it("creates a missing task once and gives one concurrent caller the lease", async () => {
     await syncMaintenanceTaskRows([TASK], []);
 
     const claims = await Promise.all([
@@ -55,7 +55,7 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(claims.filter((claim) => claim === null).length).toBe(1);
   });
 
-  test("uses direct idempotent writes instead of a batch", async () => {
+  it("uses direct idempotent writes instead of a batch", async () => {
     await syncMaintenanceTaskRows([TASK], []);
     using batch = stub(getDb(), "batch", () =>
       Promise.reject(
@@ -68,7 +68,7 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(batch.calls).toHaveLength(0);
   });
 
-  test("leaves the due time unchanged while work is leased", async () => {
+  it("leaves the due time unchanged while work is leased", async () => {
     await syncMaintenanceTaskRows([TASK], []);
     const before = await taskRow();
     const claim = await claimNextMaintenanceTask([TASK], 60_000);
@@ -79,14 +79,14 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(after?.last_started_at).not.toBeNull();
   });
 
-  test("reclaims crashed work immediately after its lease expires", async () => {
+  it("reclaims crashed work immediately after its lease expires", async () => {
     const { first, second } = await replaceExpiredClaim();
 
     expect(second?.name).toBe(TASK);
     expect(second?.leaseToken).not.toBe(first?.leaseToken);
   });
 
-  test("prevents a stale worker from finishing its successor's claim", async () => {
+  it("prevents a stale worker from finishing its successor's claim", async () => {
     const { first, second } = await replaceExpiredClaim();
 
     await expect(
@@ -99,7 +99,7 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect((await taskRow())?.lease_token).toBe(second?.leaseToken);
   });
 
-  test("success schedules from database completion time without catch-up", async () => {
+  it("success schedules from database completion time without catch-up", async () => {
     await syncMaintenanceTaskRows([TASK], []);
     await execute(
       sql`UPDATE maintenance_tasks SET next_run_at = 1 WHERE name = ${TASK}`,
@@ -119,7 +119,7 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(row?.lease_token).toBeNull();
   });
 
-  test("failure uses the bounded retry interval", async () => {
+  it("failure uses the bounded retry interval", async () => {
     await syncMaintenanceTaskRows([TASK], []);
     const claim = await claimNextMaintenanceTask([TASK], 60_000);
     await finishMaintenanceTask(claim!, {
@@ -133,7 +133,7 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(row?.last_finished_at).not.toBeNull();
   });
 
-  test("claims separate tasks by oldest due time", async () => {
+  it("claims separate tasks by oldest due time", async () => {
     await syncMaintenanceTaskRows([TASK, OTHER_TASK], []);
     await execute(
       sql`UPDATE maintenance_tasks
@@ -145,13 +145,13 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(claim?.name).toBe(OTHER_TASK);
   });
 
-  test("removes rows for declarations that are no longer enabled", async () => {
+  it("removes rows for declarations that are no longer enabled", async () => {
     await syncMaintenanceTaskRows([TASK, OTHER_TASK], []);
     await syncMaintenanceTaskRows([TASK], [OTHER_TASK]);
     expect(await taskRow(OTHER_TASK)).toBeNull();
   });
 
-  test("keeps a disabled row until its active lease finishes", async () => {
+  it("keeps a disabled row until its active lease finishes", async () => {
     await syncMaintenanceTaskRows([TASK], []);
     const claim = await claimNextMaintenanceTask([TASK], 60_000);
 
@@ -167,7 +167,7 @@ describeWithEnv("maintenance task claims", { db: true }, () => {
     expect(await taskRow()).toBeNull();
   });
 
-  test("does not claim completed work when its old due time has passed", async () => {
+  it("does not claim completed work when its old due time has passed", async () => {
     await syncMaintenanceTaskRows([TASK], []);
     const claim = await claimNextMaintenanceTask([TASK], 60_000);
     await finishMaintenanceTask(claim!, {

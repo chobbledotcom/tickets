@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   configureSite,
   type Pace,
@@ -284,7 +284,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
 
 describe("configureSite", () => {
   for (const [name, options, expected] of OUTCOMES) {
-    test(name, async () => {
+    it(name, async () => {
       expect(await run(options)).toEqual(expected);
     });
   }

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
@@ -25,13 +25,13 @@ import { AdminLevelSchema } from "#types";
 
 describe("fields contracts", () => {
   describe("field lookup helpers", () => {
-    test("byName throws loudly when the named field is absent", () => {
+    it("byName throws loudly when the named field is absent", () => {
       expect(() => byName([], "missing")).toThrow('no "missing" field');
     });
   });
 
   describe("extractContact", () => {
-    test("passes present contact values through to the stored contact", () => {
+    it("passes present contact values through to the stored contact", () => {
       const values: TicketFormValues = {
         address: "1 High Street",
         email: "person@example.com",
@@ -48,7 +48,7 @@ describe("fields contracts", () => {
       });
     });
 
-    test("defaults every optional field to an empty string", () => {
+    it("defaults every optional field to an empty string", () => {
       // Only name is guaranteed; the rest must fall back to "" (not undefined
       // and not some other placeholder).
       const contact = extractContact({ name: "Alex" } as TicketFormValues);
@@ -65,21 +65,21 @@ describe("fields contracts", () => {
   describe("getAddAttendeeFields", () => {
     const fields = storedListingFields("email,phone");
 
-    test("quantity is a required number of at least 1", () => {
+    it("quantity is a required number of at least 1", () => {
       const quantity = byName(getAddAttendeeFields(fields, false), "quantity");
       expect(quantity.type).toBe("number");
       expect(quantity.required).toBe(true);
       expect(quantity.min).toBe(1);
     });
 
-    test("the date field appears — and is required — only for daily listings", () => {
+    it("the date field appears — and is required — only for daily listings", () => {
       expect(hasField(getAddAttendeeFields(fields, false), "date")).toBe(false);
       const date = byName(getAddAttendeeFields(fields, true), "date");
       expect(date.type).toBe("date");
       expect(date.required).toBe(true);
     });
 
-    test("the day-count select appears only when day counts are supplied", () => {
+    it("the day-count select appears only when day counts are supplied", () => {
       // Daily but no day counts → no selector.
       expect(hasField(getAddAttendeeFields(fields, true), "dayCount")).toBe(
         false,
@@ -90,7 +90,7 @@ describe("fields contracts", () => {
       expect(one.required).toBe(true);
     });
 
-    test("day-count options are labelled singular/plural by day count", () => {
+    it("day-count options are labelled singular/plural by day count", () => {
       const select = byName(
         getAddAttendeeFields(fields, true, [1, 3]),
         "dayCount",
@@ -103,7 +103,7 @@ describe("fields contracts", () => {
   });
 
   describe("password fields", () => {
-    test("a new-password field enforces an 8-char minimum; its confirm twin does not", () => {
+    it("a new-password field enforces an 8-char minimum; its confirm twin does not", () => {
       const setup = getSetupForm().fields;
       const password = byName(setup, "adminPassword");
       expect(password.type).toBe("password");
@@ -116,14 +116,14 @@ describe("fields contracts", () => {
       expect("minlength" in confirm).toBe(false);
     });
 
-    test("change-password reuses the same new-password rules", () => {
+    it("change-password reuses the same new-password rules", () => {
       const fields = getChangePasswordForm().fields;
       expect(byName(fields, "currentPassword").required).toBe(true);
       expect(byName(fields, "newPassword").minlength).toBe(8);
       expect("minlength" in byName(fields, "newPasswordConfirm")).toBe(false);
     });
 
-    test("caps chosen passwords but not the credential being checked", () => {
+    it("caps chosen passwords but not the credential being checked", () => {
       const login = byName(getLoginForm().fields, "password");
       expect("maxlength" in login).toBe(false);
       const change = getChangePasswordForm().fields;
@@ -147,7 +147,7 @@ describe("fields contracts", () => {
       ["invite user", getInviteUserForm().fields],
     ];
     for (const [label, fields] of cases) {
-      test(`every ${label} field is required`, () => {
+      it(`every ${label} field is required`, () => {
         expect(fields.length).toBeGreaterThan(0);
         for (const field of fields) {
           expect(field.required).toBe(true);
@@ -155,20 +155,20 @@ describe("fields contracts", () => {
       });
     }
 
-    test("the login username field uses 1-250 length bounds", () => {
+    it("the login username field uses 1-250 length bounds", () => {
       const username = byName(getLoginForm().fields, "username");
       expect(username.minlength).toBe(1);
       expect(username.maxlength).toBe(MAX_INPUT_LENGTH);
     });
 
-    test("the setup username field carries the client-side username constraints", () => {
+    it("the setup username field carries the client-side username constraints", () => {
       const username = byName(getSetupForm().fields, "adminUsername");
       expect(username.minlength).toBe(1);
       expect(username.maxlength).toBe(MAX_INPUT_LENGTH);
       expect(username.pattern).toBe("[a-zA-Z0-9][a-zA-Z0-9_\\-]*");
     });
 
-    test("the setup username pattern refuses exactly what validateUsername refuses", () => {
+    it("the setup username pattern refuses exactly what validateUsername refuses", () => {
       const username = byName(getSetupForm().fields, "adminUsername");
       const browser = new RegExp(`^(?:${username.pattern})$`, "v");
       // Length stays with the minlength/maxlength attributes, so the samples
@@ -189,13 +189,13 @@ describe("fields contracts", () => {
       }
     });
 
-    test("the invite-user role is a required select", () => {
+    it("the invite-user role is a required select", () => {
       const role = byName(getInviteUserForm().fields, "adminLevel");
       expect(role.type).toBe("select");
       expect(role.required).toBe(true);
     });
 
-    test("the invite-user role leads with a blank option, so no role is preselected", () => {
+    it("the invite-user role leads with a blank option, so no role is preselected", () => {
       // Regression: the options derive from AdminLevelSchema, which lists owner
       // first. Without a blank leading option, an unchanged required select
       // would silently submit owner — a privilege escalation. The blank must
@@ -206,7 +206,7 @@ describe("fields contracts", () => {
       expect(values).toEqual(["", ...AdminLevelSchema.options]);
     });
 
-    test("rejects an invite that leaves the role blank", () => {
+    it("rejects an invite that leaves the role blank", () => {
       // The blank default plus required means an unchanged form fails closed
       // instead of granting the first schema role (owner).
       expectInvalid("Role is required")(getInviteUserForm().fields, {

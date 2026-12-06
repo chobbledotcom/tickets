@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import {
@@ -18,7 +18,7 @@ const rendered = (
 ): string => renderField(field(overrides), value);
 
 describe("renderField", () => {
-  test("renders all ordinary input attributes and escaped content exactly", () => {
+  it("renders all ordinary input attributes and escaped content exactly", () => {
     expect(
       rendered(
         {
@@ -46,19 +46,19 @@ describe("renderField", () => {
     );
   });
 
-  test("omits optional attributes, value, and beforeHtml when absent", () => {
+  it("omits optional attributes, value, and beforeHtml when absent", () => {
     expect(rendered({ label: "Name", name: "name" })).toBe(
       '<label>Name<input maxlength="250" name="name" type="text"></label>',
     );
   });
 
-  test("renders the default textarea maxlength when none is declared", () => {
+  it("renders the default textarea maxlength when none is declared", () => {
     expect(rendered({ label: "Bio", name: "bio", type: "textarea" })).toBe(
       '<label>Bio<textarea maxlength="10240" name="bio"></textarea></label>',
     );
   });
 
-  test("renders trusted beforeHtml before the label", () => {
+  it("renders trusted beforeHtml before the label", () => {
     expect(rendered({ beforeHtml: "<hr>", label: "Name", name: "name" })).toBe(
       '<hr><label>Name<input maxlength="250" name="name" type="text"></label>',
     );
@@ -90,12 +90,12 @@ describe("renderField", () => {
       value: "",
     },
   ] as const) {
-    test(`renders ${description}`, () => {
+    it(`renders ${description}`, () => {
       expect(renderField(textarea, value)).toBe(expected);
     });
   }
 
-  test("draws a first hint above the control", () => {
+  it("draws a first hint above the control", () => {
     expect(
       rendered({
         hint: "Shown first",
@@ -109,7 +109,7 @@ describe("renderField", () => {
     );
   });
 
-  test("renders file attributes exactly", () => {
+  it("renders file attributes exactly", () => {
     expect(
       rendered({
         accept: "image/png",
@@ -125,7 +125,7 @@ describe("renderField", () => {
   });
 
   describe("select", () => {
-    test("renders an explicit id, required state, selection, and option hints", () => {
+    it("renders an explicit id, required state, selection, and option hints", () => {
       expect(
         rendered(
           {
@@ -146,7 +146,7 @@ describe("renderField", () => {
       );
     });
 
-    test("uses the field name as id and omits required and empty option hints", () => {
+    it("uses the field name as id and omits required and empty option hints", () => {
       expect(
         rendered(
           {
@@ -164,7 +164,7 @@ describe("renderField", () => {
         '<label>Color<select name="color" id="color"><option value="red" selected>Red</option><option value="blue">Blue</option></select></label>',
       );
     });
-    test("keeps an explicit empty id", () => {
+    it("keeps an explicit empty id", () => {
       expect(
         rendered({
           id: "",
@@ -190,19 +190,19 @@ describe("renderField", () => {
       type: "checkbox-group",
     });
 
-    test("uses commas as delimiters and trims each selected value", () => {
+    it("uses commas as delimiters and trims each selected value", () => {
       expect(renderField(days, "Monday, Wednesday")).toBe(
         '<fieldset><legend>Days</legend><div class="checkboxes"><label><input type="checkbox" name="days" value="Monday" checked> Monday</label><label><input type="checkbox" name="days" value="Tuesday"> Tuesday</label><label><input type="checkbox" name="days" value="Wednesday" checked> Wednesday</label></div></fieldset>',
       );
     });
 
-    test("renders no checked attributes for an empty value", () => {
+    it("renders no checked attributes for an empty value", () => {
       expect(renderField(days, "")).toBe(
         '<fieldset><legend>Days</legend><div class="checkboxes"><label><input type="checkbox" name="days" value="Monday"> Monday</label><label><input type="checkbox" name="days" value="Tuesday"> Tuesday</label><label><input type="checkbox" name="days" value="Wednesday"> Wednesday</label></div></fieldset>',
       );
     });
 
-    test("renders a declared either/or pair as the attributes the client reads, onto every checkbox of the group", () => {
+    it("renders a declared either/or pair as the attributes the client reads, onto every checkbox of the group", () => {
       const expected =
         '<fieldset><legend>Days</legend><div class="checkboxes"><label><input type="checkbox" name="days" value="Monday" data-exclusive-why="One cancels the other" data-exclusive-with="can_pay_more"> Monday</label></div></fieldset>';
       const days = field({
@@ -254,7 +254,7 @@ describe("renderField", () => {
   });
 
   describe("money", () => {
-    test("renders its id, minimum, required state, and value", () => {
+    it("renders its id, minimum, required state, and value", () => {
       expect(
         rendered(
           {
@@ -272,7 +272,7 @@ describe("renderField", () => {
       );
     });
 
-    test("omits optional attributes and value when empty", () => {
+    it("omits optional attributes and value when empty", () => {
       expect(rendered({ label: "Fee", name: "fee", type: "money" }, "")).toBe(
         '<label>Fee<input inputmode="decimal" name="fee" step="0.01" type="number"></label>',
       );
@@ -286,7 +286,7 @@ describe("renderField", () => {
       publicLinkPath: (slug: string) => `/news/${slug}`,
     } as const;
 
-    test("renders the link for a value", () => {
+    it("renders the link for a value", () => {
       expect(rendered(withPublicLink, "my-post")).toBe(
         '<label>Slug<input maxlength="250" name="slug" type="text" value="my-post"><small class="public-link">Public link: <a href="/news/my-post" rel="noopener" target="_blank">/news/my-post</a></small></label>',
       );
@@ -304,7 +304,7 @@ describe("renderField", () => {
         value: "",
       },
     ] as const) {
-      test(`omits the link when ${description}`, () => {
+      it(`omits the link when ${description}`, () => {
         expect(rendered(linkField, value)).toBe(
           `<label>Slug<input maxlength="250" name="slug" type="text"${
             value ? ` value="${value}"` : ""
@@ -316,7 +316,7 @@ describe("renderField", () => {
 });
 
 describe("renderFields", () => {
-  test("renders visible fields in order with string and number values", () => {
+  it("renders visible fields in order with string and number values", () => {
     expect(
       renderFields(
         [
@@ -357,7 +357,7 @@ describe("renderFields", () => {
         value: undefined,
       },
     ] as const) {
-      test(`uses ${description}`, async () => {
+      it(`uses ${description}`, async () => {
         await withRequestContext(() => {
           setSavedFormData(new FormParams(`name=${saved}`));
           expect(
@@ -389,7 +389,7 @@ describe("renderFields", () => {
         value: "",
       },
     ] as const) {
-      test(`uses ${description} when there is no saved data`, () => {
+      it(`uses ${description} when there is no saved data`, () => {
         expect(
           renderFields(
             [field({ defaultValue: "Default", label: "Name", name: "name" })],
@@ -401,13 +401,13 @@ describe("renderFields", () => {
       });
     }
 
-    test("falls back to a blank value when no source has a value", () => {
+    it("falls back to a blank value when no source has a value", () => {
       expect(renderFields([field({ label: "Name", name: "name" })])).toBe(
         '<label>Name<input maxlength="250" name="name" type="text"></label>',
       );
     });
 
-    test("keeps an explicit zero", () => {
+    it("keeps an explicit zero", () => {
       expect(
         renderFields(
           [field({ label: "Count", name: "count", type: "number" })],
@@ -423,7 +423,7 @@ describe("renderFields", () => {
 });
 
 describe("renderSelectOptions", () => {
-  test("escapes entries and marks only the selected option", () => {
+  it("escapes entries and marks only the selected option", () => {
     expect(
       renderSelectOptions([
         { label: "One & only", value: '1"' },

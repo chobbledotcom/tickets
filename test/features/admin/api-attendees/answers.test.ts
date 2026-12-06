@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { getBookedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
@@ -41,7 +41,7 @@ describeWithEnv(
   "Admin API - POST /api/admin/attendees answers",
   { db: true, triggers: true },
   () => {
-    test("a choice answer and a free-text answer land and show on the attendee page", async () => {
+    it("a choice answer and a free-text answer land and show on the attendee page", async () => {
       const { allergies, listing, meal, veggie } =
         await seedAnsweringListing("Answer Fair");
       const created = await assertJson(
@@ -82,7 +82,7 @@ describeWithEnv(
       );
     });
 
-    test("the answers_at_booking snapshot matches the written answers", async () => {
+    it("the answers_at_booking snapshot matches the written answers", async () => {
       const { allergies, listing, meal, veggie } =
         await seedAnsweringListing("Snapshot Fair");
       const created = await assertJson(
@@ -128,7 +128,7 @@ describeWithEnv(
       expect(allergyRow.changed).toBe(false);
     });
 
-    test("an answerless create still records the questions the booking was asked", async () => {
+    it("an answerless create still records the questions the booking was asked", async () => {
       const { allergies, listing, meal } =
         await seedAnsweringListing("Blank Fair");
       const created = await assertJson(
@@ -158,7 +158,7 @@ describeWithEnv(
       }
     });
 
-    test("a repeated free text reuses its strings row: the used count rises, no duplicate row", async () => {
+    it("a repeated free text reuses its strings row: the used count rises, no duplicate row", async () => {
       const { allergies, listing } = await seedAnsweringListing("Dedup Fair");
       for (const name of ["Vegan One", "Vegan Two"]) {
         await assertJson(
@@ -173,7 +173,7 @@ describeWithEnv(
       expect(await stringUsedCounts()).toEqual([2]);
     });
 
-    test("an assign_all question is answerable without a per-listing link", async () => {
+    it("an assign_all question is answerable without a per-listing link", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Assign All Fair",

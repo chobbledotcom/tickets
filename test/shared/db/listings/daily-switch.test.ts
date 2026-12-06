@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { resultsOf, type TxScope, withTransaction } from "#db/client.ts";
 import {
@@ -47,12 +47,12 @@ const rawRows = async (
 };
 
 describeWithEnv("db: listings — the daily switch", { db: true }, () => {
-  test("wouldBeStaySpanDays takes one day when customers pick their own", () => {
+  it("wouldBeStaySpanDays takes one day when customers pick their own", () => {
     expect(wouldBeStaySpanDays(input({ customisableDays: true }))).toBe(1);
     expect(wouldBeStaySpanDays(input({ durationDays: 3 }))).toBe(3);
   });
 
-  test("a quantity-0 ghost line alone never trips the undated guard", async () => {
+  it("a quantity-0 ghost line alone never trips the undated guard", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     await attendeesApi.createAttendeeAtomic({
       bookings: [{ listingId: listing.id, quantity: 0 }],
@@ -65,7 +65,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     });
   });
 
-  test("a move on a listing with no undated bookings dates nothing and returns zero", async () => {
+  it("a move on a listing with no undated bookings dates nothing and returns zero", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     await bookAttendee(listing, { date: "2026-10-01", quantity: 2 });
     const moved = await withTransaction((tx) =>
@@ -76,7 +76,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     expect(rows[0]!.start_at).toBe("2026-10-01T00:00:00Z");
   });
 
-  test("a batch failure that is not the capacity guard propagates untouched", async () => {
+  it("a batch failure that is not the capacity guard propagates untouched", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     await bookAttendee(listing, { quantity: 2 });
     // A scripted transaction: the row read answers with the undated booking,
@@ -126,7 +126,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     );
   });
 
-  test("the move reads its rows through the transaction it is given", async () => {
+  it("the move reads its rows through the transaction it is given", async () => {
     const listing = await listingWithTwoUndatedBookings();
     // A transaction that answers every read with no rows: the move must take
     // its row set from it, never from a read outside the transaction — a
@@ -146,7 +146,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     expect(moved).toBe(0);
   });
 
-  test("a committed two-row move logs the plural count", async () => {
+  it("a committed two-row move logs the plural count", async () => {
     const listing = await listingWithTwoUndatedBookings();
     await withTransaction((tx) =>
       moveUndatedBookingsToDayTx(tx, listing.id, listing.name, "2026-11-05", 1),
@@ -157,7 +157,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     );
   });
 
-  test("undatedBookingsForListing reads the rows a switch must date", async () => {
+  it("undatedBookingsForListing reads the rows a switch must date", async () => {
     const listing = await listingWithTwoUndatedBookings();
     // A dated row and a quantity-0 ghost line are neither of them undated
     // bookings: one already holds a day, the other books nothing.
@@ -178,7 +178,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     expect((await rawRows(listing.id)).length).toBe(4);
   });
 
-  test("moveUndatedBookingsToDayTx dates every row under the stay span", async () => {
+  it("moveUndatedBookingsToDayTx dates every row under the stay span", async () => {
     const listing = await listingWithTwoUndatedBookings();
     const moved = await withTransaction((tx) =>
       moveUndatedBookingsToDayTx(tx, listing.id, listing.name, "2026-11-05", 2),
@@ -191,7 +191,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     }
   });
 
-  test("a move onto a full day refuses and writes nothing", async () => {
+  it("a move onto a full day refuses and writes nothing", async () => {
     const listing = await createTestListing({ maxAttendees: 2 });
     await bookAttendee(listing, { quantity: 2 });
     const { queryAll } = await import("#db/client.ts");
@@ -241,7 +241,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     ).toHaveLength(1);
   });
 
-  test("refuseUndatedSwitchTx refuses a bare switch and passes everything else", async () => {
+  it("refuseUndatedSwitchTx refuses a bare switch and passes everything else", async () => {
     const listing: ListingWithCount = await createTestListing({
       maxAttendees: 2,
     });
@@ -272,7 +272,7 @@ describeWithEnv("db: listings — the daily switch", { db: true }, () => {
     expect(daily).toBeNull();
   });
 
-  test("a committed move logs the exact count inside its transaction", async () => {
+  it("a committed move logs the exact count inside its transaction", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     await bookAttendee(listing, { quantity: 2 });
     await withTransaction((tx) =>

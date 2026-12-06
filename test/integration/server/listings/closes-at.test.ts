@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { formatCountdown } from "#routes/format.ts";
 import { nowMs } from "#shared/now.ts";
@@ -19,7 +19,7 @@ import { adminGet, setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > closes_at field", { db: true }, () => {
   describe("closes_at field", () => {
-    test("creates listing with closes_at timestamp", async () => {
+    it("creates listing with closes_at timestamp", async () => {
       const closesAt = "2099-06-15T14:30";
       const listing = await createTestListing({ closesAt });
 
@@ -27,14 +27,14 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       expect(saved?.closesAt).toBe("2099-06-15T14:30:00.000Z");
     });
 
-    test("creates listing without closes_at (defaults to null)", async () => {
+    it("creates listing without closes_at (defaults to null)", async () => {
       const listing = await createTestListing();
 
       const saved = await getListingWithCount(listing.id);
       expect(saved?.closesAt).toBeNull();
     });
 
-    test("updates listing closes_at", async () => {
+    it("updates listing closes_at", async () => {
       const listing = await createTestListing();
       const closesAt = "2099-12-31T23:59";
       await updateTestListing(listing.id, { closesAt });
@@ -43,7 +43,7 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       expect(updated?.closesAt).toBe("2099-12-31T23:59:00.000Z");
     });
 
-    test("clears closes_at by setting to empty string", async () => {
+    it("clears closes_at by setting to empty string", async () => {
       const listing = await createTestListing({ closesAt: "2099-06-15T14:30" });
       await updateTestListing(listing.id, { closesAt: "" });
 
@@ -51,7 +51,7 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       expect(updated?.closesAt).toBeNull();
     });
 
-    test("admin listing detail page shows closes_at with countdown when set", async () => {
+    it("admin listing detail page shows closes_at with countdown when set", async () => {
       const { listing } = await setupListingAndLogin({
         closesAt: "2099-06-15T14:30",
       });
@@ -64,13 +64,13 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       assert(!html.includes("No deadline"));
     });
 
-    test("admin listing detail page shows 'No deadline' when closes_at is null", async () => {
+    it("admin listing detail page shows 'No deadline' when closes_at is null", async () => {
       const { listing } = await setupListingAndLogin();
 
       await assertAdminHtml(`/admin/listing/${listing.id}`, "No deadline");
     });
 
-    test("admin listing edit page shows closes_at in form", async () => {
+    it("admin listing edit page shows closes_at in form", async () => {
       const { listing } = await setupListingAndLogin({
         closesAt: "2099-06-15T14:30",
       });
@@ -83,7 +83,7 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       );
     });
 
-    test("admin listing detail page shows 'closed' countdown for past closes_at", async () => {
+    it("admin listing detail page shows 'closed' countdown for past closes_at", async () => {
       const { listing } = await setupListingAndLogin({
         closesAt: "2024-01-01T00:00",
       });
@@ -106,57 +106,57 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       await expectHtmlResponse(response, 200, expectedText);
     };
 
-    test("admin listing detail page shows days-only countdown", async () => {
+    it("admin listing detail page shows days-only countdown", async () => {
       await expectCountdownText(
         3 * 24 * 60 * 60 * 1000 + 5 * 60 * 1000,
         "days from now",
       );
     });
 
-    test("admin listing detail page shows hours-only countdown", async () => {
+    it("admin listing detail page shows hours-only countdown", async () => {
       await expectCountdownText(
         5 * 60 * 60 * 1000 + 10 * 60 * 1000,
         "hours from now",
       );
     });
 
-    test("admin listing detail page shows minutes-only countdown", async () => {
+    it("admin listing detail page shows minutes-only countdown", async () => {
       await expectCountdownText(30 * 60 * 1000, "minute");
     });
 
-    test("formatCountdown shows days and hours", () => {
+    it("formatCountdown shows days and hours", () => {
       const future = new Date(
         nowMs() + 3 * 24 * 60 * 60 * 1000 + 5 * 60 * 60 * 1000 + 30 * 60 * 1000,
       ).toISOString();
       expect(formatCountdown(future)).toBe("3 days and 5 hours from now");
     });
 
-    test("formatCountdown shows only days when no remaining hours", () => {
+    it("formatCountdown shows only days when no remaining hours", () => {
       const future = new Date(
         nowMs() + 2 * 24 * 60 * 60 * 1000 + 10 * 60 * 1000,
       ).toISOString();
       expect(formatCountdown(future)).toBe("2 days from now");
     });
 
-    test("formatCountdown shows only hours", () => {
+    it("formatCountdown shows only hours", () => {
       const future = new Date(
         nowMs() + 5 * 60 * 60 * 1000 + 10 * 60 * 1000,
       ).toISOString();
       expect(formatCountdown(future)).toBe("5 hours from now");
     });
 
-    test("formatCountdown shows minutes when less than an hour", () => {
+    it("formatCountdown shows minutes when less than an hour", () => {
       const result = formatCountdown(
         new Date(nowMs() + 30 * 60 * 1000).toISOString(),
       );
       expectIncludesAll(result, ["minute", "from now"]);
     });
 
-    test("formatCountdown shows closed for past dates", () => {
+    it("formatCountdown shows closed for past dates", () => {
       expect(formatCountdown("2024-01-01T00:00:00.000Z")).toBe("closed");
     });
 
-    test("formatCountdown singular forms", () => {
+    it("formatCountdown singular forms", () => {
       // Add 30s buffer so elapsed time between nowMs() calls doesn't push hours below boundary
       const future = new Date(
         nowMs() + 1 * 24 * 60 * 60 * 1000 + 1 * 60 * 60 * 1000 + 30_000,
@@ -164,7 +164,7 @@ describeWithEnv("server listings > closes_at field", { db: true }, () => {
       expect(formatCountdown(future)).toBe("1 day and 1 hour from now");
     });
 
-    test("rejects invalid closes_at format", async () => {
+    it("rejects invalid closes_at format", async () => {
       await expectOwnEditRefused(
         {
           closesAtDate: "not-a-date",

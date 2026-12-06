@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { processRefundBatch } from "#routes/admin/refunds/provider.ts";
 import {
@@ -23,7 +23,7 @@ describeWithEnv(
   "admin refund provider > mixed capabilities",
   { db: true },
   () => {
-    test("one authority request handles mixed provider references", async () => {
+    it("one authority request handles mixed provider references", async () => {
       const stripe = provider({
         paymentProvider: "stripe",
         refunded: new Set(["stripe_retry"]),

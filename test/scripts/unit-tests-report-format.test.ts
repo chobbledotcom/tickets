@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildReport,
   formatRatio,
@@ -8,7 +8,7 @@ import {
 import { options, src, tst } from "./unit-tests-report-fixtures.ts";
 
 describe("formatRatio", () => {
-  test("shows infinity as a symbol and finite ratios to two decimals", () => {
+  it("shows infinity as a symbol and finite ratios to two decimals", () => {
     expect(formatRatio(Number.POSITIVE_INFINITY)).toBe("∞");
     expect(formatRatio(2.5)).toBe("2.50");
   });
@@ -17,7 +17,7 @@ describe("formatRatio", () => {
 describe("formatReport", () => {
   // Exact-output assertions: the aligned columns, padding and labels are part
   // of the report's contract, so every character is pinned down here.
-  test("renders the full report with an untested target, a ranked row and an orphan", () => {
+  it("renders the full report with an untested target, a ranked row and an orphan", () => {
     const report = buildReport(
       [src("src/big.ts", 200), src("src/thin.ts", 100)],
       [tst("test/thin.test.ts", 5), tst("test/ghost.test.ts", 5)],
@@ -45,7 +45,7 @@ describe("formatReport", () => {
     ]);
   });
 
-  test("caps each list at the limit and notes how many rows were hidden", () => {
+  it("caps each list at the limit and notes how many rows were hidden", () => {
     const report = buildReport(
       [
         src("src/u1.ts", 200),
@@ -86,7 +86,7 @@ describe("formatReport", () => {
     ]);
   });
 
-  test("shows placeholders and a do-nothing target for an empty tree", () => {
+  it("shows placeholders and a do-nothing target for an empty tree", () => {
     expect(formatReport(buildReport([], [], options), null)).toEqual([
       "Unit-test coverage report",
       "=========================",
@@ -108,7 +108,7 @@ describe("formatReport", () => {
     ]);
   });
 
-  test("names a tested target with its ratio when nothing is untested", () => {
+  it("names a tested target with its ratio when nothing is untested", () => {
     const report = buildReport(
       [src("src/a.ts", 10)],
       [tst("test/a.test.ts", 10)],

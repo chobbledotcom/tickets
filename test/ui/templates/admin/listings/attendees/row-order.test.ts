@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { AttendeesSection } from "#templates/admin/listings/attendees.tsx";
 import { testRosterListSetup } from "#test-utils/attendee-list.ts";
@@ -13,7 +13,7 @@ import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 
 describe("AttendeesSection", () => {
-  test("keeps the order the caller chose, newest first", () => {
+  it("keeps the order the caller chose, newest first", () => {
     // The page hands the table rows it already ordered — newest first here.
     // The table must render them as given: its own date-and-name order would
     // clobber the chosen registration order.

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import Stripe from "stripe";
 import { createStripeClient } from "#shared/stripe/client.ts";
 import { STRIPE_API_VERSION } from "#shared/stripe/request.ts";
@@ -14,7 +14,7 @@ type RecordedRequest = {
   version: string | null;
 };
 
-test("the small client matches stripe-node requests for every used operation", async () => {
+it("the small client matches stripe-node requests for every used operation", async () => {
   const requests: RecordedRequest[] = [];
   const listening = Promise.withResolvers<number>();
   const server = Deno.serve(
@@ -152,7 +152,7 @@ test("the small client matches stripe-node requests for every used operation", a
   }
 });
 
-test("the parity server rejects an operation without a fixture", () => {
+it("the parity server rejects an operation without a fixture", () => {
   expect(() => stripeResponseFor("/v1/unknown", "GET")).toThrow(
     "Unexpected Stripe test request: GET /v1/unknown",
   );

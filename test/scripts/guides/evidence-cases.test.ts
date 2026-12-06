@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { guideEvidenceDeclarations } from "#scripts/guides/evidence-cases.ts";
 import {
@@ -31,7 +31,7 @@ const storyboard = (captureId: string, caseId: string): GuideStoryboard => ({
 });
 
 describe("guide evidence declarations", () => {
-  test("keeps every capture of a case that a guide uses", () => {
+  it("keeps every capture of a case that a guide uses", () => {
     const declarations = [
       declaration("first", "guide.case"),
       declaration("second", "guide.case"),
@@ -57,7 +57,7 @@ describe("guide evidence declarations", () => {
       "Guide test-guide names the evidence capture first for other.case, but it belongs to guide.case.",
     ],
   ] as const) {
-    test(`throws for ${captureId}`, () => {
+    it(`throws for ${captureId}`, () => {
       expect(() =>
         guideEvidenceDeclarations(
           [declaration("first", "guide.case")],
@@ -67,7 +67,7 @@ describe("guide evidence declarations", () => {
     });
   }
 
-  test("selects the evidence that the real guides use", () => {
+  it("selects the evidence that the real guides use", () => {
     const selected = guideEvidenceDeclarations(
       EVIDENCE_CAPTURES,
       GUIDE_STORYBOARDS,

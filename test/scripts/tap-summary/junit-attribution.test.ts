@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { junitErroredTests, NO_TAP_DIAGNOSTIC } from "#scripts/tap-summary.ts";
 import {
   printed,
@@ -9,7 +9,7 @@ import {
 } from "./printed-summary.ts";
 
 describe("JUnit cancellation attribution", () => {
-  test("attributes a cancelled suite to its JUnit declare site", async () => {
+  it("attributes a cancelled suite to its JUnit declare site", async () => {
     // The hosted shape: every member test passed, then an uncaught error
     // cancelled the suite mid-file. Deno's TAP carries no diagnostic, so
     // the JUnit's errored record is the only attribution there is.
@@ -29,7 +29,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("decodes the JUnit name before matching the failure", async () => {
+  it("decodes the JUnit name before matching the failure", async () => {
     // XML escapes '&' in stored names while TAP carries the raw character.
     // The record flows through the real JUnit parse, so the match proves
     // the decode happened before the name comparison.
@@ -67,7 +67,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("keeps a TAP diagnostic location over a JUnit record", async () => {
+  it("keeps a TAP diagnostic location over a JUnit record", async () => {
     // A failure whose diagnostic names a frame is already pinned down; the
     // JUnit record must not move it.
     const { errors } = await printedCancellation(
@@ -86,7 +86,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("does not attribute a repeated suite name", async () => {
+  it("does not attribute a repeated suite name", async () => {
     // Two errored records with one name cannot say which declare site
     // applies, so the failure keeps its unknown location.
     const record = {
@@ -116,7 +116,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("does not attribute a failure a TAP diagnostic described", async () => {
+  it("does not attribute a failure a TAP diagnostic described", async () => {
     // A diagnostic with a message but no in-project frame already says what
     // happened; the cancellation line would claim TAP carried no text.
     const { errors } = await printed(
@@ -141,7 +141,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("keeps unknown location when the record names no file", async () => {
+  it("keeps unknown location when the record names no file", async () => {
     // A record without a classname cannot say where the suite was declared.
     const { errors } = await printed(
       summary({
@@ -168,7 +168,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("matches a TAP-escaped name against its JUnit form", async () => {
+  it("matches a TAP-escaped name against its JUnit form", async () => {
     // Deno's TAP output escapes hashes and backslashes in test names; the
     // comparison accepts the escaped form the failure carries.
     const { errors } = await printed(
@@ -205,7 +205,7 @@ describe("JUnit cancellation attribution", () => {
     ]);
   });
 
-  test("leaves an unmatched failure at unknown location", async () => {
+  it("leaves an unmatched failure at unknown location", async () => {
     // A JUnit record for another suite must not relocate this failure.
     const { errors } = await printed(
       summary({

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
@@ -15,7 +15,7 @@ import {
 } from "#test-utils/webhooks.ts";
 
 describeWithEnv("server webhooks > unrecognized sessions", { db: true }, () => {
-  test("webhook ignores session with no _origin marker", async () => {
+  it("webhook ignores session with no _origin marker", async () => {
     await setupStripe();
 
     const mockRefund = spy(stripeApi, "refundCharge");
@@ -41,7 +41,7 @@ describeWithEnv("server webhooks > unrecognized sessions", { db: true }, () => {
     expect(mockRefund.calls.length).toBe(0);
   });
 
-  test("webhook ignores session with wrong _origin marker", async () => {
+  it("webhook ignores session with wrong _origin marker", async () => {
     await setupStripe();
 
     const mockRefund = spy(stripeApi, "refundCharge");
@@ -66,7 +66,7 @@ describeWithEnv("server webhooks > unrecognized sessions", { db: true }, () => {
     expect(mockRefund.calls.length).toBe(0);
   });
 
-  test("webhook retries a signed session whose booking will not read back", async () => {
+  it("webhook retries a signed session whose booking will not read back", async () => {
     await setupStripe();
 
     const mockRefund = spy(stripeApi, "refundCharge");
@@ -112,7 +112,7 @@ describeWithEnv("server webhooks > unrecognized sessions", { db: true }, () => {
     assert(!JSON.stringify(log).includes("unreadable@example.com"));
   });
 
-  test("webhook ignores unrecognized session via fallback retrieval path", async () => {
+  it("webhook ignores unrecognized session via fallback retrieval path", async () => {
     await setupStripe();
 
     const { stripePaymentProvider } = await import(

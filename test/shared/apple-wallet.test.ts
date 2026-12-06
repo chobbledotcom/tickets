@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { unzipSync } from "fflate";
 import { isValidRsaPrivateKey } from "#crypto/rsa-private-key.ts";
 import { isValidAppleCertificate } from "#shared/apple-wallet/certificate.ts";
@@ -48,7 +48,7 @@ describe("apple-wallet", () => {
     const extractPassJson = (pkpass: Uint8Array) =>
       JSON.parse(new TextDecoder().decode(unzipSync(pkpass)["pass.json"]!));
 
-    test("includes all required top-level fields and barcode", async () => {
+    it("includes all required top-level fields and barcode", async () => {
       const pass = extractPassJson(await buildPkpass(makePassData(), creds));
 
       expect(pass.formatVersion).toBe(1);
@@ -99,7 +99,7 @@ describe("apple-wallet", () => {
       ).toBeGreaterThanOrEqual(16);
     });
 
-    test("omits date, location, qty, and price when data is empty or default", async () => {
+    it("omits date, location, qty, and price when data is empty or default", async () => {
       const pass = extractPassJson(
         await buildPkpass(
           makePassData({
@@ -125,7 +125,7 @@ describe("apple-wallet", () => {
       expect(ticket.auxiliaryFields.map((f) => f.key)).not.toContain("price");
     });
 
-    test("includes quantity, price, and booking date when present", async () => {
+    it("includes quantity, price, and booking date when present", async () => {
       const pass = extractPassJson(
         await buildPkpass(
           makePassData({
@@ -156,7 +156,7 @@ describe("apple-wallet", () => {
       expect(bookingField!.value).toBe("2026-06-15");
     });
 
-    test("uses custom colors when provided", async () => {
+    it("uses custom colors when provided", async () => {
       const pass = extractPassJson(
         await buildPkpass(
           makePassData({
@@ -173,7 +173,7 @@ describe("apple-wallet", () => {
       expect(pass.labelColor).toBe("rgb(0, 255, 0)");
     });
 
-    test("uses default colors when optional values are empty", () => {
+    it("uses default colors when optional values are empty", () => {
       const pass = generatePassJson(
         makePassData({
           backgroundColor: "",
@@ -187,7 +187,7 @@ describe("apple-wallet", () => {
       expect(pass.labelColor).toBe("rgb(100, 100, 100)");
     });
 
-    test("includes the smallest positive price", () => {
+    it("includes the smallest positive price", () => {
       const pass = generatePassJson(makePassData({ pricePaid: 1 }), creds);
       const ticket = pass.eventTicket as TicketFields;
       expect(ticket.auxiliaryFields).toContainEqual({
@@ -200,33 +200,33 @@ describe("apple-wallet", () => {
   });
 
   describe("padAuthToken / trimAuthToken", () => {
-    test("pads short tokens to 16 characters", () => {
+    it("pads short tokens to 16 characters", () => {
       expect(padAuthToken("ABC123")).toBe("ABC123----------");
       expect(padAuthToken("ABC123")).toHaveLength(16);
     });
 
-    test("pads 10-char ticket tokens to 16 characters", () => {
+    it("pads 10-char ticket tokens to 16 characters", () => {
       expect(padAuthToken("803357EE59")).toBe("803357EE59------");
       expect(padAuthToken("803357EE59")).toHaveLength(16);
     });
 
-    test("does not pad tokens already at 16 characters", () => {
+    it("does not pad tokens already at 16 characters", () => {
       const long = "ABCDEF1234567890";
       expect(padAuthToken(long)).toBe(long);
     });
 
-    test("trimAuthToken reverses padAuthToken", () => {
+    it("trimAuthToken reverses padAuthToken", () => {
       expect(trimAuthToken(padAuthToken("ABC123"))).toBe("ABC123");
       expect(trimAuthToken(padAuthToken("803357EE59"))).toBe("803357EE59");
     });
 
-    test("trimAuthToken handles unpadded tokens", () => {
+    it("trimAuthToken handles unpadded tokens", () => {
       expect(trimAuthToken("ABCDEF1234567890")).toBe("ABCDEF1234567890");
     });
   });
 
   describe("buildPkpass", () => {
-    test("produces a valid ZIP with pass.json, icons, and manifest hashes", async () => {
+    it("produces a valid ZIP with pass.json, icons, and manifest hashes", async () => {
       const data = makePassData();
       const pkpass = await buildPkpass(data, creds);
       expect(pkpass).toBeInstanceOf(Uint8Array);
@@ -261,7 +261,7 @@ describe("apple-wallet", () => {
       );
     });
 
-    test("produces different pkpass for different serial numbers", async () => {
+    it("produces different pkpass for different serial numbers", async () => {
       const [a, b] = await Promise.all([
         buildPkpass(makePassData({ serialNumber: "AAA" }), creds),
         buildPkpass(makePassData({ serialNumber: "BBB" }), creds),
@@ -278,13 +278,13 @@ describe("apple-wallet", () => {
   });
 
   describe("WALLET_ICONS", () => {
-    test("contains all three required icon sizes", () => {
+    it("contains all three required icon sizes", () => {
       expect(WALLET_ICONS["icon.png"]).toBeInstanceOf(Uint8Array);
       expect(WALLET_ICONS["icon@2x.png"]).toBeInstanceOf(Uint8Array);
       expect(WALLET_ICONS["icon@3x.png"]).toBeInstanceOf(Uint8Array);
     });
 
-    test("each icon is a valid PNG", () => {
+    it("each icon is a valid PNG", () => {
       for (const icon of Object.values(WALLET_ICONS)) {
         // PNG signature: 0x89 P N G \r \n 0x1a \n
         expect(icon[0]).toBe(137);
@@ -296,35 +296,35 @@ describe("apple-wallet", () => {
   });
 
   describe("isValidAppleCertificate", () => {
-    test("returns true for a valid PEM certificate", async () => {
+    it("returns true for a valid PEM certificate", async () => {
       expect(await isValidAppleCertificate(creds.signingCert)).toBe(true);
     });
 
-    test("returns false for a private key PEM", async () => {
+    it("returns false for a private key PEM", async () => {
       expect(await isValidAppleCertificate(creds.signingKey)).toBe(false);
     });
 
-    test("returns false for garbage input", async () => {
+    it("returns false for garbage input", async () => {
       expect(await isValidAppleCertificate("not a certificate")).toBe(false);
     });
   });
 
   describe("isValidRsaPrivateKey", () => {
-    test("returns true for a valid PEM private key", async () => {
+    it("returns true for a valid PEM private key", async () => {
       expect(await isValidRsaPrivateKey(creds.signingKey)).toBe(true);
     });
 
-    test("returns false for a certificate PEM", async () => {
+    it("returns false for a certificate PEM", async () => {
       expect(await isValidRsaPrivateKey(creds.signingCert)).toBe(false);
     });
 
-    test("returns false for garbage input", async () => {
+    it("returns false for garbage input", async () => {
       expect(await isValidRsaPrivateKey("not a key")).toBe(false);
     });
   });
 
   describe("currency-aware price formatting", () => {
-    test("converts price using currency decimal places for JPY (0 decimals)", () => {
+    it("converts price using currency decimal places for JPY (0 decimals)", () => {
       const pass = generatePassJson(
         makePassData({ currencyCode: "JPY", pricePaid: 1000 }),
         creds,
@@ -335,7 +335,7 @@ describe("apple-wallet", () => {
       expect(priceField!.currencyCode).toBe("JPY");
     });
 
-    test("converts price using currency decimal places for GBP (2 decimals)", () => {
+    it("converts price using currency decimal places for GBP (2 decimals)", () => {
       const pass = generatePassJson(
         makePassData({ currencyCode: "GBP", pricePaid: 2500 }),
         creds,

@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { removeListingsFromGroup } from "#db/groups/membership/package-writes.ts";
 import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
@@ -45,7 +45,7 @@ const expectAllRemoved = async (
 };
 
 describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
-  test("removing several listings at once removes only this group's memberships", async () => {
+  it("removing several listings at once removes only this group's memberships", async () => {
     const { group, listings } = await createGroupWithListings("Night", [
       "One",
       "Two",
@@ -54,7 +54,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     await expectAllRemoved(listings, group.id);
   });
 
-  test("removes ten members in one post without tripping the round-trip guard", async () => {
+  it("removes ten members in one post without tripping the round-trip guard", async () => {
     const group = await createTestGroup({ name: "Big night" });
     const members = [];
     for (let index = 0; index < 10; index++) {
@@ -67,7 +67,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     await expectAllRemoved(members, group.id);
   });
 
-  test("a member of several groups keeps every other membership and override", async () => {
+  it("a member of several groups keeps every other membership and override", async () => {
     const night = await createTestGroup({ name: "Night" });
     const day = await createTestGroup({ name: "Day" });
     const listing = await createTestListing({ name: "Shared" });
@@ -88,7 +88,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     ]);
   });
 
-  test("removing from a deleted group reports the missing group", async () => {
+  it("removing from a deleted group reports the missing group", async () => {
     const listing = await createTestListing({ name: "Alone" });
 
     expect(await removeListingsFromGroup([listing.id], 999_999)).toBe(
@@ -97,7 +97,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 
-  test("a listing that is not a member is skipped without failing the batch", async () => {
+  it("a listing that is not a member is skipped without failing the batch", async () => {
     const group = await createTestGroup({ name: "Kept" });
     const member = await createTestListing({ name: "Member" });
     const outsider = await createTestListing({ name: "Outsider" });
@@ -114,7 +114,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await listingGroupIdsOf(outsider.id)).toEqual([]);
   });
 
-  test("removing no listings touches nothing", async () => {
+  it("removing no listings touches nothing", async () => {
     const group = await createTestGroup({ name: "Quiet" });
     const listing = await createTestListing({ name: "Member" });
     await setListingGroups(listing.id, [group.id]);
@@ -124,7 +124,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([group.id]);
   });
 
-  test("a package member loses its price override on purpose", async () => {
+  it("a package member loses its price override on purpose", async () => {
     const group = await createTestGroup({ isPackage: true, name: "Bundle" });
     const listing = await createTestListing({ name: "In the bundle" });
     await setListingGroups(listing.id, [group.id]);
@@ -141,7 +141,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await groupOverrideRows(listing.id, group.id)).toEqual([]);
   });
 
-  test("refuses removing the parent that rescues a group-scoped add-on", async () => {
+  it("refuses removing the parent that rescues a group-scoped add-on", async () => {
     const { child, group, parent } = await groupScopedAddOn();
     await listingChildren.setIds(parent.id, [child.id]);
 
@@ -152,7 +152,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await listingGroupIdsOf(parent.id)).toEqual([group.id]);
   });
 
-  test("refuses removing the rescuing page of a group-scoped add-on", async () => {
+  it("refuses removing the rescuing page of a group-scoped add-on", async () => {
     const { group, rescuer } = await groupRescuedChildAddOn();
 
     expect(await removeListingsFromGroup([rescuer.id], group.id)).toBe(
@@ -161,7 +161,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await listingGroupIdsOf(rescuer.id)).toEqual([group.id]);
   });
 
-  test("allows removing a member that leaves the add-on reachable", async () => {
+  it("allows removing a member that leaves the add-on reachable", async () => {
     const { child, group, parent } = await groupScopedAddOn();
     await listingChildren.setIds(parent.id, [child.id]);
 
@@ -172,7 +172,7 @@ describeWithEnv("db > groups > membership removal writes", { db: true }, () => {
     expect(await listingGroupIdsOf(parent.id)).toEqual([group.id]);
   });
 
-  test("refuses removing the last rescuing member when a concurrent removal went first", async () => {
+  it("refuses removing the last rescuing member when a concurrent removal went first", async () => {
     const { group, rescuer } = await groupRescuedChildAddOn();
     const secondPage = await createTestListing({
       groupId: group.id,

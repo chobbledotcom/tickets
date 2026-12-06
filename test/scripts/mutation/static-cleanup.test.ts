@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { evaluateStaticMutants } from "#scripts/mutation/static.ts";
 import {
   config,
@@ -22,7 +22,7 @@ const aggregateErrorMessages = async (
 };
 
 describe("parallel mutation static cleanup", () => {
-  test("preserves serial gate and source restore errors", async () => {
+  it("preserves serial gate and source restore errors", async () => {
     const work = fakeWorkspace();
     work.deps.write = (_file, content) =>
       content === "true"
@@ -40,7 +40,7 @@ describe("parallel mutation static cleanup", () => {
     ).toEqual(["Error: gate failed", "Error: restore failed"]);
   });
 
-  test("cleans every copy after gate errors", async () => {
+  it("cleans every copy after gate errors", async () => {
     const work = fakeWorkspace();
     expect(
       await aggregateErrorMessages(
@@ -63,7 +63,7 @@ describe("parallel mutation static cleanup", () => {
     expect(work.removed).toEqual(work.copied);
   });
 
-  test("waits for every workspace copy before cleanup", async () => {
+  it("waits for every workspace copy before cleanup", async () => {
     const work = fakeWorkspace();
     const laterCopy = Promise.withResolvers<void>();
     const events: string[] = [];
@@ -101,7 +101,7 @@ describe("parallel mutation static cleanup", () => {
     );
   });
 
-  test("preserves every workspace copy error", async () => {
+  it("preserves every workspace copy error", async () => {
     const work = fakeWorkspace();
     work.deps.copy = (_from, to) =>
       to === "/run/static-3"
@@ -123,7 +123,7 @@ describe("parallel mutation static cleanup", () => {
     ]);
   });
 
-  test("waits for every workspace removal after one fails", async () => {
+  it("waits for every workspace removal after one fails", async () => {
     const work = fakeWorkspace();
     const laterRemoval = Promise.withResolvers<void>();
     const removalsStarted = Promise.withResolvers<void>();
@@ -167,7 +167,7 @@ describe("parallel mutation static cleanup", () => {
     await expect(evaluated).rejects.toThrow("removal failed");
   });
 
-  test("preserves worker and cleanup errors", async () => {
+  it("preserves worker and cleanup errors", async () => {
     const work = fakeWorkspace();
     let gateCalls = 0;
     work.deps.remove = (path) =>
@@ -192,7 +192,7 @@ describe("parallel mutation static cleanup", () => {
     ).toEqual(["Error: worker failed", "Error: cleanup failed"]);
   });
 
-  test("cleans every copy after cancellation", async () => {
+  it("cleans every copy after cancellation", async () => {
     const work = fakeWorkspace();
     const controller = new AbortController();
     const results = await evaluateStaticMutants(

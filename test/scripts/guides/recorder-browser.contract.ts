@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser } from "playwright";
 import sharp from "sharp";
 import { launchGuideBrowser } from "#scripts/guides/browser.ts";
@@ -55,7 +55,7 @@ describe("guide recorder browser contract", () => {
     await Deno.remove(directory, { recursive: true });
   });
 
-  test("records a typed field, a click, and a scroll", async () => {
+  it("records a typed field, a click, and a scroll", async () => {
     const page = await newGuidePage(
       browser,
       VIEWPORT,
@@ -94,7 +94,7 @@ describe("guide recorder browser contract", () => {
     }
   });
 
-  test("records the screencast at two device pixels per CSS pixel", async () => {
+  it("records the screencast at two device pixels per CSS pixel", async () => {
     const guideBrowser = await launchGuideBrowser();
     const output = await Deno.makeTempDir({ prefix: "guide-recorder-2x-" });
     const desktop = DESKTOP_SCREENSHOT_PROFILE.viewport;

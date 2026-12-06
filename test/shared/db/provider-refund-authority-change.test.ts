@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { transitionRefundAuthority } from "#db/provider-refund-authority-change.ts";
 import { gbp } from "#test-utils/payment-state.ts";
 import { readyRefundForTest } from "#test-utils/refund-authority.ts";
 
-test("a refund authority can never store a non-positive capture", async () => {
+it("a refund authority can never store a non-positive capture", async () => {
   const row = {
     captured: gbp(0),
     id: 1,

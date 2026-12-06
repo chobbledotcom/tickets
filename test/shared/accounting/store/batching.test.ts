@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { transfersByEventGroup } from "#accounting/queries.ts";
 import { postTransferGroups, postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
@@ -49,7 +49,7 @@ const storedSaleId = async (): Promise<number> => {
 describe("db > accounting > store > snapshot batching", () => {
   useTransactionalDb();
 
-  test("checks a fresh event against the ledger in one round trip", async () => {
+  it("checks a fresh event against the ledger in one round trip", async () => {
     const reads = await readsDuring(() =>
       postTransferGroups([saleAndPayment()]),
     );
@@ -57,7 +57,7 @@ describe("db > accounting > store > snapshot batching", () => {
     expect(reads).toHaveLength(1);
   });
 
-  test("still takes one round trip when a reversal adds a third check", async () => {
+  it("still takes one round trip when a reversal adds a third check", async () => {
     const originalId = await storedSaleId();
 
     const reads = await readsDuring(() =>
@@ -67,7 +67,7 @@ describe("db > accounting > store > snapshot batching", () => {
     expect(reads).toHaveLength(1);
   });
 
-  test("asks all three checks within the one round trip it takes", async () => {
+  it("asks all three checks within the one round trip it takes", async () => {
     const originalId = await storedSaleId();
 
     const [snapshot] = await readsDuring(() =>
@@ -79,7 +79,7 @@ describe("db > accounting > store > snapshot batching", () => {
     assertStringIncludes(snapshot ?? "", "id IN");
   });
 
-  test("skips the round trip entirely when there is nothing to check", async () => {
+  it("skips the round trip entirely when there is nothing to check", async () => {
     const reads = await readsDuring(() => postTransferGroups([[], []]));
 
     expect(reads).toEqual([]);

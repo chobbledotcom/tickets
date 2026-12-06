@@ -1,6 +1,6 @@
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { COUNTS_PATH, readCounts } from "#scripts/jscpd/counts.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -112,11 +112,11 @@ const readCommittedCounts = async (): Promise<Record<string, number>> =>
   );
 
 describe("the scan config directory", () => {
-  test("holds the counts file, not the root", async () => {
+  it("holds the counts file, not the root", async () => {
     expect(await directoryNames(projectRoot)).not.toContain("cpd-counts.json");
   });
 
-  test("holds exactly the declared scans and the counts file, so a new file joins every check", async () => {
+  it("holds exactly the declared scans and the counts file, so a new file joins every check", async () => {
     const names = await directoryNames(join(projectRoot, CONFIG_DIR));
     const expected = [
       ...declaredScans.map(([name]) => name),
@@ -125,7 +125,7 @@ describe("the scan config directory", () => {
     expect(names.map((name) => `${CONFIG_DIR}/${name}`)).toEqual(expected);
   });
 
-  test("resolves every path entry from the config's directory, inside the project", async () => {
+  it("resolves every path entry from the config's directory, inside the project", async () => {
     const configDir = join(projectRoot, CONFIG_DIR);
     for (const [name] of declaredScans) {
       for (const entry of await readScanPaths(name)) {
@@ -143,7 +143,7 @@ describe("the scan config directory", () => {
 });
 
 describe("the committed counts", () => {
-  test("names one scan for each scan that checks a count", async () => {
+  it("names one scan for each scan that checks a count", async () => {
     expect(Object.keys(await readCommittedCounts()).sort()).toEqual(
       declaredScans
         .flatMap(([, { count }]) => (count === null ? [] : [count]))
@@ -153,7 +153,7 @@ describe("the committed counts", () => {
 });
 
 describe("strict jscpd scans", () => {
-  test("carry the Type-2 clone options and report every clone kind", async () => {
+  it("carry the Type-2 clone options and report every clone kind", async () => {
     const strict = declaredScans.filter(([, promise]) => promise.strict);
     expect(strict.map(([name]) => name)).toContain("cfg/jscpd.json");
     for (const [name] of strict) {
@@ -165,7 +165,7 @@ describe("strict jscpd scans", () => {
     }
   });
 
-  test("fail only when a scan reports more places than its count", async () => {
+  it("fail only when a scan reports more places than its count", async () => {
     const cpd = await readScanTasks();
     for (const [name, { count }] of declaredScans) {
       const config = await readConfig(name);
@@ -190,7 +190,7 @@ const ignoreListOf = (skipsLazyImports: boolean): string[] => [
 ];
 
 describe("typescript jscpd scans", () => {
-  test("declare the TypeScript format exactly when they read it", async () => {
+  it("declare the TypeScript format exactly when they read it", async () => {
     const declared = declaredScans.filter(([, promise]) => promise.typescript);
     const readsTypescript: string[] = [];
     for (const [name] of declaredScans) {
@@ -201,7 +201,7 @@ describe("typescript jscpd scans", () => {
     expect(readsTypescript).toEqual(declared.map(([name]) => name));
   });
 
-  test("share one import-statement ignore list, and the scans outside the tests skip lazy imports", async () => {
+  it("share one import-statement ignore list, and the scans outside the tests skip lazy imports", async () => {
     const typescript = declaredScans.filter(
       ([, promise]) => promise.typescript,
     );
@@ -223,7 +223,7 @@ describe("typescript jscpd scans", () => {
 });
 
 describe("every jscpd scan", () => {
-  test("names files by absolute path, so the worst-duplication alert can shorten them", async () => {
+  it("names files by absolute path, so the worst-duplication alert can shorten them", async () => {
     const absolute = await Promise.all(
       declaredScans.map(async ([name]) => (await readConfig(name)).absolute),
     );

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { createServiceChargeScenario } from "#test/integration/server/webhooks/service-charge-scenario.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -66,7 +66,7 @@ const scopeTestItems = (listing1Id: number, listing2Id: number): string =>
   ]);
 
 describeWithEnv("server webhooks > modifiers", { db: true }, () => {
-  test("accepts a webhook whose total includes an applied modifier", async () => {
+  it("accepts a webhook whose total includes an applied modifier", async () => {
     await setupStripe();
     const { listing, modifier } = await createServiceChargeScenario();
 
@@ -91,7 +91,7 @@ describeWithEnv("server webhooks > modifiers", { db: true }, () => {
     expect((await getAttendeesRaw(listing.id)).length).toBe(1);
   });
 
-  test("records the in-scope amount for a listing-scoped modifier", async () => {
+  it("records the in-scope amount for a listing-scoped modifier", async () => {
     await setupStripe();
     const [listing1, listing2] = await createTwoListings();
     const modifier = await createScopedModifier("Listing fee", "listings");
@@ -122,7 +122,7 @@ describeWithEnv("server webhooks > modifiers", { db: true }, () => {
     });
   });
 
-  test("records the group-scoped amount for a grouped modifier", async () => {
+  it("records the group-scoped amount for a grouped modifier", async () => {
     await setupStripe();
     const group = await createTestGroup({ maxAttendees: 50 });
     const [listing1, listing2] = await createTwoListings({
@@ -156,7 +156,7 @@ describeWithEnv("server webhooks > modifiers", { db: true }, () => {
     });
   });
 
-  test("records quantity-based add-on revenue through the aggregate trigger", async () => {
+  it("records quantity-based add-on revenue through the aggregate trigger", async () => {
     const listing = await createStripeTestListing();
     const modifier = await insertModifier({
       name: "VIP Lanyard",

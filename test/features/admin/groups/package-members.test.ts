@@ -2,7 +2,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { t } from "#i18n";
@@ -90,7 +90,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     return { group, member };
   };
 
-  test("stores the typed price and quantity for each member", async () => {
+  it("stores the typed price and quantity for each member", async () => {
     const row = await savedMemberRow("Priced", {
       price: "4.50",
       quantity: "3",
@@ -99,13 +99,13 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     expect(row.quantity).toBe(3);
   });
 
-  test("keeps an explicit free price", async () => {
+  it("keeps an explicit free price", async () => {
     const row = await savedMemberRow("Free", { price: "0", quantity: "1" });
     expect(row.packagePrice).toBe(0);
     expect(row.quantity).toBe(1);
   });
 
-  test("treats a blank price, a blank quantity, and a blank day price as no override", async () => {
+  it("treats a blank price, a blank quantity, and a blank day price as no override", async () => {
     const { group, member } = await dayPricedPackage("Blank");
 
     await savePackage(group, {
@@ -120,7 +120,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     expect(await getGroupDayPrices(group.id)).toEqual(new Map());
   });
 
-  test("stores per-day overrides for a customisable member", async () => {
+  it("stores per-day overrides for a customisable member", async () => {
     const { group, member } = await dayPricedPackage("Day");
 
     await savePackage(group, {
@@ -142,7 +142,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     );
   });
 
-  test("refuses a member quantity above the member's per-order cap", async () => {
+  it("refuses a member quantity above the member's per-order cap", async () => {
     const group = await createTestGroup({ name: "Capped package" });
     const member = await createTestListing({
       groupId: group.id,
@@ -205,7 +205,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     return { group, member };
   };
 
-  test("refuses a junk price with a plain-words message", async () => {
+  it("refuses a junk price with a plain-words message", async () => {
     const { group, member } = await refusablePackage("Junk price");
     await expectMemberInputRefused(
       group,
@@ -214,7 +214,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     );
   });
 
-  test("refuses a junk quantity with a plain-words message", async () => {
+  it("refuses a junk quantity with a plain-words message", async () => {
     const { group, member } = await refusablePackage("Junk qty");
     await expectMemberInputRefused(
       group,
@@ -226,7 +226,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     );
   });
 
-  test("refuses a zero quantity with the same message", async () => {
+  it("refuses a zero quantity with the same message", async () => {
     const { group, member } = await refusablePackage("Zero qty");
     await expectMemberInputRefused(
       group,
@@ -240,7 +240,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
 
   // A whole number is plain digits: 1e1 is a string the rules refuse, not a
   // number the parse converts to 10.
-  test("refuses a scientific-notation quantity", async () => {
+  it("refuses a scientific-notation quantity", async () => {
     const { group, member } = await refusablePackage("Exponent qty");
     await expectMemberInputRefused(
       group,
@@ -256,7 +256,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
 
   // Turning the package off must always succeed: a malformed leftover member
   // input is about to be discarded, so it cannot block the save.
-  test("unpackages a group with a malformed leftover member input", async () => {
+  it("unpackages a group with a malformed leftover member input", async () => {
     const { group, member } = await refusablePackage("Leftover");
     await savePackage(group, {
       [`packagePrice${member.id}`]: "9.00",
@@ -278,7 +278,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     expect(rows[0]?.packagePrice).toBeNull();
   });
 
-  test("refuses a junk day price with a plain-words message", async () => {
+  it("refuses a junk day price with a plain-words message", async () => {
     const { group, member } = await dayPricedPackage("Junk day price");
     await expectMemberInputRefused(
       group,
@@ -292,7 +292,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     expect(await getGroupDayPrices(group.id)).toEqual(new Map());
   });
 
-  test("refuses a zero day count with a plain-words message", async () => {
+  it("refuses a zero day count with a plain-words message", async () => {
     const { group, member } = await dayPricedPackage("Zero day count");
     await expectMemberInputRefused(
       group,
@@ -306,7 +306,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     expect(await getGroupDayPrices(group.id)).toEqual(new Map());
   });
 
-  test("refuses an unsafe day count with a plain-words message", async () => {
+  it("refuses an unsafe day count with a plain-words message", async () => {
     const { group, member } = await dayPricedPackage("Huge day count");
     await expectMemberInputRefused(
       group,
@@ -320,7 +320,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     expect(await getGroupDayPrices(group.id)).toEqual(new Map());
   });
 
-  test("refuses a day count above the supported maximum", async () => {
+  it("refuses a day count above the supported maximum", async () => {
     const { group, member } = await dayPricedPackage("Day count 91");
     await expectMemberInputRefused(
       group,

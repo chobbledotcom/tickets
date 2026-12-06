@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { notActivatedPageMeta } from "#shared/update-page-markers.ts";
 import {
   databaseBusyPage,
@@ -21,7 +21,7 @@ describe("notFoundPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders not found message", () => {
+  it("renders not found message", () => {
     const html = notFoundPage();
     assertStringIncludes(html, "<h1>Not Found</h1>");
   });
@@ -31,7 +31,7 @@ describe("temporaryErrorPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders error message with auto-refresh", () => {
+  it("renders error message with auto-refresh", () => {
     const html = temporaryErrorPage(true);
     expectIncludesAll(html, [
       "<h1>Temporary error</h1>",
@@ -44,7 +44,7 @@ describe("temporaryErrorPage", () => {
       'Check <strong><a href="https://status.bunny.net/">status.bunny.net</a>',
     ]);
   });
-  test("preserves uncertainty about the submission", () => {
+  it("preserves uncertainty about the submission", () => {
     const html = temporaryErrorPage(false);
     assert(!html.includes('http-equiv="refresh"'));
     assert(!html.includes("Retrying automatically"));
@@ -62,7 +62,7 @@ describe("qrBookErrorPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("identifies a checkout failure and escapes the provider message", () => {
+  it("identifies a checkout failure and escapes the provider message", () => {
     const html = qrBookCheckoutErrorPage("summer-fete", "Failed <payment>");
     expectIncludesAll(html, [
       "<title>Could not start payment</title>",
@@ -72,7 +72,7 @@ describe("qrBookErrorPage", () => {
     ]);
   });
 
-  test("offers the normal booking page when the listing has a slug", () => {
+  it("offers the normal booking page when the listing has a slug", () => {
     const html = qrBookErrorPage("summer-fete");
     expectIncludesAll(html, [
       "<h1>QR code expired or invalid</h1>",
@@ -81,7 +81,7 @@ describe("qrBookErrorPage", () => {
     ]);
   });
 
-  test("omits the booking link when there is no standalone page", () => {
+  it("omits the booking link when there is no standalone page", () => {
     const html = qrBookErrorPage(null);
     assertStringIncludes(html, "This QR code has expired");
     assert(!html.includes("Go to the listing page"));
@@ -93,7 +93,7 @@ describe("rateLimitedPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders the too-many-requests message", () => {
+  it("renders the too-many-requests message", () => {
     const html = rateLimitedPage();
     expectIncludesAll(html, [
       "<h1>Too Many Requests</h1>",
@@ -106,7 +106,7 @@ describe("databaseBusyPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("auto-refreshes and reassures when the method is idempotent", () => {
+  it("auto-refreshes and reassures when the method is idempotent", () => {
     const html = databaseBusyPage(true);
     expectIncludesAll(html, [
       "<h1>The database is too busy.</h1>",
@@ -116,7 +116,7 @@ describe("databaseBusyPage", () => {
     assert(!html.includes("your submission was not saved"));
   });
 
-  test("skips the refresh and asks to resubmit for non-idempotent methods", () => {
+  it("skips the refresh and asks to resubmit for non-idempotent methods", () => {
     const html = databaseBusyPage(false);
     assertStringIncludes(html, "<h1>The database is too busy.</h1>");
     assert(!html.includes('http-equiv="refresh"'));
@@ -139,7 +139,7 @@ describe("readOnlyPage", () => {
     run();
   };
 
-  test("includes the renewal link when RENEWAL_URL is set", () => {
+  it("includes the renewal link when RENEWAL_URL is set", () => {
     withRenewalUrl("https://example.com/renew", () => {
       const html = readOnlyPage();
       expectIncludesAll(html, [
@@ -149,7 +149,7 @@ describe("readOnlyPage", () => {
     });
   });
 
-  test("omits the renewal link when RENEWAL_URL is unset", () => {
+  it("omits the renewal link when RENEWAL_URL is unset", () => {
     withRenewalUrl(undefined, () => {
       const html = readOnlyPage();
       assertStringIncludes(html, "This site is in read-only mode.");
@@ -162,7 +162,7 @@ describe("migrationInProgressPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders update message with auto-refresh", () => {
+  it("renders update message with auto-refresh", () => {
     const html = migrationInProgressPage();
     expectIncludesAll(html, [
       "<h1>Update In Progress</h1>",
@@ -174,7 +174,7 @@ describe("migrationInProgressPage", () => {
     ]);
   });
 
-  test("does not present itself as an error", () => {
+  it("does not present itself as an error", () => {
     const html = migrationInProgressPage();
     assert(!html.includes("<title>Error"));
     assert(!html.includes("<h1>Error"));
@@ -185,7 +185,7 @@ describe("siteNotActivatedPage", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("renders not-activated message in the error dialog style", () => {
+  it("renders not-activated message in the error dialog style", () => {
     const html = siteNotActivatedPage();
     expectIncludesAll(html, [
       notActivatedPageMeta(),
@@ -195,7 +195,7 @@ describe("siteNotActivatedPage", () => {
     ]);
   });
 
-  test("does not auto-refresh", () => {
+  it("does not auto-refresh", () => {
     const html = siteNotActivatedPage();
     assert(!html.includes('http-equiv="refresh"'));
   });

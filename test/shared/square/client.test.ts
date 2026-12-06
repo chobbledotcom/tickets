@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { squareApi } from "#shared/square/api.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
@@ -30,7 +30,7 @@ describeSquare(() => {
       return new URL(calledUrl).host;
     };
 
-    test("returns null when access token not set", async () => {
+    it("returns null when access token not set", async () => {
       const client = await squareApi.getSquareClient();
       expect(client).toBeNull();
       expect(debugMessages(debugLog())).toEqual([
@@ -38,7 +38,7 @@ describeSquare(() => {
       ]);
     });
 
-    test("returns client when access token is set in database", async () => {
+    it("returns client when access token is set in database", async () => {
       await settings.update.square.accessToken("EAAAl_test_123");
       const client = await squareApi.getSquareClient();
       expect(client).not.toBeNull();
@@ -48,7 +48,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns cached client on second call with same token", async () => {
+    it("returns cached client on second call with same token", async () => {
       await settings.update.square.accessToken("EAAAl_cache_test");
       const client1 = await squareApi.getSquareClient();
       expect(client1).not.toBeNull();
@@ -58,7 +58,7 @@ describeSquare(() => {
       expect(client2).toBe(client1);
     });
 
-    test("returns client in sandbox mode when sandbox setting enabled", async () => {
+    it("returns client in sandbox mode when sandbox setting enabled", async () => {
       await settings.update.square.accessToken("EAAAl_sandbox_123");
       await settings.update.square.sandbox(true);
       const client = await squareApi.getSquareClient();
@@ -72,7 +72,7 @@ describeSquare(() => {
       );
     });
 
-    test("recreates client when sandbox setting changes", async () => {
+    it("recreates client when sandbox setting changes", async () => {
       await settings.update.square.accessToken("EAAAl_sandbox_toggle");
       await settings.update.square.sandbox(false);
       const client1 = await squareApi.getSquareClient();
@@ -89,7 +89,7 @@ describeSquare(() => {
   });
 
   describe("resetSquareClient", () => {
-    test("resets client state after token removed from db", async () => {
+    it("resets client state after token removed from db", async () => {
       await settings.update.square.accessToken("EAAAl_test_123");
       const client1 = await squareApi.getSquareClient();
       expect(client1).not.toBeNull();

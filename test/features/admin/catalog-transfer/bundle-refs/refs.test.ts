@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { NameIndex } from "#db/name-registry.ts";
 import {
   firstReferenceError,
@@ -16,7 +16,7 @@ const siteIndex: NameIndex = new Map([
 ]);
 
 describe("bundle reference resolution", () => {
-  test("resolves a bundle item first, then a stored row", () => {
+  it("resolves a bundle item first, then a stored row", () => {
     const refs = resolveReferences(
       ["Own", "Stored"],
       new Map([["own", 3]]),
@@ -27,7 +27,7 @@ describe("bundle reference resolution", () => {
     expect(refs.get("Stored")).toEqual({ siteId: 5 });
   });
 
-  test("refuses a name the site does not hold", () => {
+  it("refuses a name the site does not hold", () => {
     const refs = resolveReferences(
       ["Missing"],
       new Map(),
@@ -40,7 +40,7 @@ describe("bundle reference resolution", () => {
     });
   });
 
-  test("refuses an ambiguous stored name", () => {
+  it("refuses an ambiguous stored name", () => {
     const refs = resolveReferences(["Legacy"], new Map(), siteIndex, "group");
     expect(refs.get("Legacy")).toEqual({
       error:
@@ -48,7 +48,7 @@ describe("bundle reference resolution", () => {
     });
   });
 
-  test("refuses a name the document references more than once", () => {
+  it("refuses a name the document references more than once", () => {
     const refs = resolveReferences(
       ["Own", "Own"],
       new Map([["own", 3]]),
@@ -61,7 +61,7 @@ describe("bundle reference resolution", () => {
     );
   });
 
-  test("resolvedReference skips an error entry and an absent name", () => {
+  it("resolvedReference skips an error entry and an absent name", () => {
     const refs = resolveReferences(
       ["Stored", "Missing"],
       new Map(),
@@ -77,7 +77,7 @@ describe("bundle reference resolution", () => {
     expect(resolvedReference(refs, "Absent")).toEqual(undefined);
   });
 
-  test("firstReferenceError returns the first refusal, or null", () => {
+  it("firstReferenceError returns the first refusal, or null", () => {
     const refs = resolveReferences(
       ["Missing", "Legacy"],
       new Map(),
@@ -92,7 +92,7 @@ describe("bundle reference resolution", () => {
     ).toBeNull();
   });
 
-  test("siteIdsOf collects the stored ids and skips bundle keys", () => {
+  it("siteIdsOf collects the stored ids and skips bundle keys", () => {
     const refs = resolveReferences(
       ["Stored", "Own", "Legacy"],
       new Map([["own", 3]]),

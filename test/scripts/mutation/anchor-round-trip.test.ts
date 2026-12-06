@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { generateMutants } from "#scripts/mutation/generate.ts";
 import { mutantKeyForPath, parseIgnoreLine } from "#scripts/mutation/ignore.ts";
 import { projectRoot } from "#scripts/project-root.ts";
@@ -64,7 +64,7 @@ const asRegistryLine = (key: string): string => {
 
 describe("a mutant key survives the registry round trip", () => {
   for (const path of SAMPLES) {
-    test(`every key in ${path} writes and reads back unchanged`, async () => {
+    it(`every key in ${path} writes and reads back unchanged`, async () => {
       const keys = await keysIn(path);
       expect(keys.length).toBeGreaterThan(0);
 
@@ -75,7 +75,7 @@ describe("a mutant key survives the registry round trip", () => {
       expect(readBack).toEqual(keys);
     });
 
-    test(`every key in ${path} names one mutant only`, async () => {
+    it(`every key in ${path} names one mutant only`, async () => {
       const keys = await keysIn(path);
 
       expect(new Set(keys).size).toBe(keys.length);
@@ -83,7 +83,7 @@ describe("a mutant key survives the registry round trip", () => {
   }
 
   for (const [source, what] of AWKWARD) {
-    test(`survives ${what}`, () => {
+    it(`survives ${what}`, () => {
       const keys = keysOf(source);
       expect(keys.length).toBeGreaterThan(0);
 

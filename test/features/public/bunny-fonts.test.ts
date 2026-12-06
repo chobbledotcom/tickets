@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   BUNNY_FONTS_ORIGIN,
   cssUsesBunnyFonts,
@@ -215,23 +215,23 @@ const MISSES: [string, string][] = [
 ];
 
 describe("cssUsesBunnyFonts", () => {
-  test("pins the one origin the policy may name", () => {
+  it("pins the one origin the policy may name", () => {
     expect(BUNNY_FONTS_ORIGIN).toBe("https://fonts.bunny.net");
   });
 
   for (const [why, css] of MATCHES) {
-    test(`matches ${why}`, () => {
+    it(`matches ${why}`, () => {
       expect(cssUsesBunnyFonts(css)).toBe(true);
     });
   }
 
   for (const [why, css] of MISSES) {
-    test(`does not match ${why}`, () => {
+    it(`does not match ${why}`, () => {
       expect(cssUsesBunnyFonts(css)).toBe(false);
     });
   }
 
-  test("does not throw on a large stylesheet that never names the host", () => {
+  it("does not throw on a large stylesheet that never names the host", () => {
     const css = "body { color: red; }\n/* pad */\n".repeat(2000);
     expect(cssUsesBunnyFonts(css)).toBe(false);
   });

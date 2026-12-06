@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { updateBuiltSiteRenewalState } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
@@ -59,7 +59,7 @@ describeWithEnv(
       expect(suite.secretStub.calls.length).toBe(0);
     };
     describe("POST /admin/built-sites/:id/rotate-renewal-token", () => {
-      test("refuses to rotate while the token is reserved unconfirmed", async () => {
+      it("refuses to rotate while the token is reserved unconfirmed", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6044",
           name: "Reserved Not Confirmed",
@@ -81,7 +81,7 @@ describeWithEnv(
         expect(updated.readOnlyFrom).toBe("");
       });
 
-      test("rotates token on a provisioned site and pushes new RENEWAL_URL", async () => {
+      it("rotates token on a provisioned site and pushes new RENEWAL_URL", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6001",
           name: "Rotate Site",
@@ -112,7 +112,7 @@ describeWithEnv(
         ).toBe(true);
       });
 
-      test("redirects on unprovisioned site (no-op)", async () => {
+      it("redirects on unprovisioned site (no-op)", async () => {
         const site = await createTestBuiltSite({
           name: "Unprovisioned Rotate",
         });
@@ -129,7 +129,7 @@ describeWithEnv(
         expect(suite.secretStub.calls.length).toBe(0);
       });
 
-      test("shows the exact error when the replacement token cannot be pushed", async () => {
+      it("shows the exact error when the replacement token cannot be pushed", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6002",
           name: "Rotate Failure",
@@ -160,7 +160,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/built-sites/:id/override-deadline", () => {
-      test("accepts a future date and pushes it", async () => {
+      it("accepts a future date and pushes it", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6020",
           name: "Override Site",
@@ -183,7 +183,7 @@ describeWithEnv(
         );
       });
 
-      test("works without a renewal token", async () => {
+      it("works without a renewal token", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6021",
           name: "Override No Token",
@@ -199,7 +199,7 @@ describeWithEnv(
         assert(!secretNames.includes("RENEWAL_URL"));
       });
 
-      test("redirects when date is missing", async () => {
+      it("redirects when date is missing", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6022",
           name: "Override Empty",
@@ -221,15 +221,15 @@ describeWithEnv(
         expect(updated.readOnlyFrom).toBe("2027-01-01T00:00:00Z");
       });
 
-      test("rejects an invalid date without pushing", () =>
+      it("rejects an invalid date without pushing", () =>
         expectOverrideRejected("6023", "Override Invalid", "2027-02-31"));
 
-      test("rejects a non-date-format string without pushing", () =>
+      it("rejects a non-date-format string without pushing", () =>
         expectOverrideRejected("6024", "Override Not Date", "hello"));
     });
 
     describe("POST /admin/built-sites/:id/provision-renewal", () => {
-      test("a failed push leaves the token reserved and the retry provisions", async () => {
+      it("a failed push leaves the token reserved and the retry provisions", async () => {
         // The provision route refuses without a qualifying renewal tier.
         await createTestListing({
           hidden: true,

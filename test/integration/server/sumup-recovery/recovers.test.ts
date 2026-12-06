@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -28,7 +28,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     status: "EXPIRED" | "FAILED" | "PAID" | "PENDING",
   ) => withSumupCheckoutStatus(reference, status, "txn_recovered");
 
-  test("books a paid checkout whose callback never arrived", async () => {
+  it("books a paid checkout whose callback never arrived", async () => {
     // The whole point of the feature: SumUp took the money, the one callback
     // was lost, and nothing else would ever have asked.
     const reference = await stageDueCheckout("co_lost");
@@ -48,7 +48,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("books it exactly once when the check runs twice", async () => {
+  it("books it exactly once when the check runs twice", async () => {
     const reference = await stageDueCheckout("co_twice");
     const restore = readCheckout(reference, "PAID");
     try {
@@ -68,7 +68,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("closes a verified expired checkout without decrypting its order", async () => {
+  it("closes a verified expired checkout without decrypting its order", async () => {
     const reference = await stageDueCheckout("co_expired");
     await execute(
       sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_expired"}`,
@@ -86,7 +86,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("keeps asking when an expired checkout has a different reference", async () => {
+  it("keeps asking when an expired checkout has a different reference", async () => {
     await stageDueCheckout("co_wrong_ref");
     const restore = readCheckout("not-our-reference", "EXPIRED");
     try {
@@ -98,7 +98,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("asks again about a checkout nobody has paid yet", async () => {
+  it("asks again about a checkout nobody has paid yet", async () => {
     const reference = await stageDueCheckout("co_pending");
     const restore = readCheckout(reference, "PENDING");
     try {
@@ -116,7 +116,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("keeps asking when SumUp cannot answer, and never calls it unpaid", async () => {
+  it("keeps asking when SumUp cannot answer, and never calls it unpaid", async () => {
     // An outage must never be read as "the customer did not pay" — that is
     // the reading that would delete a paid checkout.
     await stageDueCheckout("co_outage");
@@ -135,7 +135,7 @@ describeWithEnv("server > SumUp recovery", { db: true }, () => {
     }
   });
 
-  test("leaves a row alone when another runner answered it first", async () => {
+  it("leaves a row alone when another runner answered it first", async () => {
     const reference = await stageDueCheckout("co_raced");
     const restore = readCheckout(reference, "PAID");
     try {

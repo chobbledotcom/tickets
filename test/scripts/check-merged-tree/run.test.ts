@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ParsedArgs } from "#scripts/check-merged-tree/args.ts";
 import {
   type CommandResult,
@@ -119,7 +119,7 @@ const withRemoval = (removal: () => Promise<CommandResult>) =>
   });
 
 describe("merged-tree check runner", () => {
-  test("passes when the merge and both tree tasks succeed", async () => {
+  it("passes when the merge and both tree tasks succeed", async () => {
     const fake = fakeDeps({
       command: gitByCommand({ ...resolvesHeads }),
     });
@@ -151,7 +151,7 @@ describe("merged-tree check runner", () => {
     ]);
   });
 
-  test("reports the conflicted paths when the merge fails", async () => {
+  it("reports the conflicted paths when the merge fails", async () => {
     const fake = fakeDeps({
       command: gitByCommand({
         "diff --name-only --diff-filter=U": {
@@ -190,7 +190,7 @@ describe("merged-tree check runner", () => {
     });
   });
 
-  test("reports the git error when no paths are conflicted", async () => {
+  it("reports the git error when no paths are conflicted", async () => {
     const fake = fakeDeps({
       command: gitByCommand({
         "merge --no-commit --no-ff headsha": {
@@ -219,7 +219,7 @@ describe("merged-tree check runner", () => {
     return { code, fake };
   };
 
-  test("fails fast when typecheck fails on the merged tree", async () => {
+  it("fails fast when typecheck fails on the merged tree", async () => {
     const { code, fake } = await failsOnTreeTask("typecheck");
     expect(code).toBe(2);
     expect(fake.tasks).toEqual([
@@ -231,7 +231,7 @@ describe("merged-tree check runner", () => {
     expect(fake.removed).toEqual(["/tmp/merged-tree-fake"]);
   });
 
-  test("fails when the test suite fails on the merged tree", async () => {
+  it("fails when the test suite fails on the merged tree", async () => {
     const { code, fake } = await failsOnTreeTask("test");
     expect(code).toBe(2);
     expect(fake.tasks).toEqual([
@@ -243,7 +243,7 @@ describe("merged-tree check runner", () => {
     ]);
   });
 
-  test("creates no worktree when the fetch fails", async () => {
+  it("creates no worktree when the fetch fails", async () => {
     const fake = fakeDeps({
       command: gitByCommand({
         "fetch origin pull/2583/head main": {
@@ -266,7 +266,7 @@ describe("merged-tree check runner", () => {
   });
 
   /** One ref does not resolve, so nothing runs and the diagnostic prints. */
-  const unresolvable = async (
+  const expectUnresolvable = async (
     map: Record<string, CommandResult>,
     diagnostic: string,
   ) => {
@@ -280,8 +280,8 @@ describe("merged-tree check runner", () => {
     assertArrayIncludes(fake.logs, [diagnostic]);
   };
 
-  test("creates no worktree when the head does not resolve", async () => {
-    await unresolvable(
+  it("creates no worktree when the head does not resolve", async () => {
+    await expectUnresolvable(
       {
         "rev-parse FETCH_HEAD": {
           ...ok,
@@ -293,8 +293,8 @@ describe("merged-tree check runner", () => {
     );
   });
 
-  test("creates no worktree when the base does not resolve", async () => {
-    await unresolvable(
+  it("creates no worktree when the base does not resolve", async () => {
+    await expectUnresolvable(
       {
         "rev-parse FETCH_HEAD": { ...ok, stdout: "headsha\n" },
         "rev-parse origin/main": {
@@ -307,7 +307,7 @@ describe("merged-tree check runner", () => {
     );
   });
 
-  test("merges the fetched origin head, never a stale local branch", async () => {
+  it("merges the fetched origin head, never a stale local branch", async () => {
     const { code, fake } = await runRefHead("feature", {
       "fetch origin refs/heads/feature main": ok,
       "rev-parse --verify feature^{commit}": {
@@ -331,7 +331,7 @@ describe("merged-tree check runner", () => {
     expect(fake.calls.some((one) => one.args.includes("localsha"))).toBe(false);
   });
 
-  test("resolves a remote-only head from the fetch with no local branch", async () => {
+  it("resolves a remote-only head from the fetch with no local branch", async () => {
     const { code, fake } = await runRefHead("new-thing", {
       "rev-parse FETCH_HEAD": { ...ok, stdout: "remoteonlysha\n" },
       "rev-parse origin/main": { ...ok, stdout: "basesha\n" },
@@ -349,7 +349,7 @@ describe("merged-tree check runner", () => {
     });
   });
 
-  test("cleans the throwaway directory when the worktree cannot be created", async () => {
+  it("cleans the throwaway directory when the worktree cannot be created", async () => {
     const fake = fakeDeps({
       command: gitByCommand({
         "rev-parse FETCH_HEAD": { ...ok, stdout: "headsha\n" },
@@ -377,7 +377,7 @@ describe("merged-tree check runner", () => {
     ]);
   });
 
-  test("fails the check when the worktree removal fails", async () => {
+  it("fails the check when the worktree removal fails", async () => {
     const fake = withRemoval(() =>
       Promise.resolve({
         ...ok,
@@ -394,7 +394,7 @@ describe("merged-tree check runner", () => {
     expect(fake.removed).toEqual(["/tmp/merged-tree-fake"]);
   });
 
-  test("fails the check when the throwaway directory cannot be removed", async () => {
+  it("fails the check when the throwaway directory cannot be removed", async () => {
     const fake = fakeDeps({
       command: gitByCommand({ ...resolvesHeads }),
       removeTree: (path) =>
@@ -408,7 +408,7 @@ describe("merged-tree check runner", () => {
     expectCleanupFailure(fake);
   });
 
-  test("collects a thrown worktree removal instead of replacing the verdict", async () => {
+  it("collects a thrown worktree removal instead of replacing the verdict", async () => {
     const fake = withRemoval(() => Promise.reject(new Error("spawn refused")));
     const code = await runMergedTreeCheck(prArgs, fake.deps);
     expect(code).toBe(2);
@@ -419,7 +419,7 @@ describe("merged-tree check runner", () => {
     expect(fake.removed).toEqual(["/tmp/merged-tree-fake"]);
   });
 
-  test("collects failures that are not Error objects", async () => {
+  it("collects failures that are not Error objects", async () => {
     const fake = withRemoval(() => Promise.reject("git vanished"));
     fake.deps.removeTree = () => Promise.reject("not an error");
     const code = await runMergedTreeCheck(prArgs, fake.deps);
@@ -432,7 +432,7 @@ describe("merged-tree check runner", () => {
     ]);
   });
 
-  test("reports a removal failure with no detail", async () => {
+  it("reports a removal failure with no detail", async () => {
     const fake = withRemoval(() => Promise.resolve({ ...ok, success: false }));
     const code = await runMergedTreeCheck(prArgs, fake.deps);
     expect(code).toBe(2);
@@ -441,7 +441,7 @@ describe("merged-tree check runner", () => {
     ]);
   });
 
-  test("cleans up and rethrows when the stripe-mock copy fails", async () => {
+  it("cleans up and rethrows when the stripe-mock copy fails", async () => {
     const fake = fakeDeps({
       command: gitByCommand({ ...resolvesHeads }),
     });
@@ -455,7 +455,7 @@ describe("merged-tree check runner", () => {
     );
   });
 
-  test("ignores a missing directory during cleanup", async () => {
+  it("ignores a missing directory during cleanup", async () => {
     const fake = fakeDeps({
       command: gitByCommand({ ...resolvesHeads }),
       removeTree: () =>

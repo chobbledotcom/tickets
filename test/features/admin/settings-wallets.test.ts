@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -64,7 +64,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
   ];
 
   for (const { name, field, value, message } of REFUSED_WALLET_FORMS) {
-    test(name, async () => {
+    it(name, async () => {
       const { cookie, csrfToken } = await loginAsAdmin();
 
       const response = await handleRequest(
@@ -83,7 +83,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
     });
   }
 
-  test("saves all settings successfully", async () => {
+  it("saves all settings successfully", async () => {
     const { cookie, csrfToken } = await loginAsAdmin();
 
     const response = await handleRequest(
@@ -108,7 +108,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
     );
   });
 
-  test("clears all settings when everything is empty", async () => {
+  it("clears all settings when everything is empty", async () => {
     await configureGoogleWallet();
     expect(settings.googleWallet.hasConfig).toBe(true);
 
@@ -136,7 +136,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
     expect(settings.googleWallet.serviceAccountKey).toBe("");
   });
 
-  test("shows Google Wallet section with values when configured", async () => {
+  it("shows Google Wallet section with values when configured", async () => {
     await configureGoogleWallet();
     const { cookie } = await loginAsAdmin();
     const response = await awaitTestRequest("/admin/settings-advanced", {
@@ -169,7 +169,7 @@ describeWithEnv(
       generateGoogleTestCreds();
     });
 
-    test("settings page shows host Google Wallet label when env vars configured", async () => {
+    it("settings page shows host Google Wallet label when env vars configured", async () => {
       using _env = setGoogleWalletEnvVars();
       const { cookie } = await loginAsAdmin();
       const response = await awaitTestRequest("/admin/settings-advanced", {
@@ -180,7 +180,7 @@ describeWithEnv(
       });
     });
 
-    test("settings page shows overriding label when both DB and env configured", async () => {
+    it("settings page shows overriding label when both DB and env configured", async () => {
       using _env = setGoogleWalletEnvVars();
       await configureGoogleWallet();
       const { cookie } = await loginAsAdmin();

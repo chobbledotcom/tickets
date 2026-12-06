@@ -2,7 +2,7 @@
  * route wiring has its own suite; this pins the role decision itself. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { execute } from "#db/client.ts";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -47,7 +47,7 @@ const formWithAggregates = (
 };
 
 describe("edit save path > aggregates by role", () => {
-  test("an editor's crafted owner-level figures are ignored, never trusted", () => {
+  it("an editor's crafted owner-level figures are ignored, never trusted", () => {
     const result = parseAggregatesForRole(
       sessionOf("editor"),
       formWithAggregates("99", "99"),
@@ -55,7 +55,7 @@ describe("edit save path > aggregates by role", () => {
     expect(result).toEqual({ input: null, ok: true });
   });
 
-  test("staff submissions parse the editable aggregates", () => {
+  it("staff submissions parse the editable aggregates", () => {
     const result = parseAggregatesForRole(
       sessionOf("owner"),
       formWithAggregates("12", "13"),
@@ -76,7 +76,7 @@ const capGroup = (id: number) =>
   execute(update(tables.groups, { maxAttendees: 10 }).where({ id }));
 
 describeWithEnv("db > edit save path duration warnings", { db: true }, () => {
-  test("warns with the earliest overflow day across every group", async () => {
+  it("warns with the earliest overflow day across every group", async () => {
     // The day-later group carries the smaller id, so iteration meets its
     // overflow first: the warning must still name the earliest day.
     const dayLaterOverflow = await createTestGroup({ name: "Later overflow" });
@@ -161,7 +161,7 @@ describeWithEnv("db > edit save path outcomes", { db: true }, () => {
       { maxAttendees: 90 },
     ],
   ] as const) {
-    test(`says only that the listing was updated for ${label}`, async () => {
+    it(`says only that the listing was updated for ${label}`, async () => {
       const listing = await create();
 
       const { response } = await saveEdit(
@@ -176,7 +176,7 @@ describeWithEnv("db > edit save path outcomes", { db: true }, () => {
     });
   }
 
-  test("logs a longer stay and adds no warning when every group fits", async () => {
+  it("logs a longer stay and adds no warning when every group fits", async () => {
     const listing = await stay({});
 
     const { response } = await saveEdit(
@@ -193,7 +193,7 @@ describeWithEnv("db > edit save path outcomes", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("warns and logs when a longer stay overflows a group", async () => {
+  it("warns and logs when a longer stay overflows a group", async () => {
     const group = await createTestGroup({ maxAttendees: 0, name: "Shared" });
     const stretched = await bookedStay(group, "Stretched", DAY_1);
     await bookedStay(group, "Neighbour", DAY_2);
@@ -216,7 +216,7 @@ describeWithEnv("db > edit save path outcomes", { db: true }, () => {
     );
   });
 
-  test("names the bookings that a confirmed switch moved", async () => {
+  it("names the bookings that a confirmed switch moved", async () => {
     const listing = await createTestListing({ name: "Switched" });
 
     const response = await handleListingEditSuccess(
@@ -233,7 +233,7 @@ describeWithEnv("db > edit save path outcomes", { db: true }, () => {
     );
   });
 
-  test("re-opens the Edit tab with the submitted groups when refused", async () => {
+  it("re-opens the Edit tab with the submitted groups when refused", async () => {
     const listing = await createTestListing({ name: "Refused" });
     const group = await createTestGroup({ name: "Chosen" });
 

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { withTransaction } from "#db/client.ts";
 import {
@@ -46,7 +46,7 @@ describeWithEnv(
   "db > payment claim > unrecorded date",
   { db: true, encryptionKey: true },
   () => {
-    test("a retry preserves when returned money was first found", async () => {
+    it("a retry preserves when returned money was first found", async () => {
       using time = new FakeTime(new Date("2026-08-11T10:00:00.000Z"));
       const sessionId = "sess-returned-date";
       const attendeeId = await bookedWithPayment(sessionId, "pi_returned_date");

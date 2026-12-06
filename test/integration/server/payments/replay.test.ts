@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getNoteRows } from "#db/notes/queries.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
@@ -70,7 +70,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       expect(mockRefund.calls.length).toBe(1);
     };
 
-    test("closed-listing-after-payment refunds once and replays on retry", async () => {
+    it("closed-listing-after-payment refunds once and replays on retry", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 50,
@@ -118,7 +118,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("price-mismatch-after-payment is stored, refunded once, and replays on retry", async () => {
+    it("price-mismatch-after-payment is stored, refunded once, and replays on retry", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 50,
@@ -173,7 +173,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       );
     });
 
-    test("a rejected refund needs an owner before another send", async () => {
+    it("a rejected refund needs an owner before another send", async () => {
       const { stub } = await import("@std/testing/mock");
       const { stripePaymentProvider } = await import(
         "#shared/stripe-provider.ts"

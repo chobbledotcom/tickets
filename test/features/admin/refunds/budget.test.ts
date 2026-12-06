@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TaggedRefundPaymentReference } from "#db/payment-references.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
 import {
@@ -50,7 +50,7 @@ const setSquareRetries = (retries: number): void => {
 };
 
 describe("admin refund subrequest budget", () => {
-  test("keeps actionable guidance on every budget refusal", () => {
+  it("keeps actionable guidance on every budget refusal", () => {
     expect(REFUND_BUDGET_MESSAGES).toEqual({
       bulk: "This run has too many payments to refund at once. Refund fewer customers at a time.",
       single:
@@ -61,7 +61,7 @@ describe("admin refund subrequest budget", () => {
     );
   });
 
-  test("prices no work when there are no candidates", () => {
+  it("prices no work when there are no candidates", () => {
     expect(
       refundReadinessSubrequestCost({
         action: "refresh",
@@ -72,7 +72,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 0, external: 0, total: 0 });
   });
 
-  test("fits only when every provider and database allowance fits", () => {
+  it("fits only when every provider and database allowance fits", () => {
     const cost = { database: 2, external: 3, total: 5 };
     expect(subrequestCostFits(cost, cost)).toBe(true);
     expect(
@@ -84,7 +84,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual([false, false, false]);
   });
 
-  test("reserves database calls without inventing provider calls", () => {
+  it("reserves database calls without inventing provider calls", () => {
     expect(REFUND_SETTLEMENT_SUBREQUEST_RESERVE).toEqual({
       database: 8,
       external: 0,
@@ -97,7 +97,7 @@ describe("admin refund subrequest budget", () => {
     });
   });
 
-  test("gives every safe refusal checkpoint its remaining envelope", () => {
+  it("gives every safe refusal checkpoint its remaining envelope", () => {
     const reference = taggedReference("stripe");
     const candidates = [{ references: [reference] }];
 
@@ -131,7 +131,7 @@ describe("admin refund subrequest budget", () => {
     });
   });
 
-  test("prices each durable authority in a multi-charge command", () => {
+  it("prices each durable authority in a multi-charge command", () => {
     const references = [
       taggedReference("stripe", "stripe_deposit"),
       taggedReference("stripe", "stripe_balance"),
@@ -147,7 +147,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 23, external: 6, total: 29 });
   });
 
-  test("reserves canonical lookup and ledger work for returned money", () => {
+  it("reserves canonical lookup and ledger work for returned money", () => {
     expect(
       refundPreparedSubrequestCost({
         activeAuthorityCount: 0,
@@ -166,7 +166,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 9, external: 0, total: 9 });
   });
 
-  test("reserves completed-only refresh persistence with no provider reads", () => {
+  it("reserves completed-only refresh persistence with no provider reads", () => {
     const completedReference = (label: string) => ({
       ...taggedReference("stripe", label),
       refundState: "completed" as const,
@@ -196,7 +196,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 15, external: 0, total: 15 });
   });
 
-  test("does not reserve returned-money recording twice before a refresh read", () => {
+  it("does not reserve returned-money recording twice before a refresh read", () => {
     expect(
       refundReadinessSubrequestCost({
         action: "refresh",
@@ -207,7 +207,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 11, external: 1, total: 12 });
   });
 
-  test("prices no late work when preparation can neither send nor return money", () => {
+  it("prices no late work when preparation can neither send nor return money", () => {
     expect(
       refundPreparedSubrequestCost({
         activeAuthorityCount: 0,
@@ -218,7 +218,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 0, external: 0, total: 0 });
   });
 
-  test("prices a live send even when it cannot record returned money", () => {
+  it("prices a live send even when it cannot record returned money", () => {
     expect(
       refundPreparedSubrequestCost({
         activeAuthorityCount: 1,
@@ -229,7 +229,7 @@ describe("admin refund subrequest budget", () => {
     ).toEqual({ database: 12, external: 2, total: 14 });
   });
 
-  test("multiplies logical provider work by every physical attempt", () => {
+  it("multiplies logical provider work by every physical attempt", () => {
     const originalRetries = REFUND_NETWORK_RETRIES.square;
     setSquareRetries(1);
     try {
@@ -244,7 +244,7 @@ describe("admin refund subrequest budget", () => {
     ["stripe", 3],
     ["sumup", 3],
   ] as const) {
-    test(`prices the stored ${provider} identity without ambient configuration`, () => {
+    it(`prices the stored ${provider} identity without ambient configuration`, () => {
       expect(externalCost(taggedReference(provider))).toBe(calls);
     });
   }

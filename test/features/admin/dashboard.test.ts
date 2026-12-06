@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { loginResponse } from "#routes/admin/dashboard.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -19,7 +19,7 @@ import {
 import { withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("admin listings route", { db: true }, () => {
-  test("narrows the listings page to the chosen group's members", async () => {
+  it("narrows the listings page to the chosen group's members", async () => {
     const { group } = await createGroupWithListings("Autumn fair", [
       "Fair Listing",
     ]);
@@ -35,7 +35,7 @@ describeWithEnv("admin listings route", { db: true }, () => {
     );
   });
 
-  test("falls back to every listing for an unknown group", async () => {
+  it("falls back to every listing for an unknown group", async () => {
     await createGroupWithListings("Autumn fair", ["Fair Listing"]);
     await createTestListing({ name: "Outside Listing" });
     const html = await (await adminGet("/admin/listings?group=999999")).text();
@@ -46,7 +46,7 @@ describeWithEnv("admin listings route", { db: true }, () => {
     ]);
   });
 
-  test("editor listings ignore an invalid owner column layout", async () => {
+  it("editor listings ignore an invalid owner column layout", async () => {
     const { cookie } = await createTestEditorSession();
     const response = await withSetting(
       { listing_column_order: "{{unknown}}" },
@@ -56,7 +56,7 @@ describeWithEnv("admin listings route", { db: true }, () => {
     assertStringIncludes(await response.text(), "Listings");
   });
 
-  test("owner listings use the saved column layout", async () => {
+  it("owner listings use the saved column layout", async () => {
     const { cookie } = await getTestSession();
     const html = await withSetting(
       { listing_column_order: "{{name}}" },
@@ -67,7 +67,7 @@ describeWithEnv("admin listings route", { db: true }, () => {
     assert(!html.includes("<th>Status</th>"));
   });
 
-  test("dashboard redirects non-dashboard roles to their own landing pages", async () => {
+  it("dashboard redirects non-dashboard roles to their own landing pages", async () => {
     const { cookie: agentCookie } = await createTestAgentSession();
     const { cookie: editorCookie } = await createTestEditorSession();
     const { cookie: scannerCookie } = await createTestScannerSession();
@@ -88,7 +88,7 @@ describeWithEnv("admin listings route", { db: true }, () => {
     ).toBe("/admin/scanner");
   });
 
-  test("dashboard shows only the ten newest attendees", async () => {
+  it("dashboard shows only the ten newest attendees", async () => {
     const { cookie, listing } = await setupListingAndLogin();
     for (let index = 0; index < 11; index++) {
       await createTestAttendee(
@@ -104,13 +104,13 @@ describeWithEnv("admin listings route", { db: true }, () => {
 });
 
 describe("loginResponse", () => {
-  test("uses status 200 by default", async () => {
+  it("uses status 200 by default", async () => {
     expect(
       (await loginResponse(new Request("http://localhost/admin/"))).status,
     ).toBe(200);
   });
 
-  test("uses the supplied status", async () => {
+  it("uses the supplied status", async () => {
     expect(
       (await loginResponse(new Request("http://localhost/admin/"), 418)).status,
     ).toBe(418);

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Spy, spy } from "@std/testing/mock";
 import {
   ErrorCode,
@@ -47,7 +47,7 @@ describe("error fan-out", () => {
     assert(!line.includes("boss@example.com"));
   };
 
-  test("writes the console line for every error", () => {
+  it("writes the console line for every error", () => {
     logError({ code: ErrorCode.DB_QUERY, detail: "select failed" });
 
     expect(errorSpy.calls.length).toBe(1);
@@ -55,7 +55,7 @@ describe("error fan-out", () => {
 
   // Without the spaces the line reads "[Error] E_DB_QUERYlisting=7", which no
   // log search would match on either half.
-  test("separates the parts of the console line with spaces", () => {
+  it("separates the parts of the console line with spaces", () => {
     logError({ code: ErrorCode.DB_QUERY, detail: "boom", listingId: 7 });
 
     expect(String(errorSpy.calls[0]?.args[0])).toBe(
@@ -63,7 +63,7 @@ describe("error fan-out", () => {
     );
   });
 
-  test("does not promise an activity-log copy outside a request", () => {
+  it("does not promise an activity-log copy outside a request", () => {
     logError(operatorError);
 
     const line = firstErrorLine();
@@ -72,7 +72,7 @@ describe("error fan-out", () => {
     expectOperatorDetailHidden(line);
   });
 
-  test("marks operator detail when its activity-log copy is queued", async () => {
+  it("marks operator detail when its activity-log copy is queued", async () => {
     await withRequestContext(async () => {
       logError(operatorError);
 
@@ -82,20 +82,20 @@ describe("error fan-out", () => {
     });
   });
 
-  test("does not mark operator detail for local-only errors", async () => {
+  it("does not mark operator detail for local-only errors", async () => {
     await withRequestContext(async () => {
       logErrorLocal(operatorError);
       assert(!firstErrorLine().includes("operatorDetail"));
     });
   });
 
-  test("omits the operator marker when there is no operator-only detail", () => {
+  it("omits the operator marker when there is no operator-only detail", () => {
     logError({ code: ErrorCode.DB_QUERY, detail: "boom" });
 
     assert(!String(errorSpy.calls[0]?.args[0]).includes("operatorDetail"));
   });
 
-  test("sends the report out from inside a request", async () => {
+  it("sends the report out from inside a request", async () => {
     using _env = withEnv({ NTFY_URL });
 
     await withRequestContext(async () => {
@@ -107,7 +107,7 @@ describe("error fan-out", () => {
 
   // Outside a request there is no queue to hold the work, and Bunny kills a
   // fetch made after the response, so the report stays on the console.
-  test("does not send the report out when there is no request", () => {
+  it("does not send the report out when there is no request", () => {
     using _env = withEnv({ NTFY_URL });
 
     logError({ code: ErrorCode.DB_QUERY });
@@ -116,7 +116,7 @@ describe("error fan-out", () => {
     expect(errorSpy.calls.length).toBe(1);
   });
 
-  test("holds a deferred report until the critical work has finished", async () => {
+  it("holds a deferred report until the critical work has finished", async () => {
     using _env = withEnv({ NTFY_URL });
 
     await withRequestContext(async () => {
@@ -129,7 +129,7 @@ describe("error fan-out", () => {
     expect(ntfyCalls()).toBe(1);
   });
 
-  test("sends every deferred report, not just the last", async () => {
+  it("sends every deferred report, not just the last", async () => {
     using _env = withEnv({ NTFY_URL });
 
     await withRequestContext(async () => {

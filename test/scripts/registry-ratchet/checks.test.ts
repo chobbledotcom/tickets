@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { dirname, join } from "@std/path";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { commentSteRatchet } from "#scripts/check-comments/ste-run.ts";
 import { singleAssignmentRatchet } from "#scripts/check-single-assignment/run.ts";
 import { testInternalsRatchet } from "#scripts/check-test-internals/run.ts";
@@ -120,17 +120,17 @@ for (const [name, check] of Object.entries(CASES) as [
       return await exit(await build(dir.path, write), []);
     };
 
-    test("passes a clean tree with an empty registry", async () => {
+    it("passes a clean tree with an empty registry", async () => {
       expect(await againstEmpty(check.clean)).toBe(0);
       expect(output.lines.length).toBe(2);
     });
 
-    test("fails a finding that the registry does not hold", async () => {
+    it("fails a finding that the registry does not hold", async () => {
       expect(await againstEmpty(check.dirty)).toBe(1);
       expect(output.lines.some((line) => line.includes(check.rule))).toBe(true);
     });
 
-    test("--update refuses to record a finding the registry does not hold", async () => {
+    it("--update refuses to record a finding the registry does not hold", async () => {
       recorded({});
       const ratchet = await check.dirty(dir.path, write);
       expect(await exit(ratchet, ["--update"])).toBe(1);
@@ -139,14 +139,14 @@ for (const [name, check] of Object.entries(CASES) as [
       ).toEqual({});
     });
 
-    test("passes a held finding that the merge base also holds", async () => {
+    it("passes a held finding that the merge base also holds", async () => {
       const ratchet = await check.dirty(dir.path, write);
       const held = await ratchet.fresh();
       recorded(held);
       expect(await exit(ratchet, [], JSON.stringify(held))).toBe(0);
     });
 
-    test("fails a held finding that a hand edit added against the merge base", async () => {
+    it("fails a held finding that a hand edit added against the merge base", async () => {
       const ratchet = await check.dirty(dir.path, write);
       recorded(await ratchet.fresh());
       expect(await exit(ratchet, [], "{}")).toBe(1);

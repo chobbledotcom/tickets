@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { setGroupPackageMembers, setListingGroups } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
@@ -48,7 +48,7 @@ describeWithEnv(
   "cart bookings (/ticket/<package>+<listing>)",
   { db: true },
   () => {
-    test("renders a package section beside a standalone listing row", async () => {
+    it("renders a package section beside a standalone listing row", async () => {
       const { group } = await freePackage("Camp Kit", "camp-kit", "Kit Tent");
       const solo = await createTestListing({
         maxQuantity: 5,
@@ -67,7 +67,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a member added by its own slug sells through both paths at once", async () => {
+    it("a member added by its own slug sells through both paths at once", async () => {
       const { group, member } = await freePackage(
         "Camp Kit",
         "camp-kit",
@@ -83,7 +83,7 @@ describeWithEnv(
       ]);
     });
 
-    test("books one row per path when a package and its member's own row are both taken", async () => {
+    it("books one row per path when a package and its member's own row are both taken", async () => {
       const { group, member } = await freePackage(
         "Camp Kit",
         "camp-kit",
@@ -112,7 +112,7 @@ describeWithEnv(
       expect(byGroup.get(0)).toBe(2);
     });
 
-    test("a bookable-alone child added by its own slug keeps its row in a package cart", async () => {
+    it("a bookable-alone child added by its own slug keeps its row in a package cart", async () => {
       const { group } = await freePackage("Camp Kit", "camp-kit", "Kit Tent");
       const parent = await createTestListing({
         maxAttendees: 10,
@@ -155,7 +155,7 @@ describeWithEnv(
       ]);
     });
 
-    test("books two packages beside a plain listing in one order", async () => {
+    it("books two packages beside a plain listing in one order", async () => {
       const camp = await freePackage("Camp Kit", "camp-kit", "Kit Tent");
       const beach = await freePackage("Beach Kit", "beach-kit", "Kit Towel");
       const solo = await createTestListing({
@@ -195,7 +195,7 @@ describeWithEnv(
       ]);
     });
 
-    test("conceals the package path and names the standalone path", async () => {
+    it("conceals the package path and names the standalone path", async () => {
       const { group, member } = await freePackage(
         "Mystery Box",
         "mystery-box",
@@ -235,7 +235,7 @@ describeWithEnv(
       ]);
     });
 
-    test("overlapping bundles pricing one listing differently keep the paid email", async () => {
+    it("overlapping bundles pricing one listing differently keep the paid email", async () => {
       // Square imposes a required email on PAID pages. The shared listing is
       // free in bundle A (explicit 0) but charged in bundle B — the buyer can
       // choose the paid path, so the email must render required. Judging
@@ -272,7 +272,7 @@ describeWithEnv(
       expect(html).toMatch(/name="email"[^>]*required/);
     });
 
-    test("a page whose every path is free asks for no provider email", async () => {
+    it("a page whose every path is free asks for no provider email", async () => {
       await settings.update.paymentProvider("square");
       const group = await createTestGroup({
         isPackage: true,
@@ -297,7 +297,7 @@ describeWithEnv(
       assert(!html.includes('name="email"'));
     });
 
-    test("two bundles sharing a parent render its child selector exactly once", async () => {
+    it("two bundles sharing a parent render its child selector exactly once", async () => {
       // Duplicate same-named child fields would drop the buyer's chosen mix
       // (form parsing takes the first value), so the first section claims the
       // parent's child block and the overlapping bundle's row suppresses it.
@@ -343,7 +343,7 @@ describeWithEnv(
       }
     });
 
-    test("drops a non-package group's slug like any unknown slug", async () => {
+    it("drops a non-package group's slug like any unknown slug", async () => {
       const { group } = await freePackage("Camp Kit", "camp-kit", "Kit Tent");
       const regular = await createTestGroup({
         name: "Plain Crowd",
@@ -357,7 +357,7 @@ describeWithEnv(
       assert(!html.includes("Crowd Item"));
     });
 
-    test("drops an incomplete package (a member deactivated) from the cart", async () => {
+    it("drops an incomplete package (a member deactivated) from the cart", async () => {
       const group = await createTestGroup({
         isPackage: true,
         name: "Broken Kit",
@@ -391,7 +391,7 @@ describeWithEnv(
       assertStringIncludes(html, `name="packageQuantity${whole.group.id}"`);
     });
 
-    test("404s a cart whose every listing is another listing's child", async () => {
+    it("404s a cart whose every listing is another listing's child", async () => {
       // The package's lone member is itself a required child, so the child drop
       // empties the cart — nothing is sellable at top level.
       const { group, member } = await freePackage(
@@ -410,7 +410,7 @@ describeWithEnv(
       expect(response.status).toBe(404);
     });
 
-    test("a cart with no package at all falls through to the plain multi-listing page", async () => {
+    it("a cart with no package at all falls through to the plain multi-listing page", async () => {
       const a = await createTestListing({ name: "Alpha" });
       const b = await createTestListing({ name: "Bravo" });
       const html = await pageHtml(`${a.slug}+${b.slug}`);

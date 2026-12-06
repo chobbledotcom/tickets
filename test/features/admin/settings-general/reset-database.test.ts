@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { insertImageRecord } from "#db/images.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
@@ -34,7 +34,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/reset-database", () => {
-    test("reset database POST without confirmPhrase field uses empty fallback", async () => {
+    it("reset database POST without confirmPhrase field uses empty fallback", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/reset-database",
       );
@@ -46,7 +46,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("deletes storage files for all listings during admin reset", async () => {
+    it("deletes storage files for all listings during admin reset", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await updateListing(listing.id, {
         attachmentName: "doc.pdf",
@@ -82,7 +82,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       invalidateTestDbCache();
     });
 
-    test("rejects wrong confirmation phrase", async () => {
+    it("rejects wrong confirmation phrase", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/reset-database",
         { confirmPhrase: "wrong phrase" },
@@ -96,7 +96,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(redirectFormId(response)).toBe("settings-reset-database");
     });
 
-    test("resets database and redirects to setup on correct phrase", async () => {
+    it("resets database and redirects to setup on correct phrase", async () => {
       // Create some data first
       const { cookie, csrfToken } = await setupListingAndLogin({
         maxAttendees: 100,
@@ -120,7 +120,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectDatabaseResetRedirect(response);
     });
 
-    test("GET / after database reset returns 503 not-activated without auto-refresh (regression: boot loop)", async () => {
+    it("GET / after database reset returns 503 not-activated without auto-refresh (regression: boot loop)", async () => {
       // Reproduce the production bug: after a DB reset the isolate retains
       // module-level caches (initDb ready-client, settings snapshot,
       // setup-complete gate). Without clearing them, the next request bypasses
@@ -155,7 +155,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       assert(!html.includes("refresh"));
     });
 
-    test("advanced settings page shows reset database section", async () => {
+    it("advanced settings page shows reset database section", async () => {
       const response = await adminGet("/admin/settings-advanced");
       const html = await expectHtmlResponse(response, 200, "Reset Database");
       expectIncludesAll(html, [
@@ -166,7 +166,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/reset-database (confirm phrase)", () => {
-    test("rejects empty confirm phrase", async () => {
+    it("rejects empty confirm phrase", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/reset-database",
         { confirmPhrase: "" },

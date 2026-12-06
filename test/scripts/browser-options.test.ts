@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { LaunchOptions } from "playwright";
 import {
   browserLaunchOptions,
@@ -33,7 +33,7 @@ const withoutEnvironment = ({
 }: LaunchOptions): LaunchOptions => rest;
 
 describe("screenshot browser options", () => {
-  test("includes only provided launch fields", () => {
+  it("includes only provided launch fields", () => {
     expect(
       withoutEnvironment(browserLaunchOptions(true, undefined, undefined)),
     ).toEqual({ headless: true });
@@ -48,7 +48,7 @@ describe("screenshot browser options", () => {
     });
   });
 
-  test("launches Chromium without the shell's library path", () => {
+  it("launches Chromium without the shell's library path", () => {
     const shellPath = Deno.env.get("LD_LIBRARY_PATH");
     Deno.env.set("LD_LIBRARY_PATH", "/shell/lib");
     try {
@@ -61,7 +61,7 @@ describe("screenshot browser options", () => {
     }
   });
 
-  test("bounds a contract page with strict action and navigation timeouts", () => {
+  it("bounds a contract page with strict action and navigation timeouts", () => {
     const timeouts: [string, number][] = [];
     withStrictBrowserTimeouts({
       setDefaultNavigationTimeout: (timeout) =>
@@ -74,7 +74,7 @@ describe("screenshot browser options", () => {
     ]);
   });
 
-  test("launches Chromium with screenshot-mode headless and CDP fix", async () => {
+  it("launches Chromium with screenshot-mode headless and CDP fix", async () => {
     expect(withoutEnvironment(await launchOptions())).toEqual({
       args: ["--disable-features=CDPScreenshotNewSurface"],
       executablePath: "/path/to/chromium",
@@ -82,7 +82,7 @@ describe("screenshot browser options", () => {
     });
   });
 
-  test("passes screenshot launch overrides to Chromium", async () => {
+  it("passes screenshot launch overrides to Chromium", async () => {
     const options = await launchOptions({
       ignoreDefaultArgs: ["--hide-scrollbars"],
     });

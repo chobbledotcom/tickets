@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
@@ -52,13 +52,13 @@ describe("form length boundaries", () => {
           ? `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(length - 197)}.com`
           : "1".repeat(length);
 
-      test(`${label} ${field.name} renders its length limit`, () => {
+      it(`${label} ${field.name} renders its length limit`, () => {
         assertStringIncludes(renderField(field, ""), `maxlength="${max}"`);
       });
-      test(`${label} ${field.name} accepts its exact limit`, () => {
+      it(`${label} ${field.name} accepts its exact limit`, () => {
         expectAccepts(field, valueAt(max));
       });
-      test(`${label} ${field.name} rejects one character over its limit`, () => {
+      it(`${label} ${field.name} rejects one character over its limit`, () => {
         expect(
           validateForm(new FormParams({ [field.name]: valueAt(max + 1) }), [
             field,
@@ -80,10 +80,10 @@ describe("form length boundaries", () => {
     ({ type }) => type === "password",
   )) {
     const isNew = field.autocomplete === "new-password";
-    test(`${field.name} accepts the maximum new password length`, () => {
+    it(`${field.name} accepts the maximum new password length`, () => {
       expectAccepts(field, "p".repeat(MAX_INPUT_LENGTH));
     });
-    test(`${field.name} ${isNew ? "rejects" : "accepts"} a longer password`, () => {
+    it(`${field.name} ${isNew ? "rejects" : "accepts"} a longer password`, () => {
       const value = "p".repeat(isNew ? MAX_INPUT_LENGTH + 1 : 1000);
       expect(
         validateForm(new FormParams({ [field.name]: value }), [field]),
@@ -105,7 +105,7 @@ describe("form length boundaries", () => {
       name: "body",
       type: "textarea",
     };
-    test(`textarea accepts its ${maximum}-character boundary`, () => {
+    it(`textarea accepts its ${maximum}-character boundary`, () => {
       const value = "x".repeat(maximum);
       expect(validateForm(new FormParams({ body: value }), [field])).toEqual({
         valid: true,
@@ -113,7 +113,7 @@ describe("form length boundaries", () => {
       });
       assertStringIncludes(renderField(field, ""), `maxlength="${maximum}"`);
     });
-    test(`textarea rejects one character beyond ${maximum}`, () => {
+    it(`textarea rejects one character beyond ${maximum}`, () => {
       expect(
         validateForm(new FormParams({ body: "x".repeat(maximum + 1) }), [
           field,
@@ -133,16 +133,16 @@ describe("form length boundaries", () => {
     ["built-site", getBuiltSiteForm()],
   ] as const) {
     const token = byName(form.fields, "dbToken");
-    test(`${label} db_token renders the machine-credential cap`, () => {
+    it(`${label} db_token renders the machine-credential cap`, () => {
       assertStringIncludes(
         renderField(token, ""),
         `maxlength="${MAX_TEXTAREA_LENGTH}"`,
       );
     });
-    test(`${label} db_token accepts a real-sized token`, () => {
+    it(`${label} db_token accepts a real-sized token`, () => {
       expectAccepts(token, "t".repeat(MAX_TEXTAREA_LENGTH));
     });
-    test(`${label} db_token rejects one character past the cap`, () => {
+    it(`${label} db_token rejects one character past the cap`, () => {
       expect(
         validateForm(
           new FormParams({ dbToken: "t".repeat(MAX_TEXTAREA_LENGTH + 1) }),

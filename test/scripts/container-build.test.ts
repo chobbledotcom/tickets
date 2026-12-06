@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 import { tempDir } from "#test-utils/files.ts";
 
@@ -60,10 +60,10 @@ const expectBuild = async (libraryPath: string, status: number) => {
 describe("container build library paths", () => {
   for (const libraryPath of ["", "/tickets-test/lib"]) {
     const state = libraryPath === "" ? "empty" : "set";
-    test(`keeps the ${state} Deno path out of devenv`, async () => {
+    it(`keeps the ${state} Deno path out of devenv`, async () => {
       await expectBuild(libraryPath, 0);
     });
-    test(`reports a failed image build with the Deno path ${state}`, async () => {
+    it(`reports a failed image build with the Deno path ${state}`, async () => {
       await expectBuild(libraryPath, 37);
     });
   }

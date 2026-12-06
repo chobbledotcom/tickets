@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
@@ -37,7 +37,7 @@ const replaceStoredRequest = async (
 };
 
 describeWithEnv("provider refund engine outcomes", { db: true }, () => {
-  test("refuses a completed provider answer for different money", async () => {
+  it("refuses a completed provider answer for different money", async () => {
     const payment = refundReference("txn-wrong-completion", "stripe");
     const provider = fakeRefundProvider(
       "stripe",
@@ -93,7 +93,7 @@ describeWithEnv("provider refund engine outcomes", { db: true }, () => {
       payment: refundReference("txn-keyed-sumup"),
     },
   ] as const) {
-    test(`refuses inconsistent durable state: ${error}`, async () => {
+    it(`refuses inconsistent durable state: ${error}`, async () => {
       const refunding = notSentRefundProvider(payment.provider);
       const dependencies = refundDependencies(refunding.provider);
       const target = sendRefundTarget(payment);

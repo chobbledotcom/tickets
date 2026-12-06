@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { getPbkdf2Iterations, hashPassword } from "#crypto/hashing.ts";
 import { generateDataKey } from "#crypto/keys.ts";
@@ -123,13 +123,13 @@ describe("getAdminEmailAddress", () => {
   ];
 
   for (const [label, configured, expected] of EMAIL_CASES) {
-    test(`handles ${label}`, () => {
+    it(`handles ${label}`, () => {
       setAdminEmail(configured);
       expect(getAdminEmailAddress()).toBe(expected);
     });
   }
 
-  test("returns null and logs error when value lacks an @ sign", () => {
+  it("returns null and logs error when value lacks an @ sign", () => {
     setAdminEmail("not-an-email");
     using errorStub = stub(console, "error", () => {});
     expect(getAdminEmailAddress()).toBeNull();
@@ -159,7 +159,7 @@ describe("getSuperuserUsername", () => {
   ];
 
   for (const [label, emailAddress, expected] of USERNAME_CASES) {
-    test(`handles ${label}`, () => {
+    it(`handles ${label}`, () => {
       expect(getSuperuserUsername(validEmail(emailAddress))).toBe(expected);
     });
   }
@@ -188,25 +188,25 @@ describeWithEnv("getSuperuserState", { db: true }, () => {
   ];
 
   for (const [label, email, reason] of UNAVAILABLE_CASES) {
-    test(`returns unavailable (${reason}) when ${label}`, async () => {
+    it(`returns unavailable (${reason}) when ${label}`, async () => {
       setAdminEmail(email);
       expect(await getSuperuserState()).toEqual({ available: false, reason });
     });
   }
 
-  test("returns available state when user does not exist", async () => {
+  it("returns available state when user does not exist", async () => {
     setAdminEmail(ADMIN_EMAIL_ADDRESS);
     await expectAdminState();
   });
 
-  test("calls getUserByUsername with the lowercased derived username", async () => {
+  it("calls getUserByUsername with the lowercased derived username", async () => {
     setAdminEmail("Admin@example.com");
     expect(await getSuperuserState()).toEqual(
       availableState("Admin@example.com"),
     );
   });
 
-  test("returns userExists:true, activated:true, choice:'enabled' when activated", async () => {
+  it("returns userExists:true, activated:true, choice:'enabled' when activated", async () => {
     setAdminEmail(ADMIN_EMAIL_ADDRESS);
     await createOwnerUser("wrapped-key-bytes" as WrappedKey, "password123");
     settings.setForTest({ superuser_choice: "enabled" });
@@ -217,19 +217,19 @@ describeWithEnv("getSuperuserState", { db: true }, () => {
     });
   });
 
-  test("returns userExists:true, activated:false when wrapped_data_key is null", async () => {
+  it("returns userExists:true, activated:false when wrapped_data_key is null", async () => {
     setAdminEmail(ADMIN_EMAIL_ADDRESS);
     await createOwnerUser(null, "");
     await expectAdminState({ userExists: true });
   });
 
-  test("returns choice:'self-managed' when owner previously chose self-managed", async () => {
+  it("returns choice:'self-managed' when owner previously chose self-managed", async () => {
     setAdminEmail(ADMIN_EMAIL_ADDRESS);
     settings.setForTest({ superuser_choice: "self-managed" });
     await expectAdminState({ choice: "self-managed" });
   });
 
-  test("returns unavailable when ADMIN_EMAIL_ADDRESS is unset even if choice persisted", async () => {
+  it("returns unavailable when ADMIN_EMAIL_ADDRESS is unset even if choice persisted", async () => {
     setAdminEmail(undefined);
     settings.setForTest({ superuser_choice: "enabled" });
     expect(await getSuperuserState()).toEqual({
@@ -250,7 +250,7 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
   const hasLookup = () =>
     getQueryLog().some((q) => q.sql.includes("username_index IN"));
 
-  test("resolves the superuser by blind index, never scanning the whole users table", () =>
+  it("resolves the superuser by blind index, never scanning the whole users table", () =>
     withAdminLog(async () => {
       await getSuperuserState();
       const sql = getQueryLog().map((q) => q.sql);
@@ -260,7 +260,7 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
       );
     }));
 
-  test("caches the account state so a repeat read issues no query", () =>
+  it("caches the account state so a repeat read issues no query", () =>
     withAdminLog(async () => {
       await expectLoggedStateRead();
       enableQueryLog();
@@ -268,7 +268,7 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
       expect(getQueryLog().length).toBe(0);
     }));
 
-  test("keeps the cached account state warm as time passes", () =>
+  it("keeps the cached account state warm as time passes", () =>
     withAdminLog(async () => {
       const base = Date.now();
       let offset = 0;
@@ -280,7 +280,7 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
       expect(getQueryLog().length).toBe(0);
     }));
 
-  test("re-queries after a user write invalidates the cache", () =>
+  it("re-queries after a user write invalidates the cache", () =>
     withAdmin(async () => {
       expect((await getSuperuserState()).available).toBe(true);
       expect(await getUserByUsername("admin")).toBeNull();
@@ -288,14 +288,14 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
       await expectAdminState({ activated: true, userExists: true });
     }));
 
-  test("a manual users-cache invalidation also clears the cached account state", () =>
+  it("a manual users-cache invalidation also clears the cached account state", () =>
     withAdmin(async () => {
       await getSuperuserState();
       invalidateUsersCache();
       await withQueryLog(() => expectLoggedStateRead());
     }));
 
-  test("discards a lookup that a concurrent user write raced, never caching stale state", () =>
+  it("discards a lookup that a concurrent user write raced, never caching stale state", () =>
     withAdmin(async () => {
       const inflight = getSuperuserState();
       invalidateUsersCache();
@@ -310,7 +310,7 @@ describeWithEnv("getSuperuserState account lookup", { db: true }, () => {
 describe("generateSuperuserPassword", () => {
   const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
-  test("returns default length 12, requested lengths, and boundary lengths 0 and 1", () => {
+  it("returns default length 12, requested lengths, and boundary lengths 0 and 1", () => {
     expect(generateSuperuserPassword().length).toBe(12);
     expect(generateSuperuserPassword(20).length).toBe(20);
     expect(generateSuperuserPassword(0)).toBe("");
@@ -319,7 +319,7 @@ describe("generateSuperuserPassword", () => {
     assertStringIncludes(ALPHABET, one);
   });
 
-  test("uses only unambiguous alphanumeric characters from the expected alphabet", () => {
+  it("uses only unambiguous alphanumeric characters from the expected alphabet", () => {
     for (const pw of times(100)(() => generateSuperuserPassword(20))) {
       expectExcludesAll(pw, ["0", "O", "I", "l", "1"]);
       expect(pw).toMatch(/^[A-Za-z0-9]+$/);
@@ -327,7 +327,7 @@ describe("generateSuperuserPassword", () => {
     }
   });
 
-  test("accepts the highest byte below and rejects bytes at/above the unbiased threshold", () => {
+  it("accepts the highest byte below and rejects bytes at/above the unbiased threshold", () => {
     withRandomBytes([227, 0])(() => {
       expect(generateSuperuserPassword(1)).toBe(ALPHABET[ALPHABET.length - 1]);
     });
@@ -336,7 +336,7 @@ describe("generateSuperuserPassword", () => {
     });
   });
 
-  test("uses Web Crypto API (crypto.getRandomValues), not Math.random", () => {
+  it("uses Web Crypto API (crypto.getRandomValues), not Math.random", () => {
     using spyCrypto = spy(crypto, "getRandomValues");
     generateSuperuserPassword();
     expect(spyCrypto.calls.length).toBeGreaterThan(0);
@@ -356,13 +356,13 @@ describe("generateSuperuserPassword", () => {
     );
   };
 
-  test("uses every draw it is allowed before building the password", () => {
+  it("uses every draw it is allowed before building the password", () => {
     using stubbed = stubDraws((n) => (n < DRAWS_ALLOWED ? 255 : 0));
     expect(generateSuperuserPassword(12).length).toBe(12);
     expect(stubbed.calls).toHaveLength(DRAWS_ALLOWED);
   });
 
-  test("randomness that never yields a usable byte fails after its last draw", () => {
+  it("randomness that never yields a usable byte fails after its last draw", () => {
     using stubbed = stubDraws(() => 255);
     expect(() => generateSuperuserPassword(12)).toThrow(
       "Could not draw enough random characters for a password",
@@ -372,7 +372,7 @@ describe("generateSuperuserPassword", () => {
 });
 
 describeWithEnv("createActivatedSuperuser", { db: true }, () => {
-  test("creates an owner user with wrapped data key and no invite fields", async () => {
+  it("creates an owner user with wrapped data key and no invite fields", async () => {
     const { user } = await createActivatedAdmin("pass1234abcd");
     expect(await decryptUsername(user)).toBe("admin");
     expect(await decryptAdminLevel(user)).toBe("owner");
@@ -383,7 +383,7 @@ describeWithEnv("createActivatedSuperuser", { db: true }, () => {
     expect(user.wrappedDataKey).toMatch(/^wk:1:[^:]+:[^:]+$/);
   });
 
-  test("created user's password can be verified with the raw password", async () => {
+  it("created user's password can be verified with the raw password", async () => {
     await createActivatedAdmin("mysecretpw");
     const fetchedUser = await getUserByUsername("admin");
     expect(fetchedUser?.kekVersion).toBe(2);
@@ -393,7 +393,7 @@ describeWithEnv("createActivatedSuperuser", { db: true }, () => {
     expect(await verifyUserPassword(fetchedUser!, "wrong-password")).toBeNull();
   });
 
-  test("fails when username is already taken", async () => {
+  it("fails when username is already taken", async () => {
     const { dataKey } = await createActivatedAdmin("pw1");
     await expect(
       createActivatedSuperuser({ dataKey, password: "pw2", username: "admin" }),
@@ -427,7 +427,7 @@ describe("sendSuperuserCredentialsEmail", () => {
     };
   };
 
-  test("calls sendEmail with structured message, credentials, intro, and security warning", async () => {
+  it("calls sendEmail with structured message, credentials, intro, and security warning", async () => {
     const { result, callCount, body } = await sendAndCapture();
     expect(result).toBe(true);
     expect(callCount).toBe(1);
@@ -446,7 +446,7 @@ describe("sendSuperuserCredentialsEmail", () => {
     assertStringIncludes(String(body.html), "a1b2c3d4e5f6");
   });
 
-  test("email text body uses getEffectiveDomain and resets back to localhost", async () => {
+  it("email text body uses getEffectiveDomain and resets back to localhost", async () => {
     setEffectiveDomainForTest("example.com");
     try {
       const { body } = await sendAndCapture();
@@ -458,7 +458,7 @@ describe("sendSuperuserCredentialsEmail", () => {
     assertStringIncludes(String(body.text), "https://localhost/admin/");
   });
 
-  test("email HTML body escapes apostrophes in username and special characters in password", async () => {
+  it("email HTML body escapes apostrophes in username and special characters in password", async () => {
     const { body: uBody } = await sendAndCapture({ username: "o'brien" });
     assertStringIncludes(String(uBody.html), "o&#39;brien");
     assert(!String(uBody.html).includes("o'brien"));
@@ -469,7 +469,7 @@ describe("sendSuperuserCredentialsEmail", () => {
     assert(!String(pBody.html).includes("abc<foo>"));
   });
 
-  test("returns true for 2xx statuses and false otherwise", async () => {
+  it("returns true for 2xx statuses and false otherwise", async () => {
     for (const status of [200, 201, 299, 300, 400, 500]) {
       using _fetch = stubFetch(new Response(null, { status }));
       expect(await sendSuperuserCredentialsEmail(EMAIL_CONFIG, RECIPIENT)).toBe(
@@ -478,7 +478,7 @@ describe("sendSuperuserCredentialsEmail", () => {
     }
   });
 
-  test("does not log the password", async () => {
+  it("does not log the password", async () => {
     using logSpy = spy(console, "log");
     using errSpy = spy(console, "error");
     using _fetch = stubFetch(new Response());

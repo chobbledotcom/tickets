@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bookingEventGroup } from "#accounting/mappers.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { legReference } from "#accounting/refs.ts";
@@ -104,7 +104,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
       .filter((one) => String(one.args[0]).includes("api.resend.com"))
       .map((one) => JSON.parse(one.args[1].body as string));
 
-  test("recovers a committed result across webhook, redirect, and ledger replay", async () => {
+  it("recovers a committed result across webhook, redirect, and ledger replay", async () => {
     const fetchCallsBefore = fetchSpy.calls.length;
     const registrationCalls = (): number =>
       callsSince(fetchCallsBefore, "https://registration.example.com/hook");

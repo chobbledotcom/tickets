@@ -2,7 +2,7 @@
  *  the Stripe secret-prefix classifier. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   keyModeOf,
   MAX_EMAIL_TEMPLATE_LENGTH,
@@ -10,7 +10,7 @@ import {
 import { expectConstantValue } from "#test-utils/assertions/constant.ts";
 
 describe("MAX_EMAIL_TEMPLATE_LENGTH", () => {
-  test("allows a 50 KB template body", () => {
+  it("allows a 50 KB template body", () => {
     expectConstantValue(
       "MAX_EMAIL_TEMPLATE_LENGTH",
       MAX_EMAIL_TEMPLATE_LENGTH,
@@ -20,27 +20,27 @@ describe("MAX_EMAIL_TEMPLATE_LENGTH", () => {
 });
 
 describe("keyModeOf", () => {
-  test("classifies a Stripe test secret", () => {
+  it("classifies a Stripe test secret", () => {
     expect(keyModeOf("sk_test_51JsZxk")).toBe("test");
   });
 
-  test("classifies a Stripe live secret", () => {
+  it("classifies a Stripe live secret", () => {
     expect(keyModeOf("sk_live_51JsZxk")).toBe("live");
   });
 
-  test("returns null for a SumUp key, whose account names its mode", () => {
+  it("returns null for a SumUp key, whose account names its mode", () => {
     expect(keyModeOf("sup_sk_MvxmLOl0")).toBeNull();
   });
 
-  test("returns null for a key without a known prefix", () => {
+  it("returns null for a key without a known prefix", () => {
     expect(keyModeOf("pk_live_51JsZxk")).toBeNull();
   });
 
-  test("returns null for an empty key", () => {
+  it("returns null for an empty key", () => {
     expect(keyModeOf("")).toBeNull();
   });
 
-  test("requires the whole prefix, not just its letters", () => {
+  it("requires the whole prefix, not just its letters", () => {
     expect(keyModeOf("sk_testimonial_x")).toBeNull();
     expect(keyModeOf("sk_livestream_x")).toBeNull();
   });

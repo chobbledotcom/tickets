@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { execute, queryAll } from "#db/client.ts";
@@ -49,13 +49,13 @@ const removeTemplate = (id: number) =>
   withTestSession(() => emailTemplateRecord.remove(id));
 
 describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
-  test("lists no templates through the record", async () => {
+  it("lists no templates through the record", async () => {
     await createTemplate("Hello", "Body");
 
     expect(await emailTemplateRecord.getAll()).toEqual([]);
   });
 
-  test("creates a sealed template and answers its subject", async () => {
+  it("creates a sealed template and answers its subject", async () => {
     expect(await createTemplate("Hello", "Welcome aboard")).toEqual({
       id: 1,
       subject: "Hello",
@@ -65,7 +65,7 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     ]);
   });
 
-  test("updates the template it names in place", async () => {
+  it("updates the template it names in place", async () => {
     await createTemplate("Keep", "Kept body");
     const second = await createTemplate("Old", "Old body");
 
@@ -78,7 +78,7 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     ]);
   });
 
-  test("updates a template stored under id 0 in place", async () => {
+  it("updates a template stored under id 0 in place", async () => {
     await createTemplate("Old", "Old body");
     await execute(sql`UPDATE email_templates SET id = 0 WHERE id = 1`);
 
@@ -90,14 +90,14 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     ]);
   });
 
-  test("answers not-found for an update of a missing template", async () => {
+  it("answers not-found for an update of a missing template", async () => {
     expect(await updateTemplate(99, { body: "B", subject: "S" })).toEqual({
       kind: "not-found",
     });
     expect(await storedTemplates()).toEqual([]);
   });
 
-  test("loads a template's subject for its delete page", async () => {
+  it("loads a template's subject for its delete page", async () => {
     const template = await createTemplate("Weekly news", "Body");
 
     expect(
@@ -108,7 +108,7 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     );
   });
 
-  test("names a template by its subject", () => {
+  it("names a template by its subject", () => {
     expect(emailTemplateRecord.nameOf({ id: 1, subject: "Weekly" })).toBe(
       "Weekly",
     );
@@ -117,7 +117,7 @@ describeRecord(emailTemplateRecord, "Template", "Template subject", () => {
     );
   });
 
-  test("deletes a template it holds and answers not-found after", async () => {
+  it("deletes a template it holds and answers not-found after", async () => {
     const template = await createTemplate("Gone soon", "Body");
 
     expect(await removeTemplate(template.id)).toEqual({ kind: "deleted" });

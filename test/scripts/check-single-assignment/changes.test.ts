@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { branchFiles } from "#scripts/check-single-assignment/changes.ts";
 
 /** One git answer, and the files that the branch added and changed. */
@@ -53,14 +53,14 @@ const CASES: readonly Case[] = [
 
 describe("check-single-assignment branchFiles", () => {
   for (const { added, changed, diff, name, untracked } of CASES) {
-    test(name, () => {
+    it(name, () => {
       const files = branchFiles(diff, untracked);
       expect([...files.added].toSorted()).toEqual(added);
       expect([...files.changed].toSorted()).toEqual(changed);
     });
   }
 
-  test("throws on a status line that holds no path", () => {
+  it("throws on a status line that holds no path", () => {
     expect(() => branchFiles("M\n", "")).toThrow("no path");
   });
 });

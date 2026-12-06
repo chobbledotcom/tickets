@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   deleteManualLedgerEntry,
@@ -122,7 +122,7 @@ const postEveryEntryType = async (): Promise<Map<string, Transfer>> => {
 describe("db > accounting > manual ledger entries", () => {
   useTransactionalDb();
 
-  test("posts each owner-entered entry type to the expected ledger legs", async () => {
+  it("posts each owner-entered entry type to the expected ledger legs", async () => {
     const rows = await postEveryEntryType();
 
     for (const entry of ENTRY_CASES) {
@@ -132,7 +132,7 @@ describe("db > accounting > manual ledger entries", () => {
     }
   });
 
-  test("shows an entry that gives money back as a reduction on the ledger", async () => {
+  it("shows an entry that gives money back as a reduction on the ledger", async () => {
     const rows = await postEveryEntryType();
 
     // humanAmount is the figure the operator reads on the row, so a writeoff,
@@ -145,7 +145,7 @@ describe("db > accounting > manual ledger entries", () => {
     }
   });
 
-  test("derives the reference and event group from the manual-entry parts", async () => {
+  it("derives the reference and event group from the manual-entry parts", async () => {
     // Pin the nonce so the HMAC parts are fully known: the test recomputes both
     // digests from the documented tuple — the "manual-ledger-entry" prefix, the
     // entry type, the account, the nonce, and the reference's "transfer" leg
@@ -173,7 +173,7 @@ describe("db > accounting > manual ledger entries", () => {
     expect(stored!.reference).toBe(await legReference([...parts, "transfer"]));
   });
 
-  test("keeps the stored word for every entry type, in the order shown", () => {
+  it("keeps the stored word for every entry type, in the order shown", () => {
     // Each word is written into transfers.kind and finds that row again, so a
     // changed word orphans every entry a site already stored. The literals are
     // the point: the constants would move with the change and hide it. The
@@ -189,7 +189,7 @@ describe("db > accounting > manual ledger entries", () => {
     ]);
   });
 
-  test("every entry type's user-facing keys have translations", () => {
+  it("every entry type's user-facing keys have translations", () => {
     // t() throws on a key missing from the locale files, so resolving every key
     // proves the spec table and the en catalogue stay in sync.
     for (const spec of Object.values(manualEntrySpecByType)) {
@@ -212,7 +212,7 @@ describe("db > accounting > manual ledger entries", () => {
     expect(t(payment.eventKey)).toBe("Payment received another way");
   });
 
-  test("rejects an entry type that does not belong to the account", async () => {
+  it("rejects an entry type that does not belong to the account", async () => {
     await expect(
       postManualLedgerEntry({
         account: account("attendee", 1),
@@ -225,7 +225,7 @@ describe("db > accounting > manual ledger entries", () => {
     expect(await allTransfers()).toEqual([]);
   });
 
-  test("rejects an edit that would make the transfer invalid", async () => {
+  it("rejects an edit that would make the transfer invalid", async () => {
     await postManualLedgerEntry({
       account: account("attendee", 1),
       amount: 100,
@@ -240,7 +240,7 @@ describe("db > accounting > manual ledger entries", () => {
     ).rejects.toThrow("invalid transfer update");
   });
 
-  test("offers each account type ONLY its own entry options", () => {
+  it("offers each account type ONLY its own entry options", () => {
     // The option filter keys on the spec table's accountType; an inverted
     // match would offer listing entries on an attendee account.
     const offered = manualLedgerEntryOptionsFor(account("attendee", 1)).map(
@@ -256,7 +256,7 @@ describe("db > accounting > manual ledger entries", () => {
     ).toEqual([MANUAL_LISTING_INCOME, MANUAL_LISTING_COST]);
   });
 
-  test("updates an owner-entered entry's amount and business time", async () => {
+  it("updates an owner-entered entry's amount and business time", async () => {
     await postManualLedgerEntry({
       account: account("attendee", 1),
       amount: 100,
@@ -276,7 +276,7 @@ describe("db > accounting > manual ledger entries", () => {
     expect(after!.reference).toBe(before!.reference);
   });
 
-  test("edits only the targeted entry, leaving sibling manual entries alone", async () => {
+  it("edits only the targeted entry, leaving sibling manual entries alone", async () => {
     // Two owner-entered rows on the same account: the update must be keyed on
     // the transfer id, never bleed onto the account's other entries.
     for (const type of [
@@ -308,7 +308,7 @@ describe("db > accounting > manual ledger entries", () => {
     expect(edited.occurredAt).toBe("2026-06-25T12:00:00.000Z");
   });
 
-  test("deletes an owner-entered entry", async () => {
+  it("deletes an owner-entered entry", async () => {
     await postManualLedgerEntry({
       account: account("attendee", 1),
       amount: 100,
@@ -327,7 +327,7 @@ describe("db > accounting > manual ledger entries", () => {
     return (await allTransfers())[0]!;
   };
 
-  test("refuses to edit a checkout-event transfer, leaving it untouched", async () => {
+  it("refuses to edit a checkout-event transfer, leaving it untouched", async () => {
     const sale = await storedSaleLeg();
     await expect(
       updateManualLedgerEntry(sale, 999, sale.occurredAt),
@@ -335,7 +335,7 @@ describe("db > accounting > manual ledger entries", () => {
     expect((await allTransfers())[0]!.amount).toBe(sale.amount);
   });
 
-  test("refuses to touch a kindless transfer, naming its empty kind", async () => {
+  it("refuses to touch a kindless transfer, naming its empty kind", async () => {
     // A kindless stored leg reads back with kind omitted; the guard must refuse
     // it too and render the missing kind as "" in the error.
     await postTransfers([tx({ reference: "kindless-guard" })]);
@@ -345,7 +345,7 @@ describe("db > accounting > manual ledger entries", () => {
     ).rejects.toThrow('not an owner-entered ledger entry (kind "")');
   });
 
-  test("refuses to delete a checkout-event transfer, leaving it stored", async () => {
+  it("refuses to delete a checkout-event transfer, leaving it stored", async () => {
     const sale = await storedSaleLeg();
     await expect(deleteManualLedgerEntry(sale)).rejects.toThrow(
       "not an owner-entered ledger entry",

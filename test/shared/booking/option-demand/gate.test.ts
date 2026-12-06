@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { FoldBase } from "#booking/fold-tree.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
 import {
@@ -51,7 +51,7 @@ const gateCart = async (
 };
 
 describeWithEnv("booking > the submitted-cart gate", { db: true }, () => {
-  test("refuses an option whose registration closed", async () => {
+  it("refuses an option whose registration closed", async () => {
     // A closed option is the refusal the fold's walk does not name: the
     // walk never reads the registration window. The gate refuses the
     // submission with the walk's own sold-out message, and a cart that
@@ -80,7 +80,7 @@ describeWithEnv("booking > the submitted-cart gate", { db: true }, () => {
     ).toEqual({ ok: true });
   });
 
-  test("ignores a package member nothing books", async () => {
+  it("ignores a package member nothing books", async () => {
     // The cart's quantities aggregate the package and standalone paths:
     // a member booked standalone leaves its package siblings at zero,
     // and the fold skips them. The judge must skip them too — a closed

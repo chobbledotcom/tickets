@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { setLogisticsAssignments } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
@@ -69,7 +69,7 @@ describeWithEnv(
       return response.text();
     };
 
-    test("CSV export includes the run-sheet agent columns", async () => {
+    it("CSV export includes the run-sheet agent columns", async () => {
       const { d } = await setup();
       const csv = await exportCsv(`/admin/calendar/export?date=${d}`);
       expectIncludesAll(csv, [
@@ -79,7 +79,7 @@ describeWithEnv(
       ]);
     });
 
-    test("CSV export honours the agent filter", async () => {
+    it("CSV export honours the agent filter", async () => {
       const { d, other } = await setup();
       const csv = await exportCsv(
         `/admin/calendar/export?date=${d}&agent=${other.id}`,
@@ -88,13 +88,13 @@ describeWithEnv(
       assert(!csv.includes("Agent User"));
     });
 
-    test("renders the agent filter bar when agents exist", async () => {
+    it("renders the agent filter bar when agents exist", async () => {
       const { d } = await setup();
       const html = await calendarHtml(`/admin/calendar?date=${d}`);
       expectIncludesAll(html, ["Agent:", "Mine", "Agent User"]);
     });
 
-    test("does not load the agent filter bar until a date is selected", async () => {
+    it("does not load the agent filter bar until a date is selected", async () => {
       await setup();
       const html = await calendarHtml("/admin/calendar?agent=none");
       assert(!html.includes("Agent:"));
@@ -102,7 +102,7 @@ describeWithEnv(
       assertStringIncludes(html, 'href="/admin/deliveries"');
     });
 
-    test("filtering to the assigned agent keeps the attendee", async () => {
+    it("filtering to the assigned agent keeps the attendee", async () => {
       const { d, assigned } = await setup();
       const html = await calendarHtml(
         `/admin/calendar?date=${d}&agent=${assigned.id}`,
@@ -110,7 +110,7 @@ describeWithEnv(
       assertStringIncludes(html, "Agent User");
     });
 
-    test("filtering to another agent hides the attendee", async () => {
+    it("filtering to another agent hides the attendee", async () => {
       const { d, other } = await setup();
       const html = await calendarHtml(
         `/admin/calendar?date=${d}&agent=${other.id}`,
@@ -118,13 +118,13 @@ describeWithEnv(
       assert(!html.includes("Agent User"));
     });
 
-    test("the 'none' filter hides assigned attendees", async () => {
+    it("the 'none' filter hides assigned attendees", async () => {
       const { d } = await setup();
       const html = await calendarHtml(`/admin/calendar?date=${d}&agent=none`);
       assert(!html.includes("Agent User"));
     });
 
-    test("keeps the chosen agent in the links that change the day", async () => {
+    it("keeps the chosen agent in the links that change the day", async () => {
       const { d, assigned } = await setup();
       const html = await calendarHtml(
         `/admin/calendar?date=${d}&agent=${assigned.id}`,
@@ -142,7 +142,7 @@ describeWithEnv(
       ]);
     });
 
-    test("keeps the agent out of the link that shows every agent", async () => {
+    it("keeps the agent out of the link that shows every agent", async () => {
       const { d, assigned } = await setup();
       const html = await calendarHtml(
         `/admin/calendar?date=${d}&agent=${assigned.id}`,
@@ -150,7 +150,7 @@ describeWithEnv(
       assertStringIncludes(html, `href="/admin/calendar?date=${d}#attendees"`);
     });
 
-    test("clears the agent with the date, since its bar goes too", async () => {
+    it("clears the agent with the date, since its bar goes too", async () => {
       const { d, assigned } = await setup();
       const html = await calendarHtml(
         `/admin/calendar?date=${d}&agent=${assigned.id}`,
@@ -158,7 +158,7 @@ describeWithEnv(
       assertStringIncludes(html, 'value="/admin/calendar#attendees"');
     });
 
-    test("no filter bar when logistics is disabled", async () => {
+    it("no filter bar when logistics is disabled", async () => {
       const { d } = await setup();
       settings.setForTest(featureSetting());
       const html = await calendarHtml(`/admin/calendar?date=${d}`);

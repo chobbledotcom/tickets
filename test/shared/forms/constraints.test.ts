@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -11,7 +11,7 @@ describe("formFieldError", () => {
     ["textarea", 10240],
     ["password", 250],
   ] as const) {
-    test(`accepts the exact ${type} boundary`, () => {
+    it(`accepts the exact ${type} boundary`, () => {
       const field: Field = { label: "Value", maxlength, name: "value", type };
       expect(
         formFieldError(formFrom({ value: "x".repeat(maxlength) }), [field]),
@@ -22,7 +22,7 @@ describe("formFieldError", () => {
     });
   }
 
-  test("does not cap a current password", () => {
+  it("does not cap a current password", () => {
     expect(
       formFieldError(formFrom({ password: "x".repeat(1000) }), [
         { label: "Password", name: "password", type: "password" },
@@ -30,7 +30,7 @@ describe("formFieldError", () => {
     ).toBeNull();
   });
 
-  test("leaves stored masked secrets unchanged", () => {
+  it("leaves stored masked secrets unchanged", () => {
     expect(
       formFieldError(formFrom({ key: MASK_SENTINEL }), [
         { label: "Key", maxlength: 1, name: "key", type: "password" },
@@ -38,7 +38,7 @@ describe("formFieldError", () => {
     ).toBeNull();
   });
 
-  test("refuses a number outside the field's declared range", () => {
+  it("refuses a number outside the field's declared range", () => {
     const field: Field = {
       label: "Fee",
       max: 10,
@@ -55,14 +55,14 @@ describe("formFieldError", () => {
     expect(formFieldError(formFrom({ fee: "0.1" }), [field])).toBeNull();
   });
 
-  test("refuses a value the declared number type turns down", () => {
+  it("refuses a value the declared number type turns down", () => {
     const field: Field = { label: "Fee", name: "fee", type: "number" };
     expect(formFieldError(formFrom({ fee: "5abc" }), [field])).toBe(
       "Fee is invalid.",
     );
   });
 
-  test("leaves a blank number field to the caller", () => {
+  it("leaves a blank number field to the caller", () => {
     const field: Field = {
       label: "Fee",
       max: 10,

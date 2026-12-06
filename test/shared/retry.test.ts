@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { retryWithBackoff } from "#shared/retry.ts";
 
 describe("retryWithBackoff", () => {
-  test("returns the result without invoking onError when fn succeeds first try", async () => {
+  it("returns the result without invoking onError when fn succeeds first try", async () => {
     let onErrorCalls = 0;
     const result = await retryWithBackoff(
       () => Promise.resolve("ok"),
@@ -17,7 +17,7 @@ describe("retryWithBackoff", () => {
     expect(onErrorCalls).toBe(0);
   });
 
-  test("retries after a failure and resolves, reporting willRetry", async () => {
+  it("retries after a failure and resolves, reporting willRetry", async () => {
     let attempts = 0;
     const seen: boolean[] = [];
     const result = await retryWithBackoff(
@@ -37,7 +37,7 @@ describe("retryWithBackoff", () => {
     expect(seen).toEqual([true, true]);
   });
 
-  test("rethrows the last error once the backoffs are exhausted", async () => {
+  it("rethrows the last error once the backoffs are exhausted", async () => {
     let attempts = 0;
     await expect(
       retryWithBackoff(
@@ -53,7 +53,7 @@ describe("retryWithBackoff", () => {
     expect(attempts).toBe(3);
   });
 
-  test("aborts immediately when onError throws", async () => {
+  it("aborts immediately when onError throws", async () => {
     let attempts = 0;
     await expect(
       retryWithBackoff(
@@ -70,7 +70,7 @@ describe("retryWithBackoff", () => {
     expect(attempts).toBe(1);
   });
 
-  test("waits for the backoff delay before the next attempt", async () => {
+  it("waits for the backoff delay before the next attempt", async () => {
     using time = new FakeTime();
     let attempts = 0;
     const promise = retryWithBackoff(
@@ -93,7 +93,7 @@ describe("retryWithBackoff", () => {
     expect(attempts).toBe(2);
   });
 
-  test("lets onError swap in a different error on the final attempt", async () => {
+  it("lets onError swap in a different error on the final attempt", async () => {
     await expect(
       retryWithBackoff(
         () => Promise.reject(new Error("raw")),
@@ -105,7 +105,7 @@ describe("retryWithBackoff", () => {
     ).rejects.toThrow("friendly");
   });
 
-  test("reports the zero-based attempt index to onError on every failure", async () => {
+  it("reports the zero-based attempt index to onError on every failure", async () => {
     using time = new FakeTime();
     const seen: number[] = [];
     const outcome = expect(

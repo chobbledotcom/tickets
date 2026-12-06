@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { driftLines, formatDrift } from "#scripts/contract-drift/diff.ts";
 import type {
   DumpedDeclaredMoves,
@@ -30,11 +30,11 @@ const driftOf = (before: DumpedMachine, after: DumpedMachine): string[] =>
   driftLines(contracts({ m: before }), contracts({ m: after }));
 
 describe("contract drift lines", () => {
-  test("reports nothing when the contracts match", () => {
+  it("reports nothing when the contracts match", () => {
     expect(driftOf(machine(), machine())).toEqual([]);
   });
 
-  test("reports a machine added and removed", () => {
+  it("reports a machine added and removed", () => {
     const base = contracts({ a: machine() });
     expect(driftLines(base, contracts({ a: machine(), b: machine() }))).toEqual(
       ["+ machine added: b"],
@@ -44,38 +44,38 @@ describe("contract drift lines", () => {
     );
   });
 
-  test("reports a state added and removed", () => {
+  it("reports a state added and removed", () => {
     const grown = machine({ states: ["a", "b"] });
     expect(driftOf(machine(), grown)).toEqual(["+ state added: m.b"]);
     expect(driftOf(grown, machine())).toEqual(["- state removed: m.b"]);
   });
 
-  test("reports a moved start", () => {
+  it("reports a moved start", () => {
     expect(driftOf(machine(), machine({ start: "c" }))).toEqual([
       "~ start moved: m.c (was a)",
     ]);
   });
 
-  test("reports a newly allowed move", () => {
+  it("reports a newly allowed move", () => {
     expect(driftOf(machine(), movesBy("system", "b"))).toEqual([
       "+ move allowed: m.a --e--> b",
     ]);
   });
 
-  test("reports a move the head refuses", () => {
+  it("reports a move the head refuses", () => {
     expect(driftOf(movesBy("system", "b"), machine())).toEqual([
       "- move refused: m.a --e--> b",
     ]);
   });
 
-  test("reports a retargeted move one line each way", () => {
+  it("reports a retargeted move one line each way", () => {
     expect(driftOf(movesBy("system", "b"), movesBy("system", "c"))).toEqual([
       "- move refused: m.a --e--> b",
       "+ move allowed: m.a --e--> c",
     ]);
   });
 
-  test("reports an added landing node of a split cell", () => {
+  it("reports an added landing node of a split cell", () => {
     const split = machine({
       edges: {
         a: [
@@ -89,19 +89,19 @@ describe("contract drift lines", () => {
     ]);
   });
 
-  test("reports a changed actor", () => {
+  it("reports a changed actor", () => {
     expect(driftOf(movesBy("system", "b"), movesBy("owner", "b"))).toEqual([
       "~ actor changed: m.a --e--> now owner (was system)",
     ]);
   });
 
-  test("reports money flags both ways", () => {
+  it("reports money flags both ways", () => {
     expect(
       driftOf(machine({ moneyEvents: ["e"] }), machine({ moneyEvents: ["f"] })),
     ).toEqual(["- stops moving money: m.e", "+ moves money: m.f"]);
   });
 
-  test("reports a declared table added and removed", () => {
+  it("reports a declared table added and removed", () => {
     const table = withTable({ a: { e: "b" } });
     expect(driftOf(machine(), table)).toEqual([
       "+ declared moves table added: m",
@@ -111,7 +111,7 @@ describe("contract drift lines", () => {
     ]);
   });
 
-  test("reports a node the head table drops, cell by cell", () => {
+  it("reports a node the head table drops, cell by cell", () => {
     expect(
       driftOf(
         withTable({ a: { e: "b" }, gone: { f: "c" } }),
@@ -120,7 +120,7 @@ describe("contract drift lines", () => {
     ).toEqual(["- declared move refused: m.gone --f--> c"]);
   });
 
-  test("reports a node only the head table has, cell by cell", () => {
+  it("reports a node only the head table has, cell by cell", () => {
     expect(
       driftOf(
         withTable({ a: { e: "b" } }),
@@ -129,7 +129,7 @@ describe("contract drift lines", () => {
     ).toEqual(["+ declared move allowed: m.fresh --g--> c"]);
   });
 
-  test("reports a declared cell allowed and refused", () => {
+  it("reports a declared cell allowed and refused", () => {
     const before = withTable({ a: { e: "b" } });
     const after = withTable({ a: { e: "b", f: "c" } });
     expect(driftOf(before, after)).toEqual([
@@ -140,13 +140,13 @@ describe("contract drift lines", () => {
     ]);
   });
 
-  test("reports a retargeted declared cell", () => {
+  it("reports a retargeted declared cell", () => {
     expect(
       driftOf(withTable({ a: { e: "b" } }), withTable({ a: { e: "c" } })),
     ).toEqual(["~ declared move retargeted: m.a --e--> now c (was b)"]);
   });
 
-  test("reports a changed split cell with its shapes", () => {
+  it("reports a changed split cell with its shapes", () => {
     expect(
       driftOf(
         withTable({ a: { e: { perRep: { keyed: "b" } } } }),
@@ -157,7 +157,7 @@ describe("contract drift lines", () => {
     ]);
   });
 
-  test("reports nothing when the declared tables match", () => {
+  it("reports nothing when the declared tables match", () => {
     expect(
       driftOf(
         withTable({ a: { e: { perRep: { keyed: "b" } } } }),
@@ -168,7 +168,7 @@ describe("contract drift lines", () => {
 });
 
 describe("contract drift report", () => {
-  test("prints the clean sentence when nothing moved", () => {
+  it("prints the clean sentence when nothing moved", () => {
     expect(
       formatDrift(
         contracts({ m: machine() }),
@@ -178,7 +178,7 @@ describe("contract drift report", () => {
     ).toBe("No contract drift against origin/main.");
   });
 
-  test("prints declared moves between the executed ones and the money flags", () => {
+  it("prints declared moves between the executed ones and the money flags", () => {
     const before = {
       ...movesBy("system", "b"),
       declaredMoves: { a: { e: "b" } },
@@ -197,7 +197,7 @@ describe("contract drift report", () => {
     );
   });
 
-  test("prints the header and every change", () => {
+  it("prints the header and every change", () => {
     const grown = machine({
       edges: { a: [{ actor: "system", event: "e", to: "b" }] },
       moneyEvents: ["e"],

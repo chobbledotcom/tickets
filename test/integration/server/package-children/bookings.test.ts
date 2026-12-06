@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
@@ -20,7 +20,7 @@ import {
 } from "./helpers.ts";
 
 describeWithEnv("package child bookings", { db: true }, () => {
-  test("a free package booking folds the chosen child under its member", async () => {
+  it("a free package booking folds the chosen child under its member", async () => {
     const { child, group, other, parent } = await packageWithChild(
       "Free Kit",
       "free-kit-pkg",
@@ -44,7 +44,7 @@ describeWithEnv("package child bookings", { db: true }, () => {
     await expectChildBookedUnder(child.id, parent.id);
   });
 
-  test("a paid package books the folded child on the signed allocation", async () => {
+  it("a paid package books the folded child on the signed allocation", async () => {
     await setupStripe();
     const { child, group, other, parent } = await packageWithChild(
       "Paid Kit",

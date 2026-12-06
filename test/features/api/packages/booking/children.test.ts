@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
   apiBookPackage,
@@ -12,7 +12,7 @@ import {
 
 describePackageBooking(() => {
   for (const concealed of [false, true]) {
-    test(`POST shapes a child-total error by the package's visibility (${concealed})`, async () => {
+    it(`POST shapes a child-total error by the package's visibility (${concealed})`, async () => {
       const { a, group } = await fixedPackage("Mix Kit", "mix-kit");
       const { child } = await twoChildAddons(a, "Mix Kit");
       await records.groups.update(group.id, {
@@ -37,7 +37,7 @@ describePackageBooking(() => {
     });
   }
 
-  test("POST folds a member's chosen child and rejects unknown or malformed selections", async () => {
+  it("POST folds a member's chosen child and rejects unknown or malformed selections", async () => {
     const { a, group } = await fixedPackage("Child Kit", "child-kit");
     const { child, childB } = await twoChildAddons(a, "Child Kit");
 

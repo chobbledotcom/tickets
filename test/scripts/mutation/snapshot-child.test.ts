@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { runClaimIsFresh } from "#scripts/mutation/isolation-lock.ts";
 import {
   MUTATION_RUN_ID_ENV,
@@ -57,7 +57,7 @@ const writeAgedSupervisorClaim = (runRoot: string): Promise<void> =>
 describe("the worker inside a snapshot", () => {
   afterEach(clearChildVars);
 
-  test("knows it is the copy's worker only when told so", () => {
+  it("knows it is the copy's worker only when told so", () => {
     clearChildVars();
     expect(isSnapshotChild()).toBe(false);
 
@@ -65,7 +65,7 @@ describe("the worker inside a snapshot", () => {
     expect(isSnapshotChild()).toBe(true);
   });
 
-  test("keeps the supervisor's claim fresh while it works", async () => {
+  it("keeps the supervisor's claim fresh while it works", async () => {
     await withTempDir(async (runRoot) => {
       setRunVars(runRoot);
       await writeAgedSupervisorClaim(runRoot);
@@ -86,7 +86,7 @@ describe("the worker inside a snapshot", () => {
     });
   });
 
-  test("ages the claim on exit when its supervisor is gone", async () => {
+  it("ages the claim on exit when its supervisor is gone", async () => {
     await withTempDir(async (runRoot) => {
       setRunVars(runRoot, DEAD_SUPERVISOR_PID);
       await writeAgedSupervisorClaim(runRoot);
@@ -105,7 +105,7 @@ describe("the worker inside a snapshot", () => {
     });
   });
 
-  test("refuses to work in a snapshot no claim protects", async () => {
+  it("refuses to work in a snapshot no claim protects", async () => {
     await withTempDir(async (runRoot) => {
       setRunVars(runRoot);
       let ranAnyway = false;
@@ -120,7 +120,7 @@ describe("the worker inside a snapshot", () => {
     });
   });
 
-  test("refuses to work when it is not told which run it belongs to", async () => {
+  it("refuses to work when it is not told which run it belongs to", async () => {
     await withTempDir((runRoot) => {
       setRunVars(runRoot);
       Deno.env.set(MUTATION_SNAPSHOT_CHILD_ENV, "1");
@@ -141,7 +141,7 @@ describe("the worker inside a snapshot", () => {
     });
   });
 
-  test("accepts the smallest real process id as a supervisor", async () => {
+  it("accepts the smallest real process id as a supervisor", async () => {
     await withTempDir(async (runRoot) => {
       // Pid 1 is a real process id, so the child must work — whatever this
       // test process's own parent happens to be.
@@ -154,7 +154,7 @@ describe("the worker inside a snapshot", () => {
     });
   });
 
-  test("refuses to work with a supervisor pid that is not a process id", async () => {
+  it("refuses to work with a supervisor pid that is not a process id", async () => {
     await withTempDir((runRoot) => {
       setRunVars(runRoot);
       Deno.env.set(MUTATION_SUPERVISOR_PID_ENV, "not-a-pid");
@@ -166,7 +166,7 @@ describe("the worker inside a snapshot", () => {
     });
   });
 
-  test("refuses to work when the copy it names is not the one it is in", async () => {
+  it("refuses to work when the copy it names is not the one it is in", async () => {
     await withTempDir((runRoot) => {
       setRunVars(runRoot);
       Deno.env.set(MUTATION_SNAPSHOT_CHILD_ENV, "1");

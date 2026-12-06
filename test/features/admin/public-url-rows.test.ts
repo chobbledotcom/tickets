@@ -7,7 +7,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -42,7 +42,7 @@ const get = (path: string, session: { cookie: string; csrfToken: string }) =>
 
 describeWithEnv("the Public URL rows", { db: true }, () => {
   for (const [role, name] of STAFF_ROLES) {
-    test(`${role} sees the row with its Embed toggle on the group and listing pages`, async () => {
+    it(`${role} sees the row with its Embed toggle on the group and listing pages`, async () => {
       const { group } = await createGroupWithListings(`url row ${role}`, [
         `url row ${role} listing`,
       ]);
@@ -68,7 +68,7 @@ describeWithEnv("the Public URL rows", { db: true }, () => {
     });
   }
 
-  test("the editor never sees a Public URL row", async () => {
+  it("the editor never sees a Public URL row", async () => {
     // The overview tabs that carry the rows are staff-only, so an editor
     // lands on a tab without them.
     const editor = await sessionAs("editor", "urlroweditor");

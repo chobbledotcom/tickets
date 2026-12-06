@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
@@ -28,7 +28,7 @@ import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { assignmentEntry } from "./site-assignment/contracts-setup.ts";
 
 describe("renewal secret pushes", () => {
-  test("returns an exact missing-hosting-id error", async () => {
+  it("returns an exact missing-hosting-id error", async () => {
     const result = await syncReadOnlyFrom(
       testBuiltSite({ hostingId: "" }),
       "2099-01-01T00:00:00.000Z",
@@ -39,7 +39,7 @@ describe("renewal secret pushes", () => {
 });
 
 describeWithEnv("renewal token reservation", { db: true }, () => {
-  test("two concurrent provisions push one reserved token", async () => {
+  it("two concurrent provisions push one reserved token", async () => {
     const recorder = recordingRenewalUrlPush();
     using _recording = recorder.stub;
     await insertBuiltSite("Racy site", "racy.test", "", "", false, "77");
@@ -62,7 +62,7 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
     }
   });
 
-  test("a rotation landing mid-provision converges on the rotated token", async () => {
+  it("a rotation landing mid-provision converges on the rotated token", async () => {
     await insertBuiltSite(
       "Rotated Mid",
       "rotated-mid.test",
@@ -120,7 +120,7 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
     }
   });
 
-  test("a provision that keeps losing to rotations reports failure", async () => {
+  it("a provision that keeps losing to rotations reports failure", async () => {
     await insertBuiltSite(
       "Always Rotating",
       "always.test",
@@ -178,7 +178,7 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
     expect(stored.renewalTokenIndex).not.toBeNull();
   });
 
-  test("replaces an orphaned token that carries no index", async () => {
+  it("replaces an orphaned token that carries no index", async () => {
     // A token without its index is dead — no renewal link can resolve it —
     // so the reservation mints a complete, indexed pair in its place.
     await insertBuiltSite("Half Pair", "half.test", "", "", false, "79");
@@ -200,7 +200,7 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
     expect(stored.renewalTokenIndex).toBe(await hmacHash(stored.renewalToken!));
   });
 
-  test("a failed push keeps the reserved token for the retry", async () => {
+  it("a failed push keeps the reserved token for the retry", async () => {
     let pushesSucceed = false;
     using _secret = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
       Promise.resolve(
@@ -248,13 +248,13 @@ describeWithEnv("renewal token reservation", { db: true }, () => {
 });
 
 describe("renewal deadline helpers", () => {
-  test("uses the Unix epoch as the empty deadline base at the epoch", () => {
+  it("uses the Unix epoch as the empty deadline base at the epoch", () => {
     using _time = new FakeTime(0);
 
     expect(renewalDeadlineBaseMs({ readOnlyFrom: "" })).toBe(0);
   });
 
-  test("parses a stored read-only deadline", () => {
+  it("parses a stored read-only deadline", () => {
     const deadline = "2035-06-07T08:09:10.000Z";
     expect(parseReadOnlyFromMs({ readOnlyFrom: deadline })).toBe(
       Date.parse(deadline),
@@ -266,7 +266,7 @@ describeWithEnv(
   "site renewal push contracts",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("persists a successfully pushed read-only deadline", async () => {
+    it("persists a successfully pushed read-only deadline", async () => {
       using _secret = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),
       );
@@ -297,7 +297,7 @@ describeWithEnv(
       expect(stored.readOnlyFrom).toBe(cutoff);
     });
 
-    test("provisions renewal state when assigning a site", async () => {
+    it("provisions renewal state when assigning a site", async () => {
       using _secret = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),
       );
@@ -332,7 +332,7 @@ describeWithEnv(
       expect(site.renewalTokenIndex).toBe(await hmacHash(token));
     });
 
-    test("reports a failed renewal push to ntfy", async () => {
+    it("reports a failed renewal push to ntfy", async () => {
       using _env = withEnv({ NTFY_URL: "https://ntfy.test/site-errors" });
       using fetchStub = stubFetch(new Response());
       using _secret = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>

@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupSaleState } from "#db/groups/sale-state.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { updateListing } from "#db/listings/records.ts";
@@ -40,7 +40,7 @@ const CASES = [
 
 describeWithEnv("db > group sale state", { db: true }, () => {
   for (const testCase of CASES) {
-    test(`the sale state of "${testCase.name}" matches its members`, async () => {
+    it(`the sale state of "${testCase.name}" matches its members`, async () => {
       const group = await createTestGroup({ name: testCase.name });
       for (const name of testCase.onSale) {
         await createTestListing({ groupId: group.id, name });
@@ -62,7 +62,7 @@ describeWithEnv("db > group sale state", { db: true }, () => {
     });
   }
 
-  test("an id that names no group counts none of either", async () => {
+  it("an id that names no group counts none of either", async () => {
     // The page loader reads this state beside the group row, before it knows
     // the group exists, so the aggregate must answer for a missing id.
     expect(await getGroupSaleState(999_999)).toEqual({

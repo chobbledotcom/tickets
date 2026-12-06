@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -24,7 +24,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("GET /listings", () => {
-      test("shows sold out for listings at capacity", async () => {
+      it("shows sold out for listings at capacity", async () => {
         await enablePublicSite();
         const listing = await createTestListing({
           maxAttendees: 1,
@@ -45,7 +45,7 @@ describeWithEnv(
         );
       });
 
-      test("a daily listing full on one date is not sold out date-lessly", async () => {
+      it("a daily listing full on one date is not sold out date-lessly", async () => {
         // #51: a daily listing's cumulative bookings span every date, so its
         // card and booking page must not claim "sold out" without a date — the
         // date-aware submit gate judges the chosen date instead.
@@ -74,7 +74,7 @@ describeWithEnv(
         assert(!page.includes("Sold Out"));
       });
 
-      test("invites a date and answers daily card availability once chosen", async () => {
+      it("invites a date and answers daily card availability once chosen", async () => {
         // #51: daily cards claim nothing date-lessly, so the page invites a
         // date; with one chosen, each daily card answers for THAT date and a
         // bookable card's CTA carries the date into its booking page.
@@ -151,7 +151,7 @@ describeWithEnv(
         );
       });
 
-      test("one full member is enough to mark a multi-member package sold out for the date", async () => {
+      it("one full member is enough to mark a multi-member package sold out for the date", async () => {
         // A package books as one whole bundle — every member together — so a
         // single member with no room on the searched date makes the whole
         // package unbookable that day, even while its other members are free.
@@ -203,7 +203,7 @@ describeWithEnv(
         );
       });
 
-      test("a date search splits out a sold-out package and member", async () => {
+      it("a date search splits out a sold-out package and member", async () => {
         await enablePublicSite();
         const date = addDays(testDate(todayInTz("UTC")), 2);
         const pkg = await createTestGroup({
@@ -237,7 +237,7 @@ describeWithEnv(
         );
       });
 
-      test("shows registration closed for listings past closes_at", async () => {
+      it("shows registration closed for listings past closes_at", async () => {
         await enablePublicSite();
         await createTestListing({
           closesAt: pastCloseTime(),
@@ -247,7 +247,7 @@ describeWithEnv(
         await assertPublicHtml("/listings", "Closed");
       });
 
-      test("shows listing location when set", async () => {
+      it("shows listing location when set", async () => {
         await enablePublicSite();
         await createTestListing({
           location: "Town Hall",
@@ -257,7 +257,7 @@ describeWithEnv(
         await assertPublicHtml("/listings", "Town Hall");
       });
 
-      test("shows listing date when set", async () => {
+      it("shows listing date when set", async () => {
         await enablePublicSite();
         await createTestListing({
           date: "2026-06-15T14:00",
@@ -267,7 +267,7 @@ describeWithEnv(
         await assertPublicHtml("/listings", "2026");
       });
 
-      test("shows listing description when set", async () => {
+      it("shows listing description when set", async () => {
         await enablePublicSite();
         await createTestListing({
           description: "A great listing",
@@ -277,14 +277,14 @@ describeWithEnv(
         await assertPublicHtml("/listings", "A great listing");
       });
 
-      test("shows website title on listings page", async () => {
+      it("shows website title on listings page", async () => {
         await enablePublicSite();
         await settings.update.websiteTitle("My Listings Site");
         await createTestListing({ maxAttendees: 100, name: "Concert" });
         await assertPublicHtml("/listings", "My Listings Site");
       });
 
-      test("shows public nav on listings page", async () => {
+      it("shows public nav on listings page", async () => {
         await enablePublicSite();
         await settings.update.terms("Some terms");
         await settings.update.contactPageText("Contact us");
@@ -297,7 +297,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for POST requests", async () => {
+      it("returns 404 for POST requests", async () => {
         await enablePublicSite();
         const response = await handleRequest(
           mockFormRequest("/listings", { name: "Test" }),
@@ -305,7 +305,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("includes RSS and ICS feed discovery tags", async () => {
+      it("includes RSS and ICS feed discovery tags", async () => {
         await enablePublicSite();
         await assertPublicHtml(
           "/listings",

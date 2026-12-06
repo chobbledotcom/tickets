@@ -3,7 +3,7 @@
  *  finish a rotation have their own file beside this one. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import {
@@ -168,7 +168,7 @@ const ACCESS_REFUSALS: [
 
 describeWithEnv("database key rotation access", { env: HOST_SETTINGS }, () => {
   for (const [name, database, hostingId, unset, error] of ACCESS_REFUSALS) {
-    test(name, () => {
+    it(name, () => {
       using _env = withEnv(
         Object.fromEntries(
           unset
@@ -185,7 +185,7 @@ describeWithEnv("database key rotation access", { env: HOST_SETTINGS }, () => {
     });
   }
 
-  test("names the provider a reachable site rotates on", () => {
+  it("names the provider a reachable site rotates on", () => {
     expect(
       databaseKeyRotationAccess(
         testBuiltSite({ dbUrl: TURSO_DB_URL, hostingId: "9" }),
@@ -222,7 +222,7 @@ const START_REFUSALS: [
 /* jscpd:ignore-end */
 
 describeWithEnv("database key start", { db: true, env: HOST_SETTINGS }, () => {
-  test("removes every old key, records the pause, and stores no key", async () => {
+  it("removes every old key, records the pause, and stores no key", async () => {
     using _time = new FakeTime(START_MS);
     const site = (await findBuiltSiteByIdPrimary(await keySite()))!;
     using calls = stubProviderCalls(bunnyDbProvider, {});
@@ -239,7 +239,7 @@ describeWithEnv("database key start", { db: true, env: HOST_SETTINGS }, () => {
     expect(await claimOf(site.id)).toBe(START_MS);
   });
 
-  test("replaces the start a rotation was already waiting on", async () => {
+  it("replaces the start a rotation was already waiting on", async () => {
     using time = new FakeTime(START_MS);
     const site = (await findBuiltSiteByIdPrimary(await keySite()))!;
     using _calls = stubProviderCalls(bunnyDbProvider, {});
@@ -254,7 +254,7 @@ describeWithEnv("database key start", { db: true, env: HOST_SETTINGS }, () => {
   });
 
   for (const [name, dbUrl, invalidate, error, calls] of START_REFUSALS) {
-    test(name, async () => {
+    it(name, async () => {
       const site = (await findBuiltSiteByIdPrimary(await keySite(dbUrl)))!;
       using provider = stubProviderCalls(bunnyDbProvider, { invalidate });
 
@@ -354,7 +354,7 @@ describeWithEnv(
   { db: true, env: HOST_SETTINGS },
   () => {
     for (const [name, dbUrl, issue, push, error, stored] of COMPLETION_CASES) {
-      test(name, async () => {
+      it(name, async () => {
         using clock = new FakeTime(START_MS);
         using rotation = await waitingRotation({ issue, push }, dbUrl);
         clock.tick(60_000);
@@ -371,7 +371,7 @@ describeWithEnv(
       });
     }
 
-    test("refuses an older start, and one it already used", async () => {
+    it("refuses an older start, and one it already used", async () => {
       using time = new FakeTime(START_MS);
       using rotation = await waitingRotation();
       time.tick(30_000);
@@ -404,7 +404,7 @@ describeWithEnv(
       expect(rotation.calls.issue.calls.length).toBe(1);
     });
 
-    test("keeps the waiting start when this host cannot finish the rotation", async () => {
+    it("keeps the waiting start when this host cannot finish the rotation", async () => {
       const id = await keySite("file:local.db");
       await updateBuiltSite(id, () => ({
         databaseKeyRotationStarted: START_MS,

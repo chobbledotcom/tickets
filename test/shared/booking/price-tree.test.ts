@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import {
@@ -23,7 +23,7 @@ const resolved = (over: Partial<ListingWithCount> = {}) =>
   buildTicketListing(testListingWithCount(over), false, undefined);
 
 describe("effectivePrice", () => {
-  test("OVERRIDE returns the package amount, including an explicit free 0", () => {
+  it("OVERRIDE returns the package amount, including an explicit free 0", () => {
     expect(
       effectivePrice(
         { amountMinor: 1200, kind: "OVERRIDE" },
@@ -42,7 +42,7 @@ describe("effectivePrice", () => {
     ).toBe(0);
   });
 
-  test("PAY_MORE returns the buyer's custom price, honouring a genuine 0", () => {
+  it("PAY_MORE returns the buyer's custom price, honouring a genuine 0", () => {
     const rule: PriceRule = { kind: "PAY_MORE" };
     expect(
       effectivePrice(
@@ -62,7 +62,7 @@ describe("effectivePrice", () => {
     ).toBe(1000);
   });
 
-  test("DAY_PRICE returns the day-count price, or 0 for an unoffered count", () => {
+  it("DAY_PRICE returns the day-count price, or 0 for an unoffered count", () => {
     const l = listing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -73,7 +73,7 @@ describe("effectivePrice", () => {
     expect(effectivePrice({ kind: "DAY_PRICE" }, l, new Map(), 3)).toBe(0);
   });
 
-  test("DAY_PRICE consults a package's per-day override before the listing's own price", () => {
+  it("DAY_PRICE consults a package's per-day override before the listing's own price", () => {
     const l = listing({
       customisableDays: true,
       dayPrices: { 1: 1000, 2: 1800 },
@@ -97,7 +97,7 @@ describe("effectivePrice", () => {
     expect(effectivePrice(rule, l, new Map(), 1)).toBe(1000);
   });
 
-  test("BASE uses the unit price, or a seeded custom price (a signed QR override)", () => {
+  it("BASE uses the unit price, or a seeded custom price (a signed QR override)", () => {
     expect(
       effectivePrice(
         { kind: "BASE" },
@@ -127,11 +127,11 @@ describe("selectPriceRule", () => {
     ...over,
   });
 
-  test("BASE is the fallback when no higher tier applies", () => {
+  it("BASE is the fallback when no higher tier applies", () => {
     expect(selectPriceRule(inputs())).toEqual({ kind: "BASE" });
   });
 
-  test("PAY_MORE wins over DAY_PRICE and BASE", () => {
+  it("PAY_MORE wins over DAY_PRICE and BASE", () => {
     expect(
       selectPriceRule(
         inputs({
@@ -142,14 +142,14 @@ describe("selectPriceRule", () => {
     ).toEqual({ kind: "PAY_MORE" });
   });
 
-  test("DAY_PRICE wins over BASE and carries its per-day overrides", () => {
+  it("DAY_PRICE wins over BASE and carries its per-day overrides", () => {
     const dayOverrides = new Map([[2, 1500]]);
     expect(
       selectPriceRule(inputs({ customisableDays: true, dayOverrides })),
     ).toEqual({ kind: "DAY_PRICE", overrides: dayOverrides });
   });
 
-  test("OVERRIDE outranks every other tier, carrying its amount (incl. free 0)", () => {
+  it("OVERRIDE outranks every other tier, carrying its amount (incl. free 0)", () => {
     // Every lower tier is also offered; the flat override must still win.
     const contested = inputs({
       customisableDays: true,
@@ -168,7 +168,7 @@ describe("selectPriceRule", () => {
 });
 
 describe("packageMemberPriceRule", () => {
-  test("never yields PAY_MORE — a member is never pay-what-you-want", () => {
+  it("never yields PAY_MORE — a member is never pay-what-you-want", () => {
     // Even though the shared precedence has a PAY_MORE tier, this member-pricing
     // entry omits pay-more info, so a customisable member falls to DAY_PRICE.
     expect(packageMemberPriceRule(undefined, undefined, true)).toEqual({
@@ -177,14 +177,14 @@ describe("packageMemberPriceRule", () => {
     });
   });
 
-  test("a flat override outranks the day/base price", () => {
+  it("a flat override outranks the day/base price", () => {
     expect(packageMemberPriceRule(1200, new Map([[1, 999]]), true)).toEqual({
       amountMinor: 1200,
       kind: "OVERRIDE",
     });
   });
 
-  test("a non-member, non-customisable line falls through to BASE", () => {
+  it("a non-member, non-customisable line falls through to BASE", () => {
     expect(packageMemberPriceRule(undefined, undefined, false)).toEqual({
       kind: "BASE",
     });
@@ -202,7 +202,7 @@ describe("packageBundleTotal", () => {
       ...over,
     });
 
-  test("sums each member's unit + cheapest bookable child, × its fixed quantity", () => {
+  it("sums each member's unit + cheapest bookable child, × its fixed quantity", () => {
     const tree = bundleTree({
       listings: [resolved({ id: 5 }), resolved({ id: 6, unitPrice: 500 })],
       packages: [
@@ -217,7 +217,7 @@ describe("packageBundleTotal", () => {
     expect(packageBundleTotal(tree, 1, new Set([9]))).toBe(3100);
   });
 
-  test("a child that is not bookable adds nothing to the minimum charge", () => {
+  it("a child that is not bookable adds nothing to the minimum charge", () => {
     const tree = bundleTree({
       listings: [resolved({ id: 5, unitPrice: 1000 })],
       packages: [treePackage(3, [5])],
@@ -241,7 +241,7 @@ describe("packageBundleTotal", () => {
     },
     { chosenDays: 2, customisable: true, listingType: "daily", total: 2500 },
   ] as const) {
-    test(`prices a customisable child for its ${listingType} parent's span (${chosenDays ?? "fixed"})`, () => {
+    it(`prices a customisable child for its ${listingType} parent's span (${chosenDays ?? "fixed"})`, () => {
       const tree = buildBookingTree({
         childrenByParentId: new Map([
           [

@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import {
   listingChildren,
@@ -105,7 +105,7 @@ describeWithEnv(
   "the date-filtered listings page",
   { db: true, triggers: true },
   () => {
-    test("a page with no daily listings needs no date read", async () => {
+    it("a page with no daily listings needs no date read", async () => {
       // A daily listing the buyer cannot start on the request date is
       // unavailable; with none there is nothing to judge.
       const listing = await createDailyTestListing();
@@ -115,7 +115,7 @@ describeWithEnv(
       expect(empty).toEqual(new Set());
     });
 
-    test("adding daily packages does not add capacity reads or break the budget", async () => {
+    it("adding daily packages does not add capacity reads or break the budget", async () => {
       await enablePublicSite();
       const many = await dateFilterQueries(CAPPED_DAILY_PACKAGES);
       const one = await dateFilterQueries(1, CAPPED_DAILY_PACKAGES);
@@ -124,7 +124,7 @@ describeWithEnv(
       expect(many.length).toBeLessThanOrEqual(40);
     });
 
-    test("a customisable card is judged per chosen day, a fixed one per whole booking", async () => {
+    it("a customisable card is judged per chosen day, a fixed one per whole booking", async () => {
       // Both listings store a 3-day duration. The customisable one is judged
       // over the chosen start day alone, so a booking on its SECOND bookable
       // day leaves the first day bookable; the fixed one is judged over its
@@ -166,7 +166,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set([fixed.id]));
     });
 
-    test("a customisable child is judged over the fixed parent's span", async () => {
+    it("a customisable child is judged over the fixed parent's span", async () => {
       // The parent books three days from its start date, and the fold
       // consumes the customisable child on every one of those days. The
       // child's own card reads one day, so judging it by its card span
@@ -193,7 +193,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set([parent.id]));
     });
 
-    test("a fixed child is judged over each compatible day count of a customisable parent", async () => {
+    it("a fixed child is judged over each compatible day count of a customisable parent", async () => {
       // The parent's form offers one- and three-day bookings, and its fixed
       // three-day child can only ride the three-day count. Two of the
       // child's four places are taken on the span's second day, so the
@@ -220,7 +220,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set([parent.id]));
     });
 
-    test("a parent whose children share no day count reads sold out", async () => {
+    it("a parent whose children share no day count reads sold out", async () => {
       // The form books one count: the one-day child and the three-day child
       // cannot ride the same booking, so no offered count serves the fold
       // and the parent's dates read sold out.
@@ -258,7 +258,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set([parent.id]));
     });
 
-    test("a date with places left below the listing's minimum is unavailable", async () => {
+    it("a date with places left below the listing's minimum is unavailable", async () => {
       // Two places remain on the date, but the listing sells at least three
       // per purchase — no valid purchase can use the date.
       const listing = await createDailyTestListing({
@@ -279,7 +279,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set([listing.id]));
     });
 
-    test("a daily parent is unavailable when its children cannot serve the minimum", async () => {
+    it("a daily parent is unavailable when its children cannot serve the minimum", async () => {
       // The parent sells at least 3 per purchase and has places of its own,
       // but its required child holds only 2 on the date: no fold of three
       // child tickets can serve the minimum, so the parent's date is as
@@ -316,7 +316,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set([parent.id]));
     });
 
-    test("a hidden required child's own capacity counts on the date", async () => {
+    it("a hidden required child's own capacity counts on the date", async () => {
       // The parent sells at least 3 per purchase and its required child is a
       // hidden listing: no public card, so only the snapshot can know the
       // child holds four places. The parent must read available, not sold out
@@ -341,7 +341,7 @@ describeWithEnv(
       expect(soldOut).toEqual(new Set());
     });
 
-    test("a fully booked daily member makes only its package sold out", async () => {
+    it("a fully booked daily member makes only its package sold out", async () => {
       await enablePublicSite();
       const { member } = await makePackage(0);
       const { member: otherMember } = await makePackage(1);

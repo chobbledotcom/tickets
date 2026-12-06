@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { expectErrorFlash } from "#test-utils/assertions.ts";
@@ -49,7 +49,7 @@ describeWithEnv(
   "Group actions — duplicate name invariant",
   { db: true },
   () => {
-    test("rejects a new group name already used by another entity", async () => {
+    it("rejects a new group name already used by another entity", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`
       // (case `catalogue.copy-refuses-a-clashing-name`), which proves the
       // clone-name-clash refusal through the rendered form. This direct test
@@ -71,7 +71,7 @@ describeWithEnv(
       );
     });
 
-    test("rejects when a clone name would equal the new group name", async () => {
+    it("rejects when a clone name would equal the new group name", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`.
       // The story proves the cross-entity name clash through the rendered form;
       // this direct test covers the within-batch clash (the new group name and
@@ -92,7 +92,7 @@ describeWithEnv(
       );
     });
 
-    test("rejects a clone name that collides with an existing listing", async () => {
+    it("rejects a clone name that collides with an existing listing", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`
       // (case `catalogue.copy-refuses-a-clashing-name`), which proves the
       // clone-name-clash refusal through the rendered form. Cucumber runs do
@@ -110,7 +110,7 @@ describeWithEnv(
       );
     });
 
-    test("rejects an empty new group name with an error flash", async () => {
+    it("rejects an empty new group name with an error flash", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`.
       // The story refuses a name clash through the real rendered form, but the
       // `newName` field is `required` on that form, so the form-controls net

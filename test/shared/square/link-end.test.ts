@@ -3,7 +3,7 @@
  * refusal that names a paid order ends it too; everything else proves
  * nothing. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import type { FetchResult } from "#shared/fetch.ts";
 import {
@@ -19,7 +19,7 @@ const answer = (status: number, body: string): FetchResult => ({
 });
 
 describe("endSquareLink", () => {
-  test("asks the client to end the link and hands back its whole answer", async () => {
+  it("asks the client to end the link and hands back its whole answer", async () => {
     const ended: FetchResult = {
       headers: new Headers(),
       ok: true,
@@ -40,7 +40,7 @@ describe("endSquareLink", () => {
     expect(cancel.calls[0]?.args[0]).toEqual({ linkId: "plink" });
   });
 
-  test("raises when Square is not configured", async () => {
+  it("raises when Square is not configured", async () => {
     await expect(
       endSquareLink(() => Promise.resolve(null), "plink"),
     ).rejects.toThrow("Square is not configured, so no link can be ended");
@@ -48,7 +48,7 @@ describe("endSquareLink", () => {
 });
 
 describe("square link delete answers", () => {
-  test("a 200 with a cancelled order id proves the link ended", () => {
+  it("a 200 with a cancelled order id proves the link ended", () => {
     expect(
       squareLinkEndEventOf(
         answer(
@@ -59,7 +59,7 @@ describe("square link delete answers", () => {
     ).toBe("delete_answered_cancelled");
   });
 
-  test("a one-character cancelled order id still proves the link ended", () => {
+  it("a one-character cancelled order id still proves the link ended", () => {
     expect(
       squareLinkEndEventOf(
         answer(200, `{"id":"MQASNYL6QB6DFCJ3","cancelled_order_id":"o"}`),
@@ -67,13 +67,13 @@ describe("square link delete answers", () => {
     ).toBe("delete_answered_cancelled");
   });
 
-  test("a body that is JSON but not an object proves nothing", () => {
+  it("a body that is JSON but not an object proves nothing", () => {
     expect(squareLinkEndEventOf(answer(200, `"still payable"`))).toBe(
       "delete_inconclusive",
     );
   });
 
-  test("a 200 without a cancelled order id proves nothing", () => {
+  it("a 200 without a cancelled order id proves nothing", () => {
     // Square has answered exactly this shape while the link stayed payable
     // and was later paid, so it is a failure, not a success.
     expect(squareLinkEndEventOf(answer(200, `{"id":"5KCK6T4LELEP7BGW"}`))).toBe(
@@ -81,13 +81,13 @@ describe("square link delete answers", () => {
     );
   });
 
-  test("a 404 proves the link is already gone", () => {
+  it("a 404 proves the link is already gone", () => {
     expect(squareLinkEndEventOf(answer(404, `{"errors":[]}`))).toBe(
       "delete_answered_missing",
     );
   });
 
-  test("a refusal that names a completed order ends the row", () => {
+  it("a refusal that names a completed order ends the row", () => {
     expect(
       squareLinkEndEventOf(
         answer(
@@ -98,7 +98,7 @@ describe("square link delete answers", () => {
     ).toBe("delete_refused_paid");
   });
 
-  test("a refusal that names a paid order ends the row", () => {
+  it("a refusal that names a paid order ends the row", () => {
     expect(
       squareLinkEndEventOf(
         answer(
@@ -109,7 +109,7 @@ describe("square link delete answers", () => {
     ).toBe("delete_refused_paid");
   });
 
-  test("a refusal that names an unpaid order proves nothing", () => {
+  it("a refusal that names an unpaid order proves nothing", () => {
     // "UNPAID" contains "PAID", but an unpaid order can still be ended, so
     // reading it as paid would drop a handle row while the link stays payable.
     expect(
@@ -122,7 +122,7 @@ describe("square link delete answers", () => {
     ).toBe("delete_inconclusive");
   });
 
-  test("a refusal about anything else proves nothing", () => {
+  it("a refusal about anything else proves nothing", () => {
     expect(
       squareLinkEndEventOf(
         answer(
@@ -133,7 +133,7 @@ describe("square link delete answers", () => {
     ).toBe("delete_inconclusive");
   });
 
-  test("a body nothing can read proves nothing", () => {
+  it("a body nothing can read proves nothing", () => {
     expect(squareLinkEndEventOf(answer(200, "not json"))).toBe(
       "delete_inconclusive",
     );
@@ -142,7 +142,7 @@ describe("square link delete answers", () => {
     );
   });
 
-  test("an answer with no error list proves nothing", () => {
+  it("an answer with no error list proves nothing", () => {
     expect(squareLinkEndEventOf(answer(400, `{"unrelated":true}`))).toBe(
       "delete_inconclusive",
     );

@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttributeWithOptions } from "#db/attributes.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
@@ -41,7 +41,7 @@ const postEasyOptionDelete = async (
 
 describeWithEnv("server (admin attribute options)", { db: true }, () => {
   describe("POST /admin/attributes/:id/options", () => {
-    test("adding an option stores it, logs it, and says so", async () => {
+    it("adding an option stores it, logs it, and says so", async () => {
       const attribute = await createTestAttributeWithOptions("Difficulty", []);
 
       const { response } = await adminFormPost(
@@ -64,7 +64,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
       ]);
     });
 
-    test("a failed order write leaves no half-made option behind", async () => {
+    it("a failed order write leaves no half-made option behind", async () => {
       // Fail the append's sort_order write: the insert and the append run in
       // one transaction, so the option must roll back with it instead of
       // surviving with its placeholder order.
@@ -79,7 +79,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
       expect(await attributeOptions(attribute.id)).toEqual([]);
     });
 
-    test("an empty option is refused back to the attribute page", async () => {
+    it("an empty option is refused back to the attribute page", async () => {
       const id = await createAttributeViaRoute("Fields");
 
       await expectFlashRedirect(
@@ -92,7 +92,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes/:id/options/:optionId/edit and moves", () => {
-    test("adds, edits, and reorders options", async () => {
+    it("adds, edits, and reorders options", async () => {
       const id = await createAttributeViaRoute("Format");
       await adminFormPost(`/admin/attributes/${id}/options`, {
         text: "Online",
@@ -143,7 +143,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
       ]);
     });
 
-    test("returns 404 or redirects when changing a missing or invalid option", async () => {
+    it("returns 404 or redirects when changing a missing or invalid option", async () => {
       const attribute = await createTestAttributeWithOptions("Missing option", [
         "Only",
       ]);
@@ -180,7 +180,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
   });
 
   describe("POST /admin/attributes/:id/options/:optionId/delete", () => {
-    test("deleting an option needs the exact option text", async () => {
+    it("deleting an option needs the exact option text", async () => {
       const { attributeId, optionId, response } =
         await postEasyOptionDelete("Nope");
 
@@ -192,7 +192,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
       expect(await attributeOptions(attributeId)).toHaveLength(1);
     });
 
-    test("deleting an option removes it, logs it, and says so", async () => {
+    it("deleting an option removes it, logs it, and says so", async () => {
       const { attributeId, response } = await postEasyOptionDelete("Easy");
 
       await expectFlashRedirect(
@@ -206,7 +206,7 @@ describeWithEnv("server (admin attribute options)", { db: true }, () => {
       ]);
     });
 
-    test("shows the confirmation page before deleting", async () => {
+    it("shows the confirmation page before deleting", async () => {
       const attribute = await createTestAttributeWithOptions("Season", [
         "Spring",
       ]);

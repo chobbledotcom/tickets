@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RefundPaymentReference } from "#db/payment-references.ts";
 import { settings } from "#db/settings.ts";
 import { REFUND_NETWORK_RETRIES } from "#payment/refund-network.ts";
@@ -141,18 +141,18 @@ describeWithEnv(
   "admin refund provider > whole-command budget",
   { db: true },
   () => {
-    test("five Stripe payments on one attendee make zero provider calls", async () => {
+    it("five Stripe payments on one attendee make zero provider calls", async () => {
       await expectRefusedBeforeClaim([candidate(11, 5)]);
     });
 
-    test("a provider set beyond Bunny's total limit refuses before its first send", async () => {
+    it("a provider set beyond Bunny's total limit refuses before its first send", async () => {
       const candidates = Array.from({ length: 9 }, (_, offset) =>
         candidate(20 + offset, 1),
       );
       await expectRefusedBeforeClaim(candidates);
     });
 
-    test("the single-attendee surface gives its own dashboard guidance", async () => {
+    it("the single-attendee surface gives its own dashboard guidance", async () => {
       await settings.update.stripe.secretKey("sk_test_budget");
       const source = provider();
       const result = await processRefundBatchAt(source, [candidate(30, 9)], 7, {
@@ -169,7 +169,7 @@ describeWithEnv(
       expect(source.refunds).toEqual([]);
     });
 
-    test("the claim transaction rejects an exact set that became too large", async () => {
+    it("the claim transaction rejects an exact set that became too large", async () => {
       await settings.update.stripe.secretKey("sk_test_budget");
       const source = provider();
       const grant = grantingRowClaim();
@@ -203,7 +203,7 @@ describeWithEnv(
       expect(source.refunds).toEqual([]);
     });
 
-    test("executes every cheap returned payment in an admitted command", async () => {
+    it("executes every cheap returned payment in an admitted command", async () => {
       await settings.update.stripe.secretKey("sk_test_budget");
       const source = provider();
       const attendeeIds = Array.from({ length: 6 }, (_, offset) => 60 + offset);
@@ -243,7 +243,7 @@ describeWithEnv(
       expect(source.refunds).toEqual([]);
     });
 
-    test("rechecks the exact set immediately before provider preparation", async () => {
+    it("rechecks the exact set immediately before provider preparation", async () => {
       await settings.update.stripe.secretKey("sk_test_budget");
       const source = provider();
       const candidates = [candidate(70, 1)];
@@ -285,7 +285,7 @@ describeWithEnv(
       expect(granted.released).toHaveLength(1);
     });
 
-    test("keeps the send envelope protected inside the authority", async () => {
+    it("keeps the send envelope protected inside the authority", async () => {
       await settings.update.stripe.secretKey("sk_test_budget");
       const source = provider();
       const granted = grantingRowClaim(
@@ -316,7 +316,7 @@ describeWithEnv(
       expect(granted.released).toEqual([["session_pi_budget_71_0"]]);
     });
 
-    test("refuses returned no-send work before its ledger when only four calls remain", async () => {
+    it("refuses returned no-send work before its ledger when only four calls remain", async () => {
       const attendeeId = 73;
       const sessionId = "session_pi_budget_73_0";
       const source = provider({ paymentProvider: "square" });
@@ -354,7 +354,7 @@ describeWithEnv(
       expect(granted.unrecorded).toEqual([[sessionId]]);
     });
 
-    test("settlement reserve survives a work allowance failure", async () => {
+    it("settlement reserve survives a work allowance failure", async () => {
       let settlementRemaining = -1;
       const granted = grantingRowClaim(
         new Map([[50, ["session_pi_budget_50_0"]]]),
@@ -385,11 +385,11 @@ describeWithEnv(
       });
     });
 
-    test("completes a deposit-and-balance pair from the request boundary", async () => {
+    it("completes a deposit-and-balance pair from the request boundary", async () => {
       await expectCompletedCommand(80, 2);
     });
 
-    test("refunds one payment after the route spends most of the request", async () => {
+    it("refunds one payment after the route spends most of the request", async () => {
       // A production route has session, attendee, listing, and reference
       // loads behind it before the refund starts. Model that heavy spend.
       await expectCompletedCommand(81, 1, 30);

@@ -2,7 +2,7 @@
 
 import { pick } from "@std/collections";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { once } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { registeredModel } from "#test/scripts/verify-models/registered-model.ts";
@@ -146,7 +146,7 @@ const hasBusinessFault = (data: string): boolean =>
   hasCoverageFault(data) || hasLawFault(data);
 
 describe("subscription checkout production facts", () => {
-  test("every provider retains each accepted and refused order shape", async () => {
+  it("every provider retains each accepted and refused order shape", async () => {
     const admissions = await cleanRecords("AdmissionFacts");
     expect(admissions.map((f) => f.scenario)).toEqual(
       providers.flatMap((provider) =>
@@ -187,7 +187,7 @@ describe("subscription checkout production facts", () => {
     }
   });
 
-  test("each request separates first-payment lines, recurring quantity and its own invoice", async () => {
+  it("each request separates first-payment lines, recurring quantity and its own invoice", async () => {
     const requests = await cleanRecords("RequestFacts");
     expect(requests.map((f) => f.scenario)).toEqual(requestScenarios);
     for (const f of requests) {
@@ -239,7 +239,7 @@ describe("subscription checkout production facts", () => {
     ]);
   });
 
-  test("all six booking identities preserve their complete plans through later edits", async () => {
+  it("all six booking identities preserve their complete plans through later edits", async () => {
     const data = await clean();
     const rows = records(data, "PlanFacts");
     const expectedIdentities = allScenarios.flatMap((scenario, index) =>
@@ -309,7 +309,7 @@ describe("subscription checkout production facts", () => {
     );
   });
 
-  test("each registered control emits a business law or coverage failure", async () => {
+  it("each registered control emits a business law or coverage failure", async () => {
     expect(hasBusinessFault(await clean())).toBe(false);
     for (const control of model.controls) {
       const data = await control.data();
@@ -342,13 +342,13 @@ describe("subscription checkout production facts", () => {
       (name) => name !== expected.table,
     );
 
-    test(`registered control ${expected.name} names one clean target`, async () => {
+    it(`registered control ${expected.name} names one clean target`, async () => {
       expect((await cleanRecords(expected.table)).filter(matches)).toEqual([
         expect.objectContaining({ ...expected.target, ...expected.before }),
       ]);
     });
 
-    test(`registered control ${expected.name} exposes its precise business fault`, async () => {
+    it(`registered control ${expected.name} exposes its precise business fault`, async () => {
       const control = registered();
       const cleanText = await clean();
       const corrupted = await control.data();

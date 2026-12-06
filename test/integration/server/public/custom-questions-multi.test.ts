@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import {
@@ -47,7 +47,7 @@ describeWithEnv(
         return { answer1: a1, answer2: a2, question: q };
       };
 
-      test("saves answers for all attendees in ticket reservation", async () => {
+      it("saves answers for all attendees in ticket reservation", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Q1", "Multi Q2"],
           { maxAttendees: 50, maxQuantity: 5 },
@@ -74,7 +74,7 @@ describeWithEnv(
         ]);
       });
 
-      test("saves listing-specific answers only for each attendee", async () => {
+      it("saves listing-specific answers only for each attendee", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Evt A", "Multi Evt B"],
           { maxAttendees: 50, maxQuantity: 5 },
@@ -102,7 +102,7 @@ describeWithEnv(
         assertArrayIncludes(answers, [q2.answerId]);
       });
 
-      test("skips non-selected listings in listing answer map", async () => {
+      it("skips non-selected listings in listing answer map", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Q Shared 1", "Multi Q Shared 2"],
           { maxAttendees: 50, maxQuantity: 5 },
@@ -131,7 +131,7 @@ describeWithEnv(
         ]);
       });
 
-      test("validates question answers for selected listings only", async () => {
+      it("validates question answers for selected listings only", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Q Filter 1", "Multi Q Filter 2"],
           { maxAttendees: 50 },
@@ -150,7 +150,7 @@ describeWithEnv(
         expectReservedRedirectWithTokens(response);
       });
 
-      test("returns error when ticket question is unanswered", async () => {
+      it("returns error when ticket question is unanswered", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Q Error 1", "Multi Q Error 2"],
           { maxAttendees: 50 },

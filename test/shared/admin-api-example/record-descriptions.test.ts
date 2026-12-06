@@ -1,7 +1,7 @@
 /** The route descriptions of the records that share the common wording. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ADMIN_API_ENDPOINTS } from "./helpers.ts";
 
 /** The five record descriptions under one path, in documented order. */
@@ -58,7 +58,7 @@ const EXPECTED: Record<string, string[]> = {
 /* jscpd:ignore-end */
 
 describe("record route descriptions", () => {
-  test("each record follows the common wording, and an owner-only record names the owner", () => {
+  it("each record follows the common wording, and an owner-only record names the owner", () => {
     const described = Object.fromEntries(
       Object.keys(ID_PARAMS).map((path) => [path, descriptionsUnder(path)]),
     );

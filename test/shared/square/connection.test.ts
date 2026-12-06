@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { squareApi } from "#shared/square/api.ts";
 import {
   configureSquare,
@@ -68,7 +68,7 @@ describeSquare(() => {
       });
     };
 
-    test("returns error when no access token configured", async () => {
+    it("returns error when no access token configured", async () => {
       expect(await squareApi.testSquareConnection()).toEqual({
         accessToken: {
           error: "No Square access token configured",
@@ -80,7 +80,7 @@ describeSquare(() => {
       });
     });
 
-    test("returns error when locations list fails", async () => {
+    it("returns error when locations list fails", async () => {
       await runConnection(
         {},
         () => Promise.reject(new Error("Invalid access token")),
@@ -93,7 +93,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns sandbox mode with valid token and all checks pass", async () => {
+    it("returns sandbox mode with valid token and all checks pass", async () => {
       await runConnection(
         {
           locationId: "L_test_123",
@@ -114,7 +114,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns production mode when sandbox disabled", async () => {
+    it("returns production mode when sandbox disabled", async () => {
       await runConnection(
         {
           accessToken: "EAAAl_live_123",
@@ -132,7 +132,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns location error when location ID not found", async () => {
+    it("returns location error when location ID not found", async () => {
       await runConnection(
         { locationId: "L_wrong", webhookSignatureKey: "sig_key_test" },
         () => Promise.resolve(oneLocation("L_test_123", "Test Store")),
@@ -146,7 +146,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns location error when no location ID configured", async () => {
+    it("returns location error when no location ID configured", async () => {
       await runConnection(
         { webhookSignatureKey: "sig_key_test" },
         () => Promise.resolve({ locations: [{ id: "L_test_123" }] }),
@@ -159,7 +159,7 @@ describeSquare(() => {
       );
     });
 
-    test("handles empty locations response", async () => {
+    it("handles empty locations response", async () => {
       await runConnection(
         {
           locationId: "L_test_123",
@@ -176,7 +176,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns webhook error when no signature key configured", async () => {
+    it("returns webhook error when no signature key configured", async () => {
       await runConnection(
         { locationId: "L_test_123" },
         () => Promise.resolve(oneLocation("L_test_123", "Test Store")),

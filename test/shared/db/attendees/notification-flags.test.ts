@@ -4,7 +4,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   clearPendingFlagStatement,
@@ -52,13 +52,13 @@ describeWithEnv(
   "db > attendees > pending notification reads",
   { db: true },
   () => {
-    test("counts a booking that owes both sends once", async () => {
+    it("counts a booking that owes both sends once", async () => {
       await bookTestAttendeeWithFlags("Both Sends Buyer", 1, 1);
 
       expect(await countAttendeesWithPendingFlags()).toBe(1);
     });
 
-    test("counts only attendee rows, not a servicing row with its flags up", async () => {
+    it("counts only attendee rows, not a servicing row with its flags up", async () => {
       const { attendee } = await bookTestAttendeeWithFlags(
         "Servicing Flags Buyer",
         1,
@@ -75,7 +75,7 @@ describeWithEnv(
       expect(await countAttendeesWithPendingFlags()).toBe(0);
     });
 
-    test("adds nothing once every send went out", async () => {
+    it("adds nothing once every send went out", async () => {
       const { attendee } = await bookTestAttendeeWithFlags(
         "Settled Buyer",
         1,
@@ -87,7 +87,7 @@ describeWithEnv(
       expect(await countAttendeesWithPendingFlags()).toBe(0);
     });
 
-    test("stops counting the email when the listing stops collecting it, and still counts the owed webhooks", async () => {
+    it("stops counting the email when the listing stops collecting it, and still counts the owed webhooks", async () => {
       const { attendee, listing } = await bookTestAttendeeWithFlags(
         "Lost Email Buyer",
         1,
@@ -104,7 +104,7 @@ describeWithEnv(
       expect(await countAttendeesWithPendingFlags()).toBe(1);
     });
 
-    test("drops an attendee whose last listing is deleted, and keeps their flags", async () => {
+    it("drops an attendee whose last listing is deleted, and keeps their flags", async () => {
       const { attendee, listing } = await bookTestAttendeeWithFlags(
         "Deleted Listing Buyer",
         0,
@@ -131,7 +131,7 @@ describeWithEnv(
       assert(!listedIds.includes(attendee.id));
     });
 
-    test("keeps counting the owed webhooks while another booking survives", async () => {
+    it("keeps counting the owed webhooks while another booking survives", async () => {
       const doomed = await createTestListing({ name: "Doomed Webhook Show" });
       const kept = await createTestListing({ name: "Kept Webhook Show" });
       const attendee = await createMultiBookingAttendee(
@@ -193,12 +193,12 @@ describeWithEnv(
     ];
 
     for (const [name, buyer, fields] of paddedFieldsCases) {
-      test(name, async () => {
+      it(name, async () => {
         await expectPaddedStoredFieldsStayOwed(buyer, fields);
       });
     }
 
-    test("reads no owed email when the stored fields only name a lookalike field", async () => {
+    it("reads no owed email when the stored fields only name a lookalike field", async () => {
       const { attendee, listing } = await bookTestAttendeeWithFlags(
         "Lookalike Fields Buyer",
         1,
@@ -222,7 +222,7 @@ describeWithEnv(
       expect(await countAttendeesWithPendingFlags()).toBe(0);
     });
 
-    test("the email badge needs the flag up and the listing still collecting", () => {
+    it("the email badge needs the flag up and the listing still collecting", () => {
       expect(emailBadgePendingOrNull({ email_owed: 1, email_pending: 1 })).toBe(
         1,
       );
@@ -237,12 +237,12 @@ describeWithEnv(
       );
     });
 
-    test("a read that leaves the flags absent never shows the email badge", () => {
+    it("a read that leaves the flags absent never shows the email badge", () => {
       expect(emailBadgePendingOrNull({})).toBe(null);
       expect(emailBadgePendingOrNull({ email_owed: 1 })).toBe(null);
     });
 
-    test("one listing of a person keeps the badge, the other drops it", async () => {
+    it("one listing of a person keeps the badge, the other drops it", async () => {
       // One person, two bookings. The Ceilidh collects an email, the Quiz
       // stopped. The same flag sits on the person, so only each row's own
       // listing can decide its badge.
@@ -263,7 +263,7 @@ describeWithEnv(
       expect(await countAttendeesWithPendingFlags()).toBe(1);
     });
 
-    test("the count plans through the partial pending-flags index", async () => {
+    it("the count plans through the partial pending-flags index", async () => {
       const plan = await queryAll<{ detail: string }>(
         sql`EXPLAIN QUERY PLAN ${pendingFlagsCountStatement()}`,
       );

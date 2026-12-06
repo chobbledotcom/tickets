@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ScanAnswerSchema } from "#src/ui/client/scan-answer.ts";
 
 describe("the scan answer schema", () => {
-  test("reads a refusal envelope as the status other", () => {
+  it("reads a refusal envelope as the status other", () => {
     expect(v.parse(ScanAnswerSchema, { error: "Not authenticated" })).toEqual({
       error: "Not authenticated",
       status: "other",
@@ -12,7 +12,7 @@ describe("the scan answer schema", () => {
     expect(v.parse(ScanAnswerSchema, {})).toEqual({ status: "other" });
   });
 
-  test("refuses a status the page has no words for", () => {
+  it("refuses a status the page has no words for", () => {
     for (const body of [
       { name: "Ada", status: "teleported" },
       { error: "x", status: "teleported" },
@@ -49,12 +49,12 @@ describe("the scan answer schema", () => {
     { status: "not_found" },
   ];
   for (const answer of KNOWN_ANSWERS) {
-    test(`reads a ${answer.status} answer as itself`, () => {
+    it(`reads a ${answer.status} answer as itself`, () => {
       expect(v.parse(ScanAnswerSchema, answer)).toEqual(answer);
     });
   }
 
-  test("refuses a quantity ask that offers no place", () => {
+  it("refuses a quantity ask that offers no place", () => {
     expect(
       v.safeParse(ScanAnswerSchema, {
         max: 0,

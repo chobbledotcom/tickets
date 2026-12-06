@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { releaseMigrationLock } from "#db/migrations/lock.ts";
 import {
@@ -45,7 +45,7 @@ describeWithEnv("db > migrations > markers", { db: true }, () => {
     );
   };
 
-  test("the marker statement records the migration's own id and description", () => {
+  it("the marker statement records the migration's own id and description", () => {
     const statement = migrationMarkerStatement(testMigration, "2026-07-27");
 
     expect(statement.args).toEqual([
@@ -55,7 +55,7 @@ describeWithEnv("db > migrations > markers", { db: true }, () => {
     ]);
   });
 
-  test("writing schema markers stamps this build's update and hash", async () => {
+  it("writing schema markers stamps this build's update and hash", async () => {
     await staleSchemaMarkers();
 
     await writeSchemaMarkers();
@@ -64,13 +64,13 @@ describeWithEnv("db > migrations > markers", { db: true }, () => {
     expect(await settingsValueOrNull(DB_SCHEMA_HASH_KEY)).toBe(SCHEMA_HASH);
   });
 
-  test("the applied ids are every migration a fully-migrated database ran", async () => {
+  it("the applied ids are every migration a fully-migrated database ran", async () => {
     const applied = await getAppliedMigrationIds();
 
     expect(MIGRATION_IDS.filter((id) => !applied.has(id))).toEqual([]);
   });
 
-  test("recording a finished batch stamps the schema and frees the lock", async () => {
+  it("recording a finished batch stamps the schema and frees the lock", async () => {
     const lockToken = await takeMigrationLock();
     try {
       await staleSchemaMarkers();
@@ -86,7 +86,7 @@ describeWithEnv("db > migrations > markers", { db: true }, () => {
     }
   });
 
-  test("recording an unfinished batch leaves the schema markers alone", async () => {
+  it("recording an unfinished batch leaves the schema markers alone", async () => {
     const lockToken = await takeMigrationLock();
     try {
       await staleSchemaMarkers();

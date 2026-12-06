@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FACTS } from "#scripts/verify-models/shared-group-capacity.ts";
 import { PARENT_CHILD_GROUP_UNITS } from "#shared/group-capacity.ts";
 import { records } from "#test-utils/tla-data.ts";
@@ -40,14 +40,14 @@ const factLists = async (): Promise<[Fact[], Fact[]]> => {
 };
 
 describe("shared group capacity checker data", () => {
-  test("carries the production group units as the checker constant", async () => {
+  it("carries the production group units as the checker constant", async () => {
     const data = await sharedGroupCapacityModelData();
     expect(data).toContain(
       `PARENT_CHILD_GROUP_UNITS == ${PARENT_CHILD_GROUP_UNITS}`,
     );
   });
 
-  test("records the production outputs for every scenario", async () => {
+  it("records the production outputs for every scenario", async () => {
     const [facts] = await factLists();
     // Sixteen scenarios collapse to fourteen distinct facts: three produce
     // the plain capped pool.
@@ -184,14 +184,14 @@ describe("shared group capacity checker data", () => {
     });
   });
 
-  test("names the data module the runner writes it to", async () => {
+  it("names the data module the runner writes it to", async () => {
     const data = await sharedGroupCapacityModelData();
     // The runner writes the data to SharedGroupCapacityData.tla, and the
     // checker requires the module inside to carry the file's name.
     expect(data).toContain("---- MODULE SharedGroupCapacityData ----");
   });
 
-  test("produces the pinned fact for every scenario, in order", () => {
+  it("produces the pinned fact for every scenario, in order", () => {
     // Position on purpose: a changed scenario input that moves its output
     // fails here even when the moved output equals another scenario's.
     expect(FACTS).toEqual([
@@ -231,7 +231,7 @@ describe("shared group capacity checker data", () => {
     ]);
   });
 
-  test("the overfill control inflates the fit ceiling of every date-full fact", async () => {
+  it("the overfill control inflates the fit ceiling of every date-full fact", async () => {
     const [honest, corrupted] = await factLists();
     expect(corrupted).toHaveLength(honest.length);
     honest.forEach((fact, index) => {
@@ -244,7 +244,7 @@ describe("shared group capacity checker data", () => {
     });
   });
 
-  test("the sold-out pair control allows only the refused date-less pair", async () => {
+  it("the sold-out pair control allows only the refused date-less pair", async () => {
     const [honest] = await factLists();
     const corrupted = records(
       await dateLessSoldOutPairData(),

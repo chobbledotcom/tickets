@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { EXPECTED } from "#test/blackbox/record-labels-expected.ts";
 import { labelsOf, type Shop } from "#test/blackbox/record-labels-faces.ts";
 import { SUBJECTS } from "#test/blackbox/record-labels-subjects.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   "what a record page calls its record",
   { db: true, storage: "local" },
   () => {
-    test("each record page uses the words that it used before", async () => {
+    it("each record page uses the words that it used before", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const app = await loggedInWithFeatures();
       expect(await allLabels({ api: await openApi(app), app })).toEqual(

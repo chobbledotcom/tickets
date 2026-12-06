@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import {
   csrfTokenOrSignedFallback,
@@ -31,21 +31,21 @@ describe("test-utils — csrf & form helpers", () => {
       await createTestDbWithSetup();
     });
 
-    test("makes GET request and returns response", async () => {
+    it("makes GET request and returns response", async () => {
       const response = await awaitTestRequest("/admin/");
       expect(response.status).toBe(200);
       const html = await response.text();
       assertStringIncludes(html, "Login");
     });
 
-    test("accepts token as second argument", async () => {
+    it("accepts token as second argument", async () => {
       const response = await awaitTestRequest("/admin/", "nonexistent-token");
       expect(response.status).toBe(200);
       const html = await response.text();
       assertStringIncludes(html, "Login");
     });
 
-    test("accepts options object as second argument", async () => {
+    it("accepts options object as second argument", async () => {
       const response = await awaitTestRequest("/health", {
         data: {},
         method: "POST",
@@ -53,7 +53,7 @@ describe("test-utils — csrf & form helpers", () => {
       expect(response.status).toBe(404);
     });
 
-    test("accepts cookie in options", async () => {
+    it("accepts cookie in options", async () => {
       const response = await awaitTestRequest("/admin/", {
         cookie: "session=fake",
       });
@@ -64,12 +64,12 @@ describe("test-utils — csrf & form helpers", () => {
   });
 
   describe("getCsrfTokenFromCookie", () => {
-    test("returns null when cookie has no session match", async () => {
+    it("returns null when cookie has no session match", async () => {
       const result = await getCsrfTokenFromCookie("other_cookie=value");
       expect(result).toBe(null);
     });
 
-    test("returns null when session token does not exist in database", async () => {
+    it("returns null when session token does not exist in database", async () => {
       await createTestDb();
       const result = await getCsrfTokenFromCookie(
         `${getSessionCookieName()}=nonexistent-token-abc`,
@@ -77,7 +77,7 @@ describe("test-utils — csrf & form helpers", () => {
       expect(result).toBe(null);
     });
 
-    test("returns csrfToken when session exists", async () => {
+    it("returns csrfToken when session exists", async () => {
       await createTestDb();
       const { createSession } = await import("#db/sessions.ts");
       await createSession(
@@ -93,7 +93,7 @@ describe("test-utils — csrf & form helpers", () => {
       expect(result).toBe("test-csrf-value");
     });
 
-    test("returns an empty stored CSRF token unchanged", async () => {
+    it("returns an empty stored CSRF token unchanged", async () => {
       await createTestDb();
       const { createSession } = await import("#db/sessions.ts");
       await createSession(
@@ -122,19 +122,19 @@ describe("test-utils — csrf & form helpers", () => {
       '<option value="published" selected>Published</option>',
     ].join("");
 
-    test("extractInputValue returns the exact matching value", () => {
+    it("extractInputValue returns the exact matching value", () => {
       expect(extractInputValue(html, "csrfToken")).toBe("");
       expect(extractInputValue(html, "quantity1")).toBe("2");
       expect(extractInputValue(html, "missing")).toBe(null);
     });
 
-    test("hasInputWithValue requires the requested name and value", () => {
+    it("hasInputWithValue requires the requested name and value", () => {
       expect(hasInputWithValue(html, "quantity1", "2")).toBe(true);
       expect(hasInputWithValue(html, "quantity1", "3")).toBe(false);
       expect(hasInputWithValue(html, "quantity3", "2")).toBe(false);
     });
 
-    test("inputTagWithValue returns only the requested input tag", () => {
+    it("inputTagWithValue returns only the requested input tag", () => {
       expect(inputTagWithValue(html, "3")).toBe(
         '<input name="quantity2" value="3">',
       );
@@ -146,7 +146,7 @@ describe("test-utils — csrf & form helpers", () => {
       expect(inputTagWithValue(html, "missing")).toBe("");
     });
 
-    test("hasCheckedInput requires matching name, value, and checked state", () => {
+    it("hasCheckedInput requires matching name, value, and checked state", () => {
       expect(hasCheckedInput(html, "features", "email")).toBe(true);
       expect(hasCheckedInput(html, "features", "sms")).toBe(false);
       expect(hasCheckedInput(html, "other", "email")).toBe(true);
@@ -154,14 +154,14 @@ describe("test-utils — csrf & form helpers", () => {
       expect(hasCheckedInput("", "features", "email")).toBe(false);
     });
 
-    test("hasSelectedOption requires matching value and selected state", () => {
+    it("hasSelectedOption requires matching value and selected state", () => {
       expect(hasSelectedOption(html, "published")).toBe(true);
       expect(hasSelectedOption(html, "draft")).toBe(false);
       expect(hasSelectedOption(html, "missing")).toBe(false);
       expect(hasSelectedOption("", "published")).toBe(false);
     });
 
-    test("normalizeSingleListingFields maps generic ticket fields to the listing id", () => {
+    it("normalizeSingleListingFields maps generic ticket fields to the listing id", () => {
       const result = normalizeSingleListingFields(
         {
           customPrice: "25.00",
@@ -179,7 +179,7 @@ describe("test-utils — csrf & form helpers", () => {
       });
     });
 
-    test("normalizeSingleListingFields defaults quantity and preserves explicit fields", () => {
+    it("normalizeSingleListingFields defaults quantity and preserves explicit fields", () => {
       const result = normalizeSingleListingFields(
         {
           customPrice: "5.00",
@@ -211,7 +211,7 @@ describe("test-utils — csrf & form helpers", () => {
       });
     });
 
-    test("csrfTokenOrSignedFallback keeps an empty token distinct from no token", async () => {
+    it("csrfTokenOrSignedFallback keeps an empty token distinct from no token", async () => {
       expect(
         await csrfTokenOrSignedFallback('<input name="csrfToken" value="">'),
       ).toBe("");
@@ -220,15 +220,15 @@ describe("test-utils — csrf & form helpers", () => {
   });
 
   describe("extractCsrfToken", () => {
-    test("returns null when html is null", () => {
+    it("returns null when html is null", () => {
       expect(extractCsrfToken(null)).toBe(null);
     });
 
-    test("returns null when html has no csrfToken field", () => {
+    it("returns null when html has no csrfToken field", () => {
       expect(extractCsrfToken("<form><input type='text'></form>")).toBe(null);
     });
 
-    test("extracts csrfToken value from html form", () => {
+    it("extracts csrfToken value from html form", () => {
       expect(extractCsrfToken('<input name="csrfToken" value="abc123">')).toBe(
         "abc123",
       );
@@ -236,13 +236,13 @@ describe("test-utils — csrf & form helpers", () => {
   });
 
   describe("requireJoinCsrfToken", () => {
-    test("throws when html has no csrfToken field", () => {
+    it("throws when html has no csrfToken field", () => {
       expect(() => requireJoinCsrfToken("<form></form>")).toThrow(
         "Failed to get CSRF token for join flow",
       );
     });
 
-    test("returns csrf token when present in html", () => {
+    it("returns csrf token when present in html", () => {
       expect(
         requireJoinCsrfToken('<input name="csrfToken" value="abc123">'),
       ).toBe("abc123");

@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { isAbsolute, join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   MUTATION_RUN_ROOT_ENV,
@@ -91,7 +91,7 @@ const settledRun = async (root: string, id: string) => {
 };
 
 describe("mutation run journal", () => {
-  test("a written summary reads back whole, and a missing one reads as none", async () => {
+  it("a written summary reads back whole, and a missing one reads as none", async () => {
     const root = await Deno.makeTempDir();
     try {
       await writeRunSummary(root, summary());
@@ -103,7 +103,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("appended runs read back oldest first, one JSON line each", async () => {
+  it("appended runs read back oldest first, one JSON line each", async () => {
     const root = await Deno.makeTempDir();
     try {
       // The journal lives inside the checkout's scripts/mutation/, which a
@@ -127,7 +127,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a run outside a snapshot publishes nothing", async () => {
+  it("a run outside a snapshot publishes nothing", async () => {
     const errors = await publishInto(undefined, [
       fakeResult("killed", 1, "true", "false"),
     ]);
@@ -135,7 +135,7 @@ describe("mutation run journal", () => {
     assertEquals(errors, []);
   });
 
-  test("a conclusive run inside a snapshot writes its numbers", async () => {
+  it("a conclusive run inside a snapshot writes its numbers", async () => {
     const root = await Deno.makeTempDir();
     try {
       const errors = await publishInto(root, [
@@ -171,7 +171,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a summary it cannot write is reported and never fails the run", async () => {
+  it("a summary it cannot write is reported and never fails the run", async () => {
     const root = await Deno.makeTempDir();
     try {
       // The run root sits under a directory that does not exist, so the
@@ -190,7 +190,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a run the deadline or an interrupt stopped appends nothing", async () => {
+  it("a run the deadline or an interrupt stopped appends nothing", async () => {
     const root = await Deno.makeTempDir();
     try {
       await writeRunSummary(root, summary());
@@ -204,7 +204,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a conclusive run's summary lands as one stamped line", async () => {
+  it("a conclusive run's summary lands as one stamped line", async () => {
     const root = await Deno.makeTempDir();
     try {
       const record = await settledRun(root, "run-1");
@@ -221,7 +221,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a checkout without a commit stamps the line with null", async () => {
+  it("a checkout without a commit stamps the line with null", async () => {
     const root = await Deno.makeTempDir();
     try {
       const record = await settledRun(root, "run-1");
@@ -236,7 +236,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a file outside the checkout cannot be journaled", async () => {
+  it("a file outside the checkout cannot be journaled", async () => {
     const outside = await Deno.makeTempDir();
     try {
       const runRoot = join(outside, "run");
@@ -259,7 +259,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("the tracked journal records checkout-relative paths only", async () => {
+  it("the tracked journal records checkout-relative paths only", async () => {
     const lines = await readJournal(projectRoot);
     assert(lines.length > 0);
     for (const line of lines) {
@@ -276,7 +276,7 @@ describe("mutation run journal", () => {
     }
   });
 
-  test("a conclusive run whose child wrote no summary appends nothing", async () => {
+  it("a conclusive run whose child wrote no summary appends nothing", async () => {
     const root = await Deno.makeTempDir();
     try {
       await Deno.mkdir(join(root, "scripts/mutation"), { recursive: true });

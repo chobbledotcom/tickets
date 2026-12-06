@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { loadConfig } from "#cli/config.ts";
 import {
@@ -26,7 +26,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { withTempDir } from "#test-utils/files.ts";
 
 describe("CLI config", () => {
-  test("loads and normalizes environment config", async () => {
+  it("loads and normalizes environment config", async () => {
     using _env = withEnv({
       API_HOSTNAME: "tickets.example.com/",
       API_KEY: "env-key",
@@ -39,7 +39,7 @@ describe("CLI config", () => {
     );
   });
 
-  test("loads quoted dotenv config while skipping comments and invalid lines", async () => {
+  it("loads quoted dotenv config while skipping comments and invalid lines", async () => {
     using _env = withEnv({
       API_HOSTNAME: undefined,
       API_KEY: undefined,
@@ -62,7 +62,7 @@ describe("CLI config", () => {
     });
   });
 
-  test("rejects a missing host instead of prompting", async () => {
+  it("rejects a missing host instead of prompting", async () => {
     using _env = withEnv({ API_HOSTNAME: undefined, API_KEY: "env-key" });
     const prompt = stub(globalThis, "prompt", () => {
       throw new Error("the CLI must not prompt");
@@ -76,7 +76,7 @@ describe("CLI config", () => {
     }
   });
 
-  test("rejects a missing key instead of prompting", async () => {
+  it("rejects a missing key instead of prompting", async () => {
     using _env = withEnv({
       API_HOSTNAME: "tickets.example.com",
       API_KEY: undefined,
@@ -93,7 +93,7 @@ describe("CLI config", () => {
     }
   });
 
-  test("surfaces dotenv read errors that are not missing files", async () => {
+  it("surfaces dotenv read errors that are not missing files", async () => {
     using _env = withEnv({
       API_HOSTNAME: "tickets.example.com",
       API_KEY: "env-key",
@@ -106,7 +106,7 @@ describe("CLI config", () => {
 });
 
 describe("CLI curl", () => {
-  test("builds GET args without a JSON body", () => {
+  it("builds GET args without a JSON body", () => {
     expect(
       buildCurlArgs(
         { apiHostname: "https://tickets.example.com", apiKey: "key" },
@@ -127,7 +127,7 @@ describe("CLI curl", () => {
     ]);
   });
 
-  test("builds JSON body args for mutating requests", () => {
+  it("builds JSON body args for mutating requests", () => {
     assertArrayIncludes(
       buildCurlArgs(
         { apiHostname: "http://localhost:3000", apiKey: "secret" },
@@ -137,7 +137,7 @@ describe("CLI curl", () => {
     );
   });
 
-  test("throws the curl failure output", async () => {
+  it("throws the curl failure output", async () => {
     await expect(
       curlJson(
         { apiHostname: "http://127.0.0.1:9", apiKey: "key" },
@@ -146,7 +146,7 @@ describe("CLI curl", () => {
     ).rejects.toThrow();
   });
 
-  test("answers a served JSON body with its parsed data and status", async () => {
+  it("answers a served JSON body with its parsed data and status", async () => {
     const server = Deno.serve({ hostname: "127.0.0.1", port: 0 }, () =>
       jsonResponse({ ok: true }),
     );
@@ -163,7 +163,7 @@ describe("CLI curl", () => {
     }
   });
 
-  test("binds one config into every request the transport sends", async () => {
+  it("binds one config into every request the transport sends", async () => {
     let seenAuthorization: string | null = null;
     const server = Deno.serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
       seenAuthorization = request.headers.get("authorization");
@@ -195,7 +195,7 @@ describe("CLI curl", () => {
       { method: "GET", path: "/api/admin/listings" },
     ).catch((error: unknown) => error);
 
-  test("keeps the status on the error when a success reply is not JSON", async () => {
+  it("keeps the status on the error when a success reply is not JSON", async () => {
     const server = Deno.serve(
       { hostname: "127.0.0.1", port: 0 },
       () => new Response("<html>sign in</html>"),
@@ -211,17 +211,17 @@ describe("CLI curl", () => {
     }
   });
 
-  test("prefers stderr for curl failure messages", () => {
+  it("prefers stderr for curl failure messages", () => {
     expect(curlFailureMessage(" stderr failure \n", "stdout failure")).toBe(
       "stderr failure",
     );
   });
 
-  test("falls back from stderr to stdout for curl failure messages", () => {
+  it("falls back from stderr to stdout for curl failure messages", () => {
     expect(curlFailureMessage("", " stdout failure \n")).toBe("stdout failure");
   });
 
-  test("uses a generic curl failure message when output is empty", () => {
+  it("uses a generic curl failure message when output is empty", () => {
     expect(curlFailureMessage("", "")).toBe("curl request failed");
   });
 
@@ -245,7 +245,7 @@ describe("CLI curl", () => {
     }
   };
 
-  test("reports the HTTP status for an HTML reply", async () => {
+  it("reports the HTTP status for an HTML reply", async () => {
     const error = await runAgainstServer(
       () => new Response("<html>bad gateway</html>", { status: 502 }),
     );
@@ -254,7 +254,7 @@ describe("CLI curl", () => {
     assertStringIncludes(error.message, "admin api request failed");
   });
 
-  test("maps an HTML 401 reply to the not-allowed kind", async () => {
+  it("maps an HTML 401 reply to the not-allowed kind", async () => {
     const error = await runAgainstServer(
       () => new Response("<html>sign in</html>", { status: 401 }),
     );
@@ -262,7 +262,7 @@ describe("CLI curl", () => {
     expect(error.status).toBe(401);
   });
 
-  test("reports the HTTP status for an empty reply", async () => {
+  it("reports the HTTP status for an empty reply", async () => {
     const error = await runAgainstServer(
       () => new Response(null, { status: 304 }),
     );
@@ -270,7 +270,7 @@ describe("CLI curl", () => {
     expect(error.status).toBe(304);
   });
 
-  test("answers a server-kind error for a curl transfer failure", async () => {
+  it("answers a server-kind error for a curl transfer failure", async () => {
     const server = Deno.serve(
       { hostname: "127.0.0.1", port: 0 },
       () => new Response("abandoned"),
@@ -319,7 +319,7 @@ const resourceRoutes = (entry: AdminApiResource): string[] => {
 };
 
 describe("CLI table-vs-server", () => {
-  test("exposes exactly the routes the admin API serves", () => {
+  it("exposes exactly the routes the admin API serves", () => {
     // Every route key the server registers must be one the table can name:
     // the resource paths, the child paths under them, and the custom routes.
     // Neither side can silently drift.
@@ -355,13 +355,13 @@ describe("CLI io", () => {
     return { err, out };
   };
 
-  test("writeOut writes encoded text to stdout", async () => {
+  it("writeOut writes encoded text to stdout", async () => {
     const { out, err } = await captureStdio(() => writeOut("hello"));
     expect(out).toEqual(["hello"]);
     expect(err).toEqual([]);
   });
 
-  test("writeErr writes encoded text to stderr", async () => {
+  it("writeErr writes encoded text to stderr", async () => {
     const { out, err } = await captureStdio(() => writeErr("nope\n"));
     expect(err).toEqual(["nope\n"]);
     expect(out).toEqual([]);
@@ -390,17 +390,17 @@ describe("CLI io", () => {
       };
     };
 
-    test("reads every chunk and decodes the text", async () => {
+    it("reads every chunk and decodes the text", async () => {
       const { input } = piped(['{"name":', '"Demo"}']);
       await expect(readStdin(input)).resolves.toBe('{"name":"Demo"}');
     });
 
-    test("answers an empty string when stdin closes with nothing", async () => {
+    it("answers an empty string when stdin closes with nothing", async () => {
       const { input } = piped([]);
       await expect(readStdin(input)).resolves.toBe("");
     });
 
-    test("refuses a terminal stdin with a usage error", async () => {
+    it("refuses a terminal stdin with a usage error", async () => {
       const failure = await readStdin({
         isTerminal: () => true,
         read: async () => null,

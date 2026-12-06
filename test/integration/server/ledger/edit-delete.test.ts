@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -18,7 +18,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
-  test("renders the edit page with the editable amount, timestamp, and delete confirmation", async () => {
+  it("renders the edit page with the editable amount, timestamp, and delete confirmation", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
@@ -41,7 +41,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     ]);
   });
 
-  test("edit pages without a return_url fall back to the ledger", async () => {
+  it("edit pages without a return_url fall back to the ledger", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
@@ -55,7 +55,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     assert(!html.includes('value="/null"'));
   });
 
-  test("404s edit and delete maintenance routes for checkout-event transfers", async () => {
+  it("404s edit and delete maintenance routes for checkout-event transfers", async () => {
     await seededSale("Immutable sale", 2500);
     const sale = (await allTransfers()).find(
       (transfer) => transfer.kind === "sale",
@@ -91,7 +91,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(unchanged?.occurredAt).toBe(sale!.occurredAt);
   });
 
-  test("updates a ledger entry amount and business timestamp", async () => {
+  it("updates a ledger entry amount and business timestamp", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
@@ -116,7 +116,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(log?.message).toBe(`Ledger entry #${entry!.id} updated`);
   });
 
-  test("rejects invalid edit-entry forms without changing the transfer", async () => {
+  it("rejects invalid edit-entry forms without changing the transfer", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
@@ -140,7 +140,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     }
   });
 
-  test("404s edit and delete routes for a missing transfer", async () => {
+  it("404s edit and delete routes for a missing transfer", async () => {
     const edit = await adminGet("/admin/ledger/entries/999999/edit");
     expect(edit.status).toBe(404);
 
@@ -161,7 +161,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(postDelete.response.status).toBe(404);
   });
 
-  test("deletes a ledger entry only after the exact formatted amount is confirmed", async () => {
+  it("deletes a ledger entry only after the exact formatted amount is confirmed", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
@@ -189,7 +189,7 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(log?.message).toBe(`Ledger entry #${entry!.id} deleted`);
   });
 
-  test("ledger row edit links preserve the full filtered return URL", async () => {
+  it("ledger row edit links preserve the full filtered return URL", async () => {
     const { attendeeId } = await seededAttendee();
     const { response: postResponse } = await adminFormPost(
       `/admin/ledger/attendee/${attendeeId}/add`,

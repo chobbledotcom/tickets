@@ -1,13 +1,13 @@
 import { join } from "node:path";
 import { assertEquals, assertRejects } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { writeWholeOrNotAtAll } from "#scripts/mutation/write-whole.ts";
 import { captureConsole } from "#test/scripts/mutation/isolation-helpers.ts";
 import { pathExists, withTempDir } from "#test-utils/files.ts";
 
 describe("writing a whole file", () => {
-  test("replaces the file and leaves no temp file behind", async () => {
+  it("replaces the file and leaves no temp file behind", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "listing.ts");
       await Deno.writeTextFile(file, "old\n");
@@ -17,7 +17,7 @@ describe("writing a whole file", () => {
     });
   });
 
-  test("reaches the Deno calls as they are when the write runs", async () => {
+  it("reaches the Deno calls as they are when the write runs", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "listing.ts");
       await Deno.writeTextFile(file, "old\n");
@@ -40,7 +40,7 @@ describe("writing a whole file", () => {
     });
   });
 
-  test("removes the temp file when the write dies part-way", async () => {
+  it("removes the temp file when the write dies part-way", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "listing.ts");
       await Deno.writeTextFile(file, "old\n");
@@ -64,7 +64,7 @@ describe("writing a whole file", () => {
     });
   });
 
-  test("removes the temp file when the rename fails", async () => {
+  it("removes the temp file when the rename fails", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "listing.ts");
       await Deno.writeTextFile(file, "old\n");
@@ -84,7 +84,7 @@ describe("writing a whole file", () => {
     });
   });
 
-  test("reports a temp file it cannot remove and still throws the write's error", async () => {
+  it("reports a temp file it cannot remove and still throws the write's error", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "listing.ts");
       await Deno.writeTextFile(file, "old\n");
@@ -106,7 +106,7 @@ describe("writing a whole file", () => {
     });
   });
 
-  test("rethrows the write's own error when the temp file was never created", async () => {
+  it("rethrows the write's own error when the temp file was never created", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "missing", "listing.ts");
       const { errors } = await captureConsole(() =>
@@ -119,7 +119,7 @@ describe("writing a whole file", () => {
     });
   });
 
-  test("does not call the cleanup when the write succeeds", async () => {
+  it("does not call the cleanup when the write succeeds", async () => {
     await withTempDir(async (dir) => {
       const file = join(dir, "listing.ts");
       await Deno.writeTextFile(file, "old\n");

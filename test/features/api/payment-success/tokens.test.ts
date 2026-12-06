@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -82,7 +82,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     return page;
   };
 
-  test("renders the paid page from a real token", async () => {
+  it("renders the paid page from a real token", async () => {
     await setupStripe();
     const listing = await paidListing({
       thankYouUrl: "https://example.com/real-thanks",
@@ -102,7 +102,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     ]);
   });
 
-  test("joins several real tokens into one ticket link", async () => {
+  it("joins several real tokens into one ticket link", async () => {
     await setupStripe();
     const listing = await paidListing();
 
@@ -115,7 +115,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     assertStringIncludes(await response.text(), `href="/t/${tokens}"`);
   });
 
-  test("shows no thank-you redirect when the tokens span several listings", async () => {
+  it("shows no thank-you redirect when the tokens span several listings", async () => {
     await setupStripe();
     const boat = await paidListing();
     const hut = await paidListing();
@@ -128,7 +128,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     await expectTokenLinkWithoutRedirect(response, tokens);
   });
 
-  test("hides the thank-you URL for a concealing package path", async () => {
+  it("hides the thank-you URL for a concealing package path", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("Concealed Pkg");
     const member = await paidListing({
@@ -145,7 +145,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     assert(!page.includes("concealed-thanks"));
   });
 
-  test("shows a concealing package member's standalone thank-you URL", async () => {
+  it("shows a concealing package member's standalone thank-you URL", async () => {
     await setupStripe();
     const group = await createHiddenPackageGroup("Other booking path");
     const member = await paidListing({
@@ -165,7 +165,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     );
   });
 
-  test("shows a visible package member's thank-you URL", async () => {
+  it("shows a visible package member's thank-you URL", async () => {
     await setupStripe();
     const group = await createTestGroup({ isPackage: true, name: "Shown Pkg" });
     const member = await paidListing({
@@ -186,7 +186,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
   });
 
   for (const separateTokens of [false, true]) {
-    test(`keeps a mixed order's standalone redirect (separate tokens: ${separateTokens})`, async () => {
+    it(`keeps a mixed order's standalone redirect (separate tokens: ${separateTokens})`, async () => {
       await setupStripe();
       const group = await createHiddenPackageGroup("Mixed paths");
       const member = await paidListing({
@@ -215,7 +215,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     });
   }
 
-  test("shows no thank-you redirect when the listing has none", async () => {
+  it("shows no thank-you redirect when the listing has none", async () => {
     await setupStripe();
     const listing = await paidListing({ thankYouUrl: " " });
 
@@ -227,7 +227,7 @@ describeWithEnv("the paid success token page", { db: true }, () => {
     await expectTokenLinkWithoutRedirect(response, tokens);
   });
 
-  test("answers 400 when no token names a real booking", async () => {
+  it("answers 400 when no token names a real booking", async () => {
     await setupStripe();
 
     const response = await tokensRequest("not-a-token");

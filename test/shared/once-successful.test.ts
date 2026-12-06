@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { onceSuccessful } from "#shared/once-successful.ts";
 
-test("onceSuccessful shares success but retries a failed attempt", async () => {
+it("onceSuccessful shares success but retries a failed attempt", async () => {
   let calls = 0;
   const load = onceSuccessful(() => {
     calls += 1;
@@ -19,7 +19,7 @@ test("onceSuccessful shares success but retries a failed attempt", async () => {
   expect(calls).toBe(2);
 });
 
-test("onceSuccessful keeps a retry started by an early rejection handler", async () => {
+it("onceSuccessful keeps a retry started by an early rejection handler", async () => {
   const first = Promise.withResolvers<string>();
   let calls = 0;
   const load = onceSuccessful(() => {

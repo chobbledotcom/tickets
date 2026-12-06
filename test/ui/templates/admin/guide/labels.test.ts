@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 
 /** The answers that name a label, with the catalog key each label comes from. */
@@ -75,7 +75,7 @@ const quoted = (label: string): string => label.replace(/\.$/, "");
 
 describe("guide answers name the labels the admin pages show", () => {
   for (const [answer, labelKeys] of NAMED_LABELS) {
-    test(`${answer} uses the site's own labels`, () => {
+    it(`${answer} uses the site's own labels`, () => {
       const text = t(`guide.a.${answer}`);
       const missing = labelKeys
         .map((key) => quoted(t(key)))

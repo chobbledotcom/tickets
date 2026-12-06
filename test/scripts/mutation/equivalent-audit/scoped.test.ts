@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { shortHash } from "#scripts/checksum.ts";
 import { auditEquivalentMutants } from "#scripts/mutation/equivalent-audit.ts";
@@ -47,7 +47,7 @@ const gone = "gone.ts::old~0000000 ?? → || audited:0000000 # removed\n";
 const unrelated = "other.ts::old~0000000 ?? → || audited:0000000 # leave\n";
 
 describe("scoped equivalent-mutant maintenance", () => {
-  test("previews and prunes in scope", async () => {
+  it("previews and prunes in scope", async () => {
     using state = await setupEdited();
     const registry = `# keep\n${gone}${unrelated}${state.entry}`;
     await Deno.writeTextFile(state.ignoreFile, registry);
@@ -78,7 +78,7 @@ describe("scoped equivalent-mutant maintenance", () => {
     expect(await Deno.readTextFile(state.sourceFile)).toBe(state.edited);
   });
 
-  test("renews only the chosen record without a reason", async () => {
+  it("renews only the chosen record without a reason", async () => {
     using state = await setupEdited(source.trimEnd());
     const selected = state.entry.replace(/ +#.*\n$/, "\n");
     const notSelected = state.entry.replace("→ ||", "→ &&").trimEnd();
@@ -94,7 +94,7 @@ describe("scoped equivalent-mutant maintenance", () => {
     await expectNoRenewal(state, updated, token);
   });
 
-  test("rejects a stale renewal batch", async () => {
+  it("rejects a stale renewal batch", async () => {
     using state = await setupEdited();
     const token = await renewalToken(state);
     const registry = await Deno.readTextFile(state.ignoreFile);
@@ -108,7 +108,7 @@ describe("scoped equivalent-mutant maintenance", () => {
     await expectNoRenewal(state, registry, token);
   });
 
-  test("rejects a revised reason", async () => {
+  it("rejects a revised reason", async () => {
     using state = await setupEdited();
     const token = await renewalToken(state);
     const changed = state.entry.replace("same fallback", "a different proof");
@@ -117,7 +117,7 @@ describe("scoped equivalent-mutant maintenance", () => {
     await expectNoRenewal(state, changed, token);
   });
 
-  test("rolls back on a source edit", async () => {
+  it("rolls back on a source edit", async () => {
     using state = await setupEdited();
     const token = await renewalToken(state);
     const registry = await Deno.readTextFile(state.ignoreFile);

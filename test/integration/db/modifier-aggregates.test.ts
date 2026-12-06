@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import {
@@ -77,7 +77,7 @@ describeWithEnv(
     const projectedRevenue = async (modifierId: number): Promise<number> =>
       (await getAllModifiers()).find((m) => m.id === modifierId)!.totalRevenue;
 
-    test("a bare create fills the behavioural defaults", async () => {
+    it("a bare create fills the behavioural defaults", async () => {
       // The base create form supplies only the pricing rule; the schema's
       // defaults must make the modifier an active, automatic, whole-order rule
       // with no gates — exactly what the admin docs promise a fresh modifier is.
@@ -94,7 +94,7 @@ describeWithEnv(
       });
     });
 
-    test("getModifier reads one modifier with its projected revenue", async () => {
+    it("getModifier reads one modifier with its projected revenue", async () => {
       const m = await makeModifier();
       await postModifierLeg({ delta: 1200, modifierId: m.id });
       const read = await getModifier(m.id);
@@ -107,7 +107,7 @@ describeWithEnv(
       expect(await getModifier(m.id + 999)).toBeNull();
     });
 
-    test("modifiersTable read exposes the trigger-maintained counts", async () => {
+    it("modifiersTable read exposes the trigger-maintained counts", async () => {
       const m = await makeModifier();
       await seedAggregateRows(usageRows, m.id, [[1, 3]]);
       const reread = await records.modifiers.find(m.id);
@@ -126,7 +126,7 @@ describeWithEnv(
       shared.unrelatedColumn,
     ]);
 
-    test("resetting every published aggregate field rebuilds both counts", async () => {
+    it("resetting every published aggregate field rebuilds both counts", async () => {
       // Drives the reset through MODIFIER_AGGREGATE_FIELDS itself — the list the
       // admin recalculate form submits — so a renamed/dropped field there breaks
       // here, not silently on the form.
@@ -145,7 +145,7 @@ describeWithEnv(
       });
     });
 
-    test("total_revenue is projected from the modifier's net ledger balance", async () => {
+    it("total_revenue is projected from the modifier's net ledger balance", async () => {
       const m = await makeModifier();
       // A usage row with no posted modifier legs contributes nothing to revenue.
       await seedAggregateRows(usageRows, m.id, [[1, 1]]);
@@ -157,7 +157,7 @@ describeWithEnv(
       expect(await projectedRevenue(m.id)).toBe(1500);
     });
 
-    test("a discount nets the modifier's projected revenue down", async () => {
+    it("a discount nets the modifier's projected revenue down", async () => {
       const m = await makeModifier();
       // A surcharge then a larger discount: the modifier's net effect is
       // negative (it funded the attendee more than it billed them).
@@ -166,14 +166,14 @@ describeWithEnv(
       expect(await projectedRevenue(m.id)).toBe(-300);
     });
 
-    test("getActiveModifiers projects total_revenue for active modifiers", async () => {
+    it("getActiveModifiers projects total_revenue for active modifiers", async () => {
       const m = await makeModifier();
       await postModifierLeg({ delta: 2500, modifierId: m.id });
       const active = await getActiveModifiers();
       expect(active.find((row) => row.id === m.id)?.totalRevenue).toBe(2500);
     });
 
-    test("raising revenue via the correction path moves the projection up by the delta", async () => {
+    it("raising revenue via the correction path moves the projection up by the delta", async () => {
       const m = await makeModifier();
       await postModifierLeg({ delta: 1000, modifierId: m.id });
       expect(await projectedRevenue(m.id)).toBe(1000);
@@ -185,7 +185,7 @@ describeWithEnv(
       expect(await projectedRevenue(m.id)).toBe(1750);
     });
 
-    test("lowering revenue via the correction path moves the projection down by the delta", async () => {
+    it("lowering revenue via the correction path moves the projection down by the delta", async () => {
       const m = await makeModifier();
       await postModifierLeg({ delta: 3000, modifierId: m.id });
       expect(await projectedRevenue(m.id)).toBe(3000);
@@ -195,7 +195,7 @@ describeWithEnv(
       expect(await projectedRevenue(m.id)).toBe(1200);
     });
 
-    test("a correction can drive the modifier's net revenue negative", async () => {
+    it("a correction can drive the modifier's net revenue negative", async () => {
       // total_revenue is signed (a net discount is legitimately negative), so a
       // correction below zero is allowed and the projection follows it.
       const m = await makeModifier();
@@ -203,7 +203,7 @@ describeWithEnv(
       expect(await projectedRevenue(m.id)).toBe(-500);
     });
 
-    test("manual aggregate edits override the trigger-maintained counts", async () => {
+    it("manual aggregate edits override the trigger-maintained counts", async () => {
       const m = await makeModifier();
       await seedAggregateRows(usageRows, m.id, [[1, 3]]);
 
@@ -218,7 +218,7 @@ describeWithEnv(
       });
     });
 
-    test("selected aggregate reset fields are rebuilt from usage rows", async () => {
+    it("selected aggregate reset fields are rebuilt from usage rows", async () => {
       const m = await makeModifier();
       await seedAggregateRows(usageRows, m.id, [
         [1, 3],
@@ -243,7 +243,7 @@ describeWithEnv(
       });
     });
 
-    test("the migration's backfill recomputes stale aggregates from scratch", async () => {
+    it("the migration's backfill recomputes stale aggregates from scratch", async () => {
       const m = await makeModifier();
       await seedAggregateRows(usageRows, m.id, [
         [1, 3],

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups, t } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { FormParams } from "#shared/form-data.ts";
@@ -28,7 +28,7 @@ const FIELDS = [
 ] as const satisfies readonly ShownField[];
 
 describe("fieldsForm", () => {
-  test("builds one required box per field, in declaration order", () => {
+  it("builds one required box per field, in declaration order", () => {
     expect(fieldsForm(FIELDS)().fields).toEqual([
       {
         label: "Holiday name",
@@ -49,7 +49,7 @@ describe("fieldsForm", () => {
     ]);
   });
 
-  test("gives a box only the texts and rule its field declares", () => {
+  it("gives a box only the texts and rule its field declares", () => {
     const boxKeys = fieldsForm(FIELDS)().fields.map((box) =>
       Object.keys(box).sort(),
     );
@@ -59,7 +59,7 @@ describe("fieldsForm", () => {
     ]);
   });
 
-  test("a date box refuses text that is not a date", () => {
+  it("a date box refuses text that is not a date", () => {
     const form = fieldsForm(FIELDS)();
     const refused = form.validate(
       new FormParams({ ends: "soon", title: "Fair" }),
@@ -77,7 +77,7 @@ describe("fieldsForm", () => {
     });
   });
 
-  test("a switch is the status page's one-option checkbox group", () => {
+  it("a switch is the status page's one-option checkbox group", () => {
     const [box] = fieldsForm([
       {
         exclusive: {
@@ -106,7 +106,7 @@ describe("fieldsForm", () => {
     });
   });
 
-  test("a text box joins its literal hint prefix to the translated hint", () => {
+  it("a text box joins its literal hint prefix to the translated hint", () => {
     const [box] = fieldsForm([
       {
         default: "0",
@@ -129,7 +129,7 @@ describe("fieldsForm", () => {
     });
   });
 
-  test("a select takes its choices, a count its minimum, and a price its decimal hint", () => {
+  it("a select takes its choices, a count its minimum, and a price its decimal hint", () => {
     const [select, count, price] = fieldsForm([
       {
         choices: [{ label: "common.name", value: "one" }],
@@ -160,7 +160,7 @@ describe("fieldsForm", () => {
     });
   });
 
-  test("a required box keeps the field's own refusal", () => {
+  it("a required box keeps the field's own refusal", () => {
     const form = fieldsForm([
       {
         key: "name",
@@ -198,7 +198,7 @@ describe("fieldsForm for optional and long fields", () => {
       { key: "link", kind: "optionalUrl", label: "reviews.field.url" },
     ] as const satisfies readonly FormField[])();
 
-  test("a rating and a web address take a blank box, Markdown takes a text area, and each box takes its cap", () => {
+  it("a rating and a web address take a blank box, Markdown takes a text area, and each box takes its cap", () => {
     expect(form().fields).toEqual([
       {
         autocomplete: "off",
@@ -236,7 +236,7 @@ describe("fieldsForm for optional and long fields", () => {
     ]);
   });
 
-  test("a blank rating and a blank web address hold no value", () => {
+  it("a blank rating and a blank web address hold no value", () => {
     expect(
       form().validate(
         new FormParams({ link: "", stars: "", who: "Ann", words: "Good." }),

@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   childCapacityPartsFor,
   combinedChildCapacityForParent,
@@ -124,7 +124,7 @@ const bruteForceCombinedCapacity = (
 };
 
 describe("childCapacityPartsFor", () => {
-  test("reads each child's groups from the one lookup and its ceiling from its own source", () => {
+  it("reads each child's groups from the one lookup and its ceiling from its own source", () => {
     const child = { id: 11, places: 4 };
     expect(
       childCapacityPartsFor(
@@ -136,7 +136,7 @@ describe("childCapacityPartsFor", () => {
     ).toEqual([{ groupIds: [7, 8], ownMax: 4 }]);
   });
 
-  test("gives a child absent from the lookup no pools", () => {
+  it("gives a child absent from the lookup no pools", () => {
     // A listing that belongs to no group cannot draw from any pool, so an
     // absent entry reads as an empty set, not as unknown.
     const child = { id: 12, places: 2 };
@@ -152,7 +152,7 @@ describe("childCapacityPartsFor", () => {
 });
 
 describe("combinedChildCapacityForParent", () => {
-  test("sums the children's own ceilings when they share no capped group", () => {
+  it("sums the children's own ceilings when they share no capped group", () => {
     expect(
       combinedChildCapacityForParent(
         [7],
@@ -165,7 +165,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(3);
   });
 
-  test("bounds children sharing one pool once, not once per child", () => {
+  it("bounds children sharing one pool once, not once per child", () => {
     // Two children in the same pool of four spots: two whole pairs fit, so
     // together they serve two parent tickets, never the sum of their
     // ceilings (four).
@@ -181,7 +181,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("refuses a count the flow bound passes but no split can place", () => {
+  it("refuses a count the flow bound passes but no split can place", () => {
     // Both children draw both pools, and each pool holds five places with
     // the parent spending three: the residuals (two each) pass the flow
     // bound for three lines, but the largest child's room (two) leaves one
@@ -199,7 +199,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("bounds a pool across children whose shared sets merely overlap", () => {
+  it("bounds a pool across children whose shared sets merely overlap", () => {
     // One child uses pool A alone, the other pools A and B. Both draw pairs
     // from A, so A bounds their total even though the children partition
     // into different shared sets.
@@ -215,7 +215,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("ignores a shared pool whose remaining is unknown", () => {
+  it("ignores a shared pool whose remaining is unknown", () => {
     // Only capped groups with a known remaining enter the bound: a daily
     // child's pool with no submitted date bounds nothing here, and the
     // submit fold decides.
@@ -231,7 +231,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(4);
   });
 
-  test("serves two, not four, when each child draws a different pool", () => {
+  it("serves two, not four, when each child draws a different pool", () => {
     // The parent takes one place in both pools per ticket: at three tickets
     // only one child place is left in each pool, so the three child lines the
     // tickets need cannot all be placed. Two tickets fit: two child lines
@@ -248,7 +248,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("spares children that do not use a tight pool", () => {
+  it("spares children that do not use a tight pool", () => {
     // The parent's two pool places go to two tickets whose child lines both
     // ride the child outside the tight pool; that child's ceiling (three)
     // covers both lines. The tight pool's own ceiling holds the parent to
@@ -265,7 +265,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("answers six hundred sixty six on large pools without walking every count", () => {
+  it("answers six hundred sixty six on large pools without walking every count", () => {
     // Two pools of a thousand places, the parent in both, two children of
     // five hundred each in one pool apiece. At t tickets each pool holds t
     // parent places and 1000 - t child places, and the two children can
@@ -286,7 +286,7 @@ describe("combinedChildCapacityForParent", () => {
     expect(performance.now() - started).toBeLessThan(5000);
   });
 
-  test("does not let a multi-pool child split one unit across its pools", () => {
+  it("does not let a multi-pool child split one unit across its pools", () => {
     // A child's unit takes one place in EVERY pool the child belongs to.
     // The child below sits in pools A and B, holds two units of its own,
     // and pool B has nothing left: the child can serve nothing, even though
@@ -304,7 +304,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(0);
   });
 
-  test("lets a child sit a ticket out so a later child can carry the line", () => {
+  it("lets a child sit a ticket out so a later child can carry the line", () => {
     // Pool A has almost nothing left, so the largest child — the only one
     // that draws from it — sits both tickets out, and the second child
     // carries both lines through pool B on its own.
@@ -320,7 +320,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("refuses a quantity no child order can complete", () => {
+  it("refuses a quantity no child order can complete", () => {
     // Every child draws pool A alone, so t tickets need t lines through a
     // pool with room for fewer after the parent's own places. No split can
     // finish, and the search must say so rather than answer a partial one.
@@ -336,7 +336,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("serves two, not four, when only the children share a pool", () => {
+  it("serves two, not four, when only the children share a pool", () => {
     // The parent sits outside the capped group, so neither child shares a
     // pool with it — but both children draw from the same group with two
     // places left. Each child line takes one of them, so the children can
@@ -354,7 +354,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(2);
   });
 
-  test("binds a child-only pool and spares it the parent's spend", () => {
+  it("binds a child-only pool and spares it the parent's spend", () => {
     // Child two draws pool A with the parent AND a child-only pool B with
     // one place left. B bounds child two to one line, so the children serve
     // three tickets, not four. B never holds the parent, so the parent's
@@ -372,7 +372,7 @@ describe("combinedChildCapacityForParent", () => {
     ).toBe(3);
   });
 
-  test("answers eight with thirty children on two tight pools without walking every split", () => {
+  it("answers eight with thirty children on two tight pools without walking every split", () => {
     // Thirty one-unit children all drawing two child-only pools of eight
     // places each: the flow bound sums the pools (sixteen) and accepts a
     // need of fifteen, while every line takes one place in BOTH pools, so
@@ -393,7 +393,7 @@ describe("combinedChildCapacityForParent", () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 
-  test("matches a brute-force allocator on random small graphs", () => {
+  it("matches a brute-force allocator on random small graphs", () => {
     // The generator is a fixed-seed LCG so a failure names the same graphs on
     // every run.
     const seed = 0x2f6e2b1;

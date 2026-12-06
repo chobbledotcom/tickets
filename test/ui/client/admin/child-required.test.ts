@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initChildRequired } from "#src/ui/client/admin/child-required.ts";
 import {
   byName,
@@ -37,13 +37,13 @@ const expectOnly202PriceRequired = (roots: FakeElement[]): void => {
 describe("child required toggling", () => {
   afterEach(restoreDocument);
 
-  test("does nothing when there is no child selector on the page", () => {
+  it("does nothing when there is no child selector on the page", () => {
     installFakeDom([quantitySpec("101", "1")]);
     // No throw, no listener wiring needed.
     expect(() => initChildRequired()).not.toThrow();
   });
 
-  test("requires only the price inputs of children with a positive quantity for an in-cart parent", () => {
+  it("requires only the price inputs of children with a positive quantity for an in-cart parent", () => {
     const roots = twoChoiceSetup();
 
     initChildRequired();
@@ -52,7 +52,7 @@ describe("child required toggling", () => {
     expectOnly202PriceRequired(roots);
   });
 
-  test("relaxes all child price controls when the parent is at zero quantity", () => {
+  it("relaxes all child price controls when the parent is at zero quantity", () => {
     const roots = installFakeDom([
       quantitySpec("101", "0"),
       childSelectorSpec("101"),
@@ -65,7 +65,7 @@ describe("child required toggling", () => {
     expect(byName(roots, "childPrice101_202").required).toBe(false);
   });
 
-  test("re-requires the new price input when the buyer redistributes the quantities", () => {
+  it("re-requires the new price input when the buyer redistributes the quantities", () => {
     const roots = twoChoiceSetup();
 
     initChildRequired();
@@ -82,7 +82,7 @@ describe("child required toggling", () => {
     expect(byName(roots, "childPrice101_303").required).toBe(true);
   });
 
-  test("requires no price input when an in-cart parent has no child chosen", () => {
+  it("requires no price input when an in-cart parent has no child chosen", () => {
     const roots = installFakeDom([
       quantitySpec("101", "1"),
       childSelectorSpec("101"),
@@ -95,7 +95,7 @@ describe("child required toggling", () => {
     expect(byName(roots, "childPrice101_202").required).toBe(false);
   });
 
-  test("shows a live 'X of Q chosen' hint for an in-cart parent", () => {
+  it("shows a live 'X of Q chosen' hint for an in-cart parent", () => {
     const roots = installFakeDom([
       quantitySpec("101", "3"),
       childSelectorSpec("101"),
@@ -114,7 +114,7 @@ describe("child required toggling", () => {
     expect(byHint(roots, "101").textContent).toBe("3 / 3");
   });
 
-  test("requires a sole auto-selected pay-more child's price when the parent is in the cart", () => {
+  it("requires a sole auto-selected pay-more child's price when the parent is in the cart", () => {
     // A sole bookable child renders informational (no `childQty*` control), so
     // `chosenChildIds` never reports it. Its pay-more price input is still
     // collected and the server fold rejects a blank one, so it must be required
@@ -131,7 +131,7 @@ describe("child required toggling", () => {
     expect(byName(roots, "childPrice101_202").required).toBe(true);
   });
 
-  test("does not require a sole pay-more child's price when the parent is at zero quantity", () => {
+  it("does not require a sole pay-more child's price when the parent is at zero quantity", () => {
     const roots = installFakeDom([
       quantitySpec("101", "0"),
       childSelectorSpec("101"),
@@ -144,7 +144,7 @@ describe("child required toggling", () => {
     expect(byName(roots, "childPrice101_202").required).toBe(false);
   });
 
-  test("blanks the hint when the parent is at zero quantity", () => {
+  it("blanks the hint when the parent is at zero quantity", () => {
     const roots = installFakeDom([
       quantitySpec("101", "0"),
       childSelectorSpec("101"),

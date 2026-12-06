@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isLocalHttpHost } from "#shared/local-host.ts";
 
 describe("isLocalHttpHost", () => {
@@ -23,7 +23,7 @@ describe("isLocalHttpHost", () => {
     "[fe80::1]",
     "[feb0::1]",
   ]) {
-    test(`accepts the local host ${host}`, () => {
+    it(`accepts the local host ${host}`, () => {
       expect(isLocalHttpHost(host)).toBe(true);
     });
   }
@@ -53,7 +53,7 @@ describe("isLocalHttpHost", () => {
     "[fec0::1]",
     "[ff00::1]",
   ]) {
-    test(`rejects the non-local host ${host}`, () => {
+    it(`rejects the non-local host ${host}`, () => {
       expect(isLocalHttpHost(host)).toBe(false);
     });
   }

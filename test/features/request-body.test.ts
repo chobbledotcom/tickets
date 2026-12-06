@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bufferRequestBody } from "#routes/request-body.ts";
 
 describe("bufferRequestBody", () => {
-  test("reads a POST body up front into an independent in-memory request", async () => {
+  it("reads a POST body up front into an independent in-memory request", async () => {
     const original = new Request("https://example.com/calculate/abc", {
       body: "quantity_1=2&csrf_token=tok",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -24,7 +24,7 @@ describe("bufferRequestBody", () => {
     expect(await buffered.text()).toBe("quantity_1=2&csrf_token=tok");
   });
 
-  test("preserves the URL so downstream base-URL / slug parsing is unchanged", async () => {
+  it("preserves the URL so downstream base-URL / slug parsing is unchanged", async () => {
     const original = new Request("https://example.com/calculate/a+b?x=1", {
       body: "k=v",
       method: "POST",
@@ -35,7 +35,7 @@ describe("bufferRequestBody", () => {
     expect(buffered.url).toBe("https://example.com/calculate/a+b?x=1");
   });
 
-  test("passes a GET request through untouched (no body to read)", async () => {
+  it("passes a GET request through untouched (no body to read)", async () => {
     const get = new Request("https://example.com/ticket/abc", {
       method: "GET",
     });
@@ -48,7 +48,7 @@ describe("bufferRequestBody", () => {
     expect(result.bodyUsed).toBe(false);
   });
 
-  test("passes a HEAD request through untouched", async () => {
+  it("passes a HEAD request through untouched", async () => {
     const head = new Request("https://example.com/ticket/abc", {
       method: "HEAD",
     });

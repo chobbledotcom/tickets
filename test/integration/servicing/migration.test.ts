@@ -21,7 +21,7 @@
  */
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import { createBackupZip, restoreFromZip } from "#db/backup.ts";
 import { getDb } from "#db/client.ts";
@@ -59,7 +59,7 @@ const assertRegistered = (id: string): void => {
 };
 
 describe("servicing §1 — schema declares the kind column + index", () => {
-  test("the attendees schema carries a NOT NULL kind column defaulting to ATTENDEE_KIND", () => {
+  it("the attendees schema carries a NOT NULL kind column defaulting to ATTENDEE_KIND", () => {
     const kindCol = attendeesTable.columns.find(([name]) => name === "kind");
     const [, type] = kindCol!;
     expect(type.sql).toMatch(/NOT NULL/);
@@ -72,12 +72,12 @@ describe("servicing §1 — schema declares the kind column + index", () => {
     assert(!type.sql.includes("IS NULL"));
   });
 
-  test("the attendees schema declares idx_attendees_kind", () => {
+  it("the attendees schema declares idx_attendees_kind", () => {
     const names = (attendeesTable.indexes ?? []).map((i) => i.name);
     assertArrayIncludes(names, ["idx_attendees_kind"]);
   });
 
-  test("the kind column's allowed values are ATTENDEE_KIND and SERVICING_KIND only", () => {
+  it("the kind column's allowed values are ATTENDEE_KIND and SERVICING_KIND only", () => {
     const [, type] = attendeesTable.columns.find(([n]) => n === "kind")!;
     expectIncludesAll(type.sql, [ATTENDEE_KIND, SERVICING_KIND]);
     expect(type.sql).toMatch(/CHECK/i);
@@ -85,27 +85,27 @@ describe("servicing §1 — schema declares the kind column + index", () => {
 });
 
 describe("servicing §1 — migration is registered and runs on an existing database", () => {
-  test("the migration is appended to MIGRATIONS (guards the manual-registration gap)", () => {
+  it("the migration is appended to MIGRATIONS (guards the manual-registration gap)", () => {
     assertRegistered(MIGRATION_ID);
   });
 
   describeWithEnv("servicing §1 — migration up()", { db: true }, () => {
     const migration = MIGRATIONS.find((m) => m.id === MIGRATION_ID)!;
 
-    test("kind column defaults existing attendees to ATTENDEE_KIND", async () => {
+    it("kind column defaults existing attendees to ATTENDEE_KIND", async () => {
       assertStringIncludes((await columnDefault()) ?? "", ATTENDEE_KIND);
       await migration.up();
       assertStringIncludes((await columnDefault()) ?? "", ATTENDEE_KIND);
     });
 
-    test("kind index is created by the migration (guards the requires.indexes omission)", async () => {
+    it("kind index is created by the migration (guards the requires.indexes omission)", async () => {
       await getDb().execute(sql`DROP INDEX IF EXISTS idx_attendees_kind`);
       expect(await indexExists("idx_attendees_kind")).toBe(false);
       await migration.up();
       expect(await indexExists("idx_attendees_kind")).toBe(true);
     });
 
-    test("existing attendee rows are backfilled to ATTENDEE_KIND (no null kind)", async () => {
+    it("existing attendee rows are backfilled to ATTENDEE_KIND (no null kind)", async () => {
       const listing = await createTestListing();
       await createTestAttendeeDirect(listing.id, "Existing", "x@example.com");
       await migration.up();
@@ -121,7 +121,7 @@ describeWithEnv(
   "servicing §1 — backup then restore round-trips the kind column",
   { db: true },
   () => {
-    test("a servicing event survives a backup/restore cycle with kind='servicing' intact", async () => {
+    it("a servicing event survives a backup/restore cycle with kind='servicing' intact", async () => {
       const { id } = await createTestServicingEvent({
         bookings: [
           {
@@ -138,7 +138,7 @@ describeWithEnv(
 );
 
 describe("servicing §1 — schema and migration stay in sync", () => {
-  test("the migration's requires declares the kind column and idx_attendees_kind", () => {
+  it("the migration's requires declares the kind column and idx_attendees_kind", () => {
     const migration = MIGRATIONS.find((m) => m.id === MIGRATION_ID)!;
     const requires = migration.requires;
     expect(requires?.columns?.kind).toEqual(["attendees.kind"]);
@@ -147,11 +147,11 @@ describe("servicing §1 — schema and migration stay in sync", () => {
 });
 
 describe("servicing §1 — the NOT NULL tightening migration is registered", () => {
-  test("the 2026-06-26_attendees_kind_not_null migration is appended to MIGRATIONS", () => {
+  it("the 2026-06-26_attendees_kind_not_null migration is appended to MIGRATIONS", () => {
     assertRegistered(NOT_NULL_MIGRATION_ID);
   });
 
-  test("the NOT NULL migration runs after the kind migration (column exists to tighten)", () => {
+  it("the NOT NULL migration runs after the kind migration (column exists to tighten)", () => {
     const ids = MIGRATIONS.map((m) => m.id);
     const kindIdx = ids.indexOf(MIGRATION_ID);
     const notNullIdx = ids.indexOf(NOT_NULL_MIGRATION_ID);
@@ -177,11 +177,11 @@ describeWithEnv(
       return Number(result.rows[0]!.count);
     };
 
-    test("PRAGMA table_info(attendees).notnull === 1 for the kind column", async () => {
+    it("PRAGMA table_info(attendees).notnull === 1 for the kind column", async () => {
       expect(await kindNotNull()).toBe(1);
     });
 
-    test("INSERT of a NULL-kind row is rejected by the constraint (no limbo row)", async () => {
+    it("INSERT of a NULL-kind row is rejected by the constraint (no limbo row)", async () => {
       await expect(
         getDb().execute(
           sql`INSERT INTO attendees (created, ticket_token_index, pii_blob, kind) VALUES ('2026-01-01T00:00:00Z', ${"limbo"}, '', NULL)`,
@@ -190,7 +190,7 @@ describeWithEnv(
       expect(await limboCount()).toBe(0);
     });
 
-    test("UPDATE setting kind = NULL is rejected by the constraint", async () => {
+    it("UPDATE setting kind = NULL is rejected by the constraint", async () => {
       const listing = await createTestListing();
       const { attendee } = await createTestAttendeeDirect(
         listing.id,
@@ -205,7 +205,7 @@ describeWithEnv(
       expect(await kindOf(attendee.id)).toBe(ATTENDEE_KIND);
     });
 
-    test("the NOT NULL migration is idempotent on an already-NOT NULL database", async () => {
+    it("the NOT NULL migration is idempotent on an already-NOT NULL database", async () => {
       const migration = MIGRATIONS.find((m) => m.id === NOT_NULL_MIGRATION_ID)!;
       expect(await kindNotNull()).toBe(1);
       await migration.up();

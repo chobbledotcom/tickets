@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import type { PaymentProviderType } from "#types";
@@ -14,7 +14,7 @@ const renderWarning = (paymentProvider: PaymentProviderType): string =>
   );
 
 describe("domain payment webhook warning", () => {
-  test("is hidden when the provider has no webhook", () => {
+  it("is hidden when the provider has no webhook", () => {
     expect(
       DomainPaymentWebhookWarning({
         existingPaymentProvider: null,
@@ -29,7 +29,7 @@ describe("domain payment webhook warning", () => {
     ).toBeNull();
   });
 
-  test("links to provider recovery before a domain change", () => {
+  it("links to provider recovery before a domain change", () => {
     const html = String(
       DomainPaymentWebhookWarning({
         existingPaymentProvider: null,
@@ -43,7 +43,7 @@ describe("domain payment webhook warning", () => {
     ]);
   });
 
-  test("links Square users to their webhook settings", () => {
+  it("links Square users to their webhook settings", () => {
     const html = renderWarning("square");
 
     expectIncludesAll(html, [
@@ -53,7 +53,7 @@ describe("domain payment webhook warning", () => {
     assert(!html.includes('href="/admin/settings#settings-stripe"'));
   });
 
-  test("links Stripe users to their webhook settings", () => {
+  it("links Stripe users to their webhook settings", () => {
     const html = renderWarning("stripe");
 
     expectIncludesAll(html, [

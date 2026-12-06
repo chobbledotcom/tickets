@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { collectSourceFiles, directoryEntries } from "#scripts/walk-files.ts";
 
 /** A small tree on disk, removed when the test ends. */
@@ -33,7 +33,7 @@ const TREE = [
 ];
 
 describe("collectSourceFiles", () => {
-  test("takes the TypeScript files, at any depth, in order, and no JavaScript", async () => {
+  it("takes the TypeScript files, at any depth, in order, and no JavaScript", async () => {
     await inTempTree(TREE, async (root) => {
       expect(below(root, await collectSourceFiles(root))).toEqual([
         "a.ts",
@@ -45,7 +45,7 @@ describe("collectSourceFiles", () => {
 });
 
 describe("directoryEntries", () => {
-  test("refuses a directory that is not there, rather than saying it is empty", async () => {
+  it("refuses a directory that is not there, rather than saying it is empty", async () => {
     await expect(directoryEntries("/no/such/directory")).rejects.toThrow();
   });
 });

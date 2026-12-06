@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   builtSites,
   insertBuiltSite,
@@ -8,7 +8,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("updateBuiltSiteIfUnchanged", { db: true }, () => {
-  test("applies the change while the revision still matches", async () => {
+  it("applies the change while the revision still matches", async () => {
     await insertBuiltSite("Fresh Revision", "fresh.test", "", "", false);
     const site = (await builtSites.getAll())[0]!;
 
@@ -26,7 +26,7 @@ describeWithEnv("updateBuiltSiteIfUnchanged", { db: true }, () => {
     );
   });
 
-  test("refuses the change once a concurrent write moved the revision", async () => {
+  it("refuses the change once a concurrent write moved the revision", async () => {
     await insertBuiltSite("Moved Revision", "moved.test", "", "", false);
     const site = (await builtSites.getAll())[0]!;
     // Simulate the concurrent write: bump the revision past the caller's read.

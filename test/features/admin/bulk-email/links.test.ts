@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { seedListingWithAttendees } from "#test/integration/server/bulk-email/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -10,7 +10,7 @@ import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 
 describeWithEnv("server bulk email > links", { db: true }, () => {
   describe("attendee page Email link", () => {
-    test("owners see a link to email the attendee, carrying their token", async () => {
+    it("owners see a link to email the attendee, carrying their token", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         name: "Solo",
@@ -29,7 +29,7 @@ describeWithEnv("server bulk email > links", { db: true }, () => {
       ]);
     });
 
-    test("managers do not see the email link", async () => {
+    it("managers do not see the email link", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         name: "Solo",
@@ -50,7 +50,7 @@ describeWithEnv("server bulk email > links", { db: true }, () => {
       assert(!html.includes("/admin/emails?attendee="));
     });
 
-    test("the link is disabled when the attendee has no email", async () => {
+    it("the link is disabled when the attendee has no email", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         name: "Solo",
@@ -79,7 +79,7 @@ describeWithEnv("server bulk email > links", { db: true }, () => {
      * `attendees.writing-to-the-people-who-booked`. What stays here is the
      * manager's view of the same page, which no story has an actor for.
      */
-    test("managers do not see the email action", async () => {
+    it("managers do not see the email action", async () => {
       const listing = await seedListingWithAttendees();
       const cookie = await createTestManagerSession();
       const html = await (

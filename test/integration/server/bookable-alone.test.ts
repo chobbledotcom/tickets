@@ -14,7 +14,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -51,7 +51,7 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("/order gallery", () => {
-      test("offers a bookable_alone child as a selectable card", async () => {
+      it("offers a bookable_alone child as a selectable card", async () => {
         await enablePublicSite();
         await settings.update.orderEnabled(true);
         const { child } = await parentWithFlaggedChild();
@@ -61,7 +61,7 @@ describeWithEnv(
     });
 
     describe("RSS/ICS feeds", () => {
-      test("keeps a bookable_alone child's own feed item", async () => {
+      it("keeps a bookable_alone child's own feed item", async () => {
         const { child } = await parentWithFlaggedChild();
         await enablePublicSite();
         const rss = await (
@@ -72,7 +72,7 @@ describeWithEnv(
     });
 
     describe("JSON API", () => {
-      test("lists a bookable_alone child and its detail is bookable (200)", async () => {
+      it("lists a bookable_alone child and its detail is bookable (200)", async () => {
         await settings.update.showPublicApi(true);
         const { child } = await parentWithFlaggedChild();
         const slugs = await apiListingSlugs();
@@ -86,7 +86,7 @@ describeWithEnv(
         expect(body.listing.maxPurchasable).toBeGreaterThan(0);
       });
 
-      test("a bookable_alone child's availability endpoint is reachable (200)", async () => {
+      it("a bookable_alone child's availability endpoint is reachable (200)", async () => {
         await settings.update.showPublicApi(true);
         const { child } = await parentWithFlaggedChild();
         const res = await apiGet(`/api/listings/${child.slug}/availability`);
@@ -97,13 +97,13 @@ describeWithEnv(
     });
 
     describe("admin surfaces", () => {
-      test("the multi-booking builder offers a bookable_alone child", async () => {
+      it("the multi-booking builder offers a bookable_alone child", async () => {
         const { child } = await parentWithFlaggedChild();
         const body = await (await adminGet("/admin/listings")).text();
         assertStringIncludes(body, `data-multi-booking-slug="${child.slug}"`);
       });
 
-      test("a bookable_alone child keeps its share/QR affordances", async () => {
+      it("a bookable_alone child keeps its share/QR affordances", async () => {
         const { child } = await parentWithFlaggedChild();
         const body = await (
           await adminGet(`/admin/listing/${child.id}`)
@@ -116,7 +116,7 @@ describeWithEnv(
     });
 
     describe("group liveness stays structural", () => {
-      test("a group whose only members are flagged children is NOT advertised live", async () => {
+      it("a group whose only members are flagged children is NOT advertised live", async () => {
         // The child is bookable on its OWN card, but the group page folds it
         // away — so the group must not advertise a live Book link.
         const group = await createTestGroup({ name: "Widgets" });
@@ -143,7 +143,7 @@ describeWithEnv(
     });
 
     describe("flag transitions on listing save (no orphaned add-on)", () => {
-      test("clearing bookable_alone on a NON-child listing is a no-op guard", async () => {
+      it("clearing bookable_alone on a NON-child listing is a no-op guard", async () => {
         // The flag is inert for a listing with no parents, so clearing it never
         // runs the reachability guard — the save just succeeds.
         const solo = await createTestListing({

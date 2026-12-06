@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   processEnvironment,
   setEnvironmentValue,
@@ -11,12 +11,12 @@ const DELETE_KEY = "TICKETS_TEST_WITH_ENV_DELETE";
 const REAL_KEY = "TICKETS_TEST_WITH_ENV_REAL";
 
 describe("withEnv", () => {
-  test("sets one value for its scope", () => {
+  it("sets one value for its scope", () => {
     using _env = withEnv({ [SET_KEY]: "inside" });
     expect(Deno.env.get(SET_KEY)).toBe("inside");
   });
 
-  test("returns an object whose dispose method restores the scope once", () => {
+  it("returns an object whose dispose method restores the scope once", () => {
     using _outside = withEnv({ [SET_KEY]: "outside" });
     using scope = withEnv({ [SET_KEY]: "inside" });
     expect(typeof scope).toBe("object");
@@ -27,52 +27,52 @@ describe("withEnv", () => {
     expect(() => scope.dispose()).not.toThrow();
   });
 
-  test("deletes one value for its scope", () => {
+  it("deletes one value for its scope", () => {
     using _outside = withEnv({ [DELETE_KEY]: "outside" });
     {
       using _inside = withEnv({ [DELETE_KEY]: undefined });
-      expect(Deno.env.get(DELETE_KEY)).toBeUndefined();
+      expect(Deno.env.get(DELETE_KEY)).toBe(undefined);
     }
     expect(Deno.env.get(DELETE_KEY)).toBe("outside");
   });
 
-  test("restores present and absent values exactly", () => {
+  it("restores present and absent values exactly", () => {
     using _outside = withEnv({ [DELETE_KEY]: undefined, [SET_KEY]: "before" });
     {
       using _inside = withEnv({ [DELETE_KEY]: "added", [SET_KEY]: "changed" });
       expect(Deno.env.get(DELETE_KEY)).toBe("added");
       expect(Deno.env.get(SET_KEY)).toBe("changed");
     }
-    expect(Deno.env.get(DELETE_KEY)).toBeUndefined();
+    expect(Deno.env.get(DELETE_KEY)).toBe(undefined);
     expect(Deno.env.get(SET_KEY)).toBe("before");
   });
 
-  test("keeps later changes inside the same scope", () => {
+  it("keeps later changes inside the same scope", () => {
     using _outside = withEnv({ [SET_KEY]: "before" });
     {
       using _inside = withEnv({ [SET_KEY]: "first" });
       Deno.env.set(SET_KEY, "second");
       expect(Deno.env.get(SET_KEY)).toBe("second");
       Deno.env.delete(SET_KEY);
-      expect(Deno.env.get(SET_KEY)).toBeUndefined();
+      expect(Deno.env.get(SET_KEY)).toBe(undefined);
     }
     expect(Deno.env.get(SET_KEY)).toBe("before");
   });
 
-  test("passes keys outside its scope through to the process env", () => {
-    expect(getRealEnv(REAL_KEY)).toBeUndefined();
+  it("passes keys outside its scope through to the process env", () => {
+    expect(getRealEnv(REAL_KEY)).toBe(undefined);
     using _env = withEnv({ [SET_KEY]: "inside" });
     try {
       Deno.env.set(REAL_KEY, "real");
       expect(getRealEnv(REAL_KEY)).toBe("real");
       Deno.env.delete(REAL_KEY);
-      expect(getRealEnv(REAL_KEY)).toBeUndefined();
+      expect(getRealEnv(REAL_KEY)).toBe(undefined);
     } finally {
       Deno.env.delete(REAL_KEY);
     }
   });
 
-  test("restores values after work throws", () => {
+  it("restores values after work throws", () => {
     using _outside = withEnv({ [SET_KEY]: "before" });
     expect(() => {
       using _inside = withEnv({ [SET_KEY]: "inside" });
@@ -81,7 +81,7 @@ describe("withEnv", () => {
     expect(Deno.env.get(SET_KEY)).toBe("before");
   });
 
-  test("keeps Cucumber worker process values aligned with its overlay", () => {
+  it("keeps Cucumber worker process values aligned with its overlay", () => {
     const workerKey = "CUCUMBER_WORKER_ID";
     const previousWorker = process.env[workerKey];
     const previousSet = process.env[SET_KEY];
@@ -96,10 +96,10 @@ describe("withEnv", () => {
           [SET_KEY]: "inside",
         });
         expect(process.env[SET_KEY]).toBe("inside");
-        expect(process.env[DELETE_KEY]).toBeUndefined();
+        expect(process.env[DELETE_KEY]).toBe(undefined);
       }
       expect(process.env[SET_KEY]).toBe("outside");
-      expect(process.env[DELETE_KEY]).toBeUndefined();
+      expect(process.env[DELETE_KEY]).toBe(undefined);
     } finally {
       setEnvironmentValue(processEnvironment, workerKey, previousWorker);
       setEnvironmentValue(processEnvironment, SET_KEY, previousSet);

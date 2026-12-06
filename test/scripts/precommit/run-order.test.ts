@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runChecksBeforePush } from "#scripts/precommit/run-order.ts";
 
 describe("runChecksBeforePush", () => {
-  test("releases the local lock before starting the push flow", async () => {
+  it("releases the local lock before starting the push flow", async () => {
     const events: string[] = [];
     await runChecksBeforePush(
       false,
@@ -30,7 +30,7 @@ describe("runChecksBeforePush", () => {
     ]);
   });
 
-  test("runs CI checks without taking the local lock", async () => {
+  it("runs CI checks without taking the local lock", async () => {
     const events: string[] = [];
     await runChecksBeforePush(
       true,
@@ -51,7 +51,7 @@ describe("runChecksBeforePush", () => {
     expect(events).toEqual(["checks", "push"]);
   });
 
-  test("does not push when checks fail", async () => {
+  it("does not push when checks fail", async () => {
     const failure = new Error("Checks failed");
     let pushed = false;
 

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   DashboardGrid,
   KeyValueList,
@@ -18,11 +18,11 @@ const expectEmptyListReturnsNull = (
 
 describe("dashboard layout primitives", () => {
   describe("StatStrip", () => {
-    test("returns null when empty or containing only nullish items", () => {
+    it("returns null when empty or containing only nullish items", () => {
       expectEmptyListReturnsNull(StatStrip);
     });
 
-    test("renders compact metric items with optional details", () => {
+    it("renders compact metric items with optional details", () => {
       const html = String(
         StatStrip({
           items: [
@@ -46,7 +46,7 @@ describe("dashboard layout primitives", () => {
   });
 
   describe("Panel", () => {
-    test("renders header, body, optional action, flush body, custom class, and footer", () => {
+    it("renders header, body, optional action, flush body, custom class, and footer", () => {
       const plain = String(Panel({ children: <p>Body</p>, title: "Overview" }));
       expectIncludesAll(plain, [
         '<section class="panel">',
@@ -83,7 +83,7 @@ describe("dashboard layout primitives", () => {
   });
 
   describe("DashboardGrid", () => {
-    test("supports asymmetric (default) and even layouts with optional class", () => {
+    it("supports asymmetric (default) and even layouts with optional class", () => {
       const asymmetric = String(
         DashboardGrid({ main: <p>Main</p>, side: <p>Side</p> }),
       );
@@ -108,11 +108,11 @@ describe("dashboard layout primitives", () => {
   });
 
   describe("KeyValueList", () => {
-    test("returns null when empty or all items are nullish", () => {
+    it("returns null when empty or all items are nullish", () => {
       expectEmptyListReturnsNull(KeyValueList);
     });
 
-    test("renders plain, internal-linked, and external-linked rows", () => {
+    it("renders plain, internal-linked, and external-linked rows", () => {
       const html = String(
         KeyValueList({
           items: [

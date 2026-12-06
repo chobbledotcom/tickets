@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { sql } from "#db/sql.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   () => {
     checkPaymentSeam();
 
-    test("an unclaimed attendee's rows are claimed", async () => {
+    it("an unclaimed attendee's rows are claimed", async () => {
       const attendeeId = await bookedWithPayment("sess-a", "pi_a");
       const result = await claimCurrentAttendeeRows([attendeeId]);
       if (result.kind !== "claimed") throw new Error("the claim was refused");
@@ -38,7 +38,7 @@ describeWithEnv(
       expect([...result.held.keys()]).toEqual([attendeeId]);
     });
 
-    test("the claim shows in the plaintext mirror", async () => {
+    it("the claim shows in the plaintext mirror", async () => {
       const attendeeId = await bookedWithPayment("sess-b", "pi_b");
       const held = await claimCurrentAttendeeRows([attendeeId]);
       if (held.kind !== "claimed") throw new Error("the claim was refused");
@@ -46,7 +46,7 @@ describeWithEnv(
       expect(await protectedStateOf("sess-b")).toBe(CLAIM_MIRROR);
     });
 
-    test("a second run is told the work is in progress", async () => {
+    it("a second run is told the work is in progress", async () => {
       const attendeeId = await bookedWithPayment("sess-c", "pi_c");
       await claimCurrentAttendeeRows([attendeeId]);
       expect(await claimCurrentAttendeeRows([attendeeId])).toEqual({
@@ -55,7 +55,7 @@ describeWithEnv(
       });
     });
 
-    test("two concurrent runs on one attendee have one winner", async () => {
+    it("two concurrent runs on one attendee have one winner", async () => {
       const attendeeId = await bookedWithPayment("sess-d", "pi_d");
       const results = await Promise.all([
         claimCurrentAttendeeRows([attendeeId]),
@@ -69,7 +69,7 @@ describeWithEnv(
       ).toHaveLength(1);
     });
 
-    test("two attendees sharing one reference have one holder", async () => {
+    it("two attendees sharing one reference have one holder", async () => {
       const first = await bookedWithPayment("sess-e1", "pi_shared");
       const second = await bookedWithPayment("sess-e2", "pi_shared");
 
@@ -88,7 +88,7 @@ describeWithEnv(
       });
     });
 
-    test("concurrent shared-reference claims have one winner", async () => {
+    it("concurrent shared-reference claims have one winner", async () => {
       const first = await bookedWithPayment("sess-f1", "pi_race");
       const second = await bookedWithPayment("sess-f2", "pi_race");
       const results = await Promise.all([
@@ -100,7 +100,7 @@ describeWithEnv(
       ).toHaveLength(1);
     });
 
-    test("an unrelated attendee remains free", async () => {
+    it("an unrelated attendee remains free", async () => {
       const first = await bookedWithPayment("sess-g1", "pi_g1");
       const second = await bookedWithPayment("sess-g2", "pi_g2");
       await claimCurrentAttendeeRows([first]);
@@ -111,7 +111,7 @@ describeWithEnv(
       expect(heldSessionIds(secondClaim)).toEqual(["sess-g2"]);
     });
 
-    test("claiming nobody reaches no database", async () => {
+    it("claiming nobody reaches no database", async () => {
       const calls = await countDatabaseCalls(0, async () => {
         const nobody = await claimCurrentAttendeeRows([]);
         if (nobody.kind !== "claimed") {
@@ -122,7 +122,7 @@ describeWithEnv(
       expect(calls).toBe(0);
     });
 
-    test("an attendee with no refundable rows claims an empty set", async () => {
+    it("an attendee with no refundable rows claims an empty set", async () => {
       const listing = await createTestListing();
       const booked = await bookAttendee(listing, {
         email: "no-payment@example.com",
@@ -136,13 +136,13 @@ describeWithEnv(
       expect(heldSessionIds(result)).toEqual([]);
     });
 
-    test("a missing attendee fails at the snapshot boundary", async () => {
+    it("a missing attendee fails at the snapshot boundary", async () => {
       await expect(claimCurrentAttendeeRows([-1])).rejects.toThrow(
         "Missing map key -1",
       );
     });
 
-    test("an attendee deleted after loading changes the whole claim", async () => {
+    it("an attendee deleted after loading changes the whole claim", async () => {
       const first = await bookedWithPayment("sess-deleted-first", "pi_first");
       const deleted = await bookedWithPayment(
         "sess-deleted-second",
@@ -160,7 +160,7 @@ describeWithEnv(
       expect(await protectedStateOf("sess-deleted-first")).toBe("");
     });
 
-    test("an attendee save after loading changes the whole claim", async () => {
+    it("an attendee save after loading changes the whole claim", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-changed-attendee",
         "pi_changed_attendee",
@@ -186,7 +186,7 @@ describeWithEnv(
       expect(await protectedStateOf("sess-changed-attendee")).toBe("");
     });
 
-    test("a payment row deleted after loading changes the whole claim", async () => {
+    it("a payment row deleted after loading changes the whole claim", async () => {
       const attendeeId = await bookedWithPayment(
         "sess-deleted-payment",
         "pi_deleted_payment",
@@ -209,14 +209,14 @@ describeWithEnv(
   () => {
     checkPaymentSeam();
 
-    test("is written beside the reference", async () => {
+    it("is written beside the reference", async () => {
       await bookedWithPayment("sess-h", "pi_h");
       expect(await referenceIndexOf("sess-h")).toBe(
         await paymentReferenceIndex(taggedPaymentReference("pi_h")),
       );
     });
 
-    test("is stable for one reference and different between references", async () => {
+    it("is stable for one reference and different between references", async () => {
       await bookedWithPayment("sess-i1", "pi_same");
       await bookedWithPayment("sess-i2", "pi_same");
       await bookedWithPayment("sess-j", "pi_other");
@@ -228,7 +228,7 @@ describeWithEnv(
       );
     });
 
-    test("does not expose the reference", async () => {
+    it("does not expose the reference", async () => {
       await bookedWithPayment("sess-k", "pi_secret");
       const stored = await referenceIndexOf("sess-k");
       expect(stored).toBe(

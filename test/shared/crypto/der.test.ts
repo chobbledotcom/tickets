@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   encodeDer,
   encodeInteger,
@@ -21,13 +21,13 @@ import { thrownError } from "#test-utils/errors.ts";
 const bytes = (...values: number[]): Uint8Array => new Uint8Array(values);
 
 describe("DER", () => {
-  test("compares complete byte arrays", () => {
+  it("compares complete byte arrays", () => {
     expect(sameOrder(bytes(1, 2), bytes(1, 2))).toBe(true);
     expect(sameOrder(bytes(1, 2), bytes(1))).toBe(false);
     expect(sameOrder(bytes(1, 2), bytes(1, 3))).toBe(false);
   });
 
-  test("encodes short and long lengths minimally", () => {
+  it("encodes short and long lengths minimally", () => {
     expect(encodeOctetString(new Uint8Array(127)).slice(0, 2)).toEqual(
       bytes(0x04, 0x7f),
     );
@@ -42,7 +42,7 @@ describe("DER", () => {
     );
   });
 
-  test("reads short and one-, two-, and three-byte long lengths", () => {
+  it("reads short and one-, two-, and three-byte long lengths", () => {
     for (const length of [127, 128, 256, 65_536]) {
       const payload = new Uint8Array(length);
       payload[length - 1] = 7;
@@ -52,7 +52,7 @@ describe("DER", () => {
     }
   });
 
-  test("rejects unsupported tags", () => {
+  it("rejects unsupported tags", () => {
     for (const tag of [-2, -1, 0, 0x1f, 0xff, 0x100, 1.5]) {
       expect(thrownError(() => encodeDer(tag, [])).message).toBe(
         `Unsupported DER tag: ${tag}`,
@@ -60,12 +60,12 @@ describe("DER", () => {
     }
   });
 
-  test("accepts the lowest and highest supported one-byte tags", () => {
+  it("accepts the lowest and highest supported one-byte tags", () => {
     expect(encodeDer(1, [])).toEqual(bytes(1, 0));
     expect(encodeDer(0xfe, [])).toEqual(bytes(0xfe, 0));
   });
 
-  test("encodes non-negative integers minimally", () => {
+  it("encodes non-negative integers minimally", () => {
     expect(encodeInteger(0)).toEqual(bytes(0x02, 0x01, 0x00));
     expect(encodeInteger(127)).toEqual(bytes(0x02, 0x01, 0x7f));
     expect(encodeInteger(128)).toEqual(bytes(0x02, 0x02, 0x00, 0x80));
@@ -76,7 +76,7 @@ describe("DER", () => {
     expect(encodeInteger(65_536)).toEqual(bytes(0x02, 0x03, 0x01, 0x00, 0x00));
   });
 
-  test("rejects invalid integer inputs", () => {
+  it("rejects invalid integer inputs", () => {
     for (const value of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
       expect(thrownError(() => encodeInteger(value)).message).toBe(
         `Invalid DER integer: ${value}`,
@@ -84,7 +84,7 @@ describe("DER", () => {
     }
   });
 
-  test("encodes object identifiers", () => {
+  it("encodes object identifiers", () => {
     expect(encodeOid("1.2.840.113549.1.1.1")).toEqual(
       bytes(0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 1),
     );
@@ -92,7 +92,7 @@ describe("DER", () => {
     expect(encodeOid("1.39.128")).toEqual(bytes(0x06, 0x03, 0x4f, 0x81, 0x00));
   });
 
-  test("rejects invalid object identifiers", () => {
+  it("rejects invalid object identifiers", () => {
     for (const oid of ["", "1", ".1", "1.", "1.a", "3.1", "1.40"]) {
       expect(thrownError(() => encodeOid(oid)).message).toBe(
         `Invalid OID: ${oid}`,
@@ -100,7 +100,7 @@ describe("DER", () => {
     }
   });
 
-  test("sorts SET values by complete DER bytes", () => {
+  it("sorts SET values by complete DER bytes", () => {
     const one = encodeInteger(1);
     const two = encodeInteger(2);
     expect(sortDerValues([two, one])).toEqual([one, two]);
@@ -109,22 +109,22 @@ describe("DER", () => {
     );
   });
 
-  test("sorts a shorter equal-prefix value first", () => {
+  it("sorts a shorter equal-prefix value first", () => {
     expect(sortDerValues([bytes(1, 2), bytes(1)])).toEqual([
       bytes(1),
       bytes(1, 2),
     ]);
   });
 
-  test("sorts values that differ in their first byte", () => {
+  it("sorts values that differ in their first byte", () => {
     expect(sortDerValues([bytes(2), bytes(1)])).toEqual([bytes(1), bytes(2)]);
   });
 
-  test("encodes ASN.1 NULL exactly", () => {
+  it("encodes ASN.1 NULL exactly", () => {
     expect(encodeNull()).toEqual(bytes(0x05, 0x00));
   });
 
-  test("encodes UTC and generalized times", () => {
+  it("encodes UTC and generalized times", () => {
     const utc = readDer(encodeTime(new Date("2026-07-15T10:20:30Z")));
     const future = readDer(encodeTime(new Date("2050-01-02T03:04:05Z")));
     const past = readDer(encodeTime(new Date("1949-12-31T23:59:58Z")));
@@ -136,7 +136,7 @@ describe("DER", () => {
     expect(new TextDecoder().decode(past.contents)).toBe("19491231235958Z");
   });
 
-  test("uses UTC time at both inclusive year boundaries", () => {
+  it("uses UTC time at both inclusive year boundaries", () => {
     const first = readDer(encodeTime(new Date("1950-01-01T00:00:00Z")));
     const last = readDer(encodeTime(new Date("2049-12-31T23:59:59Z")));
     expect(first.tag).toBe(0x17);
@@ -145,12 +145,12 @@ describe("DER", () => {
     expect(new TextDecoder().decode(last.contents)).toBe("491231235959Z");
   });
 
-  test("pads every one-digit UTC time part", () => {
+  it("pads every one-digit UTC time part", () => {
     const value = readDer(encodeTime(new Date("2009-09-09T09:09:09Z")));
     expect(new TextDecoder().decode(value.contents)).toBe("090909090909Z");
   });
 
-  test("reads nested DER values without changing their bytes", () => {
+  it("reads nested DER values without changing their bytes", () => {
     const first = encodeInteger(7);
     const second = encodeNull();
     const third = encodeOctetString(bytes(9));
@@ -167,7 +167,7 @@ describe("DER", () => {
     expect(readDerSequence(sequence, "sequence")).toHaveLength(3);
   });
 
-  test("rejects malformed DER encodings", () => {
+  it("rejects malformed DER encodings", () => {
     const malformed = [
       { bytes: bytes(0x30), error: "Truncated DER value" },
       { bytes: bytes(0, 0), error: "DER end-of-contents tag is forbidden" },
@@ -191,14 +191,14 @@ describe("DER", () => {
     }
   });
 
-  test("rejects a malformed child value", () => {
+  it("rejects a malformed child value", () => {
     expect(
       thrownError(() => readDerChildren(readDer(bytes(0x30, 0x01, 0x00))))
         .message,
     ).toBe("Truncated DER value");
   });
 
-  test("rejects a value with the wrong expected tag", () => {
+  it("rejects a value with the wrong expected tag", () => {
     expect(
       thrownError(() => requireDerTag(readDer(encodeNull()), 0x30, "sequence"))
         .message,

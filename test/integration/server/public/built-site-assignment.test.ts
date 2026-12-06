@@ -1,4 +1,4 @@
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { insertBuiltSite } from "#db/built-sites.ts";
 import { builderApi } from "#shared/builder.ts";
@@ -40,7 +40,7 @@ describeWithEnv(
           name: "Test User",
         });
 
-      test("registration succeeds when the pool is empty and never builds", async () => {
+      it("registration succeeds when the pool is empty and never builds", async () => {
         using _env = withEnv({ CAN_BUILD_SITES: "true" });
         using _build = stub(builderApi, "buildSite", () => {
           throw new Error(
@@ -54,7 +54,7 @@ describeWithEnv(
         expectReservedRedirectWithTokens(response);
       });
 
-      test("registration succeeds when assignable sites are available", async () => {
+      it("registration succeeds when assignable sites are available", async () => {
         using _env = withEnv({ CAN_BUILD_SITES: "true" });
         const listing = await createAssignBuiltSiteListing();
         await insertBuiltSite("Available", "avail.b-cdn.net", "", "", true);

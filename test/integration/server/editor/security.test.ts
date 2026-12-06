@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import {
@@ -28,7 +28,7 @@ import { adminUsersHtml, getAs, postMultipartAs } from "./helpers.ts";
 
 describeWithEnv("server (editor role) security", { db: true }, () => {
   describe("PII safety: webhooks, previews, footer, guide", () => {
-    test("an editor edit can't bake an inherited webhook default into the row", async () => {
+    it("an editor edit can't bake an inherited webhook default into the row", async () => {
       // The owner sets a webhook *default*; this listing inherits it live, but
       // keeps its own stored webhook underneath.
       await settings.update.listingDefaults({
@@ -71,7 +71,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       );
     });
 
-    test("an editor edit can't toggle a listing's use_defaults inheritance", async () => {
+    it("an editor edit can't toggle a listing's use_defaults inheritance", async () => {
       // A webhook default makes the use_defaults flag control PII delivery, so
       // editors must not flip it.
       await settings.update.listingDefaults({
@@ -107,7 +107,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       expect((await getListingWithCount(listing.id))!.useDefaults).toBe(false);
     });
 
-    test("editor listing create lands on the listing so flashes are shown", async () => {
+    it("editor listing create lands on the listing so flashes are shown", async () => {
       const { cookie } = await createTestEditorSession();
       const resp = await postMultipartAs(
         "/admin/listing",
@@ -122,7 +122,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       );
     });
 
-    test("editors can use the markdown preview endpoint", async () => {
+    it("editors can use the markdown preview endpoint", async () => {
       const { cookie } = await createTestEditorSession();
       const response = await postFormAs("/admin/markdown-preview", cookie, {
         content: "# Hello",
@@ -131,7 +131,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       assertStringIncludes(await response.text(), "<h1>Hello</h1>");
     });
 
-    test("the markdown formatting help page is reachable by editors", async () => {
+    it("the markdown formatting help page is reachable by editors", async () => {
       const { cookie } = await createTestEditorSession();
       const response = await getAs("/admin/formatting", cookie);
       expect(response.status).toBe(200);
@@ -150,7 +150,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       assert(!editHtml.includes('href="/admin/guide#text-formatting"'));
     });
 
-    test("editor footer shows only logout (no staff-only log or guide links)", async () => {
+    it("editor footer shows only logout (no staff-only log or guide links)", async () => {
       const { cookie } = await createTestEditorSession();
       const html = await (await getAs("/admin/listings", cookie)).text();
       assertStringIncludes(html, 'href="/admin/logout"');
@@ -158,7 +158,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       assert(!html.includes('href="/admin/guide"'));
     });
 
-    test("editors do not get the staff SQL/cache debug footer", async () => {
+    it("editors do not get the staff SQL/cache debug footer", async () => {
       const { cookie: editorCookie } = await createTestEditorSession();
       const { cookie: ownerCookie } = await getTestSession();
       // Admin GETs enable query logging; the owner's page therefore renders the
@@ -179,7 +179,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
     // The journey is told by `@story:access.what-an-editor-can-do`; this
     // stays because it is the only cover of the keyless login branch, which a
     // Cucumber run does not count towards.
-    test("an editor logs in to a keyless session and lands on listings", async () => {
+    it("an editor logs in to a keyless session and lands on listings", async () => {
       await createTestEditorSession({
         password: "editorlogin123",
         token: "ignored-editor-login",
@@ -203,7 +203,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       );
     });
 
-    test("inviting an editor stores no DATA_KEY handoff", async () => {
+    it("inviting an editor stores no DATA_KEY handoff", async () => {
       await createTestInvite("invitedEditor", "editor");
       invalidateUsersCache();
       const user = await getUserByUsername("invitedEditor");
@@ -215,7 +215,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
       expect(user!.inviteCodeHash).not.toBeNull();
     });
 
-    test("an editor activates keyless via /join and then reads as Active", async () => {
+    it("an editor activates keyless via /join and then reads as Active", async () => {
       const { inviteCode } = await createTestInvite("joinEditor", "editor");
 
       // The keyless invite is accepted by /join (no handoff required).

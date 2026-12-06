@@ -1,24 +1,26 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeePaymentProvenance } from "#db/attendees/payment-provenance.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 
 describe("attendeePaymentProvenance", () => {
-  test("binds its session once", () => {
+  it("binds its session once", () => {
     const statement = attendeePaymentProvenance.statement("paid-session");
 
     expect(statement.args).toEqual(["paid-session"]);
     expect(statement.sql.match(/\?1/gu)).toHaveLength(2);
   });
 
-  test("accepts exactly one recorded attendee", () => {
-    attendeePaymentProvenance.require(
-      { ...emptyResultSet(), rowsAffected: 1 },
-      "paid-session",
-    );
+  it("accepts exactly one recorded attendee", () => {
+    expect(() =>
+      attendeePaymentProvenance.require(
+        { ...emptyResultSet(), rowsAffected: 1 },
+        "paid-session",
+      ),
+    ).not.toThrow();
   });
 
-  test("refuses any other affected-row count", () => {
+  it("refuses any other affected-row count", () => {
     expect(() =>
       attendeePaymentProvenance.require(emptyResultSet(), "paid-session"),
     ).toThrow(

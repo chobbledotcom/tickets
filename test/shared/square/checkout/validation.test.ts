@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { PaymentUserError } from "#shared/payment-helpers.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -24,7 +24,7 @@ import { describeSquare } from "#test-utils/square/harness.ts";
 
 describeSquare(() => {
   describe("createPaymentLink request handling", () => {
-    test("returns null when access token not set", async () => {
+    it("returns null when access token not set", async () => {
       await expectNoLink(
         checkoutIntent({
           items: [
@@ -42,7 +42,7 @@ describeSquare(() => {
       );
     });
 
-    test("returns null when location ID not configured", async () => {
+    it("returns null when location ID not configured", async () => {
       await configureSquare();
       await expectNoLink(
         checkoutIntent({
@@ -52,7 +52,7 @@ describeSquare(() => {
       );
     });
 
-    test("refuses a created link that names no order", async () => {
+    it("refuses a created link that names no order", async () => {
       await configureSquare({ locationId: "L_multi_loc" });
       await expectClosedCheckoutFailure(
         withSquareAnswer(
@@ -71,7 +71,7 @@ describeSquare(() => {
       );
     });
 
-    test("constructs correct SDK call with multiple line items", async () => {
+    it("constructs correct SDK call with multiple line items", async () => {
       await configureSquare({ locationId: "L_multi_loc" });
       await withSquareClient(
         {
@@ -152,7 +152,7 @@ describeSquare(() => {
       );
     });
 
-    test("takes an order too large for Square's metadata, because the metadata holds only a token", async () => {
+    it("takes an order too large for Square's metadata, because the metadata holds only a token", async () => {
       await configureSquare({ locationId: "L_multi_loc" });
       await withSquareClient(
         linkResult("order_big", "https://square.link/big"),
@@ -247,27 +247,27 @@ describeSquare(() => {
         );
       });
 
-    test("throws PaymentUserError for invalid phone number", async () => {
+    it("throws PaymentUserError for invalid phone number", async () => {
       await expectUserError(squareError("phone"), "phone number");
     });
 
-    test("throws PaymentUserError for invalid email address", async () => {
+    it("throws PaymentUserError for invalid email address", async () => {
       await expectUserError(squareError("email"), "email address");
     });
 
-    test("propagates non-user-facing API errors", async () => {
+    it("propagates non-user-facing API errors", async () => {
       await expectCheckoutFailure(new Error("Square server failure"));
     });
 
-    test("propagates validation errors for unknown fields", async () => {
+    it("propagates validation errors for unknown fields", async () => {
       await expectCheckoutFailure(new Error("Square rejected another field"));
     });
 
-    test("propagates ordinary network errors", async () => {
+    it("propagates ordinary network errors", async () => {
       await expectCheckoutFailure(new Error("Network timeout"));
     });
 
-    test("does not trust body-shaped messages from another error type", async () => {
+    it("does not trust body-shaped messages from another error type", async () => {
       await expectCheckoutFailure(
         new Error(
           'Status code: 400 Body: { "errors": [{ "category": "INVALID_REQUEST_ERROR", "code": "INVALID_PHONE_NUMBER", "field": "pre_populated_data.buyer_phone_number" }] }',
@@ -275,7 +275,7 @@ describeSquare(() => {
       );
     });
 
-    test("closes a Square API error without a user-facing field", async () => {
+    it("closes a Square API error without a user-facing field", async () => {
       await expectProviderFailure(
         transportError.answered(providerDetail.square(), 400),
         "provider_error",
@@ -283,14 +283,14 @@ describeSquare(() => {
       );
     });
 
-    test("closes a Square connection error", async () => {
+    it("closes a Square connection error", async () => {
       await expectProviderFailure(
         transportError.unreachable(providerDetail.square(), "network_error"),
         "network_error",
       );
     });
 
-    test("closes a malformed Square provider response", async () => {
+    it("closes a malformed Square provider response", async () => {
       const providerError = transportError.unusable(providerDetail.square());
       await failingCheckout(providerError, async () => {
         await expectClosedCheckoutFailure(

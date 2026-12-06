@@ -1,7 +1,7 @@
 /** Direct tests for the modifier split the ticket cards show. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sumOf } from "#fp";
 import {
   type ModifierLine,
@@ -23,7 +23,7 @@ const card = (
 });
 
 describe("splitModifiersAcrossCards", () => {
-  test("gives one card its order's whole modifier", () => {
+  it("gives one card its order's whole modifier", () => {
     const entry = card(3, 3000);
     const shares = splitModifiersAcrossCards(
       [entry],
@@ -43,7 +43,7 @@ describe("splitModifiersAcrossCards", () => {
     ]);
   });
 
-  test("follows each card's ticket income", () => {
+  it("follows each card's ticket income", () => {
     const costly = card(1, 10_000);
     const cheap = card(1, 1000);
     const shares = splitModifiersAcrossCards(
@@ -58,7 +58,7 @@ describe("splitModifiersAcrossCards", () => {
     ]);
   });
 
-  test("follows the ticket count when the order earned nothing", () => {
+  it("follows the ticket count when the order earned nothing", () => {
     const single = card(1);
     const many = card(99);
     const shares = splitModifiersAcrossCards(
@@ -69,7 +69,7 @@ describe("splitModifiersAcrossCards", () => {
     expect(shares.get(many)).toEqual([{ amount: 99, name: "Service charge" }]);
   });
 
-  test("keeps a discount's sign on every share", () => {
+  it("keeps a discount's sign on every share", () => {
     const cards = [card(1, 1000), card(1, 1000), card(1, 1000)];
     const shares = splitModifiersAcrossCards(
       cards,
@@ -83,7 +83,7 @@ describe("splitModifiersAcrossCards", () => {
     ]);
   });
 
-  test("leaves out a share that rounds to zero", () => {
+  it("leaves out a share that rounds to zero", () => {
     const tiny = card(1, 100);
     const large = card(1, 9900);
     const shares = splitModifiersAcrossCards(
@@ -94,7 +94,7 @@ describe("splitModifiersAcrossCards", () => {
     expect(shares.get(large)).toEqual([{ amount: 2, name: "Service charge" }]);
   });
 
-  test("keeps a merged attendee's two orders apart", () => {
+  it("keeps a merged attendee's two orders apart", () => {
     const first = card(1, 1000, "evt-first");
     const second = card(1, 9000, "evt-second");
     const shares = splitModifiersAcrossCards(
@@ -112,7 +112,7 @@ describe("splitModifiersAcrossCards", () => {
     ]);
   });
 
-  test("shows no modifier for an order the ledger read omits", () => {
+  it("shows no modifier for an order the ledger read omits", () => {
     const entry = card(2, 2000, "evt-plain");
     const shares = splitModifiersAcrossCards(
       [entry],
@@ -135,7 +135,7 @@ describe("splitModifiersAcrossCards", () => {
     { amount: 200, incomes: [0, 0, 0], label: "a free order" },
   ];
   for (const { amount, incomes, label } of roundedCases) {
-    test(`rounds ${label} without losing a penny`, () => {
+    it(`rounds ${label} without losing a penny`, () => {
       const cards = incomes.map((income) => card(1, income));
       const shares = splitModifiersAcrossCards(
         cards,
@@ -174,7 +174,7 @@ describe("splitTaxAcrossCards", () => {
     ["gives a card in an order with no added tax no share", [1000], 0, [0]],
   ];
   for (const [name, incomes, tax, expected] of splits) {
-    test(name, () => {
+    it(name, () => {
       const entries = incomes.map((income) => card(1, income));
       const shares = splitTaxAcrossCards(
         entries,

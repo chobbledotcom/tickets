@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 import { queryOne } from "#db/client.ts";
 import {
@@ -61,7 +61,7 @@ const addListingLink = async (
 };
 
 describeWithEnv("db > external sources", { db: true }, () => {
-  test("stores a source's name and URL pattern sealed, and opens them for an admin", async () => {
+  it("stores a source's name and URL pattern sealed, and opens them for an admin", async () => {
     const source = await createTestExternalSource(
       "Stripe invoices",
       "https://dashboard.stripe.com/invoices/{external_id}",
@@ -83,7 +83,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     });
   });
 
-  test("lists every source in the order it was added", async () => {
+  it("lists every source in the order it was added", async () => {
     const first = await createTestExternalSource("Invoices");
     const second = await createTestExternalSource("Shipping labels");
 
@@ -94,7 +94,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     ]);
   });
 
-  test("stores an external id sealed and finds it through its blind index", async () => {
+  it("stores an external id sealed and finds it through its blind index", async () => {
     const source = await createTestExternalSource("Invoices");
     const link = await addListingLink(source.id, "INV-1001");
 
@@ -114,7 +114,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(found).toEqual([link]);
   });
 
-  test("stores a link the other system has not named yet with no index", async () => {
+  it("stores a link the other system has not named yet with no index", async () => {
     const source = await createTestExternalSource("Diary");
     const listing = await createTestListing({ name: "Watercolour day" });
     const created = await createExternalSourceLink(source.id, {
@@ -138,7 +138,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(found).toEqual([created.value]);
   });
 
-  test("keeps separate sources' external ids from matching each other", async () => {
+  it("keeps separate sources' external ids from matching each other", async () => {
     const invoices = await createTestExternalSource("Invoices");
     const imports = await createTestExternalSource("Imports");
     await addListingLink(invoices.id, "SHARED-1");
@@ -154,7 +154,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(found[0]!.sourceId).toBe(invoices.id);
   });
 
-  test("filters a source's links by the record they point at", async () => {
+  it("filters a source's links by the record they point at", async () => {
     const source = await createTestExternalSource("Invoices");
     const listing = await createTestListing({ name: "Watercolour day" });
     const other = await createTestListing({ name: "Pottery day" });
@@ -184,7 +184,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(all.map((link) => link.externalId)).toEqual(["INV-1", "INV-2"]);
   });
 
-  test("links every kind of record a source may name", async () => {
+  it("links every kind of record a source may name", async () => {
     const source = await createTestExternalSource("Imports");
     const listing = await createTestListing({ name: "Watercolour day" });
     const attendee = await bookTestAttendee([listing.id]);
@@ -211,7 +211,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(written.every((result) => result.ok)).toBe(true);
   });
 
-  test("refuses a link to a record that does not exist", async () => {
+  it("refuses a link to a record that does not exist", async () => {
     const source = await createTestExternalSource("Invoices");
 
     const refused = await createExternalSourceLink(source.id, {
@@ -226,7 +226,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     });
   });
 
-  test("refuses a second record under one external id and names the first", async () => {
+  it("refuses a second record under one external id and names the first", async () => {
     const source = await createTestExternalSource("Invoices");
     const first = await addListingLink(
       source.id,
@@ -257,7 +257,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(found.map((link) => link.id)).toEqual([first.id]);
   });
 
-  test("refuses the same record twice with one external id", async () => {
+  it("refuses the same record twice with one external id", async () => {
     const source = await createTestExternalSource("Invoices");
     const first = await addListingLink(source.id, "INV-1001");
 
@@ -276,7 +276,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     });
   });
 
-  test("changes a link's external id and the index that finds it", async () => {
+  it("changes a link's external id and the index that finds it", async () => {
     const source = await createTestExternalSource("Invoices");
     const link = await addListingLink(source.id, "INV-1001");
 
@@ -304,7 +304,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(oldIndex).toEqual([]);
   });
 
-  test("deletes one link, and a source with all of its links", async () => {
+  it("deletes one link, and a source with all of its links", async () => {
     const source = await createTestExternalSource("Invoices");
     const first = await addListingLink(source.id, "INV-1");
     await addListingLink(source.id, "INV-2");
@@ -320,7 +320,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     expect(remaining).toEqual([]);
   });
 
-  test("reports a link that a write was about to answer with as missing", async () => {
+  it("reports a link that a write was about to answer with as missing", async () => {
     const source = await createTestExternalSource("Invoices");
 
     await expect(requireExternalSourceLink(source.id, 999_999)).rejects.toThrow(
@@ -328,7 +328,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     );
   });
 
-  test("fills a source's pattern with the external id", async () => {
+  it("fills a source's pattern with the external id", async () => {
     expect(
       externalLinkUrl(
         "https://dashboard.stripe.com/invoices/{external_id}",
@@ -337,19 +337,19 @@ describeWithEnv("db > external sources", { db: true }, () => {
     ).toBe("https://dashboard.stripe.com/invoices/in_3Nx8Yz");
   });
 
-  test("encodes an external id that would change the address's shape", () => {
+  it("encodes an external id that would change the address's shape", () => {
     expect(
       externalLinkUrl("https://diary.example/events/{external_id}", "a/b c"),
     ).toBe("https://diary.example/events/a%2Fb%20c");
   });
 
-  test("gives a link with no external id no address", () => {
+  it("gives a link with no external id no address", () => {
     expect(
       externalLinkUrl("https://diary.example/new-booking", null),
     ).toBeNull();
   });
 
-  test("keeps a destination pattern's own address when it holds no id", () => {
+  it("keeps a destination pattern's own address when it holds no id", () => {
     expect(externalLinkUrl("https://diary.example/new-booking", "EVT-1")).toBe(
       "https://diary.example/new-booking",
     );

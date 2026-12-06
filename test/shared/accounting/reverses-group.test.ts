@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { backfillReversesGroup } from "#accounting/reverses-group.ts";
@@ -44,7 +44,7 @@ const storedCursor = async (): Promise<string> => {
 };
 
 describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
-  test("attributes every stored refund leg to the order it reversed", async () => {
+  it("attributes every stored refund leg to the order it reversed", async () => {
     const bookingGroup = await seedUnattributedRefund(
       "reverses-group-order",
       7,
@@ -57,7 +57,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     ).toEqual(new Set([bookingGroup]));
   });
 
-  test("stamps several orders' reversals in the same run", async () => {
+  it("stamps several orders' reversals in the same run", async () => {
     const first = await seedUnattributedRefund("reverses-group-order", 7);
     const second = await seedUnattributedRefund("reverses-group-second", 8);
 
@@ -67,7 +67,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     await expectStampedToBooking(second);
   });
 
-  test("is idempotent: a re-run writes nothing and still verifies", async () => {
+  it("is idempotent: a re-run writes nothing and still verifies", async () => {
     const bookingGroup = await seedUnattributedRefund(
       "reverses-group-rerun",
       8,
@@ -81,7 +81,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     ).toEqual(new Set([bookingGroup]));
   });
 
-  test("resumes at its checkpoint after a mid-walk stop", async () => {
+  it("resumes at its checkpoint after a mid-walk stop", async () => {
     // A page-size of 1 puts each order on its own page. A trigger that
     // aborts the SECOND page's stamp models a crash mid-walk: the first
     // page is committed, its checkpoint written, the rest unprocessed.
@@ -118,7 +118,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     expect(await storedCursor()).toBe("complete");
   });
 
-  test("a clean finish keeps a terminal mark a retry reads instead of re-walking", async () => {
+  it("a clean finish keeps a terminal mark a retry reads instead of re-walking", async () => {
     // The migration runner verifies and marks the migration only AFTER up()
     // returns. A request whose database budget ended exactly at the finish
     // never verified, so its retry reads this mark and skips the walk — a
@@ -142,7 +142,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     await expectStampedToBooking(bookingGroup);
   });
 
-  test("fills only empty links, never one an operator already set", async () => {
+  it("fills only empty links, never one an operator already set", async () => {
     const bookingGroup = await seedUnattributedRefund(
       "reverses-group-preset",
       7,
@@ -166,7 +166,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     }
   });
 
-  test("names the orphan refund event and fails rather than guess", async () => {
+  it("names the orphan refund event and fails rather than guess", async () => {
     await postTransfers([orphanRefundLeg()]);
 
     await expect(backfillReversesGroup()).rejects.toThrow(
@@ -175,7 +175,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     );
   });
 
-  test("names every orphan in one comma-separated report", async () => {
+  it("names every orphan in one comma-separated report", async () => {
     // Each orphan event group is its own post: the store refuses one call
     // carrying legs from two events.
     await postTransfers([orphanRefundLeg()]);
@@ -188,7 +188,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     );
   });
 
-  test("refuses a page size that would walk nothing and still mark complete", async () => {
+  it("refuses a page size that would walk nothing and still mark complete", async () => {
     // A page size of 0 walks no page and scans no orphan, so without the
     // refusal it would write the terminal mark over unstamped legs and the
     // walk would stay skipped forever.
@@ -207,7 +207,7 @@ describeWithEnv("accounting > reverses-group backfill", { db: true }, () => {
     ).toEqual(new Set([""]));
   });
 
-  test("an orphan refusal leaves no checkpoint behind", async () => {
+  it("an orphan refusal leaves no checkpoint behind", async () => {
     // Page size 1 makes the walk checkpoint real pages before the final scan
     // refuses on the orphan.
     const first = await seedUnattributedRefund("reverses-group-refuse-a", 7);

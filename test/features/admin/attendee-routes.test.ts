@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 
 describe("attendee route table", () => {
-  test("serves every attendee route under its declared path", async () => {
+  it("serves every attendee route under its declared path", async () => {
     const routes = (await import("#routes/admin/attendees.ts")).adminHandlers;
     /* jscpd:ignore-start -- a list of strings, not code */
     const expected = [

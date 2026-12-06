@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   expectFlash,
@@ -23,7 +23,7 @@ export const testConfirmIdentifierMismatch = (
   expectedFlashMessage: string,
   setupExtra: (listingId: number) => Promise<void> = async () => {},
 ): void => {
-  test(mismatchTestName, async () => {
+  it(mismatchTestName, async () => {
     const { listing } = await setupListingAndLogin({
       maxAttendees: 100,
       name: "Test Listing",
@@ -38,7 +38,7 @@ export const testConfirmIdentifierMismatch = (
     expectFlash(response, expect.stringContaining(expectedFlashMessage), false);
   });
 
-  test("displays error on confirmation page after failed attempt", async () => {
+  it("displays error on confirmation page after failed attempt", async () => {
     const { listing } = await setupListingAndLogin({
       maxAttendees: 100,
       name: "Test Listing",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { buildSubdomainRecordName } from "#shared/bunny-dns.ts";
@@ -67,17 +67,17 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
   restoreStubsAfterEach(stubs);
   const errors = setupErrorSpy();
 
-  test("loads a DNS zone with the configured credential", async () => {
+  it("loads a DNS zone with the configured credential", async () => {
     using fetchStub = stubFetch(new Response(JSON.stringify(zone())));
 
     expect(await bunnyCdnApi.getDnsZone()).toEqual({ ok: true, zone: zone() });
     const [url, init] = fetchStub.calls[0]!.args as [string, RequestInit];
     expect(url).toBe("https://api.bunny.net/dnszone/7");
     expect(init.headers).toEqual({ AccessKey: "test-key" });
-    expect(init.method).toBeUndefined();
+    expect(init.method).toBe(undefined);
   });
 
-  test("labels a DNS zone provider failure", async () => {
+  it("labels a DNS zone provider failure", async () => {
     using _fetch = stubFetch(new Response("failed", { status: 500 }));
 
     expect(await bunnyCdnApi.getDnsZone()).toEqual({
@@ -86,7 +86,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     });
   });
 
-  test("builds and checks the full subdomain name", async () => {
+  it("builds and checks the full subdomain name", async () => {
     stubs.push(
       stub(bunnyCdnApi, "getDnsZone", () =>
         Promise.resolve({
@@ -111,7 +111,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     });
   });
 
-  test("returns a DNS lookup failure before checking records", async () => {
+  it("returns a DNS lookup failure before checking records", async () => {
     stubs.push(
       stub(bunnyCdnApi, "getDnsZone", () =>
         Promise.resolve({ error: "zone failed", ok: false }),
@@ -123,7 +123,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     });
   });
 
-  test("registers a custom hostname and enables forced SSL", async () => {
+  it("registers a custom hostname and enables forced SSL", async () => {
     stubPullZoneId(stubs);
     using fetchStub = stubCustomDomainRequests();
 
@@ -155,7 +155,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     );
   });
 
-  test("continues when the custom hostname is already registered", async () => {
+  it("continues when the custom hostname is already registered", async () => {
     stubPullZoneId(stubs);
     using _fetch = stubCustomDomainRequests(
       new Response(
@@ -172,7 +172,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     ).toEqual({ ok: true });
   });
 
-  test("reports a pull-zone lookup failure", async () => {
+  it("reports a pull-zone lookup failure", async () => {
     stubPullZoneId(stubs, { error: "zone failed", ok: false });
 
     expect(
@@ -205,7 +205,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
       "Set force SSL failed (500): ssl failed",
     ],
   ] as const) {
-    test(`reports a ${label} setup failure`, async () => {
+    it(`reports a ${label} setup failure`, async () => {
       stubPullZoneId(stubs);
       using _fetch = stubFetch(responses[0], ...responses.slice(1));
 
@@ -218,7 +218,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     });
   }
 
-  test("registers a CNAME with the exact DNS payload", async () => {
+  it("registers a CNAME with the exact DNS payload", async () => {
     stubAvailableSubdomain(stubs);
     stubs.push(
       stub(bunnyCdnApi, "validateCustomDomain", () =>
@@ -242,7 +242,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     });
   });
 
-  test("rejects a taken subdomain before provider writes", async () => {
+  it("rejects a taken subdomain before provider writes", async () => {
     stubs.push(
       stub(bunnyCdnApi, "checkSubdomainAvailable", () =>
         Promise.resolve({
@@ -263,7 +263,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("reports a CDN target lookup failure", async () => {
+  it("reports a CDN target lookup failure", async () => {
     stubAvailableSubdomain(stubs, { error: "target failed", ok: false });
 
     expect(await bunnyCdnApi.registerBunnySubdomain("child")).toEqual({
@@ -273,7 +273,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     expect(errors.contains("target failed")).toBe(true);
   });
 
-  test("reports a DNS record write failure", async () => {
+  it("reports a DNS record write failure", async () => {
     stubAvailableSubdomain(stubs);
     using _fetch = stubFetch(new Response("write failed", { status: 500 }));
 
@@ -284,7 +284,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     expect(errors.contains("Add DNS CNAME record failed")).toBe(true);
   });
 
-  test("retries certificate setup with bounded backoff and cleans up", async () => {
+  it("retries certificate setup with bounded backoff and cleans up", async () => {
     const delays: number[] = [];
     const validations: string[] = [];
     const deleted: [string, number][] = [];
@@ -314,7 +314,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     expect(deleted).toEqual([["7", 12]]);
   });
 
-  test("does not clean up an unknown DNS record id", async () => {
+  it("does not clean up an unknown DNS record id", async () => {
     const deleted: number[] = [];
     stubAvailableSubdomain(stubs);
     stubs.push(
@@ -334,7 +334,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     expect(deleted).toEqual([]);
   });
 
-  test("deletes a DNS record with the exact provider request", async () => {
+  it("deletes a DNS record with the exact provider request", async () => {
     using fetchStub = stubFetch(new Response(null, { status: 204 }));
 
     expect(await bunnyCdnApi.deleteDnsRecord("7", 12)).toEqual({ ok: true });
@@ -343,7 +343,7 @@ describeWithEnv("Bunny domain API", { env: ENV }, () => {
     expect(init.method).toBe("DELETE");
   });
 
-  test("labels a DNS record delete failure", async () => {
+  it("labels a DNS record delete failure", async () => {
     using _fetch = stubFetch(new Response("failed", { status: 500 }));
     expect(await bunnyCdnApi.deleteDnsRecord("7", 12)).toEqual({
       error: "Delete DNS record failed (500): failed",

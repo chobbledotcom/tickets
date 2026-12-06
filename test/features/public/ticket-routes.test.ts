@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { settings } from "#db/settings.ts";
 import { addPageItem } from "#db/site-page-items.ts";
@@ -43,7 +43,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     hostEmail.resetOverride();
   });
 
-  test("a booking page highlights its listing's nav chain", async () => {
+  it("a booking page highlights its listing's nav chain", async () => {
     await enablePublicSite();
     const visit = await createTestSitePage("visit", { name: "Visit" });
     const listing = await createTestListing({ name: "Kayak Tour" });
@@ -65,7 +65,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     ]);
   });
 
-  test("a multi-item combo booking page keeps the unhighlighted menu", async () => {
+  it("a multi-item combo booking page keeps the unhighlighted menu", async () => {
     await enablePublicSite();
     const visit = await createTestSitePage("visit", { name: "Visit" });
     const first = await createTestListing({ name: "Kayak Tour" });
@@ -84,7 +84,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     assert(!html.includes('class="active" href='));
   });
 
-  test("a listing's QR answers with an SVG of its ticket address", async () => {
+  it("a listing's QR answers with an SVG of its ticket address", async () => {
     await enablePublicSite();
     const listing = await createTestListing({ name: "Kayak Tour" });
     const response = await handleTicketQrGet(mockRequest("/"), {
@@ -95,14 +95,14 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     assertStringIncludes(await response.text(), "svg");
   });
 
-  test("an unknown slug has no QR", async () => {
+  it("an unknown slug has no QR", async () => {
     const response = await handleTicketQrGet(mockRequest("/"), {
       slug: "no-such-thing",
     });
     expect(response.status).toBe(404);
   });
 
-  test("a group's QR exists only while the group offers something bookable", async () => {
+  it("a group's QR exists only while the group offers something bookable", async () => {
     await enablePublicSite();
     // A memberless group renders no bookable quantity, so its QR 404s.
     const empty = await createTestGroup({ name: "Empty Barn" });
@@ -120,7 +120,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     expect(served.headers.get("content-type")).toBe("image/svg+xml");
   });
 
-  test("the ticket page answers a group slug the listing path cannot", async () => {
+  it("the ticket page answers a group slug the listing path cannot", async () => {
     await enablePublicSite();
     const group = await createTestGroup({ name: "Stargazing" });
     await createTestListing({ groupId: group.id, name: "Stargazing Slot" });
@@ -167,7 +167,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     return { group, hiddenTier, publicTier };
   };
 
-  test("a group page omits a hidden tier the group opted out of, on render and on submission", async () => {
+  it("a group page omits a hidden tier the group opted out of, on render and on submission", async () => {
     await enablePublicSite();
     const { group, hiddenTier, publicTier } =
       await optedOutGroup("Surf Society");
@@ -204,7 +204,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     expect(direct.status).toBe(200);
   });
 
-  test("a group whose only tier is hidden and opted out has no public page", async () => {
+  it("a group whose only tier is hidden and opted out has no public page", async () => {
     await enablePublicSite();
     const group = await createTestGroup({
       name: "Fan Club",
@@ -225,7 +225,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     assert(!(await listings.text()).includes("Fan Club"));
   });
 
-  test("a group that unticks the box stops showing its hidden tier", async () => {
+  it("a group that unticks the box stops showing its hidden tier", async () => {
     await enablePublicSite();
     const group = await createTestGroup({ name: "Board Game Club" });
     const publicTier = await createTestListing({
@@ -269,7 +269,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     ).text();
   };
 
-  test("the reserved page links a one-listing order's ticket, and hides the from-address while email is off", async () => {
+  it("the reserved page links a one-listing order's ticket, and hides the from-address while email is off", async () => {
     const html = await reservedPageHtml("Quiet Order");
     assertStringIncludes(html, "Thank you for your order");
     expect(html).toMatch(/\/t\/[A-Za-z0-9+-]+/);
@@ -283,14 +283,14 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     assert(!bare.includes("will be sent from"));
   });
 
-  test("the reserved page names the sending address once email is configured", async () => {
+  it("the reserved page names the sending address once email is configured", async () => {
     await connectResendProvider();
     await settings.update.businessEmail("owner@example.com");
     const html = await reservedPageHtml("Chatty Order");
     assertStringIncludes(html, "sent from owner@example.com");
   });
 
-  test("a two-order reserved page joins its tokens, and a space still resolves them", async () => {
+  it("a two-order reserved page joins its tokens, and a space still resolves them", async () => {
     await enablePublicSite();
     const kayak = await createTestListing({
       maxAttendees: 50,
@@ -325,7 +325,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     assertStringIncludes(spaced, `/t/${tokens}`);
   });
 
-  test("a single package slug renders the package form, not the cart", async () => {
+  it("a single package slug renders the package form, not the cart", async () => {
     await enablePublicSite();
     const group = await createTestGroup({
       description: "The package page names what the group page says.",
@@ -344,7 +344,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     ]);
   });
 
-  test("a package booked beside a listing renders the cart's package section", async () => {
+  it("a package booked beside a listing renders the cart's package section", async () => {
     await enablePublicSite();
     // Only the cart path can render a package next to a standalone listing;
     // the listing-only path cannot resolve the package slug.
@@ -367,7 +367,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
     ]);
   });
 
-  test("a multi-slug page renders the cart, and a mixed unknown cart stays 404", async () => {
+  it("a multi-slug page renders the cart, and a mixed unknown cart stays 404", async () => {
     await enablePublicSite();
     const kayak = await createTestListing({ name: "Cart Kayak" });
     const sauna = await createTestListing({ name: "Cart Sauna" });
@@ -387,12 +387,12 @@ describeWithEnv("public ticket routes", { db: true }, () => {
   });
 
   describe("getFromEmailIfConfigured", () => {
-    test("gives an empty string when nothing is configured", async () => {
+    it("gives an empty string when nothing is configured", async () => {
       hostEmail.setOverride(null);
       expect(await getFromEmailIfConfigured()).toBe("");
     });
 
-    test("falls back to the host's from-address", async () => {
+    it("falls back to the host's from-address", async () => {
       hostEmail.setOverride({
         apiKey: "key",
         fromAddress: validEmail("host@example.com"),
@@ -401,7 +401,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
       expect(await getFromEmailIfConfigured()).toBe("host@example.com");
     });
 
-    test("prefers the site's own from-address over the host's", async () => {
+    it("prefers the site's own from-address over the host's", async () => {
       hostEmail.setOverride({
         apiKey: "key",
         fromAddress: validEmail("host@example.com"),

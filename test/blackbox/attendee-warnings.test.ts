@@ -3,7 +3,7 @@
  * away only when the booking no longer needs it. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -125,7 +125,7 @@ const STALE_DELETES: [string, number, number, string, string][] = [
 ];
 
 describeWithEnv("the warnings about an attendee", { db: true }, () => {
-  test("an answer for a ticket that the booking no longer takes shows in a warning on every tab", async () => {
+  it("an answer for a ticket that the booking no longer takes shows in a warning on every tab", async () => {
     const shop = await bookedThree();
 
     await setQuantity(shop, 2);
@@ -136,7 +136,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(await tabText(shop, "/actions")).toContain(warning);
   });
 
-  test("the admin API lists only the answers of booked tickets", async () => {
+  it("the admin API lists only the answers of booked tickets", async () => {
     const shop = await bookedThree();
 
     await setQuantity(shop, 2);
@@ -147,7 +147,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     ]);
   });
 
-  test("a listing answer on a line with no quantity is an answer for a ticket that is no longer booked", async () => {
+  it("a listing answer on a line with no quantity is an answer for a ticket that is no longer booked", async () => {
     const shop = await withPupilName(await openDiscos());
     await book(shop, [1, 0], pupilNames(shop, "Ava", null));
     const booked = await withBooking(shop);
@@ -164,7 +164,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(await apiAnswers(shop)).toEqual([]);
   });
 
-  test("a read-only site shows the warning without the delete link", async () => {
+  it("a read-only site shows the warning without the delete link", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 2);
 
@@ -177,7 +177,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page.html).not.toContain(deletePath(shop.id));
   });
 
-  test("a manager who can edit the attendee deletes the hidden answers", async () => {
+  it("a manager who can edit the attendee deletes the hidden answers", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const manager = createApp(inProcess, await createTestManagerSession());
@@ -197,7 +197,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain("Abe");
   });
 
-  test("a role below staff can neither open the delete page nor send it", async () => {
+  it("a role below staff can neither open the delete page nor send it", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const path = deletePath(shop.id);
@@ -242,7 +242,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(await tabText(shop)).not.toContain(HIDDEN);
   });
 
-  test("the delete link brings the owner back to the tab where they clicked it", async () => {
+  it("the delete link brings the owner back to the tab where they clicked it", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const editTab = `/admin/attendees/${shop.id}/edit`;
@@ -267,7 +267,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
   });
 
   for (const [name, opened, then, kept, gone] of STALE_DELETES) {
-    test(`a delete from a page opened earlier keeps ${name}`, async () => {
+    it(`a delete from a page opened earlier keeps ${name}`, async () => {
       const shop = await bookedThree();
       await setQuantity(shop, opened);
       const answerIds = await offeredIds(shop);
@@ -281,7 +281,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     });
   }
 
-  test("a delete from a page opened earlier keeps a changed answer and its original", async () => {
+  it("a delete from a page opened earlier keeps a changed answer and its original", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const answerIds = await offeredIds(shop);
@@ -310,7 +310,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page).not.toContain("Abe");
   });
 
-  test("a delete whose answers are all booked again says nothing was deleted as an error and logs no delete", async () => {
+  it("a delete whose answers are all booked again says nothing was deleted as an error and logs no delete", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
     const [bookedAgain] = (await offeredIds(shop)).split(",");
@@ -333,7 +333,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     );
   });
 
-  test("the delete page of a booking with no answers for tickets that are no longer booked says so and offers no form", async () => {
+  it("the delete page of a booking with no answers for tickets that are no longer booked says so and offers no form", async () => {
     const shop = await bookedThree();
 
     const page = await shop.owner.get(deletePath(shop.id));
@@ -345,7 +345,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(page.html).not.toContain('name="answer_ids"');
   });
 
-  test("a delete that names a wrong attendee name deletes nothing", async () => {
+  it("a delete that names a wrong attendee name deletes nothing", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
 
@@ -358,7 +358,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     );
   });
 
-  test("a delete whose answer list is not a list of answers deletes nothing and says so", async () => {
+  it("a delete whose answer list is not a list of answers deletes nothing and says so", async () => {
     const shop = await bookedThree();
     await setQuantity(shop, 1);
 

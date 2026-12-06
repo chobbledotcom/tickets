@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
@@ -90,7 +90,7 @@ describeWithEnv(
   { db: true },
   () => {
     for (const [position, ageOffset, kept] of boundaries) {
-      test(`handles and sealed orders respect the Square retention cutoff ${position} its boundary, even after the handle is gone`, async () => {
+      it(`handles and sealed orders respect the Square retention cutoff ${position} its boundary, even after the handle is gone`, async () => {
         const clock = nowMs();
         using _clock = stub(Date, "now", () => clock);
         const createdAt = new Date(
@@ -120,7 +120,7 @@ describeWithEnv(
       });
     }
 
-    test("text that a checkout from the released build staged waits for a Square link while its handle stays and through the webhook retries after the end the expiry task saw, and a Stripe or SumUp row goes on the payments clock", async () => {
+    it("text that a checkout from the released build staged waits for a Square link while its handle stays and through the webhook retries after the end the expiry task saw, and a Stripe or SumUp row goes on the payments clock", async () => {
       const clock = nowMs();
       using _clock = stub(Date, "now", () => clock);
       const at = (ageMs: number): string =>
@@ -160,7 +160,7 @@ describeWithEnv(
       );
     });
 
-    test("text that a released Square checkout staged waits through the webhook retries after a late payment takes its handle away", async () => {
+    it("text that a released Square checkout staged waits through the webhook retries after a late payment takes its handle away", async () => {
       const start = nowMs();
       const index = await hmacHash("sq_late");
       const staged = sql`SELECT session_index FROM checkout_pending_answers WHERE session_index = ${index}`;

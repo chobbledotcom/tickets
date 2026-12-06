@@ -7,7 +7,7 @@
  */
 
 import { assertArrayIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,7 +16,7 @@ import { setupListingAndLogin } from "#test-utils/session.ts";
 import { expectClearOutcome, stuckPaidAttendee } from "./incomplete.ts";
 
 describeWithEnv("clearing a stuck registration", { db: true }, () => {
-  test("removes it and says so", async () => {
+  it("removes it and says so", async () => {
     const { attendee, listing } = await stuckPaidAttendee();
 
     await expectClearOutcome(listing, attendee, {
@@ -30,7 +30,7 @@ describeWithEnv("clearing a stuck registration", { db: true }, () => {
     ]);
   });
 
-  test("leaves a registration that is not stuck, and says why", async () => {
+  it("leaves a registration that is not stuck, and says why", async () => {
     const { listing } = await setupListingAndLogin({
       maxAttendees: 100,
       name: "Free Listing",

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import {
   formatCurrency,
@@ -16,27 +16,27 @@ import { testWithSetting } from "#test-utils/settings.ts";
 
 describe("currency", () => {
   describe("getDecimalPlaces", () => {
-    test("returns 2 for GBP", () => {
+    it("returns 2 for GBP", () => {
       expect(getDecimalPlaces("GBP")).toBe(2);
     });
 
-    test("returns 2 for USD", () => {
+    it("returns 2 for USD", () => {
       expect(getDecimalPlaces("USD")).toBe(2);
     });
 
-    test("returns 2 for EUR", () => {
+    it("returns 2 for EUR", () => {
       expect(getDecimalPlaces("EUR")).toBe(2);
     });
 
-    test("returns 0 for JPY", () => {
+    it("returns 0 for JPY", () => {
       expect(getDecimalPlaces("JPY")).toBe(0);
     });
 
-    test("returns 3 for KWD", () => {
+    it("returns 3 for KWD", () => {
       expect(getDecimalPlaces("KWD")).toBe(3);
     });
 
-    test("throws when Intl omits its guaranteed decimal places", () => {
+    it("throws when Intl omits its guaranteed decimal places", () => {
       const original = Intl.NumberFormat.prototype.resolvedOptions;
       Intl.NumberFormat.prototype.resolvedOptions = function () {
         const { minimumFractionDigits: _dropped, ...rest } =
@@ -108,7 +108,7 @@ describe("currency", () => {
       expect(formatCurrency("1050")).toBe("£10.50");
     });
 
-    test("falls back to GBP when no currency loaded", () => {
+    it("falls back to GBP when no currency loaded", () => {
       expect(formatCurrency(1050)).toBe("£10.50");
     });
   });
@@ -190,11 +190,11 @@ describe("currency", () => {
       resetDb();
     });
 
-    test("reads currency from settings", () => {
+    it("reads currency from settings", () => {
       expect(settings.currency).toBe("USD");
     });
 
-    test("uses settings currency for formatting", () => {
+    it("uses settings currency for formatting", () => {
       expect(formatCurrency(1050)).toBe("$10.50");
     });
   });

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -120,7 +120,7 @@ describeWithEnv(
       ];
 
       for (const [name, person, email, expected] of ghostQuantityCases) {
-        test(name, async () => {
+        it(name, async () => {
           const { attendee, listing } = await markGhostBooking(person, email);
           expect(await readLine(attendee.id, listing.id)).toMatchObject(
             expected,
@@ -128,7 +128,7 @@ describeWithEnv(
         });
       }
 
-      test("a stored quantity-0 line renders with the no-quantity box ticked", async () => {
+      it("a stored quantity-0 line renders with the no-quantity box ticked", async () => {
         const { attendee, listing } = await markGhostBooking(
           "Ghost",
           "ghost@example.com",
@@ -147,7 +147,7 @@ describeWithEnv(
         );
       });
 
-      test("the quantity input uses CSP-safe styling", async () => {
+      it("the quantity input uses CSP-safe styling", async () => {
         const { attendee } = await listingWithAttendee(
           50,
           "Styled",
@@ -170,7 +170,7 @@ describeWithEnv(
         expect(qtyInput).not.toMatch(/\bstyle\s*=/);
       });
 
-      test("marking a checked-in line no-quantity clears its check-in", async () => {
+      it("marking a checked-in line no-quantity clears its check-in", async () => {
         const { attendee, listing } = await listingWithAttendee(
           50,
           "WasIn",
@@ -188,7 +188,7 @@ describeWithEnv(
         });
       });
 
-      test("blocks marking a paid line no-quantity (line unchanged)", async () => {
+      it("blocks marking a paid line no-quantity (line unchanged)", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         // Recognise the payment in the ledger: hasPaidLine (the DB guard) keys on a
         // gross sale leg now, not a price_paid column.
@@ -226,7 +226,7 @@ describeWithEnv(
       // no-quantity — hasPaidLine blocks it — so a real line's balance can never be
       // stranded by the no-quantity transition in the first place.)
 
-      test("blocks marking an assigned built-site line no-quantity", async () => {
+      it("blocks marking an assigned built-site line no-quantity", async () => {
         const { attendee, listing } = await listingWithAttendee(
           50,
           "Sited",
@@ -250,7 +250,7 @@ describeWithEnv(
         expect(Number(row.rows[0]!.quantity)).toBe(1);
       });
 
-      test("blocks no-quantity on a paid line even with a stale (missing) line key", async () => {
+      it("blocks no-quantity on a paid line even with a stale (missing) line key", async () => {
         const listing = await createTestListing({ maxAttendees: 50 });
         const attendeeId = await bookPaidAttendee(listing.id, {
           email: "stale@example.com",

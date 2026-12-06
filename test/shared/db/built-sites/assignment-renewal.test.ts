@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { parseSiteDataBlob } from "#db/built-sites/blob.ts";
 import {
   hasAssignedBuiltSite,
@@ -18,17 +18,17 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("assignable built sites", { db: true }, () => {
-  test("insertBuiltSite stores the assignable flag", async () => {
+  it("insertBuiltSite stores the assignable flag", async () => {
     await insertBuiltSite("Assignable Site", "a.b-cdn.net", "", "", true);
     expect((await builtSites.getAll())[0]?.assignable).toBe(true);
   });
 
-  test("insertBuiltSite defaults to not assignable", async () => {
+  it("insertBuiltSite defaults to not assignable", async () => {
     await insertBuiltSite("Default Site", "d.b-cdn.net");
     expect((await builtSites.getAll())[0]?.assignable).toBe(false);
   });
 
-  test("getAssignableBuiltSites filters to assignable sites", async () => {
+  it("getAssignableBuiltSites filters to assignable sites", async () => {
     await insertBuiltSite("Site A", "a.b-cdn.net", "", "", true);
     await insertBuiltSite("Site B", "b.b-cdn.net", "", "", false);
     await insertBuiltSite("Site C", "c.b-cdn.net", "", "", true);
@@ -37,7 +37,7 @@ describeWithEnv("assignable built sites", { db: true }, () => {
       "Site C",
     ]);
   });
-  test("hasAssignedBuiltSite reads the buyer's assignment", async () => {
+  it("hasAssignedBuiltSite reads the buyer's assignment", async () => {
     await insertBuiltSite("Assigned", "assigned.b-cdn.net", "", "", true);
     const pool = await getAssignableBuiltSites();
 
@@ -47,7 +47,7 @@ describeWithEnv("assignable built sites", { db: true }, () => {
     expect(await hasAssignedBuiltSite(42, [8])).toBe(false);
   });
 
-  test("unassigned sites have null assignment ids", async () => {
+  it("unassigned sites have null assignment ids", async () => {
     await insertBuiltSite("Unassigned", "u.b-cdn.net", "", "", true);
     expect((await builtSites.getAll())[0]).toMatchObject({
       assignedAttendeeId: null,
@@ -57,7 +57,7 @@ describeWithEnv("assignable built sites", { db: true }, () => {
 });
 
 describeWithEnv("built-site renewal storage", { db: true }, () => {
-  test("new sites have empty renewal state", async () => {
+  it("new sites have empty renewal state", async () => {
     await insertBuiltSite("Renewal Site", "renewal.b-cdn.net");
     expect((await builtSites.getAll())[0]).toMatchObject({
       readOnlyFrom: "",
@@ -66,7 +66,7 @@ describeWithEnv("built-site renewal storage", { db: true }, () => {
     });
   });
 
-  test("getBuiltSiteByRenewalTokenIndex returns the matching site", async () => {
+  it("getBuiltSiteByRenewalTokenIndex returns the matching site", async () => {
     const row = await insertBuiltSite("Token Site", "token.b-cdn.net");
     await updateBuiltSiteRenewalState(row.id, {
       readOnlyFrom: "2026-07-01T00:00:00Z",
@@ -81,11 +81,11 @@ describeWithEnv("built-site renewal storage", { db: true }, () => {
     });
   });
 
-  test("getBuiltSiteByRenewalTokenIndex returns null when no site matches", async () => {
+  it("getBuiltSiteByRenewalTokenIndex returns null when no site matches", async () => {
     expect(await getBuiltSiteByRenewalTokenIndex("nonexistent")).toBeNull();
   });
 
-  test("multiple sites may have a null renewal index", async () => {
+  it("multiple sites may have a null renewal index", async () => {
     await insertBuiltSite("Site 1", "s1.b-cdn.net");
     await insertBuiltSite("Site 2", "s2.b-cdn.net");
     expect(
@@ -95,14 +95,14 @@ describeWithEnv("built-site renewal storage", { db: true }, () => {
     ).toEqual(["Site 1", "Site 2"]);
   });
 
-  test("legacy blobs omit the renewal token", () => {
+  it("legacy blobs omit the renewal token", () => {
     const parsed = parseSiteDataBlob(
       JSON.stringify({ n: "Old Site", u: "old.b-cdn.net", v: 1 }),
     );
     expect(Object.keys(parsed)).not.toContain("rt");
   });
 
-  test("CRUD edits preserve renewal state", async () => {
+  it("CRUD edits preserve renewal state", async () => {
     const site = await createBuiltSite({
       assignable: false,
       dbToken: "",
@@ -128,7 +128,7 @@ describeWithEnv("built-site renewal storage", { db: true }, () => {
     });
   });
 
-  test("updateBuiltSiteRenewalState updates selected fields", async () => {
+  it("updateBuiltSiteRenewalState updates selected fields", async () => {
     const row = await insertBuiltSite("Renewal Update", "ru.b-cdn.net");
     await updateBuiltSiteRenewalState(row.id, {
       readOnlyFrom: "2027-01-01T00:00:00Z",
@@ -144,13 +144,13 @@ describeWithEnv("built-site renewal storage", { db: true }, () => {
     });
   });
 
-  test("an empty renewal index remains an empty string", async () => {
+  it("an empty renewal index remains an empty string", async () => {
     const row = await insertBuiltSite("Empty Index", "empty-index.b-cdn.net");
     await updateBuiltSiteRenewalState(row.id, { renewalTokenIndex: "" });
     expect((await findBuiltSiteById(row.id))?.renewalTokenIndex).toBe("");
   });
 
-  test("an empty renewal token clears the stored token", async () => {
+  it("an empty renewal token clears the stored token", async () => {
     const row = await insertBuiltSite("Empty Token", "empty-token.b-cdn.net");
     await updateBuiltSiteRenewalState(row.id, {
       renewalToken: "stored-token",

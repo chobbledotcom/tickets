@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -82,7 +82,7 @@ const finishRefundFor = async (
 };
 
 describeWithEnv("db > prunePayments", { db: true }, () => {
-  test("deletes old finalized payments with no useful refund reference", async () => {
+  it("deletes old finalized payments with no useful refund reference", async () => {
     await insertFinalizedPayment("sess_old", oldEnoughToPrune());
 
     await runDatabasePruning();
@@ -90,7 +90,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_old")).toBe(false);
   });
 
-  test("keeps old finalized payments while their refund reference is useful", async () => {
+  it("keeps old finalized payments while their refund reference is useful", async () => {
     await insertOldReferencedPayment("sess_refund_useful");
 
     await runDatabasePruning();
@@ -98,7 +98,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_refund_useful")).toBe(true);
   });
 
-  test("keeps refund evidence not tied to its exact charge", async () => {
+  it("keeps refund evidence not tied to its exact charge", async () => {
     const attendeeId = await insertOldReferencedPayment("sess_refund_done");
     await postRefundCash(attendeeId);
 
@@ -107,7 +107,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_refund_done")).toBe(true);
   });
 
-  test("keeps a sibling payment whose own charge was not returned", async () => {
+  it("keeps a sibling payment whose own charge was not returned", async () => {
     const returnedSession = "sess_returned_charge";
     const stillPaidSession = "sess_still_paid_charge";
     const attendeeId = await insertOldReferencedPayment(returnedSession);
@@ -120,7 +120,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists(stillPaidSession)).toBe(true);
   });
 
-  test("keeps the payment row that proves an attendee's encrypted payment id", async () => {
+  it("keeps the payment row that proves an attendee's encrypted payment id", async () => {
     const sessionId = "sess_attendee_provenance";
     const attendeeId = await insertOldReferencedPayment(sessionId);
     await runWrite(
@@ -133,7 +133,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists(sessionId)).toBe(true);
   });
 
-  test("keeps old payment links while canonical refund work is active", async () => {
+  it("keeps old payment links while canonical refund work is active", async () => {
     const sessionId = "sess_authority_active";
     const attendeeId = await insertOldReferencedPayment(sessionId);
     await postRefundCash(attendeeId);
@@ -148,7 +148,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists(sessionId)).toBe(true);
   });
 
-  test("keeps finalized payments within retention window", async () => {
+  it("keeps finalized payments within retention window", async () => {
     const recent = new Date(nowMs() - 1000).toISOString();
     await insertFinalizedPayment("sess_recent", recent);
 
@@ -157,7 +157,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_recent")).toBe(true);
   });
 
-  test("leaves unfinalized reservations alone regardless of age", async () => {
+  it("leaves unfinalized reservations alone regardless of age", async () => {
     await insertUnfinalizedPayment("sess_unfinalized", oldEnoughToPrune());
 
     await runDatabasePruning();
@@ -165,7 +165,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_unfinalized")).toBe(true);
   });
 
-  test("deletes recorded terminal failures older than retention window", async () => {
+  it("deletes recorded terminal failures older than retention window", async () => {
     await insertFailedPayment("sess_failed_old", oldEnoughToPrune());
 
     await runDatabasePruning();
@@ -173,7 +173,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_failed_old")).toBe(false);
   });
 
-  test("keeps recorded terminal failures within retention window", async () => {
+  it("keeps recorded terminal failures within retention window", async () => {
     const recent = new Date(nowMs() - 1000).toISOString();
     await insertFailedPayment("sess_failed_recent", recent);
 
@@ -182,7 +182,7 @@ describeWithEnv("db > prunePayments", { db: true }, () => {
     expect(await paymentExists("sess_failed_recent")).toBe(true);
   });
 
-  test("keeps an old row a refund run is holding right now", async () => {
+  it("keeps an old row a refund run is holding right now", async () => {
     await insertClaimedPayment("sess_claimed_old", oldEnoughToPrune());
 
     await runDatabasePruning();
@@ -197,7 +197,7 @@ describeWithEnv(
   "db > prunePayments > a claim that outlived its run",
   { db: true, encryptionKey: true },
   () => {
-    test("keeps the row a lost keyless answer is still holding", async () => {
+    it("keeps the row a lost keyless answer is still holding", async () => {
       const attendeeId = await insertOldReferencedPayment("sess_claim_stale");
       const held = await claimCurrentAttendeeRows([attendeeId]);
       if (held.kind !== "claimed") throw new Error("the claim was refused");

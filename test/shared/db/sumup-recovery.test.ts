@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { SCAN_LIMIT } from "#db/schema-anomaly-scan.ts";
 import { sql, sqlCommas } from "#db/sql.ts";
@@ -19,7 +19,7 @@ const PAST = "2000-01-01T00:00:00.000Z";
 const FUTURE = "2999-01-01T00:00:00.000Z";
 
 describeWithEnv("db > sumup recovery queue", { db: true }, () => {
-  test("takes a row whose check time has come", async () => {
+  it("takes a row whose check time has come", async () => {
     await plantSumupRecoveryRow("co_due", "waiting", PAST);
 
     expect(await getDueSumupCheckouts()).toEqual([
@@ -32,13 +32,13 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     ]);
   });
 
-  test("leaves a row whose check time is still ahead", async () => {
+  it("leaves a row whose check time is still ahead", async () => {
     await plantSumupRecoveryRow("co_later", "waiting", FUTURE);
 
     expect(await getDueSumupCheckouts()).toEqual([]);
   });
 
-  test("never takes a row nothing will ask about again", async () => {
+  it("never takes a row nothing will ask about again", async () => {
     // staged has no checkout id to ask about; the closed states have an answer.
     await plantSumupRecoveryRow("", "staged", null);
     await plantSumupRecoveryRow("co_unpaid", "unpaid", null);
@@ -47,13 +47,13 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     expect(await getDueSumupCheckouts()).toEqual([]);
   });
 
-  test("takes a row that is still owed money", async () => {
+  it("takes a row that is still owed money", async () => {
     await plantSumupRecoveryRow("co_owed", "owed", PAST);
 
     expect((await getDueSumupCheckouts())[0]?.state).toBe("owed");
   });
 
-  test("takes the checkouts due longest first", async () => {
+  it("takes the checkouts due longest first", async () => {
     await plantSumupRecoveryRow(
       "co_second",
       "waiting",
@@ -71,7 +71,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     ]);
   });
 
-  test("takes no more than one run's worth", async () => {
+  it("takes no more than one run's worth", async () => {
     for (let index = 0; index <= SUMUP_RECOVERY_BATCH; index++) {
       await plantSumupRecoveryRow(`co_many_${index}`, "waiting", PAST);
     }
@@ -79,7 +79,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     expect(await getDueSumupCheckouts()).toHaveLength(SUMUP_RECOVERY_BATCH);
   });
 
-  test("does not act on a row whose state the machine does not have", async () => {
+  it("does not act on a row whose state the machine does not have", async () => {
     // The queue reads only known states. The live scan reports this row instead.
     await plantSumupRecoveryRow("co_bogus", "abandoned", PAST);
     await plantSumupRecoveryRow("co_real", "waiting", PAST);
@@ -96,7 +96,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     sumupId: id,
   });
 
-  test("moves a row on and books its next check", async () => {
+  it("moves a row on and books its next check", async () => {
     await plantSumupRecoveryRow("co_move", "waiting", PAST);
 
     expect(
@@ -108,7 +108,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     expect(Date.parse(row.nextCheckAt ?? "")).toBeGreaterThan(Date.now());
   });
 
-  test("gives a closed row no next check at all", async () => {
+  it("gives a closed row no next check at all", async () => {
     await plantSumupRecoveryRow("co_close", "waiting", PAST);
 
     await applySumupRecoveryEvent(
@@ -122,7 +122,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     });
   });
 
-  test("writes nothing when the row moved since it was read", async () => {
+  it("writes nothing when the row moved since it was read", async () => {
     await plantSumupRecoveryRow(
       "co_moved",
       "waiting",
@@ -138,7 +138,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     );
   });
 
-  test("writes only its own row when two rows share a checkout id", async () => {
+  it("writes only its own row when two rows share a checkout id", async () => {
     // The provider reusing an id must not let one row's move write the
     // other's clock too — the write names the row by its own index.
     await plantSumupRecoveryRow("co_twin", "waiting", PAST);
@@ -158,7 +158,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     expect(String(twin.rows[0]!.next_check_at)).toBe(PAST);
   });
 
-  test("refuses a move the machine does not allow", async () => {
+  it("refuses a move the machine does not allow", async () => {
     await plantSumupRecoveryRow("co_shut", "finished", null);
 
     await expect(
@@ -166,7 +166,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     ).rejects.toThrow("A finished SumUp checkout refuses read_pending");
   });
 
-  test("delays a failed row's next check without moving its state", async () => {
+  it("delays a failed row's next check without moving its state", async () => {
     await plantSumupRecoveryRow("co_delay", "waiting", PAST);
 
     await delaySumupRecoveryCheck(due("co_delay", "waiting"));
@@ -176,7 +176,7 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
     expect(Date.parse(row.nextCheckAt ?? "")).toBeGreaterThan(Date.now());
   });
 
-  test("delays nothing when the row moved since it was read", async () => {
+  it("delays nothing when the row moved since it was read", async () => {
     await plantSumupRecoveryRow(
       "co_delay_moved",
       "waiting",
@@ -193,11 +193,11 @@ describeWithEnv("db > sumup recovery queue", { db: true }, () => {
 });
 
 describeWithEnv("db > unanswered sumup money", { db: true }, () => {
-  test("answers all-clear on a clean database", async () => {
+  it("answers all-clear on a clean database", async () => {
     expect(await listUnansweredSumupMoney()).toEqual({ rows: [], total: 0 });
   });
 
-  test("lists an owed row however young it is", async () => {
+  it("lists an owed row however young it is", async () => {
     const createdAt = nowIso();
     await plantSumupRecoveryRow("co_owed_now", "owed", FUTURE, createdAt);
 
@@ -207,7 +207,7 @@ describeWithEnv("db > unanswered sumup money", { db: true }, () => {
     });
   });
 
-  test("lists a waiting row only once it is old", async () => {
+  it("lists a waiting row only once it is old", async () => {
     await plantSumupRecoveryRow("co_wait_young", "waiting", FUTURE, nowIso());
     await plantSumupRecoveryRow("co_wait_old", "waiting", FUTURE);
 
@@ -223,7 +223,7 @@ describeWithEnv("db > unanswered sumup money", { db: true }, () => {
     });
   });
 
-  test("never lists a row with a clear answer, however old", async () => {
+  it("never lists a row with a clear answer, however old", async () => {
     await plantSumupRecoveryRow("", "staged", null);
     await plantSumupRecoveryRow("co_no_pay", "unpaid", null);
     await plantSumupRecoveryRow("co_done", "finished", null);
@@ -231,7 +231,7 @@ describeWithEnv("db > unanswered sumup money", { db: true }, () => {
     expect(await listUnansweredSumupMoney()).toEqual({ rows: [], total: 0 });
   });
 
-  test("counts every row but lists only the oldest sample", async () => {
+  it("counts every row but lists only the oldest sample", async () => {
     const values = Array.from(
       { length: SCAN_LIMIT + 1 },
       (_, index) =>
@@ -257,7 +257,7 @@ describeWithEnv("db > unanswered sumup money", { db: true }, () => {
     ).toBe(false);
   });
 
-  test("refuses a stored word the machine does not have", async () => {
+  it("refuses a stored word the machine does not have", async () => {
     // An unknown word in a listed row means the database and this code
     // disagree — raised, never shown as a state the operator can trust.
     await plantSumupRecoveryRow("co_owed_ok", "owed", FUTURE);

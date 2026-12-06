@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { defineEvidenceRun } from "#scripts/specs/evidence/execute.ts";
 import type { runSpecs } from "#scripts/specs/run.ts";
 import { validFeature } from "#test/scripts/specs/profile-fixture.ts";
@@ -9,7 +9,7 @@ import {
 } from "./evidence-fixture.ts";
 
 describe("Cucumber evidence execution", () => {
-  test("validates declarations and writes the successful run bundle", async () => {
+  it("validates declarations and writes the successful run bundle", async () => {
     const catalog = compileEvidenceFeature(validFeature).catalog;
     const events: string[] = [];
     const bundle = { saved: true };
@@ -64,7 +64,7 @@ describe("Cucumber evidence execution", () => {
     expect(written).toEqual({ bundle, outputDir: "/evidence" });
   });
 
-  test("rejects messages received before declaration validation", async () => {
+  it("rejects messages received before declaration validation", async () => {
     const catalog = compileEvidenceFeature(validFeature).catalog;
     const run: typeof runSpecs = async (_options, _environment, controls) => {
       if (!controls) throw new Error("Evidence run controls are missing");

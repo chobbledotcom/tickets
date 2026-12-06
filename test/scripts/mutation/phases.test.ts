@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type MutationPhase,
   measurePhase,
@@ -14,7 +14,7 @@ const takeFirst = <Value>(values: Value[]): Value => {
 };
 
 describe("mutation phases", () => {
-  test("records an exact phase duration", async () => {
+  it("records an exact phase duration", async () => {
     const times = [10, 34];
     const measured = await measurePhase(
       "lint",
@@ -27,7 +27,7 @@ describe("mutation phases", () => {
     });
   });
 
-  test("skips integration tests when direct tests detect the mutant", async () => {
+  it("skips integration tests when direct tests detect the mutant", async () => {
     const calls: MutationPhase[] = [];
     const result = await runTestStages(
       ["direct.test.ts"],
@@ -47,7 +47,7 @@ describe("mutation phases", () => {
     expect(result.timings).toEqual([{ durationMs: 4, phase: "direct-tests" }]);
   });
 
-  test("runs integration tests for direct-test survivors", async () => {
+  it("runs integration tests for direct-test survivors", async () => {
     const calls: string[][] = [];
     const statuses: Status[] = ["survived", "killed"];
     const result = await runTestStages(
@@ -74,7 +74,7 @@ describe("mutation phases", () => {
     });
   });
 
-  test("runs integration tests directly when there are no direct tests", async () => {
+  it("runs integration tests directly when there are no direct tests", async () => {
     const calls: Array<{ files: string[]; phase: MutationPhase }> = [];
     const result = await runTestStages(
       [],
@@ -98,7 +98,7 @@ describe("mutation phases", () => {
     });
   });
 
-  test("keeps a direct-test survivor when there is no integration stage", async () => {
+  it("keeps a direct-test survivor when there is no integration stage", async () => {
     const result = await runTestStages(["direct.test.ts"], [], (phase) =>
       Promise.resolve({
         detectedBy: null,

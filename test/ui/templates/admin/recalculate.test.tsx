@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { RECALCULATE_FIELD_NAME } from "#shared/recalculate-fields.ts";
 import {
   adminRecalculatePage,
@@ -45,7 +45,7 @@ const renderPage = (error?: string, success?: string): string =>
 describe("admin recalculate page", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders each selectable row in order with current and counted values", () => {
+  it("renders each selectable row in order with current and counted values", () => {
     const html = renderPage();
 
     expectIncludesAll(html, [
@@ -63,7 +63,7 @@ describe("admin recalculate page", () => {
     assertStringIncludes(html, "Apply selected totals");
   });
 
-  test("renders a recalculation error", () => {
+  it("renders a recalculation error", () => {
     const html = renderPage("Choose at least one total.");
 
     assertStringIncludes(
@@ -73,7 +73,7 @@ describe("admin recalculate page", () => {
     assert(!html.includes('class="success"'));
   });
 
-  test("renders a recalculation success notice", () => {
+  it("renders a recalculation success notice", () => {
     const html = renderPage(undefined, "Totals recalculated.");
 
     assertStringIncludes(

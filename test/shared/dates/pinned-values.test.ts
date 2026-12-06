@@ -8,7 +8,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bookedRangeLabel,
   calendarGridDates,
@@ -30,7 +30,7 @@ import { useSetting } from "#test-utils/settings.ts";
 describe("dates — pinned values", () => {
   useSetting({ timezone: "UTC" });
 
-  test("a full week of labels names every day exactly", () => {
+  it("a full week of labels names every day exactly", () => {
     // 2026-03-01 is a Sunday, so this week walks DAY_NAMES in order.
     const labels = [1, 2, 3, 4, 5, 6, 7].map((day) =>
       formatDateLabel(`2026-03-0${day}`),
@@ -46,7 +46,7 @@ describe("dates — pinned values", () => {
     ]);
   });
 
-  test("labels name every month of the year", () => {
+  it("labels name every month of the year", () => {
     const monthNames = [
       "January",
       "February",
@@ -67,7 +67,7 @@ describe("dates — pinned values", () => {
     }
   });
 
-  test("adding months clamps a month-end start to each target month's length", () => {
+  it("adding months clamps a month-end start to each target month's length", () => {
     // From 31 January, every non-leap target month clamps to its true length.
     const expectedDays = [28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     for (const [index, day] of expectedDays.entries()) {
@@ -77,12 +77,12 @@ describe("dates — pinned values", () => {
     }
   });
 
-  test("startOfHour zeroes minutes, seconds and milliseconds but keeps the hour", () => {
+  it("startOfHour zeroes minutes, seconds and milliseconds but keeps the hour", () => {
     const rounded = startOfHour(new Date("2026-07-10T13:47:23.456Z"));
     expect(rounded.toISOString()).toBe("2026-07-10T13:00:00.000Z");
   });
 
-  test("a date range includes both of its ends", () => {
+  it("a date range includes both of its ends", () => {
     expect(dateRange(testDate("2026-01-30"), testDate("2026-02-01"))).toEqual([
       "2026-01-30",
       "2026-01-31",
@@ -93,13 +93,13 @@ describe("dates — pinned values", () => {
     ]);
   });
 
-  test("a range whose start is past its end is empty", () => {
+  it("a range whose start is past its end is empty", () => {
     expect(dateRange(testDate("2026-02-01"), testDate("2026-01-30"))).toEqual(
       [],
     );
   });
 
-  test("the calendar grid for a Sunday-ending month stops one week after it", () => {
+  it("the calendar grid for a Sunday-ending month stops one week after it", () => {
     // May 2026 ends on a Sunday — the exact case where a one-day slip in the
     // month's last day would stretch the padding a whole extra week.
     const grid = calendarGridDates("2026-05");
@@ -108,7 +108,7 @@ describe("dates — pinned values", () => {
     expect(grid.length).toBe(49);
   });
 
-  test("customisable-days listings offer late starts their fixed duration would exclude", () => {
+  it("customisable-days listings offer late starts their fixed duration would exclude", () => {
     const base = {
       bookableDays: [...VALID_DAY_NAMES],
       durationDays: 3,
@@ -128,15 +128,15 @@ describe("dates — pinned values", () => {
     expect(flexible.at(-1)! > fixed.at(-1)!).toBe(true);
   });
 
-  test("a booking with no stored range spans exactly one day", () => {
+  it("a booking with no stored range spans exactly one day", () => {
     expect(bookedSpanDays(null, null)).toBe(1);
   });
 
-  test("the booked-range label ends the day before the exclusive end date", () => {
+  it("the booked-range label ends the day before the exclusive end date", () => {
     expect(bookedRangeLabel("2026-07-01", "2026-07-03")).toBe("1–2 July 2026");
   });
 
-  test("the widest dated entry is the latest end date, not the latest entry", () => {
+  it("the widest dated entry is the latest end date, not the latest entry", () => {
     const entry = (date: string, end: string | null) => ({
       attendee: { date, end_date: end },
     });

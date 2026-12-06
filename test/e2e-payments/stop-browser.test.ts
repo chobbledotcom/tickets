@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import type { Browser, CDPSession } from "playwright";
 import { stopScratchBrowser } from "#e2e/stop-browser.ts";
@@ -105,7 +105,7 @@ const startAt = async (time: FakeTime, stage: Stage) => {
 describe("stopScratchBrowser", () => {
   for (const { calls, deadline, stage } of stages) {
     for (const connected of [true, false]) {
-      test(`${stage} timeout, connected=${connected}`, async () => {
+      it(`${stage} timeout, connected=${connected}`, async () => {
         using time = new FakeTime();
         const browser = await startAt(time, stage);
         expect(browser.calls).toEqual(calls);
@@ -136,7 +136,7 @@ describe("stopScratchBrowser", () => {
 
     for (const settlement of ["resolve", "reject"] as const) {
       for (const connected of [true, false]) {
-        test(`${stage} ${settlement}, connected=${connected}`, async () => {
+        it(`${stage} ${settlement}, connected=${connected}`, async () => {
           using time = new FakeTime();
           const browser = await startAt(time, stage);
           browser.state.connected = connected;
@@ -168,7 +168,7 @@ describe("stopScratchBrowser", () => {
   }
 
   for (const sessionArrives of [true, false]) {
-    test(`late session before deadline=${sessionArrives}`, async () => {
+    it(`late session before deadline=${sessionArrives}`, async () => {
       using time = new FakeTime();
       const browser = await startAt(time, "close");
       await advance(time, 10_000);
@@ -197,7 +197,7 @@ describe("stopScratchBrowser", () => {
     });
   }
 
-  test("a close rejection that is no Error still names what it said", async () => {
+  it("a close rejection that is no Error still names what it said", async () => {
     using time = new FakeTime();
     const browser = await startAt(time, "close");
     browser.close.reject("gone");

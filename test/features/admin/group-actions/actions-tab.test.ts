@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -52,7 +52,7 @@ describeWithEnv("the group Actions tab", { db: true }, () => {
       return html;
     };
 
-    test("a mixed group offers deactivate and not reactivate", async () => {
+    it("a mixed group offers deactivate and not reactivate", async () => {
       const group = await createTestGroup({ name: "Mixed Pin" });
       await createTestListing({ groupId: group.id, name: "Still Active" });
       const inactive = await createTestListing({
@@ -71,7 +71,7 @@ describeWithEnv("the group Actions tab", { db: true }, () => {
       assert(!html.includes("Reactivate every listing in this group."));
     });
 
-    test("an all-deactivated group offers reactivate and not deactivate", async () => {
+    it("an all-deactivated group offers reactivate and not deactivate", async () => {
       const group = await createTestGroup({ name: "All Off Pin" });
       const listing = await createTestListing({
         groupId: group.id,
@@ -84,7 +84,7 @@ describeWithEnv("the group Actions tab", { db: true }, () => {
       assert(!html.includes("Deactivate every active listing in this group."));
     });
 
-    test("an empty group offers neither sale switch", async () => {
+    it("an empty group offers neither sale switch", async () => {
       const group = await createTestGroup({ name: "Empty Pin" });
       await expectActionsRender(group, []);
     });

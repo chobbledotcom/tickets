@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { sitePageRecord, sitePageRule } from "#shared/records/site-pages.ts";
@@ -31,7 +31,7 @@ describeRuleCases("the site page rule", sitePageRule, [
 ]);
 
 describeRecord(sitePageRecord, "Page", "Page name", () => {
-  test("lists the pages in their sort order", async () => {
+  it("lists the pages in their sort order", async () => {
     const first = await createTestSitePage("first");
     const second = await createTestSitePage("second");
     await execute(
@@ -44,7 +44,7 @@ describeRecord(sitePageRecord, "Page", "Page name", () => {
     ]);
   });
 
-  test("creates a page and logs it with the page name", async () => {
+  it("creates a page and logs it with the page name", async () => {
     await expectWrittenAndLogged(
       sitePageRecord.create(pageInput("about")),
       { id: 1, name: "About us", slug: "about" },
@@ -52,11 +52,11 @@ describeRecord(sitePageRecord, "Page", "Page name", () => {
     );
   });
 
-  test("refuses to create a page under a reserved slug", async () => {
+  it("refuses to create a page under a reserved slug", async () => {
     await expectRefused(sitePageRecord.create(pageInput("admin")), RESERVED);
   });
 
-  test("updates a page and logs it with the page name", async () => {
+  it("updates a page and logs it with the page name", async () => {
     const page = await createTestSitePage("about");
 
     await expectWrittenAndLogged(
@@ -66,7 +66,7 @@ describeRecord(sitePageRecord, "Page", "Page name", () => {
     );
   });
 
-  test("refuses an update to a slug another page holds", async () => {
+  it("refuses an update to a slug another page holds", async () => {
     await createTestSitePage("taken");
     const page = await createTestSitePage("mine");
 
@@ -78,7 +78,7 @@ describeRecord(sitePageRecord, "Page", "Page name", () => {
 
   testMissingUpdate(sitePageRecord, pageInput("gone"));
 
-  test("answers not-found when the page is deleted before the write", async () => {
+  it("answers not-found when the page is deleted before the write", async () => {
     const page = await createTestSitePage("vanishing");
 
     await expectNotFoundAfterRacingDelete(
@@ -87,7 +87,7 @@ describeRecord(sitePageRecord, "Page", "Page name", () => {
     );
   });
 
-  test("deletes a page and logs it with the page name", async () => {
+  it("deletes a page and logs it with the page name", async () => {
     const page = await createTestSitePage("old", { name: "Old page" });
 
     await expectRecordDelete(sitePageRecord, page.id, [

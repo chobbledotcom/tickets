@@ -1,5 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { resetI18nForTest } from "#i18n";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderTable } from "#templates/components/table.tsx";
@@ -13,7 +13,7 @@ const nameColumn = translatedTableColumn<{ value: string }>(
 );
 const table = defineTable([nameColumn]);
 
-test("carries the extras a column with more than a heading needs", () => {
+it("carries the extras a column with more than a heading needs", () => {
   const remainingColumn = translatedTableColumn<{ value: string }, number>(
     "common.name",
     (row, ctx) => `${row.value}/${ctx}`,
@@ -40,7 +40,7 @@ const headerWith = (replacement: string): string => {
   return String(renderTable(table, [{ value: "Row" }]));
 };
 
-test("resolves translated table headings for each render", () => {
+it("resolves translated table headings for each render", () => {
   try {
     assertStringIncludes(headerWith("first"), "<th>First</th>");
     assertStringIncludes(headerWith("second"), "<th>Second</th>");

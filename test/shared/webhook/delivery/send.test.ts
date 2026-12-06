@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   runWithSubrequestBudget,
@@ -25,7 +25,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 describeWithEnv("sendWebhook", { db: true }, () => {
   const fetchSpy = stubWebhookFetch();
 
-  test("sends POST request with correct payload", async () => {
+  it("sends POST request with correct payload", async () => {
     const payload: WebhookPayload = await buildWebhookPayload(
       defaultEntries(),
       "GBP",
@@ -49,7 +49,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
   });
 
   for (const status of [301, 302, 303, 307, 308]) {
-    test(`treats ${status} as failed without disclosing attendee data`, async () => {
+    it(`treats ${status} as failed without disclosing attendee data`, async () => {
       const redirectedUrl = "https://hooks.example.org/privacy-target";
       const privacySentinel = `PRIVATE-ATTENDEE-${status}`;
       let redirectedBody: BodyInit | null = null;
@@ -94,7 +94,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     });
   }
 
-  test("returns a failed delivery on a transport error", async () => {
+  it("returns a failed delivery on a transport error", async () => {
     fetchSpy.reply(() => Promise.reject(new TypeError("Network error")));
 
     const payload = await buildWebhookPayload(
@@ -109,7 +109,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(1);
   });
 
-  test("returns a failed delivery when the endpoint stalls", async () => {
+  it("returns a failed delivery when the endpoint stalls", async () => {
     using time = new FakeTime();
     fetchSpy.reply(
       (_url, init) =>
@@ -133,7 +133,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     expect(await sending).toEqual({ delivered: false, reason: "transport" });
   });
 
-  test("returns a failed delivery for an oversized response", async () => {
+  it("returns a failed delivery for an oversized response", async () => {
     fetchSpy.reply(() => new Response("x".repeat(64 * 1024 + 1)));
     const payload = await buildWebhookPayload(
       defaultEntries(),
@@ -149,7 +149,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     });
   });
 
-  test("delivers a normal non-empty provider response", async () => {
+  it("delivers a normal non-empty provider response", async () => {
     // The response-size cap only refuses bodies past 64 KiB. A real provider
     // reply carries a JSON body, so a non-empty answer must still deliver.
     fetchSpy.reply(() => new Response("ok"));
@@ -164,7 +164,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     });
   });
 
-  test("delivers a response that arrives inside the timeout", async () => {
+  it("delivers a response that arrives inside the timeout", async () => {
     // A reply the endpoint sends well inside the 10-second window must win
     // against the abort; an answer after it must not. The abort listener runs
     // first only when the timeout is really 10 seconds.
@@ -195,7 +195,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     expect(await sending).toEqual({ delivered: true });
   });
 
-  test("answers no delivery failure when no listing carries a webhook", async () => {
+  it("answers no delivery failure when no listing carries a webhook", async () => {
     expect(
       await sendRegistrationWebhooks(defaultEntries(), "GBP", "public"),
     ).toEqual({
@@ -204,7 +204,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(0);
   });
 
-  test("refuses to fetch an unsafe (internal) webhook URL", async () => {
+  it("refuses to fetch an unsafe (internal) webhook URL", async () => {
     const payload = await buildWebhookPayload(
       defaultEntries(),
       "GBP",
@@ -221,7 +221,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     expect(fetchSpy.calls.length).toBe(0);
   });
 
-  test("does not report expected delivery failures as incidents", async () => {
+  it("does not report expected delivery failures as incidents", async () => {
     fetchSpy.reply(() =>
       Promise.reject(new TypeError("secret transport detail")),
     );
@@ -239,7 +239,7 @@ describeWithEnv("sendWebhook", { db: true }, () => {
     expect(logs).toEqual([]);
   });
 
-  test("does not hide a subrequest allowance failure", async () => {
+  it("does not hide a subrequest allowance failure", async () => {
     const payload = await buildWebhookPayload(
       defaultEntries(),
       "GBP",

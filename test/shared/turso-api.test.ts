@@ -3,7 +3,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Stub } from "@std/testing/mock";
 import { errorResult, okResult } from "#shared/result.ts";
 import { createTursoApi, tursoDbProvider } from "#shared/turso-api.ts";
@@ -79,7 +79,7 @@ const expectCreateRefusal = async (
 };
 
 describe("turso-api", () => {
-  test("refuses a platform row with a blank id or name", async () => {
+  it("refuses a platform row with a blank id or name", async () => {
     for (const [blank, row] of [
       ["DbId", { ...goodDatabase, DbId: "" }],
       ["Name", { ...goodDatabase, Name: "" }],
@@ -93,7 +93,7 @@ describe("turso-api", () => {
     }
   });
 
-  test("refuses a hostname that is not a bare host", async () => {
+  it("refuses a hostname that is not a bare host", async () => {
     await expectCreateRefusal(
       "slash host",
       "Create database returned an invalid response",
@@ -102,7 +102,7 @@ describe("turso-api", () => {
     );
   });
 
-  test("refuses a token reply with a blank jwt", async () => {
+  it("refuses a token reply with a blank jwt", async () => {
     await expectCreateRefusal(
       "blank jwt",
       "Generate database token returned an invalid response",
@@ -112,7 +112,7 @@ describe("turso-api", () => {
     );
   });
 
-  test("names a platform row that answers with another database's name", async () => {
+  it("names a platform row that answers with another database's name", async () => {
     await expectCreateRefusal(
       "renamed row",
       "Create database returned an unexpected name",
@@ -120,7 +120,7 @@ describe("turso-api", () => {
     );
   });
 
-  test("reports when removing an unusable database fails", async () => {
+  it("reports when removing an unusable database fails", async () => {
     await expectCreateRefusal(
       "cleanup refused",
       "Create database returned an invalid response. " +
@@ -130,7 +130,7 @@ describe("turso-api", () => {
     );
   });
 
-  test("reports when removing an unusable database throws", async () => {
+  it("reports when removing an unusable database throws", async () => {
     await expectCreateRefusal(
       "cleanup threw",
       "Create database returned an invalid response. " +
@@ -140,7 +140,7 @@ describe("turso-api", () => {
     );
   });
 
-  test("seeds a new database from an upload when asked", async () => {
+  it("seeds a new database from an upload when asked", async () => {
     const bodies: string[] = [];
     await withMocks(
       () =>
@@ -246,7 +246,7 @@ describeWithEnv(
     ];
 
     for (const { name, reply, run, result, requests } of cases) {
-      test(name, async () => {
+      it(name, async () => {
         const call = await callOf(reply(), run);
 
         expect(call.result).toEqual(result);
@@ -254,7 +254,7 @@ describeWithEnv(
       });
     }
 
-    test("runs both key steps at the named database and at the site's address", async () => {
+    it("runs both key steps at the named database and at the site's address", async () => {
       const named = [
         await callOf(platformReply([]), () =>
           client().invalidateDatabaseTokens("org", "direct-test"),
@@ -290,7 +290,7 @@ describeWithEnv(
       ]);
     });
 
-    test("reports a refused key removal and a refused new key", async () => {
+    it("reports a refused key removal and a refused new key", async () => {
       const invalidated = await callOf(refused, () =>
         client().invalidateDatabaseTokens("org", "direct-test"),
       );

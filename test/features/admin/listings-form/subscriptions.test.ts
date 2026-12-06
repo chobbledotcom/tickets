@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -29,7 +29,7 @@ const whileOffered = async (body: () => Promise<void>): Promise<void> => {
 };
 
 describeWithEnv("listings form subscriptions", { db: true }, () => {
-  test("keeps a recurring price and frequency while subscriptions are offered", () =>
+  it("keeps a recurring price and frequency while subscriptions are offered", () =>
     whileOffered(async () => {
       const row = await createListing(MONTHLY);
       expect([row.recurringPrice, row.recurringInterval]).toEqual([
@@ -38,7 +38,7 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
       ]);
     }));
 
-  test("clears the plan when the operator chooses Never", () =>
+  it("clears the plan when the operator chooses Never", () =>
     whileOffered(async () => {
       const row = await createListing(MONTHLY);
       const cleared = await updateListing(row.id, {
@@ -52,21 +52,21 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
       ]);
     }));
 
-  test("refuses the plan boxes while the feature is off", async () => {
+  it("refuses the plan boxes while the feature is off", async () => {
     await setupStripe();
     expect(await tryCreateListing({ ...MONTHLY, name: "Feature off" })).toEqual(
       { error: t("fields.validation.unshown_field"), ok: false },
     );
   });
 
-  test("refuses a plan while Stripe does not take payments", () =>
+  it("refuses a plan while Stripe does not take payments", () =>
     withSetting(featureSetting("subscriptions"), async () => {
       await expect(createListing(MONTHLY)).rejects.toThrow(
         `create failed: ${t("error.recurring_needs_stripe")}`,
       );
     }));
 
-  test("keeps the stored plan when a save does not offer the boxes", async () => {
+  it("keeps the stored plan when a save does not offer the boxes", async () => {
     let id = 0;
     await whileOffered(async () => {
       id = (await createListing(MONTHLY)).id;
@@ -79,7 +79,7 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
     ]);
   });
 
-  test("lets the owner clear the plan after switching away from Stripe", () =>
+  it("lets the owner clear the plan after switching away from Stripe", () =>
     whileOffered(async () => {
       const row = await createListing(MONTHLY);
       await settings.update.setPaymentProviderNone();
@@ -98,7 +98,7 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
       ]).toEqual([0, 0, ""]);
     }));
 
-  test("refuses a new listing with a recurring price and no frequency", () =>
+  it("refuses a new listing with a recurring price and no frequency", () =>
     whileOffered(async () => {
       await expect(
         createListing({ ...MONTHLY, recurringInterval: "" }),
@@ -107,7 +107,7 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
       );
     }));
 
-  test("refuses an edit that keeps a recurring price and chooses Never", () =>
+  it("refuses an edit that keeps a recurring price and chooses Never", () =>
     whileOffered(async () => {
       const row = await createListing(MONTHLY);
       expect(

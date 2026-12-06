@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
@@ -16,7 +16,7 @@ describeWithEnv(
   },
   () => {
     describe("POST /ticket/:slug", () => {
-      test("blocks checkout when a site-assignment listing has no renewal tier", async () => {
+      it("blocks checkout when a site-assignment listing has no renewal tier", async () => {
         await setupStripe();
         const listing = await createTestListing({
           assignBuiltSite: true,

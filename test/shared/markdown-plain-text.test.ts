@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { markdownToPlainText } from "#shared/markdown-plain-text.ts";
 
 type Case = { markdown: string; name: string; plain: string };
@@ -87,7 +87,7 @@ const cases: readonly Case[] = [
 
 describe("markdownToPlainText", () => {
   for (const { markdown, name, plain } of cases) {
-    test(name, () => {
+    it(name, () => {
       expect(markdownToPlainText(markdown)).toBe(plain);
     });
   }

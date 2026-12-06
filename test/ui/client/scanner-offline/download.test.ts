@@ -11,7 +11,7 @@
  * runs the real built bundle. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   savedEntry,
   whenStatusShows,
@@ -38,7 +38,7 @@ describe("scanner offline download", {
 }, () => {
   const fresh = useScannerSuite();
 
-  test("counts each page's people, stores every page, and forgets both on off", async () => {
+  it("counts each page's people, stores every page, and forgets both on off", async () => {
     const secondPage = Promise.withResolvers<Response>();
     using _fetch = stubFetch(doorWithHeldSecondPage(secondPage.promise));
     const h = fresh();
@@ -61,7 +61,7 @@ describe("scanner offline download", {
     expect(h.window.localStorage.getItem(LIST_KEY)).toBe(null);
   });
 
-  test("stores nothing from a page that lands after the door stopped", async () => {
+  it("stores nothing from a page that lands after the door stopped", async () => {
     const { fetchStub, h, secondPage } = await startHeldDownload(fresh);
     using _fetch = fetchStub;
     toggle(h).click();

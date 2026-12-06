@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { sql } from "#db/sql.ts";
@@ -21,7 +21,7 @@ const successRequest = (query: string): Request =>
   mockRequest(`/payment/success?${query}`);
 
 describeWithEnv("server (payment success details)", { db: true }, () => {
-  test("direct success keeps separators between every stored token", async () => {
+  it("direct success keeps separators between every stored token", async () => {
     const listing = await createStripeListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -61,7 +61,7 @@ describeWithEnv("server (payment success details)", { db: true }, () => {
     assertStringIncludes(html, "/t/first-token+second-token");
   });
 
-  test("redirect encodes separators between every stored token", async () => {
+  it("redirect encodes separators between every stored token", async () => {
     const listing = await createStripeListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -94,7 +94,7 @@ describeWithEnv("server (payment success details)", { db: true }, () => {
     );
   });
 
-  test("an explicit thank-you URL is not replaced on a replay", async () => {
+  it("an explicit thank-you URL is not replaced on a replay", async () => {
     const listing = await createStripeListing({
       maxAttendees: 5,
       thankYouUrl: "https://listing.example.com/thanks",
@@ -132,7 +132,7 @@ describeWithEnv("server (payment success details)", { db: true }, () => {
     assert(!html.includes("https://listing.example.com/thanks"));
   });
 
-  test("a deleted listing adds no made-up thank-you URL on a replay", async () => {
+  it("a deleted listing adds no made-up thank-you URL on a replay", async () => {
     const listing = await createStripeListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -169,7 +169,7 @@ describeWithEnv("server (payment success details)", { db: true }, () => {
     assert(!html.includes("mutated"));
   });
 
-  test("tokens keep the thank-you URL for a visible listing", async () => {
+  it("tokens keep the thank-you URL for a visible listing", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       thankYouUrl: "https://visible.example.com/thanks",
@@ -187,7 +187,7 @@ describeWithEnv("server (payment success details)", { db: true }, () => {
     assertStringIncludes(html, "https://visible.example.com/thanks");
   });
 
-  test("tokens hide the thank-you URL for a concealing package path", async () => {
+  it("tokens hide the thank-you URL for a concealing package path", async () => {
     const group = await createHiddenPackageGroup();
     const listing = await createTestListing({
       groupId: group.id,
@@ -211,7 +211,7 @@ describeWithEnv("server (payment success details)", { db: true }, () => {
     assert(!html.includes("mutated"));
   });
 
-  test("tokens keep separators and omit a multi-listing thank-you URL", async () => {
+  it("tokens keep separators and omit a multi-listing thank-you URL", async () => {
     const [first, second] = await createListingPair({ maxAttendees: 5 });
     const [firstBooking, secondBooking] = await bookAttendeePair(
       [first, second],

@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { settings } from "#db/settings.ts";
 import { apiBookPackage } from "#test/features/api/packages/helpers.ts";
@@ -50,7 +50,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
   };
 
   for (const parent of ["probe-member", "not-a-member"]) {
-    test(`a child guess on a ${parent === "not-a-member" ? "guessed" : "real"} member reads the generic refusal`, async () => {
+    it(`a child guess on a ${parent === "not-a-member" ? "guessed" : "real"} member reads the generic refusal`, async () => {
       const { child, group } = await concealedKit();
       const { body, response } = await apiBookPackage(group.slug, {
         children: [{ parent, quantity: 1, slug: child.slug }],
@@ -61,7 +61,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
   }
 
   for (const slug of ["probe-addon", "no-such-addon"]) {
-    test(`a ${slug === "no-such-addon" ? "guessed" : "real"} child under a bad total reads the generic refusal`, async () => {
+    it(`a ${slug === "no-such-addon" ? "guessed" : "real"} child under a bad total reads the generic refusal`, async () => {
       const { group, member } = await concealedKit();
       const { body, response } = await apiBookPackage(group.slug, {
         children: [{ parent: member.slug, quantity: 1, slug }],
@@ -71,7 +71,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
     });
   }
 
-  test("a real relationship with missing contact fields reads the generic refusal", async () => {
+  it("a real relationship with missing contact fields reads the generic refusal", async () => {
     const { child, group, member } = await concealedKit();
     const { body, response } = await apiBookPackage(
       group.slug,
@@ -85,7 +85,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
     expect(body).toEqual({ error: REFUSED });
   });
 
-  test("a sold-out refusal (409) is re-bodied as the generic 400 refusal", async () => {
+  it("a sold-out refusal (409) is re-bodied as the generic 400 refusal", async () => {
     await settings.update.showPublicApi(true);
     const soldOutDateKit = async (concealed: boolean) => {
       const group = concealed

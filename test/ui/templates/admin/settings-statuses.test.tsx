@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import { t } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
@@ -41,7 +41,7 @@ const PLAIN_STATUS: AttendeeStatus = {
 describe("attendee status templates", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders writable status rows with flags and boundary-aware moves", () => {
+  it("renders writable status rows with flags and boundary-aware moves", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = statusPages.listPage(
       [RESERVED_STATUS, PLAIN_STATUS],
@@ -68,7 +68,7 @@ describe("attendee status templates", () => {
     expectIncludesAll(html, ['title="Move down"', 'title="Move up"']);
   });
 
-  test("keeps status data but removes write controls in read-only mode", () => {
+  it("keeps status data but removes write controls in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = statusPages.listPage([RESERVED_STATUS], OWNER_SESSION);
 
@@ -78,7 +78,7 @@ describe("attendee status templates", () => {
     assert(!html.includes("/move-"));
   });
 
-  test("renders blank create fields with the reservation default", () => {
+  it("renders blank create fields with the reservation default", () => {
     const html = statusPages.newPage(OWNER_SESSION);
 
     assertStringIncludes(html, 'action="/admin/settings/statuses"');
@@ -97,7 +97,7 @@ describe("attendee status templates", () => {
     ]);
   });
 
-  test("prefills every stored edit field", () => {
+  it("prefills every stored edit field", () => {
     const html = String(AttendeeStatusEditPanel({ status: RESERVED_STATUS }));
 
     assertStringIncludes(html, 'action="/admin/settings/statuses/7/edit"');
@@ -107,7 +107,7 @@ describe("attendee status templates", () => {
     assertStringIncludes(html, "Save status");
   });
 
-  test("uses rejected values instead of restoring stored edit fields", () => {
+  it("uses rejected values instead of restoring stored edit fields", () => {
     const values = new FormParams({
       isPublicDefault: "1",
       reservationAmount: "lots",
@@ -129,7 +129,7 @@ describe("attendee status templates", () => {
     expect(html).toMatch(/name="reservationAmount"[^>]*value="lots"/);
   });
 
-  test("gives every field the shape the browser needs", () => {
+  it("gives every field the shape the browser needs", () => {
     const html = statusPages.newPage(OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -140,7 +140,7 @@ describe("attendee status templates", () => {
     ]);
   });
 
-  test("pairs the paid-default and reservation checkboxes so only one can hold", () => {
+  it("pairs the paid-default and reservation checkboxes so only one can hold", () => {
     // Checking either one disables the other and shows why; the server
     // refusal stays the authority for a stale or tampered submit.
     const html = statusPages.newPage(OWNER_SESSION);
@@ -154,13 +154,13 @@ describe("attendee status templates", () => {
     assertStringIncludes(html, t("statuses.error_paid_default_reservation"));
   });
 
-  test("points its guide footer at the statuses part of the guide", () => {
+  it("points its guide footer at the statuses part of the guide", () => {
     const html = statusPages.listPage([PLAIN_STATUS], OWNER_SESSION);
 
     assertStringIncludes(html, 'href="/admin/guide#attendee-statuses"');
   });
 
-  test("keeps every rejected value, not only the ones the stored row had", () => {
+  it("keeps every rejected value, not only the ones the stored row had", () => {
     // The stored status has none of the three flags, so a checkbox that shows
     // as ticked can only have come from what the operator submitted.
     const values = new FormParams({
@@ -179,7 +179,7 @@ describe("attendee status templates", () => {
     expect(inputNamed(html, "isPublicDefault")).not.toContain("checked");
   });
 
-  test("renders a non-dangerous typed-name delete form", () => {
+  it("renders a non-dangerous typed-name delete form", () => {
     const html = statusDeletePage(
       RESERVED_STATUS,
       OWNER_SESSION,
@@ -219,7 +219,7 @@ describe("the delete page of a status attendees hold", () => {
   ): ReturnType<typeof String> =>
     String(retireStatusDeletePage(BUSY_STATUS, retire, OWNER_SESSION, error));
 
-  test("shows the count, a warning, and a required picker of the other statuses", () => {
+  it("shows the count, a warning, and a required picker of the other statuses", () => {
     const html = render({ count: 1, others: [OTHER_STATUS] });
 
     expectIncludesAll(html, [
@@ -237,14 +237,14 @@ describe("the delete page of a status attendees hold", () => {
     ]);
   });
 
-  test("keeps the picker off a status nobody holds", () => {
+  it("keeps the picker off a status nobody holds", () => {
     const html = render(null);
 
     assert(!html.includes('name="reassignStatusId"'));
     assert(!html.includes(t("statuses.delete.warning")));
   });
 
-  test("renders a non-dangerous delete button for every kind of retire", () => {
+  it("renders a non-dangerous delete button for every kind of retire", () => {
     for (const retire of [
       null,
       { count: 1, others: [OTHER_STATUS] },
@@ -256,17 +256,17 @@ describe("the delete page of a status attendees hold", () => {
     }
   });
 
-  test("renders a rejected submit's error", () => {
+  it("renders a rejected submit's error", () => {
     const html = render(null, "No one may hold nothing");
 
     assertStringIncludes(html, "No one may hold nothing");
   });
 
-  test("leaves the error box out when the operator just opened the page", () => {
+  it("leaves the error box out when the operator just opened the page", () => {
     assert(!render(null).includes("error"));
   });
 
-  test("says the save's prerequisite beside the confirmation for a default status", () => {
+  it("says the save's prerequisite beside the confirmation for a default status", () => {
     const html = render({
       blocked: "Choose another paid default before deleting this status",
     });

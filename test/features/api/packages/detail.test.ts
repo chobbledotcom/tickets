@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { updateListing } from "#db/listings/records.ts";
@@ -28,7 +28,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     await settings.update.showPublicApi(true);
   });
 
-  test("GET returns 404 for an unknown slug and for a non-package group", async () => {
+  it("GET returns 404 for an unknown slug and for a non-package group", async () => {
     const missing = await apiGet("/api/packages/nope");
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: "Package not found" });
@@ -37,7 +37,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect((await apiGet(`/api/packages/${regular.slug}`)).status).toBe(404);
   });
 
-  test("GET reports a fixed bundle's price, cap, and members", async () => {
+  it("GET reports a fixed bundle's price, cap, and members", async () => {
     const { group } = await fixedPackage("Fixed Kit", "fixed-kit");
     const response = await apiGet(`/api/packages/${group.slug}`);
     expect(response.status).toBe(200);
@@ -56,7 +56,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     ]);
   });
 
-  test("GET publishes the bundle floor a raised member minimum sets", async () => {
+  it("GET publishes the bundle floor a raised member minimum sets", async () => {
     // An owner can raise a member's per-purchase minimum after the package
     // was saved. One bundle serves A 2 of the 3 units it now demands, so
     // counts 2–5 are the only valid ones and the GET must say so — a client
@@ -81,7 +81,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     );
   });
 
-  test("GET and POST answer 404 once the raised minimum passes the bundle cap", async () => {
+  it("GET and POST answer 404 once the raised minimum passes the bundle cap", async () => {
     // No count survives both refusals: the fold refuses every count below
     // the member's minimum and the cap refuses every count at or above it.
     // The bundle is unbookable, so both endpoints answer 404 the way they
@@ -117,7 +117,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect((await apiBookPackage(group.slug)).response.status).toBe(404);
   });
 
-  test("GET prices each offered day count for a customisable bundle, per-day overrides included", async () => {
+  it("GET prices each offered day count for a customisable bundle, per-day overrides included", async () => {
     const { group } = await customisablePackage("Flex Kit", "flex-api-kit");
     const response = await apiGet(`/api/packages/${group.slug}`);
     expect(response.status).toBe(200);
@@ -133,7 +133,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(pkg.availableDates.length).toBeGreaterThan(0);
   });
 
-  test("GET lists a parent member's children and hides a hidden package's members", async () => {
+  it("GET lists a parent member's children and hides a hidden package's members", async () => {
     const { a, group } = await fixedPackage("Parent Kit", "parent-kit");
     const child = await createTestListing({
       maxAttendees: 10,
@@ -159,7 +159,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(hidden.name).toBe("Parent Kit");
   });
 
-  test("GET gives a daily child its available dates", async () => {
+  it("GET gives a daily child its available dates", async () => {
     const { boat, group } = await customisablePackage(
       "Daily child kit",
       "daily-child-kit",
@@ -179,7 +179,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(publicChild.availableDates.length).toBeGreaterThan(0);
   });
 
-  test("GET includes the unavoidable child charge in the bundle price", async () => {
+  it("GET includes the unavoidable child charge in the bundle price", async () => {
     // The fold books children totalling each parent member's quantity (a sole
     // bookable child is auto-selected), so the advertised bundle total must
     // carry each parent member's cheapest bookable child: A's own 1000 × 2
@@ -215,7 +215,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(repriced.priceMinor).toBe(3900);
   });
 
-  test("GET merges a member's child fields into the package fields", async () => {
+  it("GET merges a member's child fields into the package fields", async () => {
     // The package reports every field that its own booking path requires.
     const { a, group } = await fixedPackage("Hidden Fields", "hidden-fields");
     const child = await createTestListing({
@@ -235,7 +235,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(pkg.fields).toBe("email,phone");
   });
 
-  test("GET drops day counts no member's required child can serve", async () => {
+  it("GET drops day counts no member's required child can serve", async () => {
     // The flex members share spans {1,2}, but the boat's only add-on is a
     // fixed 2-day daily child — a 1-day bundle could never fold, so it must
     // not be advertised (the web selector applies the same constraint).
@@ -257,7 +257,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(pkg.dayCounts).toEqual([{ days: 2, priceMinor: 2600 }]);
   });
 
-  test("a member's required-child capacity bounds the package cap and the booking refusal", async () => {
+  it("a member's required-child capacity bounds the package cap and the booking refusal", async () => {
     // The member has 10 spots, but its add-ons can only serve 2 units — a
     // 3-bundle order could never fold, so neither GET nor POST may offer it.
     const group = await createTestGroup({
@@ -302,7 +302,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect((await bookingRows(child.id))[0]!.quantity).toBe(2);
   });
 
-  test("a child's capped group bounds the API cap like the web page", async () => {
+  it("a child's capped group bounds the API cap like the web page", async () => {
     // The add-on has plenty of own capacity but sits in a capped group with 1
     // spot: the API's cap must see that shared pool exactly as the web render
     // does (the group maps cover members AND children), so it advertises 1 —
@@ -335,7 +335,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(pkg.maxPurchasable).toBe(1);
   });
 
-  test("package dates are constrained by a daily member's required children", async () => {
+  it("package dates are constrained by a daily member's required children", async () => {
     // A package books every member together, so a date the member's sole
     // required add-on can't serve (it is bookable only on Mondays) must not
     // be advertised — the fold would reject it at submit.
@@ -371,7 +371,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     }
   });
 
-  test("GET prices a two-day span with only its bookable children", async () => {
+  it("GET prices a two-day span with only its bookable children", async () => {
     // A child alternative that cannot serve the chosen span is not free —
     // its missing day price must not drag the bundle minimum down to 500.
     // The fold prices the sole span-compatible child: 500 + 2000 = 2500.
@@ -412,7 +412,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     ).toBe(2500);
   });
 
-  test("two parents sharing one sole add-on aggregate their demand in the cap", async () => {
+  it("two parents sharing one sole add-on aggregate their demand in the cap", async () => {
     // One bundle folds BOTH members' units into the same sole add-on, so its
     // 2 spots serve exactly 1 bundle — the per-member caps each read 2 and
     // their minimum would advertise 2, a count the fold rejects.
@@ -428,7 +428,7 @@ describeWithEnv("API package detail", { db: true }, () => {
     expect(await packageCap(group.slug)).toBe(1);
   });
 
-  test("two parents whose add-on choices all draw one capped pool aggregate demand", async () => {
+  it("two parents whose add-on choices all draw one capped pool aggregate demand", async () => {
     // Each member offers a CHOICE of two add-ons, but every choice sits in
     // the same capped group (2 spots): one bundle folds 2 child units into
     // that pool whichever add-ons the buyer picks, so only 1 bundle fits —

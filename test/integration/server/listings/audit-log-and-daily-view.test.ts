@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -24,7 +24,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("audit logging (listing edit)", () => {
-      test("logs activity when listing is updated", async () => {
+      it("logs activity when listing is updated", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           thankYouUrl: "https://example.com",
@@ -98,7 +98,7 @@ describeWithEnv(
         return { html, listing };
       };
 
-      test("shows date selector dropdown for daily listings", async () => {
+      it("shows date selector dropdown for daily listings", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(
@@ -114,7 +114,7 @@ describeWithEnv(
         );
       });
 
-      test("shows Date column header for daily listings", async () => {
+      it("shows Date column header for daily listings", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(
@@ -124,7 +124,7 @@ describeWithEnv(
         assertStringIncludes(html, "<th>Date</th>");
       });
 
-      test("does not show Date column for standard listings", async () => {
+      it("does not show Date column for standard listings", async () => {
         const { listing, cookie } = await setupListingAndLogin();
 
         const response = await awaitTestRequest(
@@ -137,7 +137,7 @@ describeWithEnv(
         assert(!html.includes("<th>Date</th>"));
       });
 
-      test("filters attendees by ?date= parameter", async () => {
+      it("filters attendees by ?date= parameter", async () => {
         const listing = await createDailyListingWithAttendees();
 
         // Filter to date1 — should show 2 attendees (User A and User B)
@@ -149,7 +149,7 @@ describeWithEnv(
         assert(!html.includes("User C"));
       });
 
-      test("filters attendees by ?date= showing other date", async () => {
+      it("filters attendees by ?date= showing other date", async () => {
         const listing = await createDailyListingWithAttendees();
 
         // Filter to date2 — should show 1 attendee (User C)
@@ -161,7 +161,7 @@ describeWithEnv(
         assert(!html.includes("User A"));
       });
 
-      test("scopes the roster to the active date on the Attendees tab", async () => {
+      it("scopes the roster to the active date on the Attendees tab", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(
@@ -178,7 +178,7 @@ describeWithEnv(
         );
       });
 
-      test("shows total count without date filter", async () => {
+      it("shows total count without date filter", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(`/admin/listing/${listing.id}`);
@@ -186,7 +186,7 @@ describeWithEnv(
         expectIncludesAll(html, ["(total)", "Capacity of"]);
       });
 
-      test("date filter composes with check-in filter", async () => {
+      it("date filter composes with check-in filter", async () => {
         const listing = await createDailyListingWithAttendees();
 
         // Filter to date1 + checked out — should show both since none are checked in
@@ -198,7 +198,7 @@ describeWithEnv(
         assert(!html.includes("User C"));
       });
 
-      test("ignores a malformed ?date= and shows all attendees", async () => {
+      it("ignores a malformed ?date= and shows all attendees", async () => {
         const listing = await createDailyListingWithAttendees();
         // A bogus date is rejected rather than treated as a filter, so the roster
         // is not emptied — every date's attendees still show.
@@ -209,7 +209,7 @@ describeWithEnv(
         expectIncludesAll(html, ["User A", "User C"]);
       });
 
-      test("shows a date-scoped capacity summary on the roster, only when dated", async () => {
+      it("shows a date-scoped capacity summary on the roster, only when dated", async () => {
         const listing = await createDailyListingWithAttendees();
         // With a valid date the roster carries the per-date capacity summary
         // (the Overview tab only ever shows whole-listing totals).
@@ -226,7 +226,7 @@ describeWithEnv(
         assert(!undated.includes('class="listing-details-table"'));
       });
 
-      test("ignores ?date= for standard listings", async () => {
+      it("ignores ?date= for standard listings", async () => {
         const { listing, cookie } = await setupListingAndLogin();
         await createTestAttendee(
           listing.id,
@@ -245,14 +245,14 @@ describeWithEnv(
         assert(!html.includes("<th>Date</th>"));
       });
 
-      test("CSV export includes Date column for daily listings", async () => {
+      it("CSV export includes Date column for daily listings", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(`/admin/listing/${listing.id}/export`);
         await expectHtmlResponse(response, 200, "Date,Name,Email");
       });
 
-      test("CSV export excludes Date column for standard listings", async () => {
+      it("CSV export excludes Date column for standard listings", async () => {
         const { listing, cookie } = await setupListingAndLogin();
         await createTestAttendee(
           listing.id,
@@ -265,7 +265,7 @@ describeWithEnv(
         expect(csv.startsWith("Name,Email")).toBe(true);
       });
 
-      test("CSV export filters by ?date= for daily listings", async () => {
+      it("CSV export filters by ?date= for daily listings", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(
@@ -276,7 +276,7 @@ describeWithEnv(
         assert(!csv.includes("User A"));
       });
 
-      test("CSV export filename includes date when filtered", async () => {
+      it("CSV export filename includes date when filtered", async () => {
         const listing = await createDailyListingWithAttendees();
 
         const response = await adminGet(
@@ -286,7 +286,7 @@ describeWithEnv(
         expectIncludesAll(disposition, [validDate1, "_attendees.csv"]);
       });
 
-      test("Export CSV link includes ?date= when filter is active", async () => {
+      it("Export CSV link includes ?date= when filter is active", async () => {
         const { listing, html } = await fetchDate1Roster();
         assertStringIncludes(
           html,
@@ -294,7 +294,7 @@ describeWithEnv(
         );
       });
 
-      test("filter links preserve ?date= query parameter", async () => {
+      it("filter links preserve ?date= query parameter", async () => {
         const { listing, html } = await fetchDate1Roster();
         // The shared filter bar injects its links raw, so the ampersand
         // between the query parameters is not entity-escaped.

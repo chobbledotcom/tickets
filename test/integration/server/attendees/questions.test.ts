@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import {
@@ -22,7 +22,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("edit attendee questions", () => {
-      test("shows questions on edit page", async () => {
+      it("shows questions on edit page", async () => {
         const { attendee } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",
@@ -38,7 +38,7 @@ describeWithEnv(
         );
       });
 
-      test("resolves a question text's img#N reference on the edit page", async () => {
+      it("resolves a question text's img#N reference on the edit page", async () => {
         const image = await makeImage("SizePoster");
         const { attendee } = await setupListingWithQuestion(
           `Choose a size. ![SizePoster](img#${image.id})`,
@@ -56,7 +56,7 @@ describeWithEnv(
         assert(!html.includes("img#"));
       });
 
-      test("pre-selects existing answer on edit page", async () => {
+      it("pre-selects existing answer on edit page", async () => {
         const { attendee, a1, q } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",
@@ -73,7 +73,7 @@ describeWithEnv(
         );
       });
 
-      test("does not show questions when listing has none", async () => {
+      it("does not show questions when listing has none", async () => {
         const listing = await createTestListing({ maxAttendees: 100 });
         const attendee = await createTestAttendee(
           listing.id,
@@ -86,7 +86,7 @@ describeWithEnv(
         assert(!html.includes("custom-question"));
       });
 
-      test("saves selected answer on edit", async () => {
+      it("saves selected answer on edit", async () => {
         const { attendee, q, a2 } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",
@@ -97,7 +97,7 @@ describeWithEnv(
         ]);
       });
 
-      test("updates answer from one option to another", async () => {
+      it("updates answer from one option to another", async () => {
         const { attendee, q, a1, a2 } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",
@@ -109,7 +109,7 @@ describeWithEnv(
         ]);
       });
 
-      test("preserves an omitted booking answer and clears a submitted blank", async () => {
+      it("preserves an omitted booking answer and clears a submitted blank", async () => {
         const { attendee, q, a1 } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",
@@ -130,7 +130,7 @@ describeWithEnv(
         expect(await attendeeAnswerIds(attendee.id)).toEqual([]);
       });
 
-      test("ignores invalid answer ID for question", async () => {
+      it("ignores invalid answer ID for question", async () => {
         const { attendee, q } = await setupListingWithQuestion(
           "T-shirt size?",
           "Small",

@@ -13,7 +13,7 @@
  *   - `#test-utils/servicing.ts` wraps it as `createTestServicingEvent`.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getDb, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -43,7 +43,7 @@ const bookingRows = (listingId: number) =>
   );
 
 describeWithEnv("servicing §3 — creation", { db: true }, () => {
-  test("creating a servicing event persists name, bookings and kind", async () => {
+  it("creating a servicing event persists name, bookings and kind", async () => {
     const { a, b, event } = await createAnnualInspectionPair();
     expect(await kindOf(event.id)).toBe(SERVICING_KIND);
 
@@ -59,7 +59,7 @@ describeWithEnv("servicing §3 — creation", { db: true }, () => {
     expect(Number(bRows[0]!.quantity)).toBe(1);
   });
 
-  test("a crafted servicing POST cannot smuggle customer-only fields", async () => {
+  it("a crafted servicing POST cannot smuggle customer-only fields", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const event = await createTestServicingEvent({
       ...SMUGGLED_CONTACT_FIELDS,
@@ -70,7 +70,7 @@ describeWithEnv("servicing §3 — creation", { db: true }, () => {
     await expectLogisticsDisabled(event.id);
   });
 
-  test("a servicing event's stored token index is the HMAC of its ticket token", async () => {
+  it("a servicing event's stored token index is the HMAC of its ticket token", async () => {
     const { event } = await createServicingHold();
     const { hmacHash } = await import("#crypto/hashing.ts");
     // A real (non-empty) token, and the stored index is exactly its HMAC — so a
@@ -81,7 +81,7 @@ describeWithEnv("servicing §3 — creation", { db: true }, () => {
     );
   });
 
-  test("creating a servicing event records no contact activity", async () => {
+  it("creating a servicing event records no contact activity", async () => {
     const { getVisits, hashEmail } = await import("#db/contact-preferences.ts");
     const listing = await createTestListing({ maxAttendees: 10 });
     await createTestServicingEvent({
@@ -96,14 +96,14 @@ describeWithEnv("servicing §3 — creation", { db: true }, () => {
     expect(prefs).toBeNull();
   });
 
-  test("servicing event stores empty contact fields (only name in the PII blob)", async () => {
+  it("servicing event stores empty contact fields (only name in the PII blob)", async () => {
     const { listing } = await createServicingHold({ name: "Deep Clean" });
     const decrypted = await decryptFirstServicingAttendee(listing.id);
     expect(decrypted?.name).toBe("Deep Clean");
     expectEmptyContactFields(decrypted);
   });
 
-  test("servicing create is all-or-nothing across multiple bookings", async () => {
+  it("servicing create is all-or-nothing across multiple bookings", async () => {
     const [a, b] = await createDailyListingPair("Cap1", "Cap1-b", 1);
     await createServicingHold({
       date: "2026-07-01",
@@ -127,7 +127,7 @@ describeWithEnv("servicing §3 — creation", { db: true }, () => {
     expect((await servicingRowsForListing(b.id)).length).toBe(0);
   });
 
-  test("creating a servicing event rejects non-positive held quantities", async () => {
+  it("creating a servicing event rejects non-positive held quantities", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     await expectRejects(
       createTestServicingEvent({
@@ -138,7 +138,7 @@ describeWithEnv("servicing §3 — creation", { db: true }, () => {
     );
   });
 
-  test("creating a servicing event rejects a hold that does not fit", async () => {
+  it("creating a servicing event rejects a hold that does not fit", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 1,
       name: "Overbooked Listing",

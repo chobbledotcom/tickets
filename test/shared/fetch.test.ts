@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   apiErrorMessage,
   fetchText,
@@ -12,7 +12,7 @@ import {
 } from "#shared/subrequest-budget.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 
-test("adds the JSON content type to authentication headers", () => {
+it("adds the JSON content type to authentication headers", () => {
   expect(jsonHeaders({ Authorization: "Bearer token" })).toEqual({
     Authorization: "Bearer token",
     "Content-Type": "application/json",
@@ -20,7 +20,7 @@ test("adds the JSON content type to authentication headers", () => {
 });
 
 describe("fetchText", () => {
-  test("returns status, ok, text, and headers from a successful response", async () => {
+  it("returns status, ok, text, and headers from a successful response", async () => {
     using _fetch = stubFetch(
       new Response('{"id":1}', {
         headers: { "Content-Type": "application/json" },
@@ -36,7 +36,7 @@ describe("fetchText", () => {
     expect(result.headers.get("Content-Type")).toBe("application/json");
   });
 
-  test("returns ok false for error status codes", async () => {
+  it("returns ok false for error status codes", async () => {
     using _fetch = stubFetch(new Response("Not Found", { status: 404 }));
 
     const result = await fetchText("https://example.com/missing");
@@ -46,7 +46,7 @@ describe("fetchText", () => {
     expect(result.text).toBe("Not Found");
   });
 
-  test("handles empty response body", async () => {
+  it("handles empty response body", async () => {
     using _fetch = stubFetch(new Response(null, { status: 204 }));
 
     const result = await fetchText("https://example.com/empty", undefined, 0);
@@ -56,7 +56,7 @@ describe("fetchText", () => {
     expect(result.text).toBe("");
   });
 
-  test("accepts a response body at the byte limit", async () => {
+  it("accepts a response body at the byte limit", async () => {
     using _fetch = stubFetch(new Response("four"));
 
     const result = await fetchText("https://example.com/limited", undefined, 4);
@@ -64,7 +64,7 @@ describe("fetchText", () => {
     expect(result.text).toBe("four");
   });
 
-  test("cancels a response body above the byte limit", async () => {
+  it("cancels a response body above the byte limit", async () => {
     let cancelled = false;
     const body = new ReadableStream<Uint8Array>({
       cancel: () => {
@@ -83,7 +83,7 @@ describe("fetchText", () => {
     expect(cancelled).toBe(true);
   });
 
-  test("forwards request init options", async () => {
+  it("forwards request init options", async () => {
     using fetchStub = stubFetch(new Response("ok"));
 
     await fetchText("https://example.com/post", {
@@ -102,7 +102,7 @@ describe("fetchText", () => {
     expect(init?.body).toBe("payload");
   });
 
-  test("propagates fetch errors", async () => {
+  it("propagates fetch errors", async () => {
     using _fetch = stubFetch(new TypeError("Network error"));
 
     await expect(fetchText("https://example.com/fail")).rejects.toThrow(
@@ -110,7 +110,7 @@ describe("fetchText", () => {
     );
   });
 
-  test("counts one external subrequest", async () => {
+  it("counts one external subrequest", async () => {
     using _fetch = stubFetch(new Response("ok"));
 
     await runWithSubrequestBudget(async () => {
@@ -125,7 +125,7 @@ describe("fetchText", () => {
 });
 
 describe("parseApiError", () => {
-  test("extracts the 'message' field and reports ok:false", () => {
+  it("extracts the 'message' field and reports ok:false", () => {
     const result = parseApiError(
       { status: 400, text: '{"message":"Bad input"}' },
       "Turso",
@@ -136,7 +136,7 @@ describe("parseApiError", () => {
     });
   });
 
-  test("falls back to the 'error' field when 'message' is absent", () => {
+  it("falls back to the 'error' field when 'message' is absent", () => {
     const result = parseApiError(
       { status: 500, text: '{"error":"boom"}' },
       "Deploy",
@@ -144,7 +144,7 @@ describe("parseApiError", () => {
     expect(result).toEqual({ error: "Deploy failed (500): boom", ok: false });
   });
 
-  test("prefers 'message' over 'error' (first matching key wins)", () => {
+  it("prefers 'message' over 'error' (first matching key wins)", () => {
     const result = parseApiError(
       { status: 422, text: '{"message":"primary","error":"secondary"}' },
       "Bunny",
@@ -152,7 +152,7 @@ describe("parseApiError", () => {
     expect(result.error).toBe("Bunny failed (422): primary");
   });
 
-  test("honours a custom key list", () => {
+  it("honours a custom key list", () => {
     const result = parseApiError(
       { status: 403, text: '{"detail":"nope","message":"ignored"}' },
       "Custom",
@@ -161,7 +161,7 @@ describe("parseApiError", () => {
     expect(result.error).toBe("Custom failed (403): nope");
   });
 
-  test("uses the raw text when the body is not JSON", () => {
+  it("uses the raw text when the body is not JSON", () => {
     const result = parseApiError(
       { status: 502, text: "Bad Gateway" },
       "Upstream",
@@ -169,7 +169,7 @@ describe("parseApiError", () => {
     expect(result.error).toBe("Upstream failed (502): Bad Gateway");
   });
 
-  test("uses the raw text when JSON has no matching key", () => {
+  it("uses the raw text when JSON has no matching key", () => {
     const result = parseApiError(
       { status: 400, text: '{"unexpected":"shape"}' },
       "Api",
@@ -179,7 +179,7 @@ describe("parseApiError", () => {
 });
 
 describe("apiErrorMessage", () => {
-  test("joins the messages of an errors array (SendGrid's shape)", () => {
+  it("joins the messages of an errors array (SendGrid's shape)", () => {
     expect(
       apiErrorMessage(
         '{"errors":[{"message":"first","field":"from"},{"message":"second"}]}',
@@ -188,13 +188,13 @@ describe("apiErrorMessage", () => {
     ).toBe("first; second");
   });
 
-  test("accepts plain-string entries in an error array", () => {
+  it("accepts plain-string entries in an error array", () => {
     expect(apiErrorMessage('{"errors":["bad key"]}', ["errors"])).toBe(
       "bad key",
     );
   });
 
-  test("skips array entries that carry no message", () => {
+  it("skips array entries that carry no message", () => {
     expect(
       apiErrorMessage('{"errors":[null,{"code":9},{"message":"kept"}]}', [
         "errors",
@@ -202,23 +202,23 @@ describe("apiErrorMessage", () => {
     ).toBe("kept");
   });
 
-  test("returns the raw text when no array entry carries a message", () => {
+  it("returns the raw text when no array entry carries a message", () => {
     expect(apiErrorMessage('{"errors":[{"code":9}]}', ["errors"])).toBe(
       '{"errors":[{"code":9}]}',
     );
   });
 
-  test("skips an empty-string message and tries the next key", () => {
+  it("skips an empty-string message and tries the next key", () => {
     expect(apiErrorMessage('{"message":"","error":"boom"}')).toBe("boom");
   });
 
-  test("ignores a non-string message value", () => {
+  it("ignores a non-string message value", () => {
     expect(apiErrorMessage('{"message":{"nested":true}}')).toBe(
       '{"message":{"nested":true}}',
     );
   });
 
-  test("returns the raw text for a non-object JSON body", () => {
+  it("returns the raw text for a non-object JSON body", () => {
     expect(apiErrorMessage("null")).toBe("null");
   });
 });

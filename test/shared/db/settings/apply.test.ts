@@ -2,7 +2,7 @@
  *  the country setting derives. */
 
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -11,7 +11,7 @@ import { seedCountry, testWithSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("db > settings > apply", { db: true }, () => {
   describe("the settings key registry", () => {
-    test("excludes retired maintenance timestamps from settings snapshots", () => {
+    it("excludes retired maintenance timestamps from settings snapshots", () => {
       expect(
         ALL_SETTINGS_KEYS.filter(
           (key) =>
@@ -28,12 +28,12 @@ describeWithEnv("db > settings > apply", { db: true }, () => {
       settings.clearTestOverrides();
     });
 
-    test("getTimezoneCached returns default when no cache exists", () => {
+    it("getTimezoneCached returns default when no cache exists", () => {
       settings.invalidateCache();
       expect(settings.timezone).toBe("Europe/London");
     });
 
-    test("getTimezoneFromDb returns default when no country is stored", async () => {
+    it("getTimezoneFromDb returns default when no country is stored", async () => {
       await getDb().execute(
         sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.COUNTRY}`,
       );
@@ -42,7 +42,7 @@ describeWithEnv("db > settings > apply", { db: true }, () => {
       expect(value).toBe("Europe/London");
     });
 
-    test("getTimezoneCached reads default from TTL cache when no country is stored", async () => {
+    it("getTimezoneCached reads default from TTL cache when no country is stored", async () => {
       await getDb().execute(
         sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.COUNTRY}`,
       );
@@ -51,7 +51,7 @@ describeWithEnv("db > settings > apply", { db: true }, () => {
       expect(settings.timezone).toBe("Europe/London");
     });
 
-    test("getTimezoneCached returns value after getTimezoneFromDb populates cache", async () => {
+    it("getTimezoneCached returns value after getTimezoneFromDb populates cache", async () => {
       await seedCountry("US");
       await settings.loadKeys([CONFIG_KEYS.COUNTRY]);
       const value = settings.timezone;
@@ -59,7 +59,7 @@ describeWithEnv("db > settings > apply", { db: true }, () => {
       expect(settings.timezone).toBe("America/New_York");
     });
 
-    test("getTimezoneCached reads from TTL cache when permanent cache is empty", async () => {
+    it("getTimezoneCached reads from TTL cache when permanent cache is empty", async () => {
       await seedCountry("JP");
       await settings.loadKeys([CONFIG_KEYS.COUNTRY]);
       settings.getCachedRaw(CONFIG_KEYS.COUNTRY);
@@ -74,7 +74,7 @@ describeWithEnv("db > settings > apply", { db: true }, () => {
       },
     );
 
-    test("getTimezoneFromDb returns permanent cache when set", () => {
+    it("getTimezoneFromDb returns permanent cache when set", () => {
       const value = settings.timezone;
       const cached = settings.timezone;
       expect(cached).toBe(value);

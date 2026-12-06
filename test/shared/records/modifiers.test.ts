@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import type { ModifierInput } from "#db/modifiers.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
@@ -60,14 +60,14 @@ const updateAnswer = async (id: number, overrides: Partial<ModifierInput>) => {
 };
 
 describeWithEnv("the modifier rule", { db: true }, () => {
-  test("asks a promo-code modifier for its code", async () => {
+  it("asks a promo-code modifier for its code", async () => {
     expect([
       await createError({ trigger: "code" }),
       await createError({ code: "SAVE", trigger: "code" }),
     ]).toEqual([NEEDS_CODE, null]);
   });
 
-  test("refuses an opt-in add-on that needs previous bookings", async () => {
+  it("refuses an opt-in add-on that needs previous bookings", async () => {
     expect([
       await createError({ minVisits: 1, trigger: "optional" }),
       await createError({ minVisits: 0, trigger: "optional" }),
@@ -75,11 +75,11 @@ describeWithEnv("the modifier rule", { db: true }, () => {
     ]).toEqual([NO_VISITS, null, null]);
   });
 
-  test("lets a new opt-in add-on through, since it has no links yet", async () => {
+  it("lets a new opt-in add-on through, since it has no links yet", async () => {
     expect(await createError({ trigger: "optional" })).toBe(null);
   });
 
-  test("refuses an opt-in add-on its stored listing links reach only through a child", async () => {
+  it("refuses an opt-in add-on its stored listing links reach only through a child", async () => {
     const modifier = await modifierOnChild("listings");
 
     expect(await updateAnswer(modifier.id, { trigger: "optional" })).toBe(
@@ -87,7 +87,7 @@ describeWithEnv("the modifier rule", { db: true }, () => {
     );
   });
 
-  test("refuses an opt-in add-on its stored group links reach only through a child", async () => {
+  it("refuses an opt-in add-on its stored group links reach only through a child", async () => {
     const modifier = await modifierOnChild("groups");
 
     expect(
@@ -95,7 +95,7 @@ describeWithEnv("the modifier rule", { db: true }, () => {
     ).toBe(childOnly("Extra"));
   });
 
-  test("skips the reach check for an inactive or automatic modifier", async () => {
+  it("skips the reach check for an inactive or automatic modifier", async () => {
     const modifier = await modifierOnChild("listings");
 
     expect([
@@ -106,7 +106,7 @@ describeWithEnv("the modifier rule", { db: true }, () => {
 });
 
 describeRecord(modifierRecord, "Modifier", "Modifier name", () => {
-  test("creates a modifier and logs it with the modifier name", async () => {
+  it("creates a modifier and logs it with the modifier name", async () => {
     await expectWrittenAndLogged(
       modifierRecord.create(modifierInput({ name: "Booking fee" })),
       { name: "Booking fee" },

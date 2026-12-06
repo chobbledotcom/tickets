@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { TextField } from "#templates/components/text-field.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("TextField", () => {
-  test("renders a labelled text input capped at the shared input length", () => {
+  it("renders a labelled text input capped at the shared input length", () => {
     const html = String(
       TextField({
         label: "Business email",
@@ -20,7 +20,7 @@ describe("TextField", () => {
     );
   });
 
-  test("caps email and url inputs at the same shared length", () => {
+  it("caps email and url inputs at the same shared length", () => {
     const html = String(
       <>
         {TextField({ label: "Your email", name: "email", type: "email" })}
@@ -34,7 +34,7 @@ describe("TextField", () => {
     ]);
   });
 
-  test("keeps an explicitly declared maxlength over the default", () => {
+  it("keeps an explicitly declared maxlength over the default", () => {
     const html = String(
       TextField({
         label: "Postcode",
@@ -48,7 +48,7 @@ describe("TextField", () => {
     assert(!html.includes(`maxlength="${MAX_INPUT_LENGTH}"`));
   });
 
-  test("carries value, placeholder, and required when given", () => {
+  it("carries value, placeholder, and required when given", () => {
     const html = String(
       TextField({
         label: "Display name",
@@ -65,7 +65,7 @@ describe("TextField", () => {
     );
   });
 
-  test("marks duplicate-preview fields and carries numeric bounds", () => {
+  it("marks duplicate-preview fields and carries numeric bounds", () => {
     const html = String(
       TextField({
         duplicate: true,
@@ -83,7 +83,7 @@ describe("TextField", () => {
     );
   });
 
-  test("caps a password input at the shared length until a caller narrows it", () => {
+  it("caps a password input at the shared length until a caller narrows it", () => {
     // The cap is this component's default for every type: short single-line
     // values are its norm, so an unset maxlength never ships uncapped.
     const html = String(

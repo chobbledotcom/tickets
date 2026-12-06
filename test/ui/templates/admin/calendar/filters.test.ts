@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { calendarAttendee, calendarDate, calendarHtml } from "./helpers.ts";
@@ -11,7 +11,7 @@ describe("adminCalendarPage filters", () => {
     { assignedDeliveries: 0, id: 5, initials: "JD", name: "Jamie Doe" },
   ];
 
-  test("links inactive agent options to the attendee list", () => {
+  it("links inactive agent options to the attendee list", () => {
     const html = calendarHtml({ agents });
     expectIncludesAll(html, [
       'href="/admin/calendar?agent=5#attendees"',
@@ -19,7 +19,7 @@ describe("adminCalendarPage filters", () => {
     ]);
   });
 
-  test("shows the active agent as plain text", () => {
+  it("shows the active agent as plain text", () => {
     const html = calendarHtml({ agentFilter: 5, agents });
     assertStringIncludes(html, "<strong><u>Jamie Doe</u></strong>");
     assert(!html.includes('href="/admin/calendar?agent=5#attendees"'));
@@ -29,7 +29,7 @@ describe("adminCalendarPage filters", () => {
     ]);
   });
 
-  test("keeps the selected date when the agent changes but drops the viewed month", () => {
+  it("keeps the selected date when the agent changes but drops the viewed month", () => {
     const html = calendarHtml({
       agentFilter: 5,
       agents,
@@ -42,7 +42,7 @@ describe("adminCalendarPage filters", () => {
     ]);
   });
 
-  test("keeps the active agent in date, month, export and check-in links", () => {
+  it("keeps the active agent in date, month, export and check-in links", () => {
     const html = calendarHtml({
       agentFilter: 5,
       agents,

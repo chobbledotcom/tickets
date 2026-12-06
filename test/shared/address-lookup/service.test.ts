@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import {
   computeAddressSearchIndex,
   getCachedAddresses,
@@ -38,7 +38,7 @@ describeWithEnv("address lookup service", { db: true }, () => {
     settings.setForTest({ address_lookup_api_key: "test-api-key" });
   });
 
-  test("rejects a search the provider's rules can't normalise", async () => {
+  it("rejects a search the provider's rules can't normalise", async () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const outcome = await lookupAddresses("easypostcodes", "not a postcode");
     expect(outcome).toEqual({
@@ -48,7 +48,7 @@ describeWithEnv("address lookup service", { db: true }, () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("fetches on a miss, using the stored API key, and caches the result", async () => {
+  it("fetches on a miss, using the stored API key, and caches the result", async () => {
     let sentKey: string | null = null;
     using _fetch = stubFetch((_url, init) => {
       sentKey = new Headers(init?.headers).get("Key");
@@ -67,7 +67,7 @@ describeWithEnv("address lookup service", { db: true }, () => {
     expect(await getCachedAddresses(index)).toEqual([DOWNING_STREET_MATCH]);
   });
 
-  test("serves a cached search without touching the provider", async () => {
+  it("serves a cached search without touching the provider", async () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const index = await computeAddressSearchIndex("easypostcodes", "SW1A 2AA");
     await storeCachedAddresses(index, [
@@ -84,7 +84,7 @@ describeWithEnv("address lookup service", { db: true }, () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("serves a cached empty result without re-fetching", async () => {
+  it("serves a cached empty result without re-fetching", async () => {
     using fetchStub = stubFetch(new Error("should not be called"));
     const index = await computeAddressSearchIndex("easypostcodes", "ZZ99 9ZZ");
     await storeCachedAddresses(index, []);
@@ -95,7 +95,7 @@ describeWithEnv("address lookup service", { db: true }, () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("a provider failure logs the detail and reports a generic error", async () => {
+  it("a provider failure logs the detail and reports a generic error", async () => {
     using _fetch = stubFetch(new Response("denied", { status: 403 }));
 
     const outcome = await lookupAddresses("easypostcodes", "SW1A 2AA");

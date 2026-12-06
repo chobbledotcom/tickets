@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   claimProcessedSmsInbound,
@@ -16,18 +16,18 @@ const storedCount = async (): Promise<number> => {
 };
 
 describeWithEnv("db > processed sms inbound", { db: true }, () => {
-  test("claims a webhook id once and refuses its replay", async () => {
+  it("claims a webhook id once and refuses its replay", async () => {
     expect(await claimProcessedSmsInbound("wh_once")).toBe(true);
     expect(await claimProcessedSmsInbound("wh_once")).toBe(false);
     expect(await storedCount()).toBe(1);
   });
 
-  test("treats an empty webhook id as processed without storing it", async () => {
+  it("treats an empty webhook id as processed without storing it", async () => {
     expect(await claimProcessedSmsInbound("")).toBe(true);
     expect(await storedCount()).toBe(0);
   });
 
-  test("prunes only rows older than the cutoff", async () => {
+  it("prunes only rows older than the cutoff", async () => {
     await claimProcessedSmsInbound("wh_recent");
     // Fixed bounds either side of any possible stamp, so the assertion never
     // depends on the process clock a neighbouring grouped test may control.

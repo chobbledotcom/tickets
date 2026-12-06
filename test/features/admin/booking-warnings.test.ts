@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import type { ParsedAttendeeForm } from "#routes/admin/attendee-form-model.ts";
 import {
@@ -54,7 +54,7 @@ const warningsForBooking = async (
 };
 
 describeWithEnv("booking warnings", { db: true }, () => {
-  test("sums standalone and package quantities into one capacity warning", async () => {
+  it("sums standalone and package quantities into one capacity warning", async () => {
     const listing = await createTestListing({
       maxAttendees: 2,
       name: "Shared capacity",
@@ -81,7 +81,7 @@ describeWithEnv("booking warnings", { db: true }, () => {
     expect(warnings.byListing).toEqual(new Map([[listing.id, [warning]]]));
   });
 
-  test("warns when a daily booking spans more days than its duration allows", async () => {
+  it("warns when a daily booking spans more days than its duration allows", async () => {
     const listing = await createDailyTestListing({
       durationDays: 1,
       name: "Long weekend",
@@ -105,7 +105,7 @@ describeWithEnv("booking warnings", { db: true }, () => {
     );
   });
 
-  test("stays quiet when a daily booking fits its duration", async () => {
+  it("stays quiet when a daily booking fits its duration", async () => {
     const listing = await createDailyTestListing({
       durationDays: 3,
       name: "Week pass",
@@ -119,7 +119,7 @@ describeWithEnv("booking warnings", { db: true }, () => {
     expect(warnings.top).toEqual([]);
   });
 
-  test("never warns about a standard listing's day span", async () => {
+  it("never warns about a standard listing's day span", async () => {
     const listing = await createTestListing({
       durationDays: 1,
       name: "Standard entry",
@@ -133,7 +133,7 @@ describeWithEnv("booking warnings", { db: true }, () => {
     expect(warnings.top).toEqual([]);
   });
 
-  test("judges a daily booking against its own booked day", async () => {
+  it("judges a daily booking against its own booked day", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 2,
       name: "Two a day",
@@ -147,7 +147,7 @@ describeWithEnv("booking warnings", { db: true }, () => {
     expect(warnings.top).toEqual([]);
   });
 
-  test("spans a daily booking's whole range when checking capacity", async () => {
+  it("spans a daily booking's whole range when checking capacity", async () => {
     const listing = await createDailyTestListing({
       durationDays: 5,
       maxAttendees: 1,
@@ -165,7 +165,7 @@ describeWithEnv("booking warnings", { db: true }, () => {
     ]);
   });
 
-  test("counts one booked line once when checking capacity", async () => {
+  it("counts one booked line once when checking capacity", async () => {
     const listing = await createTestListing({
       maxAttendees: 1,
       name: "Single place",

@@ -3,7 +3,7 @@
  *  verdicts honest. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   admitFacts,
@@ -47,7 +47,7 @@ const factOf = (
 });
 
 describe("door scan checker data", () => {
-  test("records exactly the facts the scenarios derive", () => {
+  it("records exactly the facts the scenarios derive", () => {
     expect(admitFacts()).toEqual([
       // A party of three, admitted place by place.
       factOf("one", 0, 1),
@@ -83,7 +83,7 @@ describe("door scan checker data", () => {
     ]);
   });
 
-  test("every emitted admission stays at or under the listing's quantity", async () => {
+  it("every emitted admission stays at or under the listing's quantity", async () => {
     const count = v.number();
     for (const fact of records(await doorScanModelData(), "AdmitFacts")) {
       const before = v.parse(count, fact.before);
@@ -97,7 +97,7 @@ describe("door scan checker data", () => {
     }
   });
 
-  test("a refunded, no-check-in or unverified hold admits nothing", () => {
+  it("a refunded, no-check-in or unverified hold admits nothing", () => {
     for (const fact of admitFacts()) {
       if (fact.refunded || fact.purchaseOnly)
         expect(fact.after).toBe(fact.before);
@@ -107,30 +107,30 @@ describe("door scan checker data", () => {
     }
   });
 
-  test("the corrupted module admits past the listing's quantity", async () => {
+  it("the corrupted module admits past the listing's quantity", async () => {
     const data = await corruptDoorScanData();
     expect(records(data, "AdmitFacts")).toContainEqual(factOf("one", 2, 4));
   });
 
-  test("the take-back module reverses one walk step", async () => {
+  it("the take-back module reverses one walk step", async () => {
     const data = await takeBackDoorScanData();
     expect(records(data, "AdmitFacts")).toContainEqual(factOf("one", 1, 0));
   });
 
-  test("the refunded module admits a refunded row", async () => {
+  it("the refunded module admits a refunded row", async () => {
     const data = await refundedAdmissionDoorScanData();
     expect(records(data, "AdmitFacts")).toContainEqual(
       factOf("one", 0, 1, { refunded: true }),
     );
   });
 
-  test("a control that matches no fact refuses to corrupt", () => {
+  it("a control that matches no fact refuses to corrupt", () => {
     expect(() => corruptOneFact(() => false, 0)).toThrow(
       "The corrupted control matches no admission fact.",
     );
   });
 
-  test("corrupting one over-pick makes an admission past the quantity", () => {
+  it("corrupting one over-pick makes an admission past the quantity", () => {
     const corrupted = corruptOneAdmission();
     const unsafe = corrupted.filter((fact) => fact.after > 3);
     expect(unsafe).toHaveLength(

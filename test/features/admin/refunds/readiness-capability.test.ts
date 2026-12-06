@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { prepareRefundReadiness } from "#routes/admin/refunds/readiness.ts";
 import {
   candidate,
@@ -9,7 +9,7 @@ import {
   tagged,
 } from "./readiness/helpers.ts";
 
-test("keeps each tagged provider capability with its exact reference", async () => {
+it("keeps each tagged provider capability with its exact reference", async () => {
   const stripe = provider("stripe");
   const sumup = provider("sumup", "keyless");
   const stripeReference = tagged("stripe_charge", "stripe");

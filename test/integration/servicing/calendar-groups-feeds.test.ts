@@ -17,7 +17,7 @@
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeKindsByIds } from "#db/attendees/queries.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -55,19 +55,19 @@ const createCalendarHold = async (
 };
 
 describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () => {
-  test("servicing events appear on the admin calendar for their date", async () => {
+  it("servicing events appear on the admin calendar for their date", async () => {
     await createCalendarHold();
     const body = await renderAdminPage(`/admin/calendar?date=${CALENDAR_DATE}`);
     assertStringIncludes(body, "Boiler Service");
   });
 
-  test("calendar links a servicing event to /admin/servicing/:id, not /admin/attendees/:id", async () => {
+  it("calendar links a servicing event to /admin/servicing/:id, not /admin/attendees/:id", async () => {
     const { id } = await createCalendarHold();
     const body = await renderAdminPage(`/admin/calendar?date=${CALENDAR_DATE}`);
     expectServicingLink(body, id);
   });
 
-  test("servicing events are visually distinct on the calendar (marked, not customer-styled)", async () => {
+  it("servicing events are visually distinct on the calendar (marked, not customer-styled)", async () => {
     await createCalendarHold();
     const body = await renderAdminPage(`/admin/calendar?date=${CALENDAR_DATE}`);
     expect(body).toMatch(
@@ -75,7 +75,7 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
     );
   });
 
-  test("groups page attendee list excludes servicing (getAttendeesByListingIds)", async () => {
+  it("groups page attendee list excludes servicing (getAttendeesByListingIds)", async () => {
     const group = await createTestGroup({
       maxAttendees: 10,
       name: "G",
@@ -98,15 +98,15 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
     expect(rows).toEqual([]);
   });
 
-  test("kind lookups return an empty map for an empty attendee id list", async () => {
+  it("kind lookups return an empty map for an empty attendee id list", async () => {
     expect(await getAttendeeKindsByIds([])).toEqual(new Map());
   });
 
-  test("listing attendee lookup returns no rows for an empty listing id list", async () => {
+  it("listing attendee lookup returns no rows for an empty listing id list", async () => {
     expect(await getAttendeesByListingIds([])).toEqual([]);
   });
 
-  test("listing attendee lookup defaults object filters to attendee-only rows", async () => {
+  it("listing attendee lookup defaults object filters to attendee-only rows", async () => {
     const { listing } = await createServicingHold({
       date: CALENDAR_DATE,
       listing: { maxAttendees: 5, name: "Object Filter Room" },
@@ -116,7 +116,7 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
     expect(await getAttendeesByListingIds([listing.id], {})).toEqual([]);
   });
 
-  test("calendar scope includes servicing rows when explicitly requested", async () => {
+  it("calendar scope includes servicing rows when explicitly requested", async () => {
     const { id, listing } = await createServicingHold({
       date: CALENDAR_DATE,
       listing: { maxAttendees: 5, name: "Calendar Scope Room" },
@@ -131,7 +131,7 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
     expect(rows[0]!.quantity).toBe(2);
   });
 
-  test("CalDAV feed excludes servicing events (no servicing VEVENT leaks)", async () => {
+  it("CalDAV feed excludes servicing events (no servicing VEVENT leaks)", async () => {
     await createCalendarHold();
     const { settings } = await import("#db/settings.ts");
     settings.setForTest({ calendar_feeds_enabled: true });

@@ -4,7 +4,7 @@
  *  kinds, so one surface cannot accept what the other refuses. */
 
 import { expect } from "@std/expect";
-import { beforeAll, it as test } from "@std/testing/bdd";
+import { beforeAll, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
 import { buildCreateListingResource } from "#routes/admin/listings-form.ts";
@@ -55,7 +55,7 @@ const FRACTIONAL_CASES: readonly {
 describeWithEnv("listing whole-number parity", { db: true }, () => {
   beforeAll(() => ensureMessageGroups(["listings-table", "validation"]));
 
-  test("the form and the JSON API refuse the same fractional value", async () => {
+  it("the form and the JSON API refuse the same fractional value", async () => {
     for (const {
       apiBody,
       apiError,

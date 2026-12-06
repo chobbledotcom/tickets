@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
@@ -10,7 +10,7 @@ describeWithEnv(
   "Admin API - POST /api/admin/attendees answers to a listing-level question",
   { db: true, triggers: true },
   () => {
-    test("refuses a booking-level answer to a question that asks once for each listing", async () => {
+    it("refuses a booking-level answer to a question that asks once for each listing", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Disco Fair",

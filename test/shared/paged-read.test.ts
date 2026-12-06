@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readAllPages } from "#shared/paged-read.ts";
 
 describe("paged-read", () => {
-  test("collects every page's rows in order and stops when none follow", async () => {
+  it("collects every page's rows in order and stops when none follow", async () => {
     const pagesRead: number[] = [];
     const pages = [
       { hasNext: true, rows: ["a", "b"] },
@@ -20,14 +20,14 @@ describe("paged-read", () => {
     expect(pagesRead).toEqual([0, 1, 2]);
   });
 
-  test("a single last page is returned as-is", async () => {
+  it("a single last page is returned as-is", async () => {
     const rows = await readAllPages(10, () =>
       Promise.resolve({ hasNext: false, rows: [1, 2] }),
     );
     expect(rows).toEqual([1, 2]);
   });
 
-  test("a reader that never runs out of pages fails loudly", async () => {
+  it("a reader that never runs out of pages fails loudly", async () => {
     let reads = 0;
     await expect(
       readAllPages(5, () => {

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { setFlashContext, setFlashFormId } from "#shared/flash-context.ts";
 import {
@@ -31,17 +31,17 @@ describe("summary section", () => {
     },
   ];
 
-  test("renders one key/value row per entry with translated labels", () => {
+  it("renders one key/value row per entry with translated labels", () => {
     const html = String(renderSection({ kind: "summary", rows }));
     expectIncludesAll(html, ['<th scope="row">Name</th>', "Jane"]);
   });
 
-  test("a row with an href renders its value as a link", () => {
+  it("a row with an href renders its value as a link", () => {
     const html = String(renderSection({ kind: "summary", rows }));
     assertStringIncludes(html, '<a href="mailto:jane@example.com">');
   });
 
-  test("an external row opens in a new tab with rel=noopener", () => {
+  it("an external row opens in a new tab with rel=noopener", () => {
     const html = String(renderSection({ kind: "summary", rows }));
     assertStringIncludes(
       html,
@@ -49,7 +49,7 @@ describe("summary section", () => {
     );
   });
 
-  test("a plain row renders no link at all", () => {
+  it("a plain row renders no link at all", () => {
     const html = String(
       renderSection({
         kind: "summary",
@@ -61,7 +61,7 @@ describe("summary section", () => {
 });
 
 describe("activity section", () => {
-  test("renders a 'view all' link when viewAllHref is set", () => {
+  it("renders a 'view all' link when viewAllHref is set", () => {
     const html = String(
       renderSection({
         entries: [],
@@ -72,7 +72,7 @@ describe("activity section", () => {
     assertStringIncludes(html, '<a href="/admin/listing/7/log">');
   });
 
-  test("omits the 'view all' link when viewAllHref is null", () => {
+  it("omits the 'view all' link when viewAllHref is null", () => {
     const html = String(
       renderSection({ entries: [], kind: "activity", viewAllHref: null }),
     );
@@ -114,7 +114,7 @@ describe("actions section", () => {
       titleKey: "entity.tab.actions",
     });
 
-  test("renders plain actions as buttons and danger actions inside the danger zone", () => {
+  it("renders plain actions as buttons and danger actions inside the danger zone", () => {
     const html = String(actionsSection(plain, danger));
     expectIncludesAll(html, ["<h3>Actions</h3>", 'href="/admin/x/refund"']);
     const zoneStart = html.indexOf('class="entity-danger-zone"');
@@ -125,7 +125,7 @@ describe("actions section", () => {
     expect(html.indexOf('href="/admin/x/refund"')).toBeLessThan(zoneStart);
   });
 
-  test("renders an action's description under its button", () => {
+  it("renders an action's description under its button", () => {
     const html = String(
       actionsSection(
         [
@@ -147,18 +147,18 @@ describe("actions section", () => {
     ]);
   });
 
-  test("omits the danger zone when no action is dangerous", () => {
+  it("omits the danger zone when no action is dangerous", () => {
     const html = String(actionsSection(plain, []));
     assert(!html.includes("entity-danger-zone"));
   });
 
-  test("renders nothing at all when both halves are empty", () => {
+  it("renders nothing at all when both halves are empty", () => {
     expect(actionsSection([], [])).toBeNull();
   });
 });
 
 describe("custom section", () => {
-  test("renders the provided markup verbatim", () => {
+  it("renders the provided markup verbatim", () => {
     const html = String(
       renderSection({
         html: Raw({ html: "<article>bespoke</article>" }),
@@ -197,7 +197,7 @@ describe("entityPageView", () => {
     title: "Attendee: Jane",
   };
 
-  test("renders title, banner, tab strip, and the sections in order", () => {
+  it("renders title, banner, tab strip, and the sections in order", () => {
     const html = entityPageView(view);
     expectIncludesAll(html, [
       "<h1>Attendee: Jane</h1>",
@@ -209,7 +209,7 @@ describe("entityPageView", () => {
     expect(html.indexOf("note")).toBeLessThan(html.indexOf("entity-tabs"));
   });
 
-  test("renders proseExtra inside the prose block, right after the h1", () => {
+  it("renders proseExtra inside the prose block, right after the h1", () => {
     const html = entityPageView({
       ...view,
       proseExtra: Raw({ html: '<p><a href="/add-note">Add a note</a></p>' }),
@@ -224,14 +224,14 @@ describe("entityPageView", () => {
     ]);
   });
 
-  test("pins the header block across view transitions via .entity-header", () => {
+  it("pins the header block across view transitions via .entity-header", () => {
     const html = entityPageView(view);
     // The header carries the view-transition-name hook so the entity title
     // holds still while only the panel beneath the tabs transitions.
     assertStringIncludes(html, '<div class="prose entity-header">');
   });
 
-  test("renders flanking nav beside the h1, never inside it", () => {
+  it("renders flanking nav beside the h1, never inside it", () => {
     // The pager links' aria-labels must not reach the heading: a
     // screen-reader walking by headings hears the record's name alone.
     const html = entityPageView({
@@ -252,7 +252,7 @@ describe("entityPageView", () => {
     ]);
   });
 
-  test("marks only the active tab with aria-current=page", () => {
+  it("marks only the active tab with aria-current=page", () => {
     const html = entityPageView(view);
     expectIncludesAll(html, [
       '<a aria-current="page" class="active" href="/admin/attendees/5">Overview</a>',
@@ -260,13 +260,13 @@ describe("entityPageView", () => {
     ]);
   });
 
-  test("uses link semantics, never ARIA tablist", () => {
+  it("uses link semantics, never ARIA tablist", () => {
     const html = entityPageView(view);
     assert(!html.includes("tablist"));
     assert(!html.includes('role="tab"'));
   });
 
-  test("groups the page and each tab section with the shared spacing components", () => {
+  it("groups the page and each tab section with the shared spacing components", () => {
     const html = entityPageView({
       ...view,
       sections: [
@@ -284,7 +284,7 @@ describe("entityPageView", () => {
     assert(!html.includes('class="table-controls"'));
   });
 
-  test("a section that renders nothing is dropped, not left as an empty group", () => {
+  it("a section that renders nothing is dropped, not left as an empty group", () => {
     const html = entityPageView({
       ...view,
       sections: [
@@ -301,7 +301,7 @@ describe("entityPageView", () => {
     expect((html.match(/class="page-block"/g) ?? []).length).toBe(1);
   });
 
-  test("a form-scoped flash waits outside the page, not inside its regions", async () => {
+  it("a form-scoped flash waits outside the page, not inside its regions", async () => {
     const scoped = await withRequestContext(() => {
       // A redirect targeted a form, so the flash belongs to that form — the
       // page must leave it for the layout's backstop above the page regions.

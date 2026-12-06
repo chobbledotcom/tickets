@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import { defineForm } from "#shared/forms/definition.ts";
@@ -23,7 +23,7 @@ const singleActionSelect = (invalidMessage?: string) =>
 describe("form field schema", () => {
   beforeAll(() => ensureMessageGroups(["validation"]));
 
-  test("renders select option hints from the field schema", () => {
+  it("renders select option hints from the field schema", () => {
     const form = defineForm({
       fields: [
         {
@@ -42,7 +42,7 @@ describe("form field schema", () => {
     assert(!html.includes("<strong>Charge:</strong>"));
   });
 
-  test("rejects a select value outside its declared options", () => {
+  it("rejects a select value outside its declared options", () => {
     const form = defineForm({
       fields: [
         {
@@ -64,7 +64,7 @@ describe("form field schema", () => {
     });
   });
 
-  test("uses the shared invalid message when a choice has no custom message", () => {
+  it("uses the shared invalid message when a choice has no custom message", () => {
     const form = singleActionSelect();
 
     expect(form.validate(new FormParams({ action: "refund" }))).toEqual({
@@ -73,7 +73,7 @@ describe("form field schema", () => {
     });
   });
 
-  test("derives a select value union from its options", () => {
+  it("derives a select value union from its options", () => {
     const form = defineForm({
       fields: [
         {
@@ -96,7 +96,7 @@ describe("form field schema", () => {
     }
   });
 
-  test("normalizes an empty select value to null", () => {
+  it("normalizes an empty select value to null", () => {
     const form = singleActionSelect();
 
     expect(form.validate(new FormParams())).toEqual({
@@ -105,7 +105,7 @@ describe("form field schema", () => {
     });
   });
 
-  test("requires options when declaring a select field", () => {
+  it("requires options when declaring a select field", () => {
     const acceptField = (_field: Field): void => {};
     // @ts-expect-error A select without options is not a valid Field.
     acceptField({ label: "Action", name: "action", type: "select" });
@@ -125,7 +125,7 @@ describe("form field schema", () => {
     assertStringIncludes(renderField(valid), "<select");
   });
 
-  test("throws when defining a select with an empty option list", () => {
+  it("throws when defining a select with an empty option list", () => {
     const defineEmptySelect = () =>
       defineForm({
         fields: [
@@ -138,7 +138,7 @@ describe("form field schema", () => {
     expect(defineEmptySelect).toThrow("Action must define at least one option");
   });
 
-  test("rejects checkbox choices submitted as one comma-separated token", () => {
+  it("rejects checkbox choices submitted as one comma-separated token", () => {
     const form = defineForm({
       fields: [
         {
@@ -161,7 +161,7 @@ describe("form field schema", () => {
     });
   });
 
-  test("rejects ambiguous checkbox option values when defining a form", () => {
+  it("rejects ambiguous checkbox option values when defining a form", () => {
     for (const value of ["one,two", "", " padded "]) {
       expect(() =>
         defineForm({
@@ -180,7 +180,7 @@ describe("form field schema", () => {
     }
   });
 
-  test("rejects empty tokens in comma-separated checkbox choices", () => {
+  it("rejects empty tokens in comma-separated checkbox choices", () => {
     const form = defineForm({
       fields: [
         {
@@ -201,7 +201,7 @@ describe("form field schema", () => {
     });
   });
 
-  test("renders fields by their typed section id", () => {
+  it("renders fields by their typed section id", () => {
     const form = defineForm({
       fields: [
         { label: "Name", name: "name", section: "main", type: "text" },
@@ -227,7 +227,7 @@ describe("form field schema", () => {
     expect(rejectUnknownSection).toThrow("Unknown section: missing");
   });
 
-  test("throws when a field lookup uses an unknown name", () => {
+  it("throws when a field lookup uses an unknown name", () => {
     const form = defineForm({
       fields: [{ label: "Name", name: "name", type: "text" }] as const,
     });
@@ -239,7 +239,7 @@ describe("form field schema", () => {
     expect(renderUnknownField).toThrow("Missing map key missing");
   });
 
-  test("renders an omitted field value as blank", () => {
+  it("renders an omitted field value as blank", () => {
     const form = defineForm({
       fields: [{ label: "Name", name: "name", type: "text" }] as const,
     });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { repairLegacyRenames } from "#db/migrations/rename-utils.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
@@ -55,7 +55,7 @@ describeWithEnv("db > legacy rename repair", { db: true }, () => {
         "target_things",
       ],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         await dropScratch();
         await makeTable(present, sql`id INTEGER PRIMARY KEY, name TEXT`);
         await execute(
@@ -70,7 +70,7 @@ describeWithEnv("db > legacy rename repair", { db: true }, () => {
       });
     }
 
-    test("changes nothing when neither table is there", async () => {
+    it("changes nothing when neither table is there", async () => {
       await dropScratch();
       await repairLegacyRenames(renameTable);
       expect(await tableNames()).toEqual([]);
@@ -83,7 +83,7 @@ describeWithEnv("db > legacy rename repair", { db: true }, () => {
       tableRenames: [],
     } as const;
 
-    test("renames the legacy column when only it is there", async () => {
+    it("renames the legacy column when only it is there", async () => {
       await dropScratch();
       await makeTable(
         "target_things",
@@ -106,7 +106,7 @@ describeWithEnv("db > legacy rename repair", { db: true }, () => {
       await dropScratch();
     });
 
-    test("changes nothing when the target column is already there alone", async () => {
+    it("changes nothing when the target column is already there alone", async () => {
       await dropScratch();
       await makeTable(
         "target_things",
@@ -119,7 +119,7 @@ describeWithEnv("db > legacy rename repair", { db: true }, () => {
       await dropScratch();
     });
 
-    test("changes nothing when the table itself is not there", async () => {
+    it("changes nothing when the table itself is not there", async () => {
       await dropScratch();
       await repairLegacyRenames(renameColumn);
       expect(await tableNames()).toEqual([]);

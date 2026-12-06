@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
@@ -45,7 +45,7 @@ const UNSUPPORTED = {
 } as const;
 
 describe("reading SumUp transaction money as charge money", () => {
-  test("asks SumUp about the transaction it was given", async () => {
+  it("asks SumUp about the transaction it was given", async () => {
     using asked = stub(sumupApi, "readTransactionMoney", () =>
       Promise.resolve(transaction([])),
     );
@@ -53,7 +53,7 @@ describe("reading SumUp transaction money as charge money", () => {
     expect(asked.calls.map((call) => call.args)).toEqual([["txn_9"]]);
   });
 
-  test("reads a transaction with no refund events as nothing back", async () => {
+  it("reads a transaction with no refund events as nothing back", async () => {
     expect(await readCharge(transaction([]))).toEqual(charge([]));
   });
 
@@ -67,7 +67,7 @@ describe("reading SumUp transaction money as charge money", () => {
       { amount: gbp(400), reason: "provider_failed", status: "failed" },
     ],
   ] as const) {
-    test(`reads a ${status} event as a ${expected.status} refund`, async () => {
+    it(`reads a ${status} event as a ${expected.status} refund`, async () => {
       expect(await readCharge(transaction([{ amount: 4, status }]))).toEqual(
         charge([expected]),
       );
@@ -77,7 +77,7 @@ describe("reading SumUp transaction money as charge money", () => {
   // PAID_OUT and RECONCILED are SumUp's own bookkeeping, not money going back,
   // so a refund event wearing one is refused rather than counted as nothing.
   for (const status of ["PAID_OUT", "RECONCILED", "WAT", undefined]) {
-    test(`refuses a refund event that is ${status ?? "missing its status"}`, async () => {
+    it(`refuses a refund event that is ${status ?? "missing its status"}`, async () => {
       expect(await readCharge(transaction([{ amount: 4, status }]))).toEqual(
         UNSUPPORTED,
       );
@@ -89,7 +89,7 @@ describe("reading SumUp transaction money as charge money", () => {
     ["an amount that is not a real number", Number.POSITIVE_INFINITY],
     ["more decimals than the currency has", 4.001],
   ] as const) {
-    test(`refuses a refund event with ${name}`, async () => {
+    it(`refuses a refund event with ${name}`, async () => {
       expect(
         await readCharge(transaction([{ amount, status: "REFUNDED" }])),
       ).toEqual(MALFORMED);
@@ -105,12 +105,12 @@ describe("reading SumUp transaction money as charge money", () => {
     string,
     Partial<SumupTransactionMoney>,
   ])[]) {
-    test(`refuses transaction money with ${name}`, async () => {
+    it(`refuses transaction money with ${name}`, async () => {
       expect(await readCharge(transaction([], values))).toEqual(MALFORMED);
     });
   }
 
-  test("accepts a currency SumUp states in lower case", async () => {
+  it("accepts a currency SumUp states in lower case", async () => {
     expect(
       await readCharge(
         transaction([{ amount: 4, status: "REFUNDED" }], { currency: "gbp" }),
@@ -118,7 +118,7 @@ describe("reading SumUp transaction money as charge money", () => {
     ).toEqual(charge([{ amount: gbp(400), status: "completed" }]));
   });
 
-  test("reads every refund event on the transaction", async () => {
+  it("reads every refund event on the transaction", async () => {
     expect(
       await readCharge(
         transaction([
@@ -134,7 +134,7 @@ describe("reading SumUp transaction money as charge money", () => {
     );
   });
 
-  test("refuses the whole reading when one event of several is unreadable", async () => {
+  it("refuses the whole reading when one event of several is unreadable", async () => {
     expect(
       await readCharge(
         transaction([
@@ -150,7 +150,7 @@ describe("reading SumUp transaction money as charge money", () => {
     { reason: "rate_limited", status: "unavailable" },
     { reason: "malformed_response", status: "invalid" },
   ] as const satisfies ProviderRead<SumupTransactionMoney>[]) {
-    test(`passes on a transaction read that is ${read.status}`, async () => {
+    it(`passes on a transaction read that is ${read.status}`, async () => {
       expect(await readCharge(read)).toEqual(read);
     });
   }

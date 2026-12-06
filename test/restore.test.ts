@@ -1,11 +1,11 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { RESTORE_USAGE } from "#scripts/restore-lib.ts";
 import { runRestoreTask } from "#src/restore.ts";
 import { TEST_ENCRYPTION_KEY } from "#test-utils/internal.ts";
 
-test("uses only file database settings when running the restore CLI", async () => {
+it("uses only file database settings when running the restore CLI", async () => {
   const env: Record<string, string> = {
     DB_ENCRYPTION_KEY: "ambient-key",
     DB_TOKEN: "ambient-token",
@@ -43,7 +43,7 @@ test("uses only file database settings when running the restore CLI", async () =
   expect(stderr).toEqual([RESTORE_USAGE]);
 });
 
-test("default restore dependencies read the requested backup path", async () => {
+it("default restore dependencies read the requested backup path", async () => {
   const path = `missing-restore-${crypto.randomUUID()}.zip`;
   const env: Record<string, string> = {
     DB_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,

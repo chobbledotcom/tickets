@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import {
   createSettingsHandler,
@@ -75,7 +75,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
   });
 
   for (const [name, makeHandler] of KEY_SAVERS) {
-    test(`${name} refuses a value of ${MAX_INPUT_LENGTH + 1} characters before the save`, async () => {
+    it(`${name} refuses a value of ${MAX_INPUT_LENGTH + 1} characters before the save`, async () => {
       const saveFn = makeSave();
       const response = await runHandler(
         makeHandler(saveFn),
@@ -89,7 +89,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     });
   }
 
-  test(`createSettingsHandler saves a value of exactly ${MAX_INPUT_LENGTH} characters`, async () => {
+  it(`createSettingsHandler saves a value of exactly ${MAX_INPUT_LENGTH} characters`, async () => {
     const value = "k".repeat(MAX_INPUT_LENGTH);
     const saveFn = makeSave();
     const response = await runHandler(
@@ -103,7 +103,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     expectFlash(response, "Email settings updated");
   });
 
-  test("createSettingsHandler skips the limit for a masked no-change sentinel", async () => {
+  it("createSettingsHandler skips the limit for a masked no-change sentinel", async () => {
     const saveFn = makeSave();
     const response = await runHandler(
       createSettingsHandler(emailKeyConfig(saveFn)),
@@ -116,7 +116,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     expectFlash(response, "Email settings updated");
   });
 
-  test("secretFieldHandler redirects a masked sentinel as unchanged without saving", async () => {
+  it("secretFieldHandler redirects a masked sentinel as unchanged without saving", async () => {
     const saveFn = makeSave();
     const response = await runHandler(
       secretFieldHandler({
@@ -134,7 +134,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     expectFlash(response, "API key unchanged");
   });
 
-  test("settingsHandler runs the single-line limit inside the ready-made route", async () => {
+  it("settingsHandler runs the single-line limit inside the ready-made route", async () => {
     const saveFn = makeSave();
     const route = settingsHandler(emailKeyConfig(saveFn));
     const response = await route(

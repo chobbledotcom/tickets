@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { JEV_QUESTIONS } from "#scripts/grade-code/questions.ts";
 
 /** Every rule a question quotes as `"<title>" in AGENTS.md`. */
@@ -9,7 +9,7 @@ const citedTitles = (instructions: string): string[] =>
   );
 
 describe("JEV_QUESTIONS", () => {
-  test("quotes only rule titles that AGENTS.md still carries", () => {
+  it("quotes only rule titles that AGENTS.md still carries", () => {
     const agents = Deno.readTextFileSync("AGENTS.md");
     const missing = JEV_QUESTIONS.flatMap(({ id, instructions }) =>
       citedTitles(instructions)

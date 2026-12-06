@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import {
@@ -19,7 +19,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { indexExists } from "#test-utils/migrations.ts";
 
 describe("db > migrations > context", () => {
-  test("builds one migration per registry entry, in run order", async () => {
+  it("builds one migration per registry entry, in run order", async () => {
     const migrations = await loadMigrations();
 
     expect(migrations.map((migration) => migration.id)).toEqual([
@@ -27,7 +27,7 @@ describe("db > migrations > context", () => {
     ]);
   });
 
-  test("every built migration describes itself", async () => {
+  it("every built migration describes itself", async () => {
     const migrations = await loadMigrations();
 
     expect(
@@ -35,7 +35,7 @@ describe("db > migrations > context", () => {
     ).toEqual([]);
   });
 
-  test("loading again reuses the first build instead of re-importing", async () => {
+  it("loading again reuses the first build instead of re-importing", async () => {
     const first = await loadMigrations();
 
     expect(await loadMigrations()).toBe(first);
@@ -47,7 +47,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("renameEventsToListings", () => {
-      test("renames legacy tables and columns while preserving rows", async () => {
+      it("renames legacy tables and columns while preserving rows", async () => {
         await createTestListing();
         await downgradeListingDomainToLegacyNames();
 
@@ -75,7 +75,7 @@ describeWithEnv(
         expect(listings.length).toBe(1);
       });
 
-      test("skips column renames for tables that do not exist", async () => {
+      it("skips column renames for tables that do not exist", async () => {
         await downgradeListingDomainToLegacyNames();
         await getDb().execute(sql`DROP TABLE built_sites`);
 
@@ -88,7 +88,7 @@ describeWithEnv(
         ]);
       });
 
-      test("is a no-op when listing tables already exist", async () => {
+      it("is a no-op when listing tables already exist", async () => {
         const before = await getAllListings();
 
         await renameEventsToListings();
@@ -102,7 +102,7 @@ describeWithEnv(
       });
     });
 
-    test("the rename puts back a column the current schema declares", async () => {
+    it("the rename puts back a column the current schema declares", async () => {
       await getDb().execute(
         sql`ALTER TABLE listings DROP COLUMN thank_you_url`,
       );
@@ -112,7 +112,7 @@ describeWithEnv(
       assertArrayIncludes(await columnNames("listings"), ["thank_you_url"]);
     });
 
-    test("the rename puts back an index the current schema declares", async () => {
+    it("the rename puts back an index the current schema declares", async () => {
       await getDb().execute(sql`DROP INDEX idx_listings_slug_index`);
 
       await renameEventsToListings();

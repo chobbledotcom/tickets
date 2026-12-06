@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
@@ -24,7 +24,7 @@ const dailyListingFive = () =>
 describe("adminListingPage duration display", () => {
   registerListingTemplateHooks();
 
-  test("shows booking duration row for daily listings", () => {
+  it("shows booking duration row for daily listings", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       durationDays: 3,
@@ -38,7 +38,7 @@ describe("adminListingPage duration display", () => {
     expectIncludesAll(html, ["Booking duration", "3 day(s)"]);
   });
 
-  test("omits booking duration row for standard listings", () => {
+  it("omits booking duration row for standard listings", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       durationDays: 1,
@@ -52,7 +52,7 @@ describe("adminListingPage duration display", () => {
     assert(!html.toLowerCase().includes("booking duration"));
   });
 
-  test("shows the customisable-days prices on a customisable listing", () => {
+  it("shows the customisable-days prices on a customisable listing", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       customisableDays: true,
@@ -67,7 +67,7 @@ describe("adminListingPage duration display", () => {
     expectIncludesAll(html, ["Customisable days", "1 day:", "2 days:"]);
   });
 
-  test("offers a day-count selector when adding to a customisable daily listing", () => {
+  it("offers a day-count selector when adding to a customisable daily listing", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       customisableDays: true,
@@ -83,7 +83,7 @@ describe("adminListingPage duration display", () => {
     expectIncludesAll(html, ['name="dayCount"', "Number of days"]);
   });
 
-  test("notes when a customisable listing has no day prices set", () => {
+  it("notes when a customisable listing has no day prices set", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       customisableDays: true,
@@ -98,7 +98,7 @@ describe("adminListingPage duration display", () => {
     assertStringIncludes(html, "No day prices set");
   });
 
-  test("omits the customisable-days row for a fixed-duration listing", () => {
+  it("omits the customisable-days row for a fixed-duration listing", () => {
     const listing = testListingWithCount({
       attendeeCount: 0,
       customisableDays: false,
@@ -127,7 +127,7 @@ describe("adminListingPage details table", () => {
       listing,
     });
 
-  test("renders listing name", () => {
+  it("renders listing name", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -136,7 +136,7 @@ describe("adminListingPage details table", () => {
     assertStringIncludes(html, "Test Listing");
   });
 
-  test("shows the listing ticket price in the details table", () => {
+  it("shows the listing ticket price in the details table", () => {
     const paidListing = testListingWithCount({ unitPrice: 1250 });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -146,7 +146,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Price", "£12.50"]);
   });
 
-  test("shows pay-more price bounds in the details table", () => {
+  it("shows pay-more price bounds in the details table", () => {
     const payMoreListing = testListingWithCount({
       canPayMore: true,
       maxPrice: 2500,
@@ -160,7 +160,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Price", "£10", "pay more: £10–£25"]);
   });
 
-  test("shows pay-more enabled when no higher maximum is configured", () => {
+  it("shows pay-more enabled when no higher maximum is configured", () => {
     const payMoreListing = testListingWithCount({
       canPayMore: true,
       maxPrice: 0,
@@ -174,7 +174,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Price", "Free", "pay more enabled"]);
   });
 
-  test("shows free when the listing has no ticket price", () => {
+  it("shows free when the listing has no ticket price", () => {
     const freeListing = testListingWithCount({ unitPrice: 0 });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -184,7 +184,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Price", "Free"]);
   });
 
-  test("shows attendees row with count and remaining", () => {
+  it("shows attendees row with count and remaining", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -193,7 +193,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Listing Customers", "2 / 100", "98 remain"]);
   });
 
-  test("shows a running-total mismatch in the details table", () => {
+  it("shows a running-total mismatch in the details table", () => {
     const html = renderMismatch();
     expectIncludesAll(html, [
       "Running total check",
@@ -204,14 +204,14 @@ describe("adminListingPage details table", () => {
     assertStringIncludes(html, `/admin/listings/recalculate/${listing.id}`);
   });
 
-  test("shows a running-total mismatch without its repair link in read-only mode", () => {
+  it("shows a running-total mismatch without its repair link in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = renderMismatch();
     assertStringIncludes(html, "Running total check");
     assert(!html.includes(`/admin/listings/recalculate/${listing.id}`));
   });
 
-  test("renders no Group Customers row when groupContext is omitted", () => {
+  it("renders no Group Customers row when groupContext is omitted", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -220,7 +220,7 @@ describe("adminListingPage details table", () => {
     assert(!html.includes("Group Customers"));
   });
 
-  test("shows Group Customers row with count, cap, remaining, and link", () => {
+  it("shows Group Customers row with count, cap, remaining, and link", () => {
     const group = testGroup({
       id: 7,
       maxAttendees: 50,
@@ -242,7 +242,7 @@ describe("adminListingPage details table", () => {
     ]);
   });
 
-  test("Group Customers row gets danger-text when at or near cap", () => {
+  it("Group Customers row gets danger-text when at or near cap", () => {
     const group = testGroup({ id: 8, maxAttendees: 10 });
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -253,7 +253,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["danger-text", "10 / 10", "0 remain"]);
   });
 
-  test("shows checked in row with 0 of 0 when no attendees", () => {
+  it("shows checked in row with 0 of 0 when no attendees", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -262,7 +262,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Checked In", "0 / 0", "0 remain"]);
   });
 
-  test("shows checked in count and remaining", () => {
+  it("shows checked in count and remaining", () => {
     const attendees = [
       testAttendee({ checked_in: 1, id: 1 }),
       testAttendee({ checked_in: 0, id: 2 }),
@@ -276,7 +276,7 @@ describe("adminListingPage details table", () => {
     expectIncludesAll(html, ["Checked In", "1 / 3", "2 remain"]);
   });
 
-  test("roster keeps one row per booking line, with no Listings column", () => {
+  it("roster keeps one row per booking line, with no Listings column", () => {
     const attendees = [testAttendee({ id: 8, listing_id: listing.id })];
     const html = renderListingDetail({
       allowedDomain: "localhost",
@@ -292,7 +292,7 @@ describe("adminListingPage details table", () => {
     );
   });
 
-  test("shows dual checked-in rows when attendees have multi-quantity", () => {
+  it("shows dual checked-in rows when attendees have multi-quantity", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: multiQtyPair(),
@@ -310,7 +310,7 @@ describe("adminListingPage details table", () => {
     ]);
   });
 
-  test("dual checked-in rows show daily suffix when daily listing with dateFilter", () => {
+  it("dual checked-in rows show daily suffix when daily listing with dateFilter", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: multiQtyPair(),
@@ -323,7 +323,7 @@ describe("adminListingPage details table", () => {
     ]);
   });
 
-  test("dual checked-in rows show total suffix when daily listing without dateFilter", () => {
+  it("dual checked-in rows show total suffix when daily listing without dateFilter", () => {
     const html = renderListingDetail({
       allowedDomain: "localhost",
       attendees: multiQtyPair(),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   attributeFilterHref,
   emptyAttributeFilterView,
@@ -9,7 +9,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("listing attribute filter template helpers", () => {
-  test("creates an empty filter view", () => {
+  it("creates an empty filter view", () => {
     const view = emptyAttributeFilterView();
 
     expect(view.activeAttributeFilters.size).toBe(0);
@@ -17,7 +17,7 @@ describe("listing attribute filter template helpers", () => {
     expect(view.attributesByListing.size).toBe(0);
   });
 
-  test("keeps active attribute filters in type filter links", () => {
+  it("keeps active attribute filters in type filter links", () => {
     const href = typeFilterHref("/admin/", {
       activeAttributes: new Map([[1, 11]]),
       groupId: null,
@@ -27,7 +27,7 @@ describe("listing attribute filter template helpers", () => {
     expect(href("all")).toBe("/admin/?attribute_1=11");
   });
 
-  test("adds and removes one attribute filter while keeping the type filter", () => {
+  it("adds and removes one attribute filter while keeping the type filter", () => {
     const href = attributeFilterHref("/admin/", {
       activeAttributes: new Map([[1, 11]]),
       groupId: null,
@@ -40,7 +40,7 @@ describe("listing attribute filter template helpers", () => {
     expect(href(1, null)).toBe("/admin/?type=daily");
   });
 
-  test("renders escaped filter bars with active options", () => {
+  it("renders escaped filter bars with active options", () => {
     const html = renderAttributeFilterBars(
       [
         {

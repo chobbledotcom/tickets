@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import {
   ADMIN_FEATURES_BY_KEY,
@@ -146,7 +146,7 @@ const featureOffFailures = async (
 };
 
 describeWithEnv("Admin API guards", { db: true }, () => {
-  test("every route refuses a caller who carries no key", async () => {
+  it("every route refuses a caller who carries no key", async () => {
     const failures = await collectFailures(declaredRoutes, async (route) => {
       const path = servedPath(route);
       const response = await handleRequest(
@@ -167,7 +167,7 @@ describeWithEnv("Admin API guards", { db: true }, () => {
     expect(failures).toEqual([]);
   });
 
-  test("every id-addressed route answers 404 for an id no record holds", async () => {
+  it("every id-addressed route answers 404 for an id no record holds", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
     const failures = await collectFailures(
@@ -185,7 +185,7 @@ describeWithEnv("Admin API guards", { db: true }, () => {
     expect(failures).toEqual([]);
   });
 
-  test("every write refuses a body that is not one JSON object", async () => {
+  it("every write refuses a body that is not one JSON object", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
     const failures = await collectFailures(
@@ -195,7 +195,7 @@ describeWithEnv("Admin API guards", { db: true }, () => {
     expect(failures).toEqual([]);
   });
 
-  test("every route of a feature that is off answers its refusal", async () => {
+  it("every route of a feature that is off answers its refusal", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
     const gated = declaredRoutes.filter(
@@ -216,7 +216,7 @@ describeWithEnv("Admin API guards", { db: true }, () => {
     expect(failures).toEqual([]);
   });
 
-  test("a refused write stores nothing", async () => {
+  it("a refused write stores nothing", async () => {
     const app = await loggedInWithFeatures();
     const key = await openApiKey(app);
     const listings = declaredRoutes.find(

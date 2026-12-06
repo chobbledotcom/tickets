@@ -7,7 +7,7 @@
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
@@ -44,7 +44,7 @@ describeWithEnv("the actions on a paid listing", { db: true }, () => {
   const paidListing = () =>
     createTestListing({ maxAttendees: 100, name: "Paid", unitPrice: 1000 });
 
-  test("offers the owner a refund-all, in the danger zone", async () => {
+  it("offers the owner a refund-all, in the danger zone", async () => {
     const listing = await paidListing();
 
     const { danger, plain } = await actionsOf(listing.id);
@@ -56,7 +56,7 @@ describeWithEnv("the actions on a paid listing", { db: true }, () => {
     assert(!plain.includes(hrefFor(listing.id, "refund-all")));
   });
 
-  test("keeps refund-all from a manager, who may not move money", async () => {
+  it("keeps refund-all from a manager, who may not move money", async () => {
     const listing = await paidListing();
     const cookie = await createTestManagerSession();
 
@@ -65,7 +65,7 @@ describeWithEnv("the actions on a paid listing", { db: true }, () => {
     assert(!(danger + plain).includes(hrefFor(listing.id, "refund-all")));
   });
 
-  test("keeps refund-all off a listing that takes no money", async () => {
+  it("keeps refund-all off a listing that takes no money", async () => {
     const listing = await createTestListing({
       maxAttendees: 100,
       name: "Free",
@@ -92,7 +92,7 @@ describeWithEnv("the email action", { db: true }, () => {
     return listing;
   };
 
-  test("is offered to the owner when there is someone to email", async () => {
+  it("is offered to the owner when there is someone to email", async () => {
     const listing = await listingWithSomeoneToEmail();
 
     const { plain } = await actionsOf(listing.id);
@@ -100,7 +100,7 @@ describeWithEnv("the email action", { db: true }, () => {
     expectIncludesAll(plain, [`href="/admin/emails?`, "Email"]);
   });
 
-  test("is not offered when the listing has nobody on it", async () => {
+  it("is not offered when the listing has nobody on it", async () => {
     const listing = await createTestListing({
       maxAttendees: 100,
       name: "Empty",
@@ -111,7 +111,7 @@ describeWithEnv("the email action", { db: true }, () => {
     assert(!(danger + plain).includes(`href="/admin/emails?`));
   });
 
-  test("is not offered to a manager, even with someone to email", async () => {
+  it("is not offered to a manager, even with someone to email", async () => {
     const listing = await listingWithSomeoneToEmail();
     const cookie = await createTestManagerSession();
 
@@ -122,7 +122,7 @@ describeWithEnv("the email action", { db: true }, () => {
 });
 
 describeWithEnv("the actions that end a listing", { db: true }, () => {
-  test("puts deactivate and delete in the danger zone", async () => {
+  it("puts deactivate and delete in the danger zone", async () => {
     const listing = await createTestListing({
       maxAttendees: 100,
       name: "Endable",
@@ -138,7 +138,7 @@ describeWithEnv("the actions that end a listing", { db: true }, () => {
     assert(!plain.includes(hrefFor(listing.id, "delete")));
   });
 
-  test("leaves reactivate out of it, because bringing one back is safe", async () => {
+  it("leaves reactivate out of it, because bringing one back is safe", async () => {
     const listing = await createTestListing({
       maxAttendees: 100,
       name: "Dormant",

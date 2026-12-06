@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb, queryOne } from "#db/client.ts";
 import { hashEmail } from "#db/contact-preferences.ts";
 import { deleteListing } from "#db/listings/delete.ts";
@@ -79,33 +79,33 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
     // Assertions about the page's default state share one render.
     const expectPrivacyPageSays = cachedAdminPage("/admin/privacy");
 
-    test("says it is a ticketing system, not a CRM", async () => {
+    it("says it is a ticketing system, not a CRM", async () => {
       await expectPrivacyPageSays("not a CRM");
     });
 
-    test("links to webhook setup so a CRM can be connected", async () => {
+    it("links to webhook setup so a CRM can be connected", async () => {
       await expectPrivacyPageSays(
         "add a webhook to a listing",
         'href="/admin/guide#webhooks"',
       );
     });
 
-    test("recognises by a one-way code that excludes the email and phone", async () => {
+    it("recognises by a one-way code that excludes the email and phone", async () => {
       await expectPrivacyPageSays("one-way code");
       await expectPrivacyPageSays("not the email or phone itself");
     });
 
-    test("says contact details stay in the encrypted booking, not just the code", async () => {
+    it("says contact details stay in the encrypted booking, not just the code", async () => {
       await expectPrivacyPageSays("stay with the order, kept encrypted");
     });
 
-    test("does not show an empty payment-work queue", async () => {
+    it("does not show an empty payment-work queue", async () => {
       assert(
         !(await expectPrivacyPageSays()).includes("Outstanding payment work"),
       );
     });
 
-    test("keeps payment work reachable after its last listing is deleted", async () => {
+    it("keeps payment work reachable after its last listing is deleted", async () => {
       const listing = await createTestListing();
       const { attendee } = await createTestAttendeeDirect(
         listing.id,
@@ -146,7 +146,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       );
     });
 
-    test("pages the payment-work queue without loading attendee PII", async () => {
+    it("pages the payment-work queue without loading attendee PII", async () => {
       await getDb().execute(
         sql`UPDATE processed_payments SET protected_state = ''`,
       );
@@ -234,7 +234,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       assert(!firstAgainHtml.includes('rel="prev"'));
     });
 
-    test("defaults malformed payment-work cursors to the first page", async () => {
+    it("defaults malformed payment-work cursors to the first page", async () => {
       const attendeeId = await insertPaymentWorkOrphan();
       const response = await adminGet(
         "/admin/privacy?work_after=not-an-id&work_before=also-not-an-id",
@@ -245,7 +245,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       );
     });
 
-    test("keeps a way back from empty out-of-range cursor pages", async () => {
+    it("keeps a way back from empty out-of-range cursor pages", async () => {
       const attendeeId = await insertPaymentWorkOrphan();
       const highCursor = attendeeId + 1_000;
       const afterEnd = await adminGet(
@@ -291,7 +291,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
     // story beside this ("The organiser keeps only the personal details the
     // site still needs") cannot set that up — every booking it makes is made
     // just now — so the sharp version of the claim lives here.
-    test("saving with auto-purge switched off does not purge with the old settings", async () => {
+    it("saving with auto-purge switched off does not purge with the old settings", async () => {
       const id = await insertOrphan(oldIso());
 
       const { response } = await adminFormPost("/admin/privacy/orphans", {
@@ -308,7 +308,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    test("keeps auto-purge on when the checkbox is ticked", async () => {
+    it("keeps auto-purge on when the checkbox is ticked", async () => {
       const { response } = await adminFormPost("/admin/privacy/orphans", {
         action: "save",
         autoPurge: "1",
@@ -323,7 +323,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
     // organiser keeps only the personal details the site still needs" tells the
     // same journey in the organiser's own words, and a Cucumber run does not
     // count towards coverage.
-    test("deletes matching orphans now, on Purge", async () => {
+    it("deletes matching orphans now, on Purge", async () => {
       const id = await insertOrphan(oldIso());
 
       const { response } = await adminFormPost("/admin/privacy/orphans", {
@@ -338,7 +338,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(false);
     });
 
-    test("rejects an invalid retention value", async () => {
+    it("rejects an invalid retention value", async () => {
       const { response } = await adminFormPost("/admin/privacy/orphans", {
         action: "save",
         retention: "abc",
@@ -357,7 +357,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
     // story "The organiser keeps only the personal details the site still
     // needs" tells the same journeys in the organiser's own words, and a
     // Cucumber run does not count towards coverage.
-    test("erases a contact record found by email", async () => {
+    it("erases a contact record found by email", async () => {
       const hash = await hashEmail("erase-me@example.com");
       await setContactVisits(hash, 1);
 
@@ -373,7 +373,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await preferenceExists(hash)).toBe(false);
     });
 
-    test("reports when no record matched", async () => {
+    it("reports when no record matched", async () => {
       const { response } = await adminFormPost("/admin/privacy/erase", {
         contactType: "email",
         identifier: "nobody@example.com",
@@ -384,7 +384,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       );
     });
 
-    test("rejects a blank identifier", async () => {
+    it("rejects a blank identifier", async () => {
       const { response } = await adminFormPost("/admin/privacy/erase", {
         contactType: "email",
         identifier: "   ",
@@ -397,7 +397,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects an unknown contact type", async () => {
+    it("rejects an unknown contact type", async () => {
       const { response } = await adminFormPost("/admin/privacy/erase", {
         contactType: "fax",
         identifier: "123456",

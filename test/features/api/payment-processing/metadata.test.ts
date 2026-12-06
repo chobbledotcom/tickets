@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   businessTime,
@@ -51,14 +51,14 @@ const session = (
 });
 
 describe("the time a payment counts as happening", () => {
-  test("uses the time the provider says the checkout was made", () => {
+  it("uses the time the provider says the checkout was made", () => {
     // A webhook can arrive days late; the buyer paid when they paid.
     expect(businessTime(session({}, "2026-07-01T09:00:00.000Z"))).toBe(
       "2026-07-01T09:00:00.000Z",
     );
   });
 
-  test("falls back to now when the provider gave no time", () => {
+  it("falls back to now when the provider gave no time", () => {
     using _time = new FakeTime(new Date("2026-07-28T12:00:00.000Z"));
 
     expect(businessTime(session())).toBe("2026-07-28T12:00:00.000Z");
@@ -66,7 +66,7 @@ describe("the time a payment counts as happening", () => {
 });
 
 describe("reading a booking out of a paid checkout", () => {
-  test("reads the lines, the buyer, and the empty fields as nothing", async () => {
+  it("reads the lines, the buyer, and the empty fields as nothing", async () => {
     expect(await extractIntent(session())).toEqual({
       address: "",
       allocations: undefined,
@@ -88,7 +88,7 @@ describe("reading a booking out of a paid checkout", () => {
     });
   });
 
-  test("reads everything the checkout can carry", async () => {
+  it("reads everything the checkout can carry", async () => {
     const textAnswers = {
       booking: [{ questionId: 1, text: "Use the rear door" }],
       lines: [
@@ -135,7 +135,7 @@ describe("reading a booking out of a paid checkout", () => {
     ["non-string text", { booking: [{ questionId: 1, text: 42 }], lines: [] }],
     ["extra fields", { booking: [], extra: true, lines: [] }],
   ] as const) {
-    test(`rejects checkout text with ${name}`, async () => {
+    it(`rejects checkout text with ${name}`, async () => {
       expect(
         await extractIntent(
           session({
@@ -146,13 +146,13 @@ describe("reading a booking out of a paid checkout", () => {
     });
   }
 
-  test("reads the modifiers the buyer took", async () => {
+  it("reads the modifiers the buyer took", async () => {
     const intent = await extractIntent(
       session({ modifiers: JSON.stringify([{ i: 3, q: 2 }]) }),
     );
     expect(intent?.modifiers).toEqual([{ i: 3, q: 2 }]);
   });
-  test("keeps the checkout's frozen tax policy", async () => {
+  it("keeps the checkout's frozen tax policy", async () => {
     const taxPolicy = { mode: "add_to_total", rateBasisPoints: 1725 };
     const intent = await extractIntent(
       session({ tax_policy: JSON.stringify(taxPolicy) }),
@@ -170,12 +170,12 @@ describe("reading a booking out of a paid checkout", () => {
     ["below zero", "-2"],
     ["part of a day", "2.7"],
   ] as const) {
-    test(`reads no booking when the day count is ${name}`, async () => {
+    it(`reads no booking when the day count is ${name}`, async () => {
       expect(await extractIntent(session({ day_count: dayCount }))).toBe(null);
     });
   }
 
-  test("keeps a day count of one", async () => {
+  it("keeps a day count of one", async () => {
     expect((await extractIntent(session({ day_count: "1" })))?.dayCount).toBe(
       1,
     );
@@ -189,7 +189,7 @@ describe("reading a booking out of a paid checkout", () => {
     ["is an empty list", "[]"],
     ["holds a line with no listing", JSON.stringify([{ e: 0, p: 1, q: 1 }])],
   ] as const) {
-    test(`reads no booking when what was bought ${name}`, async () => {
+    it(`reads no booking when what was bought ${name}`, async () => {
       expect(await extractIntent(session({ items }))).toBe(null);
     });
   }
@@ -211,7 +211,7 @@ describe("reading a booking out of a paid checkout", () => {
       { tax_policy: '{"mode":"add_to_total","rateBasisPoints":0.1}' },
     ],
   ] as const) {
-    test(`reads no booking when ${name}`, async () => {
+    it(`reads no booking when ${name}`, async () => {
       expect(await extractIntent(session(metadata))).toBe(null);
     });
   }

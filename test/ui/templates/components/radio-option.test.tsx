@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { RadioOption } from "#templates/components/radio-option.tsx";
 
 describe("RadioOption", () => {
-  test("labels a radio input with its children", () => {
+  it("labels a radio input with its children", () => {
     const html = String(
       <RadioOption checked={false} name="theme" value="dark">
         Dark
@@ -16,7 +16,7 @@ describe("RadioOption", () => {
     );
   });
 
-  test("marks the chosen option checked", () => {
+  it("marks the chosen option checked", () => {
     const html = String(
       <RadioOption checked name="theme" value="light">
         Light
@@ -26,7 +26,7 @@ describe("RadioOption", () => {
     assertStringIncludes(html, "checked");
   });
 
-  test("switches the input off when disabled", () => {
+  it("switches the input off when disabled", () => {
     const html = String(
       <RadioOption checked={false} disabled name="theme" value="light">
         Light
@@ -36,7 +36,7 @@ describe("RadioOption", () => {
     assertStringIncludes(html, "disabled");
   });
 
-  test("leaves the input on when not disabled", () => {
+  it("leaves the input on when not disabled", () => {
     const html = String(
       <RadioOption checked={false} disabled={false} name="theme" value="light">
         Light

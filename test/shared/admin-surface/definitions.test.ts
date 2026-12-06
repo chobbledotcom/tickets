@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type AdminAreasSpec,
   adminPathSegment,
@@ -31,34 +31,34 @@ const SPEC: AdminAreasSpec = {
 const folded = foldAdminAreas(SPEC);
 
 describe("foldAdminAreas", () => {
-  test("gives a route the audience of the area that declares it", () => {
+  it("gives a route the audience of the area that declares it", () => {
     expect(folded.destinations.holidayEdit!.audience).toEqual(["owner"]);
     expect(folded.destinations.holidays!.audience).toEqual(["owner"]);
   });
 
-  test("keeps the audience a route declares for itself", () => {
+  it("keeps the audience a route declares for itself", () => {
     expect(folded.destinations.holidayReport!.audience).toEqual(["manager"]);
   });
 
-  test("takes intent from the group the route is declared in", () => {
+  it("takes intent from the group the route is declared in", () => {
     expect(folded.destinations.holidays!.intent).toBe("view");
     expect(folded.destinations.holidayEdit!.intent).toBe("write-form");
     expect(folded.destinations.holidayReport!.intent).toBe("write-form");
   });
 
-  test("names the area that declares each route", () => {
+  it("names the area that declares each route", () => {
     expect(folded.destinations.holidayEdit!.area).toBe("holidays");
     expect(folded.destinations.scanner!.area).toBe("scanner");
   });
 
-  test("carries the pattern through in both spellings", () => {
+  it("carries the pattern through in both spellings", () => {
     expect(folded.destinations.holidays!.pattern).toBe("/admin/holidays");
     expect(folded.destinations.holidayReport!.pattern).toBe(
       "/admin/reports/:id",
     );
   });
 
-  test("keys every route by its own id", () => {
+  it("keys every route by its own id", () => {
     expect(Object.keys(folded.destinations).toSorted()).toEqual([
       "holidayEdit",
       "holidayReport",
@@ -67,16 +67,16 @@ describe("foldAdminAreas", () => {
     ]);
   });
 
-  test("reads an area's segments from the patterns it declares", () => {
+  it("reads an area's segments from the patterns it declares", () => {
     // Two holidays routes share the "holidays" segment; the report adds one.
     expect(folded.areas.holidays).toEqual(["holidays", "reports"]);
   });
 
-  test("adds a segment the area serves without a page", () => {
+  it("adds a segment the area serves without a page", () => {
     expect(folded.areas.scanner).toEqual(["listing", "scan"]);
   });
 
-  test("gives an area with no routes only the segments it declares", () => {
+  it("gives an area with no routes only the segments it declares", () => {
     expect(folded.areas.markdownPreview).toEqual(["markdown-preview"]);
   });
 });
@@ -96,7 +96,7 @@ describe("a route's read-only switches", () => {
     },
   });
 
-  test("carries each switch a route declares", () => {
+  it("carries each switch a route declares", () => {
     expect(destinations.scan).toStrictEqual({
       area: "scanner",
       audience: ["manager"],
@@ -108,7 +108,7 @@ describe("a route's read-only switches", () => {
     });
   });
 
-  test("leaves out each switch a route does not declare", () => {
+  it("leaves out each switch a route does not declare", () => {
     expect(destinations.scanReset).toStrictEqual({
       area: "scanner",
       audience: ["manager"],
@@ -120,7 +120,7 @@ describe("a route's read-only switches", () => {
 });
 
 describe("adminPathSegment", () => {
-  test("picks the part after /admin", () => {
+  it("picks the part after /admin", () => {
     expect(
       ["/admin", "/admin/", "/admin/settings", "/admin/listing/5/edit"].map(
         adminPathSegment,
@@ -130,7 +130,7 @@ describe("adminPathSegment", () => {
 });
 
 describe("a route that names its after-save landing", () => {
-  test("refuses a landing that no route declares", () => {
+  it("refuses a landing that no route declares", () => {
     expect(() =>
       foldAdminAreas({
         holidays: {
@@ -148,7 +148,7 @@ describe("a route that names its after-save landing", () => {
     );
   });
 
-  test("resolves self-landings for record forms and collection lists", () => {
+  it("resolves self-landings for record forms and collection lists", () => {
     const { destinations } = foldAdminAreas({
       holidays: {
         audience: ["owner"],
@@ -171,7 +171,7 @@ describe("a route that names its after-save landing", () => {
     );
   });
 
-  test("refuses a landing that names two records", () => {
+  it("refuses a landing that names two records", () => {
     // A saved record fills one parameter. Two would take the same id twice.
     expect(() =>
       foldAdminAreas({
@@ -194,7 +194,7 @@ describe("a route that names its after-save landing", () => {
 });
 
 describe("a table that declares one route twice", () => {
-  test("refuses to fold, naming both areas", () => {
+  it("refuses to fold, naming both areas", () => {
     expect(() =>
       foldAdminAreas({
         holidays: { audience: ["owner"], view: { report: "/admin/holidays" } },
@@ -207,7 +207,7 @@ describe("a table that declares one route twice", () => {
 });
 
 describe("a table that declares one path twice", () => {
-  test("refuses to fold, naming both routes", () => {
+  it("refuses to fold, naming both routes", () => {
     // Two ids at one path would give the page two audiences, and the gate a
     // handler looks up by its own path would take whichever won the race.
     expect(() =>
@@ -224,22 +224,22 @@ describe("a table that declares one path twice", () => {
 });
 
 describe("ownerOnlyAudience", () => {
-  test("a gate that names the owner role refuses everyone else as owner-only", () => {
+  it("a gate that names the owner role refuses everyone else as owner-only", () => {
     expect(ownerOnlyAudience({ role: "owner", roles: undefined })).toBe(true);
     expect(ownerOnlyAudience({ role: "editor", roles: undefined })).toBe(false);
   });
 
-  test("a gate that names one role owner-wide is owner-only", () => {
+  it("a gate that names one role owner-wide is owner-only", () => {
     expect(ownerOnlyAudience({ role: undefined, roles: ["owner"] })).toBe(true);
   });
 
-  test("a gate naming owner among several roles is not owner-only", () => {
+  it("a gate naming owner among several roles is not owner-only", () => {
     expect(
       ownerOnlyAudience({ role: undefined, roles: ["owner", "editor"] }),
     ).toBe(false);
   });
 
-  test("a gate with no audience spelled out is not owner-only", () => {
+  it("a gate with no audience spelled out is not owner-only", () => {
     expect(ownerOnlyAudience({ role: undefined, roles: undefined })).toBe(
       false,
     );

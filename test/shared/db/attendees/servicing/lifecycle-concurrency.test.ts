@@ -14,7 +14,7 @@
  */
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -34,7 +34,7 @@ describeWithEnv(
   "servicing edge cases — lifecycle & concurrency",
   { db: true },
   () => {
-    test("two concurrent servicing creates against the same day serialize on the capacity guard", async () => {
+    it("two concurrent servicing creates against the same day serialize on the capacity guard", async () => {
       // Cap 5; two operators each request qty 3 on the same date. The atomic
       // INSERT…WHERE guard must refuse the second (3 + 3 = 6 > 5), so only one
       // hold lands. A non-atomic guard would let both through (6 held).
@@ -59,7 +59,7 @@ describeWithEnv(
       expect((await servicingRowsForListing(listing.id)).length).toBe(1);
     });
 
-    test("editing a servicing event that was concurrently deleted rejects without re-creating it", async () => {
+    it("editing a servicing event that was concurrently deleted rejects without re-creating it", async () => {
       const { event, listing } = await createServicingHold();
       await deleteServicingEvent(event.id);
       // The edit core must find the row gone and reject — never re-insert.
@@ -72,7 +72,7 @@ describeWithEnv(
       expect(await kindOf(event.id)).toBeNull();
     });
 
-    test("a servicing create against a just-deactivated listing is rejected (no partial save)", async () => {
+    it("a servicing create against a just-deactivated listing is rejected (no partial save)", async () => {
       // The operator deactivates the listing between form render and submit.
       // A servicing create must not land on an inactive listing — it would
       // book a hold the public can't see and the operator can't sell against.
@@ -84,7 +84,7 @@ describeWithEnv(
       await expectRejects(createServicingHold({ listing: { name: "L" } }));
     });
 
-    test("deleting a listing that holds a servicing event orphans the attendee (real deleteListing path)", async () => {
+    it("deleting a listing that holds a servicing event orphans the attendee (real deleteListing path)", async () => {
       // The §15 test hand-fakes the orphan via `DELETE FROM listing_attendees`.
       // This one exercises the real listing-deletion path: the listing row
       // goes away, the servicing attendee loses its booking link, and the
@@ -104,7 +104,7 @@ describeWithEnv(
       expect(await servicingRowsForListing(listing.id)).toHaveLength(0);
     });
 
-    test("duplicate while deleting: the delete wins, the duplicate rejects cleanly", async () => {
+    it("duplicate while deleting: the delete wins, the duplicate rejects cleanly", async () => {
       const { event } = await createServicingHold();
       // Race a duplicate against a delete. The delete must win (the original
       // is gone), and the duplicate must reject rather than produce a phantom.
@@ -115,7 +115,7 @@ describeWithEnv(
       await expectRejects(duplicateServicingEvent(event.id));
     });
 
-    test("two concurrent edits to the same servicing event resolve to a single final state", async () => {
+    it("two concurrent edits to the same servicing event resolve to a single final state", async () => {
       const { event, listing } = await createServicingHold({ quantity: 1 });
       // Two edits land simultaneously; each changes quantity. The atomic-edit
       // core's write lock must serialise them — no double-apply, no lost row.
@@ -136,7 +136,7 @@ describeWithEnv(
       assertArrayIncludes([2, 3], [rows[0]!.quantity]);
     });
 
-    test("a real attendee booked on a listing alongside a servicing hold is unaffected by the hold's edit", async () => {
+    it("a real attendee booked on a listing alongside a servicing hold is unaffected by the hold's edit", async () => {
       // Cross-kind isolation: editing the servicing hold must not touch the
       // real attendee's booking on the same listing.
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });

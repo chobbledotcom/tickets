@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { edgeFieldError } from "#shared/listing-parents-rules.ts";
 import { edgeListing } from "./helpers.ts";
@@ -17,7 +17,7 @@ const ruleError = (messageKey: string, name: string): string =>
   t(`listings_table.children_err_${messageKey}`, { name });
 
 describe("edgeFieldError minimum quantity", () => {
-  test("the child-minimum error resolves to real copy naming the child, not a raw key", () => {
+  it("the child-minimum error resolves to real copy naming the child, not a raw key", () => {
     const message = edgeFieldError(
       edgeListing(),
       edgeListing({ minQuantity: 2, name: "Bundled" }),
@@ -26,7 +26,7 @@ describe("edgeFieldError minimum quantity", () => {
     assert(!(message ?? "").includes("children_err"));
   });
 
-  test("refuses a child whose minimum is above one", () => {
+  it("refuses a child whose minimum is above one", () => {
     expect(
       edgeFieldError(
         edgeListing(),
@@ -35,7 +35,7 @@ describe("edgeFieldError minimum quantity", () => {
     ).toBe(ruleError("child_min_quantity", "Bundled"));
   });
 
-  test("a child with the default minimum of one passes", () => {
+  it("a child with the default minimum of one passes", () => {
     expect(
       edgeFieldError(
         edgeListing(),
@@ -44,7 +44,7 @@ describe("edgeFieldError minimum quantity", () => {
     ).toBeNull();
   });
 
-  test("a parent may carry a minimum", () => {
+  it("a parent may carry a minimum", () => {
     expect(
       edgeFieldError(
         edgeListing({ minQuantity: 5, name: "Parent" }),
@@ -53,7 +53,7 @@ describe("edgeFieldError minimum quantity", () => {
     ).toBeNull();
   });
 
-  test("the duration rule still wins on a pairing that breaks both", () => {
+  it("the duration rule still wins on a pairing that breaks both", () => {
     // The minimum rule sits last, so the more fundamental span clash is
     // reported first.
     const parent = edgeListing({

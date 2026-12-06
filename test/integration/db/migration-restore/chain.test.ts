@@ -12,7 +12,7 @@
  * so a `--filter` run still walks in order and cannot skip a migration.
  */
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import {
   getAppliedMigrationIds,
   markMigrationsApplied,
@@ -158,18 +158,18 @@ describe("db > migration chain", () => {
   afterAll(() => lifecycle.cleanup?.());
 
   for (const [index, boundary] of migrationBoundaries.entries()) {
-    test(`migrates a populated database from ${boundary.id} to the current schema`, async () => {
+    it(`migrates a populated database from ${boundary.id} to the current schema`, async () => {
       await walkTo(index);
       await assertPopulatedFixtureSurvived(seedBoundaryId, boundary.id);
     });
   }
 
-  test("walks every upgrade start point exactly once", async () => {
+  it("walks every upgrade start point exactly once", async () => {
     await walkTo(lastBoundaryIndex);
     expect(walkedBoundaries).toEqual(migrationBoundaries.map(({ id }) => id));
   });
 
-  test("finishes the chain with the last migration and seals the markers", async () => {
+  it("finishes the chain with the last migration and seals the markers", async () => {
     await walkTo(lastBoundaryIndex);
     await finishChain(seedBoundaryId, lastBoundaryId);
     // The production `finished` batch writes both schema markers.
@@ -181,7 +181,7 @@ describe("db > migration chain", () => {
   // dropping and rebuilding every table in place.
   describeWithEnv("pristine starts", { db: true, triggers: true }, () => {
     for (const boundaryId of PRISTINE_BOUNDARY_IDS) {
-      test(`migrates a pristine database from ${boundaryId} to the current schema`, async () => {
+      it(`migrates a pristine database from ${boundaryId} to the current schema`, async () => {
         await migrateFromBoundary(boundaryId);
         expect((await getAppliedMigrationIds()).size).toBe(MIGRATIONS.length);
       });

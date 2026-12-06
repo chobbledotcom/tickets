@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { fetchTransport } from "#cli/fetch-transport.ts";
 import { answer } from "#test/scripts/importers/transport-support.ts";
 import { requestLines, stubFetch } from "#test-utils/fetch-stub.ts";
 
-test("posts authenticated JSON to the admin API and returns the result", async () => {
+it("posts authenticated JSON to the admin API and returns the result", async () => {
   const body = {
     name: "Facebook reviews",
     url_pattern: "https://www.facebook.com/example/reviews/",

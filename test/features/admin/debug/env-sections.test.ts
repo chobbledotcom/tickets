@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { SCHEMA_HASH } from "#db/migrations.ts";
 import { LIMIT_ENTRIES } from "#shared/limits.ts";
 import { adminDebugPage } from "#templates/admin/debug.tsx";
@@ -21,7 +21,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("GET /admin/debug with Apple Wallet env vars", () => {
-      test("shows Environment variables as source when env configured", async () => {
+      it("shows Environment variables as source when env configured", async () => {
         const certs = generateTestCerts();
         using _env = withEnv({
           APPLE_WALLET_PASS_TYPE_ID: "pass.com.env.test",
@@ -39,7 +39,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/debug with host email env vars", () => {
-      test("shows host email provider when env configured", async () => {
+      it("shows host email provider when env configured", async () => {
         using _env = withEnv({
           HOST_EMAIL_API_KEY: "re_test_key",
           HOST_EMAIL_FROM_ADDRESS: "test@example.com",
@@ -53,7 +53,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/debug with Google Wallet env vars", () => {
-      test("shows Environment variables as source when env configured", async () => {
+      it("shows Environment variables as source when env configured", async () => {
         const creds = await generateGoogleTestCreds();
         using _env = withEnv({
           GOOGLE_WALLET_ISSUER_ID: "9876543210",
@@ -70,7 +70,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/debug with Bunny CDN enabled", () => {
-      test("shows CDN as configured when Bunny CDN is enabled", async () => {
+      it("shows CDN as configured when Bunny CDN is enabled", async () => {
         using _env = withEnv({
           BUNNY_API_KEY: "test-key",
           BUNNY_SCRIPT_ID: "99",
@@ -94,7 +94,7 @@ describeWithEnv(
         );
       });
 
-      test("shows empty CDN hostname when edge script API fails", async () => {
+      it("shows empty CDN hostname when edge script API fails", async () => {
         using _env = withEnv({
           BUNNY_API_KEY: "test-key",
           BUNNY_SCRIPT_ID: "99",
@@ -113,7 +113,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/debug with Bunny storage backend", () => {
-      test("shows Bunny CDN badge when storage zone is configured", async () => {
+      it("shows Bunny CDN badge when storage zone is configured", async () => {
         using _env = withEnv({
           STORAGE_ZONE_KEY: "zone-key",
           STORAGE_ZONE_NAME: "my-zone",
@@ -121,14 +121,14 @@ describeWithEnv(
         await assertAdminHtml("/admin/debug", "Bunny CDN");
       });
 
-      test("shows Local filesystem badge when local storage is configured", async () => {
+      it("shows Local filesystem badge when local storage is configured", async () => {
         using _env = withEnv({ LOCAL_STORAGE_PATH: "/tmp/test-storage" });
         await assertAdminHtml("/admin/debug", "Local filesystem");
       });
     });
 
     describe("GET /admin/debug with Bunny DNS enabled", () => {
-      test("shows DNS subdomain as configured with suffix", async () => {
+      it("shows DNS subdomain as configured with suffix", async () => {
         using _env = withEnv({
           BUNNY_API_KEY: "test-key",
           BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets",
@@ -137,7 +137,7 @@ describeWithEnv(
         await assertAdminHtml("/admin/debug", "DNS subdomain", ".tickets");
       });
 
-      test("shows registered subdomain when set", () => {
+      it("shows registered subdomain when set", () => {
         const state = makeDebugState({
           bunny: {
             cdnEnabled: false,
@@ -155,7 +155,7 @@ describeWithEnv(
     });
 
     describe("Site section with spam protection configured", () => {
-      test("shows spam protection as configured when Botpoison keys are set", async () => {
+      it("shows spam protection as configured when Botpoison keys are set", async () => {
         using _env = withEnv({
           BOTPOISON_PUBLIC_KEY: "test-public",
           BOTPOISON_SECRET_KEY: "test-secret",
@@ -165,7 +165,7 @@ describeWithEnv(
     });
 
     describe("Availability section", () => {
-      test("shows Active write access by default", async () => {
+      it("shows Active write access by default", async () => {
         await assertAdminHtml(
           "/admin/debug",
           "Availability",
@@ -177,7 +177,7 @@ describeWithEnv(
         );
       });
 
-      test("shows Read-only state, the cutoff, and the renewal badge", async () => {
+      it("shows Read-only state, the cutoff, and the renewal badge", async () => {
         using _env = withEnv({
           READ_ONLY_FROM: "2000-01-01T00:00:00Z",
           RENEWAL_URL: "https://example.com/renew",
@@ -190,7 +190,7 @@ describeWithEnv(
         );
       });
 
-      test("shows Expiring soon when within the warning window", async () => {
+      it("shows Expiring soon when within the warning window", async () => {
         const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
         using _env = withEnv({ READ_ONLY_FROM: soon });
         await assertAdminHtml("/admin/debug", "Expiring soon");
@@ -198,7 +198,7 @@ describeWithEnv(
     });
 
     describe("Database schema section", () => {
-      test("shows the schema hash and an up-to-date status", async () => {
+      it("shows the schema hash and an up-to-date status", async () => {
         await assertAdminHtml(
           "/admin/debug",
           "Schema status",
@@ -208,7 +208,7 @@ describeWithEnv(
         );
       });
 
-      test("names the company running the database", () => {
+      it("names the company running the database", () => {
         const hosts = {
           bunny: "Bunny",
           local: "Local file",
@@ -229,7 +229,7 @@ describeWithEnv(
         }
       });
 
-      test("shows Out of sync and the hash when markers do not match", () => {
+      it("shows Out of sync and the hash when markers do not match", () => {
         const state = makeDebugState({
           database: {
             host: "bunny",
@@ -244,14 +244,14 @@ describeWithEnv(
     });
 
     describe("Limits section", () => {
-      test("shows limits table with all entries", async () => {
+      it("shows limits table with all entries", async () => {
         const html = await assertAdminHtml("/admin/debug", "Limits");
         for (const entry of LIMIT_ENTRIES) {
           expectIncludesAll(html, [entry.envKey, entry.label]);
         }
       });
 
-      test("shows overridden indicator when current differs from default", () => {
+      it("shows overridden indicator when current differs from default", () => {
         const state = makeDebugState({
           limits: [
             {

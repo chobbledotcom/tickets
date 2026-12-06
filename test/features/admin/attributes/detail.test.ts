@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type AttributeWithOptions,
   getSelectedAttributesForListings,
@@ -36,7 +36,7 @@ const createTaggedListing = async (): Promise<{
 
 describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
   describe("GET /admin/attributes/:id", () => {
-    test("links each option to its edit page with a listings count", async () => {
+    it("links each option to its edit page with a listings count", async () => {
       const { attribute } = await createTaggedListing();
       const [easy, hard] = attribute.options;
 
@@ -60,7 +60,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
       ]);
     });
 
-    test("lists each listing using the attribute with its selected options", async () => {
+    it("lists each listing using the attribute with its selected options", async () => {
       const { attribute, listing } = await createTaggedListing();
       const bothListing = await createTestListing({ name: "Both options" });
       await assignTestAttributeOptions(bothListing.id, attribute.options);
@@ -85,7 +85,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
       expect(climbingIndex).toBeLessThan(bothOptionsIndex);
     });
 
-    test("mutes deactivated listings in the listings table", async () => {
+    it("mutes deactivated listings in the listings table", async () => {
       const { attribute, listing } = await createTaggedListing();
       await adminFormPost(`/admin/listing/${listing.id}/deactivate`, {
         confirmIdentifier: "Climbing",
@@ -101,7 +101,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
       );
     });
 
-    test("shows the empty state when no listings use the attribute", async () => {
+    it("shows the empty state when no listings use the attribute", async () => {
       const attribute = await createTestAttributeWithOptions("Season", [
         "Spring",
       ]);
@@ -115,7 +115,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
   });
 
   describe("GET /admin/attributes/:id/options/:optionId/edit", () => {
-    test("returns 404 for a missing attribute or option", async () => {
+    it("returns 404 for a missing attribute or option", async () => {
       const attribute = await createTestAttributeWithOptions("Missing", [
         "Only",
       ]);
@@ -128,7 +128,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
       );
     });
 
-    test("shows the option form, context, listings, and delete link", async () => {
+    it("shows the option form, context, listings, and delete link", async () => {
       const { attribute, listing } = await createTaggedListing();
       const easy = attribute.options[0]!;
 
@@ -150,7 +150,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
       ]);
     });
 
-    test("only lists listings that selected this option", async () => {
+    it("only lists listings that selected this option", async () => {
       const { attribute } = await createTaggedListing();
       const hard = attribute.options[1]!;
       const hardListing = await createTestListing({ name: "Hard only" });
@@ -166,7 +166,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
       assert(!html.includes("Climbing"));
     });
 
-    test("shows the empty state and plural count when no listings use the option", async () => {
+    it("shows the empty state and plural count when no listings use the option", async () => {
       const { attribute } = await createTaggedListing();
       const hard = attribute.options[1]!;
 
@@ -182,7 +182,7 @@ describeWithEnv("server (admin attribute detail pages)", { db: true }, () => {
   });
 
   describe("getSelectedAttributesForListings", () => {
-    test("groups each listing's selected options and skips an empty id list", async () => {
+    it("groups each listing's selected options and skips an empty id list", async () => {
       const { attribute, listing } = await createTaggedListing();
 
       const selected = await getSelectedAttributesForListings([listing.id]);

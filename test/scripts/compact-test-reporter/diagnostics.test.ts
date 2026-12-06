@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { CompactTapReporter } from "#scripts/compact-test-reporter.ts";
 import type { CompactFailure } from "#scripts/tap-summary.ts";
 
@@ -31,7 +31,7 @@ const onlyFailure = (lines: string[]): CompactFailure => {
 };
 
 describe("reading a failure's diagnostic block", () => {
-  test("says so when the block is empty", () => {
+  it("says so when the block is empty", () => {
     const failure = onlyFailure([
       "not ok 1 - empty block",
       "  ---",
@@ -42,10 +42,10 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe(
       "No TAP diagnostic was emitted for this failure.",
     );
-    expect(failure.location).toBeUndefined();
+    expect(failure.location).toBe(undefined);
   });
 
-  test("says so when the failure has no block at all", () => {
+  it("says so when the failure has no block at all", () => {
     const { failures, out } = report(["not ok 1 - no block", "ok 2 - next"]);
 
     expect(failures[0]?.message).toBe(
@@ -54,7 +54,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(out).toEqual(["ok   next"]);
   });
 
-  test("reads a block the run ended without closing", () => {
+  it("reads a block the run ended without closing", () => {
     const failure = onlyFailure([
       "not ok 1 - cut short",
       "  ---",
@@ -64,7 +64,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("the run stopped here");
   });
 
-  test("keeps a message with a quote only at its end", () => {
+  it("keeps a message with a quote only at its end", () => {
     const failure = onlyFailure([
       "not ok 1 - trailing quote",
       "  ---",
@@ -75,7 +75,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe('it said "hi"');
   });
 
-  test("keeps a message with a quote only at its start", () => {
+  it("keeps a message with a quote only at its start", () => {
     const failure = onlyFailure([
       "not ok 1 - leading quote",
       "  ---",
@@ -86,7 +86,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("'tis broken");
   });
 
-  test("keeps a message that opens with a quote but never closes it", () => {
+  it("keeps a message that opens with a quote but never closes it", () => {
     const failure = onlyFailure([
       "not ok 1 - unclosed quote",
       "  ---",
@@ -97,7 +97,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe('"hi there');
   });
 
-  test("keeps a message that closes with a quote it never opened", () => {
+  it("keeps a message that closes with a quote it never opened", () => {
     const failure = onlyFailure([
       "not ok 1 - stray closing quote",
       "  ---",
@@ -108,7 +108,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("hello'");
   });
 
-  test("keeps the block text when the message line is empty", () => {
+  it("keeps the block text when the message line is empty", () => {
     const failure = onlyFailure([
       "not ok 1 - empty message",
       "  ---",
@@ -119,7 +119,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("message:");
   });
 
-  test("measures the block's indent from its shortest indented line", () => {
+  it("measures the block's indent from its shortest indented line", () => {
     const failure = onlyFailure([
       "not ok 1 - one-letter line",
       "  ---",
@@ -132,13 +132,13 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("  first\nx");
   });
 
-  test("records a failure left pending when the stream ends", () => {
+  it("records a failure left pending when the stream ends", () => {
     const failure = onlyFailure(["not ok 1 - last line of the run"]);
 
     expect(failure.name).toBe("last line of the run");
   });
 
-  test("keeps a block that is neither JSON nor YAML as the message", () => {
+  it("keeps a block that is neither JSON nor YAML as the message", () => {
     const failure = onlyFailure([
       "not ok 1 - plain text",
       "  ---",
@@ -149,7 +149,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("something went wrong");
   });
 
-  test("unquotes a quoted YAML message", () => {
+  it("unquotes a quoted YAML message", () => {
     const failure = onlyFailure([
       "not ok 1 - quoted",
       "  ---",
@@ -160,7 +160,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("line one\nline two");
   });
 
-  test("strips the quotes when a quoted message is not valid JSON", () => {
+  it("strips the quotes when a quoted message is not valid JSON", () => {
     const failure = onlyFailure([
       "not ok 1 - single quoted",
       "  ---",
@@ -171,7 +171,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("it went \\wrong");
   });
 
-  test("keeps a block message's own indentation", () => {
+  it("keeps a block message's own indentation", () => {
     const failure = onlyFailure([
       "not ok 1 - block",
       "  ---",
@@ -185,7 +185,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("first\n  indented");
   });
 
-  test("falls back when a diagnostic carries no message at all", () => {
+  it("falls back when a diagnostic carries no message at all", () => {
     const failure = onlyFailure([
       "not ok 1 - no message",
       "  ---",
@@ -196,7 +196,7 @@ describe("reading a failure's diagnostic block", () => {
     expect(failure.message).toBe("No failure message was emitted.");
   });
 
-  test("reads the file, line, and column from an at: block", () => {
+  it("reads the file, line, and column from an at: block", () => {
     const failure = onlyFailure([
       "not ok 1 - located",
       "  ---",
@@ -216,7 +216,7 @@ describe("reading a failure's diagnostic block", () => {
     });
   });
 
-  test("ignores an at: block that names no file", () => {
+  it("ignores an at: block that names no file", () => {
     const failure = onlyFailure([
       "not ok 1 - no file",
       "  ---",
@@ -226,12 +226,12 @@ describe("reading a failure's diagnostic block", () => {
       "  ...",
     ]);
 
-    expect(failure.location).toBeUndefined();
+    expect(failure.location).toBe(undefined);
   });
 });
 
 describe("finding where a failure happened", () => {
-  test("prefers the first in-project frame of the stack", () => {
+  it("prefers the first in-project frame of the stack", () => {
     const outside = pathToFileURL("/elsewhere/lib.ts").href;
     const inside = pathToFileURL(`${cwd}/test/example.test.ts`).href;
     const failure = onlyFailure([
@@ -248,7 +248,7 @@ describe("finding where a failure happened", () => {
     });
   });
 
-  test("falls back to the at: block when no frame is in the project", () => {
+  it("falls back to the at: block when no frame is in the project", () => {
     const outside = pathToFileURL("/elsewhere/lib.ts").href;
     const failure = onlyFailure([
       "not ok 1 - outside",
@@ -267,7 +267,7 @@ describe("finding where a failure happened", () => {
     });
   });
 
-  test("prints the file, line, and column beneath the failure", () => {
+  it("prints the file, line, and column beneath the failure", () => {
     const inside = pathToFileURL(`${cwd}/test/example.test.ts`).href;
     const { err } = report([
       "not ok 1 - printed",
@@ -281,7 +281,7 @@ describe("finding where a failure happened", () => {
     expect(err[2]).toBe("     boom");
   });
 
-  test("prints just the file when the diagnostic gives no line", () => {
+  it("prints just the file when the diagnostic gives no line", () => {
     const { err } = report([
       "not ok 1 - file only",
       "  ---",
@@ -294,7 +294,7 @@ describe("finding where a failure happened", () => {
     expect(err[1]).toBe("     at test/example.test.ts");
   });
 
-  test("prints the file and line when the diagnostic gives no column", () => {
+  it("prints the file and line when the diagnostic gives no column", () => {
     const { err } = report([
       "not ok 1 - no column",
       "  ---",
@@ -308,7 +308,7 @@ describe("finding where a failure happened", () => {
     expect(err[1]).toBe("     at test/example.test.ts:9");
   });
 
-  test("names the project root itself when a frame points at it", () => {
+  it("names the project root itself when a frame points at it", () => {
     const root = pathToFileURL(cwd).href;
     const failure = onlyFailure([
       "not ok 1 - at the root",
@@ -320,7 +320,7 @@ describe("finding where a failure happened", () => {
     expect(failure.location).toEqual({ column: 1, file: ".", line: 3 });
   });
 
-  test("prints 'unknown location' when nothing pins the failure down", () => {
+  it("prints 'unknown location' when nothing pins the failure down", () => {
     const { err } = report([
       "not ok 1 - unpinned",
       "  ---",
@@ -333,21 +333,21 @@ describe("finding where a failure happened", () => {
 });
 
 describe("reading TAP result lines", () => {
-  test("names a result line that carries no test name", () => {
+  it("names a result line that carries no test name", () => {
     expect(onlyFailure(["not ok 1"]).name).toBe("(unnamed test)");
   });
 
-  test("keeps an empty name empty rather than calling it unnamed", () => {
+  it("keeps an empty name empty rather than calling it unnamed", () => {
     expect(onlyFailure(["not ok 1 - "]).name).toBe("");
   });
 
-  test("drops a SKIP or TODO directive from the name", () => {
+  it("drops a SKIP or TODO directive from the name", () => {
     const { out } = report(["ok 1 - slow case # SKIP too slow"]);
 
     expect(out).toEqual(["ok   slow case"]);
   });
 
-  test("ignores lines that are not TAP results", () => {
+  it("ignores lines that are not TAP results", () => {
     const { out, failures } = report([
       "# Subtest: outer",
       "Download https://example.com/module.ts",
@@ -359,13 +359,13 @@ describe("reading TAP result lines", () => {
     expect(failures).toEqual([]);
   });
 
-  test("records both failures when neither carries a block", () => {
+  it("records both failures when neither carries a block", () => {
     const { failures } = report(["not ok 1 - first", "not ok 2 - second"]);
 
     expect(failures.map((f) => f.name)).toEqual(["first", "second"]);
   });
 
-  test("ignores a stray diagnostic block with no failure to attach it to", () => {
+  it("ignores a stray diagnostic block with no failure to attach it to", () => {
     const { failures, out } = report([
       "ok 1 - passes",
       "  ---",

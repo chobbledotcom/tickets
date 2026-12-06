@@ -1,13 +1,13 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import { RenewalTierSummary } from "#templates/admin/built-sites/renewal-summary.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("RenewalTierSummary", () => {
-  test("renders the complete empty-tier warning without a table", () => {
+  it("renders the complete empty-tier warning without a table", () => {
     const html = String(<RenewalTierSummary tiers={[]} />);
 
     expect(html).toBe(
@@ -15,7 +15,7 @@ describe("RenewalTierSummary", () => {
     );
   });
 
-  test("renders each populated and zero tier value", () => {
+  it("renders each populated and zero tier value", () => {
     const html = String(
       <RenewalTierSummary
         tiers={[

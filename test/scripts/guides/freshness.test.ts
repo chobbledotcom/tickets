@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   buildFreshnessReport,
   freshnessReportLines,
@@ -36,7 +36,7 @@ const listingGuideAt = (
 });
 
 describe("guide freshness", () => {
-  test("grades each anchor and the guide", () => {
+  it("grades each anchor and the guide", () => {
     const result = gradeGuide(LISTING_GUIDE, baseline, {
       "listing-form": hashOf("f"),
       "public-booking-page": hashOf("0f"),
@@ -60,7 +60,7 @@ describe("guide freshness", () => {
     ]);
   });
 
-  test("names a capture the evidence run no longer produces", () => {
+  it("names a capture the evidence run no longer produces", () => {
     expect(() =>
       gradeGuide(LISTING_GUIDE, baseline, { "listing-form": hashOf("f") }),
     ).toThrow(
@@ -68,7 +68,7 @@ describe("guide freshness", () => {
     );
   });
 
-  test("asks for a new recording when the storyboard and baseline differ", () => {
+  it("asks for a new recording when the storyboard and baseline differ", () => {
     const current = {
       "listing-form": hashOf("f"),
       "public-booking-page": hashOf("f"),
@@ -93,7 +93,7 @@ describe("guide freshness", () => {
     );
   });
 
-  test("reports the guide and the overall score", () => {
+  it("reports the guide and the overall score", () => {
     const report = buildFreshnessReport([
       listingGuideAt(100, 100),
       {
@@ -121,13 +121,13 @@ describe("guide freshness", () => {
     ]);
   });
 
-  test("refuses a report without guides", () => {
+  it("refuses a report without guides", () => {
     expect(() => buildFreshnessReport([])).toThrow(
       "A score needs at least one value",
     );
   });
 
-  test("needs attention when one anchor falls below the line", () => {
+  it("needs attention when one anchor falls below the line", () => {
     const report = buildFreshnessReport([listingGuideAt(73, 87)]);
     const attention = staleGuides(report);
 
@@ -138,7 +138,7 @@ describe("guide freshness", () => {
     ]);
   });
 
-  test("marks the warning boundary exactly", () => {
+  it("marks the warning boundary exactly", () => {
     const boundaries = [
       [99, "fresh"],
       [98, "aging"],

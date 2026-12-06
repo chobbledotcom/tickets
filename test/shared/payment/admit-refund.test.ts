@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   admissionReason,
   admitObservedRefund,
@@ -40,12 +40,12 @@ describe("whether a refund may be sent", () => {
     ObservationOutcome,
     string,
   ])[]) {
-    test(`answers ${expected} when ${name}`, () => {
+    it(`answers ${expected} when ${name}`, () => {
       expect(admitRefund(outcome).kind).toBe(expected);
     });
   }
 
-  test("carries the problem through so the refusal can name it", () => {
+  it("carries the problem through so the refusal can name it", () => {
     const admission = admitRefund({
       issue: { kind: "refund_exceeds_capture" },
       kind: "conflict",
@@ -95,7 +95,7 @@ describe("whether a refund may be sent", () => {
     readonly ChargeMoney[],
     string,
   ])[]) {
-    test(`answers ${expected} for ${name}`, () => {
+    it(`answers ${expected} for ${name}`, () => {
       expect(admitRefund(refundOutcomeOf([...charges])).kind).toBe(expected);
     });
   }
@@ -144,14 +144,14 @@ describe("why money was not sent", () => {
     Parameters<typeof admissionReason>[0],
     string,
   ])[]) {
-    test(`explains ${name}`, () => {
+    it(`explains ${name}`, () => {
       expect(admissionReason(admission)).toBe(expected);
     });
   }
 });
 
 describe("provider evidence before a refund", () => {
-  test("admits an existing validated reading without another provider read", () => {
+  it("admits an existing validated reading without another provider read", () => {
     const charge = chargeMoneyWith();
 
     expect(admitObservedRefund("pi_1", charge)).toEqual({

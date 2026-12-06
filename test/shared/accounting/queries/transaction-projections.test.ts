@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   attendeeOwedTx,
   listingIncomeTx,
@@ -18,7 +18,7 @@ describe("db > accounting > transaction projections", () => {
   ] as const;
 
   for (const [label, read] of cases) {
-    test(`${label} is zero without ledger rows`, async () => {
+    it(`${label} is zero without ledger rows`, async () => {
       expect(await withTransaction((tx) => read(tx, 404))).toBe(0);
     });
   }

@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { getListingsByGroupId, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -50,7 +50,7 @@ const gatedGroupWithExternalNest = async (
 };
 
 describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
-  test("warns when one cloned parent's edge copy fails re-validation", async () => {
+  it("warns when one cloned parent's edge copy fails re-validation", async () => {
     // Exactly one dropped edge must still surface the warning flash, not a
     // success — a single failure is not quietly absorbed into plain success.
     const reason = t("listings_table.children_err_child_is_parent", {
@@ -76,7 +76,7 @@ describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
     );
   });
 
-  test("joins several dropped child edges into one warning reason", async () => {
+  it("joins several dropped child edges into one warning reason", async () => {
     // Two members each fail their remap; the warning names both reasons,
     // separated, so the operator sees every dropped edge the copy left.
     const first = t("listings_table.children_err_child_is_parent", {
@@ -121,7 +121,7 @@ describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
     );
   });
 
-  test("copies the source listing's attribute selections onto its clone", async () => {
+  it("copies the source listing's attribute selections onto its clone", async () => {
     // The clone is inserted by raw statement in the big batch, so nothing
     // else would carry its attribute rows — the duplicate flow copies them
     // explicitly after the insert commits.

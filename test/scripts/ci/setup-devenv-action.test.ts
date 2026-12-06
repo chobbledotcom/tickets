@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -20,14 +20,14 @@ const actionPath = join(
 );
 
 describe("the setup-devenv action", () => {
-  test("pins the devenv CLI to a full commit revision", async () => {
+  it("pins the devenv CLI to a full commit revision", async () => {
     const action = await Deno.readTextFile(actionPath);
     expect(action).toMatch(
       /nix profile add "?github:cachix\/devenv\/[0-9a-f]{40}#devenv"?/,
     );
   });
 
-  test("installs dependencies through the shared install script", async () => {
+  it("installs dependencies through the shared install script", async () => {
     const action = await Deno.readTextFile(actionPath);
     expect(action).toContain(
       "devenv $profile shell -- bash scripts/ci/deno-install.sh",

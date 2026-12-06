@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import type { AdminSession } from "#types";
@@ -26,7 +26,7 @@ const renderConfirmation = (disabled = false): string =>
   });
 
 describe("ConfirmPage", () => {
-  test("renders the real confirmation form while the action is available", () => {
+  it("renders the real confirmation form while the action is available", () => {
     const html = renderConfirmation();
 
     expectIncludesAll(html, [
@@ -40,7 +40,7 @@ describe("ConfirmPage", () => {
     ]);
   });
 
-  test("renders the blocked explanation without any usable form", () => {
+  it("renders the blocked explanation without any usable form", () => {
     const html = renderConfirmation(true);
 
     expectIncludesAll(html, ["A refund is already moving", "Payment details"]);

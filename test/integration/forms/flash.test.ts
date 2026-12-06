@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeAll, describe, it } from "@std/testing/bdd";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import * as flashContext from "#shared/flash-context.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
@@ -25,7 +25,7 @@ const csrfFormInFlash = (
   });
 
 describe("a flash message as HTML", () => {
-  test("renders error with role alert", () => {
+  it("renders error with role alert", () => {
     const html = String(Flash({ error: "Something went wrong" }));
     expectIncludesAll(html, [
       "Something went wrong",
@@ -34,7 +34,7 @@ describe("a flash message as HTML", () => {
     ]);
   });
 
-  test("renders success message with role alert", () => {
+  it("renders success message with role alert", () => {
     const html = String(Flash({ success: "Changes saved" }));
     expectIncludesAll(html, [
       "Changes saved",
@@ -44,7 +44,7 @@ describe("a flash message as HTML", () => {
   });
 
   for (const level of ["error", "success"] as const) {
-    test(`escapes HTML in the ${level} message`, () => {
+    it(`escapes HTML in the ${level} message`, () => {
       const html = String(Flash({ [level]: "<script>alert(1)</script>" }));
       assertStringIncludes(html, "&lt;script&gt;");
       assert(!html.includes("<script>"));
@@ -53,25 +53,25 @@ describe("a flash message as HTML", () => {
 });
 
 describe("Flash", () => {
-  test("renders nothing when no error or success", () => {
+  it("renders nothing when no error or success", () => {
     const html = String(Flash({}));
     assert(!html.includes('class="error"'));
     assert(!html.includes('class="success"'));
   });
 
-  test("renders error with role alert", () => {
+  it("renders error with role alert", () => {
     const html = String(Flash({ error: "Bad input" }));
     expectIncludesAll(html, ["Bad input", 'class="error"', 'role="alert"']);
     assert(!html.includes('class="success"'));
   });
 
-  test("renders success with role alert", () => {
+  it("renders success with role alert", () => {
     const html = String(Flash({ success: "Saved" }));
     expectIncludesAll(html, ["Saved", 'class="success"', 'role="alert"']);
     assert(!html.includes('class="error"'));
   });
 
-  test("renders both error and success", () => {
+  it("renders both error and success", () => {
     const html = String(Flash({ error: "Oops", success: "Done" }));
     expectIncludesAll(html, [
       "Oops",
@@ -81,14 +81,14 @@ describe("Flash", () => {
     ]);
   });
 
-  test("escapes HTML in messages", () => {
+  it("escapes HTML in messages", () => {
     const html = String(Flash({ error: "<script>xss</script>" }));
     assertStringIncludes(html, "&lt;script&gt;");
     assert(!html.includes("<script>xss"));
   });
 });
 
-test("requestFlash renders every message from the request context", async () => {
+it("requestFlash renders every message from the request context", async () => {
   const html = await withRequestContext(() => {
     flashContext.setFlashContext({
       error: "Bad",
@@ -107,7 +107,7 @@ describe("CsrfForm", () => {
     detectIframeMode(new URL("https://example.com/"));
   });
 
-  test("renders POST form with action and CSRF token", () => {
+  it("renders POST form with action and CSRF token", () => {
     const html = String(CsrfForm({ action: "/submit" }));
     expectIncludesAll(html, ['action="/submit"', 'method="POST"']);
     expect(hasInputWithValue(html, "csrfToken", getCurrentCsrfToken())).toBe(
@@ -115,39 +115,39 @@ describe("CsrfForm", () => {
     );
   });
 
-  test("passes through class attribute", () => {
+  it("passes through class attribute", () => {
     assertStringIncludes(
       String(CsrfForm({ action: "/submit", class: "inline" })),
       'class="inline"',
     );
   });
 
-  test("passes through enctype for multipart forms", () => {
+  it("passes through enctype for multipart forms", () => {
     assertStringIncludes(
       String(CsrfForm({ action: "/upload", enctype: "multipart/form-data" })),
       'enctype="multipart/form-data"',
     );
   });
 
-  test("passes through id attribute", () => {
+  it("passes through id attribute", () => {
     assertStringIncludes(
       String(CsrfForm({ action: "/submit", id: "settings-tz" })),
       'id="settings-tz"',
     );
   });
 
-  test("does not render id attribute when not provided", () => {
+  it("does not render id attribute when not provided", () => {
     assert(!String(CsrfForm({ action: "/submit" })).includes("id="));
   });
 
-  test("renders children inside the form", () => {
+  it("renders children inside the form", () => {
     const html = String(
       CsrfForm({ action: "/submit", children: "Submit here" }),
     );
     assertStringIncludes(html, "Submit here");
   });
 
-  test("shows success flash when id matches the targeted form", async () => {
+  it("shows success flash when id matches the targeted form", async () => {
     const html = await csrfFormInFlash(
       { action: "/submit", id: "my-form" },
       { success: "Saved" },
@@ -156,7 +156,7 @@ describe("CsrfForm", () => {
     expectIncludesAll(html, ["Saved", 'class="success"']);
   });
 
-  test("does not show success when id does not match", async () => {
+  it("does not show success when id does not match", async () => {
     assert(
       !(
         await csrfFormInFlash(
@@ -168,7 +168,7 @@ describe("CsrfForm", () => {
     );
   });
 
-  test("does not show success when no id on form", async () => {
+  it("does not show success when no id on form", async () => {
     assert(
       !(
         await csrfFormInFlash(
@@ -180,7 +180,7 @@ describe("CsrfForm", () => {
     );
   });
 
-  test("shows error flash when id matches the targeted form", async () => {
+  it("shows error flash when id matches the targeted form", async () => {
     const html = await csrfFormInFlash(
       { action: "/submit", id: "my-form" },
       { error: "Something went wrong" },
@@ -189,7 +189,7 @@ describe("CsrfForm", () => {
     expectIncludesAll(html, ["Something went wrong", 'class="error"']);
   });
 
-  test("does not show error when id does not match", async () => {
+  it("does not show error when id does not match", async () => {
     assert(
       !(
         await csrfFormInFlash(
@@ -201,7 +201,7 @@ describe("CsrfForm", () => {
     );
   });
 
-  test("appends ?iframe=true to action when in iframe mode", async () => {
+  it("appends ?iframe=true to action when in iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/?iframe=true"));
       assertStringIncludes(
@@ -211,7 +211,7 @@ describe("CsrfForm", () => {
     });
   });
 
-  test("does not append iframe param outside iframe mode", async () => {
+  it("does not append iframe param outside iframe mode", async () => {
     await withRequestContext(() => {
       detectIframeMode(new URL("https://example.com/"));
       const html = String(CsrfForm({ action: "/ticket/test" }));

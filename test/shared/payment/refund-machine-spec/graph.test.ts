@@ -6,7 +6,7 @@
  * exit from the state it claims to clear. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { refundLifecycleFor } from "#payment/refund-authority-lifecycle.ts";
 import type { RefundAuthorityState } from "#payment/refund-authority-state.ts";
 import {
@@ -108,13 +108,13 @@ const expectConditionChanged = (
 };
 
 describe("the refund machine graph", () => {
-  test("every node is reachable from ready", () => {
+  it("every node is reachable from ready", () => {
     expect([...graph.reachableFrom("ready")].sort()).toEqual(
       REFUND_NODES.map(({ id }) => id).sort(),
     );
   });
 
-  test("every shape of a node agrees on whether it blocks deleting", () => {
+  it("every shape of a node agrees on whether it blocks deleting", () => {
     for (const node of REFUND_NODES) {
       const answers = new Set(
         node.reps.map(({ state }) => refundLifecycleFor(state).blocks.delete),
@@ -123,7 +123,7 @@ describe("the refund machine graph", () => {
     }
   });
 
-  test("every blocking node has a path to recorded", () => {
+  it("every blocking node has a path to recorded", () => {
     // The needs_provider_check dead end shipped because no declared exit
     // could ever fire; this is the check that makes that impossible now.
     for (const node of REFUND_NODES.filter(blocksDelete)) {
@@ -134,7 +134,7 @@ describe("the refund machine graph", () => {
     }
   });
 
-  test("only the declared provider-wait cannot end without the provider", () => {
+  it("only the declared provider-wait cannot end without the provider", () => {
     const stuckWithoutProvider = REFUND_NODES.filter(
       ({ id }) => !graph.reachableFrom(id, withoutProvider).has("recorded"),
     ).map(({ id }) => id);
@@ -147,7 +147,7 @@ describe("the refund machine graph", () => {
     expect(declaredWaits).toEqual(["check"]);
   });
 
-  test("the entering-events map matches the table in both directions", () => {
+  it("the entering-events map matches the table in both directions", () => {
     // Set equality proves each listed event really parks records here AND
     // that no unlisted event does — an omission would silently drop that
     // event from the settled-money re-entry proof below.
@@ -166,7 +166,7 @@ describe("the refund machine graph", () => {
     }
   });
 
-  test("an exit out of an attention state changes the condition it entered on", () => {
+  it("an exit out of an attention state changes the condition it entered on", () => {
     let checkedExits = 0;
     for (const attentionId of ATTENTION_NODES) {
       for (const { event, source, tag } of declaredExits(
@@ -186,7 +186,7 @@ describe("the refund machine graph", () => {
     expect(checkedExits).toBe(12 + 24 + 3 + 3);
   });
 
-  test("every shape of a blocking node has its own way out", () => {
+  it("every shape of a blocking node has its own way out", () => {
     // The union graph cannot see a strand that hits only one capability:
     // if every exit from a node were split away from one shape, that shape
     // would wait forever while the node as a whole looked alive.
@@ -203,7 +203,7 @@ describe("the refund machine graph", () => {
     }
   });
 
-  test("every blocking node's declared clearer drives a declared exit", () => {
+  it("every blocking node's declared clearer drives a declared exit", () => {
     // The clearer names the route that ends the state; each route fires a
     // known family of machine events.
     const CLEARER_EVENTS: Readonly<Record<string, readonly RefundEventId[]>> = {

@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -25,7 +25,7 @@ const providerMethods = (
 
 describe("subscription model fixtures", () => {
   for (const interval of ["week", "month", "year"] as const) {
-    test(`keeps the supplied ${interval} subscription facts`, () => {
+    it(`keeps the supplied ${interval} subscription facts`, () => {
       expect(
         providerSubscription({
           amount: 925,
@@ -50,7 +50,7 @@ describe("subscription model fixtures", () => {
     });
   }
 
-  test("keeps the invoice defaults, model time, and supplied amount", () => {
+  it("keeps the invoice defaults, model time, and supplied amount", () => {
     for (const amount of [undefined, 0, 925]) {
       expect(paidInvoice("in_fixture", amount)).toEqual({
         amount_paid: amount ?? 600,
@@ -62,7 +62,7 @@ describe("subscription model fixtures", () => {
     }
   });
 
-  test("seeds ordinary and subscribed rows on the same attendee and listing", async () => {
+  it("seeds ordinary and subscribed rows on the same attendee and listing", async () => {
     await withSubscriptionDb(async () => {
       await seedBooking({ attendeeId: 7, id: 11, listingId: 23, quantity: 2 });
       await seedBooking({
@@ -121,7 +121,7 @@ describe("subscription model fixtures", () => {
   });
 
   for (const fails of [false, true]) {
-    test(`restores all provider methods after a call that ${fails ? "throws" : "returns"}`, async () => {
+    it(`restores all provider methods after a call that ${fails ? "throws" : "returns"}`, async () => {
       const previous = { ...stripeApi };
       const restore = restoreCancellationProvider();
       const fault = new Error("fixture call failed");

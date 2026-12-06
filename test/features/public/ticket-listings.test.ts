@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingsByGroupIds } from "#db/groups.ts";
 import { requiredMapValue } from "#fp";
 import { buildTicketListingsWithGroupCapacity } from "#routes/public/ticket-listings.ts";
@@ -17,7 +17,7 @@ const activeListingsOf = async (groupId: number) =>
 
 describeWithEnv("routes > public > ticket-listings", { db: true }, () => {
   describe("buildTicketListingsWithGroupCapacity", () => {
-    test("clamps spots to group remaining for standard listings", async () => {
+    it("clamps spots to group remaining for standard listings", async () => {
       const group = await createTestGroup({
         maxAttendees: 4,
         name: "with-cap",
@@ -45,7 +45,7 @@ describeWithEnv("routes > public > ticket-listings", { db: true }, () => {
       expect(eb.isSoldOut).toBe(false);
     });
 
-    test("does not clamp when group is daily", async () => {
+    it("does not clamp when group is daily", async () => {
       const group = await createTestGroup({
         maxAttendees: 1,
         name: "daily-no-clamp",
@@ -67,7 +67,7 @@ describeWithEnv("routes > public > ticket-listings", { db: true }, () => {
       expect(ticketListing!.listing.id).toBe(e1.id);
     });
 
-    test("counts attendees on inactive sibling listings toward group cap", async () => {
+    it("counts attendees on inactive sibling listings toward group cap", async () => {
       const group = await createTestGroup({
         maxAttendees: 4,
         name: "inactive-sibling",

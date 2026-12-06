@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -54,7 +54,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("sensitive field masking", () => {
-    test("shows mask sentinel for configured Stripe key", async () => {
+    it("shows mask sentinel for configured Stripe key", async () => {
       await settings.update.paymentProvider("stripe");
       await withSuccessfulStripeWebhook(async () => {
         await postSettings("/admin/settings/stripe", {
@@ -64,7 +64,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       });
     });
 
-    test("shows mask sentinel for configured Square token", async () => {
+    it("shows mask sentinel for configured Square token", async () => {
       await settings.update.paymentProvider("square");
       await postSettings("/admin/settings/square", {
         squareAccessToken: "EAAAl_real_secret",
@@ -73,13 +73,13 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       await expectMaskedAt("/admin/settings", "EAAAl_real_secret");
     });
 
-    test("shows mask sentinel for configured email API key", async () => {
+    it("shows mask sentinel for configured email API key", async () => {
       await settings.update.email.provider("resend");
       await settings.update.email.apiKey("re_real_secret_key");
       await expectMaskedAt("/admin/settings-advanced", "re_real_secret_key");
     });
 
-    test("submitting sentinel for Stripe key does not overwrite existing key", async () => {
+    it("submitting sentinel for Stripe key does not overwrite existing key", async () => {
       await settings.update.paymentProvider("stripe");
       await withSuccessfulStripeWebhook(async () => {
         await postSettings("/admin/settings/stripe", {
@@ -93,7 +93,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       });
     });
 
-    test("submitting sentinel for Square token preserves token but updates location", async () => {
+    it("submitting sentinel for Square token preserves token but updates location", async () => {
       await settings.update.paymentProvider("square");
       await postSettings("/admin/settings/square", {
         squareAccessToken: "EAAAl_original",
@@ -108,7 +108,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.square.locationId).toBe("L_updated");
     });
 
-    test("submitting sentinel for Square webhook key does not overwrite", async () => {
+    it("submitting sentinel for Square webhook key does not overwrite", async () => {
       await postSettings("/admin/settings/square-webhook", {
         squareWebhookSignatureKey: "sig_original",
       });
@@ -118,7 +118,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expectUnchangedFlash(response);
     });
 
-    test("submitting sentinel for email API key does not overwrite existing key", async () => {
+    it("submitting sentinel for email API key does not overwrite existing key", async () => {
       await postSettings("/admin/settings/email", {
         emailApiKey: "re_original_key",
         emailFromAddress: "from@test.com",
@@ -132,7 +132,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.email.apiKey).toBe("re_original_key");
     });
 
-    test("submitting new value still updates the key", async () => {
+    it("submitting new value still updates the key", async () => {
       await settings.update.paymentProvider("stripe");
       await withSuccessfulStripeWebhook(async () => {
         await postSettings("/admin/settings/stripe", {
@@ -145,7 +145,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       });
     });
 
-    test("empty Stripe key with existing key is a no-op", async () => {
+    it("empty Stripe key with existing key is a no-op", async () => {
       await settings.update.paymentProvider("stripe");
       await withSuccessfulStripeWebhook(async () => {
         await postSettings("/admin/settings/stripe", {
@@ -159,14 +159,14 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       });
     });
 
-    test("empty Stripe key rejected when no key is configured", async () => {
+    it("empty Stripe key rejected when no key is configured", async () => {
       await settings.update.paymentProvider("stripe");
       expectRequiredError(
         await postSettings("/admin/settings/stripe", { stripeSecretKey: "" }),
       );
     });
 
-    test("empty Square token rejected when no token is configured", async () => {
+    it("empty Square token rejected when no token is configured", async () => {
       await settings.update.paymentProvider("square");
       expectRequiredError(
         await postSettings("/admin/settings/square", {
@@ -176,7 +176,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("empty Square token with existing token preserves it", async () => {
+    it("empty Square token with existing token preserves it", async () => {
       await settings.update.paymentProvider("square");
       await postSettings("/admin/settings/square", {
         squareAccessToken: "EAAAl_keep_me",
@@ -191,7 +191,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.square.locationId).toBe("L_new");
     });
 
-    test("empty email API key with existing key preserves it", async () => {
+    it("empty email API key with existing key preserves it", async () => {
       await postSettings("/admin/settings/email", {
         emailApiKey: "re_keep_me",
         emailFromAddress: "from@test.com",
@@ -206,7 +206,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.email.apiKey).toBe("re_keep_me");
     });
 
-    test("empty Square webhook key rejected", async () => {
+    it("empty Square webhook key rejected", async () => {
       expectRequiredError(
         await postSettings("/admin/settings/square-webhook", {
           squareWebhookSignatureKey: "",

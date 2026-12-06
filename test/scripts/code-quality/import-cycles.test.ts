@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import {
   importCycles,
@@ -29,7 +29,7 @@ const loadsOf = (
     ?.loads ?? [];
 
 describe("modulesOf", () => {
-  test("follows an alias to the file it names", () => {
+  it("follows an alias to the file it names", () => {
     expect(
       loadsOf(
         {
@@ -41,7 +41,7 @@ describe("modulesOf", () => {
     ).toEqual(["src/shared/b.ts"]);
   });
 
-  test("follows a sibling import to the file beside it", () => {
+  it("follows a sibling import to the file beside it", () => {
     expect(
       loadsOf(
         {
@@ -53,7 +53,7 @@ describe("modulesOf", () => {
     ).toEqual(["src/shared/b.ts"]);
   });
 
-  test("follows an import that walks up a folder", () => {
+  it("follows an import that walks up a folder", () => {
     expect(
       loadsOf(
         {
@@ -65,7 +65,7 @@ describe("modulesOf", () => {
     ).toEqual(["src/shared/b.ts"]);
   });
 
-  test("follows a re-export, which loads its module at run time", () => {
+  it("follows a re-export, which loads its module at run time", () => {
     expect(
       loadsOf(
         {
@@ -77,7 +77,7 @@ describe("modulesOf", () => {
     ).toEqual(["src/shared/b.ts"]);
   });
 
-  test("drops a type-only re-export, which is erased before anything runs", () => {
+  it("drops a type-only re-export, which is erased before anything runs", () => {
     expect(
       loadsOf(
         {
@@ -89,7 +89,7 @@ describe("modulesOf", () => {
     ).toEqual([]);
   });
 
-  test("follows a side-effect import, which loads its module for what it does", () => {
+  it("follows a side-effect import, which loads its module for what it does", () => {
     expect(
       loadsOf(
         {
@@ -101,7 +101,7 @@ describe("modulesOf", () => {
     ).toEqual(["src/shared/b.ts"]);
   });
 
-  test("drops an import of a package, which is outside the tree", () => {
+  it("drops an import of a package, which is outside the tree", () => {
     expect(
       loadsOf(
         { "src/shared/a.ts": 'import * as v from "valibot";' },
@@ -110,7 +110,7 @@ describe("modulesOf", () => {
     ).toEqual([]);
   });
 
-  test("drops an import of a file the tree does not hold", () => {
+  it("drops an import of a file the tree does not hold", () => {
     expect(
       loadsOf(
         { "src/shared/a.ts": 'import { b } from "#shared/gone.ts";' },
@@ -119,7 +119,7 @@ describe("modulesOf", () => {
     ).toEqual([]);
   });
 
-  test("drops a type-only import, which is erased before anything runs", () => {
+  it("drops a type-only import, which is erased before anything runs", () => {
     expect(
       loadsOf(
         {
@@ -131,7 +131,7 @@ describe("modulesOf", () => {
     ).toEqual([]);
   });
 
-  test("keeps an import that brings in a value beside a type", () => {
+  it("keeps an import that brings in a value beside a type", () => {
     expect(
       loadsOf(
         {
@@ -145,7 +145,7 @@ describe("modulesOf", () => {
 });
 
 describe("importCycles", () => {
-  test("finds nothing when every module loads in one direction", () => {
+  it("finds nothing when every module loads in one direction", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import { b } from "#shared/b.ts";',
@@ -155,7 +155,7 @@ describe("importCycles", () => {
     ).toEqual([]);
   });
 
-  test("finds two modules that load each other", () => {
+  it("finds two modules that load each other", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import { b } from "#shared/b.ts";',
@@ -164,7 +164,7 @@ describe("importCycles", () => {
     ).toEqual([["src/shared/a.ts", "src/shared/b.ts"]]);
   });
 
-  test("finds a ring that closes through a third module", () => {
+  it("finds a ring that closes through a third module", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import { b } from "#shared/b.ts";',
@@ -174,7 +174,7 @@ describe("importCycles", () => {
     ).toEqual([["src/shared/a.ts", "src/shared/b.ts", "src/shared/c.ts"]]);
   });
 
-  test("finds a ring that closes through a re-export", () => {
+  it("finds a ring that closes through a re-export", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'export { b } from "#shared/b.ts";',
@@ -183,7 +183,7 @@ describe("importCycles", () => {
     ).toEqual([["src/shared/a.ts", "src/shared/b.ts"]]);
   });
 
-  test("finds a ring that closes through a side-effect import", () => {
+  it("finds a ring that closes through a side-effect import", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import "#shared/b.ts";',
@@ -192,7 +192,7 @@ describe("importCycles", () => {
     ).toEqual([["src/shared/a.ts", "src/shared/b.ts"]]);
   });
 
-  test("keeps two separate rings apart", () => {
+  it("keeps two separate rings apart", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import { b } from "#shared/b.ts";',
@@ -206,13 +206,13 @@ describe("importCycles", () => {
     ]);
   });
 
-  test("finds a module that loads itself, a startup crash waiting to run", () => {
+  it("finds a module that loads itself, a startup crash waiting to run", () => {
     expect(
       ringsIn({ "src/shared/a.ts": 'import { a } from "#shared/a.ts";' }),
     ).toEqual([["src/shared/a.ts"]]);
   });
 
-  test("leaves a ring of type-only imports alone", () => {
+  it("leaves a ring of type-only imports alone", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import type { B } from "#shared/b.ts";',
@@ -221,7 +221,7 @@ describe("importCycles", () => {
     ).toEqual([]);
   });
 
-  test("names a ring the same way whichever module the walk meets first", () => {
+  it("names a ring the same way whichever module the walk meets first", () => {
     const files = {
       "src/shared/a.ts": 'import { b } from "#shared/b.ts";',
       "src/shared/b.ts": 'import { a } from "#shared/a.ts";',
@@ -231,7 +231,7 @@ describe("importCycles", () => {
     expect(backwards).toEqual(forwards);
   });
 
-  test("walks past a module that loads something the list does not hold", () => {
+  it("walks past a module that loads something the list does not hold", () => {
     expect(
       importCycles([
         { loads: ["src/shared/gone.ts"], path: "src/shared/a.ts" },
@@ -239,7 +239,7 @@ describe("importCycles", () => {
     ).toEqual([]);
   });
 
-  test("finds a module that reaches a ring without joining it", () => {
+  it("finds a module that reaches a ring without joining it", () => {
     expect(
       ringsIn({
         "src/shared/a.ts": 'import { b } from "#shared/b.ts";',

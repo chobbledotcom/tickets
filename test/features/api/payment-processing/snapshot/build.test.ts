@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildPaidOrderSnapshot } from "#routes/api/payment-processing/snapshot/build.ts";
 import type {
   SnapshotDayPriceRow,
@@ -20,7 +20,7 @@ const rows = (overrides: Partial<SnapshotRows> = {}): SnapshotRows => ({
 });
 
 describe("paid order snapshot builder", () => {
-  test("builds package display, membership, flat price, and day prices", () => {
+  it("builds package display, membership, flat price, and day prices", () => {
     const dayPrices: SnapshotDayPriceRow[] = [
       { days: 2, groupId: 7, listingId: 11, unitPrice: 850 },
     ];
@@ -51,7 +51,7 @@ describe("paid order snapshot builder", () => {
     });
   });
 
-  test("rebuilds referenced modifiers with visits and listing scopes", () => {
+  it("rebuilds referenced modifiers with visits and listing scopes", () => {
     const snapshot = buildPaidOrderSnapshot(
       [
         { i: 3, q: 2 },
@@ -100,7 +100,7 @@ describe("paid order snapshot builder", () => {
     ]);
   });
 
-  test("builds ledger and relationships", () => {
+  it("builds ledger and relationships", () => {
     const snapshot = buildPaidOrderSnapshot(
       [],
       rows({
@@ -117,13 +117,13 @@ describe("paid order snapshot builder", () => {
     expect(snapshot.publicStatusId).toBe(9);
   });
 
-  test("fails when the public status is missing", () => {
+  it("fails when the public status is missing", () => {
     expect(() =>
       buildPaidOrderSnapshot([], rows({ publicStatusIds: [] }), []),
     ).toThrow("No customer status has the required is_public_default flag");
   });
 
-  test("does not apply a returning-buyer modifier without contact history", () => {
+  it("does not apply a returning-buyer modifier without contact history", () => {
     const snapshot = buildPaidOrderSnapshot(
       [{ i: 4, q: 1 }],
       rows({
@@ -146,7 +146,7 @@ describe("paid order snapshot builder", () => {
     expect(snapshot.modifierSpecs).toEqual([]);
   });
 
-  test("builds a whole-order modifier without listing scopes", () => {
+  it("builds a whole-order modifier without listing scopes", () => {
     const snapshot = buildPaidOrderSnapshot(
       [{ i: 4, q: 1 }],
       rows({
@@ -179,7 +179,7 @@ describe("paid order snapshot builder", () => {
     ]);
   });
 
-  test("builds a listing modifier with no linked listings", () => {
+  it("builds a listing modifier with no linked listings", () => {
     const snapshot = buildPaidOrderSnapshot(
       [{ i: 5, q: 1 }],
       rows({

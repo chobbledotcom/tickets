@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -22,7 +22,7 @@ const batchedListing = () =>
   });
 
 describeWithEnv("admin listing QR minimum quantity", { db: true }, () => {
-  test("the POST form refuses a below-minimum quantity and mints no token", async () => {
+  it("the POST form refuses a below-minimum quantity and mints no token", async () => {
     const listing = await batchedListing();
     const { response } = await adminFormPost(
       `/admin/listing/${listing.id}/qr`,
@@ -34,7 +34,7 @@ describeWithEnv("admin listing QR minimum quantity", { db: true }, () => {
     expect(extractToken(body)).toBeNull();
   });
 
-  test("the POST form accepts a quantity exactly at the minimum", async () => {
+  it("the POST form accepts a quantity exactly at the minimum", async () => {
     const listing = await batchedListing();
     const { payload } = await postQr(listing)({
       customerName: "Ada",
@@ -44,7 +44,7 @@ describeWithEnv("admin listing QR minimum quantity", { db: true }, () => {
     expect(payload.q).toBe(3);
   });
 
-  test("the JSON refresh answers 400 below the minimum", async () => {
+  it("the JSON refresh answers 400 below the minimum", async () => {
     const listing = await batchedListing();
     const response = await adminGet(
       `/admin/listing/${listing.id}/qr.json?quantity=2`,
@@ -55,7 +55,7 @@ describeWithEnv("admin listing QR minimum quantity", { db: true }, () => {
     expect(body.error).toBe("Quantity must be at least 3.");
   });
 
-  test("the JSON refresh honours a quantity exactly at the minimum", async () => {
+  it("the JSON refresh honours a quantity exactly at the minimum", async () => {
     const listing = await batchedListing();
     const response = await adminGet(
       `/admin/listing/${listing.id}/qr.json?customer_name=Ada&value=5.00&quantity=3`,

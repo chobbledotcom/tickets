@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import type { FetchReply } from "#test-utils/fetch-stub.ts";
 import { stubJitter, withStripeWire } from "./fixtures.ts";
@@ -47,7 +47,7 @@ const expectRetryWaits = async (
 };
 
 describe("Stripe response retries", () => {
-  test("does not retry when Stripe forbids it", async () => {
+  it("does not retry when Stripe forbids it", async () => {
     await expectNoRetry(
       Response.json(
         { error: { message: "No", type: "api_error" } },
@@ -56,7 +56,7 @@ describe("Stripe response retries", () => {
     );
   });
 
-  test("uses Retry-After when Stripe requests a retry", async () => {
+  it("uses Retry-After when Stripe requests a retry", async () => {
     await expectRetryWaits(
       new Response("busy", {
         headers: { "retry-after": "2", "stripe-should-retry": "true" },
@@ -66,21 +66,21 @@ describe("Stripe response retries", () => {
     );
   });
 
-  test("ignores an excessive Retry-After", async () => {
+  it("ignores an excessive Retry-After", async () => {
     await expectRetryWaits(
       new Response("busy", { headers: { "retry-after": "61" }, status: 500 }),
       [500],
     );
   });
 
-  test("accepts Retry-After at the 60 second boundary", async () => {
+  it("accepts Retry-After at the 60 second boundary", async () => {
     await expectRetryWaits(
       new Response("busy", { headers: { "retry-after": "60" }, status: 500 }),
       [60_000],
     );
   });
 
-  test("uses the default delay for unusable Retry-After values", async () => {
+  it("uses the default delay for unusable Retry-After values", async () => {
     for (const retryAfter of ["1.5", "invalid", "0", "-1"]) {
       await expectRetryWaits(
         new Response("busy", {
@@ -92,7 +92,7 @@ describe("Stripe response retries", () => {
     }
   });
 
-  test("does not retry a default non-retry response with Retry-After", async () => {
+  it("does not retry a default non-retry response with Retry-After", async () => {
     for (const status of [400, 499]) {
       await expectNoRetry(
         Response.json(
@@ -103,7 +103,7 @@ describe("Stripe response retries", () => {
     }
   });
 
-  test("caps exponential retry delays", async () => {
+  it("caps exponential retry delays", async () => {
     using _jitter = stubJitter(0.5);
     let calls = 0;
 
@@ -126,22 +126,22 @@ describe("Stripe response retries", () => {
     expect(waits).toEqual([500, 500, 750, 1500, 3000, 5000, 5000]);
   });
 
-  test("retries conflicts", async () => {
+  it("retries conflicts", async () => {
     await expectRetryWaits(new Response("conflict", { status: 409 }), [500]);
   });
 
-  test("retries a 429 whose error code is lock_timeout", async () => {
+  it("retries a 429 whose error code is lock_timeout", async () => {
     await expectLockTimeoutRetry({
       code: "lock_timeout",
       type: "invalid_request_error",
     });
   });
 
-  test("retries a 429 whose error type is lock_timeout", async () => {
+  it("retries a 429 whose error type is lock_timeout", async () => {
     await expectLockTimeoutRetry({ type: "lock_timeout" });
   });
 
-  test("does not retry a 429 rate-limit without lock_timeout", async () => {
+  it("does not retry a 429 rate-limit without lock_timeout", async () => {
     await expectNoRetry(
       Response.json(
         {
@@ -156,7 +156,7 @@ describe("Stripe response retries", () => {
     );
   });
 
-  test("does not retry a 429 whose body cannot be parsed as JSON", async () => {
+  it("does not retry a 429 whose body cannot be parsed as JSON", async () => {
     await expectNoRetry(new Response("not json", { status: 429 }));
   });
 });

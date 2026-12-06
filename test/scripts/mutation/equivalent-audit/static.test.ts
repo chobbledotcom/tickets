@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { shortHash } from "#scripts/checksum.ts";
 import { auditEquivalentMutants } from "#scripts/mutation/equivalent-audit.ts";
 import { generateMutants } from "#scripts/mutation/generate.ts";
@@ -15,7 +15,7 @@ import {
 } from "./helpers.ts";
 
 describe("equivalent-mutant static audit", () => {
-  test("reports a mutant killed by lint without running type-check", async () => {
+  it("reports a mutant killed by lint without running type-check", async () => {
     const state = await setup();
     using _dir = state.dir;
     const calls: string[] = [];
@@ -44,7 +44,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
   });
 
-  test("writes only statically killed entry lines and preserves surrounding text", async () => {
+  it("writes only statically killed entry lines and preserves surrounding text", async () => {
     const state = await setup();
     using _dir = state.dir;
     let lintCalls = 0;
@@ -64,7 +64,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
   });
 
-  test("retains mutants that pass both static gates", async () => {
+  it("retains mutants that pass both static gates", async () => {
     const state = await setup();
     using _dir = state.dir;
     const originalIgnore = await Deno.readTextFile(state.ignoreFile);
@@ -90,7 +90,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.ignoreFile)).toBe(originalIgnore);
   });
 
-  test("reports a stale entry without transferring its reason", async () => {
+  it("reports a stale entry without transferring its reason", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(
@@ -106,7 +106,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
   });
 
-  test("keeps a later entry after removing an earlier killed entry", async () => {
+  it("keeps a later entry after removing an earlier killed entry", async () => {
     const dir = tempDir({ prefix: "equivalent-audit-rewrite-" });
     using _dir = dir;
     const sourceFile = join(dir.path, "source.ts");
@@ -148,7 +148,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(sourceFile)).toBe(twoValues);
   });
 
-  test("restores source when a mutant gate fails", async () => {
+  it("restores source when a mutant gate fails", async () => {
     const state = await setup();
     using _dir = state.dir;
     let lintCalls = 0;
@@ -167,7 +167,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
   });
 
-  test("accepts an empty equivalent-mutant catalog", async () => {
+  it("accepts an empty equivalent-mutant catalog", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(state.ignoreFile, "");
@@ -184,7 +184,7 @@ describe("equivalent-mutant static audit", () => {
     });
   });
 
-  test("rejects malformed catalog entries", async () => {
+  it("rejects malformed catalog entries", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(state.ignoreFile, "not a mutant\n");
@@ -194,7 +194,7 @@ describe("equivalent-mutant static audit", () => {
     );
   });
 
-  test("rejects duplicate catalog entries", async () => {
+  it("rejects duplicate catalog entries", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(state.ignoreFile, state.entry.repeat(2));
@@ -204,7 +204,7 @@ describe("equivalent-mutant static audit", () => {
     );
   });
 
-  test("rejects an entry duplicated across two registry files", async () => {
+  it("rejects an entry duplicated across two registry files", async () => {
     const state = await setup();
     using _dir = state.dir;
     const secondFile = join(state.dir.path, "second.txt");
@@ -222,7 +222,7 @@ describe("equivalent-mutant static audit", () => {
     ).rejects.toThrow("Duplicate equivalent-mutant entry");
   });
 
-  test("prunes a killed entry from its own registry file only", async () => {
+  it("prunes a killed entry from its own registry file only", async () => {
     const state = await setup();
     using _dir = state.dir;
     // A second registry file whose entry survives the gates untouched.
@@ -262,7 +262,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(secondFile)).toBe(keptEntry);
   });
 
-  test("rejects absolute source paths", async () => {
+  it("rejects absolute source paths", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(
@@ -275,7 +275,7 @@ describe("equivalent-mutant static audit", () => {
     );
   });
 
-  test("rejects source paths outside the project", async () => {
+  it("rejects source paths outside the project", async () => {
     const state = await setup();
     using _dir = state.dir;
     await Deno.writeTextFile(
@@ -288,7 +288,7 @@ describe("equivalent-mutant static audit", () => {
     );
   });
 
-  test("rejects an unclean source baseline", async () => {
+  it("rejects an unclean source baseline", async () => {
     const state = await setup();
     using _dir = state.dir;
 
@@ -297,7 +297,7 @@ describe("equivalent-mutant static audit", () => {
     ).rejects.toThrow(`Unmutated ${state.sourceFile} does not pass lint.`);
   });
 
-  test("reports a mutant killed by type-check", async () => {
+  it("reports a mutant killed by type-check", async () => {
     const state = await setup();
     using _dir = state.dir;
     let typeCheckCalls = 0;
@@ -319,7 +319,7 @@ describe("equivalent-mutant static audit", () => {
     });
   });
 
-  test("refuses to overwrite a catalog changed during the audit", async () => {
+  it("refuses to overwrite a catalog changed during the audit", async () => {
     const state = await setup();
     using _dir = state.dir;
     let lintCalls = 0;
@@ -355,7 +355,7 @@ describe("equivalent-mutant static audit", () => {
     return { ...state, stale };
   };
 
-  test("reports the current location and reason for an unconfirmed survivor", async () => {
+  it("reports the current location and reason for an unconfirmed survivor", async () => {
     const state = await setupWithStaleStamp();
     using _dir = state.dir;
     const result = await auditSetup(state);
@@ -379,7 +379,7 @@ describe("equivalent-mutant static audit", () => {
     expect(await Deno.readTextFile(state.sourceFile)).toBe(source);
   });
 
-  test("does not renew an unconfirmed survivor with --write", async () => {
+  it("does not renew an unconfirmed survivor with --write", async () => {
     const state = await setupWithStaleStamp();
     using _dir = state.dir;
 

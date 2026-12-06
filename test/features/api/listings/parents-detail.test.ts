@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { getAvailableDates } from "#shared/dates.ts";
@@ -25,7 +25,7 @@ describeWithEnv(
   "server > parents booking — JSON API detail & collection",
   { db: true, triggers: true },
   () => {
-    test("GET /api/listings omits a child listing", async () => {
+    it("GET /api/listings omits a child listing", async () => {
       await enablePublicApi();
       const { parent, child } = await makeParent();
       const slugs = await apiListingSlugs();
@@ -33,14 +33,14 @@ describeWithEnv(
       assert(!slugs.includes(child.slug));
     });
 
-    test("a child listing detail endpoint is not bookable (404)", async () => {
+    it("a child listing detail endpoint is not bookable (404)", async () => {
       await enablePublicApi();
       const { child } = await makeParent();
       const res = await apiGet(`/api/listings/${child.slug}`);
       expect(res.status).toBe(404);
     });
 
-    test("an ordinary listing API detail is unaffected", async () => {
+    it("an ordinary listing API detail is unaffected", async () => {
       await enablePublicApi();
       const listing = await createTestListing({ name: "Plain" });
       const { listing: detail } = await listingDetail(listing.slug);
@@ -48,7 +48,7 @@ describeWithEnv(
       expect(detail.maxPurchasable).toBeGreaterThan(0);
     });
 
-    test("a parent with no bookable child reads sold out in API detail", async () => {
+    it("a parent with no bookable child reads sold out in API detail", async () => {
       await enablePublicApi();
       // A child with no capacity is its parent's only child, so the parent has
       // no bookable child and is sold out.
@@ -61,7 +61,7 @@ describeWithEnv(
       expect(detail.maxPurchasable).toBe(0);
     });
 
-    test("API detail of a parent lists its required children with prices", async () => {
+    it("API detail of a parent lists its required children with prices", async () => {
       await enablePublicApi();
       const { parent, child } = await makeParent({
         children: [{ unitPrice: 1500 }],
@@ -74,16 +74,16 @@ describeWithEnv(
       ]);
     });
 
-    test("API detail of an ordinary listing has no children field", async () => {
+    it("API detail of an ordinary listing has no children field", async () => {
       await enablePublicApi();
       const listing = await createTestListing({ name: "Plain" });
       const { listing: detail } = await listingDetail<{ children?: unknown }>(
         listing.slug,
       );
-      expect(detail.children).toBeUndefined();
+      expect(detail.children).toBe(undefined);
     });
 
-    test("API detail omits an inactive child from a parent's children", async () => {
+    it("API detail omits an inactive child from a parent's children", async () => {
       await enablePublicApi();
       // An inactive child with spare capacity would, unfiltered, read
       // isClosed:false with a positive maxPurchasable while the booking fold
@@ -97,7 +97,7 @@ describeWithEnv(
       expect(slugs).toEqual([okChild.slug]);
     });
 
-    test("GET /api/listings keeps a parent with a bookable child bookable", async () => {
+    it("GET /api/listings keeps a parent with a bookable child bookable", async () => {
       await enablePublicApi();
       const { parent } = await makeParent();
       const row = await apiListingRow(parent.slug);
@@ -105,7 +105,7 @@ describeWithEnv(
       expect(row.maxPurchasable).toBeGreaterThan(0);
     });
 
-    test("apiListingRow fails fast with a clear error when the slug is absent", async () => {
+    it("apiListingRow fails fast with a clear error when the slug is absent", async () => {
       // The helper must not silently return undefined (a non-null assertion lies
       // to TypeScript); it names the missing slug so a broken test points here,
       // not at a cryptic downstream TypeError.
@@ -115,7 +115,7 @@ describeWithEnv(
       );
     });
 
-    test("API detail availableDates of a daily parent equal the child-constrained intersection", async () => {
+    it("API detail availableDates of a daily parent equal the child-constrained intersection", async () => {
       // The parent is bookable every weekday, but its only (daily) child is
       // bookable only on Mondays. The API detail must advertise only the dates a
       // child can serve — the intersection — so it never offers a date the web
@@ -140,7 +140,7 @@ describeWithEnv(
       expect(expected.length).toBeLessThan(parentDates.length);
     });
 
-    test("a plain daily listing API detail keeps its full calendar", async () => {
+    it("a plain daily listing API detail keeps its full calendar", async () => {
       // A daily listing with no child edges is not a parent, so the child-date
       // constraint is a no-op: the API still advertises its own full calendar.
       await enablePublicApi();

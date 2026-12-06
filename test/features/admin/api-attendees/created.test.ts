@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -13,7 +13,7 @@ describeWithEnv(
   "Admin API - POST /api/admin/attendees accepts a created instant",
   { db: true },
   () => {
-    test("stores a caller-supplied created instant and reads it back", async () => {
+    it("stores a caller-supplied created instant and reads it back", async () => {
       const listing = await createTestListing({ name: "Historic Fair" });
       const created = await assertJson(
         createBooking(listing.id, {
@@ -30,7 +30,7 @@ describeWithEnv(
       expect(stored!.created).toBe("2026-09-01T09:00:00.000Z");
     });
 
-    test("normalises an offset created instant to the canonical UTC form", async () => {
+    it("normalises an offset created instant to the canonical UTC form", async () => {
       const listing = await createTestListing({ name: "Offset Fair" });
       const created = await assertJson(
         createBooking(listing.id, {
@@ -42,7 +42,7 @@ describeWithEnv(
       expect(created.attendee.created).toBe("2026-09-01T09:00:00.000Z");
     });
 
-    test("a historical created sits at the right place in the roster's date order", async () => {
+    it("a historical created sits at the right place in the roster's date order", async () => {
       const listing = await createTestListing({ name: "Ordered Fair" });
       // The roster answers newest first by created, so a booking stamped with
       // an earlier business time lists after one stamped now.
@@ -63,7 +63,7 @@ describeWithEnv(
       ]);
     });
 
-    test("an omitted created stamps the current time", async () => {
+    it("an omitted created stamps the current time", async () => {
       const listing = await createTestListing({ name: "Now Fair" });
       const before = Date.now();
       const created = await assertJson(createBooking(listing.id), 201);

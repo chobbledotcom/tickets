@@ -11,7 +11,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 import { smsPage } from "#templates/admin/sms.tsx";
@@ -52,7 +52,7 @@ const render = (
 describe("admin sms page", () => {
   beforeAll(setupAdminPageTest);
 
-  test("counts what is waiting and offers nobody to write to", () => {
+  it("counts what is waiting and offers nobody to write to", () => {
     // Built without a target rather than with an undefined one: the page's
     // own type says a target is either there or the key is absent.
     const html = smsPage(OWNER_SESSION, {
@@ -74,7 +74,7 @@ describe("admin sms page", () => {
     assert(!html.includes("Ignored"));
   });
 
-  test("offers the compose form for somebody with a number", () => {
+  it("offers the compose form for somebody with a number", () => {
     const html = render();
 
     expectIncludesAll(html, [
@@ -103,7 +103,7 @@ describe("admin sms page", () => {
     );
   });
 
-  test("shows a message's markup as text, never as markup", () => {
+  it("shows a message's markup as text, never as markup", () => {
     // An inbound text is somebody else's words. The webhook puts them in the
     // activity log and this table renders them, so markup that survived would
     // be markup a stranger chose.
@@ -120,7 +120,7 @@ describe("admin sms page", () => {
     assertStringIncludes(html, "&lt;script&gt;");
   });
 
-  test("warns and offers no form when the gateway is not configured", () => {
+  it("warns and offers no form when the gateway is not configured", () => {
     const html = render({ configured: false });
 
     expectIncludesAll(html, [
@@ -133,7 +133,7 @@ describe("admin sms page", () => {
     assert(!html.includes(COMPOSE_FORM));
   });
 
-  test("says the number is not on file and offers no form without one", () => {
+  it("says the number is not on file and offers no form without one", () => {
     const html = render({
       target: { attendee: attendeeWith(""), listing: LISTING },
     });
@@ -146,7 +146,7 @@ describe("admin sms page", () => {
     assert(!html.includes(GATEWAY_SETTINGS));
   });
 
-  test("says so plainly when nothing has been sent yet", () => {
+  it("says so plainly when nothing has been sent yet", () => {
     const html = render();
 
     expectIncludesAll(html, [
@@ -155,7 +155,7 @@ describe("admin sms page", () => {
     ]);
   });
 
-  test("lists what was sent, newest first, with when it went", () => {
+  it("lists what was sent, newest first, with when it went", () => {
     const later = "2026-08-26T10:00:00.000Z";
     const earlier = "2026-08-25T10:00:00.000Z";
     const html = render({

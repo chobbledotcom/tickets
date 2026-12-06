@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { diffCodeReport } from "#scripts/diff-code-report.ts";
 import {
   type GitStubAnswer,
@@ -23,7 +23,7 @@ const fileAt = (
 });
 
 describe("diffCodeReport", () => {
-  test("prints the line table and then the token counts", async () => {
+  it("prints the line table and then the token counts", async () => {
     const run = stubRun({
       [LINE_DIFF]: {
         code: 0,
@@ -58,7 +58,7 @@ describe("diffCodeReport", () => {
     ).toBe(true);
   });
 
-  test("throws when a git command fails", async () => {
+  it("throws when a git command fails", async () => {
     const run = stubRun({
       [LINE_DIFF]: { code: 128, stderr: "fatal: bad revision\n", stdout: "" },
     });

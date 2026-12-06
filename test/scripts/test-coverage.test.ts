@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { removeOldCoverageOutput } from "#scripts/coverage-output.ts";
 import { pathExists, withTempDir, withTempFile } from "#test-utils/files.ts";
 
@@ -9,7 +9,7 @@ const withTempCoverageDir = <Result>(
 ): Promise<Result> => withTempDir((root) => run(join(root, "coverage")));
 
 describe("removeOldCoverageOutput", () => {
-  test("removes stale coverage files before a coverage run", async () => {
+  it("removes stale coverage files before a coverage run", async () => {
     await withTempCoverageDir(async (coverageDir) => {
       const staleFile = join(coverageDir, "old.json");
       await Deno.mkdir(coverageDir);
@@ -22,7 +22,7 @@ describe("removeOldCoverageOutput", () => {
     });
   });
 
-  test("allows a missing coverage directory on the first run", async () => {
+  it("allows a missing coverage directory on the first run", async () => {
     await withTempCoverageDir(async (coverageDir) => {
       await removeOldCoverageOutput(coverageDir);
 
@@ -30,7 +30,7 @@ describe("removeOldCoverageOutput", () => {
     });
   });
 
-  test("surfaces filesystem errors other than missing coverage output", async () => {
+  it("surfaces filesystem errors other than missing coverage output", async () => {
     await withTempFile(async (filePath) => {
       await expect(pathExists(join(filePath, "coverage"))).rejects.toThrow(
         Deno.errors.NotADirectory,

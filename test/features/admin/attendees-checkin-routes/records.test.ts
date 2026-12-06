@@ -5,7 +5,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
 import {
@@ -16,7 +16,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("what a check-in writes down", { db: true }, () => {
-  test("records the direction in the listing's history", async () => {
+  it("records the direction in the listing's history", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       listing: { name: "Sports Day" },
       name: "Ada Lovelace",
@@ -34,7 +34,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
     ]);
   });
 
-  test("says which way round it went", async () => {
+  it("says which way round it went", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Grace Hopper",
     });
@@ -56,7 +56,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
     )(came);
   });
 
-  test("refuses a direction the forms never post", async () => {
+  it("refuses a direction the forms never post", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Mangled Form",
     });
@@ -76,7 +76,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
     );
   });
 
-  test("a check-in that moves nothing says so", async () => {
+  it("a check-in that moves nothing says so", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       listing: { name: "Quiet Door" },
       name: "Twice Told",
@@ -100,7 +100,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
 });
 
 describeWithEnv("where a check-in lands", { db: true }, () => {
-  test("keeps a filter of in or out", async () => {
+  it("keeps a filter of in or out", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Filtered",
     });
@@ -115,7 +115,7 @@ describeWithEnv("where a check-in lands", { db: true }, () => {
     );
   });
 
-  test("drops a filter it does not offer", async () => {
+  it("drops a filter it does not offer", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Unfiltered",
     });
@@ -131,7 +131,7 @@ describeWithEnv("where a check-in lands", { db: true }, () => {
 });
 
 describeWithEnv("a roster row with no places on it", { db: true }, () => {
-  test("cannot be checked in, and says why", async () => {
+  it("cannot be checked in, and says why", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Gave It Up",
     });
@@ -146,7 +146,7 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
     )(response);
   });
 
-  test("refuses back to the page the form came from", async () => {
+  it("refuses back to the page the form came from", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Gave It Up Too",
     });
@@ -163,7 +163,7 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
     )(response);
   });
 
-  test("is left alone by the refusal", async () => {
+  it("is left alone by the refusal", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       listing: { name: "Untouched Listing" },
       name: "Untouched",

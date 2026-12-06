@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
   createHiddenPackageGroup,
@@ -43,7 +43,7 @@ describeEmailRenderer(() => {
       ];
     };
 
-    test("a non-hidden package heads the email with its name and lists members", async () => {
+    it("a non-hidden package heads the email with its name and lists members", async () => {
       const data = await buildTestData(await buildPackageEntries(false));
 
       expect(data.listing_names).toBe("Camp Kit");
@@ -53,7 +53,7 @@ describeEmailRenderer(() => {
       ]);
     });
 
-    test("a hidden package collapses to one row for the buyer's confirmation", async () => {
+    it("a hidden package collapses to one row for the buyer's confirmation", async () => {
       const data = await buildTestData(await buildPackageEntries(true), {
         hidePackageMembers: true,
       });
@@ -68,7 +68,7 @@ describeEmailRenderer(() => {
       expect(data.entries[0]!.listing.slug).toBe("");
     });
 
-    test("a collapsed hidden package of free-base members is paid from prices", async () => {
+    it("a collapsed hidden package of free-base members is paid from prices", async () => {
       const group = await createHiddenPackageGroup("Free Kit");
       const memberA = await createTestListing({
         groupId: group.id,
@@ -98,7 +98,7 @@ describeEmailRenderer(() => {
       expect(data.entries[0]!.listing.is_paid).toBe(true);
     });
 
-    test("a dated hidden package collapses keeping the widest member's range", async () => {
+    it("a dated hidden package collapses keeping the widest member's range", async () => {
       const group = await createHiddenPackageGroup("Dated Kit");
       const spans: [name: string, endDate: string | null][] = [
         ["Day Only", null],
@@ -135,7 +135,7 @@ describeEmailRenderer(() => {
       );
     });
 
-    test("a hidden package still shows members in the admin notification", async () => {
+    it("a hidden package still shows members in the admin notification", async () => {
       const data = await buildTestData(await buildPackageEntries(true));
 
       expect(data.entries.map((entry) => entry.listing.name)).toEqual([
@@ -144,7 +144,7 @@ describeEmailRenderer(() => {
       ]);
     });
 
-    test("a mixed order conceals its hidden bundle beside plain rows", async () => {
+    it("a mixed order conceals its hidden bundle beside plain rows", async () => {
       const entries = await buildPackageEntries(true);
       const lantern = await createTestListing({
         name: "Lantern",
@@ -167,7 +167,7 @@ describeEmailRenderer(() => {
       expect(data.entries[1]!.attendee.quantity).toBe(1);
     });
 
-    test("one row of a hidden bundle still collapses behind the bundle's name", async () => {
+    it("one row of a hidden bundle still collapses behind the bundle's name", async () => {
       // Booking one thing out of a hidden bundle is still a bundle booking, so
       // the row it collapses to carries the bundle's name and the buyer's own
       // contact — the whole point of hiding the members.
@@ -195,7 +195,7 @@ describeEmailRenderer(() => {
       expect(data.entries[0]!.attendee.email).toBe(entry.attendee.email);
     });
 
-    test("a standalone booking of a hidden one-member package's listing is NOT collapsed", async () => {
+    it("a standalone booking of a hidden one-member package's listing is NOT collapsed", async () => {
       const group = await createHiddenPackageGroup("Solo Kit");
       const widget = await createTestListing({
         groupId: group.id,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   modifierAggregateToFieldValues,
   modifierToFieldValues,
@@ -8,7 +8,7 @@ import {
 import { testModifier } from "#test-utils/factories.ts";
 
 describe("ruleSummary", () => {
-  test("summarises a percent discount", () => {
+  it("summarises a percent discount", () => {
     expect(
       ruleSummary(
         testModifier({
@@ -20,7 +20,7 @@ describe("ruleSummary", () => {
     ).toBe("Discount · 10%");
   });
 
-  test("summarises a fixed charge", () => {
+  it("summarises a fixed charge", () => {
     expect(
       ruleSummary(
         testModifier({
@@ -32,7 +32,7 @@ describe("ruleSummary", () => {
     ).toBe("Charge · 500");
   });
 
-  test("summarises a multiply rule without a direction word", () => {
+  it("summarises a multiply rule without a direction word", () => {
     expect(
       ruleSummary(testModifier({ calcKind: "multiply", calcValue: 1.5 })),
     ).toBe("Multiply · ×1.5");
@@ -40,12 +40,12 @@ describe("ruleSummary", () => {
 });
 
 describe("modifierToFieldValues", () => {
-  test("defaults a new modifier to active with blank optional fields", () => {
+  it("defaults a new modifier to active with blank optional fields", () => {
     const values = modifierToFieldValues();
     expect(values.active).toBe("1");
   });
 
-  test("maps a stored modifier's fields, converting money to major units", () => {
+  it("maps a stored modifier's fields, converting money to major units", () => {
     const values = modifierToFieldValues(
       testModifier({
         active: false,
@@ -60,7 +60,7 @@ describe("modifierToFieldValues", () => {
     expect(values.stock).toBe(8);
   });
 
-  test("prefills the max times per order, blank when uncapped", () => {
+  it("prefills the max times per order, blank when uncapped", () => {
     const capped = modifierToFieldValues(
       testModifier({ maxPerOrder: 2, trigger: "answer" }),
     );
@@ -72,14 +72,14 @@ describe("modifierToFieldValues", () => {
     expect(uncapped.maxPerOrder).toBe("");
   });
 
-  test("keeps an explicit zero max_per_order as 0, not blank", () => {
+  it("keeps an explicit zero max_per_order as 0, not blank", () => {
     // max_per_order is `?? ""` (nullish), like stock — a stored 0 (refused at
     // the form, but possible by direct repair) must survive a re-render.
     const values = modifierToFieldValues(testModifier({ maxPerOrder: 0 }));
     expect(values.maxPerOrder).toBe(0);
   });
 
-  test("renders a zero min_subtotal and absent stock as blank", () => {
+  it("renders a zero min_subtotal and absent stock as blank", () => {
     const values = modifierToFieldValues(
       testModifier({ minSubtotal: 0, minVisits: 0, stock: null }),
     );
@@ -88,7 +88,7 @@ describe("modifierToFieldValues", () => {
     expect(values.stock).toBe("");
   });
 
-  test("keeps an explicit zero stock as 0, not blank", () => {
+  it("keeps an explicit zero stock as 0, not blank", () => {
     // stock is `?? ""` (nullish), not `|| ""` — a real limit of 0 must survive.
     const values = modifierToFieldValues(testModifier({ stock: 0 }));
     expect(values.stock).toBe(0);
@@ -96,7 +96,7 @@ describe("modifierToFieldValues", () => {
 });
 
 describe("modifierAggregateToFieldValues", () => {
-  test("projects the two count aggregates", () => {
+  it("projects the two count aggregates", () => {
     expect(
       modifierAggregateToFieldValues(
         testModifier({ totalUses: 7, usageCount: 3 }),

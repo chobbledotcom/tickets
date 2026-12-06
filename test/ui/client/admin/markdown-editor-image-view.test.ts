@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import * as v from "valibot";
 import { STATIC_ASSET_OUTFILES } from "#scripts/static-assets/outfiles.ts";
@@ -50,7 +50,7 @@ const readLibraryOnce = async (): Promise<{
 };
 
 describe("the image library", () => {
-  test("reads the library once and keeps the answer", async () => {
+  it("reads the library once and keeps the answer", async () => {
     const { library, names } = await readLibraryOnce();
 
     expect(names).toEqual(["Alpha", "Zebra"]);
@@ -60,7 +60,7 @@ describe("the image library", () => {
     ]);
   });
 
-  test("reads the library again after the page announces a change", async () => {
+  it("reads the library again after the page announces a change", async () => {
     installDom("");
     const { library, names } = await readLibraryOnce();
 
@@ -70,7 +70,7 @@ describe("the image library", () => {
     expect(fetchStubHolder.stub?.calls.length).toBe(2);
   });
 
-  test("refuses an answer that reports a failure", async () => {
+  it("refuses an answer that reports a failure", async () => {
     fetchStubHolder.stub = stubFetch(new Response("down", { status: 500 }));
 
     await expect(createImageLibrary().load()).rejects.toThrow(
@@ -78,13 +78,13 @@ describe("the image library", () => {
     );
   });
 
-  test("refuses an answer without an images array", async () => {
+  it("refuses an answer without an images array", async () => {
     fetchStubHolder.stub = stubFetch(json({ ok: true }));
 
     await expect(createImageLibrary().load()).rejects.toThrow(v.ValiError);
   });
 
-  test("drops every library cache when the page announces an upload", async () => {
+  it("drops every library cache when the page announces an upload", async () => {
     installDom("");
     fetchStubHolder.stub = stubFetch(() => twoImageList());
     const first = createImageLibrary();
@@ -100,7 +100,7 @@ describe("the image library", () => {
 });
 
 describe("the editor's pictures", () => {
-  test("renders each stored image address through the library", async () => {
+  it("renders each stored image address through the library", async () => {
     const cases = [
       // A short-form reference shows the library picture...
       { alt: "Alpha", markdown: "![Alpha](img#2)", src: "/image/alpha.webp" },
@@ -123,7 +123,7 @@ describe("the editor's pictures", () => {
     }
   });
 
-  test("reads the library once for every picture in the editor", async () => {
+  it("reads the library once for every picture in the editor", async () => {
     const { handle } = await renderEditorImage(
       "![Alpha](img#2)\n\n![Zebra](img#9)",
     );
@@ -132,7 +132,7 @@ describe("the editor's pictures", () => {
     handle.view.destroy();
   });
 
-  test("shows the alt text when the library cannot load", async () => {
+  it("shows the alt text when the library cannot load", async () => {
     const { image, handle } = await renderEditorImage(
       "![Alpha](img#2)",
       new Error("storage down"),
@@ -143,7 +143,7 @@ describe("the editor's pictures", () => {
     handle.view.destroy();
   });
 
-  test("updates the picture when the reference's alt text changes", async () => {
+  it("updates the picture when the reference's alt text changes", async () => {
     const { image, handle } = await renderEditorImage(
       '![Old](img#2 "Kept caption")',
     );
@@ -174,7 +174,7 @@ describe("the editor's pictures", () => {
     handle.view.destroy();
   });
 
-  test("keeps an inserted picture inside the editor box", async () => {
+  it("keeps an inserted picture inside the editor box", async () => {
     // The compiled stylesheet is what the browser downloads. Its width rule
     // must reach the editor's image node through the real cascade.
     const stylesheet = await Deno.readTextFile(STATIC_ASSET_OUTFILES.css);

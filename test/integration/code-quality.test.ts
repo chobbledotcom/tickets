@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ALLOWED_TEST_HOOKS } from "#test/integration/code-quality/allowlists.ts";
 import {
   extractCallSites,
@@ -97,7 +97,7 @@ const expectNoSrcViolations = async (
 
 describe("code quality", () => {
   describe("no in-memory state", () => {
-    test("source files should not use module-level Map or Set for state", async () => {
+    it("source files should not use module-level Map or Set for state", async () => {
       await expectNoSrcViolations((relativePath, content) =>
         findInMemoryStateViolations(relativePath, content, ALLOWED_FILES_STATE),
       );
@@ -105,7 +105,7 @@ describe("code quality", () => {
   });
 
   describe("db writes go through the client", () => {
-    test("no source file calls getDb().execute/.batch directly", async () => {
+    it("no source file calls getDb().execute/.batch directly", async () => {
       await expectNoSrcViolations((relativePath, content) => {
         const violation = findRawDbViolation(
           relativePath,
@@ -118,7 +118,7 @@ describe("code quality", () => {
   });
 
   describe("SQL is written with the sql tag", () => {
-    test("no source file writes SQL text or a placeholder in a plain string", async () => {
+    it("no source file writes SQL text or a placeholder in a plain string", async () => {
       const { srcFiles, srcContents } = await ensureLoaded();
       const violations = findSqlTagViolationsIn(
         srcFiles,
@@ -132,21 +132,21 @@ describe("code quality", () => {
   });
 
   describe("no aliasing", () => {
-    test("should not alias functions or variables at module level", async () => {
+    it("should not alias functions or variables at module level", async () => {
       const violations = await scanSourceLines(detectAliasing);
       expect(violations).toEqual([]);
     });
   });
 
   describe("no module-level let", () => {
-    test("should use const with once()/lazyRef() instead of let", async () => {
+    it("should use const with once()/lazyRef() instead of let", async () => {
       const violations = await scanSourceLines(detectModuleLevelLet);
       expect(violations).toEqual([]);
     });
   });
 
   describe("no .then() usage", () => {
-    test("should use async/await instead of .then()", async () => {
+    it("should use async/await instead of .then()", async () => {
       const violations = await scanSourceLines(detectThenUsage);
       expect(violations).toEqual([]);
     });
@@ -168,7 +168,7 @@ describe("code quality", () => {
      * past comments and string literals also keeps a test fixture that
      * quotes `'import "../x"'` as data from falsely flagging.
      */
-    test("imports should use a # alias, not ../", async () => {
+    it("imports should use a # alias, not ../", async () => {
       const violations = await scanSourceFiles(detectRelativeImport);
       expect(violations).toEqual([]);
     });
@@ -181,7 +181,7 @@ describe("code quality", () => {
      * (Test utilities live under test/, so this src-only rule never sees them.)
      */
 
-    test("exports from src/ should be used in production code, not just tests", async () => {
+    it("exports from src/ should be used in production code, not just tests", async () => {
       const scan = await ensureLoaded();
       const violations: string[] = [];
 
@@ -233,7 +233,7 @@ describe("code quality", () => {
       return byName;
     };
 
-    test("functions should not always receive the same constant argument", async () => {
+    it("functions should not always receive the same constant argument", async () => {
       const scan = await ensureLoaded();
       const violations: string[] = [];
       for (const [name, sites] of collectCallSites(scan)) {
@@ -270,7 +270,7 @@ describe("code quality", () => {
       return defs;
     };
 
-    test("no two types should declare the same object shape", async () => {
+    it("no two types should declare the same object shape", async () => {
       const scan = await ensureLoaded();
       const violations = findDuplicateTypeShapes(collectTypeShapes(scan));
       expect(violations).toEqual([]);

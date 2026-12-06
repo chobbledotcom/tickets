@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
@@ -82,14 +82,14 @@ describeStripe("stripe", () => {
   };
 
   describe("testStripeConnection", () => {
-    test("returns error when no API key configured", async () => {
+    it("returns error when no API key configured", async () => {
       expectApiKeyError(
         await stripeApi.testStripeConnection(),
         "No Stripe secret key configured",
       );
     });
 
-    test("returns error when balance.retrieve fails", async () => {
+    it("returns error when balance.retrieve fails", async () => {
       const client = await stripeClient();
       await withFailingBalance(
         client,
@@ -103,7 +103,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("returns test mode when API key is valid and no webhooks exist", async () => {
+    it("returns test mode when API key is valid and no webhooks exist", async () => {
       await checkConnection(noWebhooks, (result) => {
         expect(result.ok).toBe(false);
         expect(result.apiKey.valid).toBe(true);
@@ -112,7 +112,7 @@ describeStripe("stripe", () => {
       });
     });
 
-    test("returns live mode for live key", async () => {
+    it("returns live mode for live key", async () => {
       await checkConnection(
         noWebhooks,
         (result) => {
@@ -123,7 +123,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("reports success with one webhook", async () => {
+    it("reports success with one webhook", async () => {
       await activateStripe("whsec_only", "we_only");
       await checkConnection(
         listedEndpoints([webhookEndpoint("we_only")]),
@@ -134,7 +134,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("returns webhook error when list fails", async () => {
+    it("returns webhook error when list fails", async () => {
       await checkConnection(
         () => Promise.reject(new Error("Failed to list webhook endpoints")),
         (result) => {
@@ -148,7 +148,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("reports an endpoint without a subscription delivery as not healthy", async () => {
+    it("reports an endpoint without a subscription delivery as not healthy", async () => {
       await activateStripe("whsec_old", "we_old");
       await checkConnection(
         listedEndpoints([
@@ -165,7 +165,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("returns full success when API key valid and webhooks exist", async () => {
+    it("returns full success when API key valid and webhooks exist", async () => {
       await activateStripe("whsec_test", "we_test_valid");
       await checkConnection(
         listedEndpoints([
@@ -196,7 +196,7 @@ describeStripe("stripe", () => {
   });
 
   describe("webhook signing", () => {
-    test("creates valid payload and signature pair", async () => {
+    it("creates valid payload and signature pair", async () => {
       const secret = "whsec_test_construction";
       const listing: StripeWebhookEvent = {
         data: {
@@ -232,22 +232,22 @@ describeStripe("stripe", () => {
   });
 
   describe("sanitizeStripeError", () => {
-    test("returns 'unknown' for non-Error values", () => {
+    it("returns 'unknown' for non-Error values", () => {
       expect(sanitizeStripeError("string error")).toBe("unknown");
       expect(sanitizeStripeError(null)).toBe("unknown");
       expect(sanitizeStripeError(42)).toBe("unknown");
       expect(sanitizeStripeError(undefined)).toBe("unknown");
     });
 
-    test("returns error name for plain Error without Stripe fields", () => {
+    it("returns error name for plain Error without Stripe fields", () => {
       expect(sanitizeStripeError(new Error("sensitive message"))).toBe("Error");
     });
 
-    test("returns error name for typed errors without Stripe fields", () => {
+    it("returns error name for typed errors without Stripe fields", () => {
       expect(sanitizeStripeError(new TypeError("bad type"))).toBe("TypeError");
     });
 
-    test("extracts safe Stripe error fields", () => {
+    it("extracts safe Stripe error fields", () => {
       const err = transportError.answered(
         providerDetail.stripe({
           code: "api_key_invalid",
@@ -262,12 +262,12 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("extracts partial Stripe fields", () => {
+    it("extracts partial Stripe fields", () => {
       const err = transportError.answered(providerDetail.stripe(), 404);
       expect(sanitizeStripeError(err)).toBe("status=404");
     });
 
-    test("extracts code and type without a status", () => {
+    it("extracts code and type without a status", () => {
       const err = transportError.unreachable(
         providerDetail.stripe({
           code: "ECONNREFUSED",
@@ -280,7 +280,7 @@ describeStripe("stripe", () => {
       );
     });
 
-    test("never includes the raw error message in output", () => {
+    it("never includes the raw error message in output", () => {
       const sensitiveMessage = "Invalid API Key provided: sk_live_realkey123";
       const err = transportError.answered(
         providerDetail.stripe({ type: "StripeAuthenticationError" }),
@@ -292,7 +292,7 @@ describeStripe("stripe", () => {
       assert(!detail.includes("sk_live"));
     });
 
-    test("falls back to err.name when no Stripe fields present", () => {
+    it("falls back to err.name when no Stripe fields present", () => {
       // Error with no statusCode/code/type but has a name
       const err = new Error("something");
       // Plain Error: err.name is "Error", parts is empty, so returns err.name || "Error"
@@ -301,15 +301,15 @@ describeStripe("stripe", () => {
   });
 
   describe("detectStripeKeyMode", () => {
-    test("returns 'test' for sk_test_ keys", () => {
+    it("returns 'test' for sk_test_ keys", () => {
       expect(detectStripeKeyMode("sk_test_abc123")).toBe("test");
     });
 
-    test("returns 'live' for sk_live_ keys", () => {
+    it("returns 'live' for sk_live_ keys", () => {
       expect(detectStripeKeyMode("sk_live_abc123")).toBe("live");
     });
 
-    test("returns null for invalid prefixes", () => {
+    it("returns null for invalid prefixes", () => {
       expect(detectStripeKeyMode("sk_invalid_abc")).toBeNull();
       expect(detectStripeKeyMode("rk_test_abc")).toBeNull();
       expect(detectStripeKeyMode("")).toBeNull();

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { paymentCompletionEffectsTable } from "#db/migrations/schema/payments/completion-effects.ts";
 import { testColumnSql } from "#test-utils/schema-column-cases.ts";
 import { expectSchemaColumns } from "#test-utils/schema-columns.ts";
@@ -7,7 +7,7 @@ import { expectSchemaColumns } from "#test-utils/schema-columns.ts";
 const [, table] = paymentCompletionEffectsTable;
 
 describe("the work done after a payment", () => {
-  test("is one row per piece of work per payment", () => {
+  it("is one row per piece of work per payment", () => {
     expectSchemaColumns(
       paymentCompletionEffectsTable,
       "payment_completion_effects",
@@ -30,7 +30,7 @@ describe("the work done after a payment", () => {
     ],
   ]);
 
-  test("cannot do the same piece of work for a payment twice", () => {
+  it("cannot do the same piece of work for a payment twice", () => {
     // This is what stops a retry booking a second ticket for one payment.
     expect(table.indexes).toEqual([
       {

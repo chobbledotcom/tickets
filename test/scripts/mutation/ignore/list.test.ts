@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ignoreListProblems,
   listRegistryFiles,
@@ -14,11 +14,11 @@ import { tempDir, tempFile } from "#test-utils/files.ts";
 import { file, ignoreList, mutant, result } from "./helpers.ts";
 
 describe("mutation ignore list", () => {
-  test("keys mutants by path, what they sit inside, and the mutation", () => {
+  it("keys mutants by path, what they sit inside, and the mutation", () => {
     expect(mutantKey(file, mutant(12))).toBe("src/example.ts::fn12 ??→||");
   });
 
-  test("suppresses a survivor through a confirmed entry only", () => {
+  it("suppresses a survivor through a confirmed entry only", () => {
     const ignore = ignoreList([mutantKey(file, mutant(12))]);
     const key = mutantKey(file, mutant(12));
 
@@ -27,7 +27,7 @@ describe("mutation ignore list", () => {
     expect(suppresses(ignore, new Set(), file, mutant(13))).toBe(false);
   });
 
-  test("splits a file's mutants into the suppressed and the ones still to test", () => {
+  it("splits a file's mutants into the suppressed and the ones still to test", () => {
     const confirmed = mutant(12);
     const unconfirmed = mutant(13);
     const ignore = ignoreList([
@@ -48,7 +48,7 @@ describe("mutation ignore list", () => {
     });
   });
 
-  test("judges an entry unconfirmed when its stamp predates the file's text", () => {
+  it("judges an entry unconfirmed when its stamp predates the file's text", () => {
     const ignore = ignoreList([
       {
         key: mutantKey(file, mutant(1)),
@@ -70,7 +70,7 @@ describe("mutation ignore list", () => {
     expect(unconfirmedEntries(ignore, new Map())).toEqual(new Set());
   });
 
-  test("loads canonical entries, skipping comments and blanks", async () => {
+  it("loads canonical entries, skipping comments and blanks", async () => {
     using temp = tempFile({ prefix: "mutation-ignore-" });
     await Deno.writeTextFile(
       temp.path,
@@ -96,7 +96,7 @@ describe("mutation ignore list", () => {
   /** A Windows checkout writes the registry with `\r\n` line endings. The
    * carriage return is the line ending, never entry content, so a CRLF
    * registry loads exactly like an LF one. */
-  test("loads a registry written with CRLF line endings like an LF one", async () => {
+  it("loads a registry written with CRLF line endings like an LF one", async () => {
     using temp = tempFile({ prefix: "mutation-ignore-" });
     await Deno.writeTextFile(
       temp.path,
@@ -129,7 +129,7 @@ describe("mutation ignore list", () => {
 
   /** A line that neither parses nor reads as a comment is a record that would
    * otherwise stop suppressing its mutant without saying so. */
-  test("fails on a line that is neither a comment nor an entry", async () => {
+  it("fails on a line that is neither a comment nor an entry", async () => {
     using temp = tempFile({ prefix: "mutation-ignore-" });
     await Deno.writeTextFile(temp.path, "not a valid entry\n");
 
@@ -138,7 +138,7 @@ describe("mutation ignore list", () => {
     );
   });
 
-  test("loads an entry with an empty 'from' side, for an already-empty string literal mutant", async () => {
+  it("loads an entry with an empty 'from' side, for an already-empty string literal mutant", async () => {
     // stringLiteralMutants displays an empty label when the original literal
     // is already "" (its only replacement is "mutated"), so a legitimate
     // ignore-list entry can have nothing between the location and the arrow.
@@ -164,7 +164,7 @@ describe("mutation ignore list", () => {
     ).toBe(true);
   });
 
-  test("merges every registry file in a directory, in name order", async () => {
+  it("merges every registry file in a directory, in name order", async () => {
     using dir = tempDir({ prefix: "mutation-ignore-dir-" });
     await Deno.writeTextFile(
       `${dir.path}/b-late.txt`,
@@ -184,7 +184,7 @@ describe("mutation ignore list", () => {
     ]);
   });
 
-  test("loads the checked-in registry directory by default", async () => {
+  it("loads the checked-in registry directory by default", async () => {
     const files = await listRegistryFiles();
     expect(files.length).toBeGreaterThan(0);
     for (const registryFile of files) {
@@ -197,13 +197,13 @@ describe("mutation ignore list", () => {
     expect(loaded.entries).toEqual((await loadIgnoreList(files)).entries);
   });
 
-  test("lists no registry files when the directory is absent", async () => {
+  it("lists no registry files when the directory is absent", async () => {
     expect(await listRegistryFiles("/tmp/missing-mutation-ignore-dir")).toEqual(
       [],
     );
   });
 
-  test("surfaces a registry file that exists but cannot be read", async () => {
+  it("surfaces a registry file that exists but cannot be read", async () => {
     using dir = tempDir({ prefix: "mutation-ignore-unreadable-" });
 
     // A directory path given as a registry file fails with a non-NotFound
@@ -211,7 +211,7 @@ describe("mutation ignore list", () => {
     await expect(loadIgnoreList([dir.path])).rejects.toThrow(/directory/i);
   });
 
-  test("uses an empty ignore list when the file is absent", async () => {
+  it("uses an empty ignore list when the file is absent", async () => {
     const loaded = await loadIgnoreList([
       "/tmp/missing-mutation-ignore-list.txt",
     ]);
@@ -220,7 +220,7 @@ describe("mutation ignore list", () => {
     expect(loaded.keys.size).toBe(0);
   });
 
-  test("reports stale, redundant, and duplicate entries for mutated files only", () => {
+  it("reports stale, redundant, and duplicate entries for mutated files only", () => {
     const ignored = mutantKey(file, mutant(1));
     const redundant = mutantKey(file, mutant(2));
     const stale = "src/example.ts::noSuchThing ??→||";
@@ -245,7 +245,7 @@ describe("mutation ignore list", () => {
   /** An unconfirmed entry suppresses nothing, so its mutant ran like any
    * other. When no test distinguishes it, the entry is a proof to re-read,
    * not a kill to report. */
-  test("reports an unconfirmed entry whose mutant survived", () => {
+  it("reports an unconfirmed entry whose mutant survived", () => {
     const unconfirmed = mutantKey(file, mutant(1));
 
     expect(
@@ -261,7 +261,7 @@ describe("mutation ignore list", () => {
     ]);
   });
 
-  test("tells the author to delete an unconfirmed entry this run kills", () => {
+  it("tells the author to delete an unconfirmed entry this run kills", () => {
     const unconfirmed = mutantKey(file, mutant(2));
 
     expect(
@@ -277,7 +277,7 @@ describe("mutation ignore list", () => {
     ]);
   });
 
-  test("leaves an unconfirmed entry for a file this run did not mutate alone", () => {
+  it("leaves an unconfirmed entry for a file this run did not mutate alone", () => {
     const unconfirmed = {
       key: "src/other.ts::fn1 ??→||",
       sourcePath: "src/other.ts",
@@ -294,7 +294,7 @@ describe("mutation ignore list", () => {
     ).toEqual([]);
   });
 
-  test("still names a stale location when the moved code also left the stamp behind", () => {
+  it("still names a stale location when the moved code also left the stamp behind", () => {
     const stale = "src/example.ts::noSuchThing ??→||";
 
     expect(
@@ -311,7 +311,7 @@ describe("mutation ignore list", () => {
   /** One file's path can begin with another's, so scoping by prefix would pull
    * a neighbour's entry into this run and report it stale against mutants that
    * were never generated for it. */
-  test("leaves alone an entry for a file whose path merely starts with the mutated one", () => {
+  it("leaves alone an entry for a file whose path merely starts with the mutated one", () => {
     const neighbour = {
       key: "src/example.ts:backup::fn1 ??→||",
       sourcePath: "src/example.ts:backup",
@@ -326,7 +326,7 @@ describe("mutation ignore list", () => {
     ).toEqual([]);
   });
 
-  test("accepts an exhaustive-only entry this run didn't generate, given a wider possible-key set", () => {
+  it("accepts an exhaustive-only entry this run didn't generate, given a wider possible-key set", () => {
     // Regression: a non-exhaustive run (e.g. the precommit gate) never
     // generates an --exhaustive-only mutant, so without possibleKeys an entry
     // for one always looks "stale" even though it's a real, valid mutant.
@@ -342,7 +342,7 @@ describe("mutation ignore list", () => {
     ).toEqual([]);
   });
 
-  test("still reports an entry as stale when it matches no mutant, even under the wider possible-key set", () => {
+  it("still reports an entry as stale when it matches no mutant, even under the wider possible-key set", () => {
     const stale = mutantKey(file, mutant(99));
 
     expect(
@@ -355,7 +355,7 @@ describe("mutation ignore list", () => {
     ).toEqual([`stale (no mutant here — did the code move?): ${stale}`]);
   });
 
-  test("still reports an entry as redundant when this run tested and killed it, given the wider possible-key set", () => {
+  it("still reports an entry as redundant when this run tested and killed it, given the wider possible-key set", () => {
     const redundant = mutantKey(file, mutant(2));
 
     expect(
@@ -370,13 +370,13 @@ describe("mutation ignore list", () => {
     ]);
   });
 
-  test("registryFilePath keeps a plain path as it is", () => {
+  it("registryFilePath keeps a plain path as it is", () => {
     expect(registryFilePath("scripts/mutation/equivalent-mutants/a.txt")).toBe(
       "scripts/mutation/equivalent-mutants/a.txt",
     );
   });
 
-  test("registryFilePath turns a file URL into its path", () => {
+  it("registryFilePath turns a file URL into its path", () => {
     expect(registryFilePath(new URL("file:///tmp/registry/a.txt"))).toBe(
       "/tmp/registry/a.txt",
     );

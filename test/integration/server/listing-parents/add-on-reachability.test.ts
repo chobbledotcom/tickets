@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -34,7 +34,7 @@ describeWithEnv(
   "server > listing parents > add-on reachability",
   { db: true },
   () => {
-    test("admin API blocks a child whose add-on only it can reach", async () => {
+    it("admin API blocks a child whose add-on only it can reach", async () => {
       const parent = await createTestListing({ name: "Base unit" });
       const child = await createTestListing({ name: "Add-on" });
       await optInAddOnForListings("Child-only extra", [child.id]);
@@ -48,7 +48,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
-    test("admin API rolls back when an add-on activates during the write", async () => {
+    it("admin API rolls back when an add-on activates during the write", async () => {
       const parent = await createTestListing({ name: "Race base" });
       const child = await createTestListing({ name: "Race child" });
       const modifier = await insertModifier({
@@ -83,7 +83,7 @@ describeWithEnv(
       ).toBe(false);
     });
 
-    test("blocks a child whose opt-in add-on only it can reach", async () => {
+    it("blocks a child whose opt-in add-on only it can reach", async () => {
       const parent = await createTestListing({ name: "Base unit" });
       const child = await createTestListing({ name: "Add-on" });
       await optInAddOnForListings("Child-only extra", [child.id]);
@@ -91,7 +91,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
-    test("allows a bookable_alone child whose opt-in add-on only it can reach", async () => {
+    it("allows a bookable_alone child whose opt-in add-on only it can reach", async () => {
       // A child that can be booked by itself keeps its own booking page, so an
       // add-on scoped only to it is still reachable — the edge is not a dead end.
       const parent = await createTestListing({ name: "Base unit" });
@@ -104,7 +104,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
     });
 
-    test("allows a child whose add-on is also scoped to the parent", async () => {
+    it("allows a child whose add-on is also scoped to the parent", async () => {
       const parent = await createTestListing({ name: "Base unit" });
       const child = await createTestListing({ name: "Add-on" });
       await optInAddOnForListings("Shared extra", [parent.id, child.id]);
@@ -112,7 +112,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
     });
 
-    test("allows a child whose add-on is scoped to a group containing the parent", async () => {
+    it("allows a child whose add-on is scoped to a group containing the parent", async () => {
       // The add-on is groups-scoped to a group holding both the parent and the
       // child, so it resolves to listing ids including the parent — still
       // reachable via the parent's page ids, so the edge is allowed.
@@ -121,7 +121,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
     });
 
-    test("blocks a child whose add-on is reachable only via a parent's group sibling", async () => {
+    it("blocks a child whose add-on is reachable only via a parent's group sibling", async () => {
       // The direct /ticket/<parent> page loads add-ons from only the parent's
       // own id, never its group siblings — so an add-on scoped to {child,
       // sibling} but not the parent is a dead end and the edge must be blocked.
@@ -140,7 +140,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
-    test("a listing save moving a parent out of a group orphans a group-scoped add-on (rejected)", async () => {
+    it("a listing save moving a parent out of a group orphans a group-scoped add-on (rejected)", async () => {
       // The group-scoped add-on resolves to {parent, child} and loads on the
       // parent's page, so the edge is valid. Moving the PARENT out of the group
       // makes the add-on resolve to {child} only: reachable solely through the
@@ -156,7 +156,7 @@ describeWithEnv(
       expect(await listingGroups.getIds(parent.id)).toEqual([group.id]);
     });
 
-    test("a listing save that keeps a group-scoped add-on reachable is allowed", async () => {
+    it("a listing save that keeps a group-scoped add-on reachable is allowed", async () => {
       // Moving the parent to ANOTHER group the add-on is also scoped to keeps the
       // add-on reachable from the parent's page, so the save is allowed (the guard
       // is a reachability test, not a blanket group-change block).
@@ -179,7 +179,7 @@ describeWithEnv(
       expect(await listingGroups.getIds(parent.id)).toEqual([toGroup.id]);
     });
 
-    test("saving a CHILD into a group that orphans its add-on is rejected", async () => {
+    it("saving a CHILD into a group that orphans its add-on is rejected", async () => {
       // The edge is checked from the child's side too: a child C under parent P
       // (P is the page). An add-on is group-scoped to group G, and P is NOT in G.
       // While C is ungrouped the add-on doesn't reach C, so the edge is valid.
@@ -197,7 +197,7 @@ describeWithEnv(
       expect(await listingGroups.getIds(child.id)).toEqual([]);
     });
 
-    test("an API update that omits group_ids keeps the groups and is not refused", async () => {
+    it("an API update that omits group_ids keeps the groups and is not refused", async () => {
       // The JSON API reads an absent group_ids as "leave the groups as they
       // are", so the save guard must judge the stored groups, not "no group".
       const { parent, child, group } = await groupScopedAddOn();
@@ -216,7 +216,7 @@ describeWithEnv(
       );
     });
 
-    test("API create of a parent in the same group as the child's group-scoped add-on is accepted", async () => {
+    it("API create of a parent in the same group as the child's group-scoped add-on is accepted", async () => {
       // The child carries a GROUP-scoped opt-in add-on. Creating a NEW parent in
       // that same group must be ACCEPTED: the add-on is reachable from the new
       // parent's own page once it joins the group. The old code validated against
@@ -239,7 +239,7 @@ describeWithEnv(
       expect(await listingGroups.getIds(newId)).toEqual([group.id]);
     });
 
-    test("API update moving a parent's group so the add-on becomes unreachable is rejected", async () => {
+    it("API update moving a parent's group so the add-on becomes unreachable is rejected", async () => {
       // The add-on is group-scoped to the parent+child's group, so it's reachable
       // from the parent's page. A single PUT that BOTH moves the parent to another
       // group AND (re)sets the child edge must be judged against the would-be

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   type ProviderRefundOwnerChoice,
@@ -124,7 +124,7 @@ const expectMoneyChoicesRejected = async (
 };
 
 describeWithEnv("provider refund recovery cases", { db: true }, () => {
-  test("includes a ready refund intent in the reachable owner queue", async () => {
+  it("includes a ready refund intent in the reachable owner queue", async () => {
     const id = await addProviderRefundTestCase(
       "ready-owner-work",
       readyRefundTestState("ready-owner-request"),
@@ -138,7 +138,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     ).toMatchObject({ id, state: "ready" });
   });
 
-  test("lists one bounded PII-free keyset page", async () => {
+  it("lists one bounded PII-free keyset page", async () => {
     const ids = await Promise.all(
       Array.from({ length: 21 }, (_, index) =>
         addProviderRefundTestCase(`queue-${index}`),
@@ -178,14 +178,14 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     expect(second.nextCursor).toBeNull();
   });
 
-  test("refuses a malformed opaque cursor", async () => {
+  it("refuses a malformed opaque cursor", async () => {
     expect(await readProviderRefundCursor("20")).toBeNull();
     await expect(listProviderRefundCases(0)).rejects.toThrow(
       "Refund-case boundary must be a positive safe integer",
     );
   });
 
-  test("loads and decrypts only the selected case", async () => {
+  it("loads and decrypts only the selected case", async () => {
     await addProviderRefundTestCase("not-selected");
     const id = await addProviderRefundTestCase("selected-reference");
     const queries: string[] = [];
@@ -212,7 +212,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     assertStringIncludes(detailQuery ?? "", "LIMIT 1");
   });
 
-  test("does not expose returned money whose local recording is finished", async () => {
+  it("does not expose returned money whose local recording is finished", async () => {
     const id = await addProviderRefundTestCase(
       "finished",
       markRefundLocalRecorded(
@@ -230,7 +230,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("exposes returned money until the owner confirms it is recorded", async () => {
+  it("exposes returned money until the owner confirms it is recorded", async () => {
     const id = await addProviderRefundTestCase(
       "recording-due",
       markRefundCompleted(
@@ -252,7 +252,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("records returned money through one revision-fenced transition", async () => {
+  it("records returned money through one revision-fenced transition", async () => {
     const id = await addProviderRefundTestCase("returned");
 
     const row = await resolveCase(id, "provider_confirmed_returned");
@@ -267,7 +267,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     });
   });
 
-  test("not-sent authorizes a new generation without sending it", async () => {
+  it("not-sent authorizes a new generation without sending it", async () => {
     const id = await addProviderRefundTestCase("not-sent");
 
     const row = await resolveCase(id, "provider_confirmed_not_sent");
@@ -281,7 +281,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     });
   });
 
-  test("a keyed not-sent decision preserves capability and starts a fresh window", async () => {
+  it("a keyed not-sent decision preserves capability and starts a fresh window", async () => {
     const id = await addProviderRefundTestCase(
       "keyed-not-sent",
       keyedOwnerChoice("keyed-request"),
@@ -297,7 +297,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     });
   });
 
-  test("a partial return resolves as returned with only the partial money", async () => {
+  it("a partial return resolves as returned with only the partial money", async () => {
     const state = markRefundProviderConflict(
       readyRefundTestState("partial-conflict-request"),
       12,
@@ -349,7 +349,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     });
   });
 
-  test("waiting conflict evidence rejects every crafted money answer", async () => {
+  it("waiting conflict evidence rejects every crafted money answer", async () => {
     const id = await addProviderRefundTestCase(
       "waiting-conflict",
       markRefundProviderConflict(
@@ -371,7 +371,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     await expectMoneyChoicesRejected(id, privateKey);
   });
 
-  test("refuses a choice which does not apply to the current case", async () => {
+  it("refuses a choice which does not apply to the current case", async () => {
     const id = await addProviderRefundTestCase("wrong-choice");
     const before = await storedState(id);
 
@@ -387,7 +387,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     expect(await storedState(id)).toEqual(before);
   });
 
-  test("a stale owner decision changes nothing", async () => {
+  it("a stale owner decision changes nothing", async () => {
     const id = await addProviderRefundTestCase("stale");
     const before = await storedState(id);
 
@@ -403,7 +403,7 @@ describeWithEnv("provider refund recovery cases", { db: true }, () => {
     expect(await storedState(id)).toEqual(before);
   });
 
-  test("a missing owner case remains missing", async () => {
+  it("a missing owner case remains missing", async () => {
     expect(
       await resolveProviderRefundCase({
         activityMessage: "Missing provider refund choice",

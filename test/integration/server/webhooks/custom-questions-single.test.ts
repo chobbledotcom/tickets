@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import {
   getAttendeeAnswersBatch,
@@ -33,7 +33,7 @@ describeWithEnv(
       return attendees[0]!.id;
     };
 
-    test("saves custom question answers for paid single-ticket checkout", async () => {
+    it("saves custom question answers for paid single-ticket checkout", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -79,7 +79,7 @@ describeWithEnv(
       expect(batch.get(attendeeId)).toEqual([a1.id]);
     });
 
-    test("keeps submitted text sealed until the paid webhook books it", async () => {
+    it("keeps submitted text sealed until the paid webhook books it", async () => {
       await setupStripe();
 
       const listing = await createTestListing({

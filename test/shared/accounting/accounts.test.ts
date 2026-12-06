@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   BOOKING_FEE_INCOME,
@@ -16,7 +16,7 @@ import {
 } from "#accounting/accounts.ts";
 
 describe("accounting > accounts", () => {
-  test("exposes the fixed singleton accounts", () => {
+  it("exposes the fixed singleton accounts", () => {
     expect(WORLD).toEqual({ id: "world", type: "external" });
     expect(BOOKING_FEE_INCOME).toEqual({ id: "booking", type: "fee_income" });
     expect(TAX_VAT).toEqual({ id: "vat", type: "tax" });
@@ -37,7 +37,7 @@ describe("accounting > accounts", () => {
   ];
 
   for (const [builderName, build, type] of builders) {
-    test(`${builderName} builds a ${type} account from a valid id`, () => {
+    it(`${builderName} builds a ${type} account from a valid id`, () => {
       // 1 is the smallest accepted id — the boundary of the `id > 0` guard.
       expect(build(1)).toEqual({ id: "1", type });
       expect(build(3)).toEqual({ id: "3", type });
@@ -55,14 +55,14 @@ describe("accounting > accounts", () => {
 
   for (const [builderName, build] of builders) {
     for (const [idName, id] of badIds) {
-      test(`${builderName} rejects a ${idName} id`, () => {
+      it(`${builderName} rejects a ${idName} id`, () => {
         expect(() => build(id)).toThrow("positive safe integer");
       });
     }
   }
 
   describe("account-type guards", () => {
-    test("isRowAccountType accepts the row-backed types only", () => {
+    it("isRowAccountType accepts the row-backed types only", () => {
       for (const type of ["attendee", "cost", "modifier", "revenue"]) {
         expect(isRowAccountType(type)).toBe(true);
       }
@@ -71,7 +71,7 @@ describe("accounting > accounts", () => {
       }
     });
 
-    test("isSingletonAccountType accepts the singleton types only", () => {
+    it("isSingletonAccountType accepts the singleton types only", () => {
       for (const type of ["external", "fee_income", "tax", "writeoff"]) {
         expect(isSingletonAccountType(type)).toBe(true);
       }
@@ -82,14 +82,14 @@ describe("accounting > accounts", () => {
   });
 
   describe("dispatch tables", () => {
-    test("every singleton type resolves to its own account", () => {
+    it("every singleton type resolves to its own account", () => {
       expect(SINGLETON_ACCOUNTS.external).toEqual(WORLD);
       expect(SINGLETON_ACCOUNTS.fee_income).toEqual(BOOKING_FEE_INCOME);
       expect(SINGLETON_ACCOUNTS.tax).toEqual(TAX_VAT);
       expect(SINGLETON_ACCOUNTS.writeoff).toEqual(WRITEOFF);
     });
 
-    test("every row type resolves to a constructor for its own account type", () => {
+    it("every row type resolves to a constructor for its own account type", () => {
       expect(ROW_ACCOUNT_CONSTRUCTORS.attendee(5)).toEqual({
         id: "5",
         type: "attendee",

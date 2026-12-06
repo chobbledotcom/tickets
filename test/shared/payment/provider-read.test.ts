@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   mapProviderReader,
   type ProviderRead,
@@ -27,7 +27,7 @@ const seatsOf = (ticket: Ticket): ProviderRead<number> => ({
 });
 
 describe("mapping one provider reader onto a shared shape", () => {
-  test("hands a found resource to the mapping", async () => {
+  it("hands a found resource to the mapping", async () => {
     const source = readerOf({ resource: { seats: 4 }, status: "found" });
     expect(await mapProviderReader(source, seatsOf)("ref_1")).toEqual({
       resource: 4,
@@ -35,7 +35,7 @@ describe("mapping one provider reader onto a shared shape", () => {
     });
   });
 
-  test("asks the source for the reference it was given, once per call", async () => {
+  it("asks the source for the reference it was given, once per call", async () => {
     const source = readerOf({ resource: { seats: 4 }, status: "found" });
     const read = mapProviderReader(source, seatsOf);
     await read("ref_1");
@@ -50,7 +50,7 @@ describe("mapping one provider reader onto a shared shape", () => {
     { reason: "rate_limited", status: "unavailable" },
     { reason: "mismatched_id", status: "invalid" },
   ] as const satisfies ProviderRead<Ticket>[]) {
-    test(`passes on a read that is ${read.status} without mapping it`, async () => {
+    it(`passes on a read that is ${read.status} without mapping it`, async () => {
       const mapped = await mapProviderReader(readerOf(read), () => {
         throw new Error("the mapping read a resource that is not there");
       })("ref_1");

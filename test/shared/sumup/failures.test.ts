@@ -1,6 +1,6 @@
 import { assertThrows } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
@@ -66,7 +66,7 @@ describe("SumUp failures", () => {
   const debugSpy = useDebugLogSpy();
 
   for (const failure of knownFailures) {
-    test(`classifies ${failure.name}`, () => {
+    it(`classifies ${failure.name}`, () => {
       expect(sumupReadFailure("Transaction", failure.error)).toEqual(
         failure.read,
       );
@@ -82,15 +82,15 @@ describe("SumUp failures", () => {
     expect(assertThrows(() => sumupRefundFailure(failure))).toBe(failure);
   };
 
-  test("does not claim an internal error", () => {
+  it("does not claim an internal error", () => {
     expectPropagated(new Error("broken adapter"));
   });
 
-  test("does not claim a raw connection failure the transport did not name", () => {
+  it("does not claim a raw connection failure the transport did not name", () => {
     expectPropagated(new TypeError("connection reset"));
   });
 
-  test("does not claim another kind of DOM failure", () => {
+  it("does not claim another kind of DOM failure", () => {
     expectPropagated(new DOMException("broken", "DataError"));
   });
 });

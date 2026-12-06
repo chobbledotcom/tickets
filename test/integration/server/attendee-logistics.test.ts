@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { getLogisticsAssignments } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
@@ -48,7 +48,7 @@ const bookedLine = (
 });
 
 describe("attendee-logistics field names", () => {
-  test("single vs split field names", () => {
+  it("single vs split field names", () => {
     expect(startAgentField()).toBe("logisticsStart");
     expect(startAgentField(7)).toBe("logisticsStart7");
     expect(endAgentField()).toBe("logisticsEnd");
@@ -59,7 +59,7 @@ describe("attendee-logistics field names", () => {
 describe("parseLogisticsPlan", () => {
   const agentIds = new Set([1, 2]);
 
-  test("single mode applies the one pair to every delivered booked line", () => {
+  it("single mode applies the one pair to every delivered booked line", () => {
     const form = new FormParams();
     form.set(startAgentField(), "1");
     form.set(endAgentField(), "2");
@@ -83,7 +83,7 @@ describe("parseLogisticsPlan", () => {
     });
   });
 
-  test("split mode reads per-listing agent + time fields", () => {
+  it("split mode reads per-listing agent + time fields", () => {
     const form = new FormParams();
     form.set(SPLIT_AGENTS_FIELD, "1");
     form.set(startAgentField(10), "1");
@@ -100,7 +100,7 @@ describe("parseLogisticsPlan", () => {
     });
   });
 
-  test("unknown agent ids and non-delivered/unbooked lines are dropped", () => {
+  it("unknown agent ids and non-delivered/unbooked lines are dropped", () => {
     const form = new FormParams();
     form.set(startAgentField(), "999"); // not a known agent
     form.set(endAgentField(), "2x");
@@ -120,14 +120,14 @@ describe("parseLogisticsPlan", () => {
 });
 
 describeWithEnv("buildAttendeeLogisticsData", { db: true }, () => {
-  test("undefined when logistics is disabled", async () => {
+  it("undefined when logistics is disabled", async () => {
     settings.setForTest(featureSetting());
     expect(await buildAttendeeLogisticsData([bookedLine(1, true)], null)).toBe(
       undefined,
     );
   });
 
-  test("undefined when no delivered listing is booked", async () => {
+  it("undefined when no delivered listing is booked", async () => {
     settings.setForTest(featureSetting("logistics"));
     await records.logistics_agents.insert({ name: "Van" });
     expect(await buildAttendeeLogisticsData([bookedLine(1, false)], null)).toBe(
@@ -135,14 +135,14 @@ describeWithEnv("buildAttendeeLogisticsData", { db: true }, () => {
     );
   });
 
-  test("undefined when there are no agents", async () => {
+  it("undefined when there are no agents", async () => {
     settings.setForTest(featureSetting("logistics"));
     expect(await buildAttendeeLogisticsData([bookedLine(1, true)], null)).toBe(
       undefined,
     );
   });
 
-  test("returns agents and an empty single pair for a create form", async () => {
+  it("returns agents and an empty single pair for a create form", async () => {
     settings.setForTest(featureSetting("logistics"));
     await records.logistics_agents.insert({ name: "Van" });
     const data = await buildAttendeeLogisticsData([bookedLine(5, true)], null);
@@ -187,7 +187,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     return assignments.get(listingId);
   };
 
-  test("new form renders the logistics selectors for a delivered listing", async () => {
+  it("new form renders the logistics selectors for a delivered listing", async () => {
     const { listing } = await enableDeliveredListing();
     const { cookie } = await getTestSession();
     const response = await awaitTestRequest(
@@ -207,7 +207,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     ]);
   });
 
-  test("creating an attendee persists the chosen agents", async () => {
+  it("creating an attendee persists the chosen agents", async () => {
     const { listing, drop, coll } = await enableDeliveredListing();
     const assignment = await submitNewAttendeeLogistics(listing.id, {
       [endAgentField()]: String(coll.id),
@@ -225,7 +225,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     });
   });
 
-  test("no logistics write happens when the feature is off", async () => {
+  it("no logistics write happens when the feature is off", async () => {
     settings.setForTest(featureSetting());
     const listing = await createTestListing({ maxAttendees: 100 });
     const assignment = await submitNewAttendeeLogistics(listing.id, {
@@ -240,7 +240,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     });
   });
 
-  test("editing with split mode saves per-listing agents", async () => {
+  it("editing with split mode saves per-listing agents", async () => {
     const { listing, drop, coll } = await enableDeliveredListing();
     const { cookie, csrfToken } = await getTestSession();
     await handleRequest(
@@ -282,7 +282,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     });
   });
 
-  test("the edit form pre-selects saved agents", async () => {
+  it("the edit form pre-selects saved agents", async () => {
     const { listing, drop, coll } = await enableDeliveredListing();
     const { cookie, csrfToken } = await getTestSession();
     await handleRequest(

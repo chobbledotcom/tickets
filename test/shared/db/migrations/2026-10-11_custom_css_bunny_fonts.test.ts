@@ -3,7 +3,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, resultRows } from "#db/client.ts";
 import customCssBunnyFontsMigration from "#db/migrations/2026-10-11_custom_css_bunny_fonts.ts";
 import {
@@ -35,7 +35,7 @@ const insertCustomCss = async (value: string): Promise<void> => {
 };
 
 describeWithEnv("custom css bunny fonts migration", { db: true }, () => {
-  test("stores true for a stylesheet that imports Bunny's fonts", async () => {
+  it("stores true for a stylesheet that imports Bunny's fonts", async () => {
     await insertCustomCss(
       "@import url(https://fonts.bunny.net/css?family=aleo);",
     );
@@ -48,7 +48,7 @@ describeWithEnv("custom css bunny fonts migration", { db: true }, () => {
     });
   });
 
-  test("stores false for a stylesheet without a Bunny reference", async () => {
+  it("stores false for a stylesheet without a Bunny reference", async () => {
     await insertCustomCss("body { color: red; }");
 
     await customCssBunnyFontsMigration(buildMigrationContext()).up();
@@ -59,7 +59,7 @@ describeWithEnv("custom css bunny fonts migration", { db: true }, () => {
     });
   });
 
-  test("stores false for a lookalike host the detector refuses", async () => {
+  it("stores false for a lookalike host the detector refuses", async () => {
     await insertCustomCss("@import url(https://fonts.bunny.net.evil.com/css);");
 
     await customCssBunnyFontsMigration(buildMigrationContext()).up();
@@ -70,13 +70,13 @@ describeWithEnv("custom css bunny fonts migration", { db: true }, () => {
     });
   });
 
-  test("writes nothing when no custom CSS is stored", async () => {
+  it("writes nothing when no custom CSS is stored", async () => {
     await customCssBunnyFontsMigration(buildMigrationContext()).up();
 
     expect(await settingRows()).toEqual([]);
   });
 
-  test("backfills on a site upgrading from the previous release", async () => {
+  it("backfills on a site upgrading from the previous release", async () => {
     // Without the LATEST_UPDATE bump beside this migration, a site last
     // migrated at the previous release reads up to date and skips the scan.
     invalidateInitDbCache();

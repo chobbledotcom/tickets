@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import { findBuiltSiteById } from "#db/built-sites.ts";
 import {
@@ -22,7 +22,7 @@ import { builtSitesTestEnv } from "./env.ts";
 
 describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   describe("GET /admin/built-sites", () => {
-    test("shows empty built sites list", async () => {
+    it("shows empty built sites list", async () => {
       const response = await adminGet("/admin/built-sites");
       await expectHtmlResponse(
         response,
@@ -32,7 +32,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
     });
 
-    test("shows built sites in table when present", async () => {
+    it("shows built sites in table when present", async () => {
       const site = await createTestBuiltSite({
         name: "My Site",
         siteUrl: "https://mysite.b-cdn.net",
@@ -52,19 +52,19 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       assert(!html.includes(`/admin/built-sites/${site.id}/delete`));
     });
 
-    test("shows Not assignable status for default sites", async () => {
+    it("shows Not assignable status for default sites", async () => {
       await createTestBuiltSite({ name: "Default Site" });
       const response = await adminGet("/admin/built-sites");
       await expectHtmlResponse(response, 200, "Not assignable");
     });
 
-    test("shows Available status for assignable sites", async () => {
+    it("shows Available status for assignable sites", async () => {
       await createTestBuiltSite({ assignable: true, name: "Ready Site" });
       const response = await adminGet("/admin/built-sites");
       await expectHtmlResponse(response, 200, "Available");
     });
 
-    test("shows Assigned status for assigned sites", async () => {
+    it("shows Assigned status for assigned sites", async () => {
       const site = await createTestBuiltSite({
         assignable: true,
         name: "Taken Site",
@@ -79,7 +79,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       await expectHtmlResponse(response, 200, "Assigned (order #42)");
     });
 
-    test("displays script IDs separated by pipes below the table", async () => {
+    it("displays script IDs separated by pipes below the table", async () => {
       await createTestBuiltSite({
         hostingId: "1111",
         name: "Site 1",
@@ -98,7 +98,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       assert(!body.includes("1111|222|"));
     });
 
-    test("displays empty string when no script IDs present", async () => {
+    it("displays empty string when no script IDs present", async () => {
       await createTestBuiltSite({
         hostingId: "",
         name: "No Script",
@@ -107,13 +107,13 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       await expectHtmlResponse(response, 200);
     });
 
-    test("warns when no qualifying renewal tier exists", async () => {
+    it("warns when no qualifying renewal tier exists", async () => {
       const response = await adminGet("/admin/built-sites");
       const body = await response.text();
       assertStringIncludes(body, "No renewal tier listing is configured");
     });
 
-    test("lists qualifying tiers with units sold from real attendee data", async () => {
+    it("lists qualifying tiers with units sold from real attendee data", async () => {
       const { bookAttendee } = await import(
         "#test-utils/db-helpers/attendee-payments.ts"
       );
@@ -144,7 +144,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("GET /admin/built-sites/new", () => {
-    test("shows create built site form", async () => {
+    it("shows create built site form", async () => {
       const response = await adminGet("/admin/built-sites/new");
       await expectHtmlResponse(
         response,
@@ -160,7 +160,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("POST /admin/built-sites", () => {
-    test("creates built site and redirects", async () => {
+    it("creates built site and redirects", async () => {
       const site = await createTestBuiltSite({
         name: "New Site",
         siteUrl: "https://new.b-cdn.net",
@@ -169,7 +169,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expect(site.siteUrl).toBe("https://new.b-cdn.net");
     });
 
-    test("creates built site without db credentials", async () => {
+    it("creates built site without db credentials", async () => {
       const { response } = await adminFormPost("/admin/built-sites", {
         name: "No DB Site",
         siteUrl: "https://nodb.b-cdn.net",
@@ -199,14 +199,14 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
     ];
 
     for (const [title, fields, message] of missingFieldCases) {
-      test(title, async () => {
+      it(title, async () => {
         const { response } = await adminFormPost("/admin/built-sites", fields);
         expect(response.status).toBe(302);
         expectFlash(response, expect.stringContaining(message), false);
       });
     }
 
-    test("rejects http, localhost and IP bunny URLs", async () => {
+    it("rejects http, localhost and IP bunny URLs", async () => {
       for (const siteUrl of [
         "http://test.b-cdn.net",
         "https://localhost",
@@ -252,14 +252,14 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
     ];
 
     for (const { title, input, stored } of providerCases) {
-      test(title, async () => {
+      it(title, async () => {
         expect(await createTestBuiltSite(input)).toMatchObject(stored);
       });
     }
   });
 
   describe("nav link", () => {
-    test("builds link visible when CAN_BUILD_SITES is true", async () => {
+    it("builds link visible when CAN_BUILD_SITES is true", async () => {
       Deno.env.set("CAN_BUILD_SITES", "true");
       try {
         const response = await adminGet("/admin/built-sites");
@@ -274,7 +274,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       }
     });
 
-    test("built sites link hidden when CAN_BUILD_SITES is not set", async () => {
+    it("built sites link hidden when CAN_BUILD_SITES is not set", async () => {
       Deno.env.delete("CAN_BUILD_SITES");
       const response = await adminGet("/admin/built-sites");
       const body = await response.text();
@@ -283,18 +283,18 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("activity logging", () => {
-    test("logs built site creation", async () => {
+    it("logs built site creation", async () => {
       await createTestBuiltSite({ name: "Logged Site" });
       await expectActivityLogShows("Logged Site", "created");
     });
 
-    test("logs built site update", async () => {
+    it("logs built site update", async () => {
       const site = await createTestBuiltSite({ name: "Before Update" });
       await updateTestBuiltSite(site.id, { name: "Updated Site" });
       await expectActivityLogShows("Updated Site", "updated");
     });
 
-    test("logs built site deletion", async () => {
+    it("logs built site deletion", async () => {
       const site = await createTestBuiltSite({ name: "Deleted Site" });
       await deleteTestBuiltSite(site.id);
       await expectActivityLogShows("Deleted Site", "deleted");
@@ -302,7 +302,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("update channel", () => {
-    test("create form offers the update-channel selector", async () => {
+    it("create form offers the update-channel selector", async () => {
       const response = await adminGet("/admin/built-sites/new");
       await expectHtmlResponse(
         response,
@@ -314,12 +314,12 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
     });
 
-    test("defaults the channel to release when the form omits it", async () => {
+    it("defaults the channel to release when the form omits it", async () => {
       const site = await createTestBuiltSite({ name: "Defaulted" });
       expect(site.updates).toBe("release");
     });
 
-    test("persists a chosen channel on create", async () => {
+    it("persists a chosen channel on create", async () => {
       const site = await createTestBuiltSite({
         name: "Beta Channel",
         updates: "beta",
@@ -327,13 +327,13 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expect(site.updates).toBe("beta");
     });
 
-    test("editing changes the channel", async () => {
+    it("editing changes the channel", async () => {
       const site = await createTestBuiltSite({ name: "Channel Edit" });
       const updated = await updateTestBuiltSite(site.id, { updates: "alpha" });
       expect(updated.updates).toBe("alpha");
     });
 
-    test("an edit that omits the updates field preserves the channel", async () => {
+    it("an edit that omits the updates field preserves the channel", async () => {
       const site = await createTestBuiltSite({
         name: "Keep Beta",
         updates: "beta",
@@ -351,7 +351,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       });
     });
 
-    test("rejects an unknown channel value", async () => {
+    it("rejects an unknown channel value", async () => {
       const { response } = await adminFormPost("/admin/built-sites", {
         name: "Bad Channel",
         siteUrl: "https://chan.b-cdn.net",
@@ -367,7 +367,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
     });
 
-    test("the fleet list shows each site's channel", async () => {
+    it("the fleet list shows each site's channel", async () => {
       await createTestBuiltSite({ name: "Listed Site", updates: "beta" });
       const response = await adminGet("/admin/built-sites");
       const html = await expectHtmlResponse(response, 200, "Updates");
@@ -376,7 +376,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
   });
 
   describe("edit/delete error fallback", () => {
-    test("returns 404 when built site not found during edit error", async () => {
+    it("returns 404 when built site not found during edit error", async () => {
       const { response } = await adminFormPost("/admin/built-sites/999/edit", {
         name: "",
         siteUrl: "https://test.b-cdn.net",
@@ -384,7 +384,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       expectStatus(404)(response);
     });
 
-    test("returns 404 when built site not found during delete error", async () => {
+    it("returns 404 when built site not found during delete error", async () => {
       const { response } = await adminFormPost(
         "/admin/built-sites/999/delete",
         {
@@ -403,7 +403,7 @@ describeWithEnv(
   "built-sites routes are hidden when CAN_BUILD_SITES is off",
   { db: true, env: { CAN_BUILD_SITES: undefined } },
   () => {
-    test("every built-sites route 404s while the feature is off", async () => {
+    it("every built-sites route 404s while the feature is off", async () => {
       // createTestBuiltSite flips the flag on only for its own request, so the
       // site exists but the section is still off for the checks below.
       const site = await createTestBuiltSite({ name: "Hidden" });

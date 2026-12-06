@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ErrorCode,
   type ErrorCodeType,
@@ -12,13 +12,13 @@ import {
 } from "#shared/logger.ts";
 
 describe("errorCodeLabel", () => {
-  test("has a label for every error code", () => {
+  it("has a label for every error code", () => {
     for (const code of Object.values(ErrorCode)) {
       expect(typeof errorCodeLabel[code as ErrorCodeType]).toBe("string");
     }
   });
 
-  test("all labels are non-empty strings", () => {
+  it("all labels are non-empty strings", () => {
     for (const label of Object.values(errorCodeLabel)) {
       expect(typeof label).toBe("string");
       expect(label.length).toBeGreaterThan(0);
@@ -27,7 +27,7 @@ describe("errorCodeLabel", () => {
 });
 
 describe("formatErrorMessage", () => {
-  test("formats error with detail", () => {
+  it("formats error with detail", () => {
     const context: ErrorContext = {
       code: ErrorCode.STRIPE_CHECKOUT,
       detail: "timeout",
@@ -37,14 +37,14 @@ describe("formatErrorMessage", () => {
     );
   });
 
-  test("formats error without detail", () => {
+  it("formats error without detail", () => {
     const context: ErrorContext = { code: ErrorCode.DB_CONNECTION };
     expect(formatErrorMessage(context)).toBe(
       "Error: Database connection failed",
     );
   });
 
-  test("ignores listingId (metadata only for log routing)", () => {
+  it("ignores listingId (metadata only for log routing)", () => {
     const context: ErrorContext = {
       code: ErrorCode.PAYMENT_SESSION,
       detail: "price mismatch",
@@ -56,7 +56,7 @@ describe("formatErrorMessage", () => {
     assert(!formatErrorMessage(context).includes("42"));
   });
 
-  test("ignores the operator-only detail", () => {
+  it("ignores the operator-only detail", () => {
     const context: ErrorContext = {
       code: ErrorCode.EMAIL_SEND,
       detail: "provider=postmark status=422",
@@ -70,7 +70,7 @@ describe("formatErrorMessage", () => {
 });
 
 describe("formatOperatorMessage", () => {
-  test("carries the operator-only detail after the shared message", () => {
+  it("carries the operator-only detail after the shared message", () => {
     const context: ErrorContext = {
       code: ErrorCode.EMAIL_SEND,
       detail: "provider=postmark status=422",
@@ -81,7 +81,7 @@ describe("formatOperatorMessage", () => {
     );
   });
 
-  test("is the shared message when there is no operator-only detail", () => {
+  it("is the shared message when there is no operator-only detail", () => {
     const context: ErrorContext = {
       code: ErrorCode.DB_CONNECTION,
       detail: "pool drained",
@@ -91,7 +91,7 @@ describe("formatOperatorMessage", () => {
     );
   });
 
-  test("treats an empty operator-only detail as absent", () => {
+  it("treats an empty operator-only detail as absent", () => {
     const context: ErrorContext = {
       code: ErrorCode.EMAIL_SEND,
       detail: "provider=resend status=500",
@@ -104,19 +104,19 @@ describe("formatOperatorMessage", () => {
 });
 
 describe("formatRequestError", () => {
-  test("formats Error instance with message", () => {
+  it("formats Error instance with message", () => {
     expect(
       formatRequestError("GET", "/ticket/abc", new Error("DB timeout")),
     ).toBe("GET /ticket/[redacted]: DB timeout");
   });
 
-  test("formats non-Error value as string", () => {
+  it("formats non-Error value as string", () => {
     expect(
       formatRequestError("POST", "/admin/listings/5", "connection reset"),
     ).toBe("POST /admin/listings/[id]: connection reset");
   });
 
-  test("redacts path in the output", () => {
+  it("redacts path in the output", () => {
     const result = formatRequestError(
       "GET",
       "/checkin/secret-token",

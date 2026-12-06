@@ -7,7 +7,7 @@
 
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildTicketListing, type TicketListing } from "#booking/model.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import {
@@ -52,7 +52,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
         ...overrides,
       });
 
-    test("returns a single day when no selected listing is customisable", async () => {
+    it("returns a single day when no selected listing is customisable", async () => {
       const result = await resolveDayCount(
         [line(testListingWithCount({ id: 1 }))],
         new FormParams({}),
@@ -61,7 +61,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       expect(result).toEqual({ dayCount: 1 });
     });
 
-    test("rejects a missing day count", async () => {
+    it("rejects a missing day count", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1 }))],
         new FormParams({}),
@@ -70,7 +70,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       expect(result).toEqual({ error: "Please choose how many days to book" });
     });
 
-    test("rejects malformed day counts instead of parsing their prefix", async () => {
+    it("rejects malformed day counts instead of parsing their prefix", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1 }))],
         new FormParams({ dayCount: "2x" }),
@@ -81,7 +81,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
     });
 
-    test("rejects a day count with no configured price", async () => {
+    it("rejects a day count with no configured price", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1, name: "Pass" }))],
         new FormParams({ dayCount: "5" }),
@@ -92,7 +92,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
     });
 
-    test("accepts a valid day count for a standard customisable listing", async () => {
+    it("accepts a valid day count for a standard customisable listing", async () => {
       const result = await resolveDayCount(
         [line(custStandard({ id: 1 }))],
         new FormParams({ dayCount: "2" }),
@@ -101,7 +101,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       expect(result).toEqual({ dayCount: 2 });
     });
 
-    test("rejects a daily range that runs past the booking window", async () => {
+    it("rejects a daily range that runs past the booking window", async () => {
       const listing = testListingWithCount({
         bookableDays: allDays,
         customisableDays: true,
@@ -123,7 +123,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
     });
 
-    test("accepts a daily range that fits the window", async () => {
+    it("accepts a daily range that fits the window", async () => {
       const listing = testListingWithCount({
         bookableDays: allDays,
         customisableDays: true,
@@ -143,7 +143,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
   });
 
   describe("dailyDateItems", () => {
-    test("offers individually-bookable starts for customisable daily listings", async () => {
+    it("offers individually-bookable starts for customisable daily listings", async () => {
       // duration_days is the max (5); a non-customisable listing would only
       // offer starts whose 5-day span fits, but a customisable one offers
       // every single-day start within the window.
@@ -169,7 +169,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
     });
 
-    test("skips non-daily listings entirely", async () => {
+    it("skips non-daily listings entirely", async () => {
       const listing = testListingWithCount({ listingType: "standard" });
       expect(
         await dailyDateItems([buildTicketListing(listing, false, undefined)]),
@@ -214,7 +214,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
         quantities,
       });
 
-    test("single parent with one child records one allocation entry", async () => {
+    it("single parent with one child records one allocation entry", async () => {
       const { parent, child } = await makeParent({
         children: [{ maxAttendees: 10, maxQuantity: 10 }],
         parent: { maxAttendees: 10, maxQuantity: 10 },
@@ -237,7 +237,7 @@ describeWithEnv("routes > public > ticket-payment dates", { db: true }, () => {
       });
     });
 
-    test("same child under two parents produces two allocation entries", async () => {
+    it("same child under two parents produces two allocation entries", async () => {
       // Two parents each requiring the same child (qty 1 each).
       // The fold sums the child to qty 2 but records two distinct allocations.
       const child = await createTestListing({

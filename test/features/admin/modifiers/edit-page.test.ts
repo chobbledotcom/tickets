@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -17,14 +17,14 @@ import { createData, lastModifier } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
   describe("GET /admin/modifiers/:id/edit", () => {
-    test("shows the edit form with current values", async () => {
+    it("shows the edit form with current values", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Editable" }));
       const { id } = await lastModifier();
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
       await expectHtmlResponse(response, 200, "Editable", "Edit");
     });
 
-    test("uses canonical entity tab links", async () => {
+    it("uses canonical entity tab links", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Tabbed" }));
       const { id } = await lastModifier();
       const response = await adminGet(`/admin/modifiers/${id}`);
@@ -43,13 +43,13 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ]);
     });
 
-    test("returns 404 for an unknown tab", async () => {
+    it("returns 404 for an unknown tab", async () => {
       await adminFormPost("/admin/modifiers", createData());
       const { id } = await lastModifier();
       expectStatus(404)(await adminGet(`/admin/modifiers/${id}/unknown`));
     });
 
-    test("shows the minimum order in major units on the edit form", async () => {
+    it("shows the minimum order in major units on the edit form", async () => {
       await adminFormPost(
         "/admin/modifiers",
         createData({ minSubtotal: "50" }),
@@ -62,7 +62,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("shows the stock limit on the edit form", async () => {
+    it("shows the stock limit on the edit form", async () => {
       await adminFormPost("/admin/modifiers", createData({ stock: "7" }));
       const { id } = await lastModifier();
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
@@ -72,7 +72,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("shows the income-correction form with its Money warning", async () => {
+    it("shows the income-correction form with its Money warning", async () => {
       await adminFormPost(
         "/admin/modifiers",
         createData({ name: "Surcharge" }),
@@ -88,7 +88,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ]);
     });
 
-    test("shows the owner-only modifier ledger section", async () => {
+    it("shows the owner-only modifier ledger section", async () => {
       await adminFormPost(
         "/admin/modifiers",
         createData({ name: "Helmet hire" }),
@@ -104,7 +104,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ]);
     });
 
-    test("omits the ledger section for managers", async () => {
+    it("omits the ledger section for managers", async () => {
       await adminFormPost(
         "/admin/modifiers",
         createData({ name: "Manager visible" }),
@@ -120,7 +120,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       assert(!html.includes(`/admin/ledger/modifier/${id}/add`));
     });
 
-    test("shows delete only on the Actions tab", async () => {
+    it("shows delete only on the Actions tab", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Actions" }));
       const { id } = await lastModifier();
       const editHtml = await (

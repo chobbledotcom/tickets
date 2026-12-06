@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import {
   type WebhookEvidenceWorld,
@@ -35,7 +35,7 @@ const writeLog = async (line: string): Promise<string> => {
 };
 
 describe("webhookEvidenceThen", () => {
-  test("the step's own outcome proves the webhook did the work", async () => {
+  it("the step's own outcome proves the webhook did the work", async () => {
     const logPath = await writeLog("[Webhook] Payment callback booked");
     try {
       const { phases, world } = worldWithLog(logPath);
@@ -46,7 +46,7 @@ describe("webhookEvidenceThen", () => {
     }
   });
 
-  test("a settled-without-booking delivery proves the terminalized outcome", async () => {
+  it("a settled-without-booking delivery proves the terminalized outcome", async () => {
     const logPath = await writeLog(
       "[Webhook] Payment callback settled without a booking",
     );
@@ -59,7 +59,7 @@ describe("webhookEvidenceThen", () => {
     }
   });
 
-  test("a held delivery is recorded under its own name", async () => {
+  it("a held delivery is recorded under its own name", async () => {
     using time = new FakeTime();
     const logPath = await writeLog(
       "[Webhook] Payment callback is being processed elsewhere",
@@ -76,7 +76,7 @@ describe("webhookEvidenceThen", () => {
     }
   });
 
-  test("a log without the webhook's own line fails the step loudly", async () => {
+  it("a log without the webhook's own line fails the step loudly", async () => {
     using time = new FakeTime();
     const { phases, world } = worldWithLog("/nonexistent/app-server.log");
     const step = webhookEvidenceThen("terminalized")(world);

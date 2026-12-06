@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { userAgents } from "#db/user-agents.ts";
@@ -43,7 +43,7 @@ const vanWithAssignedAgent = async (token: string, username: string) => {
 };
 
 describeWithEnv("server (agent user management)", { db: true }, () => {
-  test("inviting an agent persists their assigned logistics agents", async () => {
+  it("inviting an agent persists their assigned logistics agents", async () => {
     const van = await enableLogisticsWithVan();
 
     const { response } = await inviteAgent("driverbob", String(van.id));
@@ -53,7 +53,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     expect(await userAgents.getIds(user!.id)).toEqual([van.id]);
   });
 
-  test("inviting an agent drops unknown agent ids", async () => {
+  it("inviting an agent drops unknown agent ids", async () => {
     await enableLogisticsWithVan();
 
     const { response } = await inviteAgent("driverjoe", "99999");
@@ -63,7 +63,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     expect(await userAgents.getIds(user!.id)).toEqual([]);
   });
 
-  test("the manage page lists an agent user's assigned logistics agents", async () => {
+  it("the manage page lists an agent user's assigned logistics agents", async () => {
     const { userId } = await vanWithAssignedAgent("umanage", "drivermanage");
 
     await expectHtml(await adminGet(`/admin/users/${userId}`), {
@@ -79,7 +79,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     });
   });
 
-  test("the Actions tab offers deletion for another user", async () => {
+  it("the Actions tab offers deletion for another user", async () => {
     const { userId } = await vanWithAssignedAgent("uactions", "driveractions");
 
     await expectHtml(await adminGet(`/admin/users/${userId}/actions`), {
@@ -88,17 +88,17 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     });
   });
 
-  test("the manage page hides agent assignment for a non-agent user", async () => {
+  it("the manage page hides agent assignment for a non-agent user", async () => {
     const html = await (await adminGet("/admin/users/1")).text();
     assert(!html.includes("/admin/users/1/agents"));
   });
 
-  test("the manage page hides deleting the current user", async () => {
+  it("the manage page hides deleting the current user", async () => {
     const html = await (await adminGet("/admin/users/1")).text();
     assert(!html.includes("/admin/users/1/actions"));
   });
 
-  test("the manage page hides write routes in read-only mode", async () => {
+  it("the manage page hides write routes in read-only mode", async () => {
     const { userId } = await vanWithAssignedAgent(
       "uareadonly",
       "driverreadonly",
@@ -110,7 +110,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     assert(!html.includes(`/admin/users/${userId}/actions`));
   });
 
-  test("the agent assignment page is unavailable in read-only mode", async () => {
+  it("the agent assignment page is unavailable in read-only mode", async () => {
     const { userId } = await vanWithAssignedAgent(
       "uareadonlytab",
       "driverreadonlytab",
@@ -121,7 +121,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     expectRedirect(response, "/read-only");
   });
 
-  test("the edit-agents page renders the agent's checkboxes", async () => {
+  it("the edit-agents page renders the agent's checkboxes", async () => {
     const { userId } = await vanWithAssignedAgent("ua1", "driveredit");
 
     await expectHtml(await adminGet(`/admin/users/${userId}/agents`), {
@@ -130,7 +130,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     });
   });
 
-  test("the edit-agents form saves the chosen agents", async () => {
+  it("the edit-agents form saves the chosen agents", async () => {
     const van = await enableLogisticsWithVan();
     const { userId } = await createTestAgentSession({
       token: "ua2",
@@ -155,7 +155,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
         .response,
   });
 
-  test("the users list shows an agent's assigned agent names", async () => {
+  it("the users list shows an agent's assigned agent names", async () => {
     await vanWithAssignedAgent("ua4", "listedagent");
 
     const response = await adminGet("/admin/users");
@@ -164,14 +164,14 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     expectIncludesAll(html, ["listedagent", "Van 1"]);
   });
 
-  test("posting agents for a non-agent user is rejected", async () => {
+  it("posting agents for a non-agent user is rejected", async () => {
     const { response } = await adminFormPost("/admin/users/1/agents", {
       agentIds: "1",
     });
     expect(response.status).toBe(400);
   });
 
-  test("deleting an agent user removes their links but keeps the agents", async () => {
+  it("deleting an agent user removes their links but keeps the agents", async () => {
     const { van, userId } = await vanWithAssignedAgent("ua6", "driverdel");
     expect(await userAgents.getIds(userId)).toEqual([van.id]);
 

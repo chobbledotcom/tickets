@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type AtlasTrigger,
   atlasState,
@@ -9,7 +9,7 @@ import {
 } from "#shared/schema-atlas/types.ts";
 
 describe("atlas derivation helpers", () => {
-  test("a transition that throws is not an option; one that returns is", () => {
+  it("a transition that throws is not an option; one that returns is", () => {
     expect(attemptTransition(() => "next", "from")).toBe("next");
     expect(
       attemptTransition(() => {
@@ -18,7 +18,7 @@ describe("atlas derivation helpers", () => {
     ).toBe(null);
   });
 
-  test("duplicate edges collapse to one per label and target", () => {
+  it("duplicate edges collapse to one per label and target", () => {
     const edges = dedupeEdges([
       { actor: "system", labelKey: "a", to: "x" },
       { actor: "provider", labelKey: "a", to: "x" },
@@ -32,7 +32,7 @@ describe("atlas derivation helpers", () => {
     ]);
   });
 
-  test("triggered edges exist only where the transition succeeds", () => {
+  it("triggered edges exist only where the transition succeeds", () => {
     const triggers: readonly AtlasTrigger<string>[] = [
       {
         actor: "owner",
@@ -59,7 +59,7 @@ describe("atlas derivation helpers", () => {
     expect(edgesFromTriggers(triggers, nodeIdOf, ["done"])).toEqual([]);
   });
 
-  test("a declared node derives its keys from the machine's own prefix", () => {
+  it("a declared node derives its keys from the machine's own prefix", () => {
     const plain = atlasState("schema.review.state", "open", { x: 1, y: 2 }, []);
     expect(plain).toEqual({
       detailKey: "schema.review.state.open.detail",
@@ -69,7 +69,7 @@ describe("atlas derivation helpers", () => {
       labelKey: "schema.review.state.open",
       layout: { x: 1, y: 2 },
     });
-    expect(plain.start).toBeUndefined();
+    expect(plain.start).toBe(undefined);
     expect(
       atlasState("schema.review.state", "none", { x: 0, y: 0 }, [], {
         facts: [{ labelKey: "schema.fact.cleared_by", value: "x" }],

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { listingReader } from "#db/listings/select.ts";
 import { sql } from "#db/sql.ts";
@@ -12,7 +12,7 @@ import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > duplicate", { db: true }, () => {
   describe("GET /admin/listing/:id/duplicate", () => {
-    test("shows duplicate form pre-filled with listing settings but no name", async () => {
+    it("shows duplicate form pre-filled with listing settings but no name", async () => {
       await setupListingAndLogin({
         maxAttendees: 75,
         name: "Original Listing",
@@ -53,7 +53,7 @@ describeWithEnv("server listings > duplicate", { db: true }, () => {
       return response.text();
     };
 
-    test("shows Duplicate link on the Actions tab", async () => {
+    it("shows Duplicate link on the Actions tab", async () => {
       const html = await getActionsTabHtml();
       expectIncludesAll(html, [
         'href="/admin/listing/1/duplicate"',
@@ -61,7 +61,7 @@ describeWithEnv("server listings > duplicate", { db: true }, () => {
       ]);
     });
 
-    test("shows the JSON export link on the Actions tab", async () => {
+    it("shows the JSON export link on the Actions tab", async () => {
       const html = await getActionsTabHtml();
       expectIncludesAll(html, [
         'href="/admin/listing/1/export.json"',
@@ -73,7 +73,7 @@ describeWithEnv("server listings > duplicate", { db: true }, () => {
   describe("POST /admin/listing (duplicate)", () => {
     // A copy that cannot be read back names the table and row, so the error
     // points at the read-back rather than at whatever field was asked for next.
-    test("fails with the table named when the copy cannot be read back", async () => {
+    it("fails with the table named when the copy cannot be read back", async () => {
       const { cookie, csrfToken } = await setupListingAndLogin({
         maxAttendees: 10,
         name: "Original",

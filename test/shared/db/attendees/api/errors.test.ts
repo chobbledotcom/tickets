@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
@@ -26,7 +26,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("error paths and edge cases", () => {
-      test("create re-renders with an error when no listing line is filled in", async () => {
+      it("create re-renders with an error when no listing line is filled in", async () => {
         await createTestListing({ maxAttendees: 100 });
         const { response } = await adminFormPost("/admin/attendees/new", {
           name: "No Lines",
@@ -39,7 +39,7 @@ describeWithEnv(
         );
       });
 
-      test("create re-renders with error when atomic create fails with capacity_exceeded", async () => {
+      it("create re-renders with error when atomic create fails with capacity_exceeded", async () => {
         const event = await createTestListing({ maxAttendees: 100 });
         await withMocks(stubRefusedAtomicCreate, async () => {
           const { response } = await adminFormPost("/admin/attendees/new", {
@@ -52,7 +52,7 @@ describeWithEnv(
         });
       });
 
-      test("treats a non-numeric quantity as not booked", async () => {
+      it("treats a non-numeric quantity as not booked", async () => {
         const event = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 2,
@@ -68,7 +68,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(event.id)).length).toBe(0);
       });
 
-      test("create re-renders with line-level error only (no attendee error)", async () => {
+      it("create re-renders with line-level error only (no attendee error)", async () => {
         const event = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 2,
@@ -85,7 +85,7 @@ describeWithEnv(
         );
       });
 
-      test("create rejects a malformed email and saves nothing", async () => {
+      it("create rejects a malformed email and saves nothing", async () => {
         const event = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -110,7 +110,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(event.id)).length).toBe(0);
       });
 
-      test("create requires a start date for a booked daily listing", async () => {
+      it("create requires a start date for a booked daily listing", async () => {
         const daily = await createDailyTestListing({
           name: "Daily Needs Date",
         });
@@ -134,7 +134,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(daily.id)).length).toBe(0);
       });
 
-      test("edit that un-books every listing re-renders with the no-lines error", async () => {
+      it("edit that un-books every listing re-renders with the no-lines error", async () => {
         const { attendee, listing: event } = await listingWithAttendee(
           100,
           "Blank",
@@ -155,7 +155,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(event.id)).length).toBe(1);
       });
 
-      test("edit re-renders preserving data when capacity is exceeded", async () => {
+      it("edit re-renders preserving data when capacity is exceeded", async () => {
         const { attendee, listing: event } = await listingWithAttendee(
           100,
           "Cap",
@@ -190,13 +190,13 @@ describeWithEnv(
         );
       });
 
-      test("GET edit page for attendee with no bookings renders with no questions", async () => {
+      it("GET edit page for attendee with no bookings renders with no questions", async () => {
         const { attendee } = await attendeeWithoutBookings("Orphan");
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         await expectHtmlResponse(response, 200, "<h1>Orphan</h1>");
       });
 
-      test("POST edit for attendee with no bookings re-renders with no_lines error", async () => {
+      it("POST edit for attendee with no bookings re-renders with no_lines error", async () => {
         const { attendee } = await attendeeWithoutBookings("Orphan");
         const { response } = await adminFormPost(
           `/admin/attendees/${attendee.id}`,

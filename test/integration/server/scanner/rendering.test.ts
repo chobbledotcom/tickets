@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -34,7 +34,7 @@ const createListingAndGetScannerBody = async () => {
 
 describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
   describe("GET /admin/listing/:id/scanner", () => {
-    test("renders scanner page when authenticated", async () => {
+    it("renders scanner page when authenticated", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const response = await adminGet(`/admin/listing/${listing.id}/scanner`);
 
@@ -51,7 +51,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
       );
     });
 
-    test("redirects to the login flow with the page when not authenticated", async () => {
+    it("redirects to the login flow with the page when not authenticated", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const response = await awaitTestRequest(
         `/admin/listing/${listing.id}/scanner`,
@@ -66,7 +66,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
         adminGet("/admin/listing/99999/scanner"),
     });
 
-    test("includes manual check-in form with combobox", async () => {
+    it("includes manual check-in form with combobox", async () => {
       const { body } = await createListingAndGetScannerBody();
       expectIncludesAll(body, [
         "Manual Check-in",
@@ -77,7 +77,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
       ]);
     });
 
-    test("lists nobody on the page, and the search finds what each person owes", async () => {
+    it("lists nobody on the page, and the search finds what each person owes", async () => {
       const { listing } = await createTestAttendeeWithToken(
         "Dave Multi",
         "dave-multi@test.com",
@@ -103,19 +103,19 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
   });
 
   describe("scanner template", () => {
-    test("contains CSRF token in meta tag", async () => {
+    it("contains CSRF token in meta tag", async () => {
       const { body } = await createListingAndGetScannerBody();
       assertStringIncludes(body, 'name="csrf-token"');
     });
 
-    test("contains back link to listing page", async () => {
+    it("contains back link to listing page", async () => {
       const { listing, body } = await createListingAndGetScannerBody();
       expectIncludesAll(body, [`/admin/listing/${listing.id}`, listing.name]);
     });
   });
 
   describe("GET /scanner.js", () => {
-    test("serves scanner JavaScript bundle", async () => {
+    it("serves scanner JavaScript bundle", async () => {
       const response = await awaitTestRequest("/scanner.js");
 
       expect(response.status).toBe(200);
@@ -133,7 +133,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
   });
 
   describe("listing page scanner link", () => {
-    test("scanner is a top-level tab, not an Actions-tab link", async () => {
+    it("scanner is a top-level tab, not an Actions-tab link", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const scannerHref = `/admin/listing/${listing.id}/scanner`;
 
@@ -155,7 +155,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
       );
     });
 
-    test("scanner tab is hidden for a purchase-only (no check-in) listing", async () => {
+    it("scanner tab is hidden for a purchase-only (no check-in) listing", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         purchaseOnly: true,
@@ -167,7 +167,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
   });
 
   describe("GET /admin/guide", () => {
-    test("renders guide page when authenticated", async () => {
+    it("renders guide page when authenticated", async () => {
       const response = await adminGet("/admin/guide");
       await expectHtmlResponse(
         response,
@@ -179,13 +179,13 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
       );
     });
 
-    test("redirects to the login flow with the page when not authenticated", async () => {
+    it("redirects to the login flow with the page when not authenticated", async () => {
       const response = await awaitTestRequest("/admin/guide");
 
       expectLoginRedirectWithReturn("/admin/guide")(response);
     });
 
-    test("documents modifiers and price values", async () => {
+    it("documents modifiers and price values", async () => {
       const response = await adminGet("/admin/guide");
       const body = await response.text();
 
@@ -198,7 +198,7 @@ describeWithEnv("QR scanner page, links and guide", { db: true }, () => {
       ]);
     });
 
-    test("footer contains guide link", async () => {
+    it("footer contains guide link", async () => {
       const response = await adminGet("/admin/guide");
       const body = await response.text();
       expect(body).toMatch(

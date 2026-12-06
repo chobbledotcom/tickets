@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleScheduledRequest } from "#routes/scheduled.ts";
@@ -22,7 +22,7 @@ describeWithEnv(
   () => {
     const fetch = stubFetchEachTest(() => new Response());
 
-    test("a failed scheduled request reports its own host, not the default", async () => {
+    it("a failed scheduled request reports its own host, not the default", async () => {
       // The seed must run inside the scheduled request's context: the failure
       // report's ntfy title reads the effective domain, and a seed made
       // outside the context is lost. Dropping the settings table makes

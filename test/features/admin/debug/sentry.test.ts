@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   expectFlash,
   expectIncludesAll,
@@ -35,7 +35,7 @@ const sendAcceptedSentryTest = async (
 };
 
 describeWithEnv("server (admin Sentry test)", { db: true }, () => {
-  test("shows an inline test form when Sentry is configured", async () => {
+  it("shows an inline test form when Sentry is configured", async () => {
     using _env = withEnv({ SENTRY_URL: SENTRY_DSN });
     const response = await adminGet("/admin/debug");
     const html = await response.text();
@@ -48,14 +48,14 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     ]);
   });
 
-  test("hides the test form when Sentry is not configured", async () => {
+  it("hides the test form when Sentry is not configured", async () => {
     using _env = withEnv({ SENTRY_URL: undefined });
     const html = await (await adminGet("/admin/debug")).text();
     assertStringIncludes(html, "Sentry URL");
     assert(!html.includes('action="/admin/debug/sentry"'));
   });
 
-  test("sends a tagged test error and confirms delivery", async () => {
+  it("sends a tagged test error and confirms delivery", async () => {
     using _env = withEnv({ SENTRY_URL: SENTRY_DSN });
     const envelopes: string[] = [];
     using _fetchStub = stubFetch((_url, init) => {
@@ -88,7 +88,7 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     }
   });
 
-  test("sends the diagnostic while the site is read-only", async () => {
+  it("sends the diagnostic while the site is read-only", async () => {
     const { requests, response } = await sendAcceptedSentryTest({
       READ_ONLY_FROM: "2000-01-01T00:00:00Z",
     });
@@ -97,7 +97,7 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     expect(requests).toBe(1);
   });
 
-  test("reports when Sentry is not configured", async () => {
+  it("reports when Sentry is not configured", async () => {
     using _env = withEnv({ SENTRY_URL: undefined });
     try {
       const { response } = await adminFormPost("/admin/debug/sentry");
@@ -112,7 +112,7 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     }
   });
 
-  test("reports when Sentry rejects the test event", async () => {
+  it("reports when Sentry rejects the test event", async () => {
     using _env = withEnv({ SENTRY_URL: SENTRY_DSN });
     using fetchStub = stubFetch(new Response(null, { status: 403 }));
     try {

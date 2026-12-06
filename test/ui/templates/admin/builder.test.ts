@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   adminBuilderPage,
   type BuiltSiteDisplay,
@@ -8,7 +8,7 @@ import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 describe("adminBuilderPage", () => {
-  test("renders form fields", () => {
+  it("renders form fields", () => {
     const html = adminBuilderPage(OWNER_SESSION, []);
     expectIncludesAll(html, [
       "Site name",
@@ -21,12 +21,12 @@ describe("adminBuilderPage", () => {
     ]);
   });
 
-  test("renders empty state when no sites", () => {
+  it("renders empty state when no sites", () => {
     const html = adminBuilderPage(OWNER_SESSION, []);
     assertStringIncludes(html, "No sites have been built yet");
   });
 
-  test("renders sites table with data", () => {
+  it("renders sites table with data", () => {
     const sites: BuiltSiteDisplay[] = [
       { created: "1 Jan 2026", name: "Alpha", siteUrl: "alpha.b-cdn.net" },
       { created: "2 Jan 2026", name: "Beta", siteUrl: "beta.b-cdn.net" },
@@ -42,7 +42,7 @@ describe("adminBuilderPage", () => {
     assert(!html.includes("No sites have been built yet"));
   });
 
-  test("renders sites as clickable links", () => {
+  it("renders sites as clickable links", () => {
     const sites: BuiltSiteDisplay[] = [
       {
         created: "1 Jan 2026",
@@ -57,7 +57,7 @@ describe("adminBuilderPage", () => {
     ]);
   });
 
-  test("links a bare bunny.run address as a working b-cdn.net link", () => {
+  it("links a bare bunny.run address as a working b-cdn.net link", () => {
     const html = adminBuilderPage(OWNER_SESSION, [
       {
         created: "1 Jan 2026",
@@ -69,12 +69,12 @@ describe("adminBuilderPage", () => {
     assert(!html.includes("bunny.run"));
   });
 
-  test("renders error message", () => {
+  it("renders error message", () => {
     const html = adminBuilderPage(OWNER_SESSION, [], "Something went wrong");
     expectIncludesAll(html, ["Something went wrong", 'class="error"']);
   });
 
-  test("renders success message", () => {
+  it("renders success message", () => {
     const html = adminBuilderPage(
       OWNER_SESSION,
       [],
@@ -84,12 +84,12 @@ describe("adminBuilderPage", () => {
     expectIncludesAll(html, ["Site created!", 'class="success"']);
   });
 
-  test("renders page title", () => {
+  it("renders page title", () => {
     const html = adminBuilderPage(OWNER_SESSION, []);
     assertStringIncludes(html, "Site builder");
   });
 
-  test("posts the create form to the builder route with its footer toggle", () => {
+  it("posts the create form to the builder route with its footer toggle", () => {
     const html = adminBuilderPage(OWNER_SESSION, []);
     expectIncludesAll(html, ['action="/admin/builder"', 'id="builder-form"']);
     // The assignment toggle posts 1, the value the route reads.
@@ -100,7 +100,7 @@ describe("adminBuilderPage", () => {
     expectIncludesAll(toggle, ['type="checkbox"', 'value="1"']);
   });
 
-  test("heads the sites table with one column per fact", () => {
+  it("heads the sites table with one column per fact", () => {
     const html = adminBuilderPage(OWNER_SESSION, [
       { created: "1 Jan 2026", name: "Alpha", siteUrl: "alpha.b-cdn.net" },
     ]);

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encryptBytes } from "#crypto/encryption.ts";
 import { handleRequest } from "#routes";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
@@ -39,7 +39,7 @@ describeWithEnv(
     describe("GET /image/:filename (proxy route)", () => {
       const errors = setupErrorSpy();
 
-      test("serves decrypted image with correct content type", async () => {
+      it("serves decrypted image with correct content type", async () => {
         const imageData = JPEG_HEADER;
         const encrypted = await encryptBytes(imageData);
 
@@ -57,7 +57,7 @@ describeWithEnv(
         );
       });
 
-      test("serves the red pixel and reports when the file is missing from storage", async () => {
+      it("serves the red pixel and reports when the file is missing from storage", async () => {
         await withCdnProxy(
           () => new Response("Not Found", { status: 404 }),
           async () => {
@@ -71,7 +71,7 @@ describeWithEnv(
         );
       });
 
-      test("serves the red pixel and reports when the stored file will not decrypt", async () => {
+      it("serves the red pixel and reports when the stored file will not decrypt", async () => {
         await withCdnProxy(
           () => new Response("not encrypted bytes", { status: 200 }),
           async () => {
@@ -85,7 +85,7 @@ describeWithEnv(
         );
       });
 
-      test("serves the red pixel for the broken-image marker path", async () => {
+      it("serves the red pixel for the broken-image marker path", async () => {
         const response = await handleRequest(
           mockRequest(`/image/${BROKEN_IMAGE_FILENAME}`),
         );
@@ -94,7 +94,7 @@ describeWithEnv(
         expect(errors.calls.length).toBe(0);
       });
 
-      test("propagates non-404 storage errors as 503", async () => {
+      it("propagates non-404 storage errors as 503", async () => {
         await withCdnProxy(
           () => new Response("Unauthorized", { status: 401 }),
           async () => {
@@ -109,7 +109,7 @@ describeWithEnv(
         );
       });
 
-      test("returns 404 for unknown extension", async () => {
+      it("returns 404 for unknown extension", async () => {
         expect((await proxyRequest("bmp")).status).toBe(404);
       });
 
@@ -117,13 +117,13 @@ describeWithEnv(
         "when storage is not enabled",
         { env: { STORAGE_ZONE_KEY: undefined, STORAGE_ZONE_NAME: undefined } },
         () => {
-          test("returns 404", async () => {
+          it("returns 404", async () => {
             await withStorageDisabled(async () => {
               expect((await proxyRequest()).status).toBe(404);
             });
           });
 
-          test("still serves the red pixel for the broken-image marker", async () => {
+          it("still serves the red pixel for the broken-image marker", async () => {
             await withStorageDisabled(async () => {
               await expectBrokenImageResponse(
                 await handleRequest(
@@ -137,14 +137,14 @@ describeWithEnv(
 
       // The router answers 404 for a HEAD request because the prefix is
       // GET-only, before the image handler runs.
-      test("returns 404 for a HEAD request (the prefix is GET-only)", async () => {
+      it("returns 404 for a HEAD request (the prefix is GET-only)", async () => {
         const response = await handleRequest(
           mockRequest(`${PROXY_PATH}.jpg`, { method: "HEAD" }),
         );
         expect(response.status).toBe(404);
       });
 
-      test("answers a POST with a silent bare 404 before the body read", async () => {
+      it("answers a POST with a silent bare 404 before the body read", async () => {
         const response = await handleRequest(
           new Request(`http://localhost${PROXY_PATH}.jpg`, {
             body: "test",
@@ -160,7 +160,7 @@ describeWithEnv(
         expect(errors.calls.length).toBe(0);
       });
 
-      test("returns 404 for filename without extension", async () => {
+      it("returns 404 for filename without extension", async () => {
         const response = await handleRequest(
           mockRequest("/image/abcdef123456"),
         );
@@ -168,7 +168,7 @@ describeWithEnv(
       });
     });
 
-    test("never serves an id-addressed image route", async () => {
+    it("never serves an id-addressed image route", async () => {
       // The image library is not enumerable: an id path is just an unknown
       // filename, whatever ids exist.
       const image = await makeImage("Hero");

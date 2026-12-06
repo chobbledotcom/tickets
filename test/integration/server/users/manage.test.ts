@@ -11,7 +11,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllUsers } from "#db/users.ts";
 import {
   expectFlashRedirect,
@@ -23,7 +23,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("GET /admin/users/:id/delete", () => {
-    test("shows delete confirmation page", async () => {
+    it("shows delete confirmation page", async () => {
       await adminFormPost("/admin/users", {
         adminLevel: "manager",
         username: "todelete",
@@ -39,7 +39,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
     });
 
-    test("rejects deleting self", async () => {
+    it("rejects deleting self", async () => {
       // The UI hides the delete tab for the viewer's own account, so only a
       // crafted address reaches this guard.
       const response = await adminGet("/admin/users/1/delete");
@@ -48,7 +48,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("POST /admin/users/:id/delete", () => {
-    test("deletes a user with correct confirmation", async () => {
+    it("deletes a user with correct confirmation", async () => {
       await adminFormPost("/admin/users", {
         adminLevel: "manager",
         username: "deleteme",
@@ -69,7 +69,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(usersAfter.length).toBe(1);
     });
 
-    test("rejects deletion without confirmation", async () => {
+    it("rejects deletion without confirmation", async () => {
       // The rendered confirm box is required, so a browser cannot send this;
       // only a crafted POST can leave the field out entirely.
       await adminFormPost("/admin/users", {
@@ -85,7 +85,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(response);
     });
 
-    test("prevents deleting self", async () => {
+    it("prevents deleting self", async () => {
       const { response } = await adminFormPost("/admin/users/1/delete", {
         confirmIdentifier: TEST_ADMIN_USERNAME,
       });
@@ -94,7 +94,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("POST /admin/users/:id/delete (not found)", () => {
-    test("returns 404 for nonexistent user", async () => {
+    it("returns 404 for nonexistent user", async () => {
       const { response } = await adminFormPost("/admin/users/999/delete");
       await expectHtmlResponse(response, 404, "User not found");
     });

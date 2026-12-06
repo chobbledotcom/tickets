@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   runClaimIsFresh,
   withCopyBackLock,
@@ -33,7 +33,7 @@ const runAt = (root: string, name: string): { id: string; root: string } => ({
 });
 
 describe("the claim a supervisor holds on its run", () => {
-  test("claims the run's own folder for the work and frees it after", async () => {
+  it("claims the run's own folder for the work and frees it after", async () => {
     await withTempDir(async (root) => {
       const record = runAt(root, "mutation-new");
 
@@ -49,7 +49,7 @@ describe("the claim a supervisor holds on its run", () => {
     });
   });
 
-  test("refuses a run somebody else still claims, naming the run", async () => {
+  it("refuses a run somebody else still claims, naming the run", async () => {
     await withTempDir(async (root) => {
       const record = runAt(root, "mutation-taken");
       await writeRunClaim(record);
@@ -67,7 +67,7 @@ describe("the claim a supervisor holds on its run", () => {
     });
   });
 
-  test("counts a walked-away claim as nobody's", async () => {
+  it("counts a walked-away claim as nobody's", async () => {
     await withTempDir(async (root) => {
       const record = runAt(root, "mutation-left");
       await writeRunClaim(record, LONG_AGO.getTime());
@@ -76,7 +76,7 @@ describe("the claim a supervisor holds on its run", () => {
     });
   });
 
-  test("counts a run with no claim at all as nobody's", async () => {
+  it("counts a run with no claim at all as nobody's", async () => {
     await withTempDir(async (root) => {
       expect(await runClaimIsFresh(runAt(root, "mutation-none"))).toBe(false);
     });
@@ -84,7 +84,7 @@ describe("the claim a supervisor holds on its run", () => {
 });
 
 describe("the lock that keeps two runs out of one copy-back", () => {
-  test("keeps a second run out until the first has brought its files back", async () => {
+  it("keeps a second run out until the first has brought its files back", async () => {
     await withTempDir(async (root) => {
       const order: string[] = [];
       const firstInside = Promise.withResolvers<void>();

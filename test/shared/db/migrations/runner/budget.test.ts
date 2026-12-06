@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb, withTransaction } from "#db/client.ts";
 import { releaseMigrationLock } from "#db/migrations/lock.ts";
 import { recordMigrationBatch } from "#db/migrations/markers.ts";
@@ -41,7 +41,7 @@ const completedIds = (completed: Migration[]): string[] =>
   completed.map((migration) => migration.id);
 
 describe("db > migrations > runner subrequest budget", () => {
-  test("verify does not retry a spent budget — the reserve is not for retries", async () => {
+  it("verify does not retry a spent budget — the reserve is not for retries", async () => {
     let attempts = 0;
     await expect(
       withVirtualBackoff(() =>
@@ -60,7 +60,7 @@ describe("db > migrations > runner subrequest budget", () => {
     expect(attempts).toBe(1);
   });
 
-  test("apply does not re-run up() when verify hits a spent budget", async () => {
+  it("apply does not re-run up() when verify hits a spent budget", async () => {
     let upCalls = 0;
     await expect(
       withVirtualBackoff(() =>
@@ -137,7 +137,7 @@ describeWithEnv(
         }),
       );
 
-    test("inside a request, runs as many migrations as fit and returns the finished prefix", async () => {
+    it("inside a request, runs as many migrations as fit and returns the finished prefix", async () => {
       // Each migration spends several round-trips; the batch as a whole exceeds
       // the request's budget, so the run stops partway and leaves headroom for
       // the caller's bookkeeping.
@@ -152,7 +152,7 @@ describeWithEnv(
       );
     });
 
-    test("caps the run from the budget scope alone — no query log needed", async () => {
+    it("caps the run from the budget scope alone — no query log needed", async () => {
       // The runner asks the budget scope for its cap, not the query-log scope.
       // The two enter together in a request, but only the budget owns the
       // number, so the cap must follow it.
@@ -170,7 +170,7 @@ describeWithEnv(
       });
     });
 
-    test("stops the batch when a migration cannot reserve its transaction rollback", async () => {
+    it("stops the batch when a migration cannot reserve its transaction rollback", async () => {
       // A table rebuild opens an interactive transaction, which refuses to
       // start without a spare round-trip to roll itself back with. That refusal
       // means "no budget left", not "this migration is broken", so the batch
@@ -184,7 +184,7 @@ describeWithEnv(
       expect(completedIds(completed)).toEqual(["spend"]);
     });
 
-    test("leaves the caller room to record the batch and release the lock", async () => {
+    it("leaves the caller room to record the batch and release the lock", async () => {
       // The held-back round-trips are the whole reason a stale database moves
       // forward: a batch that spent every call could not write its markers, so
       // the next request would replay the same work behind a held lock.
@@ -194,7 +194,7 @@ describeWithEnv(
       expect(completedIds(completed)).toEqual(["spend"]);
     });
 
-    test("runs one migration on the last call the request has", async () => {
+    it("runs one migration on the last call the request has", async () => {
       // With less left than the runner holds back, the batch still gets one
       // round-trip, so a reload attempts the next migration instead of
       // stalling on a database that can never finish updating.

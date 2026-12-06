@@ -2,7 +2,7 @@
 // process, on the first client it sets up. Sharing an isolate would let
 // another suite decide that before this file installs its fetch stub.
 import { assert, assertStringIncludes } from "@std/assert";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { ErrorCode, logDebug } from "#shared/logger.ts";
 import { captureServerError, initSentry } from "#shared/sentry.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -24,7 +24,7 @@ describe("report breadcrumbs", () => {
 
   // An outbound URL can carry a checkout session id, so the calls we make are
   // deliberately not recorded. The console lines are.
-  test("keeps the console lines but not the outbound calls", async () => {
+  it("keeps the console lines but not the outbound calls", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     using fetchStub = stubFetch(() => new Response("{}", { status: 200 }));
     await initSentry();
@@ -42,7 +42,7 @@ describe("report breadcrumbs", () => {
     assert(!body.includes('"category":"fetch"'));
   });
 
-  test("does not record its own reports as breadcrumbs", async () => {
+  it("does not record its own reports as breadcrumbs", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     using fetchStub = stubFetch(() => new Response("{}", { status: 200 }));
     await initSentry();
@@ -57,7 +57,7 @@ describe("report breadcrumbs", () => {
   // The SDK collects console lines onto one shared scope and ships no
   // async-context strategy for Deno, so a report on a busy isolate would
   // otherwise carry whatever ran beside it and none of its own.
-  test("carries the lines of its own request and no other", async () => {
+  it("carries the lines of its own request and no other", async () => {
     using _env = withEnv({ SENTRY_URL: DSN });
     using fetchStub = stubFetch(() => new Response("{}", { status: 200 }));
     await initSentry();

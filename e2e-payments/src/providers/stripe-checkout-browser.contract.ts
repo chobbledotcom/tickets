@@ -11,7 +11,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   withContractBrowser,
@@ -239,7 +239,7 @@ const GUACAMOLE_CASES: readonly [string, string, "payment" | "subscription"][] =
 
 describe("Stripe hosted checkout browser contract", () => {
   for (const [label, iframeHtml, mode] of GUACAMOLE_CASES) {
-    test(label, () =>
+    it(label, () =>
       assertHostedCheckoutCompletes(
         GUACAMOLE_URL,
         GUACAMOLE_SESSION,
@@ -252,7 +252,7 @@ describe("Stripe hosted checkout browser contract", () => {
     );
   }
 
-  test("still completes payment on the classic top-level Stripe Checkout page", () =>
+  it("still completes payment on the classic top-level Stripe Checkout page", () =>
     assertHostedCheckoutCompletes(CLASSIC_URL, CLASSIC_SESSION, {
       [CLASSIC_URL]: CLASSIC_HTML,
     }));

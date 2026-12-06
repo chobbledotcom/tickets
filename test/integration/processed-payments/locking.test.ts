@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import {
@@ -36,11 +36,11 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
   const ctx = useProcessedPaymentsAttendee();
 
   describe("getProcessedPayment", () => {
-    test("returns null for unprocessed session", async () => {
+    it("returns null for unprocessed session", async () => {
       expect(await getProcessedPayment("cs_unprocessed_123")).toBeNull();
     });
 
-    test("returns record for finalized session", async () => {
+    it("returns record for finalized session", async () => {
       await reserveSession("cs_processed_123");
       await finalizeReservedPayment(
         "cs_processed_123",
@@ -58,7 +58,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       );
     });
 
-    test("returns record with null attendee_id for reserved-but-not-finalized session", async () => {
+    it("returns record with null attendee_id for reserved-but-not-finalized session", async () => {
       await reserveSession("cs_reserved_123");
 
       const result = await getProcessedPayment("cs_reserved_123");
@@ -68,12 +68,12 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
   });
 
   describe("reserveSession", () => {
-    test("returns reserved:true for new session", async () => {
+    it("returns reserved:true for new session", async () => {
       const result = await reserveSession("cs_new_session");
       expect(result.reserved).toBe(true);
     });
 
-    test("returns reserved:false with null attendee_id for already-reserved session", async () => {
+    it("returns reserved:false with null attendee_id for already-reserved session", async () => {
       await reserveSession("cs_duplicate_reserve");
       const second = await reserveSession("cs_duplicate_reserve");
       expect(second.reserved).toBe(false);
@@ -82,7 +82,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       }
     });
 
-    test("returns reserved:false with attendee_id for finalized session", async () => {
+    it("returns reserved:false with attendee_id for finalized session", async () => {
       await reserveSession("cs_finalized");
       await finalizeReservedPayment(
         "cs_finalized",
@@ -98,7 +98,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       }
     });
 
-    test("recovers stale unfinalized reservation and succeeds", async () => {
+    it("recovers stale unfinalized reservation and succeeds", async () => {
       // Simulate a reservation left by a crashed process (>5 min old)
       const staleTime = new Date(
         Date.now() - STALE_RESERVATION_MS - 1000,
@@ -123,7 +123,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       );
     });
 
-    test("only one concurrent reservation succeeds", async () => {
+    it("only one concurrent reservation succeeds", async () => {
       const results = await Promise.all([
         reserveSession("cs_concurrent_reserve"),
         reserveSession("cs_concurrent_reserve"),
@@ -133,7 +133,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       expect(results.filter((r) => !r.reserved).length).toBe(2);
     });
 
-    test("only one concurrent caller reclaims a stale reservation", async () => {
+    it("only one concurrent caller reclaims a stale reservation", async () => {
       const sessionId = "cs_concurrent_stale_reserve";
       const staleTime = new Date(
         Date.now() - STALE_RESERVATION_MS - 1000,
@@ -191,7 +191,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
   });
 
   describe("payment finalize batch", () => {
-    test("sets attendee_id on reserved session", async () => {
+    it("sets attendee_id on reserved session", async () => {
       await reserveSession("cs_to_finalize");
       await finalizeReservedPayment(
         "cs_to_finalize",
@@ -204,7 +204,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       expect(record?.attendeeId).toBe(ctx.attendeeId);
     });
 
-    test("stores ticket tokens encrypted when provided", async () => {
+    it("stores ticket tokens encrypted when provided", async () => {
       await reserveSession("cs_with_tokens");
       await finalizeReservedPayment(
         "cs_with_tokens",
@@ -220,7 +220,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
   });
 
   describe("clearSessionTokens", () => {
-    test("clears stored tokens while preserving attendee_id", async () => {
+    it("clears stored tokens while preserving attendee_id", async () => {
       await reserveSession("cs_clear_test");
       await finalizeReservedPayment(
         "cs_clear_test",
@@ -235,7 +235,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
       expect(record?.attendeeId).toBe(ctx.attendeeId);
     });
 
-    test("is a no-op when tokens are already empty", async () => {
+    it("is a no-op when tokens are already empty", async () => {
       await reserveSession("cs_clear_noop");
       await finalizeReservedPayment(
         "cs_clear_noop",
@@ -252,7 +252,7 @@ describeWithEnv("processed-payments / locking", { db: true }, () => {
   });
 
   describe("idempotency", () => {
-    test("concurrent processing attempts only create one record", async () => {
+    it("concurrent processing attempts only create one record", async () => {
       const listing = await createTestListing();
       const [a2, a3] = await Promise.all([
         createTestAttendee(

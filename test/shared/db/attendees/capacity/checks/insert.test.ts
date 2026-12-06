@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildCapacityCheckedInsert } from "#db/attendees/capacity/checks.ts";
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { sql } from "#db/sql.ts";
@@ -18,7 +18,7 @@ type ClauseCase = {
 };
 
 describe("buildCapacityCheckedInsert", () => {
-  test("binds every default booking fact in statement order", () => {
+  it("binds every default booking fact in statement order", () => {
     const { startAt, endAt } = dateToStartEnd("2026-06-24", 1);
     const statement = buildCapacityCheckedInsert({
       date: "2026-06-24",
@@ -35,7 +35,7 @@ describe("buildCapacityCheckedInsert", () => {
     ]);
   });
 
-  test("binds a supplied attendee before custom booking facts", () => {
+  it("binds a supplied attendee before custom booking facts", () => {
     const { startAt, endAt } = dateToStartEnd("2026-06-24", 2);
     const statement = buildCapacityCheckedInsert(
       {
@@ -115,7 +115,7 @@ describe("buildCapacityCheckedInsert", () => {
   ];
 
   for (const { call, title, where } of cases) {
-    test(title, () => {
+    it(title, () => {
       const statement = buildCapacityCheckedInsert(...call);
 
       if (where === null) {

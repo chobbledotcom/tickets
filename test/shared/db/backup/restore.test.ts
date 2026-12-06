@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { zipSync } from "fflate";
 import {
   createBackupZip,
@@ -62,7 +62,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     return rows.map((row) => row.name);
   };
 
-  test("preserves stored listing totals while replaying booking rows", async () => {
+  it("preserves stored listing totals while replaying booking rows", async () => {
     const listing = await createTestListing({ name: "Stored totals" });
     await bookTestAttendee([listing.id]);
     const zip = await createBackupZip();
@@ -72,7 +72,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     await expectOneBookedTicket(listing.id);
   });
 
-  test("restores encrypted attendee details with their booking", async () => {
+  it("restores encrypted attendee details with their booking", async () => {
     const listing = await createTestListing({ name: "Attendee details" });
     await bookTestAttendee([listing.id], "Jane Doe", "jane.doe@example.test");
 
@@ -85,7 +85,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     expect(attendee.quantity).toBe(1);
   });
 
-  test("reinstalls listing total triggers after importing rows", async () => {
+  it("reinstalls listing total triggers after importing rows", async () => {
     const listing = await createTestListing({ name: "Restored triggers" });
     await restoreFromZip(await createBackupZip());
 
@@ -101,7 +101,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     await expectOneBookedTicket(listing.id);
   });
 
-  test("keeps validation triggers active while importing rows", async () => {
+  it("keeps validation triggers active while importing rows", async () => {
     await expect(
       restoreFromSql("INSERT INTO attendee_answers (attendee_id) VALUES (1);"),
     ).rejects.toThrow("invalid attendee answer");
@@ -114,7 +114,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     await verifyCurrentAppSchema();
   });
 
-  test("keeps unique indexes active while importing rows", async () => {
+  it("keeps unique indexes active while importing rows", async () => {
     const listing =
       "INSERT INTO listings (created, max_attendees, slug_index) " +
       "VALUES ('2026-07-22T00:00:00.000Z', 1, 'duplicate');";
@@ -127,7 +127,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     await verifyCurrentAppSchema();
   });
 
-  test("rejects one oversized statement before wiping existing data", async () => {
+  it("rejects one oversized statement before wiping existing data", async () => {
     await createTestListing({ name: "Still here" });
     const statement = `INSERT INTO "settings" ("key", "value") VALUES ('oversized', '${"x".repeat(
       600_000,
@@ -140,7 +140,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     expect(await listingCount()).toBe(1);
   });
 
-  test("rejects a statement for the wrong table before wiping existing data", async () => {
+  it("rejects a statement for the wrong table before wiping existing data", async () => {
     await createTestListing({ name: "Still here" });
     const statement = 'INSERT INTO "events" ("id") VALUES (1);';
 
@@ -153,7 +153,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     expect(await listingCount()).toBe(1);
   });
 
-  test("rejects non-insert SQL before wiping existing data", async () => {
+  it("rejects non-insert SQL before wiping existing data", async () => {
     await createTestListing({ name: "Still here" });
 
     await expect(
@@ -165,7 +165,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     expect(await listingCount()).toBe(1);
   });
 
-  test("rejects a partial backup without a manifest before wiping existing data", async () => {
+  it("rejects a partial backup without a manifest before wiping existing data", async () => {
     await createTestListing({ name: "From partial backup" });
     const sql = await exportInSnapshot("listings");
     await createTestListing({ name: "Must stay" });
@@ -180,7 +180,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     ]);
   });
 
-  test("keeps restored data when the final progress callback fails", async () => {
+  it("keeps restored data when the final progress callback fails", async () => {
     await createTestListing({ name: "From backup" });
     const zip = await createBackupZip();
     await createTestListing({ name: "Not in backup" });
@@ -214,7 +214,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       );
     };
 
-    test("restores the legacy column and replays the migration on next boot", async () => {
+    it("restores the legacy column and replays the migration on next boot", async () => {
       // Create the listing first: the admin route it posts through runs
       // initDb, which would replay the un-recorded migration and drop the
       // legacy columns again if the downgrade had already happened.
@@ -253,7 +253,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
   });
 
   describe("backups this build cannot replay", () => {
-    test("an orphaned marker from a historically renamed migration is not refused", async () => {
+    it("an orphaned marker from a historically renamed migration is not refused", async () => {
       // Real databases carry schema_migrations rows whose migration was later
       // renamed (e.g. 2026-06-18_answer_price_modifiers); the old marker is
       // never cleaned up, so its unrecognised id must not read as "newer".
@@ -270,7 +270,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       expect(await listingCount()).toBe(1);
     });
 
-    test("an unknown column with no pending migration fails instead of being re-added", async () => {
+    it("an unknown column with no pending migration fails instead of being re-added", async () => {
       // The dump records every known migration, so nothing pending could
       // consume a stray column — it is corruption, and the INSERT must fail.
       const recorded = await exportInSnapshot("schema_migrations");

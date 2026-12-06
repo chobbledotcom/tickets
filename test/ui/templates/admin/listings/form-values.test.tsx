@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { ListingDefaults } from "#shared/listing-defaults.ts";
 import {
@@ -18,7 +18,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("renderDayPricesFieldset", () => {
-  test("offers one row per day of the listing's longest stay", () => {
+  it("offers one row per day of the listing's longest stay", () => {
     const html = renderDayPricesFieldset(
       testListingWithCount({ durationDays: 2 }),
     );
@@ -26,7 +26,7 @@ describe("renderDayPricesFieldset", () => {
     assert(!html.includes('name="dayPrice3"'));
   });
 
-  test("draws a stored override and leaves an unset day to its placeholder", () => {
+  it("draws a stored override and leaves an unset day to its placeholder", () => {
     const html = renderDayPricesFieldset(
       testListingWithCount({ dayPrices: { 1: 1500 }, durationDays: 2 }),
     );
@@ -36,7 +36,7 @@ describe("renderDayPricesFieldset", () => {
     expect(html).toMatch(/name="dayPrice2"[^>]*value=""/);
   });
 
-  test("wraps its rows in one fieldset and labels them tight together", () => {
+  it("wraps its rows in one fieldset and labels them tight together", () => {
     const html = renderDayPricesFieldset(
       testListingWithCount({ durationDays: 2 }),
     );
@@ -49,7 +49,7 @@ describe("renderDayPricesFieldset", () => {
     ]);
   });
 
-  test("a fresh form offers a single day", () => {
+  it("a fresh form offers a single day", () => {
     const html = renderDayPricesFieldset();
     assertStringIncludes(html, 'name="dayPrice1"');
     assert(!html.includes('name="dayPrice2"'));
@@ -57,7 +57,7 @@ describe("renderDayPricesFieldset", () => {
 });
 
 describe("listingToFieldValues", () => {
-  test("carries the slug and the price as typed money", () => {
+  it("carries the slug and the price as typed money", () => {
     const values = listingToFieldValues(
       testListingWithCount({
         nonTransferable: true,
@@ -71,7 +71,7 @@ describe("listingToFieldValues", () => {
     expect(values.hidden).toBe("");
   });
 
-  test("a money box types its price, and a free recurring price stays empty", () => {
+  it("a money box types its price, and a free recurring price stays empty", () => {
     expect(
       [0, 1, 500].map(
         (unitPrice) =>
@@ -87,7 +87,7 @@ describe("listingToFieldValues", () => {
     ).toEqual(["", "0.01", "5.00"]);
   });
 
-  test("carries a dated listing's own day in the datetime box's shape", () => {
+  it("carries a dated listing's own day in the datetime box's shape", () => {
     const values = listingToFieldValues(
       testListingWithCount({ date: "2026-01-01" }),
     );
@@ -97,7 +97,7 @@ describe("listingToFieldValues", () => {
     expect(values.date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
 
-  test("carries site months only while the listing holds a plan", () => {
+  it("carries site months only while the listing holds a plan", () => {
     const kept = listingToFieldValues(
       testListingWithCount({
         initialSiteMonths: 6,
@@ -119,7 +119,7 @@ describe("listingToFieldValues", () => {
 });
 
 describe("defaultsToFieldValues", () => {
-  test("draws each set default as its own field's kind", () => {
+  it("draws each set default as its own field's kind", () => {
     const defaults: ListingDefaults = {
       bookableDays: ["Monday", "Tuesday"],
       hidden: true,
@@ -136,7 +136,7 @@ describe("defaultsToFieldValues", () => {
 });
 
 describe("listingFormClass", () => {
-  test("marks the form by what its template locks in", () => {
+  it("marks the form by what its template locks in", () => {
     const templated = {
       signature: { daily: true, dated: false },
     } as Parameters<typeof listingFormClass>[0];
@@ -168,7 +168,7 @@ describe("listingFormClass", () => {
 });
 
 describe("listingFormClassAttr", () => {
-  test("joins the template's markers with the set defaults' own", () => {
+  it("joins the template's markers with the set defaults' own", () => {
     const templated = {
       signature: { daily: true, dated: false },
     } as Parameters<typeof listingFormClass>[0];

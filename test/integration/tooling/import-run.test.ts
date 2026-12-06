@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runImport } from "#cli/import-run.ts";
 import {
   type ApiCall,
@@ -118,7 +118,7 @@ const readOnlyRun = async (
 };
 
 describe("frontmatter import runner", () => {
-  test("stops a catalog whose category climbs out of the tree before any API call", async () => {
+  it("stops a catalog whose category climbs out of the tree before any API call", async () => {
     const dir = await seedCatalog(
       PRODUCT_FRONTMATTER.replace("categories/tarps.md", "../secret"),
     );
@@ -130,7 +130,7 @@ describe("frontmatter import runner", () => {
     expect(calls).toEqual([]);
   });
 
-  test("creates the attribute, option, group, and listing, then stamps the file", async () => {
+  it("creates the attribute, option, group, and listing, then stamps the file", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     const { api, calls } = scriptedApi({
       ...snapshotRoutes(LISTINGS_EMPTY, GROUPS_EMPTY, []),
@@ -172,7 +172,7 @@ describe("frontmatter import runner", () => {
     ]);
   });
 
-  test("refuses a listing the admin schema rejects before the first write", async () => {
+  it("refuses a listing the admin schema rejects before the first write", async () => {
     // The product parses, but its price is too large for the transfer
     // schema. The refusal must come before the attribute, option, or group
     // writes, so the site keeps no half-imported records.
@@ -194,12 +194,12 @@ describe("frontmatter import runner", () => {
     ]);
   });
 
-  test("reruns without --update as reads only: every product skips", async () => {
+  it("reruns without --update as reads only: every product skips", async () => {
     const dir = await seedCatalog(stamped());
     expect((await readOnlyRun(dir, [towerHire])).skipped).toBe(1);
   });
 
-  test("updates an unstamped product when --update names the title match", async () => {
+  it("updates an unstamped product when --update names the title match", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     const { api, calls } = scriptedApi({
       ...snapshotRoutes(
@@ -220,7 +220,7 @@ describe("frontmatter import runner", () => {
     ]);
   });
 
-  test("plans a fresh catalog: reads only, no write call anywhere", async () => {
+  it("plans a fresh catalog: reads only, no write call anywhere", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     expect(
       await readOnlyRun(dir, LISTINGS_EMPTY, { plan: true, update: false }),
@@ -238,7 +238,7 @@ describe("frontmatter import runner", () => {
     });
   });
 
-  test("plans a stamped catalog as a skip even with --update", async () => {
+  it("plans a stamped catalog as a skip even with --update", async () => {
     const dir = await seedCatalog(stamped());
     expect(
       (await readOnlyRun(dir, [towerHire], { plan: true, update: true }))
@@ -246,7 +246,7 @@ describe("frontmatter import runner", () => {
     ).toBe(1);
   });
 
-  test("plans a name conflict as a recorded skip", async () => {
+  it("plans a name conflict as a recorded skip", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     expect(
       (await readOnlyRun(dir, [towerHire], { plan: true, update: false }))
@@ -254,7 +254,7 @@ describe("frontmatter import runner", () => {
     ).toBe(1);
   });
 
-  test("skips a name conflict and records it", async () => {
+  it("skips a name conflict and records it", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     expect(
       (
@@ -265,7 +265,7 @@ describe("frontmatter import runner", () => {
     ).toBe(1);
   });
 
-  test("skips an ambiguous title that matches two listings", async () => {
+  it("skips an ambiguous title that matches two listings", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     expect(
       (
@@ -277,7 +277,7 @@ describe("frontmatter import runner", () => {
     ).toBe(1);
   });
 
-  test("refuses a stamp whose tickets id names no listing", async () => {
+  it("refuses a stamp whose tickets id names no listing", async () => {
     const dir = await seedCatalog(stamped());
     const calls = await expectRefusedRun(
       dir,
@@ -290,7 +290,7 @@ describe("frontmatter import runner", () => {
     ]);
   });
 
-  test("refuses a stamp whose tickets id names a differently named listing", async () => {
+  it("refuses a stamp whose tickets id names a differently named listing", async () => {
     const dir = await seedCatalog(stamped());
     await expectRefusedRun(
       dir,
@@ -303,7 +303,7 @@ describe("frontmatter import runner", () => {
     );
   });
 
-  test("refuses two existing attributes under one name", async () => {
+  it("refuses two existing attributes under one name", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     await expectRefusedRun(
       dir,
@@ -315,7 +315,7 @@ describe("frontmatter import runner", () => {
     );
   });
 
-  test("refuses two options under one text inside one attribute", async () => {
+  it("refuses two options under one text inside one attribute", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     await expectRefusedRun(
       dir,
@@ -333,7 +333,7 @@ describe("frontmatter import runner", () => {
     );
   });
 
-  test("refuses an option that the create response did not return", async () => {
+  it("refuses an option that the create response did not return", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     await expectRefusedRun(
       dir,
@@ -345,7 +345,7 @@ describe("frontmatter import runner", () => {
     );
   });
 
-  test("refuses two existing groups under one name", async () => {
+  it("refuses two existing groups under one name", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     await expectRefusedRun(
       dir,
@@ -361,7 +361,7 @@ describe("frontmatter import runner", () => {
     );
   });
 
-  test("refuses to attach products to a package group", async () => {
+  it("refuses to attach products to a package group", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     await expectRefusedRun(
       dir,
@@ -374,7 +374,7 @@ describe("frontmatter import runner", () => {
     );
   });
 
-  test("refuses a category file that is a symlink out of the catalog", async () => {
+  it("refuses a category file that is a symlink out of the catalog", async () => {
     // A slug passes its name check while the file under it is a link. The
     // import must never read through one: the plain-file check runs before
     // any site call, so no API request is made at all.
@@ -393,7 +393,7 @@ describe("frontmatter import runner", () => {
     expect(calls).toEqual([]);
   });
 
-  test("refuses a categories directory that is a symlink out of the catalog", async () => {
+  it("refuses a categories directory that is a symlink out of the catalog", async () => {
     // Resolving a linked categories directory would promote its target to
     // the trusted root, so the read must answer to the catalog root's real
     // path, taken once, and refuse before any site call.
@@ -412,7 +412,7 @@ describe("frontmatter import runner", () => {
     expect(calls).toEqual([]);
   });
 
-  test("refuses a categories link into a backslash-named sibling of the root", async () => {
+  it("refuses a categories link into a backslash-named sibling of the root", async () => {
     // On POSIX a backslash is a plain filename character, so a sibling named
     // "<root>\evil" passed the old prefix containment check and its file
     // titles went to the site.
@@ -431,7 +431,7 @@ describe("frontmatter import runner", () => {
     expect(calls).toEqual([]);
   });
 
-  test("refuses a product file that is a symlink out of the catalog", async () => {
+  it("refuses a product file that is a symlink out of the catalog", async () => {
     // A linked product file must refuse, not be skipped: the silent skip
     // would import nothing while the operator believes the product went up.
     const calls = await symlinkedCatalogRun(async (dir, outside) => {
@@ -444,7 +444,7 @@ describe("frontmatter import runner", () => {
     expect(calls).toEqual([]);
   });
 
-  test("refuses two products under one title", async () => {
+  it("refuses two products under one title", async () => {
     const dir = await seedCatalogFiles({
       "categories/tarps.md": CATEGORY_FRONTMATTER,
       "products/tower-2.md": PRODUCT_FRONTMATTER,

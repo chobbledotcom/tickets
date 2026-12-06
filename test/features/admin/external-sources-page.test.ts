@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createExternalSourceLink } from "#db/external-sources/queries.ts";
 import { assertAdminHtml } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -30,7 +30,7 @@ describeWithEnv("server (admin external sources)", { db: true }, () => {
   describe("while the feature is on", () => {
     useSetting(featureSetting("externalSources"));
 
-    test("shows every source and the links it holds", async () => {
+    it("shows every source and the links it holds", async () => {
       const { listingId } = await seedDirectory();
 
       await assertAdminHtml(
@@ -44,7 +44,7 @@ describeWithEnv("server (admin external sources)", { db: true }, () => {
       );
     });
 
-    test("names a record the other system has not named yet", async () => {
+    it("names a record the other system has not named yet", async () => {
       const source = await createTestExternalSource(
         "Imports",
         "https://imports.example/{external_id}",
@@ -63,7 +63,7 @@ describeWithEnv("server (admin external sources)", { db: true }, () => {
   describe("while the feature is off", () => {
     useSetting(featureSetting());
 
-    test("answers 404, so no page is served for a hidden feature", async () => {
+    it("answers 404, so no page is served for a hidden feature", async () => {
       expect((await adminGet(PATH)).status).toBe(404);
     });
   });

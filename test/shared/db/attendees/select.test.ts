@@ -10,7 +10,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ATTENDEE_KIND, SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   ATTENDEE_FIELDS,
@@ -67,21 +67,21 @@ const FIELD_MARKER: Record<AttendeeField, string> = {
 };
 
 describe("attendeeColumns", () => {
-  test("always emits every core column, for either join", () => {
+  it("always emits every core column, for either join", () => {
     for (const join of ["inner", "left"] as const) {
       const cols = attendeeColumns(join, [], "attendee").sql;
       for (const alias of CORE_ALIASES) assertStringIncludes(cols, alias);
     }
   });
 
-  test("an empty field set projects no opt-in field", () => {
+  it("an empty field set projects no opt-in field", () => {
     const cols = attendeeColumns("inner", [], "attendee").sql;
     for (const marker of Object.values(FIELD_MARKER)) {
       assert(!cols.includes(marker));
     }
   });
 
-  test("each field is projected only when requested", () => {
+  it("each field is projected only when requested", () => {
     for (const field of ATTENDEE_FIELDS) {
       const withField = attendeeColumns("inner", [field], "attendee").sql;
       const without = attendeeColumns("inner", [], "attendee").sql;
@@ -90,14 +90,14 @@ describe("attendeeColumns", () => {
     }
   });
 
-  test("the full field set projects all six opt-in fields", () => {
+  it("the full field set projects all six opt-in fields", () => {
     const cols = attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql;
     for (const marker of Object.values(FIELD_MARKER)) {
       assertStringIncludes(cols, marker);
     }
   });
 
-  test("a LEFT join COALESCEs the cheap per-listing columns; an INNER join does not", () => {
+  it("a LEFT join COALESCEs the cheap per-listing columns; an INNER join does not", () => {
     const left = attendeeColumns(
       "left",
       ["attachment_downloads"],
@@ -122,7 +122,7 @@ describe("attendeeColumns", () => {
     ]);
   });
 
-  test("omitting the money fields makes the column list strictly shorter", () => {
+  it("omitting the money fields makes the column list strictly shorter", () => {
     expect(attendeeColumns("inner", [], "attendee").sql.length).toBeLessThan(
       attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql.length,
     );
@@ -131,7 +131,7 @@ describe("attendeeColumns", () => {
   // These are correlated, so each runs per row of the outer query — the cost is
   // database work, not subrequests, the whole SELECT being one round-trip either
   // way. Pinning them keeps the count in the module header true.
-  test("each ledger field emits a fixed number of subqueries", () => {
+  it("each ledger field emits a fixed number of subqueries", () => {
     const subqueries = (field: AttendeeField): number =>
       (
         attendeeColumns("inner", [field], "attendee").sql.match(/\(SELECT/g) ??
@@ -146,7 +146,7 @@ describe("attendeeColumns", () => {
     }
   });
 
-  test("the cheap fields add no subquery at all", () => {
+  it("the cheap fields add no subquery at all", () => {
     for (const field of [
       "end_date",
       "attachment_downloads",
@@ -160,7 +160,7 @@ describe("attendeeColumns", () => {
 });
 
 describe("attendee filter and order SQL", () => {
-  test("uses the requested join keyword", () => {
+  it("uses the requested join keyword", () => {
     assertStringIncludes(
       attendeeFromWhere("inner", { attendeeIds: [1] }).from,
       "FROM attendees AS attendee JOIN listing_attendees AS listingAttendee",
@@ -171,14 +171,14 @@ describe("attendee filter and order SQL", () => {
     );
   });
 
-  test("defaults to the regular-attendee kind filter", () => {
+  it("defaults to the regular-attendee kind filter", () => {
     assertStringIncludes(
       attendeeFromWhere("inner", {}).from,
       `attendee.kind = '${ATTENDEE_KIND}'`,
     );
   });
 
-  test("each kind filter emits the matching predicate", () => {
+  it("each kind filter emits the matching predicate", () => {
     assertStringIncludes(
       attendeeFromWhere("inner", { kind: "servicing" }).from,
       `attendee.kind = '${SERVICING_KIND}'`,
@@ -189,7 +189,7 @@ describe("attendee filter and order SQL", () => {
     );
   });
 
-  test("a single id is a one-element IN list — one path for one or many", () => {
+  it("a single id is a one-element IN list — one path for one or many", () => {
     const one = attendeeFromWhere("left", { attendeeIds: [9] });
     assertStringIncludes(one.from, "attendee.id IN (?1)");
     expect(one.args).toEqual([9]);
@@ -199,7 +199,7 @@ describe("attendee filter and order SQL", () => {
     expect(oneListing.args).toEqual([5]);
   });
 
-  test("an empty id list matches nothing via IN (NULL), never invalid IN ()", () => {
+  it("an empty id list matches nothing via IN (NULL), never invalid IN ()", () => {
     const attendees = attendeeFromWhere("inner", { attendeeIds: [] });
     assertStringIncludes(attendees.from, "attendee.id IN (NULL)");
     assert(!attendees.from.includes("IN ()"));
@@ -211,7 +211,7 @@ describe("attendee filter and order SQL", () => {
     expect(listings.args).toEqual([]);
   });
 
-  test("an id list expands to one placeholder each, in order", () => {
+  it("an id list expands to one placeholder each, in order", () => {
     const ids = attendeeFromWhere("inner", { attendeeIds: [3, 1, 2] });
     assertStringIncludes(ids.from, "attendee.id IN (?1, ?2, ?3)");
     expect(ids.args).toEqual([3, 1, 2]);
@@ -224,7 +224,7 @@ describe("attendee filter and order SQL", () => {
     expect(listings.args).toEqual([7, 8]);
   });
 
-  test("realLinesOnly adds the quantity guard only when true", () => {
+  it("realLinesOnly adds the quantity guard only when true", () => {
     assertStringIncludes(
       attendeeFromWhere("inner", { realLinesOnly: true }).from,
       "listingAttendee.quantity > 0",
@@ -236,7 +236,7 @@ describe("attendee filter and order SQL", () => {
     );
   });
 
-  test("upcomingFrom keeps undated rows and binds the date", () => {
+  it("upcomingFrom keeps undated rows and binds the date", () => {
     const { from, args } = attendeeFromWhere("inner", {
       upcomingFrom: "2026-07-12",
     });
@@ -247,7 +247,7 @@ describe("attendee filter and order SQL", () => {
     expect(args).toEqual(["2026-07-12"]);
   });
 
-  test("dailyRange adds the listings join and binds before, then after", () => {
+  it("dailyRange adds the listings join and binds before, then after", () => {
     const { from, args } = attendeeFromWhere("inner", {
       dailyRange: {
         after: "2026-07-12T00:00:00Z",
@@ -264,7 +264,7 @@ describe("attendee filter and order SQL", () => {
     expect(args).toEqual(["2026-07-13T00:00:00Z", "2026-07-12T00:00:00Z"]);
   });
 
-  test("an attendee-id subquery is inlined with its own args", () => {
+  it("an attendee-id subquery is inlined with its own args", () => {
     const { from, args } = attendeeFromWhere("left", {
       attendeeIdsSubquery: sql`SELECT newest.id FROM attendees AS newest LIMIT ${10}`,
     });
@@ -275,7 +275,7 @@ describe("attendee filter and order SQL", () => {
     expect(args).toEqual([10]);
   });
 
-  test("mixed filters bind their args in clause order", () => {
+  it("mixed filters bind their args in clause order", () => {
     const { args } = attendeeFromWhere("inner", {
       listingIds: [1, 2],
       realLinesOnly: true,
@@ -286,7 +286,7 @@ describe("attendee filter and order SQL", () => {
     expect(args).toEqual([1, 2, "2026-07-12"]);
   });
 
-  test("each named order maps to its ORDER BY, and omitting order omits the clause", () => {
+  it("each named order maps to its ORDER BY, and omitting order omits the clause", () => {
     const cases: [AttendeeOrder, string][] = [
       ["created_desc", "ORDER BY attendee.created DESC"],
       ["id_asc", "ORDER BY attendee.id ASC, listingAttendee.listing_id ASC"],
@@ -321,7 +321,7 @@ describe("attendee SELECT — exact generated SQL", () => {
   // WHERE clause, join keyword, or ORDER BY. A fragment match cannot see a
   // dropped separator or an inserted token.
 
-  test("the full field set produces the exact column list (all three ledger subqueries inline)", () => {
+  it("the full field set produces the exact column list (all three ledger subqueries inline)", () => {
     const chainReturned =
       "NOT EXISTS (SELECT 1 FROM booking_tax_assessments AS assessment JOIN transfers AS chain ON chain.event_group = assessment.event_group WHERE assessment.booking_group = listingAttendee.ledger_event_group AND NOT chain.kind GLOB 'refund_*' AND NOT EXISTS (SELECT 1 FROM transfers AS returned WHERE returned.kind GLOB 'refund_*' AND returned.reverses_group = chain.event_group AND returned.amount = chain.amount AND returned.source_type = chain.dest_type AND returned.source_id = chain.dest_id AND returned.dest_type = chain.source_type AND returned.dest_id = chain.source_id))";
     const saleTotal =
@@ -332,13 +332,13 @@ describe("attendee SELECT — exact generated SQL", () => {
     );
   });
 
-  test("an empty field set under a LEFT join produces the exact core columns", () => {
+  it("an empty field set under a LEFT join produces the exact core columns", () => {
     expect(attendeeColumns("left", [], "attendee").sql).toBe(
       "attendee.id, attendee.created, attendee.kind, attendee.ticket_token_index, attendee.pii_blob, attendee.status_id, attendee.split_logistics_agents, attendee.email_pending, attendee.webhooks_pending, (CASE WHEN attendee.email_pending > 0 THEN EXISTS (\n  SELECT 1 FROM listing_attendees AS owed_line\n  JOIN listings AS owed_listing ON owed_listing.id = owed_line.listing_id\n  WHERE owed_line.attendee_id = attendee.id\n    AND owed_line.quantity > 0\n    AND EXISTS (\n      WITH RECURSIVE owed_field(rest, field) AS (\n        SELECT owed_listing.fields || ',', ''\n        UNION ALL\n        SELECT substr(rest, instr(rest, ',') + 1),\n               trim(substr(rest, 1, instr(rest, ',') - 1), ' ' || CHAR(160))\n        FROM owed_field\n        WHERE instr(rest, ',') > 0\n      )\n      SELECT 1 FROM owed_field WHERE field = 'email'\n    )\n) ELSE 0 END) as email_owed, " +
         "COALESCE(listingAttendee.listing_id, 0) as listing_id, SUBSTR(listingAttendee.start_at, 1, 10) as date, COALESCE(listingAttendee.quantity, 0) as quantity, COALESCE(listingAttendee.checked_in, 0) as checked_in",
     );
   });
-  test("a multi-filter read builds the exact FROM/WHERE/ORDER, AND-joined", () => {
+  it("a multi-filter read builds the exact FROM/WHERE/ORDER, AND-joined", () => {
     expect(
       attendeeFromWhere(
         "inner",
@@ -350,13 +350,13 @@ describe("attendee SELECT — exact generated SQL", () => {
     );
   });
 
-  test("a single-attendee LEFT read omits ORDER BY entirely", () => {
+  it("a single-attendee LEFT read omits ORDER BY entirely", () => {
     expect(attendeeFromWhere("left", { attendeeIds: [1] }).from).toBe(
       "FROM attendees AS attendee LEFT JOIN listing_attendees AS listingAttendee ON listingAttendee.attendee_id = attendee.id WHERE attendee.kind = 'attendee' AND attendee.id IN (?1)",
     );
   });
 
-  test("a daily-range read adds the listings join and the daily guard", () => {
+  it("a daily-range read adds the listings join and the daily guard", () => {
     expect(
       attendeeFromWhere(
         "inner",
@@ -377,7 +377,7 @@ describe("attendeeColumns owed scope", () => {
   // A booking-scoped read constrains the owed-email rule to the row's own
   // booking listing, after the ghost-line filter and before the fields
   // match. An attendee-wide read carries no listing constraint.
-  test("a booking scope asks about the row's own listing", () => {
+  it("a booking scope asks about the row's own listing", () => {
     assertStringIncludes(
       attendeeColumns("inner", [], "booking").sql,
       "AND owed_line.quantity > 0\n" +
@@ -386,7 +386,7 @@ describe("attendeeColumns owed scope", () => {
     );
   });
 
-  test("an attendee scope carries no listing constraint", () => {
+  it("an attendee scope carries no listing constraint", () => {
     assert(
       !attendeeColumns("inner", [], "attendee").sql.includes(
         "owed_line.listing_id =",

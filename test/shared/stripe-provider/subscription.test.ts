@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import type { CheckoutIntent } from "#shared/payments.ts";
@@ -101,7 +101,7 @@ const atCheckoutTime = async (
 };
 
 describeStripe("Stripe subscription checkout", () => {
-  test("adds the recurring line and holds it back for one period", async () => {
+  it("adds the recurring line and holds it back for one period", async () => {
     await atCheckoutTime(async (oneOff) => {
       const ordinary = await sentParams(
         checkoutIntent({ items: [oneOff], taxPolicy: ADDED }),
@@ -138,7 +138,7 @@ describeStripe("Stripe subscription checkout", () => {
     });
   });
 
-  test("takes a deposit today and keeps the full recurring charge", async () => {
+  it("takes a deposit today and keeps the full recurring charge", async () => {
     await atCheckoutTime(async (oneOff) => {
       const deposit = { reservationAmount: "10%", taxPolicy: ADDED };
       const ordinary = await sentParams(
@@ -159,7 +159,7 @@ describeStripe("Stripe subscription checkout", () => {
     });
   });
 
-  test("reads the started plan and the payment of the session's own invoice", async () => {
+  it("reads the started plan and the payment of the session's own invoice", async () => {
     await whileReadingSubscription(
       () =>
         Promise.resolve(stripeSubscription({ metadata: { listing_id: "7" } })),
@@ -180,7 +180,7 @@ describeStripe("Stripe subscription checkout", () => {
     );
   });
 
-  test("stops the callback when Stripe answers for another subscription", async () => {
+  it("stops the callback when Stripe answers for another subscription", async () => {
     await whileReadingSubscription(
       () => Promise.resolve(stripeSubscription({ id: "sub_other" })),
       async () => {
@@ -191,7 +191,7 @@ describeStripe("Stripe subscription checkout", () => {
     );
   });
 
-  test("stops the callback when Stripe answers for another invoice", async () => {
+  it("stops the callback when Stripe answers for another invoice", async () => {
     await whileReadingSubscription(
       () => Promise.resolve(stripeSubscription()),
       async () => {
@@ -203,13 +203,13 @@ describeStripe("Stripe subscription checkout", () => {
     );
   });
 
-  test("stops the callback when the session names no first invoice", async () => {
+  it("stops the callback when the session names no first invoice", async () => {
     await expect(
       resolveSubscriptionSession({ ...subscriptionSession, invoice: null }),
     ).rejects.toThrow("Stripe session cs_sub names no first invoice");
   });
 
-  test("reads a payment-mode session without asking for a subscription", async () => {
+  it("reads a payment-mode session without asking for a subscription", async () => {
     const read = stub(stripeApi, "readSubscription");
     try {
       const session = asSession(
@@ -233,7 +233,7 @@ describeStripe("Stripe subscription checkout", () => {
 });
 
 describe("subscription session without a subscription", () => {
-  test("a subscription-mode session that names none reads as a payment", async () => {
+  it("a subscription-mode session that names none reads as a payment", async () => {
     const read = stub(stripeApi, "readSubscription");
     try {
       const session = asSession(

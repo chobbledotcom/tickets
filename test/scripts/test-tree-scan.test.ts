@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { scanTestTree } from "#scripts/test-tree-scan.ts";
 import { tempDir } from "#test-utils/files.ts";
 
@@ -30,7 +30,7 @@ const writeProject = async (
 };
 
 describe("scanTestTree", () => {
-  test("reports the sources a test reaches through its helper", async () => {
+  it("reports the sources a test reaches through its helper", async () => {
     using temp = tempDir();
     const { configPath, testRoot } = await writeProject(temp.path, {
       "test/helpers.ts": `import { db } from "#db/client.ts";`,
@@ -49,7 +49,7 @@ describe("scanTestTree", () => {
     );
   });
 
-  test("marks a test that drives the app through a helper", async () => {
+  it("marks a test that drives the app through a helper", async () => {
     using temp = tempDir();
     const { configPath, testRoot } = await writeProject(temp.path, {
       "test/pages.ts": `const { handleRequest } = await import("#routes");`,
@@ -65,7 +65,7 @@ describe("scanTestTree", () => {
     expect(scan.loadsAppOf(`${testRoot}/absent.test.ts`)).toBe(false);
   });
 
-  test("defaults to this repo's own config and test tree", async () => {
+  it("defaults to this repo's own config and test tree", async () => {
     // isTest never matches, so this is the cheap walk: it proves the default
     // config path and test root resolve, without resolving every subject.
     const scan = await scanTestTree({ isTest: () => false });
@@ -74,7 +74,7 @@ describe("scanTestTree", () => {
     );
   });
 
-  test("reports no subjects for a path the scan did not select", async () => {
+  it("reports no subjects for a path the scan did not select", async () => {
     using temp = tempDir();
     const { configPath, testRoot } = await writeProject(temp.path, {
       "test/helpers.ts": `import { db } from "#db/client.ts";`,
@@ -88,7 +88,7 @@ describe("scanTestTree", () => {
     expect(scan.subjectsOf(`${testRoot}/helpers.ts`)).toEqual([]);
   });
 
-  test("collects every file in the test tree, helpers included", async () => {
+  it("collects every file in the test tree, helpers included", async () => {
     using temp = tempDir();
     const { configPath, testRoot } = await writeProject(temp.path, {
       "test/helpers.ts": "export const seed = () => {};",
@@ -105,7 +105,7 @@ describe("scanTestTree", () => {
     ]);
   });
 
-  test("hands back a reader that serves the files it already read", async () => {
+  it("hands back a reader that serves the files it already read", async () => {
     using temp = tempDir();
     const { configPath, testRoot } = await writeProject(temp.path, {
       "test/shared/a.test.ts": `import { a } from "#shared/a.ts";`,

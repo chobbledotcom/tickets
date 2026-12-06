@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -91,7 +91,7 @@ describeWithEnv(
   () => {
     useSetting(featureSetting("externalSources"));
 
-    test("stores the attendee and its link together", async () => {
+    it("stores the attendee and its link together", async () => {
       const { listingId, sourceId } = await setup("Linked Fair");
       const created = await assertJson(
         bookLinked(listingId, sourceId, "INV-1"),
@@ -107,7 +107,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a retry with the same external id answers with the stored attendee", async () => {
+    it("a retry with the same external id answers with the stored attendee", async () => {
       const { listingId, sourceId } = await setup("Retry Fair");
       const first = await assertJson(
         bookLinked(listingId, sourceId, "INV-2"),
@@ -123,7 +123,7 @@ describeWithEnv(
       expect(await linksFor(sourceId, "INV-2")).toHaveLength(1);
     });
 
-    test("two creates that race under one external id store one attendee", async () => {
+    it("two creates that race under one external id store one attendee", async () => {
       const { listingId, sourceId } = await setup("Race Fair");
       const responses = await Promise.all([
         bookLinked(listingId, sourceId, "INV-3"),
@@ -140,7 +140,7 @@ describeWithEnv(
       expect(await linksFor(sourceId, "INV-3")).toHaveLength(1);
     });
 
-    test("the same external id at another source is a separate attendee", async () => {
+    it("the same external id at another source is a separate attendee", async () => {
       const first = await setup("Two Sources Fair");
       const secondSource = await setup("Other Fair", "Diary");
       const a = await assertJson(
@@ -161,7 +161,7 @@ describeWithEnv(
       name,
       refusal,
     } of LINK_WRITE_FAULTS) {
-      test(`${name} stores no attendee, and a retry succeeds`, async () => {
+      it(`${name} stores no attendee, and a retry succeeds`, async () => {
         const { listingId, sourceId } = await setup(fair);
         await expect(
           fault(() => bookLinked(listingId, sourceId, externalId)),
@@ -178,7 +178,7 @@ describeWithEnv(
       });
     }
 
-    test("an external id that a listing already holds is refused with a 409", async () => {
+    it("an external id that a listing already holds is refused with a 409", async () => {
       const { listingId, sourceId } = await setup("Held Fair");
       await createLink(sourceId, {
         external_id: "INV-7",
@@ -197,7 +197,7 @@ describeWithEnv(
       });
     });
 
-    test("a create with no external id writes no link", async () => {
+    it("a create with no external id writes no link", async () => {
       const { listingId, sourceId } = await setup("Plain Fair");
       await assertJson(createBooking(listingId), 201);
       expect(
@@ -231,19 +231,19 @@ describeWithEnv(
 
       const together = "external_source_id and external_id go together";
 
-      test("an id without a source", async () => {
+      it("an id without a source", async () => {
         expect(await refusal(() => ({ external_id: "INV-5" }))).toEqual(
           refusedWith(400, together),
         );
       });
 
-      test("a source without an id", async () => {
+      it("a source without an id", async () => {
         expect(
           await refusal((sourceId) => ({ external_source_id: sourceId })),
         ).toEqual(refusedWith(400, together));
       });
 
-      test("a source id that is not a whole number", async () => {
+      it("a source id that is not a whole number", async () => {
         expect(
           await refusal(() => ({
             external_id: "INV-5",
@@ -257,7 +257,7 @@ describeWithEnv(
         );
       });
 
-      test("an empty external id", async () => {
+      it("an empty external id", async () => {
         expect(
           await refusal((sourceId) => ({
             external_id: "",
@@ -266,7 +266,7 @@ describeWithEnv(
         ).toEqual(refusedWith(400, "external_id is required"));
       });
 
-      test("an external id that is too long", async () => {
+      it("an external id that is too long", async () => {
         expect(
           await refusal((sourceId) => ({
             external_id: "x".repeat(251),
@@ -277,7 +277,7 @@ describeWithEnv(
         );
       });
 
-      test("a source that does not exist", async () => {
+      it("a source that does not exist", async () => {
         expect(
           await refusal(() => ({
             external_id: "INV-5",
@@ -286,7 +286,7 @@ describeWithEnv(
         ).toEqual(refusedWith(400, "Unknown external source"));
       });
 
-      test("answers 403 while the external sources feature is off", async () => {
+      it("answers 403 while the external sources feature is off", async () => {
         expect(
           await refusal(
             (sourceId) => ({

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { encrypt } from "#crypto/encryption.ts";
 import { getDb } from "#db/client.ts";
@@ -28,7 +28,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("maps only the image ids the texts reference to their URL", async () => {
+    it("maps only the image ids the texts reference to their URL", async () => {
       const hero = await makeImage("Hero");
       await makeImage("Unreferenced");
 
@@ -43,7 +43,7 @@ describeWithEnv(
       expect(urls.get(hero.id)).toBe(`/image/${hero.filename}`);
     });
 
-    test("reads no images when the texts reference none", async () => {
+    it("reads no images when the texts reference none", async () => {
       await makeImage("Hero");
 
       const urls = await imageUrlsFor(["plain text", null]);
@@ -51,7 +51,7 @@ describeWithEnv(
       expect(urls.size).toBe(0);
     });
 
-    test("drops an img#N reference whose id is not a safe positive integer", async () => {
+    it("drops an img#N reference whose id is not a safe positive integer", async () => {
       const hero = await makeImage("Hero");
 
       const urls = await imageUrlsFor([
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(urls.get(hero.id)).toBe(`/image/${hero.filename}`);
     });
 
-    test("writes the referenced ids' URLs into the request's page table", async () => {
+    it("writes the referenced ids' URLs into the request's page table", async () => {
       const hero = await makeImage("Hero");
       await withRequestContext(async () => {
         await addPageImageUrls([`![Poster](img#${hero.id})`, "plain"]);
@@ -76,7 +76,7 @@ describeWithEnv(
       });
     });
 
-    test("writes nothing the texts do not reference", async () => {
+    it("writes nothing the texts do not reference", async () => {
       await makeImage("Hero");
       await withRequestContext(async () => {
         await addPageImageUrls(["plain text", null]);
@@ -89,7 +89,7 @@ describeWithEnv(
       });
     });
 
-    test("writes nothing outside a request", async () => {
+    it("writes nothing outside a request", async () => {
       const hero = await makeImage("Hero");
 
       await addPageImageUrls([`![Poster](img#${hero.id})`]);
@@ -122,7 +122,7 @@ describeWithEnv(
       getQueryLog().filter((entry) => entry.sql.includes("FROM settings"))
         .length;
 
-    test("queries once cold and answers warm from the cache", async () => {
+    it("queries once cold and answers warm from the cache", async () => {
       const hero = await makeImage("Footer Cold");
       const text = `![Foot](img#${hero.id})`;
 
@@ -141,7 +141,7 @@ describeWithEnv(
       });
     });
 
-    test("never queries for texts without references", async () => {
+    it("never queries for texts without references", async () => {
       await withRequestContext(async () => {
         enableQueryLog();
         const first = await imageUrlsFor(["plain footer text"]);
@@ -158,7 +158,7 @@ describeWithEnv(
       });
     });
 
-    test("a settings write forces the next lookup to re-query", async () => {
+    it("a settings write forces the next lookup to re-query", async () => {
       const hero = await makeImage("Footer Settings");
       const text = `![Foot](img#${hero.id})`;
       const previous = settings.siteFooter;
@@ -177,7 +177,7 @@ describeWithEnv(
       await settings.update.siteFooter(previous);
     });
 
-    test("an images write forces the next lookup to re-query", async () => {
+    it("an images write forces the next lookup to re-query", async () => {
       const hero = await makeImage("Footer Images");
       const text = `![Foot](img#${hero.id})`;
 
@@ -198,7 +198,7 @@ describeWithEnv(
       });
     });
 
-    test("a lookup that fills past the bound resets the cache", async () => {
+    it("a lookup that fills past the bound resets the cache", async () => {
       // 201 distinct images: the lookup's answers exceed the bound, so the
       // cache resets instead of holding them.
       const oldest = await makeImage("Bound 1");
@@ -230,7 +230,7 @@ describeWithEnv(
       });
     });
 
-    test("an images write during a lookup does not pin the pre-write table", async () => {
+    it("an images write during a lookup does not pin the pre-write table", async () => {
       const hero = await makeImage("Footer Straddle");
       const text = `![Foot](img#${hero.id})`;
 
@@ -284,7 +284,7 @@ describeWithEnv(
       });
     });
 
-    test("a recorded migration batch forces the next lookup to re-query", async () => {
+    it("a recorded migration batch forces the next lookup to re-query", async () => {
       const hero = await makeImage("Footer Migration");
       const text = `![Foot](img#${hero.id})`;
       const migratedId = hero.id + 1000;

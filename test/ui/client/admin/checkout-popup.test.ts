@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import type { Window } from "happy-dom";
 import { initCheckoutPopup } from "#src/ui/client/admin/checkout-popup.ts";
@@ -86,18 +86,18 @@ describe("the checkout popup", () => {
   const messageFrom = (window: Window, type: string, origin = ORIGIN) =>
     new window.MessageEvent("message", { data: { type }, origin });
 
-  test("does nothing on a page without a popup", () => {
+  it("does nothing on a page without a popup", () => {
     dom.installDom("<p>No checkout here</p>");
     expect(() => initCheckoutPopup()).not.toThrow();
   });
 
-  test("navigates the iframe to the rendered confirmation URL on payment-success", () => {
+  it("navigates the iframe to the rendered confirmation URL on payment-success", () => {
     const { navigations, window } = openPopup();
     window.dispatchEvent(messageFrom(window, "payment-success"));
     expect(navigations).toEqual(["/ticket/reserved?iframe=true"]);
   });
 
-  test("ignores a payment-success message from another origin", () => {
+  it("ignores a payment-success message from another origin", () => {
     const { navigations, window } = openPopup();
     window.dispatchEvent(
       messageFrom(window, "payment-success", "https://evil.test"),
@@ -105,13 +105,13 @@ describe("the checkout popup", () => {
     expect(navigations).toEqual([]);
   });
 
-  test("leaves the page alone on an unknown message type", () => {
+  it("leaves the page alone on an unknown message type", () => {
     const { navigations, window } = openPopup();
     window.dispatchEvent(messageFrom(window, "payment-unknown"));
     expect(navigations).toEqual([]);
   });
 
-  test("shows the Pay button again on payment-cancel", () => {
+  it("shows the Pay button again on payment-cancel", () => {
     // FakeTime holds the watcher's poll timer, so none survives the test.
     using _time = new FakeTime();
     const { window } = openPopup();
@@ -123,7 +123,7 @@ describe("the checkout popup", () => {
     expect(pay.hidden).toBe(false);
   });
 
-  test("keeps waiting while the checkout window stays open", () => {
+  it("keeps waiting while the checkout window stays open", () => {
     using time = new FakeTime();
     const { window } = openPopup();
     const { waiting } = pressPay(window, { closed: false });
@@ -132,7 +132,7 @@ describe("the checkout popup", () => {
     expect(waiting.hidden).toBe(false);
   });
 
-  test("puts the Pay button back when the window closes without paying", () => {
+  it("puts the Pay button back when the window closes without paying", () => {
     using time = new FakeTime();
     const { window } = openPopup();
     const popup = { closed: false };

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { addressFormSpec, oneIn } from "#test-utils/address-lookup-dom.ts";
 import { installFakeDom, restoreDocument } from "#test-utils/fake-dom.ts";
 
@@ -8,7 +8,7 @@ describe("address-lookup DOM fixtures", () => {
     restoreDocument();
   });
 
-  test("the form holds the panel, the textarea, and anything extra", () => {
+  it("the form holds the panel, the textarea, and anything extra", () => {
     const [form] = installFakeDom([
       addressFormSpec([{ name: "lat", tag: "input", type: "text" }]),
     ]);
@@ -19,7 +19,7 @@ describe("address-lookup DOM fixtures", () => {
     expect(one('[name="lat"]').tag).toBe("input");
   });
 
-  test("looking up something the form does not have says which selector", () => {
+  it("looking up something the form does not have says which selector", () => {
     const [form] = installFakeDom([addressFormSpec()]);
 
     // A silent undefined would surface far from the missing element, so the

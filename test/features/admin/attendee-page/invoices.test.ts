@@ -2,7 +2,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createInvoice, nextInvoiceNumber } from "#db/invoices.ts";
 import { type SettingsData, settings } from "#db/settings.ts";
 import { canCreateInvoice } from "#routes/admin/attendee-invoice-link.ts";
@@ -45,12 +45,12 @@ const createLink = (attendeeId: number): string =>
   `/admin/invoices/new?attendee=${attendeeId}`;
 
 describeWithEnv("the attendee page's invoices", { db: true }, () => {
-  test("shows no invoice row for an attendee with none", async () => {
+  it("shows no invoice row for an attendee with none", async () => {
     const html = await tabHtml(await bookAttendee(), "");
     assert(!html.includes("/admin/invoices/"));
   });
 
-  test("shows the invoice row with its status and date once one exists", async () => {
+  it("shows the invoice row with its status and date once one exists", async () => {
     setInvoicesSwitch(true);
     const id = await bookAttendee();
     const invoiceId = await addInvoice(id);
@@ -98,7 +98,7 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
   ];
 
   for (const option of linkCases) {
-    test(`offers Create invoice on both tabs: ${option.name}`, async () => {
+    it(`offers Create invoice on both tabs: ${option.name}`, async () => {
       setInvoicesSwitch(option.switchOn);
       const attendeeId =
         option.attendeeBalance === 0
@@ -116,7 +116,7 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
     });
   }
 
-  test("offers the link on the Actions tab with a booking that still owes", async () => {
+  it("offers the link on the Actions tab with a booking that still owes", async () => {
     setInvoicesSwitch(true);
     const { attendeeId } = await createReservedAttendee(1500);
 
@@ -128,7 +128,7 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
     ]);
   });
 
-  test("offers no invoice to an attendee with no booking balance", () => {
+  it("offers no invoice to an attendee with no booking balance", () => {
     setInvoicesSwitch(true);
 
     expect(canCreateInvoice({ balance: null, hasNewInvoice: false })).toBe(
@@ -136,7 +136,7 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
     );
   });
 
-  test("offers no Create invoice while the site is read-only", async () => {
+  it("offers no Create invoice while the site is read-only", async () => {
     setInvoicesSwitch(true);
     const { attendeeId } = await createReservedAttendee(1500);
     const link = createLink(attendeeId);

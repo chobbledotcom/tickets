@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import {
@@ -14,13 +14,13 @@ import {
 import { bookingRow, testListingWithCount } from "#test-utils/factories.ts";
 
 describe("toCreateInput", () => {
-  test("carries the status id through", () => {
+  it("carries the status id through", () => {
     const input = toCreateInput(parsedBase({ statusId: 7 }));
     expect(input.statusId).toBe(7);
     expect(input.bookings).toHaveLength(0);
   });
 
-  test("books daily listings on the shared range and standard with no date", () => {
+  it("books daily listings on the shared range and standard with no date", () => {
     const input = toCreateInput(
       parsedBase({
         dayCount: 3,
@@ -59,7 +59,7 @@ describe("toCreateInput", () => {
 });
 
 describe("toDesiredLines", () => {
-  test("marks existing lines as updates and new lines as inserts", () => {
+  it("marks existing lines as updates and new lines as inserts", () => {
     const desired = toDesiredLines(
       parsedBase({
         dayCount: 2,
@@ -98,14 +98,14 @@ describe("toDesiredLines", () => {
     expect(desired[1]!.key).toBe("");
   });
 
-  test("excludes unbooked lines", () => {
+  it("excludes unbooked lines", () => {
     const desired = toDesiredLines(
       parsedBase({ lines: [line({ quantity: 0 })] }),
     );
     expect(desired).toHaveLength(0);
   });
 
-  test("keeps a no-quantity line as a quantity-0 desired line", () => {
+  it("keeps a no-quantity line as a quantity-0 desired line", () => {
     const desired = toDesiredLines(
       parsedBase({
         lines: [
@@ -131,7 +131,7 @@ describe("toDesiredLines", () => {
     });
   });
 
-  test("each line books its own path — two rows of one listing stay two", () => {
+  it("each line books its own path — two rows of one listing stay two", () => {
     // The editor renders one line per stored ROW, so a dual-path attendee
     // (package 7 beside the listing's own row) round-trips as two desired
     // lines, each on its own key and path.
@@ -185,7 +185,7 @@ describe("toDesiredLines", () => {
     ]);
   });
 
-  test("a blank package line given a quantity inserts on that path", () => {
+  it("a blank package line given a quantity inserts on that path", () => {
     const desired = toDesiredLines(
       parsedBase({
         lines: [line({ listingId: 1, packageGroupId: 7, quantity: 2 })],
@@ -205,7 +205,7 @@ describe("toDesiredLines", () => {
     ]);
   });
 
-  test("a zeroed line's row falls out and is deleted", () => {
+  it("a zeroed line's row falls out and is deleted", () => {
     const desired = toDesiredLines(
       parsedBase({
         lines: [
@@ -223,7 +223,7 @@ describe("toDesiredLines", () => {
 });
 
 describe("no-quantity persistence + paid-line guard", () => {
-  test("toCreateInput keeps a no-quantity line at quantity 0", () => {
+  it("toCreateInput keeps a no-quantity line at quantity 0", () => {
     const input = toCreateInput(
       parsedBase({
         lines: [
@@ -247,7 +247,7 @@ describe("no-quantity persistence + paid-line guard", () => {
     ]);
   });
 
-  test("validateParsedForm blocks marking a paid line no-quantity", () => {
+  it("validateParsedForm blocks marking a paid line no-quantity", () => {
     const parsed = parsedBase({
       lines: [
         line({
@@ -269,7 +269,7 @@ describe("no-quantity persistence + paid-line guard", () => {
     expect(parsed.lines[0]!.error).toBe(null);
   });
 
-  test("validateParsedForm blocks a line paid a single unit from going no-quantity", () => {
+  it("validateParsedForm blocks a line paid a single unit from going no-quantity", () => {
     const parsed = parsedBase({
       lines: [
         line({
@@ -282,7 +282,7 @@ describe("no-quantity persistence + paid-line guard", () => {
     expect(validateParsedForm(parsed).valid).toBe(false);
   });
 
-  test("validateParsedForm allows marking an unpaid line no-quantity", () => {
+  it("validateParsedForm allows marking an unpaid line no-quantity", () => {
     const parsed = parsedBase({
       lines: [
         line({
@@ -298,7 +298,7 @@ describe("no-quantity persistence + paid-line guard", () => {
     expect(parsed.lines[0]!.error).toBe(null);
   });
 
-  test("validateParsedForm allows a brand-new no-quantity line (no existing booking)", () => {
+  it("validateParsedForm allows a brand-new no-quantity line (no existing booking)", () => {
     // A never-booked line ticked no-quantity has no existingBooking, so the
     // paid-line guard reads price_paid as 0 and the line validates.
     const result = validateParsedForm(
@@ -323,7 +323,7 @@ describe("resolveSharedDates", () => {
       start_at: `${start}T00:00:00Z`,
     });
 
-  test("returns empty defaults when there are no dated bookings", () => {
+  it("returns empty defaults when there are no dated bookings", () => {
     const result = resolveSharedDates([bookingRow({ start_at: null })]);
     expect(result).toEqual({
       dayCount: 1,
@@ -332,7 +332,7 @@ describe("resolveSharedDates", () => {
     });
   });
 
-  test("returns the shared range when bookings agree", () => {
+  it("returns the shared range when bookings agree", () => {
     const result = resolveSharedDates([
       daily("2026-06-14", 1),
       daily("2026-06-14", 1),
@@ -342,7 +342,7 @@ describe("resolveSharedDates", () => {
     expect(result.dayCount).toBe(1);
   });
 
-  test("flags mixed start dates, seeding earliest start + longest length", () => {
+  it("flags mixed start dates, seeding earliest start + longest length", () => {
     const result = resolveSharedDates([
       daily("2026-07-01", 1),
       daily("2026-06-14", 3),
@@ -352,7 +352,7 @@ describe("resolveSharedDates", () => {
     expect(result.dayCount).toBe(3);
   });
 
-  test("flags mixed durations", () => {
+  it("flags mixed durations", () => {
     const result = resolveSharedDates([
       daily("2026-06-14", 1),
       daily("2026-06-14", 3),
@@ -360,14 +360,14 @@ describe("resolveSharedDates", () => {
     expect(result.hasMixedTimings).toBe(true);
   });
 
-  test("ignores a booking with no end date", () => {
+  it("ignores a booking with no end date", () => {
     const result = resolveSharedDates([
       bookingRow({ end_at: null, start_at: "2026-06-14T00:00:00Z" }),
     ]);
     expect(result.startDate).toBe("");
   });
 
-  test("falls back to length 1 for a dated but zero-length booking", () => {
+  it("falls back to length 1 for a dated but zero-length booking", () => {
     // Both endpoints present (so it passes the filter) but the range is empty,
     // so the per-booking duration is null and defaults to 1.
     const result = resolveSharedDates([daily("2026-06-14", 0)]);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import {
   attendeeAccount,
   revenueAccount,
@@ -157,7 +157,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
   // restore it so each test exercises the schema the migration runs against.
   beforeEach(seedPreDropLedgerColumns);
 
-  test("reconstructs sale + payment for a paid booking", async () => {
+  it("reconstructs sale + payment for a paid booking", async () => {
     const { listing, attendee } = await seedBooking();
     expect((await allTransfers()).length).toBe(0); // no legs yet
 
@@ -168,7 +168,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     expect(await accountBalance(WORLD)).toBe(-5000); // cash in
   });
 
-  test("walks every page when paid attendees exceed the page size", async () => {
+  it("walks every page when paid attendees exceed the page size", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     // Five historical paid bookings; with a page size of 2 the cursor must SET to
     // each page's last id, not accumulate — an `afterId +=` cursor over-advances
@@ -187,7 +187,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     expect(await accountBalance(WORLD)).toBe(-25000);
   });
 
-  test("stamps each row's ledger_event_group with its booking event group", async () => {
+  it("stamps each row's ledger_event_group with its booking event group", async () => {
     // The per-row amount-paid projection keys on ledger_event_group, so the
     // backfill must stamp it with the order's booking event group (the sale leg's).
     const { attendee } = await seedBooking();
@@ -200,7 +200,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     await expectRowStampedWithSaleEventGroup(attendee.id, sale);
   });
 
-  test("groups a multi-listing booking into one order (sales + one payment)", async () => {
+  it("groups a multi-listing booking into one order (sales + one payment)", async () => {
     const { first, second, attendee } = await seedTwoListingOrder();
 
     await backfillTransfers();
@@ -215,13 +215,13 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     expect(legs.filter((leg) => leg.kind === "payment").length).toBe(1);
   });
 
-  test("is idempotent — a second run writes nothing", async () => {
+  it("is idempotent — a second run writes nothing", async () => {
     await seedBooking();
     await backfillTransfers();
     await expectBackfillWritesNothing();
   });
 
-  test("reverses a fully-refunded booking back to zero revenue", async () => {
+  it("reverses a fully-refunded booking back to zero revenue", async () => {
     const { listing, attendee } = await seedBooking();
     await flagRefunded(attendee.id, listing.id);
 
@@ -235,7 +235,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     expect(cash[0]!.destination).toEqual(WORLD);
   });
 
-  test("reverses the whole order when any line is flagged refunded", async () => {
+  it("reverses the whole order when any line is flagged refunded", async () => {
     // A multi-listing order is one provider payment; refunding it returns the
     // whole payment, but a historical refund flagged only the listing the admin
     // acted on. Any flagged line therefore means the whole order was refunded.
@@ -252,7 +252,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     await expectRefundCash(attendee.id); // the whole payment returned
   });
 
-  test("a refunded flag on a FREE line does not reverse the paid order", async () => {
+  it("a refunded flag on a FREE line does not reverse the paid order", async () => {
     // The rows the backfill reads are the PAID lines: a free sibling's flag
     // says nothing about the order's money, so no reversal is posted.
     const { attendee, listing } = await seedPaidLineWithFlaggedFreeLine();
@@ -268,7 +268,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("pages the historical attendees and rows in database order", async () => {
+  it("pages the historical attendees and rows in database order", async () => {
     // The id cursor advances to each page's last id, so unordered rows would
     // strand attendees behind the cursor and silently skip their ledger
     // backfill. The statements themselves must carry the ordering.
@@ -288,7 +288,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     });
   });
 
-  test("skips an attendee that already carries ledger legs (no double-post)", async () => {
+  it("skips an attendee that already carries ledger legs (no double-post)", async () => {
     const { listing, attendee } = await seedBooking();
     // The live dual-write path already recorded this booking under its own event.
     await postLiveBooking({
@@ -308,7 +308,7 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     await expectRowStampedWithSaleEventGroup(attendee.id, sale);
   });
 
-  test("posts a page of attendees in a bounded number of round-trips", async () => {
+  it("posts a page of attendees in a bounded number of round-trips", async () => {
     // Regression: the backfill once issued one write batch per attendee, so a
     // real site's booking history blew the Bunny edge isolate's subrequest budget
     // mid-migration — the isolate was evicted with the migration lock still held,
@@ -333,13 +333,13 @@ describeWithEnv("accounting > backfill", { db: true }, () => {
     });
   });
 
-  test("skips rows with no payment", async () => {
+  it("skips rows with no payment", async () => {
     await seedBooking(0);
     await backfillTransfers();
     expect((await allTransfers()).length).toBe(0);
   });
 
-  test("throws on an unparseable booking time rather than guessing", async () => {
+  it("throws on an unparseable booking time rather than guessing", async () => {
     const { attendee } = await seedBooking();
     await getDb().execute(
       sql`UPDATE attendees SET created = 'not a date' WHERE id = ${attendee.id}`,

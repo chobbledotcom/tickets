@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { mapNotNullish } from "#fp";
 import {
   isCheckoutCompletedEvent,
@@ -18,12 +18,12 @@ const messages = await allEnglishMessages();
 
 describe("payment provider registry", () => {
   describe("providerCurrencyBlock", () => {
-    test("allows a currency SumUp can charge, whatever the case", () => {
+    it("allows a currency SumUp can charge, whatever the case", () => {
       expect(providerCurrencyBlock("sumup", "gbp")).toBeNull();
       expect(providerCurrencyBlock("sumup", "EUR")).toBeNull();
     });
 
-    test("explains which provider cannot take which currency", () => {
+    it("explains which provider cannot take which currency", () => {
       expect(providerCurrencyBlock("sumup", "JPY")).toBe(
         "SumUp cannot take payments in JPY. Choose a different payment provider.",
       );
@@ -32,7 +32,7 @@ describe("payment provider registry", () => {
       );
     });
 
-    test("allows any currency for a provider with no currency list", () => {
+    it("allows any currency for a provider with no currency list", () => {
       expect(PAYMENT_PROVIDERS.stripe.currencies).toBeNull();
       expect(PAYMENT_PROVIDERS.square.currencies).toBeNull();
       for (const currency of ["JPY", "AUD", "gbp"]) {
@@ -41,13 +41,13 @@ describe("payment provider registry", () => {
       }
     });
 
-    test("every provider takes the default GBP site currency", () => {
+    it("every provider takes the default GBP site currency", () => {
       for (const id of PAYMENT_PROVIDER_IDS) {
         expect(providerCurrencyBlock(id, "GBP")).toBeNull();
       }
     });
 
-    test("takes exactly the currencies SumUp's checkout API lists", () => {
+    it("takes exactly the currencies SumUp's checkout API lists", () => {
       expect([...PAYMENT_PROVIDERS.sumup.currencies].sort()).toEqual([
         "BGN",
         "BRL",
@@ -69,7 +69,7 @@ describe("payment provider registry", () => {
     });
   });
 
-  test("records each provider's label and where its order rests", () => {
+  it("records each provider's label and where its order rests", () => {
     expect(PAYMENT_PROVIDERS.square.label).toBe("Square");
     expect(PAYMENT_PROVIDERS.square.orderCarrier).toBe("sealed-bundle");
     expect(PAYMENT_PROVIDERS.stripe.label).toBe("Stripe");
@@ -78,7 +78,7 @@ describe("payment provider registry", () => {
     expect(PAYMENT_PROVIDERS.sumup.orderCarrier).toBe("staged-row");
   });
 
-  test("lists the providers in the order operators see them", () => {
+  it("lists the providers in the order operators see them", () => {
     expect(PAYMENT_PROVIDER_IDS).toEqual(["square", "stripe", "sumup"]);
   });
 
@@ -95,7 +95,7 @@ describe("payment provider registry", () => {
     // Pinned literally, not read back from the registry: an extra event would
     // settle a delivery that never reported a paid session.
     for (const id of PAYMENT_PROVIDER_IDS) {
-      test(`${id} declares exactly its completion events`, () => {
+      it(`${id} declares exactly its completion events`, () => {
         expect(PAYMENT_PROVIDERS[id].checkoutCompletedEventTypes).toEqual(
           COMPLETED[id],
         );
@@ -110,17 +110,17 @@ describe("payment provider registry", () => {
       ),
     );
     for (const { asked, event, sender } of askings) {
-      test(`${asked} ${asked === sender ? "reads" : "ignores"} ${event}`, () => {
+      it(`${asked} ${asked === sender ? "reads" : "ignores"} ${event}`, () => {
         expect(isCheckoutCompletedEvent(asked, event)).toBe(asked === sender);
       });
     }
   });
 
-  test("declares no webhook for SumUp, which sends none", () => {
+  it("declares no webhook for SumUp, which sends none", () => {
     expect(PAYMENT_PROVIDERS.sumup.webhook).toBeNull();
   });
 
-  test("lists the signature header of every provider that signs webhooks", () => {
+  it("lists the signature header of every provider that signs webhooks", () => {
     expect(WEBHOOK_SIGNATURE_HEADERS).toEqual([
       "x-square-hmacsha256-signature",
       "stripe-signature",
@@ -128,7 +128,7 @@ describe("payment provider registry", () => {
   });
 
   describe("every provider fact is declared exactly once", () => {
-    test("names the checkout origins the buyer's form posts to", () => {
+    it("names the checkout origins the buyer's form posts to", () => {
       for (const id of PAYMENT_PROVIDER_IDS) {
         // A provider with no origins would get `form-action 'self'`, and the
         // browser would block the buyer's redirect to its hosted checkout.
@@ -142,7 +142,7 @@ describe("payment provider registry", () => {
     // Pinned literally for the same reason as the origins below: the
     // credentials form masks this field and the save route reads the mask
     // back out of it, so an empty name would quietly break both.
-    test("names the form field each provider's secret arrives in", () => {
+    it("names the form field each provider's secret arrives in", () => {
       expect(
         Object.fromEntries(
           PAYMENT_PROVIDER_IDS.map((id) => [
@@ -160,7 +160,7 @@ describe("payment provider registry", () => {
     // Pinned literally, not read back from the registry: these origins are
     // what lets a buyer's form reach the hosted checkout, so a test that
     // compares the registry with itself would pass on an empty one.
-    test("names Square's checkout hosts, and moves only the API ones", () => {
+    it("names Square's checkout hosts, and moves only the API ones", () => {
       expect(providerCheckoutFormOrigins("square", false)).toEqual([
         "https://square.link",
         "https://checkout.square.site",
@@ -181,7 +181,7 @@ describe("payment provider registry", () => {
       ]);
     });
 
-    test("names the single checkout host of each card provider", () => {
+    it("names the single checkout host of each card provider", () => {
       expect(providerCheckoutFormOrigins("stripe", false)).toEqual([
         "https://checkout.stripe.com",
       ]);
@@ -191,7 +191,7 @@ describe("payment provider registry", () => {
       ]);
     });
 
-    test("falls back to the live origins for a provider with no sandbox", () => {
+    it("falls back to the live origins for a provider with no sandbox", () => {
       expect(providerCheckoutFormOrigins("stripe", true)).toEqual(
         providerCheckoutFormOrigins("stripe", false),
       );
@@ -200,7 +200,7 @@ describe("payment provider registry", () => {
       );
     });
 
-    test("declares a refund capability for every provider", () => {
+    it("declares a refund capability for every provider", () => {
       for (const id of PAYMENT_PROVIDER_IDS) {
         assertArrayIncludes(
           ["keyed", "keyless"],
@@ -209,14 +209,14 @@ describe("payment provider registry", () => {
       }
     });
 
-    test("lists exactly the headers of the providers that send webhooks", () => {
+    it("lists exactly the headers of the providers that send webhooks", () => {
       const headers = PAYMENT_PROVIDER_IDS.map(
         (id) => providerWebhook(id)?.signatureHeader,
       ).filter((header) => header !== undefined);
       expect(WEBHOOK_SIGNATURE_HEADERS).toEqual(headers);
     });
 
-    test("gives every webhook provider its own copy for a domain change", () => {
+    it("gives every webhook provider its own copy for a domain change", () => {
       const keys = mapNotNullish(
         (id: PaymentProviderType) => providerWebhook(id)?.domainChangeFixKey,
       )(PAYMENT_PROVIDER_IDS);

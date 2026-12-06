@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   Badge,
   type BadgeVariant,
@@ -12,7 +12,7 @@ const badgeClass = (variant: BadgeVariant): string => {
 };
 
 describe("Badge", () => {
-  test("each variant renders its own class", () => {
+  it("each variant renders its own class", () => {
     expect(badgeClass("danger")).toBe("badge danger");
     expect(badgeClass("warning")).toBe("badge-warning");
     expect(badgeClass("ok")).toBe("badge-ok");
@@ -20,13 +20,13 @@ describe("Badge", () => {
     expect(badgeClass("alert")).toBe("badge-alert");
   });
 
-  test("a badge without a variant is the plain badge", () => {
+  it("a badge without a variant is the plain badge", () => {
     expect(String(Badge({ children: "Plain" }))).toBe(
       '<span class="badge">Plain</span>',
     );
   });
 
-  test("a status badge shows the on label with the ok pill and the off label with the missing pill", () => {
+  it("a status badge shows the on label with the ok pill and the off label with the missing pill", () => {
     expect(String(statusBadge(true, "Sent", "Not sent"))).toBe(
       '<span class="badge-ok">Sent</span>',
     );

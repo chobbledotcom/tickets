@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type BookingFacts, mapBooking } from "#accounting/mappers.ts";
 import {
   orderModifierLines,
@@ -14,7 +14,7 @@ const world = account("external", "world");
 describe("db > accounting > transfer reads", () => {
   useTransactionalDb();
 
-  test("transfersByEventGroup returns only that event's legs", async () => {
+  it("transfersByEventGroup returns only that event's legs", async () => {
     await postTransfers([
       tx({ eventGroup: "evt-x", reference: "x-sale" }),
       tx({
@@ -32,11 +32,11 @@ describe("db > accounting > transfer reads", () => {
     ]);
   });
 
-  test("orderModifierLines returns nothing for no event groups", async () => {
+  it("orderModifierLines returns nothing for no event groups", async () => {
     expect(await orderModifierLines([])).toEqual(new Map());
   });
 
-  test("orderModifierLines signs each order's modifier legs", async () => {
+  it("orderModifierLines signs each order's modifier legs", async () => {
     await postTransfers([
       tx({
         amount: 100,
@@ -83,7 +83,7 @@ describe("db > accounting > transfer reads", () => {
     );
   });
 
-  test("orderModifierLines adds up several legs of one modifier", async () => {
+  it("orderModifierLines adds up several legs of one modifier", async () => {
     await postTransfers([
       tx({
         amount: 100,
@@ -105,7 +105,7 @@ describe("db > accounting > transfer reads", () => {
     );
   });
 
-  test("orderModifierLines reads back what a booking posted", async () => {
+  it("orderModifierLines reads back what a booking posted", async () => {
     // Round trip through the writer: the leg directions the booking mapper
     // chooses are the ones this read must decode, surcharge and discount both.
     const facts: BookingFacts = {

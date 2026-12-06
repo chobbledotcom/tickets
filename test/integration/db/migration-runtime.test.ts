@@ -1,7 +1,7 @@
 import type { InStatement, TransactionMode } from "@libsql/client";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { executeBatch, getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
@@ -132,7 +132,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
   };
 
   describe("migration behaviour", () => {
-    test("migrates an existing database without taking an inline backup", async () => {
+    it("migrates an existing database without taking an inline backup", async () => {
       using tmpDir = tempDir();
       using _env = withEnv({ LOCAL_STORAGE_PATH: tmpDir.path });
       await getDb().execute(
@@ -151,7 +151,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       expect(files.length).toBe(0);
     });
 
-    test("keeps booking originals when the history key expands to booking lines", async () => {
+    it("keeps booking originals when the history key expands to booking lines", async () => {
       await executeBatch([
         sql`DROP TABLE answers_at_booking`,
         sql`CREATE TABLE answers_at_booking (attendee_id INTEGER NOT NULL,
@@ -177,7 +177,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       await expectSchemaHashStored();
     });
 
-    test("baselining writes nothing when every migration is already recorded", async () => {
+    it("baselining writes nothing when every migration is already recorded", async () => {
       const client = getDb();
       const batch = client.batch.bind(client);
       const written: string[] = [];
@@ -196,7 +196,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       expect(written).toEqual([]);
     });
 
-    test("sends ntfy notification with DB_URL when migration lock is held", async () => {
+    it("sends ntfy notification with DB_URL when migration lock is held", async () => {
       const { fetchStub, restore } = stubNtfyFetch({ DB_URL: TEST_DB_URL });
       using _env = restore;
       using _fetch = fetchStub;
@@ -214,7 +214,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
   });
 
   describe("migration lock TTL", () => {
-    test("fails fast when a concurrent migration holds the lock", async () => {
+    it("fails fast when a concurrent migration holds the lock", async () => {
       const { fetchStub, restore } = stubNtfyFetch();
       using _env = restore;
       using _fetch = fetchStub;
@@ -232,7 +232,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       }
     });
 
-    test("reclaims an expired lock so a stalled migration can complete", async () => {
+    it("reclaims an expired lock so a stalled migration can complete", async () => {
       try {
         using _env = withEnv({
           LOCAL_STORAGE_PATH: undefined,
@@ -252,7 +252,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       }
     });
 
-    test("keeps blocking while a lock is still within its TTL", async () => {
+    it("keeps blocking while a lock is still within its TTL", async () => {
       try {
         await setStaleSchemaAndLock(new Date(freshLockStamp()));
         invalidateInitDbCache();
@@ -263,7 +263,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       }
     });
 
-    test("does not record completion or delete a successor lock after losing ownership", async () => {
+    it("does not record completion or delete a successor lock after losing ownership", async () => {
       const migrations = await loadMigrations();
       const migration = migrations.at(-1)!;
       const originalVerify = migration.verify;
@@ -294,7 +294,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       }
     });
 
-    test("surfaces a lock release failure after otherwise successful work", async () => {
+    it("surfaces a lock release failure after otherwise successful work", async () => {
       await getDb().execute(
         sql`UPDATE settings SET value = 'stale' WHERE key = ${sqlLiteral(DB_SCHEMA_HASH_KEY)}`,
       );
@@ -309,7 +309,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       }
     });
 
-    test("reports migration and lock release failures together", async () => {
+    it("reports migration and lock release failures together", async () => {
       const migrations = await loadMigrations();
       const migration = migrations.at(-1)!;
       const originalUp = migration.up;
@@ -326,7 +326,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       }
     });
 
-    test("reports migration and progress marker failures together", async () => {
+    it("reports migration and progress marker failures together", async () => {
       const migrations = await loadMigrations();
       const [completedMigration, failingMigration] = migrations.slice(-2);
       const originalUp = failingMigration!.up;
@@ -360,7 +360,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
   });
 
   describe("resetDatabase", () => {
-    test("drops all tables", async () => {
+    it("drops all tables", async () => {
       await createTestListing({
         maxAttendees: 50,
         name: "Test Listing",
@@ -394,7 +394,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       );
     });
 
-    test("can reinitialize database after reset", async () => {
+    it("can reinitialize database after reset", async () => {
       await resetDatabase();
       invalidateTestDbCache();
       // resetDatabase() now clears the session cache, so the pre-reset session
@@ -418,7 +418,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       expect(listing.name).toBe("New Listing");
     });
 
-    test("rebuildWipedSchema rebuilds a wiped database directly", async () => {
+    it("rebuildWipedSchema rebuilds a wiped database directly", async () => {
       // The restore path calls this straight after resetDatabase() — with no
       // initDb state check or schema snapshot in between — so it must produce
       // a complete, bootable schema purely from the declarative SCHEMA.
@@ -443,7 +443,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
       expect(listing.name).toBe("Fresh Schema Listing");
     });
 
-    test("fullSchemaCreateStatements builds every table and index from the declaration alone", () => {
+    it("fullSchemaCreateStatements builds every table and index from the declaration alone", () => {
       const statements = fullSchemaCreateStatements();
 
       // One CREATE TABLE per schema table, in SCHEMA (FK-dependency) order.

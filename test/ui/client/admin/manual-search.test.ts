@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type {
   ManualOffline,
   Person,
@@ -47,7 +47,7 @@ const savedListOffline = (active: boolean, saved: boolean) => {
 describe("manual check-in search", () => {
   const { fresh } = useManualCheckinPage();
 
-  test("asks the door's search route and shows what it found", async () => {
+  it("asks the door's search route and shows what it found", async () => {
     const page = fresh(null);
     using fetchStub = stubFetch(
       Response.json({
@@ -83,7 +83,7 @@ describe("manual check-in search", () => {
     expect(page.input.value).toBe("Ada (1 pass)");
   });
 
-  test("tells the door when the search finds nobody or does not work", async () => {
+  it("tells the door when the search finds nobody or does not work", async () => {
     const cases: [string, Response, string, string][] = [
       [
         "nobody matches",
@@ -142,7 +142,7 @@ describe("manual check-in search", () => {
     }
   });
 
-  test("searches the saved list while offline mode settles the door", async () => {
+  it("searches the saved list while offline mode settles the door", async () => {
     const { offline, picked, searched } = savedListOffline(true, true);
     const page = fresh(offline);
     using fetchStub = stubFetch(Response.json({ options: [] }));
@@ -168,7 +168,7 @@ describe("manual check-in search", () => {
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  test("shows no list when the device has no saved list", async () => {
+  it("shows no list when the device has no saved list", async () => {
     const { offline } = savedListOffline(true, false);
     const page = fresh(offline);
     page.input.value = "Ada";
@@ -179,7 +179,7 @@ describe("manual check-in search", () => {
     expect(optionLabels(page)).toEqual([]);
   });
 
-  test("asks the search route while the offline side is idle", async () => {
+  it("asks the search route while the offline side is idle", async () => {
     const { offline, searched } = savedListOffline(false, true);
     const page = fresh(offline);
     using fetchStub = stubFetch(Response.json({ options: [] }));

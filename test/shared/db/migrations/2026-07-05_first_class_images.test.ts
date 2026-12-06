@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { getDb, queryAll } from "#db/client.ts";
 import { getImagesForItem } from "#db/images.ts";
@@ -81,7 +81,7 @@ describeWithEnv(
   "db > migrations > 2026-07-05_first_class_images",
   { db: true },
   () => {
-    test("moves each listing image into a linked first-class record", async () => {
+    it("moves each listing image into a linked first-class record", async () => {
       await addListingImageColumns();
       const pictured = await createTestListing({ name: "Poster listing" });
       const bare = await createTestListing({ name: "Bare listing" });
@@ -118,7 +118,7 @@ describeWithEnv(
       ]);
     });
 
-    test("reuses the full image as thumbnail for listings that predate thumbnails", async () => {
+    it("reuses the full image as thumbnail for listings that predate thumbnails", async () => {
       await addListingImageColumns();
       const listing = await createTestListing({ name: "Pre-thumb listing" });
       await setListingImageColumns(listing.id, "products/full.webp", "");
@@ -130,7 +130,7 @@ describeWithEnv(
       expect(image!.filenameThumb).toBe("products/full.webp");
     });
 
-    test("backfills a database whose listings never had the thumbnail column", async () => {
+    it("backfills a database whose listings never had the thumbnail column", async () => {
       await addListingImageUrlColumn();
       const listing = await createTestListing({ name: "Ancient listing" });
       await getDb().execute(
@@ -145,7 +145,7 @@ describeWithEnv(
       expect(image!.filenameThumb).toBe("products/old.webp");
     });
 
-    test("does not duplicate image records when the rebuild is retried", async () => {
+    it("does not duplicate image records when the rebuild is retried", async () => {
       // A crash between the backfill and the listings rebuild leaves the copied
       // rows behind with the legacy columns still present; the runner re-runs
       // up(), so the second backfill must land on the same rows, not new ones.
@@ -186,14 +186,14 @@ describeWithEnv(
       ]);
     });
 
-    test("is a no-op once the listing image columns are already gone", async () => {
+    it("is a no-op once the listing image columns are already gone", async () => {
       await runMigration();
       await expectListingImageColumnsGone();
       expect(await tableRowCount("images")).toBe(0);
       expect(await imageUseRows()).toEqual([]);
     });
 
-    test("keeps its recorded marker identity", () => {
+    it("keeps its recorded marker identity", () => {
       // The id keys the applied-migrations marker — changing it would re-run
       // the migration on every deployed site — and the description is stored
       // beside it for operators.

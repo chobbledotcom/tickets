@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   addRedirect,
@@ -32,14 +32,14 @@ const ADD = { action: LIST, field: "fromPath", page: `${LIST}/new` };
 
 describeWithEnv("redirects", { db: true }, () => {
   describe("the advanced settings page", () => {
-    test("says how many redirects exist, and links to the full page", async () => {
+    it("says how many redirects exist, and links to the full page", async () => {
       const app = await shopWith();
       const page = (await app.get("/admin/settings-advanced")).html;
       expect(page).toContain("You have 0 redirects set up.");
       expect(page).toContain('<a href="/admin/redirects">Manage redirects</a>');
     });
 
-    test("counts the rows after every add and delete", async () => {
+    it("counts the rows after every add and delete", async () => {
       const app = await shopWith(["/one", "/a"]);
       const counts = [await countShown(app)];
       await addRedirect(app, "/two", "/b");
@@ -52,7 +52,7 @@ describeWithEnv("redirects", { db: true }, () => {
   });
 
   describe("the owner adds a redirect", () => {
-    test("the list shows the from page in lower case without its slash, and the to page as typed", async () => {
+    it("the list shows the from page in lower case without its slash, and the to page as typed", async () => {
       const app = await shopWith();
       const landed = await addRedirect(app, "  /Old-Page/ ", "/New-Page?x=1");
       expect(landed.html).toContain("Redirect created");
@@ -66,7 +66,7 @@ describeWithEnv("redirects", { db: true }, () => {
       );
     });
 
-    test("a wrong token and a visitor who is not logged in both add nothing", async () => {
+    it("a wrong token and a visitor who is not logged in both add nothing", async () => {
       const app = await shopWith();
       expect((await sendWithWrongToken(app, ADD, "/x")).status).toBe(403);
       const outside = await sendLoggedOut(ADD, "/x");
@@ -93,7 +93,7 @@ describeWithEnv("redirects", { db: true }, () => {
     ];
     /* jscpd:ignore-end */
 
-    test("each refusal says why", async () => {
+    it("each refusal says why", async () => {
       const app = await shopWith();
       const said: string[] = [];
       for (const [from, to] of REFUSALS) {
@@ -105,14 +105,14 @@ describeWithEnv("redirects", { db: true }, () => {
       await expectNoRedirects(app);
     });
 
-    test("an address longer than the box allows is refused", async () => {
+    it("an address longer than the box allows is refused", async () => {
       const app = await shopWith();
       expect(await refusedWith(app, `/${"a".repeat(250)}`, "/b")).toContain(
         "250 characters",
       );
     });
 
-    test("a second redirect from the same page is refused, however it is written", async () => {
+    it("a second redirect from the same page is refused, however it is written", async () => {
       const app = await shopWith(["/old", "/a"]);
       expect(await refusedWith(app, "/OLD/", "/b")).toBe(
         t("redirects.error.from_taken"),
@@ -121,7 +121,7 @@ describeWithEnv("redirects", { db: true }, () => {
       expect(await countShown(app)).toBe("1 redirect");
     });
 
-    test("a redirect that would meet another redirect is refused, so no chain forms", async () => {
+    it("a redirect that would meet another redirect is refused, so no chain forms", async () => {
       const app = await shopWith(["/a", "/b"]);
       /* jscpd:ignore-start -- a list of strings, not code */
       const sent: [string, string, string][] = [
@@ -137,14 +137,14 @@ describeWithEnv("redirects", { db: true }, () => {
       expect(await listedRedirects(app)).toEqual([["/a", "/b"]]);
     });
 
-    test("a redirect to another site is not a redirect to a page that already redirects", async () => {
+    it("a redirect to another site is not a redirect to a page that already redirects", async () => {
       const app = await shopWith(["/a", "/b"], ["/c", "https://example.com/a"]);
       expect(await listedRedirects(app)).toHaveLength(2);
     });
   });
 
   describe("a visitor asks for a missing page", () => {
-    test("gets a 301 to the to page, whatever the case, trailing slash, and query", async () => {
+    it("gets a 301 to the to page, whatever the case, trailing slash, and query", async () => {
       await shopWith(["/old-page", "/new-page?from=old"]);
       const sent = await Promise.all(
         ["/old-page", "/OLD-Page", "/old-page/", "/old-page?utm=x"].map(
@@ -154,7 +154,7 @@ describeWithEnv("redirects", { db: true }, () => {
       expect(sent).toEqual(Array(4).fill([301, "/new-page?from=old"]));
     });
 
-    test("gets a 301 to a whole external address as saved, and keeps the iframe marker only on this site", async () => {
+    it("gets a 301 to a whole external address as saved, and keeps the iframe marker only on this site", async () => {
       await shopWith(
         ["/away", "https://example.com/page?a=b#c"],
         ["/old", "/new"],
@@ -173,7 +173,7 @@ describeWithEnv("redirects", { db: true }, () => {
       ]);
     });
 
-    test("sends a to page with any character as a valid address", async () => {
+    it("sends a to page with any character as a valid address", async () => {
       await shopWith(
         ["/a", "/日本語?q=ü#x"],
         ["/b", "https://EXAMPLE.com/日本 a"],
@@ -194,7 +194,7 @@ describeWithEnv("redirects", { db: true }, () => {
       ]);
     });
 
-    test("answers a 301 with no body, the site's security headers, and no browser cache", async () => {
+    it("answers a 301 with no body, the site's security headers, and no browser cache", async () => {
       await shopWith(["/old", "/new"]);
       const answer = await visit("/old");
       expect(answer.status).toBe(301);
@@ -209,7 +209,7 @@ describeWithEnv("redirects", { db: true }, () => {
       expect(answer.headers.get("x-frame-options")).toBe("DENY");
     });
 
-    test("is redirected from a listing address that no longer exists", async () => {
+    it("is redirected from a listing address that no longer exists", async () => {
       await shopWith(["/ticket/old-slug", "/ticket/new-slug"]);
       expect(await sentFrom("/ticket/old-slug")).toEqual([
         301,
@@ -217,13 +217,13 @@ describeWithEnv("redirects", { db: true }, () => {
       ]);
     });
 
-    test("is redirected on a HEAD request and not on a POST", async () => {
+    it("is redirected on a HEAD request and not on a POST", async () => {
       await shopWith(["/old", "/new"]);
       expect((await sentFrom("/old", "HEAD"))[0]).toBe(301);
       expect((await sentFrom("/old", "POST"))[0]).not.toBe(301);
     });
 
-    test("still gets a 404 for a page with no redirect, and for the admin pages and the API", async () => {
+    it("still gets a 404 for a page with no redirect, and for the admin pages and the API", async () => {
       await shopWith(["/old", "/new"]);
       expect(
         (
@@ -237,7 +237,7 @@ describeWithEnv("redirects", { db: true }, () => {
       expect((await sentFrom("/other"))[0]).toBe(404);
     });
 
-    test("is not redirected from a page that exists", async () => {
+    it("is not redirected from a page that exists", async () => {
       const app = await shopWith();
       const listing = await addListing(await openApi(app), {
         max_attendees: 5,
@@ -249,7 +249,7 @@ describeWithEnv("redirects", { db: true }, () => {
   });
 
   describe("the owner deletes a redirect", () => {
-    test("the missing page answers 404 again and the count falls", async () => {
+    it("the missing page answers 404 again and the count falls", async () => {
       const app = await shopWith(["/old", "/new"]);
       expect((await sentFrom("/old"))[0]).toBe(301);
 
@@ -263,7 +263,7 @@ describeWithEnv("redirects", { db: true }, () => {
       );
     });
 
-    test("a wrong confirmation deletes nothing", async () => {
+    it("a wrong confirmation deletes nothing", async () => {
       const app = await shopWith(["/old", "/new"]);
       expect((await deleteRedirect(app, "/old", "/other")).status).not.toBe(
         404,
@@ -272,12 +272,12 @@ describeWithEnv("redirects", { db: true }, () => {
       expect((await sentFrom("/old"))[0]).toBe(301);
     });
 
-    test("a redirect that is gone answers 404 on its delete page", async () => {
+    it("a redirect that is gone answers 404 on its delete page", async () => {
       const app = await shopWith();
       expect((await app.get(`${LIST}/999/delete`)).status).toBe(404);
     });
 
-    test("the deleted page, and the page it entered, can get a redirect", async () => {
+    it("the deleted page, and the page it entered, can get a redirect", async () => {
       const app = await shopWith(["/old", "/new"]);
       await deleteRedirect(app, "/old");
       await addRedirect(app, "/old", "/newer");

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { publicDailyParentWithMondayChild } from "#test/features/api/listings/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -17,26 +17,26 @@ describeWithEnv(
   "server > parents booking — JSON API availability",
   { db: true, triggers: true },
   () => {
-    test("a child listing availability endpoint is not bookable (404)", async () => {
+    it("a child listing availability endpoint is not bookable (404)", async () => {
       await enablePublicApi();
       const { child } = await makeParent();
       const res = await apiGet(`/api/listings/${child.slug}/availability`);
       expect(res.status).toBe(404);
     });
 
-    test("a parent with no bookable child reports unavailable in API availability", async () => {
+    it("a parent with no bookable child reports unavailable in API availability", async () => {
       await enablePublicApi();
       const { parent } = await makeParent({ children: [{ maxAttendees: 0 }] });
       expect((await availabilityJson(parent.slug)).available).toBe(false);
     });
 
-    test("a parent with a bookable child stays available in API availability", async () => {
+    it("a parent with a bookable child stays available in API availability", async () => {
       await enablePublicApi();
       const { parent } = await makeParent();
       expect((await availabilityJson(parent.slug)).available).toBe(true);
     });
 
-    test("API availability of a parent reports per-child availability", async () => {
+    it("API availability of a parent reports per-child availability", async () => {
       await enablePublicApi();
       const { parent, children } = await makeParent({
         children: [{}, { maxAttendees: 0 }],
@@ -50,7 +50,7 @@ describeWithEnv(
       );
     });
 
-    test("API availability reports an inactive child unavailable", async () => {
+    it("API availability reports an inactive child unavailable", async () => {
       await enablePublicApi();
       // A second active child keeps the parent itself bookable, so the response
       // carries the per-child availability array. The inactive child has spare
@@ -65,7 +65,7 @@ describeWithEnv(
       );
     });
 
-    test("API availability reports a registration-closed child unavailable", async () => {
+    it("API availability reports a registration-closed child unavailable", async () => {
       await enablePublicApi();
       // The second child's registration has closed (closes_at in the past); like
       // the inactive case it has spare capacity but the fold rejects it
@@ -83,7 +83,7 @@ describeWithEnv(
       );
     });
 
-    test("API availability of a daily parent with no date reports per-child availability", async () => {
+    it("API availability of a daily parent with no date reports per-child availability", async () => {
       await enablePublicApi();
       // No `date` query param: a daily child's availability is checked date-less
       // (its own cumulative capacity), so a client still sees which children
@@ -97,7 +97,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a daily parent's availability is false for a date no child can serve", async () => {
+    it("a daily parent's availability is false for a date no child can serve", async () => {
       // The parent is bookable every weekday, but its only (daily) child is
       // bookable only on Mondays. A date the child cannot serve must report
       // `available: false` even though the parent's OWN row has capacity — the
@@ -118,7 +118,7 @@ describeWithEnv(
       );
     });
 
-    test("API availability reports a daily child unavailable when it can't serve the date", async () => {
+    it("API availability reports a daily child unavailable when it can't serve the date", async () => {
       await enablePublicApi();
       // Parent has two daily children: A serves all days, B serves only Monday.
       // When the buyer picks a non-Monday date, childA is available but childB

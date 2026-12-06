@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
@@ -55,32 +55,32 @@ describeWithEnv(
   { db: true, env: { NTFY_URL: undefined }, triggers: true },
   () => {
     describe("GET /admin/calendar", () => {
-      test("renders calendar page when authenticated", async () => {
+      it("renders calendar page when authenticated", async () => {
         const response = await fetchCalendarResponse();
         await expectHtmlResponse(response, 200, "Calendar", 'id="attendees"');
       });
 
-      test("shows empty dropdown when no daily listings exist", async () => {
+      it("shows empty dropdown when no daily listings exist", async () => {
         await createTestListing({ name: "Standard Listing" });
         const html = await fetchCalendarHtml();
         assertStringIncludes(html, "Select a date");
       });
 
-      test("shows available dates from daily listings", async () => {
+      it("shows available dates from daily listings", async () => {
         await createDailyTestListing();
         const html = await fetchCalendarHtml();
         // Should contain at least one date option
         assertStringIncludes(html, "disabled");
       });
 
-      test("includes attendee dates in dropdown", async () => {
+      it("includes attendee dates in dropdown", async () => {
         const { date } = await setupDailyBooking();
         const html = await fetchCalendarHtml();
         // The date with a booking should be selectable (not disabled)
         assertStringIncludes(html, `date=${date}`);
       });
 
-      test("marks every day of a multi-day booking as selectable", async () => {
+      it("marks every day of a multi-day booking as selectable", async () => {
         const start = tomorrow();
         const secondDay = addDays(start, 1);
         const listing = await createDailyTestListing({ durationDays: 2 });
@@ -102,7 +102,7 @@ describeWithEnv(
         );
       });
 
-      test("filters attendees by date parameter", async () => {
+      it("filters attendees by date parameter", async () => {
         const date1 = addDays(testDate(todayInTz("UTC")), 1);
         const date2 = addDays(testDate(todayInTz("UTC")), 2);
         const listing = await createDailyTestListing();
@@ -122,7 +122,7 @@ describeWithEnv(
         assert(!html.includes("User B"));
       });
 
-      test("shows attendees from multiple daily listings for same date", async () => {
+      it("shows attendees from multiple daily listings for same date", async () => {
         const { listing1, listing2, date } = await setupTwoDailyBookings();
 
         const html = await fetchCalendarHtml(`/admin/calendar?date=${date}`);
@@ -135,14 +135,14 @@ describeWithEnv(
         ]);
       });
 
-      test("links listing name to listing page", async () => {
+      it("links listing name to listing page", async () => {
         const { listing, date } = await setupDailyBooking();
 
         const html = await fetchCalendarHtml(`/admin/calendar?date=${date}`);
         assertStringIncludes(html, `href="/admin/listing/${listing.id}"`);
       });
 
-      test("shows Export CSV link when attendees exist for date", async () => {
+      it("shows Export CSV link when attendees exist for date", async () => {
         const { date } = await setupDailyBooking();
 
         const html = await fetchCalendarHtml(`/admin/calendar?date=${date}`);
@@ -152,7 +152,7 @@ describeWithEnv(
         ]);
       });
 
-      test("does not show Export CSV link when no attendees for date", async () => {
+      it("does not show Export CSV link when no attendees for date", async () => {
         const validDate = tomorrow();
         await createDailyTestListing();
 
@@ -162,7 +162,7 @@ describeWithEnv(
         assert(!html.includes("Export CSV"));
       });
 
-      test("ignores invalid date parameter", async () => {
+      it("ignores invalid date parameter", async () => {
         const response = await fetchCalendarResponse(
           "/admin/calendar?date=invalid",
         );
@@ -173,7 +173,7 @@ describeWithEnv(
         );
       });
 
-      test("excludes standard listings without a date from the date picker", async () => {
+      it("excludes standard listings without a date from the date picker", async () => {
         await createTestListing({ name: "Standard Listing" });
         const html = await fetchCalendarHtml();
         // A dateless standard listing contributes no selectable date…
@@ -182,28 +182,28 @@ describeWithEnv(
         assertStringIncludes(html, "Standard Listing");
       });
 
-      test("shows standard listing date in dropdown", async () => {
+      it("shows standard listing date in dropdown", async () => {
         await createTestListing({ date: "2026-06-15T14:00", name: "Concert" });
         const html = await fetchCalendarHtml();
         // Standard listing date appears as a formatted label in the dropdown
         assertStringIncludes(html, "Monday 15 June 2026");
       });
 
-      test("shows standard listing attendees when date is selected", async () => {
+      it("shows standard listing attendees when date is selected", async () => {
         await setupStandardConcertBooking();
 
         const html = await fetchCalendarHtml("/admin/calendar?date=2026-06-15");
         expectIncludesAll(html, ["Concert Fan", "Concert"]);
       });
 
-      test("does not show standard listing attendees on wrong date", async () => {
+      it("does not show standard listing attendees on wrong date", async () => {
         await setupStandardConcertBooking();
 
         const html = await fetchCalendarHtml("/admin/calendar?date=2026-06-16");
         assert(!html.includes("Concert Fan"));
       });
 
-      test("shows mixed daily and standard listing attendees for same date", async () => {
+      it("shows mixed daily and standard listing attendees for same date", async () => {
         const listingDate = addDays(testDate(todayInTz("UTC")), 3);
         const { dailyListing } = await setupMixedBookings(listingDate);
 
@@ -218,7 +218,7 @@ describeWithEnv(
         ]);
       });
 
-      test("marks standard listing date as having bookings when attendees exist", async () => {
+      it("marks standard listing date as having bookings when attendees exist", async () => {
         const listing = await createTestListing({
           date: "2026-06-15T14:00",
           name: "Concert",
@@ -233,7 +233,7 @@ describeWithEnv(
         assertStringIncludes(html, "date=2026-06-15");
       });
 
-      test("shows multiple standard listings on same date", async () => {
+      it("shows multiple standard listings on same date", async () => {
         const listing1 = await createTestListing({
           date: "2026-06-15T10:00",
           name: "Morning Concert",
@@ -260,7 +260,7 @@ describeWithEnv(
         ]);
       });
 
-      test("does not show standard attendees when no standard listings match date", async () => {
+      it("does not show standard attendees when no standard listings match date", async () => {
         const listing = await createTestListing({
           date: "2026-06-15T14:00",
           name: "Concert",
@@ -275,7 +275,7 @@ describeWithEnv(
         assert(!html.includes("Concert Fan"));
       });
 
-      test("standard listing date without attendees shows as disabled", async () => {
+      it("standard listing date without attendees shows as disabled", async () => {
         await createTestListing({
           date: "2026-06-15T14:00",
           name: "Empty Listing",
@@ -289,17 +289,17 @@ describeWithEnv(
         );
       });
 
-      test("renders the calendar grid", async () => {
+      it("renders the calendar grid", async () => {
         const html = await fetchCalendarHtml();
         expectIncludesAll(html, ['class="calendar"', "calendar-grid"]);
       });
 
-      test("the cal parameter sets the displayed month", async () => {
+      it("the cal parameter sets the displayed month", async () => {
         const html = await fetchCalendarHtml("/admin/calendar?cal=2027-03");
         expect(html).toMatch(/<option selected[^>]*>March 2027<\/option>/);
       });
 
-      test("invalid cal parameter is ignored", async () => {
+      it("invalid cal parameter is ignored", async () => {
         // cal=bogus is rejected, so the month falls back to the selected date.
         const html = await fetchCalendarHtml(
           "/admin/calendar?date=2027-05-15&cal=bogus",
@@ -307,7 +307,7 @@ describeWithEnv(
         expect(html).toMatch(/<option selected[^>]*>May 2027<\/option>/);
       });
 
-      test("a booked date is a clickable day link in the grid", async () => {
+      it("a booked date is a clickable day link in the grid", async () => {
         const { date } = await setupDailyBooking();
         const html = await fetchCalendarHtml(`/admin/calendar?date=${date}`);
         assertStringIncludes(
@@ -316,7 +316,7 @@ describeWithEnv(
         );
       });
 
-      test("paging months keeps the selected date's attendees", async () => {
+      it("paging months keeps the selected date's attendees", async () => {
         const { date } = await setupDailyBooking();
         // Page to a far-away month while a date is selected; the selection
         // (and its attendees) must survive the month change.
@@ -327,7 +327,7 @@ describeWithEnv(
         expect(html).toMatch(/<option selected[^>]*>January 2030<\/option>/);
       });
 
-      test("does not show cancelled (no-quantity) standard bookings", async () => {
+      it("does not show cancelled (no-quantity) standard bookings", async () => {
         const listing = await createTestListing({
           date: "2026-06-15T14:00",
           name: "Concert",
@@ -346,7 +346,7 @@ describeWithEnv(
         assert(!html.includes("Ghost Fan"));
       });
 
-      test("lists logistics agents in the calendar filter bar", async () => {
+      it("lists logistics agents in the calendar filter bar", async () => {
         await withSetting(featureSetting("logistics"), async () => {
           await makeVan("Van One");
           const { date } = await setupDailyBooking();
@@ -356,7 +356,7 @@ describeWithEnv(
         });
       });
 
-      test("filters attendees by agent parameter", async () => {
+      it("filters attendees by agent parameter", async () => {
         await withSetting(featureSetting("logistics"), async () => {
           const vanOne = await makeVan("Van One");
           const vanTwo = await makeVan("Van Two");

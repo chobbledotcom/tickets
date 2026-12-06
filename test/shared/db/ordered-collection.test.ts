@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { execute, queryAll, queryOne, withTransaction } from "#db/client.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
@@ -65,7 +65,7 @@ const insertPageItem = (
   );
 
 describeWithEnv("db > ordered collection", { db: true }, () => {
-  test("appends and arranges a flat scalar-key collection", async () => {
+  it("appends and arranges a flat scalar-key collection", async () => {
     const first = await insertStatus(4);
     const second = await insertStatus(0);
 
@@ -78,7 +78,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     expect(await statusOrder(first)).toBe(1);
   });
 
-  test("arranges from the collection's starting order", async () => {
+  it("arranges from the collection's starting order", async () => {
     const first = await insertAnswer(50, 7);
     const second = await insertAnswer(50, 3);
     const third = await insertAnswer(50, 9);
@@ -96,7 +96,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     ]);
   });
 
-  test("computes and appends order inside one scope", async () => {
+  it("computes and appends order inside one scope", async () => {
     await insertAnswer(10, 2);
     const appended = await insertAnswer(10, 0);
     await insertAnswer(20, 99);
@@ -120,7 +120,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
       1,
     ],
   ] as const) {
-    test(title, async () => {
+    it(title, async () => {
       const appended = await insertAnswer(30, 0);
 
       expect(await collection.next({ scope: 40 })).toBe(start);
@@ -133,7 +133,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     });
   }
 
-  test("arranges composite keys without changing the same id in another scope", async () => {
+  it("arranges composite keys without changing the same id in another scope", async () => {
     await insertPageItem(1, "listing", 7, 10);
     await insertPageItem(1, "group", 7, 20);
     await insertPageItem(2, "listing", 7, 30);
@@ -160,7 +160,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     ]);
   });
 
-  test("appends a composite key after every different sibling", async () => {
+  it("appends a composite key after every different sibling", async () => {
     await insertPageItem(3, "listing", 8, 4);
     await insertPageItem(3, "group", 7, 5);
     await insertPageItem(3, "listing", 7, 0);
@@ -175,7 +175,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     ).toEqual({ sort_order: 6 });
   });
 
-  test("invalidates table caches after an arrange", async () => {
+  it("invalidates table caches after an arrange", async () => {
     const first = await insertStatus(4);
     const second = await insertStatus(5);
     let invalidations = 0;
@@ -191,7 +191,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     }
   });
 
-  test("leaves a key in another scope alone", async () => {
+  it("leaves a key in another scope alone", async () => {
     const first = await insertAnswer(1, 10);
     const otherScope = await insertAnswer(2, 20);
 
@@ -207,7 +207,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     ]);
   });
 
-  test("uses a caller-owned transaction for next order and append", async () => {
+  it("uses a caller-owned transaction for next order and append", async () => {
     const first = await insertStatus(8);
     const second = await withTransaction(async (transaction) => {
       const result = await transaction.execute(
@@ -224,7 +224,7 @@ describeWithEnv("db > ordered collection", { db: true }, () => {
     expect(await statusOrder(first)).toBe(1);
   });
 
-  test("reads the next order inside a scope of two columns", async () => {
+  it("reads the next order inside a scope of two columns", async () => {
     const itemsOfOneType = defineOrderedCollection({
       key: "item_id",
       scope: ["page_id", "item_type"] as const,

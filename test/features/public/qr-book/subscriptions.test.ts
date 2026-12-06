@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { updateListing } from "#db/listings/records.ts";
 import { t } from "#i18n";
@@ -19,7 +19,7 @@ import { scanRequest } from "./helpers.ts";
 
 describeWithEnv("subscription QR checkout", { db: true }, () => {
   for (const value of [0, 1000]) {
-    test(
+    it(
       value === 0
         ? "refuses a signed zero subscription value before contacting Stripe"
         : "starts a nonzero subscription QR checkout through the real provider",
@@ -71,7 +71,7 @@ describeWithEnv("subscription QR checkout", { db: true }, () => {
     );
   }
 
-  test("refuses a subscription QR checkout on a site that pays through SumUp", async () => {
+  it("refuses a subscription QR checkout on a site that pays through SumUp", async () => {
     await setupStripe();
     await enableFeature("subscriptions");
     const listing = await createTestListing({

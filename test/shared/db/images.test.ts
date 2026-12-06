@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { executeBatch, queryAll, withTransaction } from "#db/client.ts";
 import {
   addPageImageUrls,
@@ -137,7 +137,7 @@ describeWithEnv("db > images", { db: true }, () => {
   const errors = setupErrorSpy();
 
   describe("image metadata", () => {
-    test("stores free text encrypted and decrypts image reads", async () => {
+    it("stores free text encrypted and decrypts image reads", async () => {
       const image = await makeImage("Hero", {
         altText: "A stage lit in red",
         filename: "hero.webp",
@@ -166,7 +166,7 @@ describeWithEnv("db > images", { db: true }, () => {
     });
 
     for (const brokenImage of brokenImageCases) {
-      test(brokenImage.title, async () => {
+      it(brokenImage.title, async () => {
         const id = await brokenImage.insertImage();
 
         const images = await getAllImages();
@@ -180,7 +180,7 @@ describeWithEnv("db > images", { db: true }, () => {
 
   describe("item links", () => {
     for (const projection of projectionCases) {
-      test(projection.title, async () => {
+      it(projection.title, async () => {
         const listing = await createTestListing({ name: projection.title });
         const imageId = projection.broken
           ? await insertBrokenImageWithGoodThumb()
@@ -204,7 +204,7 @@ describeWithEnv("db > images", { db: true }, () => {
       });
     }
 
-    test("uses the declared table for page and news targets", () => {
+    it("uses the declared table for page and news targets", () => {
       const statement = sql`${itemLinkTargets.existsSql("news", 7)} AND ${itemLinkTargets.existsSql("page", 8)}`;
       expect(statement.sql).toBe(
         "EXISTS (SELECT 1 FROM news_posts WHERE id = ?1)" +
@@ -213,7 +213,7 @@ describeWithEnv("db > images", { db: true }, () => {
       expect(statement.args).toEqual([7, 8]);
     });
 
-    test("returns empty image fields for an item without an image", async () => {
+    it("returns empty image fields for an item without an image", async () => {
       expect(await getImageFilenamesForItem("listing", 9999)).toEqual({
         imageAltText: "",
         imageThumbUrl: "",
@@ -221,7 +221,7 @@ describeWithEnv("db > images", { db: true }, () => {
       });
     });
 
-    test("reads the chosen images in the submitted order", async () => {
+    it("reads the chosen images in the submitted order", async () => {
       const { first, second } = await createImagePair("Chosen");
 
       expect(
@@ -241,7 +241,7 @@ describeWithEnv("db > images", { db: true }, () => {
       expect(await getImagesByIds([])).toEqual([]);
     });
 
-    test("rolls back image links when the transaction fails", async () => {
+    it("rolls back image links when the transaction fails", async () => {
       const listing = await createTestListing({ name: "Rollback listing" });
       const image = await makeImage("Rollback");
 
@@ -260,7 +260,7 @@ describeWithEnv("db > images", { db: true }, () => {
       expect(await linkedImageIds("listing", listing.id)).toEqual([]);
     });
 
-    test("sets one item's ordered images through the collection path", async () => {
+    it("sets one item's ordered images through the collection path", async () => {
       const listing = await createTestListing({ name: "Poster listing" });
       const { first, second } = await createImagePair("Poster");
 
@@ -283,7 +283,7 @@ describeWithEnv("db > images", { db: true }, () => {
       expect(await linkedImageIds("listing", listing.id)).toEqual([]);
     });
 
-    test("appends one image link at the next item sort order", async () => {
+    it("appends one image link at the next item sort order", async () => {
       const {
         linked: existing,
         listing,
@@ -315,7 +315,7 @@ describeWithEnv("db > images", { db: true }, () => {
       );
     });
 
-    test("sets all item links for one image and appends to existing item order", async () => {
+    it("sets all item links for one image and appends to existing item order", async () => {
       const { group, image, listing } = await linkedItemSet("Linked");
       const existing = await makeImage("Existing");
       await setImagesForItem({
@@ -367,7 +367,7 @@ describeWithEnv("db > images", { db: true }, () => {
       expect(await linkedImageIds("group", group.id)).toEqual([]);
     });
 
-    test("preserves existing item image order when saving one image's links", async () => {
+    it("preserves existing item image order when saving one image's links", async () => {
       const listing = await createTestListing({ name: "Stable listing" });
       const edited = await makeImage("Edited");
       const trailing = await makeImage("Trailing");
@@ -381,7 +381,7 @@ describeWithEnv("db > images", { db: true }, () => {
       ]);
     });
 
-    test("clears every link for an image when saving no item links", async () => {
+    it("clears every link for an image when saving no item links", async () => {
       const { group, image, listing } = await linkedItemSet("Unlinked");
       await setItemsForImage(image.id, [
         { id: listing.id, kind: "listing" },
@@ -402,7 +402,7 @@ describeWithEnv("db > images", { db: true }, () => {
         (a, b) => a[0] - b[0],
       );
 
-    test("writes one ticket page's references into the request's page-image slot", async () => {
+    it("writes one ticket page's references into the request's page-image slot", async () => {
       const poster = await makeImage("Poster");
       const kit = await makeImage("Kit");
       const coast = await makeImage("Coast");
@@ -442,7 +442,7 @@ describeWithEnv("db > images", { db: true }, () => {
       });
     });
 
-    test("adds one page's urls beside an earlier loader's", async () => {
+    it("adds one page's urls beside an earlier loader's", async () => {
       const poster = await makeImage("Poster");
       const anchor = await makeImage("Anchor");
 
@@ -461,7 +461,7 @@ describeWithEnv("db > images", { db: true }, () => {
       });
     });
 
-    test("writes an empty slot when no text names an image", async () => {
+    it("writes an empty slot when no text names an image", async () => {
       await withRequestContext(async () => {
         await addTicketPageImageUrls({
           listings: [{ listing: { description: null } }],
@@ -473,7 +473,7 @@ describeWithEnv("db > images", { db: true }, () => {
       });
     });
 
-    test("stays silent outside a request", async () => {
+    it("stays silent outside a request", async () => {
       await addPageImageUrls(["![Poster](img#1)"]);
       await addTicketPageImageUrls({
         listings: [],
@@ -486,7 +486,7 @@ describeWithEnv("db > images", { db: true }, () => {
   });
 
   describe("image urls for references", () => {
-    test("answers an overlong img# reference with no image", async () => {
+    it("answers an overlong img# reference with no image", async () => {
       // A 400-digit id overflows to Infinity, which no binder accepts.
       const urls = await imageUrlsFor([`![Poster](img#${"9".repeat(400)})`]);
 

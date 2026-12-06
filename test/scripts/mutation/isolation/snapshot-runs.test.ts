@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { runIsolatedMutationCommand } from "#scripts/mutation/isolation.ts";
 import { writeRunRecord } from "#scripts/mutation/isolation-records.ts";
@@ -37,7 +37,7 @@ import {
 } from "./helpers.ts";
 
 describe("running mutation inside a snapshot", () => {
-  test("runs mutation in a copied snapshot and records the exit code", async () => {
+  it("runs mutation in a copied snapshot and records the exit code", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(7);\n");
 
@@ -67,7 +67,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("throws away the snapshot once the run has ended", async () => {
+  it("throws away the snapshot once the run has ended", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -83,7 +83,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("reports a snapshot it cannot throw away", async () => {
+  it("reports a snapshot it cannot throw away", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -100,7 +100,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("says nothing when the snapshot is already gone", async () => {
+  it("says nothing when the snapshot is already gone", async () => {
     await withTempDir(async (root) => {
       // The child tidies its own snapshot away before the run ends.
       await writeFakeMutationScript(
@@ -117,7 +117,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("clears out runs that ended earlier before starting a new one", async () => {
+  it("clears out runs that ended earlier before starting a new one", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
       const old = markFinished(newRunRecord(createRunId(), [], root), 0);
@@ -132,7 +132,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("tells the child it is running inside a snapshot", async () => {
+  it("tells the child it is running inside a snapshot", async () => {
     await withTempDir(async (root) => {
       const starts: Deno.CommandOptions[] = [];
       using _command = stubCommand(finishedChild(42_426), starts);
@@ -143,7 +143,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("keeps its folder claimed against a clean while the run is going", async () => {
+  it("keeps its folder claimed against a clean while the run is going", async () => {
     await withTempDir(async (root) => {
       const child = controlledChild(42_427, () => {});
       using _command = stubCommand(child.child);
@@ -162,7 +162,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("gives up waiting when no run record ever appears", async () => {
+  it("gives up waiting when no run record ever appears", async () => {
     await withTempDir(async (root) => {
       await expect(
         waitForRecord(root, (records) => records[0], "no record", 2),
@@ -170,7 +170,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("records a failed run when snapshot copying throws a plain value", async () => {
+  it("records a failed run when snapshot copying throws a plain value", async () => {
     await withTempDir(async (root) => {
       const run = await capturePlainSnapshotFailure(root);
       const record = await readOnlyRunRecord(root);
@@ -181,7 +181,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("keeps the original failure when the failed record cannot be rewritten", async () => {
+  it("keeps the original failure when the failed record cannot be rewritten", async () => {
     await withTempDir(async (root) => {
       let copyFailed = false;
       const run = await (async () => {
@@ -199,7 +199,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("stops the child when recording its pid fails", async () => {
+  it("stops the child when recording its pid fails", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -223,7 +223,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("publishes the pid-less record the moment the child ends", async () => {
+  it("publishes the pid-less record the moment the child ends", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
       const written: {
@@ -265,7 +265,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("records failure when starting the snapshot child throws", async () => {
+  it("records failure when starting the snapshot child throws", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(root, "Deno.exit(0);\n");
 
@@ -289,7 +289,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("a conclusive child's summary lands in the tracked journal", async () => {
+  it("a conclusive child's summary lands in the tracked journal", async () => {
     await withTempDir(async (root) => {
       // The journal lives inside the checkout's scripts/mutation/, which a
       // real checkout always carries; the temp root needs it made here.
@@ -333,7 +333,7 @@ describe("running mutation inside a snapshot", () => {
     });
   });
 
-  test("a journal it cannot write is reported and the verdict stands", async () => {
+  it("a journal it cannot write is reported and the verdict stands", async () => {
     await withTempDir(async (root) => {
       await writeFakeMutationScript(
         root,

@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { builderApi } from "#shared/builder.ts";
 import {
   dryRunOrFetchText,
@@ -33,7 +33,7 @@ describeWithEnv(
   "site-build dry run",
   { db: true, env: { BUNNY_API_KEY: "test-key", CAN_BUILD_SITES: "true" } },
   () => {
-    test("draws successive ids for successive canned creations", async () => {
+    it("draws successive ids for successive canned creations", async () => {
       using _env = withDryRunEnv();
       using _network = noNetwork();
 
@@ -58,7 +58,7 @@ describeWithEnv(
       });
     });
 
-    test("answers a mapped call with a canned 200", async () => {
+    it("answers a mapped call with a canned 200", async () => {
       using _env = withDryRunEnv();
       using _network = noNetwork();
 
@@ -74,7 +74,7 @@ describeWithEnv(
       expect(response.text).toBe("{}");
     });
 
-    test("answers a database token request with the canned token", async () => {
+    it("answers a database token request with the canned token", async () => {
       using _env = withDryRunEnv();
       using _network = noNetwork();
 
@@ -90,7 +90,7 @@ describeWithEnv(
       });
     });
 
-    test("answers a database read with an id-derived canned URL", async () => {
+    it("answers a database read with an id-derived canned URL", async () => {
       using _env = withDryRunEnv();
       using _network = noNetwork();
 
@@ -110,7 +110,7 @@ describeWithEnv(
       });
     });
 
-    test("counts every canned call against the subrequest budget", async () => {
+    it("counts every canned call against the subrequest budget", async () => {
       using _env = withDryRunEnv();
       using _network = noNetwork();
       const { getSubrequestUsage, runWithSubrequestBudget } = await import(
@@ -127,7 +127,7 @@ describeWithEnv(
       expect(await usage).toBe(1);
     });
 
-    test("builds and retains a whole site through the canned surface", async () => {
+    it("builds and retains a whole site through the canned surface", async () => {
       using _env = withDryRunEnv();
       using _network = noNetwork();
       let retained = 0;
@@ -147,7 +147,7 @@ describeWithEnv(
       expect(retainedId.value).toBeGreaterThan(0);
     });
 
-    test("performs the real fetch for a URL outside the surface", async () => {
+    it("performs the real fetch for a URL outside the surface", async () => {
       using _env = withDryRunEnv();
       using _network = stubFetch(() => new Response("{}", { status: 200 }));
 
@@ -160,7 +160,7 @@ describeWithEnv(
       expect(response.ok).toBe(true);
     });
 
-    test("performs the real fetch for an unmapped URL inside a build", async () => {
+    it("performs the real fetch for an unmapped URL inside a build", async () => {
       using _env = withDryRunEnv();
       using _network = stubFetch(() => new Response("{}", { status: 200 }));
 
@@ -177,7 +177,7 @@ describeWithEnv(
       expect(response.ok).toBe(true);
     });
 
-    test("answers the seed write inside a build, live outside it", async () => {
+    it("answers the seed write inside a build, live outside it", async () => {
       using _env = withDryRunEnv();
       // A 401 distinguishes the real fetch from the canned 200: a Support
       // message save is not a build call, so with the flag on it still
@@ -202,7 +202,7 @@ describeWithEnv(
       expect(seeded).toEqual({ ok: true, value: "# Seed" });
     });
 
-    test("performs the real fetch for a near-miss of a mapped endpoint", async () => {
+    it("performs the real fetch for a near-miss of a mapped endpoint", async () => {
       using _env = withDryRunEnv();
       using _network = stubFetch(() => new Response("{}", { status: 200 }));
       const { dryRunOrFetchText } = await import("#shared/builder-dry-run.ts");
@@ -226,7 +226,7 @@ describeWithEnv(
       expect(_network.calls.length).toBe(nearMisses.length);
     });
 
-    test("performs the real fetch when the flag is off", async () => {
+    it("performs the real fetch when the flag is off", async () => {
       using _env = withEnv({ SITE_BUILD_DRY_RUN: undefined });
       using _network = stubFetch(() => new Response("{}", { status: 200 }));
       const { getSubrequestUsage, runWithSubrequestBudget } = await import(

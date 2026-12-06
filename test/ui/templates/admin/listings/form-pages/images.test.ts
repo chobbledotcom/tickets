@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import {
   adminDuplicateListingPage,
@@ -45,14 +45,14 @@ describeWithEnv(
     registerListingTemplateHooks();
 
     describe("adminListingPage image section", () => {
-      test("does not show image upload on detail page", () => {
+      it("does not show image upload on detail page", () => {
         const html = detailHtml(testListingWithCount({ imageUrl: "" }));
         expectExcludesAll(html, ['type="file"', 'name="image"']);
       });
     });
 
     describe("listing form image ownership", () => {
-      test("does not show image controls on the edit form", () => {
+      it("does not show image controls on the edit form", () => {
         runWithStorageConfig(TEST_STORAGE_ZONE, () => {
           const html = editPanelHtml(
             testListingWithCount({ imageUrl: "current.jpg" }),
@@ -66,7 +66,7 @@ describeWithEnv(
         });
       });
 
-      test("does not show image controls on duplicate or create forms", () => {
+      it("does not show image controls on duplicate or create forms", () => {
         runWithStorageConfig(TEST_STORAGE_ZONE, () => {
           expectNoImageInDuplicateAndNew(
             testListingWithCount({ imageUrl: "current.jpg" }),
@@ -74,7 +74,7 @@ describeWithEnv(
         });
       });
 
-      test("keeps image controls absent when storage is disabled", () => {
+      it("keeps image controls absent when storage is disabled", () => {
         withStorageDisabled(() => {
           const listing = testListingWithCount({ imageUrl: "current.jpg" });
           assert(!editPanelHtml(listing).includes('name="image"'));
@@ -84,7 +84,7 @@ describeWithEnv(
     });
 
     describe("assign_built_site field", () => {
-      test("shows assign built site field when CAN_BUILD_SITES is true", () => {
+      it("shows assign built site field when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const html = adminListingNewPage([], OWNER_SESSION);
           expectIncludesAll(html, [
@@ -94,14 +94,14 @@ describeWithEnv(
         });
       });
 
-      test("hides assign built site field when CAN_BUILD_SITES is not set", () => {
+      it("hides assign built site field when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
           const html = adminListingNewPage([], OWNER_SESSION);
           assert(!html.includes('name="assignBuiltSite"'));
         });
       });
 
-      test("shows on edit page when CAN_BUILD_SITES is true", () => {
+      it("shows on edit page when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const html = editPanelHtml(
             testListingWithCount({ assignBuiltSite: true }),
@@ -110,7 +110,7 @@ describeWithEnv(
         });
       });
 
-      test("shows on duplicate page when CAN_BUILD_SITES is true", () => {
+      it("shows on duplicate page when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const listing = testListingWithCount({ assignBuiltSite: true });
           const html = adminDuplicateListingPage(listing, [], OWNER_SESSION);
@@ -120,7 +120,7 @@ describeWithEnv(
     });
 
     describe("months_per_unit and initial_site_months fields", () => {
-      test("shows months_per_unit and initial_site_months when CAN_BUILD_SITES is true", () => {
+      it("shows months_per_unit and initial_site_months when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const html = adminListingNewPage([], OWNER_SESSION);
           expectIncludesAll(html, [
@@ -132,7 +132,7 @@ describeWithEnv(
         });
       });
 
-      test("hides months_per_unit and initial_site_months when CAN_BUILD_SITES is not set", () => {
+      it("hides months_per_unit and initial_site_months when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
           const html = adminListingNewPage([], OWNER_SESSION);
           expectExcludesAll(html, [
@@ -144,7 +144,7 @@ describeWithEnv(
         });
       });
 
-      test("shows on edit page when CAN_BUILD_SITES is true", () => {
+      it("shows on edit page when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const html = editPanelHtml(builderListing());
           expectIncludesAll(html, [
@@ -154,7 +154,7 @@ describeWithEnv(
         });
       });
 
-      test("hides on edit page when CAN_BUILD_SITES is not set", () => {
+      it("hides on edit page when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
           const html = editPanelHtml(builderListing());
           expectExcludesAll(html, [
@@ -164,7 +164,7 @@ describeWithEnv(
         });
       });
 
-      test("shows on duplicate page when CAN_BUILD_SITES is true", () => {
+      it("shows on duplicate page when CAN_BUILD_SITES is true", () => {
         withBuilder(() => {
           const html = adminDuplicateListingPage(
             builderListing(),
@@ -178,7 +178,7 @@ describeWithEnv(
         });
       });
 
-      test("hides on duplicate page when CAN_BUILD_SITES is not set", () => {
+      it("hides on duplicate page when CAN_BUILD_SITES is not set", () => {
         withoutBuilder(() => {
           const html = adminDuplicateListingPage(
             builderListing(),

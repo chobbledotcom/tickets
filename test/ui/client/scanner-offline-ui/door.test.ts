@@ -10,7 +10,7 @@
  * door reads. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   cameraFakes,
   scanFirst,
@@ -57,7 +57,7 @@ describe("scanner offline door", {
     await scanFirst(fakes, scanned);
   };
 
-  test("shows the no-connection banner while the page has no connection", () => {
+  it("shows the no-connection banner while the page has no connection", () => {
     const h = fresh({ onLine: false });
     expect(el(h.document, "scanner-offline-banner").className).not.toContain(
       "hidden",
@@ -68,7 +68,7 @@ describe("scanner offline door", {
     );
   });
 
-  test("refuses a second scan of a ticket already queued", async () => {
+  it("refuses a second scan of a ticket already queued", async () => {
     using fetchStub = stubFetch(() => Response.json({}, { status: 500 }));
     const h = fresh({
       onLine: false,
@@ -85,7 +85,7 @@ describe("scanner offline door", {
     expect(askedUrls(fetchStub)).toEqual([]);
   });
 
-  test("tells the door it cannot read the stored queue, and keeps it", () => {
+  it("tells the door it cannot read the stored queue, and keeps it", () => {
     using _fetch = stubFetch(new Error("offline"));
     const oldQueue = '{"old":[]}';
     const h = fresh({
@@ -102,7 +102,7 @@ describe("scanner offline door", {
     expect(storedQueue(h)).toBe(oldQueue);
   });
 
-  test("treats a cache stamped in the future as expired", async () => {
+  it("treats a cache stamped in the future as expired", async () => {
     using fetchStub = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     await scanOffline(h, TOKEN, Date.now() + 60_000);
@@ -114,7 +114,7 @@ describe("scanner offline door", {
     expect(askedUrls(fetchStub)).toEqual([]);
   });
 
-  test("says a scan was not saved when the store refuses it", async () => {
+  it("says a scan was not saved when the store refuses it", async () => {
     using fetchStub = stubFetch(new Error("offline"));
     const h = fresh({ onLine: false });
     fullStore(h);
@@ -156,7 +156,7 @@ describe("scanner page the template did not render whole", {
     ],
   ];
   for (const [what, page, refusal] of brokenPages) {
-    test(`refuses to start without ${what}, naming it`, () => {
+    it(`refuses to start without ${what}, naming it`, () => {
       expect(() => useScanner(page)).toThrow(refusal);
     });
   }

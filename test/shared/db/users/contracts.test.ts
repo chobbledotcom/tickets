@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decrypt, encrypt } from "#crypto/encryption.ts";
 import { hashPassword } from "#crypto/hashing.ts";
 import { generateDataKey, wrapKeyWithToken } from "#crypto/keys.ts";
@@ -38,7 +38,7 @@ import {
 } from "#test-utils/user-owned-records.ts";
 
 describeWithEnv("db > users contracts", { db: true }, () => {
-  test("returns every display field in user id order", async () => {
+  it("returns every display field in user id order", async () => {
     const invited = await createInvitedUser(
       "display-user",
       "editor",
@@ -59,7 +59,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     ]);
   });
 
-  test("returns the exact authentication row for one user", async () => {
+  it("returns the exact authentication row for one user", async () => {
     const invited = await createInvitedUser(
       "auth-fields-user",
       "manager",
@@ -73,7 +73,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     });
   });
 
-  test("keeps the full user list cached within its lifetime", async () => {
+  it("keeps the full user list cached within its lifetime", async () => {
     invalidateUsersCache();
     const queries: string[] = [];
     const restore = recordQueries(queries);
@@ -89,7 +89,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     ).toHaveLength(1);
   });
 
-  test("reports the users cache name and entry count", async () => {
+  it("reports the users cache name and entry count", async () => {
     invalidateUsersCache();
     await getAllUsers();
 
@@ -98,7 +98,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     ]);
   });
 
-  test("invalidates cached users after a users table write", async () => {
+  it("invalidates cached users after a users table write", async () => {
     await createInvitedUser(
       "changed-role",
       "manager",
@@ -117,7 +117,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     ).toBe("editor");
   });
 
-  test("creates activated users with the password-bound KEK version", async () => {
+  it("creates activated users with the password-bound KEK version", async () => {
     const user = await createUser("active-user", "", null, "manager");
 
     expect(user.kekVersion).toBe(2);
@@ -125,7 +125,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     expect(user.inviteExpiry).toBeNull();
   });
 
-  test("finds taken usernames without marking a missing name as taken", async () => {
+  it("finds taken usernames without marking a missing name as taken", async () => {
     await createInvitedUser(
       "taken-user",
       "manager",
@@ -137,7 +137,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     expect(await isUsernameTaken("available-user")).toBe(false);
   });
 
-  test("classifies every incomplete, current, and expired invite state", async () => {
+  it("classifies every incomplete, current, and expired invite state", async () => {
     const current = await createInvitedUser(
       "invite-states",
       "manager",
@@ -175,7 +175,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     ]);
   });
 
-  test("activates a keyless user once and clears the invite", async () => {
+  it("activates a keyless user once and clears the invite", async () => {
     const user = await createInvitedUser(
       "keyless-user",
       "editor",
@@ -195,7 +195,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     expect(await activateKeylessUser(user.id, "replacement-pass")).toBe(false);
   });
 
-  test("accepts a key handoff and clears its single-use invite fields", async () => {
+  it("accepts a key handoff and clears its single-use invite fields", async () => {
     const inviteCode = "handoff-code";
     const handoff = await wrapKeyWithToken(await generateDataKey(), inviteCode);
     const user = await createInvitedUser(
@@ -217,7 +217,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     expect(await decrypt(activated.inviteExpiry!)).toBe("");
   });
 
-  test("migrates a legacy user to the password-bound KEK version", async () => {
+  it("migrates a legacy user to the password-bound KEK version", async () => {
     const password = "legacy-pass";
     const passwordHash = await hashPassword(password);
     const user = await createUser(
@@ -240,7 +240,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
     expect(migrated.wrappedDataKey).not.toBeNull();
   });
 
-  test("deletes the user and every owned access record", async () => {
+  it("deletes the user and every owned access record", async () => {
     const user = await createInvitedUser(
       "deleted-agent",
       "agent",

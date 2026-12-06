@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import {
@@ -71,13 +71,13 @@ describe("HTML input pattern attributes compile under the RegExp `v` flag", () =
   for (const { label, fields } of fieldGroups) {
     for (const field of fields) {
       if (typeof field.pattern !== "string") continue;
-      test(`${label} field "${field.name}" pattern is valid`, () => {
+      it(`${label} field "${field.name}" pattern is valid`, () => {
         expectValidPattern(field.pattern as string);
       });
     }
   }
 
-  test("PHONE_INPUT_PATTERN is valid (shared by ticket + attendee forms)", () => {
+  it("PHONE_INPUT_PATTERN is valid (shared by ticket + attendee forms)", () => {
     expectValidPattern(PHONE_INPUT_PATTERN);
     // Sanity: the pattern still accepts a normal phone number and rejects junk.
     const re = new RegExp(`^${PHONE_INPUT_PATTERN}$`, "v");
@@ -85,7 +85,7 @@ describe("HTML input pattern attributes compile under the RegExp `v` flag", () =
     expect(re.test("hello")).toBe(false);
   });
 
-  test("SUBDOMAIN_INPUT_PATTERN is valid (subdomain settings form)", () => {
+  it("SUBDOMAIN_INPUT_PATTERN is valid (subdomain settings form)", () => {
     expectValidPattern(SUBDOMAIN_INPUT_PATTERN);
     const re = new RegExp(`^${SUBDOMAIN_INPUT_PATTERN}$`, "v");
     expect(re.test("my-shop")).toBe(true);
@@ -98,7 +98,7 @@ describe("HTML input pattern attributes compile under the RegExp `v` flag", () =
   // what the server refuses. Every shape the schema draws a line at is
   // enumerated: leading punctuation, inner and trailing punctuation, the
   // characters outside the set, and the length the maxlength attribute owns.
-  test("the shared username pattern refuses what validateUsername refuses", () => {
+  it("the shared username pattern refuses what validateUsername refuses", () => {
     const pattern = getUsernameFieldBase().pattern;
     assert(pattern !== undefined, "the username field carries a pattern");
     expectValidPattern(pattern);
@@ -146,7 +146,7 @@ describe("HTML input pattern attributes compile under the RegExp `v` flag", () =
   // The setup field spells its pattern out beside the shared base, so the two
   // copies must stay the same string: a drift would let the setup box and the
   // login box disagree about one name.
-  test("the setup field carries the shared username pattern", () => {
+  it("the setup field carries the shared username pattern", () => {
     const setupUsername = getSetupForm().fields.find(
       (field) => field.name === "adminUsername",
     );

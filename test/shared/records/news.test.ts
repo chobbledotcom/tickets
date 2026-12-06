@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deleteNewsPostWithImages } from "#db/news-posts.ts";
 import { newsRecord } from "#shared/records/news.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
@@ -22,7 +22,7 @@ const postInput = (name: string, slug?: string) => ({
 });
 
 describeRecord(newsRecord, "News post", "Post name", () => {
-  test("creates a post and logs it with the post name", async () => {
+  it("creates a post and logs it with the post name", async () => {
     await expectWrittenAndLogged(
       newsRecord.create(postInput("Launch")),
       { content: "Body", id: 1, name: "Launch" },
@@ -30,7 +30,7 @@ describeRecord(newsRecord, "News post", "Post name", () => {
     );
   });
 
-  test("updates a post under the slug it carries and logs it", async () => {
+  it("updates a post under the slug it carries and logs it", async () => {
     const post = await createTestNewsPost("Before");
 
     await expectWrittenAndLogged(
@@ -40,7 +40,7 @@ describeRecord(newsRecord, "News post", "Post name", () => {
     );
   });
 
-  test("refuses a slug that another post holds", async () => {
+  it("refuses a slug that another post holds", async () => {
     const first = await createTestNewsPost("First");
     const second = await createTestNewsPost("Second");
 
@@ -52,7 +52,7 @@ describeRecord(newsRecord, "News post", "Post name", () => {
 
   testMissingUpdate(newsRecord, postInput("Gone", "gone"));
 
-  test("answers not-found when the post is deleted before the write", async () => {
+  it("answers not-found when the post is deleted before the write", async () => {
     const post = await createTestNewsPost("Vanishing");
 
     await expectNotFoundAfterRacingDelete(
@@ -61,7 +61,7 @@ describeRecord(newsRecord, "News post", "Post name", () => {
     );
   });
 
-  test("refuses an update that does not carry the stored slug", async () => {
+  it("refuses an update that does not carry the stored slug", async () => {
     const post = await createTestNewsPost("Slug guard");
 
     await expect(
@@ -69,7 +69,7 @@ describeRecord(newsRecord, "News post", "Post name", () => {
     ).rejects.toThrow("A news post update must carry its slug");
   });
 
-  test("deletes a post and logs it with the post name", async () => {
+  it("deletes a post and logs it with the post name", async () => {
     const post = await createTestNewsPost("Old news");
 
     await expectRecordDelete(newsRecord, post.id, [

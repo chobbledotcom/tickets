@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { logActivities } from "#db/activity-log.ts";
 import { backupDir } from "#db/backup-storage.ts";
 import { runWithStorageConfig, uploadRaw } from "#shared/storage.ts";
@@ -22,7 +22,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   describe("GET /admin/backup", () => {
-    test("shows backup details and console restore instructions", async () => {
+    it("shows backup details and console restore instructions", async () => {
       const response = await adminGet("/admin/backup");
       await expectHtmlResponse(
         response,
@@ -33,12 +33,12 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       );
     });
 
-    test("highlights the backup navigation link", async () => {
+    it("highlights the backup navigation link", async () => {
       const html = await (await adminGet("/admin/backup")).text();
       assertStringIncludes(html, 'class="active" href="/admin/backup"');
     });
 
-    test("shows the encryption key", async () => {
+    it("shows the encryption key", async () => {
       const html = await (await adminGet("/admin/backup")).text();
       assertStringIncludes(
         html,
@@ -46,14 +46,14 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       );
     });
 
-    test("shows storage not configured when disabled", async () => {
+    it("shows storage not configured when disabled", async () => {
       await withStorageDisabled(async () => {
         const html = await (await adminGet("/admin/backup")).text();
         assertStringIncludes(html, "Storage is not configured");
       });
     });
 
-    test("shows where backups are stored", async () => {
+    it("shows where backups are stored", async () => {
       const html = await (await adminGet("/admin/backup")).text();
       assertStringIncludes(
         html,
@@ -61,7 +61,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       );
     });
 
-    test("shows the failure when the storage listing fails", async () => {
+    it("shows the failure when the storage listing fails", async () => {
       await runWithStorageConfig(TEST_STORAGE_ZONE, () =>
         withFetchMock(async (originalFetch) => {
           installUrlHandler(originalFetch, (url) =>
@@ -88,7 +88,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   });
 
   describe("POST /admin/backup/create", () => {
-    test("creates a backup", async () => {
+    it("creates a backup", async () => {
       await createTestListing({ name: "Backup Test" });
       const { response } = await adminFormPost("/admin/backup/create");
       await expectFlashRedirect(
@@ -97,7 +97,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       )(response);
     });
 
-    test("lists only valid backup files", async () => {
+    it("lists only valid backup files", async () => {
       await uploadRaw(new Uint8Array(0), `${backupDir()}backup-stale.tmp`);
       await adminFormPost("/admin/backup/create");
       const html = await (await adminGet("/admin/backup")).text();
@@ -105,7 +105,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       assertStringIncludes(html, ".zip");
     });
 
-    test("shows the timestamp from the stored filename", async () => {
+    it("shows the timestamp from the stored filename", async () => {
       await adminFormPost("/admin/backup/create");
       const html = await (await adminGet("/admin/backup")).text();
       const token = html.match(
@@ -114,7 +114,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       assertStringIncludes(html, `<code>${token}</code>`);
     });
 
-    test("shows the retention summary", async () => {
+    it("shows the retention summary", async () => {
       await adminFormPost("/admin/backup/create");
       const html = await (await adminGet("/admin/backup")).text();
       expectIncludesAll(html, ["There is 1 backup", "Up to 30 are kept"]);
@@ -133,7 +133,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
         })),
       );
 
-    test("replaces the create button with an explanation", async () => {
+    it("replaces the create button with an explanation", async () => {
       using _env = withEnv({ BACKUP_PAGE_SIZE: "1" });
       await seedOversizedDatabase();
       const html = await (await adminGet("/admin/backup")).text();
@@ -144,7 +144,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       assert(!html.includes('action="/admin/backup/create"'));
     });
 
-    test("refuses to create a backup, with a plain explanation", async () => {
+    it("refuses to create a backup, with a plain explanation", async () => {
       using _env = withEnv({ BACKUP_PAGE_SIZE: "1" });
       await seedOversizedDatabase();
       const { response } = await adminFormPost("/admin/backup/create");
@@ -157,7 +157,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
   });
 
   describe("GET /admin/backup/download/:filename", () => {
-    test("rejects an invalid filename", async () => {
+    it("rejects an invalid filename", async () => {
       const response = await adminGet(
         "/admin/backup/download/not-a-backup.txt",
       );
@@ -165,7 +165,7 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       expect(await response.text()).toBe("Invalid backup filename");
     });
 
-    test("returns 404 for a missing backup", async () => {
+    it("returns 404 for a missing backup", async () => {
       const response = await adminGet(
         "/admin/backup/download/backup-2024-01-15T12-30-00-000Z.zip",
       );
@@ -173,14 +173,14 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       expect(await response.text()).toBe("Backup file not found");
     });
 
-    test("rejects path traversal", async () => {
+    it("rejects path traversal", async () => {
       const response = await adminGet(
         "/admin/backup/download/backup-local-..%2F..%2Fetc.zip",
       );
       expect(response.status).toBe(400);
     });
 
-    test("downloads an existing backup", async () => {
+    it("downloads an existing backup", async () => {
       await adminFormPost("/admin/backup/create");
       const html = await (await adminGet("/admin/backup")).text();
       const filename = html.match(

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
@@ -31,7 +31,7 @@ const groupWithTwoMembers = async (slug: string) => {
 };
 
 describeWithEnv("db > group_listings membership", { db: true }, () => {
-  test("listingGroups returns every group a listing belongs to", async () => {
+  it("listingGroups returns every group a listing belongs to", async () => {
     const g1 = await createTestGroup({ name: "G1", slug: "g1" });
     const g2 = await createTestGroup({ name: "G2", slug: "g2" });
     const listing = await createTestListing({ name: "Multi" });
@@ -43,7 +43,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     );
   });
 
-  test("getGroupPackagePrices returns every membership row with its override", async () => {
+  it("getGroupPackagePrices returns every membership row with its override", async () => {
     const { group, a, b } = await groupWithTwoMembers("pkg");
 
     await setGroupPackageMembers(group.id, [
@@ -60,7 +60,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     );
   });
 
-  test("stores the flat override in listing_prices' group dimension, not on group_listings", async () => {
+  it("stores the flat override in listing_prices' group dimension, not on group_listings", async () => {
     const { group, a } = await groupWithTwoMembers("storage");
     await setGroupPackageMembers(group.id, [{ listingId: a.id, price: 1500 }]);
     // The override is a ("group", "<groupId>") row keyed to the member listing —
@@ -80,7 +80,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     expect((await getGroupPackagePrices(group.id))[0]!.packagePrice).toBe(null);
   });
 
-  test("leaving a package group clears the listing's override row (no resurrection on re-add)", async () => {
+  it("leaving a package group clears the listing's override row (no resurrection on re-add)", async () => {
     const { group, a } = await groupWithTwoMembers("leave");
     await setGroupPackageMembers(group.id, [{ listingId: a.id, price: 1500 }]);
     const overrideRows = () =>
@@ -103,7 +103,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     ).toBe(null);
   });
 
-  test("collapses duplicate member entries (last wins) without a unique-constraint abort", async () => {
+  it("collapses duplicate member entries (last wins) without a unique-constraint abort", async () => {
     const { group, a } = await groupWithTwoMembers("dup");
     // The JSON API accepts an array, so a client can send the same listing_id
     // twice — this must not abort on the unique listing_prices index; the last
@@ -118,7 +118,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     expect(member.quantity).toBe(5);
   });
 
-  test("setGroupPackageMembers stores per-package quantities (default 1)", async () => {
+  it("setGroupPackageMembers stores per-package quantities (default 1)", async () => {
     const { group, a, b } = await groupWithTwoMembers("qty");
 
     // A names quantity 3; B omits it and falls back to 1.
@@ -139,7 +139,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("getTestPackagePrices keeps an explicit-free override but skips no-override members", async () => {
+  it("getTestPackagePrices keeps an explicit-free override but skips no-override members", async () => {
     const { group, a, b } = await groupWithTwoMembers("map");
     // a: a positive override; b: an explicit free price (0) — a real value that
     // is kept, distinct from a `null` no-override member which is skipped.
@@ -162,7 +162,7 @@ describeWithEnv("db > group_listings membership", { db: true }, () => {
     expect(after.has(b.id)).toBe(false);
   });
 
-  test("the migration backfills group_listings from a legacy group_id column", async () => {
+  it("the migration backfills group_listings from a legacy group_id column", async () => {
     // Reconstruct a pre-migration shape: re-add the dropped column with data, so
     // the migration's up() exercises its backfill + column-drop path.
     await execute(

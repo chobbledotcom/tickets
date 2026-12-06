@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -63,12 +63,12 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   const deleteAction = adminAttendeeAction("delete");
 
   describe("GET /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const response = await adminGet("/admin/attendees/1/delete");
       expect(response.status).toBe(404);
     });
 
-    test("keeps delete reachable for an orphan attendee", async () => {
+    it("keeps delete reachable for an orphan attendee", async () => {
       const { attendee } = await setupListingAndAttendee({
         listing: {
           maxAttendees: 100,
@@ -82,7 +82,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       await expectHtmlResponse(response, 200, "Delete Customer", "John Doe");
     });
 
-    test("shows delete confirmation page when authenticated", async () => {
+    it("shows delete confirmation page when authenticated", async () => {
       const { response } = await adminListingPage(
         (ctx) => `/admin/attendees/${ctx.attendee.id}/delete`,
       )();
@@ -97,7 +97,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       );
     });
 
-    test("renders no usable delete form while payment work blocks it", async () => {
+    it("renders no usable delete form while payment work blocks it", async () => {
       const attendeeId = await bookedWithPayment(
         "sess_del_get_held",
         "pi_del_get_held",
@@ -120,7 +120,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       assert(!html.includes("Delete Customer</button>"));
     });
 
-    test("includes return_url as hidden field when provided", async () => {
+    it("includes return_url as hidden field when provided", async () => {
       const { response } = await adminListingPage(
         (ctx) =>
           `/admin/attendees/${ctx.attendee.id}/delete?return_url=${encodeURIComponent(
@@ -137,14 +137,14 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
-    test("returns 404 for non-existent listing", async () => {
+    it("returns 404 for non-existent listing", async () => {
       const { response } = await adminFormPost("/admin/attendees/1/delete", {
         confirmIdentifier: "John Doe",
       });
       expect(response.status).toBe(404);
     });
 
-    test("preserves return_url on mismatched attendee name", async () => {
+    it("preserves return_url on mismatched attendee name", async () => {
       const { response } = await deleteAction({
         confirmIdentifier: "Wrong Name",
         returnUrl: "/admin/calendar#attendees",
@@ -164,7 +164,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       );
     });
 
-    test("deletes attendee with matching name (case insensitive)", async () => {
+    it("deletes attendee with matching name (case insensitive)", async () => {
       const { response, listing, attendee } = await deleteAction({
         confirmIdentifier: "john doe",
         releaseBookings: "1",
@@ -180,14 +180,14 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       });
     });
 
-    test("deletes attendee with whitespace-trimmed name", async () => {
+    it("deletes attendee with whitespace-trimmed name", async () => {
       const { response } = await deleteAction({
         confirmIdentifier: "  John Doe  ",
       })();
       await expectAttendeeDeleted(response);
     });
 
-    test("can delete attendee without releasing bookings", async () => {
+    it("can delete attendee without releasing bookings", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       const attendee = await createPaidTestAttendee(
         listing.id,
@@ -212,7 +212,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       });
     });
 
-    test("deletes an orphan after its final listing is gone", async () => {
+    it("deletes an orphan after its final listing is gone", async () => {
       const { attendee, listing } = await setupDeleteListingAndAttendee();
       await deleteListing(listing.id);
 
@@ -227,7 +227,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   });
 
   describe("DELETE /admin/listing/:listingId/attendee/:attendeeId/delete", () => {
-    test("deletes attendee with DELETE method", async () => {
+    it("deletes attendee with DELETE method", async () => {
       const { attendee } = await setupDeleteListingAndAttendee();
 
       const formBody = new URLSearchParams({
@@ -254,7 +254,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   });
 
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/delete (confirm_identifier edge case)", () => {
-    test("handles missing confirm_identifier field (falls back to empty string)", async () => {
+    it("handles missing confirm_identifier field (falls back to empty string)", async () => {
       // Submit without confirm_identifier field at all
       const { response } = await deleteAction({})();
       // Empty string won't match "John Doe", so it redirects with error
@@ -264,7 +264,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   });
 
   describe("routes/admin/attendees.ts (parseAttendeeIds)", () => {
-    test("returns 404 for non-existent attendee on delete page", async () => {
+    it("returns 404 for non-existent attendee on delete page", async () => {
       const { listing, cookie } = await setupListingAndLogin({
         maxAttendees: 50,
         name: "Att Del 404",
@@ -286,7 +286,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
   });
 
   describe("routes/admin/attendees.ts (parseAttendeeIds)", () => {
-    test("exercises parseAttendeeIds via POST route with valid params", async () => {
+    it("exercises parseAttendeeIds via POST route with valid params", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         maxAttendees: 50,
         name: "Parse Ids Test",
@@ -313,7 +313,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
     // the operator's side of it — the delete must come back as a failure they
     // can read, with the person still there, rather than a 500 or a silent
     // success.
-    test("refuses, says why, and leaves the attendee where they were", async () => {
+    it("refuses, says why, and leaves the attendee where they were", async () => {
       const attendeeId = await bookedWithPayment(
         "sess_del_held",
         "pi_del_held",

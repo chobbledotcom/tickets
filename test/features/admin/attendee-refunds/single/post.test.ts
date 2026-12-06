@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RefundAttemptResult } from "#payment/refund-attempt.ts";
 import { handleRequest } from "#routes";
 import {
@@ -34,7 +34,7 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refunds)", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee/:attendeeId/refund", () => {
-    test("returns error when attendee has no payment", async () => {
+    it("returns error when attendee has no payment", async () => {
       const attendee = await attendeeWithoutPayment();
       const response = await handleRequest(
         mockFormRequest(
@@ -50,7 +50,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       )(response);
     });
 
-    test("returns error when attendee has no active booking line", async () => {
+    it("returns error when attendee has no active booking line", async () => {
       const ctx = await setupRefundTest("pi_no_quantity_post");
       await setBookingLineQuantity(ctx.attendee.id, ctx.listing.id, 0);
 
@@ -61,7 +61,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       )(await submitRefund(ctx));
     });
 
-    test("explains when the payment's recorded provider is not configured", async () => {
+    it("explains when the payment's recorded provider is not configured", async () => {
       const ctx = await setupRefundTest("pi_test_noprov");
       const response = await submitRefund(ctx);
       await expectFlashRedirect(
@@ -73,7 +73,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       )(response);
     });
 
-    test("successfully refunds attendee payment", async () => {
+    it("successfully refunds attendee payment", async () => {
       const ctx = await setupRefundTest("pi_test_success");
       const observed = chargeMoney(731, 0, "USD");
 
@@ -112,7 +112,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
     // The money is already back, so it is reported as a success WITHOUT the
     // provider being asked to send it again. SumUp has no idempotency key, so
     // a second call there would pay the buyer twice.
-    test("treats an already-refunded provider charge as success", async () => {
+    it("treats an already-refunded provider charge as success", async () => {
       const ctx = await setupRefundTest("pi_test_provider_done");
 
       await withRefundMock(
@@ -134,7 +134,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       );
     });
 
-    test("a refund success honors the form's returnUrl (e.g. the Actions tab)", async () => {
+    it("a refund success honors the form's returnUrl (e.g. the Actions tab)", async () => {
       const ctx = await setupRefundTest("pi_test_return");
       const returnUrl = `/admin/attendees/${ctx.attendee.id}/actions`;
 
@@ -144,7 +144,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       });
     });
 
-    test("a refund error opens its canonical recovery case", async () => {
+    it("a refund error opens its canonical recovery case", async () => {
       const ctx = await setupRefundTest("pi_test_return_err");
       const returnUrl = `/admin/attendees/${ctx.attendee.id}/actions`;
 
@@ -158,7 +158,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       });
     });
 
-    test("shows error when refund fails", async () => {
+    it("shows error when refund fails", async () => {
       const ctx = await setupRefundTest("pi_test_fail");
 
       await withRefundMock(refundIsRejected, async () => {
@@ -171,7 +171,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       });
     });
 
-    test("reports an accepted refund as still settling, not failed", async () => {
+    it("reports an accepted refund as still settling, not failed", async () => {
       const ctx = await setupRefundTest("pi_test_pending");
 
       await withRefundMock(refundStaysPending, async () => {
@@ -184,7 +184,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       });
     });
 
-    test("a stale form sees the refund already owned by another run", async () => {
+    it("a stale form sees the refund already owned by another run", async () => {
       const ctx = await setupRefundTest("pi_claimed_elsewhere");
       await claimCurrentAttendeeRows([ctx.attendee.id]);
 
@@ -198,7 +198,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       });
     });
 
-    test("a provider that never answered leaves one durable pending request", async () => {
+    it("a provider that never answered leaves one durable pending request", async () => {
       // The call died before the provider said anything, so nobody knows
       // whether the money moved. Its canonical authority stays observable and
       // refuses to expose a second provider call.
@@ -229,7 +229,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
     describe("a provider refund the ledger could not record", () => {
       const errors = setupErrorSpy();
 
-      test("surfaces it for a manual adjustment and reports the broken promise", async () => {
+      it("surfaces it for a manual adjustment and reports the broken promise", async () => {
         // The booking predates the ledger, so the provider refund succeeds but the
         // reversal finds no clean order to post — refund status is ledger-only now,
         // so this must surface for a manual adjustment, not read as refunded.
@@ -272,7 +272,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       });
     });
 
-    test("handles missing confirmIdentifier field", async () => {
+    it("handles missing confirmIdentifier field", async () => {
       const ctx = await setupRefundTest("pi_test_missing");
       const response = await handleRequest(
         mockFormRequest(

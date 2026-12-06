@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
 import { ReviewRowSchema } from "#shared/admin-api-reviews.ts";
@@ -61,14 +61,14 @@ const listedReviews = async (api: Api) =>
   ).reviews;
 
 describeWithEnv("review admin API", { db: true }, () => {
-  test("lists no reviews on a site with none", async () => {
+  it("lists no reviews on a site with none", async () => {
     const api = await apiFor();
     const listed = await api.get("/api/admin/reviews");
     expect(listed.status).toBe(200);
     expect(listed.body).toEqual({ reviews: [] });
   });
 
-  test("refuses a review body that the rule rejects", async () => {
+  it("refuses a review body that the rule rejects", async () => {
     const api = await apiFor();
     const refused = await api.post(REVIEWS, {
       date: "2026-11-01",
@@ -80,7 +80,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     expect(await listedReviews(api)).toEqual([]);
   });
 
-  test("creates a review with item links and lists it", async () => {
+  it("creates a review with item links and lists it", async () => {
     const { api, listing } = await setupListing("Winter box");
 
     const created = await api.post(
@@ -146,7 +146,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     expect(reviewFrom(persisted.body).items).toEqual([]);
   });
 
-  test("accepts omitted optional review fields", async () => {
+  it("accepts omitted optional review fields", async () => {
     const api = await apiFor();
 
     const created = await api.post("/api/admin/reviews", {
@@ -163,7 +163,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     });
   });
 
-  test("claims one external id per source and releases it on delete", async () => {
+  it("claims one external id per source and releases it on delete", async () => {
     const api = await openApi(await loggedInWithFeatures());
     expect((await api.get(REVIEWS)).body).toEqual({
       external_ids_enabled: true,
@@ -210,7 +210,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     expect(reviewFrom(recreated.body).name).toBe(body.name);
   });
 
-  test("rolls the review back when the external link write fails", async () => {
+  it("rolls the review back when the external link write fails", async () => {
     const api = await openApi(await loggedInWithFeatures());
     const source = await addSource(api, "Google reviews");
     const body = { ...importedReview, external_source_id: source };
@@ -225,7 +225,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     });
   });
 
-  test("refuses an incomplete or unknown external identity without saving a review", async () => {
+  it("refuses an incomplete or unknown external identity without saving a review", async () => {
     const api = await openApi(await loggedInWithFeatures());
     expect((await api.post(REVIEWS, importedReview)).status).toBe(400);
     expect(
@@ -235,7 +235,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     expect(await listedReviews(api)).toEqual([]);
   });
 
-  test("cannot add an external review with External sources off", async () => {
+  it("cannot add an external review with External sources off", async () => {
     const api = await apiFor();
     const refused = await api.post(REVIEWS, {
       ...importedReview,
@@ -248,7 +248,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     expect(await listedReviews(api)).toEqual([]);
   });
 
-  test("allows an editor to add a review but not to claim an external id", async () => {
+  it("allows an editor to add a review but not to claim an external id", async () => {
     const api = await openApi(await loggedInWithFeatures());
     const source = await addSource(api, "Google reviews");
     const { cookie } = await createTestEditorSession();
@@ -284,7 +284,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     ]);
   });
 
-  test("offers the linked records as choices", async () => {
+  it("offers the linked records as choices", async () => {
     const { api, listing } = await setupListing("Linked listing");
 
     const answer = await api.get("/api/admin/item-links");

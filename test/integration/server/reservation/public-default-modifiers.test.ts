@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
 import { captureCheckoutIntent } from "#test-utils/checkout.ts";
@@ -22,7 +22,7 @@ describeWithEnv(
   "server (reservation deposit at checkout)",
   { db: true },
   () => {
-    test("a reservation public-default carries the deposit amount into checkout", async () => {
+    it("a reservation public-default carries the deposit amount into checkout", async () => {
       await setupStripe();
       await setPublicReservation("10%");
       const listing = await createTestListing({
@@ -37,7 +37,7 @@ describeWithEnv(
       expect(captured?.items[0]?.unitPrice).toBe(1000);
     });
 
-    test("a reservation public-default still resolves modifiers before checkout", async () => {
+    it("a reservation public-default still resolves modifiers before checkout", async () => {
       await setupStripe();
       await setPublicReservation("10%");
       const listing = await createTestListing({
@@ -52,7 +52,7 @@ describeWithEnv(
       expect(captured?.modifiers?.[0]?.value).toBe(10);
     });
 
-    test("a non-reservation public-default carries no deposit amount", async () => {
+    it("a non-reservation public-default carries no deposit amount", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(captured).not.toHaveProperty("reservationAmount");
     });
 
-    test("carries resolved modifiers into a full-payment checkout", async () => {
+    it("carries resolved modifiers into a full-payment checkout", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -77,7 +77,7 @@ describeWithEnv(
       expect(captured?.modifiers?.[0]?.value).toBe(10);
     });
 
-    test("records clamped stock usage for zero-total modifier bookings", async () => {
+    it("records clamped stock usage for zero-total modifier bookings", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -101,7 +101,7 @@ describeWithEnv(
       expect(await modifierUsageAmount(modifier.id)).toBe(1000);
     });
 
-    test("rolls back a zero-total modifier booking when stock sells out after pricing", async () => {
+    it("rolls back a zero-total modifier booking when stock sells out after pricing", async () => {
       await setupStripe();
       const { listing, modifier, race } = await setupSoldOutModifierRace();
       const response = await submitBuyerOrder(listing).finally(() =>
@@ -130,7 +130,7 @@ describeWithEnv(
       expect(await totalContactActivity()).toEqual({ bookings: 0, visits: 0 });
     });
 
-    test("reverses a phone contact's counters when a free order's stock rolls back", async () => {
+    it("reverses a phone contact's counters when a free order's stock rolls back", async () => {
       await setupStripe();
       // A phone-only listing identifies the buyer by phone hash, exercising the
       // SMS-reachable contact path rather than email.
@@ -153,7 +153,7 @@ describeWithEnv(
       expect(await totalContactActivity()).toEqual({ bookings: 0, visits: 0 });
     });
 
-    test("keeps a returning contact's earlier booking when a later free order rolls back", async () => {
+    it("keeps a returning contact's earlier booking when a later free order rolls back", async () => {
       await setupStripe();
       // This contact already has one genuine public booking + visit on record.
       await seedOrderActivity("buyer@example.com", "", "public", "tok-earlier");

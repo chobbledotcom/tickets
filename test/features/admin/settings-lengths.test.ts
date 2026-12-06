@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
@@ -36,7 +36,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     ["address-lookup", "addressLookupApiKey", MAX_INPUT_LENGTH],
   ] as const;
 
-  test("renders each POST limit on its browser control", async () => {
+  it("renders each POST limit on its browser control", async () => {
     const main = await adminGet("/admin/settings");
     const advanced = await adminGet("/admin/settings-advanced");
     const html = (await main.text()) + (await advanced.text());
@@ -48,14 +48,14 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     }
   });
 
-  test("renders the listing defaults button text limit", async () => {
+  it("renders the listing defaults button text limit", async () => {
     const html = await (await adminGet("/admin/listing-defaults")).text();
     const control =
       html.match(/<input\b[^>]*name="bookNowText"[^>]*>/)?.[0] ?? "";
     assertStringIncludes(control, `maxlength="${MAX_INPUT_LENGTH}"`);
   });
 
-  test("refuses crafted listing defaults button text past its browser limit", async () => {
+  it("refuses crafted listing defaults button text past its browser limit", async () => {
     const { response } = await adminFormPost("/admin/listing-defaults", {
       bookNowText: "x".repeat(MAX_INPUT_LENGTH + 1),
     });
@@ -67,7 +67,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
   });
 
   for (const [route, name, limit] of cases) {
-    test(`refuses a crafted ${name} past its browser limit`, async () => {
+    it(`refuses a crafted ${name} past its browser limit`, async () => {
       const { response } = await adminFormPost(`/admin/settings/${route}`, {
         [name]: "x".repeat(limit + 1),
       });
@@ -91,7 +91,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     ["listing-column-order", "columnOrder"],
     ["attendee-column-order", "columnOrder"],
   ] as const) {
-    test(`refuses oversized ${route} ${name} before external calls`, async () => {
+    it(`refuses oversized ${route} ${name} before external calls`, async () => {
       using fetch = stubFetch(new Error("Unexpected external call"));
       const { response } = await adminFormPost(`/admin/settings/${route}`, {
         [name]: `sk_test_${"x".repeat(MAX_INPUT_LENGTH)}`,
@@ -105,7 +105,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     });
   }
 
-  test("keeps a masked email key that exceeds the new limit", async () => {
+  it("keeps a masked email key that exceeds the new limit", async () => {
     const oldKey = "x".repeat(MAX_INPUT_LENGTH + 1);
     await settings.update.email.apiKey(oldKey);
     const { response } = await adminFormPost("/admin/settings/email", {
@@ -116,7 +116,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     expect(settings.email.apiKey).toBe(oldKey);
   });
 
-  test("accepts an email key exactly at the new limit", async () => {
+  it("accepts an email key exactly at the new limit", async () => {
     const key = "x".repeat(MAX_INPUT_LENGTH);
     await adminFormPost("/admin/settings/email", {
       emailApiKey: key,
@@ -125,7 +125,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     expect(settings.email.apiKey).toBe(key);
   });
 
-  test("refuses an oversized email key before any settings change", async () => {
+  it("refuses an oversized email key before any settings change", async () => {
     const { response } = await adminFormPost("/admin/settings/email", {
       emailApiKey: "x".repeat(251),
       emailProvider: "resend",

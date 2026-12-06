@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -11,7 +11,7 @@ describeWithEnv(
   "server > parents booking — group pages",
   { db: true, triggers: true },
   () => {
-    test("a group containing a child member still renders (not 404)", async () => {
+    it("a group containing a child member still renders (not 404)", async () => {
       // The group page loads members indirectly, so a child member is suppressed
       // /folded — not a reason to 404 the whole group (the buyer isn't starting
       // from the child directly).
@@ -20,7 +20,7 @@ describeWithEnv(
       expect(res.status).toBe(200);
     });
 
-    test("a group page renders the parent with a child selector but no standalone child quantity row", async () => {
+    it("a group page renders the parent with a child selector but no standalone child quantity row", async () => {
       const { parent, child, group } = await makeParent({
         group: { name: "Combo" },
       });
@@ -36,7 +36,7 @@ describeWithEnv(
       assert(!body.includes(`name="quantity${child.id}"`));
     });
 
-    test("a group page cannot book the child alone", async () => {
+    it("a group page cannot book the child alone", async () => {
       const { child, group } = await makeParent({ group: { name: "Combo" } });
       const { handleRequest } = await import("#routes");
       const { signCsrfToken } = await import("#shared/csrf.ts");
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(res.status).not.toBe(500);
     });
 
-    test("a group of ordinary listings is unaffected", async () => {
+    it("a group of ordinary listings is unaffected", async () => {
       const group = await createTestGroup({ name: "Plain combo" });
       const a = await createTestListing({ groupId: group.id, name: "A" });
       const b = await createTestListing({ groupId: group.id, name: "B" });
@@ -75,7 +75,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a group whose only member is a child returns 404", async () => {
+    it("a group whose only member is a child returns 404", async () => {
       // Every member of the group is a child of a parent outside the group, so
       // dropping children empties the page — there is nothing standalone-bookable
       // and a booking can never start from a child, so the group page 404s rather

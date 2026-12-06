@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { RowSettlement } from "#db/payment-claim.ts";
 import type { PaymentReviewReason } from "#payment/review.ts";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
@@ -130,7 +130,7 @@ const releasedWithoutChangingSafetyState = (): RowSettlement => ({
 describe("refund readiness action admission", () => {
   const errors = setupErrorSpy();
 
-  test("reports every attendee when the claimed payment set changed", async () => {
+  it("reports every attendee when the claimed payment set changed", async () => {
     const result = await runRefundReadiness<RunResult>({
       action: "refresh",
       candidates: [CANDIDATE],
@@ -159,7 +159,7 @@ describe("refund readiness action admission", () => {
   });
 
   for (const action of ["refund", "refresh"] as const) {
-    test(`${action} explains an excessive shared payment history`, async () => {
+    it(`${action} explains an excessive shared payment history`, async () => {
       let prepared = false;
       const common = {
         candidates: [CANDIDATE],
@@ -206,7 +206,7 @@ describe("refund readiness action admission", () => {
   }
 
   for (const state of SAFETY_STATES) {
-    test(`a refund stops before preparation for ${state.name}`, async () => {
+    it(`a refund stops before preparation for ${state.name}`, async () => {
       const run = await runFor("refund", state);
 
       expect(run.result).toEqual({
@@ -220,7 +220,7 @@ describe("refund readiness action admission", () => {
       ).toBe(true);
     });
 
-    test(`a refresh may prepare ${state.name}`, async () => {
+    it(`a refresh may prepare ${state.name}`, async () => {
       const run = await runFor("refresh", state);
 
       expect(run.result).toEqual({

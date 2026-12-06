@@ -2,7 +2,7 @@
  *  what it does to the site it takes. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import {
   type RotateDatabaseKeyCliDeps,
@@ -218,7 +218,7 @@ describeWithEnv(
   "rotate database key CLI",
   { env: { BUNNY_API_KEY: "bunny-key" } },
   () => {
-    test("removes the old key, waits a minute, then makes the new one", async () => {
+    it("removes the old key, waits a minute, then makes the new one", async () => {
       const state = cliState({
         answers: ["2", "Second"],
         sites: [bunnySite(1, "First"), bunnySite(2, "Second")],
@@ -255,7 +255,7 @@ describeWithEnv(
         completed,
         waited,
       ] = walk;
-      test(name, async () => {
+      it(name, async () => {
         const state = cliState({
           answers: listOf(answers, "|"),
           args: listOf(args, " "),

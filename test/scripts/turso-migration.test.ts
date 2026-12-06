@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MIGRATE_TURSO_USAGE,
   runMigrateTursoCli,
@@ -13,7 +13,7 @@ import {
 } from "#test-utils/turso-migration.ts";
 
 describe("Turso migration CLI", () => {
-  test("downloads, verifies, and uploads the database file", async () => {
+  it("downloads, verifies, and uploads the database file", async () => {
     const state = tursoMigrationCliState();
 
     expect(await runMigrateTursoCli(state.deps)).toBe(0);
@@ -61,7 +61,7 @@ describe("Turso migration CLI", () => {
     assert(!state.stdout.join("\n").includes("platform-token"));
   });
 
-  test("asks for the API key and infers one organization and group", async () => {
+  it("asks for the API key and infers one organization and group", async () => {
     const state = tursoMigrationCliState({
       env: {
         TURSO_API_TOKEN: " ",
@@ -80,7 +80,7 @@ describe("Turso migration CLI", () => {
     expect(state.promptMessages).toHaveLength(2);
   });
 
-  test("asks which organization and group to use when several exist", async () => {
+  it("asks which organization and group to use when several exist", async () => {
     const state = tursoMigrationCliState({
       api: {
         listGroups: () => Promise.resolve(okResult(["default", "europe"])),
@@ -109,7 +109,7 @@ describe("Turso migration CLI", () => {
     ]);
   });
 
-  test("asks for another name when the destination already exists", async () => {
+  it("asks for another name when the destination already exists", async () => {
     const taken = new Set(["destination-database"]);
     const state = tursoMigrationCliState({
       api: {
@@ -140,7 +140,7 @@ describe("Turso migration CLI", () => {
     ]);
   });
 
-  test("stops when no other Turso name is given", async () => {
+  it("stops when no other Turso name is given", async () => {
     const state = tursoMigrationCliState({
       api: {
         databaseExists: () => Promise.resolve(okResult(true)),
@@ -152,7 +152,7 @@ describe("Turso migration CLI", () => {
     expect(state.snapshots).toEqual([]);
   });
 
-  test("requires an interactive run without arguments", async () => {
+  it("requires an interactive run without arguments", async () => {
     const state = tursoMigrationCliState({ deps: { args: ["extra"] } });
 
     expect(await runMigrateTursoCli(state.deps)).toBe(1);
@@ -160,13 +160,13 @@ describe("Turso migration CLI", () => {
     expect(state.promptMessages).toEqual([]);
   });
 
-  test("reports cancellation at the source URL prompt", async () => {
+  it("reports cancellation at the source URL prompt", async () => {
     const state = tursoMigrationCliState({ promptAnswers: [null] });
     expect(await runMigrateTursoCli(state.deps)).toBe(1);
     expect(state.stderr).toEqual(["Migration cancelled."]);
   });
 
-  test("rejects a blank source URL", async () => {
+  it("rejects a blank source URL", async () => {
     const state = tursoMigrationCliState({ promptAnswers: [" "] });
     expect(await runMigrateTursoCli(state.deps)).toBe(1);
     expect(state.stderr).toEqual([
@@ -174,7 +174,7 @@ describe("Turso migration CLI", () => {
     ]);
   });
 
-  test("reports cancellation at a hidden prompt", async () => {
+  it("reports cancellation at a hidden prompt", async () => {
     const state = tursoMigrationCliState({ secretAnswers: [] });
 
     expect(await runMigrateTursoCli(state.deps)).toBe(1);
@@ -184,7 +184,7 @@ describe("Turso migration CLI", () => {
     ]);
   });
 
-  test("validates the source URL before calling Turso", async () => {
+  it("validates the source URL before calling Turso", async () => {
     const state = tursoMigrationCliState({
       promptAnswers: ["file:source.sqlite", "destination"],
     });
@@ -196,7 +196,7 @@ describe("Turso migration CLI", () => {
     expect(state.apiTokens).toEqual([]);
   });
 
-  test("rejects configured Turso names that are not available", async () => {
+  it("rejects configured Turso names that are not available", async () => {
     const organization = tursoMigrationCliState({
       env: { TURSO_ORGANIZATION: "missing" },
     });
@@ -216,7 +216,7 @@ describe("Turso migration CLI", () => {
     );
   });
 
-  test("rejects missing and invalid Turso choices", async () => {
+  it("rejects missing and invalid Turso choices", async () => {
     const noOrganizations = tursoMigrationCliState({
       api: { listOrganizations: () => Promise.resolve(okResult([])) },
       env: { TURSO_ORGANIZATION: "" },
@@ -251,7 +251,7 @@ describe("Turso migration CLI", () => {
     );
   });
 
-  test("removes temporary files when file verification fails", async () => {
+  it("removes temporary files when file verification fails", async () => {
     const state = tursoMigrationCliState({
       deps: {
         verifyUploadFile: () => Promise.reject(new Error("wrong page size")),
@@ -264,7 +264,7 @@ describe("Turso migration CLI", () => {
     expect(state.removed).toEqual(["/tmp/turso-migration-test"]);
   });
 
-  test("removes temporary files when database creation fails", async () => {
+  it("removes temporary files when database creation fails", async () => {
     const state = tursoMigrationCliState({
       api: {
         createDatabase: () =>
@@ -279,7 +279,7 @@ describe("Turso migration CLI", () => {
     expect(state.removed).toEqual(["/tmp/turso-migration-test"]);
   });
 
-  test("deletes an incomplete database when upload fails", async () => {
+  it("deletes an incomplete database when upload fails", async () => {
     const state = failedTursoUploadState();
 
     expect(await runMigrateTursoCli(state.deps)).toBe(1);
@@ -288,7 +288,7 @@ describe("Turso migration CLI", () => {
     expect(state.removed).toEqual(["/tmp/turso-migration-test"]);
   });
 
-  test("reports when incomplete database cleanup also fails", async () => {
+  it("reports when incomplete database cleanup also fails", async () => {
     const state = failedTursoUploadState({
       deleteDatabase: () =>
         Promise.resolve(errorResult("Delete database failed (500): busy")),
@@ -301,7 +301,7 @@ describe("Turso migration CLI", () => {
     expect(state.removed).toEqual(["/tmp/turso-migration-test"]);
   });
 
-  test("prints credentials when local cleanup fails after migration", async () => {
+  it("prints credentials when local cleanup fails after migration", async () => {
     const state = tursoMigrationCliState({
       deps: {
         removeTempDir: () => Promise.reject(new Error("permission denied")),
@@ -322,7 +322,7 @@ describe("Turso migration CLI", () => {
     expect(state.deleted).toEqual([]);
   });
 
-  test("cleans up remote and local state after an interrupted upload", async () => {
+  it("cleans up remote and local state after an interrupted upload", async () => {
     const controller = new AbortController();
     const state = tursoMigrationCliState({
       deps: {
@@ -340,7 +340,7 @@ describe("Turso migration CLI", () => {
     expect(state.removed).toEqual(["/tmp/turso-migration-test"]);
   });
 
-  test("reports cleanup failures during an interruption", async () => {
+  it("reports cleanup failures during an interruption", async () => {
     const controller = new AbortController();
     const state = tursoMigrationCliState({
       deps: {
@@ -359,7 +359,7 @@ describe("Turso migration CLI", () => {
     assertStringIncludes(state.stderr[0] ?? "", "/tmp/turso-migration-test");
   });
 
-  test("reports the original failure and temp directory when cleanup fails", async () => {
+  it("reports the original failure and temp directory when cleanup fails", async () => {
     const state = tursoMigrationCliState({
       deps: {
         removeTempDir: () => Promise.reject(new Error("permission denied")),

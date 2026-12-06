@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MIGRATE_SITES_USAGE,
   runSiteMigrationTui,
@@ -21,7 +21,7 @@ const tursoSite = {
 };
 
 describe("site migration TUI", () => {
-  test("migrates the chosen site and repoints its secrets", async () => {
+  it("migrates the chosen site and repoints its secrets", async () => {
     const state = siteMigrationCliState();
 
     expect(await runSiteMigrationTui(state.deps)).toBe(0);
@@ -60,7 +60,7 @@ describe("site migration TUI", () => {
     );
   });
 
-  test("lists each site with the company running its database", async () => {
+  it("lists each site with the company running its database", async () => {
     const state = siteMigrationCliState({
       promptAnswers: ["q"],
       sites: [bunnySite("first-site", "42"), tursoSite],
@@ -77,7 +77,7 @@ describe("site migration TUI", () => {
     expect(state.secretUpdates).toEqual([]);
   });
 
-  test("refuses a site that is already off Bunny, then carries on", async () => {
+  it("refuses a site that is already off Bunny, then carries on", async () => {
     const state = siteMigrationCliState({
       promptAnswers: ["1", "q"],
       sites: [tursoSite],
@@ -92,7 +92,7 @@ describe("site migration TUI", () => {
     expect(state.secretUpdates).toEqual([]);
   });
 
-  test("warns that bookings made during the copy are lost", async () => {
+  it("warns that bookings made during the copy are lost", async () => {
     const state = siteMigrationCliState({ promptAnswers: ["1", "wrong", "q"] });
 
     expect(await runSiteMigrationTui(state.deps)).toBe(1);
@@ -103,7 +103,7 @@ describe("site migration TUI", () => {
     );
   });
 
-  test("stops the migration when the typed name does not match", async () => {
+  it("stops the migration when the typed name does not match", async () => {
     const state = siteMigrationCliState({
       promptAnswers: ["1", "wrong-name", "q"],
     });
@@ -117,7 +117,7 @@ describe("site migration TUI", () => {
     expect(state.secretUpdates).toEqual([]);
   });
 
-  test("does not update the secrets when the migration fails", async () => {
+  it("does not update the secrets when the migration fails", async () => {
     const state = siteMigrationCliState({
       deps: {
         uploadDatabaseFile: () => Promise.reject(new Error("upload stopped")),
@@ -132,7 +132,7 @@ describe("site migration TUI", () => {
     assertArrayIncludes(state.stderr, ["Migration failed: upload stopped"]);
   });
 
-  test("puts the old database back when repointing fails", async () => {
+  it("puts the old database back when repointing fails", async () => {
     const attempts: string[][] = [];
     const state = siteMigrationCliState({
       promptAnswers: ["1", "first-site", "q"],
@@ -160,7 +160,7 @@ describe("site migration TUI", () => {
     ]);
   });
 
-  test("says to set the secrets by hand when the undo also fails", async () => {
+  it("says to set the secrets by hand when the undo also fails", async () => {
     const state = siteMigrationCliState({
       promptAnswers: ["1", "first-site", "q"],
       siteDeps: {
@@ -175,7 +175,7 @@ describe("site migration TUI", () => {
     ]);
   });
 
-  test("does not repoint the site when the run is interrupted after the upload", async () => {
+  it("does not repoint the site when the run is interrupted after the upload", async () => {
     const interruption = new AbortController();
     const state = siteMigrationCliState({
       deps: {
@@ -193,7 +193,7 @@ describe("site migration TUI", () => {
     expect(state.secretUpdates).toEqual([]);
   });
 
-  test("repoints the site but fails when temporary files are left behind", async () => {
+  it("repoints the site but fails when temporary files are left behind", async () => {
     const state = siteMigrationCliState({
       deps: {
         removeTempDir: () => Promise.reject(new Error("directory in use")),
@@ -212,7 +212,7 @@ describe("site migration TUI", () => {
     ]);
   });
 
-  test("asks for another name when the site name is already taken", async () => {
+  it("asks for another name when the site name is already taken", async () => {
     const taken = new Set(["first-site"]);
     const state = siteMigrationCliState({
       api: {
@@ -230,7 +230,7 @@ describe("site migration TUI", () => {
     expect(state.createRequests[0]?.name).toBe("first-site-two");
   });
 
-  test("keeps going after one site fails", async () => {
+  it("keeps going after one site fails", async () => {
     const state = siteMigrationCliState({
       promptAnswers: ["9", "1", "first-site", "q"],
     });
@@ -243,7 +243,7 @@ describe("site migration TUI", () => {
     expect(state.secretUpdates.length).toBe(1);
   });
 
-  test("stops when the person cancels a question", async () => {
+  it("stops when the person cancels a question", async () => {
     const state = siteMigrationCliState({ promptAnswers: [] });
 
     expect(await runSiteMigrationTui(state.deps)).toBe(1);
@@ -251,7 +251,7 @@ describe("site migration TUI", () => {
     assertArrayIncludes(state.stderr, ["Migration cancelled."]);
   });
 
-  test("fails when the main site lists no sites", async () => {
+  it("fails when the main site lists no sites", async () => {
     const state = siteMigrationCliState({ sites: [] });
 
     expect(await runSiteMigrationTui(state.deps)).toBe(1);
@@ -261,7 +261,7 @@ describe("site migration TUI", () => {
     ]);
   });
 
-  test("asks for the settings that are not configured", async () => {
+  it("asks for the settings that are not configured", async () => {
     const state = siteMigrationCliState({
       env: {
         BUNNY_API_KEY: "",
@@ -283,7 +283,7 @@ describe("site migration TUI", () => {
     expect(state.apiTokens).toEqual(["typed-turso-key"]);
   });
 
-  test("requires an interactive run without arguments", async () => {
+  it("requires an interactive run without arguments", async () => {
     const state = siteMigrationCliState({ deps: { args: ["one"] } });
 
     expect(await runSiteMigrationTui(state.deps)).toBe(1);
@@ -291,7 +291,7 @@ describe("site migration TUI", () => {
     expect(state.stderr).toEqual([MIGRATE_SITES_USAGE]);
   });
 
-  test("reports an interruption", async () => {
+  it("reports an interruption", async () => {
     const interruption = new AbortController();
     const state = siteMigrationCliState({
       deps: {

@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { sql } from "#db/sql.ts";
@@ -44,7 +44,7 @@ describeWithEnv(
     });
 
     describe("group entity page tabs", () => {
-      test("renders a tab strip linking Overview, Attendees, Edit, and Actions", async () => {
+      it("renders a tab strip linking Overview, Attendees, Edit, and Actions", async () => {
         const group = await createTestGroup({ name: "Tabbed", slug: "tabbed" });
         const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
         expectIncludesAll(html, [
@@ -57,7 +57,7 @@ describeWithEnv(
         ]);
       });
 
-      test("Actions tab shows the export, group actions, and delete links", async () => {
+      it("Actions tab shows the export, group actions, and delete links", async () => {
         const group = await createTestGroup({
           name: "Actions Group",
           slug: "actions-group",
@@ -86,7 +86,7 @@ describeWithEnv(
         ]);
       });
 
-      test("returns 404 for an unknown tab", async () => {
+      it("returns 404 for an unknown tab", async () => {
         const group = await createTestGroup({
           name: "Unknown Tab",
           slug: "unknown-tab",
@@ -95,7 +95,7 @@ describeWithEnv(
         expectStatus(404)(response);
       });
 
-      test("an editor's group page resolves to the staff-free Edit tab", async () => {
+      it("an editor's group page resolves to the staff-free Edit tab", async () => {
         // Editors never saw the staff-only detail page; every tab but Edit is
         // staff-gated, so a bare group URL lands them on the Edit form and hides
         // the Overview's share affordances.
@@ -116,7 +116,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/groups/:id/add-listings", () => {
-      test("accessible to managers", async () => {
+      it("accessible to managers", async () => {
         const group = await createTestGroup({
           name: "Add Allow",
           slug: "add-allow",
@@ -135,7 +135,7 @@ describeWithEnv(
         expect(response.status).toBe(302);
       });
 
-      test("assigns ungrouped listings to group", async () => {
+      it("assigns ungrouped listings to group", async () => {
         const group = await createTestGroup({
           name: "Assign Group",
           slug: "assign-group",
@@ -178,7 +178,7 @@ describeWithEnv(
         ).toBe(true);
       });
 
-      test("rejects every listing when another selection was deleted", async () => {
+      it("rejects every listing when another selection was deleted", async () => {
         const group = await createTestGroup({
           name: "Stale selection group",
           slug: "stale-selection-group",
@@ -203,7 +203,7 @@ describeWithEnv(
         expect(await listingGroups.getIds(listing.id)).toEqual([]);
       });
 
-      test("redirects to the group list when the group vanishes before the write", async () => {
+      it("redirects to the group list when the group vanishes before the write", async () => {
         const group = await createTestGroup({
           name: "Vanishing group",
           slug: "vanishing-group",
@@ -231,7 +231,7 @@ describeWithEnv(
         expect(await listingGroups.getIds(listing.id)).toEqual([]);
       });
 
-      test("handles empty selection gracefully", async () => {
+      it("handles empty selection gracefully", async () => {
         const group = await createTestGroup({
           name: "Empty Select",
           slug: "empty-select",
@@ -254,7 +254,7 @@ describeWithEnv(
         )(response);
       });
 
-      test("rejects adding listing with mismatched type", async () => {
+      it("rejects adding listing with mismatched type", async () => {
         const group = await createTestGroup({
           name: "Type Check",
           slug: "type-check",

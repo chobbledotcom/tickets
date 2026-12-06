@@ -12,7 +12,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { renderEmailContent } from "#shared/email-renderer.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
@@ -76,7 +76,7 @@ describeEmailRenderer(() => {
   describe("the whole email the site's own wording sends", () => {
     for (const [which, whole] of Object.entries(WHOLE_EMAIL)) {
       for (const part of EVERY_PART) {
-        test(`the ${which} email's ${part}, whole`, async () => {
+        it(`the ${which} email's ${part}, whole`, async () => {
           const data = await buildTestData([makeTestEntry()]);
           const sent = await renderEmailContent(
             which as EmailTemplateType,
@@ -101,7 +101,7 @@ describe("the whole email the site's own wording sends with answers", () => {
         ]),
       });
 
-    test("the confirmation prints each answer", async () => {
+    it("the confirmation prints each answer", async () => {
       const sent = await renderEmailContent("confirmation", await data());
 
       assertStringIncludes(
@@ -114,7 +114,7 @@ describe("the whole email the site's own wording sends with answers", () => {
       );
     });
 
-    test("the admin notification prints each answer with its listing", async () => {
+    it("the admin notification prints each answer with its listing", async () => {
       const sent = await renderEmailContent("admin", await data());
 
       assertStringIncludes(
@@ -127,7 +127,7 @@ describe("the whole email the site's own wording sends with answers", () => {
       );
     });
 
-    test("the admin notification does not repeat a line answer's listing", async () => {
+    it("the admin notification does not repeat a line answer's listing", async () => {
       const data = await buildTestData([entry], {
         answerLines: answerLinesOf([
           entry,

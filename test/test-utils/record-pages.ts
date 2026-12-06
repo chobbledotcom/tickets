@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RouteTable } from "#routes/admin/route-tables.ts";
 import type { FormSchema } from "#shared/forms/definition.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
@@ -162,7 +162,7 @@ export const testLandings = (
   rows: Readonly<Record<string, LandingRow>>,
 ): void => {
   for (const [name, [config, path, flash]] of Object.entries(rows)) {
-    test(name, async () => {
+    it(name, async () => {
       redirectAssertions.expectRedirectWithFlash(
         path,
         flash,

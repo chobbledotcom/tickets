@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   runWithSubrequestBudget,
@@ -31,7 +31,7 @@ describeWithEnv(
   "update site-build dry run",
   { db: true, env: { SITE_BUILD_DRY_RUN: "true" } },
   () => {
-    test("answers the release lookup with the canned release", async () => {
+    it("answers the release lookup with the canned release", async () => {
       using _network = noNetwork();
 
       expect(await fetchLatestRelease()).toEqual({
@@ -41,7 +41,7 @@ describeWithEnv(
       });
     });
 
-    test("deploys the latest release to a script offline", async () => {
+    it("deploys the latest release to a script offline", async () => {
       using _network = noNetwork();
 
       expect(await deployLatestReleaseToScript(1)).toEqual({
@@ -51,7 +51,7 @@ describeWithEnv(
       });
     });
 
-    test("refuses a Deno Deploy update instead of a live write", async () => {
+    it("refuses a Deno Deploy update instead of a live write", async () => {
       // The canned release would feed a real Deno Deploy app: the synthetic
       // program must never leave a dry-run environment.
       using _network = noNetwork();
@@ -63,7 +63,7 @@ describeWithEnv(
       );
     });
 
-    test("the release lookup still pays the subrequest budget", async () => {
+    it("the release lookup still pays the subrequest budget", async () => {
       using _network = noNetwork();
       const call = runWithSubrequestBudget(() =>
         withSubrequestAllowance({ database: 0, external: 0, total: 0 }, () =>
@@ -77,7 +77,7 @@ describeWithEnv(
       );
     });
 
-    test("the asset download still pays the subrequest budget", async () => {
+    it("the asset download still pays the subrequest budget", async () => {
       using _network = noNetwork();
       const call = runWithSubrequestBudget(() =>
         withSubrequestAllowance(
@@ -92,7 +92,7 @@ describeWithEnv(
       );
     });
 
-    test("deploys a real asset's own code, not the canned one", async () => {
+    it("deploys a real asset's own code, not the canned one", async () => {
       // deployRelease carries an arbitrary asset URL, and only the dry run's
       // own synthetic release is canned. The captured deploy proves the
       // foreign URL's downloaded code is the code that reaches it, so a

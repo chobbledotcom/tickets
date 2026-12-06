@@ -1,6 +1,6 @@
 import { assertFalse, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { attendeeTaxSavedMessage } from "#routes/admin/attendee-tax.ts";
 import { parseTaxSettings } from "#routes/admin/settings-tax.ts";
@@ -23,7 +23,7 @@ const settingsForm = (entries: Partial<TaxValues>): TaxValues => ({
 });
 
 describe("parseTaxSettings", () => {
-  test("accepts none with a blank rate", () => {
+  it("accepts none with a blank rate", () => {
     const parsed = parseTaxSettings(
       settingsForm({ taxMode: "none", taxRate: "" }),
     );
@@ -34,7 +34,7 @@ describe("parseTaxSettings", () => {
     });
   });
 
-  test("accepts none with a rate typed in", () => {
+  it("accepts none with a rate typed in", () => {
     const parsed = parseTaxSettings(
       settingsForm({ taxMode: "none", taxRate: "20" }),
     );
@@ -45,7 +45,7 @@ describe("parseTaxSettings", () => {
     });
   });
 
-  test("parses a rate into basis points", () => {
+  it("parses a rate into basis points", () => {
     const parsed = parseTaxSettings(
       settingsForm({ taxMode: "add_to_total", taxRate: "20.5" }),
     );
@@ -56,7 +56,7 @@ describe("parseTaxSettings", () => {
     });
   });
 
-  test("refuses a rate that is not a number", () => {
+  it("refuses a rate that is not a number", () => {
     const parsed = parseTaxSettings(
       settingsForm({ taxMode: "add_to_total", taxRate: "twenty" }),
     );
@@ -66,7 +66,7 @@ describe("parseTaxSettings", () => {
     });
   });
 
-  test("refuses an unreadable stored expected policy", () => {
+  it("refuses an unreadable stored expected policy", () => {
     const parsed = parseTaxSettings(settingsForm({ expectedTax: "{" }));
     expect(parsed).toEqual({
       error: "Tax settings are invalid. Reload the page and try again.",
@@ -74,7 +74,7 @@ describe("parseTaxSettings", () => {
     });
   });
 
-  test("refuses a form without the policy it read", () => {
+  it("refuses a form without the policy it read", () => {
     const parsed = parseTaxSettings(settingsForm({ expectedTax: "" }));
     expect(parsed).toEqual({
       error: "Tax settings are invalid. Reload the page and try again.",
@@ -84,7 +84,7 @@ describe("parseTaxSettings", () => {
 });
 
 describe("attendeeTaxSavedMessage", () => {
-  test("reports the tax and balance change when the assessment changed", () => {
+  it("reports the tax and balance change when the assessment changed", () => {
     const message = attendeeTaxSavedMessage("Dana", {
       afterBalance: 12000,
       afterTax: 2000,
@@ -100,7 +100,7 @@ describe("attendeeTaxSavedMessage", () => {
     ]);
   });
 
-  test("shows a zero before balance as plain zero, not negative zero", () => {
+  it("shows a zero before balance as plain zero, not negative zero", () => {
     const message = attendeeTaxSavedMessage("Dana", {
       afterBalance: 1200,
       afterTax: 1200,
@@ -113,7 +113,7 @@ describe("attendeeTaxSavedMessage", () => {
     assertFalse(message.includes("-£0"));
   });
 
-  test("reports the plain update when the assessment did not change", () => {
+  it("reports the plain update when the assessment did not change", () => {
     const message = attendeeTaxSavedMessage("Dana", {
       afterBalance: 10000,
       afterTax: 0,
@@ -127,7 +127,7 @@ describe("attendeeTaxSavedMessage", () => {
 });
 
 describe("TaxSaveFields", () => {
-  test("explains the pending change and carries the preview token", () => {
+  it("explains the pending change and carries the preview token", () => {
     const html = String(
       TaxSaveFields({
         preview: {
@@ -152,7 +152,7 @@ describe("TaxSaveFields", () => {
     ]);
   });
 
-  test("explains that the booking already uses the current settings", () => {
+  it("explains that the booking already uses the current settings", () => {
     const html = String(
       TaxSaveFields({
         preview: {
@@ -185,7 +185,7 @@ const postTaxForm = async (stored: TaxPolicy, rate: string) => {
 };
 
 describeWithEnv("server (settings form) — tax save", { db: true }, () => {
-  test("saves a tax choice through the settings form", async () => {
+  it("saves a tax choice through the settings form", async () => {
     const { response, cookie } = await postTaxForm({ mode: "none" }, "20");
     expect(response.status).toBe(302);
     expect(settings.tax).toEqual({
@@ -198,7 +198,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     expect(inputTagWithValue(html, "20.00", "taxRate")).not.toBe("");
   });
 
-  test("refuses a mode that the form does not offer", async () => {
+  it("refuses a mode that the form does not offer", async () => {
     await settings.update.tax({ mode: "none" });
     const { response } = await adminFormPost("/admin/settings/tax", {
       expectedTax: JSON.stringify({ mode: "none" }),
@@ -213,7 +213,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     expect(settings.tax).toEqual({ mode: "none" });
   });
 
-  test("treats a missing rate box as blank", async () => {
+  it("treats a missing rate box as blank", async () => {
     await settings.update.tax({ mode: "none" });
     const { response } = await adminFormPost("/admin/settings/tax", {
       expectedTax: JSON.stringify({ mode: "none" }),
@@ -223,7 +223,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     expect(settings.tax).toEqual({ mode: "none" });
   });
 
-  test("refuses a rate the site cannot store", async () => {
+  it("refuses a rate the site cannot store", async () => {
     const { response } = await postTaxForm(
       { mode: "none" },
       "99999999999999999999",
@@ -232,7 +232,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     expect(settings.tax).toEqual({ mode: "none" });
   });
 
-  test("refuses a save whose stored setting has moved", async () => {
+  it("refuses a save whose stored setting has moved", async () => {
     const { response } = await postTaxForm(
       { mode: "add_to_total", rateBasisPoints: 2000 },
       "20",
@@ -244,7 +244,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     });
   });
 
-  test("shows an empty rate box when the site collects no tax", async () => {
+  it("shows an empty rate box when the site collects no tax", async () => {
     await settings.update.tax({ mode: "none" });
     const { cookie } = await getTestSession();
     const page = await awaitTestRequest("/admin/settings", { cookie });

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -26,7 +26,7 @@ const scriptPin = (script: string, name: string): string =>
   captured(script, new RegExp(`^${name}="([^"]+)"$`, "m"), name);
 
 describe("model tools script", () => {
-  test("installs the Deno version that devenv.nix pins", async () => {
+  it("installs the Deno version that devenv.nix pins", async () => {
     const denoScript = await readScript("setup-deno.sh");
     const modelScript = await readScript("setup-model-tools.sh");
     const nix = await readProjectFile("devenv.nix");
@@ -37,7 +37,7 @@ describe("model tools script", () => {
     );
   });
 
-  test("installs the Apalache release that devenv.nix pins", async () => {
+  it("installs the Apalache release that devenv.nix pins", async () => {
     const script = await readScript("setup-model-tools.sh");
     const nix = await readProjectFile("devenv.nix");
 

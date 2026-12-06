@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { statNumberOrNull } from "#scripts/not-found.ts";
 import { withTempDir } from "#test-utils/files.ts";
@@ -8,7 +8,7 @@ import { withTempDir } from "#test-utils/files.ts";
 const fileSizeOrNull = statNumberOrNull((info) => info.size);
 
 describe("reading one number from a path's details", () => {
-  test("answers the number for a file that is there", async () => {
+  it("answers the number for a file that is there", async () => {
     await withTempDir(async (dir) => {
       const path = join(dir, "sized.txt");
       await Deno.writeTextFile(path, "12345");
@@ -17,13 +17,13 @@ describe("reading one number from a path's details", () => {
     });
   });
 
-  test("answers null for a path with nothing at it", async () => {
+  it("answers null for a path with nothing at it", async () => {
     await withTempDir(async (dir) => {
       expect(await fileSizeOrNull(join(dir, "never-made"))).toBeNull();
     });
   });
 
-  test("answers null when the filesystem does not keep the number", async () => {
+  it("answers null when the filesystem does not keep the number", async () => {
     await withTempDir(async (dir) => {
       const path = join(dir, "sized.txt");
       await Deno.writeTextFile(path, "12345");
@@ -33,7 +33,7 @@ describe("reading one number from a path's details", () => {
     });
   });
 
-  test("surfaces a disk that cannot be asked at all", async () => {
+  it("surfaces a disk that cannot be asked at all", async () => {
     // Anything other than "nothing there" must not read as a missing number.
     using _stat = stub(Deno, "stat", (() =>
       Promise.reject(

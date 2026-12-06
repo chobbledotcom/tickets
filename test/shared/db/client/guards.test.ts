@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, executeBatch, queryOne } from "#db/client.ts";
 import { abortUnless, executeChangedRow } from "#db/guarded-writes.ts";
 import { sql } from "#db/sql.ts";
@@ -13,7 +13,7 @@ const storedValue = async (key: string): Promise<string | null> =>
   )?.value ?? null;
 
 describeWithEnv("db > guarded writes", { db: true }, () => {
-  test("executeChangedRow is true when the write changes a row", async () => {
+  it("executeChangedRow is true when the write changes a row", async () => {
     await execute(
       sql`INSERT INTO settings (key, value) VALUES ('guard_changed', 'old')`,
     );
@@ -25,7 +25,7 @@ describeWithEnv("db > guarded writes", { db: true }, () => {
     expect(await storedValue("guard_changed")).toBe("new");
   });
 
-  test("executeChangedRow is false when the guard refuses the write", async () => {
+  it("executeChangedRow is false when the guard refuses the write", async () => {
     await execute(
       sql`INSERT INTO settings (key, value) VALUES ('guard_refused', 'new')`,
     );
@@ -42,7 +42,7 @@ describeWithEnv("db > guarded writes", { db: true }, () => {
     sql`${"guard_probe"}, NULL`,
   );
 
-  test("abortUnless writes nothing and lets the batch land when the condition holds", async () => {
+  it("abortUnless writes nothing and lets the batch land when the condition holds", async () => {
     await executeBatch([
       sql`INSERT INTO settings (key, value) VALUES ('guard_held', 'x')`,
       settingsGuard(sql`1 = 1`),
@@ -51,7 +51,7 @@ describeWithEnv("db > guarded writes", { db: true }, () => {
     expect(await storedValue("guard_probe")).toBeNull();
   });
 
-  test("abortUnless aborts the whole batch when the condition fails", async () => {
+  it("abortUnless aborts the whole batch when the condition fails", async () => {
     await expect(
       executeBatch([
         sql`INSERT INTO settings (key, value) VALUES ('guard_failed', 'x')`,
@@ -61,7 +61,7 @@ describeWithEnv("db > guarded writes", { db: true }, () => {
     expect(await storedValue("guard_failed")).toBeNull();
   });
 
-  test("abortUnless builds one INSERT that selects the row only when the condition fails", () => {
+  it("abortUnless builds one INSERT that selects the row only when the condition fails", () => {
     expect(settingsGuard(sql`id = ${5}`)).toEqual(
       sql`INSERT INTO settings (key, value) SELECT ${"guard_probe"}, NULL WHERE NOT (id = ${5})`,
     );

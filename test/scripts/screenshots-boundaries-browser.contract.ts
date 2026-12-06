@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterAll, beforeAll, describe, it as test } from "@std/testing/bdd";
+import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
 import type { Browser } from "playwright";
 import { capturePreparedLayers } from "#scripts/screenshots/capture.ts";
 import type { ScreenshotLayerName } from "#scripts/screenshots/layers.ts";
@@ -25,7 +25,7 @@ describe("screenshot layer boundary browser contracts", () => {
     await browser.close();
   });
 
-  test("applies layer masks inside open shadow roots", async () => {
+  it("applies layer masks inside open shadow roots", async () => {
     await withPage(browser, '<div id="host"></div>', async (page) => {
       await page.locator("#host").evaluate((host) => {
         const root = host.attachShadow({ mode: "open" });
@@ -52,7 +52,7 @@ describe("screenshot layer boundary browser contracts", () => {
     });
   });
 
-  test("keeps disclosure markers out of the text layer", async () => {
+  it("keeps disclosure markers out of the text layer", async () => {
     await withPage(
       browser,
       "<style>summary::marker { color: rgb(255, 0, 0); }</style><details open><summary>More</summary></details>",
@@ -65,7 +65,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("keeps SVG control labels only in the text layer", async () => {
+  it("keeps SVG control labels only in the text layer", async () => {
     await withPage(
       browser,
       '<button><svg width="120" height="40"><text x="5" y="30" fill="rgb(0, 0, 255)" font-size="30">Words</text></svg></button>',
@@ -77,7 +77,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("keeps styled direct body text unchanged in one layer", async () => {
+  it("keeps styled direct body text unchanged in one layer", async () => {
     await withPage(
       browser,
       `<style>body { color: rgb(0, 0, 255); font: 40px sans-serif; } span { color: rgb(255, 0, 0); }</style>
@@ -93,7 +93,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("keeps whole-paint control descendants with their control", async () => {
+  it("keeps whole-paint control descendants with their control", async () => {
     await withPage(
       browser,
       `<style>
@@ -108,7 +108,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("separates body-generated content", async () => {
+  it("separates body-generated content", async () => {
     await withPage(
       browser,
       `<style>
@@ -140,7 +140,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("puts for-linked gallery labels in the controls layer", async () => {
+  it("puts for-linked gallery labels in the controls layer", async () => {
     await withPage(
       browser,
       '<input id="gallery-1" type="radio"><label for="gallery-1">Thumbnail</label>',
@@ -155,7 +155,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("does not reveal controls hidden by themselves or an ancestor", async () => {
+  it("does not reveal controls hidden by themselves or an ancestor", async () => {
     await withPage(
       browser,
       `<button style="visibility: hidden">Direct</button>
@@ -175,7 +175,7 @@ describe("screenshot layer boundary browser contracts", () => {
     );
   });
 
-  test("keeps border images out of the text layer", async () => {
+  it("keeps border images out of the text layer", async () => {
     await withPage(
       browser,
       `<style>

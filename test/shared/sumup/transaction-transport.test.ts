@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { PROVIDER_TIMEOUT_MS } from "#payment/provider-fetch.ts";
@@ -22,7 +22,7 @@ const malformedJsonResponse = (status: number): Response =>
 describe("sumup transaction transport", () => {
   setupSumupSuite();
 
-  test("reports a malformed successful checkout read as invalid", async () => {
+  it("reports a malformed successful checkout read as invalid", async () => {
     using _fetch = stubFetch(malformedJsonResponse(200));
     expect(await sumupApi.readCheckoutById("co_1")).toEqual({
       reason: "malformed_response",
@@ -30,7 +30,7 @@ describe("sumup transaction transport", () => {
     });
   });
 
-  test("reads the requested checkout with authenticated GET", async () => {
+  it("reads the requested checkout with authenticated GET", async () => {
     using fetchStub = stubFetch(
       jsonResponse({
         amount: 10,
@@ -69,7 +69,7 @@ describe("sumup transaction transport", () => {
     );
   });
 
-  test("reads the requested transaction with authenticated GET", async () => {
+  it("reads the requested transaction with authenticated GET", async () => {
     using fetchStub = stubFetch(
       jsonResponse({
         amount: 10,
@@ -93,7 +93,7 @@ describe("sumup transaction transport", () => {
     );
   });
 
-  test("reports a malformed successful read as invalid", async () => {
+  it("reports a malformed successful read as invalid", async () => {
     using _fetch = stubFetch(malformedJsonResponse(200));
     expect(await sumupApi.readTransactionMoney("txn")).toEqual({
       reason: "malformed_response",
@@ -101,14 +101,14 @@ describe("sumup transaction transport", () => {
     });
   });
 
-  test("keeps a malformed HTTP 404 read authoritative", async () => {
+  it("keeps a malformed HTTP 404 read authoritative", async () => {
     using _fetch = stubFetch(malformedJsonResponse(404));
     expect(await sumupApi.readTransactionMoney("txn")).toEqual({
       status: "missing",
     });
   });
 
-  test("submits the requested refund with authenticated POST", async () => {
+  it("submits the requested refund with authenticated POST", async () => {
     using fetchStub = stubFetch(new Response(null, { status: 204 }));
     expect(await sumupApi.refundTransaction("txn/one")).toEqual({
       kind: "sent",
@@ -123,7 +123,7 @@ describe("sumup transaction transport", () => {
     );
   });
 
-  test("keeps a malformed successful refund uncertain", async () => {
+  it("keeps a malformed successful refund uncertain", async () => {
     using _fetch = stubFetch(malformedJsonResponse(200));
     expect(await sumupApi.refundTransaction("txn")).toEqual({
       kind: "uncertain",
@@ -131,7 +131,7 @@ describe("sumup transaction transport", () => {
     });
   });
 
-  test("keeps a malformed HTTP 422 refund authoritative", async () => {
+  it("keeps a malformed HTTP 422 refund authoritative", async () => {
     using _fetch = stubFetch(malformedJsonResponse(422));
     expect(await sumupApi.refundTransaction("txn")).toEqual({
       kind: "rejected",
@@ -139,7 +139,7 @@ describe("sumup transaction transport", () => {
     });
   });
 
-  test("keeps an HTTP 409 refund uncertain until evidence can classify it", async () => {
+  it("keeps an HTTP 409 refund uncertain until evidence can classify it", async () => {
     using _fetch = stubFetch(malformedJsonResponse(409));
     expect(await sumupApi.refundTransaction("txn")).toEqual({
       kind: "uncertain",
@@ -147,7 +147,7 @@ describe("sumup transaction transport", () => {
     });
   });
 
-  test("gives up on a provider that never answers", async () => {
+  it("gives up on a provider that never answers", async () => {
     using time = new FakeTime();
     using _hangs = stub(
       globalThis,

@@ -4,7 +4,7 @@
  * scope only, and the answers are the ones the live scan answers. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { scopeAttendees } from "#routes/admin/scan-answer.ts";
 import {
   deliverDigest,
@@ -36,7 +36,7 @@ describeWithEnv(
   "a queued check-in replaying by token digest",
   { db: true },
   () => {
-    test("admits the ticket the digest belongs to", async () => {
+    it("admits the ticket the digest belongs to", async () => {
       const { answer } = await bookedScanAnswer(
         "Pia",
         "pia@example.com",
@@ -49,7 +49,7 @@ describeWithEnv(
       expectAdmitted(answer, "Pia");
     });
 
-    test("answers not_found for a digest nothing on the door holds", async () => {
+    it("answers not_found for a digest nothing on the door holds", async () => {
       const { group } = await groupDoor(1);
 
       const answer = await scanAtDoor(group.id, {
@@ -60,7 +60,7 @@ describeWithEnv(
       expectScanAnswer(answer, 404, "not_found");
     });
 
-    test("never resolves a digest against another door's tickets", async () => {
+    it("never resolves a digest against another door's tickets", async () => {
       // Two doors, named apart: the digest the other door's device stored
       // must not open this door. The digest is keyed to its own door, so a
       // stolen list digests nothing at the door it was not saved for.
@@ -77,7 +77,7 @@ describeWithEnv(
       expectScanAnswer(answer, 404, "not_found");
     });
 
-    test("a replayed digest the door already took answers already_checked_in, naming the person", async () => {
+    it("a replayed digest the door already took answers already_checked_in, naming the person", async () => {
       const { attendee, door } = await doorWithAttendee(
         "Bruno",
         "bruno@example.com",
@@ -96,7 +96,7 @@ describeWithEnv(
       expectNamedAnswer(retry, "already_checked_in", "Bruno");
     });
 
-    test("a digest delivery that names no operation is refused", async () => {
+    it("a digest delivery that names no operation is refused", async () => {
       // The digest path's only caller is the offline queue, and every
       // queued check-in names the delivery it belongs to. An unnamed
       // digest could never be guarded against a replay: a resent delivery
@@ -119,7 +119,7 @@ describeWithEnv(
   "a queued delivery that names its operation",
   { db: true },
   () => {
-    test("a lost answer's retry admits one place of a party, once", async () => {
+    it("a lost answer's retry admits one place of a party, once", async () => {
       // A party of three on one ticket. The device delivered one place, the
       // answer was lost on the way home, and the queue sent the same
       // delivery again. The second send must land nowhere: the first one
@@ -142,7 +142,7 @@ describeWithEnv(
       await expectCheckinRow(attendee.id, 1);
     });
 
-    test("a lost answer's retry of a two-tier ticket admits no second tier", async () => {
+    it("a lost answer's retry of a two-tier ticket admits no second tier", async () => {
       const { door, attendee } = await twoTierDoor(
         "Nia",
         "nia@example.com",
@@ -155,7 +155,7 @@ describeWithEnv(
       );
     });
 
-    test("a completed delivery's retry is never answered with a fresh prompt", async () => {
+    it("a completed delivery's retry is never answered with a fresh prompt", async () => {
       // The first tier owes one place and admits straight in; the second
       // owes three, so a fresh decision would now ask "how many?" — a
       // prompt the first send never needed. The retry must acknowledge the
@@ -173,7 +173,7 @@ describeWithEnv(
       );
     });
 
-    test("an operation id reused for another ticket's digest still admits that ticket", async () => {
+    it("an operation id reused for another ticket's digest still admits that ticket", async () => {
       // The ledger keys a delivery on its id and its digest together. A
       // device that reuses an id for a different ticket's delivery must
       // not read a false "already in" for that ticket: the pair differs,
@@ -204,7 +204,7 @@ describeWithEnv(
       await expectCheckinRow(second.id, 1);
     });
 
-    test("a fresh delivery of the same ticket still admits the next place", async () => {
+    it("a fresh delivery of the same ticket still admits the next place", async () => {
       // The guard guards one delivery, not the ticket: the party's next
       // arrival is a new delivery with an id of its own, and it gets in.
       const { door, attendee } = await partyOfThree();
@@ -228,7 +228,7 @@ describeWithEnv(
       expectPlacesTaken(answers[1]!, 1, 1);
     });
 
-    test("a delivery that names no real operation is refused", async () => {
+    it("a delivery that names no real operation is refused", async () => {
       const { attendee, door } = await doorWithAttendee(
         "Pia",
         "pia@example.com",
@@ -253,7 +253,7 @@ describeWithEnv(
 );
 
 describeWithEnv("the door's scope read", { db: true }, () => {
-  test("reads every line a door holds, including a no-quantity sentinel row", async () => {
+  it("reads every line a door holds, including a no-quantity sentinel row", async () => {
     // The scope read is what the offline cache and the manual pick list
     // draw from; it must not drop a no-quantity sentinel row, whose line
     // the booking still carries even though it owns no ticket.

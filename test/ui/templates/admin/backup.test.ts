@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   adminBackupPage,
   type BackupPageState,
@@ -27,7 +27,7 @@ const baseState: BackupPageState = {
 };
 
 describeWithEnv("backup template", { encryptionKey: true }, () => {
-  test("renders page title", () => {
+  it("renders page title", () => {
     const html = adminBackupPage(mockSession, baseState);
     expectIncludesAll(html, [
       "Database backup",
@@ -35,7 +35,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("displays encryption key", () => {
+  it("displays encryption key", () => {
     const html = adminBackupPage(mockSession, baseState);
     expectIncludesAll(html, [
       baseState.encryptionKey,
@@ -43,7 +43,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("shows local database warning when not remote", () => {
+  it("shows local database warning when not remote", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       isRemote: false,
@@ -51,12 +51,12 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assertStringIncludes(html, "local database");
   });
 
-  test("does not show local warning when remote", () => {
+  it("does not show local warning when remote", () => {
     const html = adminBackupPage(mockSession, baseState);
     assert(!html.includes("local database"));
   });
 
-  test("shows storage not configured warning when disabled", () => {
+  it("shows storage not configured warning when disabled", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       storageEnabled: false,
@@ -64,7 +64,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assertStringIncludes(html, "Storage is not configured");
   });
 
-  test("shows create backup form when storage enabled", () => {
+  it("shows create backup form when storage enabled", () => {
     const html = adminBackupPage(mockSession, baseState);
     expectIncludesAll(html, [
       "Create backup now",
@@ -75,7 +75,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("hides the create form when storage is disabled", () => {
+  it("hides the create form when storage is disabled", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       storageEnabled: false,
@@ -84,12 +84,12 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assertStringIncludes(html, "Restore from backup");
   });
 
-  test("shows no backups message when list is empty", () => {
+  it("shows no backups message when list is empty", () => {
     const html = adminBackupPage(mockSession, baseState);
     assertStringIncludes(html, "No backups found");
   });
 
-  test("names the folder backups live in", () => {
+  it("names the folder backups live in", () => {
     const html = adminBackupPage(mockSession, baseState);
     assertStringIncludes(
       html,
@@ -97,7 +97,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     );
   });
 
-  test("names the storage zone when one is configured", () => {
+  it("names the storage zone when one is configured", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       storageZone: "zone-a",
@@ -108,7 +108,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     );
   });
 
-  test("shows a listing failure instead of an empty list", () => {
+  it("shows a listing failure instead of an empty list", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       listingError: "Storage listing for my-site/ failed: HTTP 401",
@@ -120,7 +120,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assert(!html.includes("No backups found"));
   });
 
-  test("replaces the create button when the dump cannot fit one request", () => {
+  it("replaces the create button when the dump cannot fit one request", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       createBlocked: { available: 43, needed: 120 },
@@ -134,7 +134,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assert(!html.includes("/admin/backup/create"));
   });
 
-  test("renders backup list as table with friendly date, timestamp, and size", () => {
+  it("renders backup list as table with friendly date, timestamp, and size", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       backups: [
@@ -156,7 +156,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("retention note counts backups and reports remaining capacity", () => {
+  it("retention note counts backups and reports remaining capacity", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       backups: [
@@ -177,7 +177,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("retention keeps the last available backup slot", () => {
+  it("retention keeps the last available backup slot", () => {
     const html = adminBackupPage(mockSession, {
       ...baseState,
       backups: [
@@ -197,7 +197,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     assert(!html.includes("the next will purge the oldest"));
   });
 
-  test("retention note warns the oldest is purged next when at capacity", () => {
+  it("retention note warns the oldest is purged next when at capacity", () => {
     const entry = (n: number): BackupPageState["backups"][number] => {
       const day = String(n).padStart(2, "0");
       return {
@@ -219,7 +219,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("shows the out-of-band restore command without a web form", () => {
+  it("shows the out-of-band restore command without a web form", () => {
     const html = adminBackupPage(mockSession, baseState);
     expectIncludesAll(html, [
       "deno task restore &lt;backup.zip&gt;",
@@ -232,7 +232,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     ]);
   });
 
-  test("shows error message when provided", () => {
+  it("shows error message when provided", () => {
     const html = adminBackupPage(
       mockSession,
       baseState,
@@ -241,7 +241,7 @@ describeWithEnv("backup template", { encryptionKey: true }, () => {
     expectIncludesAll(html, ["Something went wrong", "error"]);
   });
 
-  test("shows success message when provided", () => {
+  it("shows success message when provided", () => {
     const html = adminBackupPage(
       mockSession,
       baseState,

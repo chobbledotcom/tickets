@@ -2,7 +2,7 @@
  * booking page. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
 import { addQuestion, fieldFor, textOf } from "#test/blackbox/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -17,7 +17,7 @@ describeWithEnv(
   "questions on a renewal page",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("refuses a renewal with no answer to a question that asks once for each listing", async () => {
+    it("refuses a renewal with no answer to a question that asks once for each listing", async () => {
       const owner = createApp(inProcess);
       await owner.logIn();
       const api = await openApi(owner);

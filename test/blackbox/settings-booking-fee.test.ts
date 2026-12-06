@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { App } from "#test/blackbox/driver.ts";
 import {
   activityLog,
@@ -50,7 +50,7 @@ const REFUSED: [value: string | null, reason: string][] = [
 ];
 
 describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
-  test("the page hides the form until a payment provider is chosen", async () => {
+  it("the page hides the form until a payment provider is chosen", async () => {
     const app = await loggedIn();
     const before = (await app.get(BOOKING_FEE.page)).html;
     expect(before).not.toContain('id="settings-booking-fee"');
@@ -60,7 +60,7 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     expect(boxText(after, BOOKING_FEE.field)).toBe("0");
   });
 
-  test("a save says so beside its form, stays in the box, and shows in the activity log", async () => {
+  it("a save says so beside its form, stays in the box, and shows in the activity log", async () => {
     const app = await withProvider();
     const sent = await send(app, BOOKING_FEE, { bookingFee: "1.5" });
     const to = new URL(redirectOf(sent), "http://localhost");
@@ -70,7 +70,7 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     expect(await activityLog(app)).toContain("Order fee set to 1.5%");
   });
 
-  test("a fee of zero saves after another fee", async () => {
+  it("a fee of zero saves after another fee", async () => {
     const app = await withProvider();
     await save(app, "2.5");
     expect(await save(app, "0")).toContain("Order fee set to 0%");
@@ -78,7 +78,7 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
   });
 
   for (const [value, reason] of REFUSED) {
-    test(`refuses ${value ?? "no value"} and keeps the saved fee`, async () => {
+    it(`refuses ${value ?? "no value"} and keeps the saved fee`, async () => {
       const app = await withProvider();
       await save(app, "2.5");
       expect(await save(app, value)).toContain(reason);
@@ -86,7 +86,7 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     });
   }
 
-  test("number text in another base saves as the number that the limits checked", async () => {
+  it("number text in another base saves as the number that the limits checked", async () => {
     const app = await withProvider();
     expect(await save(app, "0xA")).toContain("Order fee set to 10%");
     expect(await feeNow(app)).toBe("10");

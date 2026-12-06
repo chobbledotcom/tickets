@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import { stripeApi } from "#shared/stripe.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
   "server webhooks > single-ticket price-mismatch refunds",
   { db: true },
   () => {
-    test("single-ticket is kept and refunded when price changed since checkout", async () => {
+    it("single-ticket is kept and refunded when price changed since checkout", async () => {
       const listing = await createStripeTestListing();
 
       // amountTotal (1200) differs from expectedPrice (1000 * 1 = 1000)
@@ -69,7 +69,7 @@ describeWithEnv(
       ]);
     });
 
-    test("single-ticket redirect keeps the booking and shows the refund message when price changed", async () => {
+    it("single-ticket redirect keeps the booking and shows the refund message when price changed", async () => {
       const listing = await createStripeTestListing();
 
       // amountTotal (800) differs from expectedPrice (1000 * 1 = 1000)
@@ -133,7 +133,7 @@ describeWithEnv(
       }
     });
 
-    test("webhook single-ticket fails loudly when metadata email is not a string", async () => {
+    it("webhook single-ticket fails loudly when metadata email is not a string", async () => {
       const listing = await createStripeTestListing();
 
       await expectWebhookRejected(
@@ -155,7 +155,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook multi-ticket fails loudly when metadata email is not a string", async () => {
+    it("webhook multi-ticket fails loudly when metadata email is not a string", async () => {
       await setupStripe();
 
       const listing = await createTestListing({

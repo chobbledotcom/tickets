@@ -4,7 +4,7 @@ import {
   type TransactionMode,
 } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { setDb, withReadSnapshot } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -24,7 +24,7 @@ import { rawDbClient } from "#test-utils/raw-db.ts";
  * transaction, because every statement inside is a SELECT.
  */
 describeWithEnv("db > client read snapshot", { db: true }, () => {
-  test("refuses a write smuggled into the snapshot", async () => {
+  it("refuses a write smuggled into the snapshot", async () => {
     await expect(
       withReadSnapshot((snapshot) =>
         snapshot.execute(sql`DELETE FROM listings`),
@@ -32,7 +32,7 @@ describeWithEnv("db > client read snapshot", { db: true }, () => {
     ).rejects.toThrow("accept only SELECT statements");
   });
 
-  test("refuses a write smuggled into a snapshot batch", async () => {
+  it("refuses a write smuggled into a snapshot batch", async () => {
     await expect(
       withReadSnapshot((snapshot) =>
         snapshot.batch([sql`SELECT 1`, sql`UPDATE settings SET value = 'x'`]),
@@ -40,7 +40,7 @@ describeWithEnv("db > client read snapshot", { db: true }, () => {
     ).rejects.toThrow("accept only SELECT statements");
   });
 
-  test("closes the transaction when the work throws", async () => {
+  it("closes the transaction when the work throws", async () => {
     const guarded = rawDbClient();
     let opened: Transaction | undefined;
     const capturing = proxyMembers(guarded, {
@@ -62,7 +62,7 @@ describeWithEnv("db > client read snapshot", { db: true }, () => {
     }
   });
 
-  test("a fleeting upstream failure replays the whole snapshot attempt", async () => {
+  it("a fleeting upstream failure replays the whole snapshot attempt", async () => {
     using time = new FakeTime();
     const upstreamError = new LibsqlError(
       "Server returned HTTP status 421",

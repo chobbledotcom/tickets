@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type OrderGalleryStates,
   orderGalleryPage,
@@ -29,7 +29,7 @@ const emptyNav: PublicNavProps = {
 const states: OrderGalleryStates = { anyNeedsDate: false, labelFor: () => "" };
 
 describe("orderGalleryPage packages", () => {
-  test("renders package groups as selectable cart cards, sorted by name", () => {
+  it("renders package groups as selectable cart cards, sorted by name", () => {
     // No individual listings — only packages — so the grid holds just the
     // package cards, selectable in the shared order form like listings.
     const html = orderGalleryPage(
@@ -80,7 +80,7 @@ describe("orderGalleryPage packages", () => {
     );
   });
 
-  test("renders packages as unavailable, not selectable, in read-only mode", () => {
+  it("renders packages as unavailable, not selectable, in read-only mode", () => {
     using _env = withEnv({
       READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
     });

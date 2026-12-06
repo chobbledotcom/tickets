@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { thrownError } from "#test-utils/errors.ts";
@@ -10,32 +10,32 @@ const entriesJson = defineStoredJson(
 );
 
 describe("defineStoredJson", () => {
-  test("round-trips values that match the schema", () => {
+  it("round-trips values that match the schema", () => {
     const entries = [{ id: 1, name: "First" }];
     expect(
       entriesJson.read(entriesJson.write(entries), "test.entries"),
     ).toEqual(entries);
   });
 
-  test("rejects malformed JSON with storage context", () => {
+  it("rejects malformed JSON with storage context", () => {
     expect(() => entriesJson.read("{", "test.entries row 4")).toThrow(
       "Invalid stored JSON in test.entries row 4",
     );
   });
 
-  test("rejects the wrong top-level shape", () => {
+  it("rejects the wrong top-level shape", () => {
     expect(() => entriesJson.read('{"id":1}', "test.entries")).toThrow(
       /^Invalid stored JSON in test\.entries: Stored value does not match its schema$/,
     );
   });
 
-  test("rejects wrong element types", () => {
+  it("rejects wrong element types", () => {
     expect(() =>
       entriesJson.read('[{"id":"1","name":"First"}]', "test.entries"),
     ).toThrow("Invalid stored JSON in test.entries");
   });
 
-  test("does not attach rejected plaintext to read errors", () => {
+  it("does not attach rejected plaintext to read errors", () => {
     const secret = "private stored value";
     const error = thrownError(() =>
       entriesJson.read(
@@ -47,7 +47,7 @@ describe("defineStoredJson", () => {
     assert(!error.message.includes(secret));
   });
 
-  test("rejects extra object fields", () => {
+  it("rejects extra object fields", () => {
     expect(() =>
       entriesJson.read(
         '[{"id":1,"name":"First","extra":true}]',
@@ -56,19 +56,19 @@ describe("defineStoredJson", () => {
     ).toThrow("Invalid stored JSON in test.entries");
   });
 
-  test("validates values before writing", () => {
+  it("validates values before writing", () => {
     expect(() => entriesJson.write(JSON.parse('[{"id":1,"name":2}]'))).toThrow(
       /^Invalid value for stored JSON$/,
     );
   });
 
-  test("names the storage context when a write is invalid", () => {
+  it("names the storage context when a write is invalid", () => {
     expect(() =>
       entriesJson.write(JSON.parse('[{"id":1,"name":2}]'), "test.entries"),
     ).toThrow("Invalid value for stored JSON in test.entries");
   });
 
-  test("does not attach rejected plaintext to write errors", () => {
+  it("does not attach rejected plaintext to write errors", () => {
     const error = thrownError(() =>
       entriesJson.write(JSON.parse('[{"id":1,"name":2}]')),
     );

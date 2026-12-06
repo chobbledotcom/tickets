@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { records } from "#db/record-table.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -22,18 +22,18 @@ import {
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/questions", () => {
-    test("shows empty questions list", async () => {
+    it("shows empty questions list", async () => {
       const response = await adminGet("/admin/questions");
       await expectHtmlResponse(response, 200, "No custom questions yet.");
     });
 
-    test("shows questions when present", async () => {
+    it("shows questions when present", async () => {
       await createQuestion("Favorite color?");
       const response = await adminGet("/admin/questions");
       await expectHtmlResponse(response, 200, "Questions", "Favorite color?");
     });
 
-    test("shows a Listings cell titled with the assigned listing names", async () => {
+    it("shows a Listings cell titled with the assigned listing names", async () => {
       const qId = await createQuestion("Listings column?");
       const listing = await createTestListing({ name: "Gala Night" });
       const { questionListings } = await import("#db/questions/queries.ts");
@@ -46,7 +46,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions", () => {
-    test("creates question and redirects", async () => {
+    it("creates question and redirects", async () => {
       const id = await createQuestion("What size?");
       expect(id).toBeGreaterThan(0);
       expect(await storedFeatureEnabled("questions")).toBe(true);
@@ -56,7 +56,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ]);
     });
 
-    test("does not enable Questions for an invalid create", async () => {
+    it("does not enable Questions for an invalid create", async () => {
       await setAdminFeatureEnabled("questions", false);
       const { response } = await adminFormPost("/admin/questions", {
         displayType: "radio",
@@ -66,7 +66,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await storedFeatureEnabled("questions")).toBe(false);
     });
 
-    test("does not create a question when enabling the feature fails", async () => {
+    it("does not create a question when enabling the feature fails", async () => {
       await enableFeature("questions");
       await expect(
         withFeatureWriteFailure(async () => {
@@ -82,7 +82,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await getAllQuestionsWithAnswers()).toEqual([]);
     });
 
-    test("redirects to the new question's detail page", async () => {
+    it("redirects to the new question's detail page", async () => {
       const { response } = await adminFormPost("/admin/questions", {
         displayType: "radio" as const,
         text: "Redirect target?",
@@ -98,7 +98,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects empty text", async () => {
+    it("rejects empty text", async () => {
       const { response } = await adminFormPost("/admin/questions", {
         displayType: "radio" as const,
         text: "",
@@ -112,7 +112,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
     });
 
-    test("requires a display type", async () => {
+    it("requires a display type", async () => {
       // Omitting display_type entirely exercises the field's `required: true`:
       // without it the field-level check is skipped and the picklist validator
       // reports a different message.
@@ -126,7 +126,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
     });
 
-    test("creates select questions", async () => {
+    it("creates select questions", async () => {
       const { response } = await adminFormPost("/admin/questions", {
         displayType: "select" as const,
         text: "Choose one?",
@@ -144,7 +144,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects unsupported display types", async () => {
+    it("rejects unsupported display types", async () => {
       const { response } = await adminFormPost("/admin/questions", {
         displayType: "dropdown",
         text: "Choose one?",
@@ -159,7 +159,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("rejects whitespace-only text", async () => {
+    it("rejects whitespace-only text", async () => {
       const { response } = await adminFormPost("/admin/questions", {
         displayType: "radio" as const,
         text: "   ",
@@ -172,7 +172,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("rejects text longer than MAX_TEXTAREA_LENGTH server-side", async () => {
+    it("rejects text longer than MAX_TEXTAREA_LENGTH server-side", async () => {
       // The browser maxlength is only a UI hint; a direct POST must not be able
       // to persist markdown beyond the cap (it would later be encrypted and
       // rendered on public booking pages).
@@ -198,7 +198,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/move-after", () => {
-    test("moves the question and returns to the list saying so", async () => {
+    it("moves the question and returns to the list saying so", async () => {
       const firstId = await createQuestion("First question?");
       const secondId = await createQuestion("Second question?");
 
@@ -218,13 +218,13 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("GET /admin/questions/:id", () => {
-    test("shows question detail page", async () => {
+    it("shows question detail page", async () => {
       const id = await createQuestion("What is your role?");
       const response = await adminGet(`/admin/questions/${id}`);
       await expectHtmlResponse(response, 200, "What is your role?");
     });
 
-    test("shows answers on detail page", async () => {
+    it("shows answers on detail page", async () => {
       const id = await createQuestion("Pick a number");
       const answerId = await addAnswer(id, "One");
       await addAnswer(id, "Two");
@@ -239,7 +239,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("POST /admin/questions/:id/edit", () => {
-    test("updates question text", async () => {
+    it("updates question text", async () => {
       const id = await createQuestion("Before edit");
       const { response } = await adminFormPost(`/admin/questions/${id}/edit`, {
         displayType: "radio" as const,
@@ -255,7 +255,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(updated!.text).toBe("After edit");
     });
 
-    test("renaming a question keeps its place in the order", async () => {
+    it("renaming a question keeps its place in the order", async () => {
       const firstId = await createQuestion("First question?");
       await createQuestion("Second question?");
 
@@ -272,7 +272,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ).toEqual(["First renamed?", "Second question?"]);
     });
 
-    test("does not update a question when enabling the feature fails", async () => {
+    it("does not update a question when enabling the feature fails", async () => {
       const question = await records.questions.insert({
         displayType: "radio",
         text: "Before?",
@@ -289,7 +289,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect((await records.questions.find(question.id))?.text).toBe("Before?");
     });
 
-    test("refuses empty text and keeps the display type that was chosen", async () => {
+    it("refuses empty text and keeps the display type that was chosen", async () => {
       const id = await createQuestion("Keep me");
       const { response } = await adminFormPost(`/admin/questions/${id}/edit`, {
         displayType: "select" as const,
@@ -305,7 +305,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect((await records.questions.find(id))?.displayType).toBe("radio");
     });
 
-    test("refuses an unsupported display type and keeps the text that was typed", async () => {
+    it("refuses an unsupported display type and keeps the text that was typed", async () => {
       const id = await createQuestion("Keep me");
       const { response } = await adminFormPost(`/admin/questions/${id}/edit`, {
         displayType: "dropdown",
@@ -321,7 +321,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect((await records.questions.find(id))?.text).toBe("Keep me");
     });
 
-    test("a refused edit still shows the answers beside the form", async () => {
+    it("a refused edit still shows the answers beside the form", async () => {
       const id = await createQuestion("Keep me");
       await addAnswer(id, "First answer");
       const { response } = await adminFormPost(`/admin/questions/${id}/edit`, {
@@ -336,7 +336,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("keeps a free-text question free-text, ignoring a submitted choice type", async () => {
+    it("keeps a free-text question free-text, ignoring a submitted choice type", async () => {
       const q = await records.questions.insert({
         displayType: "free_text",
         text: "Notes?",
@@ -354,7 +354,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(updated!.text).toBe("Notes updated");
     });
 
-    test("does not let a choice question be converted to free-text", async () => {
+    it("does not let a choice question be converted to free-text", async () => {
       const id = await createQuestion("Colour?");
       await adminFormPost(`/admin/questions/${id}/edit`, {
         displayType: "free_text",
@@ -366,7 +366,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("question detail page with answer counts", () => {
-    test("shows selection totals on question detail page", async () => {
+    it("shows selection totals on question detail page", async () => {
       const qId = await createQuestion("Count Q");
       await addAnswer(qId, "Yes");
       await addAnswer(qId, "No");

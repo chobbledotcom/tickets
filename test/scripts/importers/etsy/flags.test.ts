@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   DEFAULT_SNAPSHOT,
   type ImportOptions,
@@ -42,7 +42,7 @@ const REFUSALS: readonly (readonly [readonly string[], string])[] = [
 /* jscpd:ignore-end */
 
 describe("Etsy import flags", () => {
-  test("reads the import defaults", () => {
+  it("reads the import defaults", () => {
     expect(importOptions([])).toEqual({
       command: "import",
       currency: null,
@@ -55,7 +55,7 @@ describe("Etsy import flags", () => {
     });
   });
 
-  test("reads every import flag", () => {
+  it("reads every import flag", () => {
     const options = importOptions([
       "--snapshot",
       "shop.json",
@@ -87,7 +87,7 @@ describe("Etsy import flags", () => {
     });
   });
 
-  test("reads the scrape defaults and flags", () => {
+  it("reads the scrape defaults and flags", () => {
     expect(
       parseEtsyOptions([
         "scrape",
@@ -112,7 +112,7 @@ describe("Etsy import flags", () => {
     });
   });
 
-  test("reads the price defaults and flags", () => {
+  it("reads the price defaults and flags", () => {
     expect(parseEtsyOptions(["prices"])).toEqual({
       command: "prices",
       country: "GB",
@@ -140,7 +140,7 @@ describe("Etsy import flags", () => {
     });
   });
 
-  test("refuses bad commands and flags", () => {
+  it("refuses bad commands and flags", () => {
     for (const [args, fragment] of REFUSALS) {
       expect(refusal(args)).toContain(fragment);
     }

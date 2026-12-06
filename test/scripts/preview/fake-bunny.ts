@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { FetchText, FetchTextResult } from "#scripts/fetch-text.ts";
 import { type PreviewApi, previewApi } from "#scripts/preview/bunny-api.ts";
 import type { Result } from "#shared/result.ts";
@@ -347,7 +347,7 @@ export const reportsEachFailure = (
   seed: (bunny: FakeBunny) => void = () => {},
 ): void => {
   for (const [step, fails] of cases) {
-    test(`stops and reports ${step}`, async () => {
+    it(`stops and reports ${step}`, async () => {
       const bunny = fakeBunny({ fails });
       seed(bunny);
 

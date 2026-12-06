@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { LINE_LIMIT } from "#scripts/check-file-lengths/rules.ts";
 import type { Alias } from "#scripts/check-imports/rules.ts";
 import {
@@ -32,13 +32,13 @@ const verdictOf = (
 };
 
 describe("the check schema", () => {
-  test("holds unique ids across both engines", () => {
+  it("holds unique ids across both engines", () => {
     const ids = CHECKS.map((check) => check.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBeGreaterThanOrEqual(28);
   });
 
-  test("keeps every mechanical check runnable", () => {
+  it("keeps every mechanical check runnable", () => {
     for (const check of CHECKS) {
       if (check.engine === "code") expect(typeof check.fn).toBe("function");
     }
@@ -49,7 +49,7 @@ describe("activeChecks", () => {
   const factsOf = (source: string, file = "src/features/admin/sample.ts") =>
     extractCode(file, source);
 
-  test("drops template-only questions for a feature file", () => {
+  it("drops template-only questions for a feature file", () => {
     const ids = activeChecks(factsOf("const a = 1;\n")).map(
       (check) => check.id,
     );
@@ -57,7 +57,7 @@ describe("activeChecks", () => {
     assert(!ids.includes("dead_links"));
   });
 
-  test("keeps template questions for a template file", () => {
+  it("keeps template questions for a template file", () => {
     const ids = activeChecks(
       factsOf("const a = 1;\n", "src/ui/templates/a.tsx"),
     ).map((check) => check.id);
@@ -65,7 +65,7 @@ describe("activeChecks", () => {
     assertArrayIncludes(ids, ["naming_matches_site"]);
   });
 
-  test("keeps copy questions for JSX outside the template folder", () => {
+  it("keeps copy questions for JSX outside the template folder", () => {
     const ids = activeChecks(
       factsOf(
         "const b = <button>Send message</button>;\n",
@@ -76,7 +76,7 @@ describe("activeChecks", () => {
     assertArrayIncludes(ids, ["naming_matches_site"]);
   });
 
-  test("keeps evidence-gated questions only when the evidence exists", () => {
+  it("keeps evidence-gated questions only when the evidence exists", () => {
     const plain = activeChecks(factsOf("const a = 1;\n")).map(
       (check) => check.id,
     );
@@ -94,23 +94,23 @@ describe("activeChecks", () => {
 });
 
 describe("file_length", () => {
-  test("passes a short file", () => {
+  it("passes a short file", () => {
     expect(verdictOf("const a = 1;\n", "file_length").status).toBe("PASS");
   });
 
-  test("warns on a file over the aim that the gate still passes", () => {
+  it("warns on a file over the aim that the gate still passes", () => {
     const source = "const a = 1;\n".repeat(LINE_LIMIT - 50);
     expect(verdictOf(source, "file_length").status).toBe("WARN");
   });
 
-  test("fails a file past the gate", () => {
+  it("fails a file past the gate", () => {
     const source = "const a = 1;\n".repeat(LINE_LIMIT + 50);
     expect(verdictOf(source, "file_length").status).toBe("FAIL");
   });
 });
 
 describe("comment_limits", () => {
-  test("fails two over-limit comments and warns on one", () => {
+  it("fails two over-limit comments and warns on one", () => {
     const long = `// ${"word ".repeat(20)}\n`;
     const one = verdictOf(long, "comment_limits");
     expect(one.status).toBe("WARN");
@@ -118,7 +118,7 @@ describe("comment_limits", () => {
     expect(two.status).toBe("FAIL");
   });
 
-  test("passes a file the comment check exempts", () => {
+  it("passes a file the comment check exempts", () => {
     const facts = extractCode("src/doc.ts", `// ${"word ".repeat(30)}\n`);
     const verdict = runMechanical(facts, ctxOf()).comment_limits;
     expect(verdict?.status).toBe("PASS");
@@ -126,7 +126,7 @@ describe("comment_limits", () => {
 });
 
 describe("imports_one_way", () => {
-  test("fails a second import of one module", () => {
+  it("fails a second import of one module", () => {
     const source = [
       'import { t } from "#i18n";',
       'import type { Key } from "#i18n";',
@@ -137,7 +137,7 @@ describe("imports_one_way", () => {
     assertStringIncludes(verdict.note, "merge into one statement");
   });
 
-  test("fails a spelling longer than the shortest alias", () => {
+  it("fails a spelling longer than the shortest alias", () => {
     const verdict = verdictOf(
       'import { t } from "#shared/i18n.ts";\n',
       "imports_one_way",
@@ -146,7 +146,7 @@ describe("imports_one_way", () => {
     assertStringIncludes(verdict.note, 'write "#i18n"');
   });
 
-  test("passes the shortest spelling once", () => {
+  it("passes the shortest spelling once", () => {
     expect(
       verdictOf('import { t } from "#i18n";\n', "imports_one_way").status,
     ).toBe("PASS");
@@ -154,7 +154,7 @@ describe("imports_one_way", () => {
 });
 
 describe("alias_exports", () => {
-  test("fails an exported rename of an import", () => {
+  it("fails an exported rename of an import", () => {
     const verdict = verdictOf(
       'import { t } from "#i18n";\nexport const translate = t;\n',
       "alias_exports",
@@ -165,12 +165,12 @@ describe("alias_exports", () => {
 });
 
 describe("empty_catch", () => {
-  test("fails a catch with no statement and no comment", () => {
+  it("fails a catch with no statement and no comment", () => {
     const verdict = verdictOf("try { run(); } catch {}\n", "empty_catch");
     expect(verdict.status).toBe("FAIL");
   });
 
-  test("names the first findings and counts the rest", () => {
+  it("names the first findings and counts the rest", () => {
     const four = "try { a(); } catch {}\n".repeat(4);
     const verdict = verdictOf(four, "empty_catch");
     assertStringIncludes(verdict.note, "+1 more");
@@ -178,16 +178,16 @@ describe("empty_catch", () => {
 });
 
 describe("select_star", () => {
-  test("skips a file with no SQL", () => {
+  it("skips a file with no SQL", () => {
     expect(verdictOf("const a = 1;\n", "select_star").status).toBe("SKIP");
   });
 
-  test("fails a statement that selects every column", () => {
+  it("fails a statement that selects every column", () => {
     const verdict = verdictOf("const q = `SELECT * FROM t`;\n", "select_star");
     expect(verdict.status).toBe("FAIL");
   });
 
-  test("fails a wildcard after other selected expressions", () => {
+  it("fails a wildcard after other selected expressions", () => {
     const verdict = verdictOf(
       "const q = `SELECT rowid AS r, * FROM t`;\n",
       "select_star",
@@ -195,7 +195,7 @@ describe("select_star", () => {
     expect(verdict.status).toBe("FAIL");
   });
 
-  test("fails SELECT DISTINCT *", () => {
+  it("fails SELECT DISTINCT *", () => {
     const verdict = verdictOf(
       "const q = `SELECT DISTINCT * FROM t`;\n",
       "select_star",
@@ -203,7 +203,7 @@ describe("select_star", () => {
     expect(verdict.status).toBe("FAIL");
   });
 
-  test("passes count(*) in the projection", () => {
+  it("passes count(*) in the projection", () => {
     const verdict = verdictOf(
       "const q = `SELECT count(*) FROM t`;\n",
       "select_star",
@@ -211,12 +211,12 @@ describe("select_star", () => {
     expect(verdict.status).toBe("PASS");
   });
 
-  test("passes a SELECT with no FROM clause", () => {
+  it("passes a SELECT with no FROM clause", () => {
     const verdict = verdictOf("const q = `SELECT 1`;\n", "select_star");
     expect(verdict.status).toBe("PASS");
   });
 
-  test("passes a documented full-row backup read", () => {
+  it("passes a documented full-row backup read", () => {
     const facts = extractCode(
       "src/shared/db/backup-snapshot.ts",
       "const q = `SELECT rowid AS r, * FROM t WHERE rowid > ? ORDER BY rowid LIMIT ?`;\n",
@@ -225,7 +225,7 @@ describe("select_star", () => {
     expect(verdict?.status).toBe("PASS");
   });
 
-  test("passes a statement that names its columns", () => {
+  it("passes a statement that names its columns", () => {
     const verdict = verdictOf(
       "const q = `SELECT id, name FROM t`;\n",
       "select_star",
@@ -235,7 +235,7 @@ describe("select_star", () => {
 });
 
 describe("count-based checks", () => {
-  test("warns once and fails at the threshold", () => {
+  it("warns once and fails at the threshold", () => {
     expect(verdictOf("a();\n", "forEach_loops").status).toBe("PASS");
     expect(verdictOf("a.forEach(b);\n", "forEach_loops").status).toBe("WARN");
     expect(
@@ -255,7 +255,7 @@ describe("count-based checks", () => {
     ).toBe("FAIL");
   });
 
-  test("fails two exported functions without return types", () => {
+  it("fails two exported functions without return types", () => {
     const source =
       "export function a() { return 1; }\nexport function b() { return 2; }\n";
     expect(verdictOf(source, "return_types").status).toBe("FAIL");
@@ -263,11 +263,11 @@ describe("count-based checks", () => {
 });
 
 describe("i18n_catalog", () => {
-  test("skips a module that carries no copy", () => {
+  it("skips a module that carries no copy", () => {
     expect(verdictOf("const a = 1;\n", "i18n_catalog").status).toBe("SKIP");
   });
 
-  test("passes a template whose copy goes through t()", () => {
+  it("passes a template whose copy goes through t()", () => {
     expect(
       verdictOf(
         'const a = <p>{t("guide.search_hint")}</p>;\n',
@@ -277,7 +277,7 @@ describe("i18n_catalog", () => {
     ).toBe("PASS");
   });
 
-  test("fails hard-coded JSX text in a template", () => {
+  it("fails hard-coded JSX text in a template", () => {
     const verdict = verdictOf(
       "const a = <p>Please enter your name</p>;\n",
       "i18n_catalog",
@@ -289,7 +289,7 @@ describe("i18n_catalog", () => {
 });
 
 describe("gate_citations", () => {
-  test("fails a comment that vouches for a check", () => {
+  it("fails a comment that vouches for a check", () => {
     const verdict = verdictOf(
       "// shared factories (avoids jscpd duplication)\nconst a = 1;\n",
       "gate_citations",
@@ -298,7 +298,7 @@ describe("gate_citations", () => {
     assertStringIncludes(verdict.note, "cites the jscpd check");
   });
 
-  test("passes prose that names no check", () => {
+  it("passes prose that names no check", () => {
     expect(
       verdictOf(
         "// Eliminates duplication between adapters.\n",
@@ -309,7 +309,7 @@ describe("gate_citations", () => {
 });
 
 describe("runMechanical", () => {
-  test("marks the precommit-backed checks critical", () => {
+  it("marks the precommit-backed checks critical", () => {
     const results = runMechanical(
       extractCode(
         "src/features/admin/sample.ts",

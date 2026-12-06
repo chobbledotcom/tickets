@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import { prepareRefundReadiness } from "#routes/admin/refunds/readiness.ts";
@@ -26,7 +26,7 @@ const claimFor = (
 });
 
 describe("admin refund readiness", () => {
-  test("deduplicates tagged reads and carries exact evidence into every candidate", async () => {
+  it("deduplicates tagged reads and carries exact evidence into every candidate", async () => {
     const observed = charge();
     const square = provider("square");
     const stripe = provider("stripe");
@@ -117,7 +117,7 @@ describe("admin refund readiness", () => {
   ])[];
 
   for (const [name, read] of unreadCases) {
-    test(`keeps exact tagged ${name} evidence`, async () => {
+    it(`keeps exact tagged ${name} evidence`, async () => {
       const reference = tagged("unread", "stripe", "stripe_unread");
       let loadCount = 0;
       const result = await prepareRefundReadiness(
@@ -154,7 +154,7 @@ describe("admin refund readiness", () => {
     });
   }
 
-  test("keeps at most five exact-provider reads in flight", async () => {
+  it("keeps at most five exact-provider reads in flight", async () => {
     const references = Array.from({ length: 6 }, (_, index) =>
       tagged(`charge_${index}`, "stripe"),
     );

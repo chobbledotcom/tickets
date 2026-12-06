@@ -1,6 +1,6 @@
 import { assertExists, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initEmbed } from "#src/ui/client/embed.ts";
 import { createDomInstaller } from "#test-utils/happy-dom.ts";
 
@@ -47,7 +47,7 @@ describe("embed loader", () => {
     expect(resizeCalls[0]![1]).toBe(iframe);
   };
 
-  test("inserts a lazy ticket iframe and the resizer parent script", () => {
+  it("inserts a lazy ticket iframe and the resizer parent script", () => {
     installDom("");
     const iframe = runLoader("open,close");
     const parentScript = iframe.nextElementSibling as HTMLScriptElement;
@@ -73,14 +73,14 @@ describe("embed loader", () => {
     runLoads(iframe, "iframe-first");
   });
 
-  test("keeps an explicitly empty title instead of the default", () => {
+  it("keeps an explicitly empty title instead of the default", () => {
     installDom("");
     const iframe = runLoader("open", "");
 
     expect(iframe.getAttribute("title")).toBe("");
   });
 
-  test("resizes in the other load order too", () => {
+  it("resizes in the other load order too", () => {
     installDom("");
     const iframe = runLoader("close");
 

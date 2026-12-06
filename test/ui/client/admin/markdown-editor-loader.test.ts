@@ -5,14 +5,14 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initMarkdownEditorLoader } from "#src/ui/client/admin/markdown-editor-loader.ts";
 import { cleanup, installDom } from "#test-utils/markdown-editor-dom.ts";
 
 afterEach(cleanup);
 
 describe("initMarkdownEditorLoader", () => {
-  test("injects the editor bundle when the page has a markdown textarea", () => {
+  it("injects the editor bundle when the page has a markdown textarea", () => {
     const window = installDom("<textarea data-markdown-preview></textarea>");
     initMarkdownEditorLoader();
     const script = window.document.head.querySelector("script");

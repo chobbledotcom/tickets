@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import {
   bookingAssignmentKey,
@@ -61,18 +61,18 @@ const setupDropoffAndCollection = async (split: boolean) => {
 };
 
 describeWithEnv("db logistics agents", { db: true }, () => {
-  test("bookingAssignmentKey joins attendee and listing ids", () => {
+  it("bookingAssignmentKey joins attendee and listing ids", () => {
     expect(bookingAssignmentKey(3, 7)).toBe("3|7");
   });
 
-  test("inserts and reads back logistics agents (decrypted)", async () => {
+  it("inserts and reads back logistics agents (decrypted)", async () => {
     await records.logistics_agents.insert({ name: "Van 1" });
     await records.logistics_agents.insert({ name: "Van 2" });
     const agents = await logisticsAgents.getAll();
     expect(agents.map((a) => a.name)).toEqual(["Van 1", "Van 2"]);
   });
 
-  test("invalidateLogisticsAgentsCache forces a re-read", async () => {
+  it("invalidateLogisticsAgentsCache forces a re-read", async () => {
     const agent = await records.logistics_agents.insert({
       name: "Cached Van",
     });
@@ -85,7 +85,7 @@ describeWithEnv("db logistics agents", { db: true }, () => {
 });
 
 describeWithEnv("db logistics assignments", { db: true }, () => {
-  test("persists and reads per-listing agents + times + split flag", async () => {
+  it("persists and reads per-listing agents + times + split flag", async () => {
     const { assignment, attendeeId, listingId } =
       await setupDropoffAndCollection(true);
 
@@ -93,7 +93,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     expect(got.get(listingId)).toEqual(assignment);
   });
 
-  test("persists the split flag on the attendees row", async () => {
+  it("persists the split flag on the attendees row", async () => {
     const { attendeeId } = await setupDropoffAndCollection(true);
     const readFlag = async (): Promise<number> =>
       (
@@ -108,11 +108,11 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     expect(await readFlag()).toBe(0);
   });
 
-  test("getLogisticsAssignmentsForAttendees returns [] for no ids", async () => {
+  it("getLogisticsAssignmentsForAttendees returns [] for no ids", async () => {
     expect(await getLogisticsAssignmentsForAttendees([])).toEqual([]);
   });
 
-  test("getLogisticsAssignmentsForAttendees returns one row per booking", async () => {
+  it("getLogisticsAssignmentsForAttendees returns one row per booking", async () => {
     const drop = await records.logistics_agents.insert({ name: "Drop" });
     const { attendeeId, listingId } = await newAttendee();
     await setLogisticsAssignments(
@@ -144,14 +144,14 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     ]);
   });
 
-  test("getAgentRunSheetBookings returns empty for missing inputs", async () => {
+  it("getAgentRunSheetBookings returns empty for missing inputs", async () => {
     const booking = { attendeeId: 1, listingId: 1 };
     expect(await getAgentRunSheetBookings([], [D1], [booking])).toEqual([]);
     expect(await getAgentRunSheetBookings([1], [], [booking])).toEqual([]);
     expect(await getAgentRunSheetBookings([1], [D1], [])).toEqual([]);
   });
 
-  test("getAgentRunSheetBookings keeps only requested bookings on the agent's run sheet", async () => {
+  it("getAgentRunSheetBookings keeps only requested bookings on the agent's run sheet", async () => {
     const van = (await records.logistics_agents.insert({ name: "Van" })).id;
     const other = (await records.logistics_agents.insert({ name: "Other" })).id;
     const mine = await newAttendee();
@@ -181,7 +181,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     ]);
   });
 
-  test("getAgentRunSheetBookings uses the run sheet collection date", async () => {
+  it("getAgentRunSheetBookings uses the run sheet collection date", async () => {
     const van = (await records.logistics_agents.insert({ name: "Van" })).id;
     const booking = await newAttendee();
     await assignBookingLogistics(
@@ -207,7 +207,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     ]);
   });
 
-  test("getAgentRunSheetBookings excludes no-quantity bookings", async () => {
+  it("getAgentRunSheetBookings excludes no-quantity bookings", async () => {
     const van = (await records.logistics_agents.insert({ name: "Van" })).id;
     const booking = await newAttendee();
     await assignBookingLogistics(
@@ -223,7 +223,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     expect(await getAgentRunSheetBookings([van], [D1], [booking])).toEqual([]);
   });
 
-  test("getAgentRunSheetBookings keeps only the matched row when one attendee has two rows on the same listing on different dates", async () => {
+  it("getAgentRunSheetBookings keeps only the matched row when one attendee has two rows on the same listing on different dates", async () => {
     // Two rows for one attendee on the same listing must differ on `start_at`
     // (the row's unique slot is `listing_id, attendee_id, start_at,
     // parent_listing_id, package_group_id`). An agent who owns only one row's
@@ -280,7 +280,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     expect(new Set(bookings.map(runSheetBookingKey)).has(rowBKey)).toBe(false);
   });
 
-  test("clearLogisticsAgentReferences nulls agents but keeps times", async () => {
+  it("clearLogisticsAgentReferences nulls agents but keeps times", async () => {
     const { assignment, attendeeId, drop, listingId } =
       await setupDropoffAndCollection(false);
 
@@ -291,7 +291,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     expect(got.get(listingId)).toEqual({ ...assignment, startAgentId: null });
   });
 
-  test("clearLogisticsAgentReferences nulls end references for that agent only", async () => {
+  it("clearLogisticsAgentReferences nulls end references for that agent only", async () => {
     const first = await setupDropoffAndCollection(false);
     const second = await setupDropoffAndCollection(false); // its own agent pair
 

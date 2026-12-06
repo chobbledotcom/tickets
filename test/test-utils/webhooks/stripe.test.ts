@@ -1,6 +1,6 @@
 import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stripeApi } from "#shared/stripe.ts";
 import { stubWebhookVerify } from "#test-utils/settings.ts";
 import {
@@ -10,7 +10,7 @@ import {
 } from "#test-utils/webhooks/stripe.ts";
 import { checkoutSessionEvent } from "#test-utils/webhooks.ts";
 
-test("keeps explicit null Stripe metadata", async () => {
+it("keeps explicit null Stripe metadata", async () => {
   using _retrieve = stubRetrieveCheckoutSession({
     amountTotal: 1000,
     metadata: null,
@@ -23,13 +23,13 @@ test("keeps explicit null Stripe metadata", async () => {
   expect(session.metadata).toBeNull();
 });
 
-test("restoring a Stripe refund stub twice is harmless", () => {
+it("restoring a Stripe refund stub twice is harmless", () => {
   const refund = stubRefundPayment();
   refund.restore();
-  refund.restore();
+  expect(() => refund.restore()).not.toThrow();
 });
 
-test("missing refund amount fails before installing webhook stubs", async () => {
+it("missing refund amount fails before installing webhook stubs", async () => {
   const event = checkoutSessionEvent({
     amountTotal: 1000,
     eventId: "evt_missing_refund_amount",

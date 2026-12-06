@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import {
   createPaidListing,
@@ -37,7 +37,7 @@ import { testCookie } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin refund state)", { db: true }, () => {
   describe("already-refunded guard", () => {
-    test("GET refund page shows error for already-refunded attendee", async () => {
+    it("GET refund page shows error for already-refunded attendee", async () => {
       const ctx = await setupRefundTest("pi_already_refunded");
       await markAsRefunded(ctx.attendee.id);
 
@@ -47,7 +47,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       await expectHtmlResponse(response, 400, "already been refunded");
     });
 
-    test("POST refund returns error for already-refunded attendee", async () => {
+    it("POST refund returns error for already-refunded attendee", async () => {
       const ctx = await setupRefundTest("pi_post_already");
       await markAsRefunded(ctx.attendee.id);
 
@@ -59,7 +59,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       )(response);
     });
 
-    test("refund-all excludes already-refunded attendees", async () => {
+    it("refund-all excludes already-refunded attendees", async () => {
       const listing = await createPaidListing();
       const refundedAttendee = await createRefundableAttendee(
         listing.id,
@@ -86,7 +86,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
     // hold refuses the person's delete AND their merge, and tells the operator
     // to re-run the refund — but a person whose money was all back was no
     // longer picked up, so no re-run could ever reach them. Stuck for good.
-    test("refund-all frees an attendee a crashed run is still holding", async () => {
+    it("refund-all frees an attendee a crashed run is still holding", async () => {
       const sessionId = "sess_stranded";
       const listing = await createPaidListing();
       const attendee = await createPaidAttendeeWithoutLedger(
@@ -123,7 +123,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
 
     // A provider-capable claim may have sent money before its worker crashed.
     // Recovery must observe it through refresh, never expose another send form.
-    test("a crashed provider claim leaves no refund form to send again", async () => {
+    it("a crashed provider claim leaves no refund form to send again", async () => {
       const listing = await createPaidListing();
       const attendee = await createPaidAttendeeWithoutLedger(
         listing.id,
@@ -158,7 +158,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       assert(!html.includes("Refund Customer</button>"));
     });
 
-    test("admits one canonical charge, records it, and refuses a second send", async () => {
+    it("admits one canonical charge, records it, and refuses a second send", async () => {
       const ctx = await setupRefundTest("pi_mark_refund");
 
       await withRefundMock(refundCompletes, async (mockRefund) => {

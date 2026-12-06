@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { Liquid } from "liquidjs";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -16,7 +16,7 @@ import {
 
 describeEmailRenderer(() => {
   describe("renderEmailContent", () => {
-    test("uses default templates when no custom templates are set", async () => {
+    it("uses default templates when no custom templates are set", async () => {
       const { result } = await renderConfirmation();
 
       assertStringIncludes(result.subject, "Test Listing");
@@ -30,7 +30,7 @@ describeEmailRenderer(() => {
       ]);
     });
 
-    test("uses custom templates when set", async () => {
+    it("uses custom templates when set", async () => {
       await settings.update.email.template(
         "confirmation",
         "subject",
@@ -55,7 +55,7 @@ describeEmailRenderer(() => {
       });
     });
 
-    test("falls back to default on custom template render error", async () => {
+    it("falls back to default on custom template render error", async () => {
       await settings.update.email.template(
         "confirmation",
         "subject",
@@ -68,7 +68,7 @@ describeEmailRenderer(() => {
       expect(result.errors[0]).toBeInstanceOf(Error);
     });
 
-    test("renders admin notification defaults correctly", async () => {
+    it("renders admin notification defaults correctly", async () => {
       const data = await buildTestData([makeTestEntry()]);
       const result = await renderEmailContent("admin", data);
 
@@ -77,7 +77,7 @@ describeEmailRenderer(() => {
       assertStringIncludes(result.text, "Name: Jane Doe");
     });
 
-    test("renders admin notification with contact details", async () => {
+    it("renders admin notification with contact details", async () => {
       const data = await buildTestData([
         makeTestEntry(
           {},
@@ -97,7 +97,7 @@ describeEmailRenderer(() => {
       ]);
     });
 
-    test("escapes HTML and script-like values in booking fields", async () => {
+    it("escapes HTML and script-like values in booking fields", async () => {
       const data = await buildTestData([
         makeTestEntry(
           {},
@@ -132,7 +132,7 @@ describeEmailRenderer(() => {
       );
     });
 
-    test("escapes booking fields in a custom HTML template", async () => {
+    it("escapes booking fields in a custom HTML template", async () => {
       await settings.update.email.template(
         "admin",
         "html",
@@ -148,7 +148,7 @@ describeEmailRenderer(() => {
       );
     });
 
-    test("falls back to the default template when a custom HTML template uses raw", async () => {
+    it("falls back to the default template when a custom HTML template uses raw", async () => {
       await settings.update.email.template(
         "admin",
         "html",
@@ -164,7 +164,7 @@ describeEmailRenderer(() => {
       expect(result.errors).toHaveLength(1);
     });
 
-    test("omits empty contact fields in admin notification", async () => {
+    it("omits empty contact fields in admin notification", async () => {
       const data = await buildTestData([
         makeTestEntry({}, { address: "", phone: "", special_instructions: "" }),
       ]);
@@ -175,7 +175,7 @@ describeEmailRenderer(() => {
       assert(!result.text.includes("Notes:"));
     });
 
-    test("renders paid listing with currency in confirmation", async () => {
+    it("renders paid listing with currency in confirmation", async () => {
       const data = await buildTestData([
         makeTestEntry({ unitPrice: 1000 }, { price_paid: "2000", quantity: 2 }),
       ]);
@@ -185,7 +185,7 @@ describeEmailRenderer(() => {
       assertStringIncludes(result.text, "£20");
     });
 
-    test("shows the amount owed when a balance is outstanding", async () => {
+    it("shows the amount owed when a balance is outstanding", async () => {
       const data = await buildTestData([
         makeTestEntry(
           { unitPrice: 1000 },
@@ -200,7 +200,7 @@ describeEmailRenderer(() => {
       assertStringIncludes(admin.html, "Amount owed");
     });
 
-    test("omits the amount owed when the booking is fully paid", async () => {
+    it("omits the amount owed when the booking is fully paid", async () => {
       const data = await buildTestData([
         makeTestEntry(
           { unitPrice: 1000 },
@@ -213,7 +213,7 @@ describeEmailRenderer(() => {
       assert(!result.text.includes("Amount owed"));
     });
 
-    test("shows date when attendee has date", async () => {
+    it("shows date when attendee has date", async () => {
       const data = await buildTestData([
         makeTestEntry({}, { date: "2026-07-15" }),
       ]);
@@ -223,7 +223,7 @@ describeEmailRenderer(() => {
       assertStringIncludes(result.text, "2026-07-15");
     });
 
-    test("uses mix of custom and default parts", async () => {
+    it("uses mix of custom and default parts", async () => {
       await settings.update.email.template(
         "confirmation",
         "subject",
@@ -236,7 +236,7 @@ describeEmailRenderer(() => {
       assertStringIncludes(result.text, "Thanks for your order!");
     });
 
-    test("collects non-Error thrown values", async () => {
+    it("collects non-Error thrown values", async () => {
       await settings.update.email.template(
         "confirmation",
         "subject",
@@ -268,7 +268,7 @@ describeEmailRenderer(() => {
       }
     });
 
-    test("resets to defaults after clearing custom template", async () => {
+    it("resets to defaults after clearing custom template", async () => {
       await settings.update.email.template(
         "confirmation",
         "subject",

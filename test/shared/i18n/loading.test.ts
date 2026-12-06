@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   ensureMessageGroups,
   resetI18nForTest,
@@ -42,7 +42,7 @@ const expectDuplicateMessageError = async (
 };
 
 describe("lazy message groups", () => {
-  test("loads only the requested message group", () =>
+  it("loads only the requested message group", () =>
     withColdMessages(async () => {
       expect(t("public.not_found.title")).toBe("Not Found");
       expect(() => t("common.yes")).toThrow(
@@ -57,7 +57,7 @@ describe("lazy message groups", () => {
       );
     }));
 
-  test("keeps messages and compiled formats when another group loads", () =>
+  it("keeps messages and compiled formats when another group loads", () =>
     withColdMessages(async () => {
       await ensureMessageGroups(["common"]);
       expect(t("linked_items.heading", { count: 2 })).toBe("Linked items (2):");
@@ -68,7 +68,7 @@ describe("lazy message groups", () => {
       expect(t("error.name_required")).toBe("Name is required");
     }));
 
-  test("shares one in-flight load between concurrent requests", () => {
+  it("shares one in-flight load between concurrent requests", () => {
     let loads = 0;
     return withCommonLoader(
       async () => {
@@ -88,7 +88,7 @@ describe("lazy message groups", () => {
     );
   });
 
-  test("retries a group after its loader fails", () => {
+  it("retries a group after its loader fails", () => {
     let loads = 0;
     return withCommonLoader(
       async () => {
@@ -108,12 +108,12 @@ describe("lazy message groups", () => {
     );
   });
 
-  test("rejects a message key owned by two groups", () =>
+  it("rejects a message key owned by two groups", () =>
     withCommonLoader(duplicateMessageLoader, () =>
       expectDuplicateMessageError(() => ensureMessageGroups(["common"])),
     ));
 
-  test("keeps no messages from a rejected catalog", () =>
+  it("keeps no messages from a rejected catalog", () =>
     withCommonLoader(duplicateMessageLoader, async () => {
       await expectDuplicateMessageError(() => ensureMessageGroups(["common"]));
 
@@ -122,14 +122,14 @@ describe("lazy message groups", () => {
       );
     }));
 
-  test("catalog-wide loading rejects a message key owned by two groups", () =>
+  it("catalog-wide loading rejects a message key owned by two groups", () =>
     withCommonLoader(duplicateMessageLoader, () =>
       expectDuplicateMessageError(() =>
         allEnglishMessages(["system", "common"]),
       ),
     ));
 
-  test("rejects a non-string catalog value", () =>
+  it("rejects a non-string catalog value", () =>
     withCommonLoader(
       async () => JSON.parse('{"common.invalid":42}'),
       async () => {
@@ -139,7 +139,7 @@ describe("lazy message groups", () => {
       },
     ));
 
-  test("hides copy an earlier request loaded but this route did not declare", async () => {
+  it("hides copy an earlier request loaded but this route did not declare", async () => {
     await ensureMessageGroups(MESSAGE_GROUPS);
 
     await withMessageGroups(["common"], async () => {
@@ -153,7 +153,7 @@ describe("lazy message groups", () => {
     expect(t("admin.dashboard.no_listings")).toBe("No listings yet");
   });
 
-  test("isolates concurrent message group scopes across an await", () =>
+  it("isolates concurrent message group scopes across an await", () =>
     withColdMessages(async () => {
       const commonReady = Promise.withResolvers<void>();
       const validationReady = Promise.withResolvers<void>();
@@ -202,7 +202,7 @@ describe("lazy message groups", () => {
       await Promise.all([commonScope, validationScope]);
     }));
 
-  test("loads a group before entering its route scope", () =>
+  it("loads a group before entering its route scope", () =>
     withCommonLoader(
       async () => ({ "common.scoped_load": "Loaded for route" }),
       async () => {
@@ -212,7 +212,7 @@ describe("lazy message groups", () => {
       },
     ));
 
-  test("uses ICU apostrophe escaping even without a placeholder", () =>
+  it("uses ICU apostrophe escaping even without a placeholder", () =>
     withCommonLoader(
       async () => ({ "common.icu_apostrophe": "It''s ready" }),
       async () => {
@@ -221,7 +221,7 @@ describe("lazy message groups", () => {
       },
     ));
 
-  test("names the group that holds a key this scope did not declare", () =>
+  it("names the group that holds a key this scope did not declare", () =>
     withColdMessages(async () => {
       await ensureMessageGroups(MESSAGE_GROUPS);
 
@@ -232,7 +232,7 @@ describe("lazy message groups", () => {
       });
     }));
 
-  test("says no group holds a key whose catalog never loaded", () =>
+  it("says no group holds a key whose catalog never loaded", () =>
     withColdMessages(() => {
       expect(() => t("common.yes")).toThrow(
         "No loaded message group holds the key. The key is wrong, or its group is not loaded.",

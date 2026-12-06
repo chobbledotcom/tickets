@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {
   itemsOrEmptyNote,
@@ -68,7 +68,7 @@ const listPage = (items: Item[], error?: string): string =>
 describe("reorder list components", () => {
   beforeAll(setupAdminPageTest);
 
-  test("chooses the exact empty note or supplied present renderer", () => {
+  it("chooses the exact empty note or supplied present renderer", () => {
     expect(
       String(itemsOrEmptyNote([], <em>Empty</em>, () => <strong>Rows</strong>)),
     ).toBe("<p><em>Empty</em></p>");
@@ -81,11 +81,11 @@ describe("reorder list components", () => {
     ).toBe("<strong>First + Second</strong>");
   });
 
-  test("renders the reorder count table empty state", () => {
+  it("renders the reorder count table empty state", () => {
     expect(countTable([])).toBe("<p><em>No things yet</em></p>");
   });
 
-  test("renders linked count rows and boundary-aware moves when writable", () => {
+  it("renders linked count rows and boundary-aware moves when writable", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = countTable(ITEMS);
 
@@ -106,7 +106,7 @@ describe("reorder list components", () => {
     assert(!html.includes('action="/things/2/move-after"'));
   });
 
-  test("keeps count rows but removes links and moves when read-only", () => {
+  it("keeps count rows but removes links and moves when read-only", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = countTable(ITEMS);
 
@@ -120,7 +120,7 @@ describe("reorder list components", () => {
     assert(!html.includes("data-sortable"));
   });
 
-  test("renders the writable list page form, empty note, error, and guide", () => {
+  it("renders the writable list page form, empty note, error, and guide", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = listPage([], "Name is required");
 
@@ -135,7 +135,7 @@ describe("reorder list components", () => {
     ]);
   });
 
-  test("renders populated list rows through the declared columns and routes", () => {
+  it("renders populated list rows through the declared columns and routes", () => {
     using _env = withEnv({ READ_ONLY_FROM: undefined });
     const html = listPage(ITEMS);
 
@@ -149,7 +149,7 @@ describe("reorder list components", () => {
     assert(!html.includes("Nothing here"));
   });
 
-  test("hides list-page create and reorder forms when read-only", () => {
+  it("hides list-page create and reorder forms when read-only", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = listPage([ITEMS[0]!]);
 

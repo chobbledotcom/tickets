@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   encodeDer,
@@ -41,7 +41,7 @@ const expectRsaAlgorithmRejected = (algorithm: Uint8Array): void => {
 };
 
 describe("RSA private keys", () => {
-  test("accepts the fixed PKCS#1 and PKCS#8 credentials", async () => {
+  it("accepts the fixed PKCS#1 and PKCS#8 credentials", async () => {
     expect(await isValidRsaPrivateKey(generateTestCerts().signingKey)).toBe(
       true,
     );
@@ -50,13 +50,13 @@ describe("RSA private keys", () => {
     ).toBe(true);
   });
 
-  test("rejects RSA values too small for a SHA-256 signature", async () => {
+  it("rejects RSA values too small for a SHA-256 signature", async () => {
     expect(
       await isValidRsaPrivateKey(pemFor("RSA PRIVATE KEY", rsaPrivateKey())),
     ).toBe(false);
   });
 
-  test("rejects an imported RSA key one bit below the 2048-bit minimum", async () => {
+  it("rejects an imported RSA key one bit below the 2048-bit minimum", async () => {
     const algorithm: RsaHashedKeyAlgorithm = {
       hash: { name: "SHA-256" },
       modulusLength: 2047,
@@ -81,12 +81,12 @@ describe("RSA private keys", () => {
     }
   });
 
-  test("imports private keys as non-extractable", async () => {
+  it("imports private keys as non-extractable", async () => {
     const key = await importRsaPrivateKey(generateTestCerts().signingKey);
     expect(key.extractable).toBe(false);
   });
 
-  test("rejects an incomplete multi-prime RSA key", () => {
+  it("rejects an incomplete multi-prime RSA key", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(pemFor("RSA PRIVATE KEY", rsaPrivateKey(1))),
@@ -94,7 +94,7 @@ describe("RSA private keys", () => {
     ).toBe("Unsupported RSA private key version");
   });
 
-  test("rejects extra fields on a two-prime RSA key", () => {
+  it("rejects extra fields on a two-prime RSA key", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(pemFor("RSA PRIVATE KEY", rsaPrivateKey(0, 10))),
@@ -102,7 +102,7 @@ describe("RSA private keys", () => {
     ).toBe("Unexpected RSA private key fields");
   });
 
-  test("rejects incomplete and malformed PKCS#1 keys", () => {
+  it("rejects incomplete and malformed PKCS#1 keys", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(pemFor("RSA PRIVATE KEY", rsaPrivateKey(0, 8))),
@@ -119,7 +119,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid RSA private key field");
   });
 
-  test("validates the first PKCS#1 field", () => {
+  it("validates the first PKCS#1 field", () => {
     const fields = readDerChildren(readDer(rsaPrivateKey())).map(
       (field) => field.encoded,
     );
@@ -131,7 +131,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid RSA private key field");
   });
 
-  test("rejects an unsupported PKCS#1 version", () => {
+  it("rejects an unsupported PKCS#1 version", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(pemFor("RSA PRIVATE KEY", rsaPrivateKey(2))),
@@ -139,7 +139,7 @@ describe("RSA private keys", () => {
     ).toBe("Unsupported RSA private key version");
   });
 
-  test("rejects a non-sequence PKCS#1 key", () => {
+  it("rejects a non-sequence PKCS#1 key", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(pemFor("RSA PRIVATE KEY", encodeInteger(0))),
@@ -147,7 +147,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid RSA private key");
   });
 
-  test("rejects incomplete PKCS#8 keys", () => {
+  it("rejects incomplete PKCS#8 keys", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(
@@ -160,23 +160,23 @@ describe("RSA private keys", () => {
     ).toBe("Incomplete private key");
   });
 
-  test("rejects a non-RSA PKCS#8 algorithm", () => {
+  it("rejects a non-RSA PKCS#8 algorithm", () => {
     expectRsaAlgorithmRejected(
       encodeSequence([encodeOid("1.2.840.10045.2.1"), encodeNull()]),
     );
   });
 
-  test("rejects an RSA algorithm without NULL parameters", () => {
+  it("rejects an RSA algorithm without NULL parameters", () => {
     expectRsaAlgorithmRejected(encodeSequence([encodeOid(RSA_ENCRYPTION_OID)]));
   });
 
-  test("rejects non-NULL RSA algorithm parameters", () => {
+  it("rejects non-NULL RSA algorithm parameters", () => {
     expectRsaAlgorithmRejected(
       encodeSequence([encodeOid(RSA_ENCRYPTION_OID), encodeInteger(0)]),
     );
   });
 
-  test("rejects extra RSA algorithm parameters", () => {
+  it("rejects extra RSA algorithm parameters", () => {
     expectRsaAlgorithmRejected(
       encodeSequence([
         encodeOid(RSA_ENCRYPTION_OID),
@@ -186,7 +186,7 @@ describe("RSA private keys", () => {
     );
   });
 
-  test("rejects a malformed PKCS#8 algorithm", () => {
+  it("rejects a malformed PKCS#8 algorithm", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(
@@ -196,7 +196,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid RSA algorithm");
   });
 
-  test("rejects a non-sequence PKCS#8 key", () => {
+  it("rejects a non-sequence PKCS#8 key", () => {
     expect(
       thrownError(() =>
         importRsaPrivateKey(pemFor("PRIVATE KEY", encodeInteger(0))),
@@ -204,7 +204,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid private key");
   });
 
-  test("rejects a mistagged PKCS#8 version", () => {
+  it("rejects a mistagged PKCS#8 version", () => {
     const malformed = encodeSequence([
       encodeDer(0x04, [new Uint8Array([0])]),
       rsaAlgorithm(),
@@ -216,7 +216,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid private key version");
   });
 
-  test("rejects malformed PKCS#8 private bytes", () => {
+  it("rejects malformed PKCS#8 private bytes", () => {
     const malformed = encodeSequence([
       encodeInteger(0),
       rsaAlgorithm(),
@@ -228,7 +228,7 @@ describe("RSA private keys", () => {
     ).toBe("Invalid private key bytes");
   });
 
-  test("rejects encrypted and unrelated PEM values", async () => {
+  it("rejects encrypted and unrelated PEM values", async () => {
     expect(await isValidRsaPrivateKey(generateTestCerts().signingCert)).toBe(
       false,
     );
@@ -239,7 +239,7 @@ describe("RSA private keys", () => {
     ).toBe(false);
   });
 
-  test("does not hide an unexpected signing failure", async () => {
+  it("does not hide an unexpected signing failure", async () => {
     const signStub = stub(crypto.subtle, "sign", () =>
       Promise.reject(new Error("signing unavailable")),
     );
@@ -252,7 +252,7 @@ describe("RSA private keys", () => {
     }
   });
 
-  test("maps Web Crypto key-data failures to invalid credentials", async () => {
+  it("maps Web Crypto key-data failures to invalid credentials", async () => {
     const failureStubs = [
       () =>
         stub(crypto.subtle, "importKey", () =>

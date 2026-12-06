@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { holds, stubRun } from "#test-utils/git-stub.ts";
 
 describe("stubRun", () => {
-  test("answers a mapped command with its captured output", async () => {
+  it("answers a mapped command with its captured output", async () => {
     const run = stubRun({ "git show HEAD:deno.json": holds("deno.json") });
 
     const captured = await run(["git", "show", "HEAD:deno.json"]);
@@ -13,7 +13,7 @@ describe("stubRun", () => {
     expect(captured.stdout).toBe("100644 blob abc123\tdeno.json\n");
   });
 
-  test("maps a nonzero exit code to a failed command", async () => {
+  it("maps a nonzero exit code to a failed command", async () => {
     const run = stubRun({
       "git show HEAD:nope.json": {
         code: 128,
@@ -28,7 +28,7 @@ describe("stubRun", () => {
     expect(captured.stderr).toBe("fatal: path 'nope.json' does not exist");
   });
 
-  test("rejects a command the stub does not answer", async () => {
+  it("rejects a command the stub does not answer", async () => {
     const run = stubRun({});
 
     await expect(run(["git", "status", "--porcelain"])).rejects.toThrow(

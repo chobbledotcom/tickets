@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { detectRelativeImport } from "#test/scripts/code-quality/relative-import.ts";
 import {
   collectFileViolations,
@@ -23,7 +23,7 @@ describe("code-quality scan context", () => {
   const fixture = join(SRC_DIR, "scan-context-fixture.ts");
   const thenLine = "const x = Promise.resolve(1).then(() => 2);";
 
-  test("collectLineViolations runs a line detector over every file line", () => {
+  it("collectLineViolations runs a line detector over every file line", () => {
     const contents = new Map([[fixture, `const fine = 1;\n${thenLine}\n`]]);
     expect(collectLineViolations([fixture], contents, detectThenUsage)).toEqual(
       [
@@ -32,13 +32,13 @@ describe("code-quality scan context", () => {
     );
   });
 
-  test("collectLineViolations skips the code-quality folder's own files", () => {
+  it("collectLineViolations skips the code-quality folder's own files", () => {
     const own = join(REPO_ROOT, "test/scripts/code-quality/fixture.ts");
     const contents = new Map([[own, `${thenLine}\n`]]);
     expect(collectLineViolations([own], contents, detectThenUsage)).toEqual([]);
   });
 
-  test("collectFileViolations runs a whole-file detector and reports repo-relative paths", () => {
+  it("collectFileViolations runs a whole-file detector and reports repo-relative paths", () => {
     const contents = new Map([[fixture, 'import "../sibling.ts";\n']]);
     const violations = collectFileViolations(
       [fixture],
@@ -53,7 +53,7 @@ describe("code-quality scan context", () => {
     );
   });
 
-  test("getRelativePath names a file relative to src/", () => {
+  it("getRelativePath names a file relative to src/", () => {
     expect(getRelativePath(join(SRC_DIR, "shared/example.ts"))).toBe(
       "shared/example.ts",
     );

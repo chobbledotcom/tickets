@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { describeWithRecordFeatures } from "#test-utils/feature-suites.ts";
@@ -118,7 +118,7 @@ const runCliApiWithoutConfig = async (
 };
 
 describe("CLI API without configuration", () => {
-  test("describes the table with no site configured", async () => {
+  it("describes the table with no site configured", async () => {
     const { code, stderr, stdout } = await runCliApiWithoutConfig([
       "describe",
       "listings",
@@ -131,7 +131,7 @@ describe("CLI API without configuration", () => {
     assertArrayIncludes(Object.keys(described.resources), ["listings"]);
   });
 
-  test("reports the missing site as the usage envelope", async () => {
+  it("reports the missing site as the usage envelope", async () => {
     const { code, stderr, stdout } = await runCliApiWithoutConfig([
       "list",
       "listings",
@@ -150,7 +150,7 @@ describe("CLI API without configuration", () => {
     });
   });
 
-  test("answers a missing command before any config read", async () => {
+  it("answers a missing command before any config read", async () => {
     const { code, stderr, stdout } = await runCliApiWithoutConfig([]);
     expect(code).toBe(2);
     expect(stdout).toBe("");
@@ -166,7 +166,7 @@ describe("CLI API without configuration", () => {
 
 describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
   describe("list listings", () => {
-    test("reads listings from a served site API", async () => {
+    it("reads listings from a served site API", async () => {
       const first = await createTestListing({ name: "CLI Matinee" });
       const second = await createTestListing({ name: "CLI Evening" });
       const apiKey = await createTestApiKeyToken();
@@ -199,7 +199,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
   });
 
   describe("resource commands", () => {
-    test("gets, creates, updates, and deletes listings through the served API", async () => {
+    it("gets, creates, updates, and deletes listings through the served API", async () => {
       const listing = await createTestListing({ name: "CLI Editable" });
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
@@ -253,7 +253,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
       }
     });
 
-    test("creates a site page from the minimal body the server defaults", async () => {
+    it("creates a site page from the minimal body the server defaults", async () => {
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
 
@@ -279,7 +279,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
       }
     });
 
-    test("answers exit 2 with a JSON usage error for an unknown command", async () => {
+    it("answers exit 2 with a JSON usage error for an unknown command", async () => {
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
 
@@ -301,7 +301,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
       }
     });
 
-    test("answers exit 2 with a JSON usage error when arguments are missing", async () => {
+    it("answers exit 2 with a JSON usage error when arguments are missing", async () => {
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
 
@@ -319,7 +319,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
       }
     });
 
-    test("answers exit 3 when a create body fails the table's schema", async () => {
+    it("answers exit 3 when a create body fails the table's schema", async () => {
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
 
@@ -341,7 +341,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
       }
     });
 
-    test("answers exit 3 when a delete carries no confirmation", async () => {
+    it("answers exit 3 when a delete carries no confirmation", async () => {
       const listing = await createTestListing({ name: "CLI Delete Guard" });
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
@@ -360,7 +360,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
       }
     });
 
-    test("answers exit 5 for an unknown listing", async () => {
+    it("answers exit 5 for an unknown listing", async () => {
       const apiKey = await createTestApiKeyToken();
       const api = serveTestApi();
 
@@ -380,7 +380,7 @@ describeWithRecordFeatures("CLI API e2e", { db: true }, () => {
   });
 
   describe("malformed server replies", () => {
-    test("keeps the served status when a 200 reply fails the envelope schema", async () => {
+    it("keeps the served status when a 200 reply fails the envelope schema", async () => {
       // The reply is valid JSON that the table's envelope does not describe,
       // so the failure happens after curl: the served status must survive.
       const server = Deno.serve(

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute, getDb } from "#db/client.ts";
@@ -48,7 +48,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       ...fields,
     });
 
-  test("applies every listing storage default", async () => {
+  it("applies every listing storage default", async () => {
     const listing = await insertListing("storage-defaults");
     const saved = await getListingWithCount(listing.id);
     expect(saved).toMatchObject({
@@ -76,7 +76,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
     });
   });
 
-  test("a bare row takes its numeric defaults from the table", async () => {
+  it("a bare row takes its numeric defaults from the table", async () => {
     await execute(await listingRowStatement("bare defaults"));
     const [row] = await readRows(
       from(tables.listings).pick("durationDays", "maxPrice"),
@@ -84,7 +84,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
     expect(row).toEqual({ durationDays: 1, maxPrice: 0 });
   });
 
-  test("names each projected image when its stored filename is broken", async () => {
+  it("names each projected image when its stored filename is broken", async () => {
     const stored = await encrypt("");
     await openItemImages(
       { imageAltText: "", imageThumbUrl: stored, imageUrl: "" },
@@ -102,11 +102,11 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
   });
 
   describe("date and closes_at read transforms", () => {
-    test("reads an encrypted empty stored date as empty", async () => {
+    it("reads an encrypted empty stored date as empty", async () => {
       expect(await LISTING_CODECS.date.decode(await encrypt(""), 1)).toBe("");
     });
 
-    test("names stored datetime when a decrypted date is invalid", async () => {
+    it("names stored datetime when a decrypted date is invalid", async () => {
       await expect(
         LISTING_CODECS.date.decode(await encrypt("not-a-dateZ"), 1),
       ).rejects.toThrow("stored datetime has invalid datetime: not-a-dateZ");
@@ -152,7 +152,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         "2099-12-31T23:59:00.000Z",
       ],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         expect(await savedValue(slug, fields, column)).toBe(expected);
       });
     }
@@ -171,7 +171,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         "closes_at",
       ],
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         await expect(insertListing(slug, fields)).rejects.toThrow(
           `${column} has invalid datetime: not-a-dateZ`,
         );
@@ -185,13 +185,13 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       return (await getListingWithCount(listing.id))!.durationDays;
     };
 
-    test("accepts whole days within the supported range", async () => {
+    it("accepts whole days within the supported range", async () => {
       expect(
         await insertWithDuration("test-dur-valid", MAX_DURATION_DAYS),
       ).toBe(MAX_DURATION_DAYS);
     });
 
-    test("clamps whole integers outside the supported range", async () => {
+    it("clamps whole integers outside the supported range", async () => {
       expect(
         await insertWithDuration("test-dur-high", MAX_DURATION_DAYS + 1),
       ).toBe(MAX_DURATION_DAYS);
@@ -199,7 +199,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       expect(await insertWithDuration("test-dur-neg", -3)).toBe(1);
     });
 
-    test("rejects fractional and non-finite values", async () => {
+    it("rejects fractional and non-finite values", async () => {
       for (const [slug, value] of [
         ["test-dur-frac", 2.7],
         ["test-dur-nan", Number.NaN],
@@ -208,7 +208,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       }
     });
 
-    test("clamps an out-of-range update", async () => {
+    it("clamps an out-of-range update", async () => {
       const listing = await insertListing("test-dur-upd");
       await updateListing(listing.id, {
         durationDays: MAX_DURATION_DAYS + 1,
@@ -249,7 +249,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       },
     );
 
-    test("preserves unknown day names for catalog repair", async () => {
+    it("preserves unknown day names for catalog repair", async () => {
       const listing = await storeBookableDays(
         "test-bd-day",
         '["Monday","Funday"]',
@@ -262,14 +262,14 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
   });
 
   describe("day_prices read transform", () => {
-    test("accepts a stored day-price object", () => {
+    it("accepts a stored day-price object", () => {
       expect(storedDayPrices.decode('{"1":100,"2":180}', 7)).toEqual({
         1: 100,
         2: 180,
       });
     });
 
-    test("rejects arrays, invalid keys, and invalid prices", () => {
+    it("rejects arrays, invalid keys, and invalid prices", () => {
       for (const stored of ["[]", '{"0":100}', '{"1":"100"}']) {
         expect(() => storedDayPrices.decode(stored, 7)).toThrow(
           "Invalid stored JSON in listings.day_prices row 7",
@@ -277,7 +277,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       }
     });
 
-    test("rejects colliding canonical and leading-zero day keys", () => {
+    it("rejects colliding canonical and leading-zero day keys", () => {
       expect(() => storedDayPrices.decode('{"01":100,"1":200}', 7)).toThrow(
         "Invalid stored JSON in listings.day_prices row 7",
       );

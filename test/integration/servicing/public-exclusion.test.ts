@@ -9,7 +9,7 @@
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -76,18 +76,18 @@ const assertPublicBodyExcludesHold = async (
 };
 
 describeWithEnv("servicing §16 — public-facing exclusion", { db: true }, () => {
-  test("/listings shows reduced availability but never the service event", async () => {
+  it("/listings shows reduced availability but never the service event", async () => {
     await createDailyHold();
     await assertPublicBodyExcludesHold("/listings", "Room A");
   });
 
-  test("the public homepage does not render the service event", async () => {
+  it("the public homepage does not render the service event", async () => {
     await createDailyHold();
     const body = await (await awaitTestRequest("/")).text();
     assert(!body.includes(HOLD_NAME));
   });
 
-  test("the public /calculate quote prices listings only — a service event can't be added or shown", async () => {
+  it("the public /calculate quote prices listings only — a service event can't be added or shown", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 5,
@@ -107,7 +107,7 @@ describeWithEnv("servicing §16 — public-facing exclusion", { db: true }, () =
     assert(!body.includes(HOLD_NAME));
   });
 
-  test("GET /api/listings returns active listings only — no servicing rows", async () => {
+  it("GET /api/listings returns active listings only — no servicing rows", async () => {
     await enablePublicApi();
     await createTestListing({
       maxAttendees: 5,
@@ -125,7 +125,7 @@ describeWithEnv("servicing §16 — public-facing exclusion", { db: true }, () =
     assert(!body.includes('"kind"'));
   });
 
-  test("a service event is hidden from the public site by construction", async () => {
+  it("a service event is hidden from the public site by construction", async () => {
     const { id } = await createServicingHold();
     // The servicing row carries the locked hidden-from-public state: kind owns
     // it, and there is no `hidden` column on attendees to toggle — a servicing

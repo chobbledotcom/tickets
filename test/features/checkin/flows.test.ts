@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -22,7 +22,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("POST /checkin/:tokens", () => {
-      test("checks in attendee with checkIn=true and shows success", async () => {
+      it("checks in attendee with checkIn=true and shows success", async () => {
         const { token, session } = await setupCheckinTest(
           "Eve",
           "eve@test.com",
@@ -51,7 +51,7 @@ describeWithEnv(
         ]);
       });
 
-      test("checks out attendee with checkIn=false and shows success", async () => {
+      it("checks out attendee with checkIn=false and shows success", async () => {
         const { token, session } = await setupCheckinTest(
           "Eve",
           "eve@test.com",
@@ -78,7 +78,7 @@ describeWithEnv(
         expectIncludesAll(body, ["Check in", "Checked out"]);
       });
 
-      test("duplicate check-in shows already checked in message", async () => {
+      it("duplicate check-in shows already checked in message", async () => {
         const { token, session } = await setupCheckinTest(
           "Eve",
           "eve@test.com",
@@ -101,7 +101,7 @@ describeWithEnv(
         expectIncludesAll(body, ["Check out", "Already checked in 1 ticket"]);
       });
 
-      test("check-in with quantity > 1 shows plural ticket count", async () => {
+      it("check-in with quantity > 1 shows plural ticket count", async () => {
         const { token, session } = await setupCheckinTest(
           "Hal",
           "hal@test.com",
@@ -116,7 +116,7 @@ describeWithEnv(
         );
       });
 
-      test("a two-ticket page checks both in and returns to both", async () => {
+      it("a two-ticket page checks both in and returns to both", async () => {
         const first = await setupCheckinTest("Ida", "ida@test.com");
         const second = await createTestAttendeeWithToken("Jon", "jon@test.com");
         const tokens = `${first.token}+${second.token}`;
@@ -127,7 +127,7 @@ describeWithEnv(
         );
       });
 
-      test("blocks check-in for refunded attendee", async () => {
+      it("blocks check-in for refunded attendee", async () => {
         const { getAttendeesByTokens } = await import(
           "#db/attendees/tokens.ts"
         );
@@ -150,7 +150,7 @@ describeWithEnv(
         );
       });
 
-      test("blocks check-out for refunded attendee", async () => {
+      it("blocks check-out for refunded attendee", async () => {
         const { getAttendeesByTokens } = await import(
           "#db/attendees/tokens.ts"
         );
@@ -173,7 +173,7 @@ describeWithEnv(
         );
       });
 
-      test("a shared token checks in the normal row but never a purchase-only one", async () => {
+      it("a shared token checks in the normal row but never a purchase-only one", async () => {
         // A package/order can mix a checkable member with a No check-in
         // (purchase_only) one on the same token; the token check-in must update
         // only the checkable row.
@@ -217,7 +217,7 @@ describeWithEnv(
         ]);
       });
 
-      test("redirects to admin for unauthenticated POST", async () => {
+      it("redirects to admin for unauthenticated POST", async () => {
         const { token } = await createTestAttendeeWithToken(
           "Frank",
           "frank@test.com",
@@ -229,7 +229,7 @@ describeWithEnv(
         expect(response.headers.get("Location")).toBe("/admin");
       });
 
-      test("returns 403 for invalid CSRF token", async () => {
+      it("returns 403 for invalid CSRF token", async () => {
         const { token, session } = await setupCheckinTest(
           "Grace",
           "grace@test.com",
@@ -244,7 +244,7 @@ describeWithEnv(
         expect(response.status).toBe(403);
       });
 
-      test("returns 404 for invalid tokens on POST", async () => {
+      it("returns 404 for invalid tokens on POST", async () => {
         const response = await handleRequest(
           mockFormRequest(
             "/checkin/bad-token",
@@ -255,7 +255,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("a scanner login checks a ticket in and back out", async () => {
+      it("a scanner login checks a ticket in and back out", async () => {
         const { attendee, token } = await createTestAttendeeWithToken(
           "Scanner Guest",
           "scannerguest@example.com",
@@ -282,7 +282,7 @@ describeWithEnv(
         ]);
       });
 
-      test("an editor cannot check anyone in", async () => {
+      it("an editor cannot check anyone in", async () => {
         const { attendee, token } = await createTestAttendeeWithToken(
           "Editor Outside",
           "editoroutside@example.com",
@@ -303,7 +303,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a bundle's answer points back at the joined path", async () => {
+      it("a bundle's answer points back at the joined path", async () => {
         const first = await createTestAttendeeWithToken(
           "Bundle Ann",
           "bundleann@example.com",

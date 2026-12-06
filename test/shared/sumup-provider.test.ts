@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { storeSumupCheckout } from "#db/sumup-checkouts.ts";
 import { PaymentUserError } from "#shared/payment-helpers.ts";
@@ -30,16 +30,16 @@ describe("sumup-provider", () => {
   });
 
   describe("retrieveSession", () => {
-    test("returns null for an unknown session id without calling SumUp", async () => {
+    it("returns null for an unknown session id without calling SumUp", async () => {
       expect(await sumupPaymentProvider.retrieveSession("nope")).toBeNull();
     });
 
-    test("returns null for an orphaned row (checkout creation failed)", async () => {
+    it("returns null for an orphaned row (checkout creation failed)", async () => {
       const sessionId = await storeSumupCheckout("ref", SUMUP_META);
       expect(await sumupPaymentProvider.retrieveSession(sessionId)).toBeNull();
     });
 
-    test("returns null when the checkout cannot be fetched", async () => {
+    it("returns null when the checkout cannot be fetched", async () => {
       const sessionId = await stageSumupCheckout();
       await withSumupCheckoutRead({ status: "missing" }, async () => {
         expect(
@@ -48,7 +48,7 @@ describe("sumup-provider", () => {
       });
     });
 
-    test("throws when SumUp cannot answer for a staged checkout", async () => {
+    it("throws when SumUp cannot answer for a staged checkout", async () => {
       // A passing outage must not read as a missing payment: throwing gives
       // the browser the temporary failure page instead of "not found".
       const sessionId = await stageSumupCheckout();
@@ -62,7 +62,7 @@ describe("sumup-provider", () => {
       );
     });
 
-    test("returns null when the checkout echoes another reference", async () => {
+    it("returns null when the checkout echoes another reference", async () => {
       // The provider must supply the reference that opens this order.
       const sessionId = await stageSumupCheckout();
       await withFetchedSumupCheckout(
@@ -75,7 +75,7 @@ describe("sumup-provider", () => {
       );
     });
 
-    test("asSession refuses a null or rejected result", () => {
+    it("asSession refuses a null or rejected result", () => {
       expect(() => asSession(null)).toThrow();
       expect(() =>
         asSession({
@@ -110,7 +110,7 @@ describe("sumup-provider", () => {
         name: "maps FAILED to failed",
       },
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         const sessionId = await stageSumupCheckout();
         await withFetchedSumupCheckout(sumupCheckout(checkout), async () => {
           expect(await sumupPaymentProvider.retrieveSession(sessionId)).toEqual(
@@ -138,7 +138,7 @@ describe("sumup-provider", () => {
       name: "Alice",
     });
 
-    test("maps a created checkout to sessionId + checkoutUrl", () =>
+    it("maps a created checkout to sessionId + checkoutUrl", () =>
       withMocks(
         () =>
           stub(sumupApi, "createCheckout", () =>
@@ -160,7 +160,7 @@ describe("sumup-provider", () => {
         },
       ));
 
-    test("returns null when checkout creation fails", () =>
+    it("returns null when checkout creation fails", () =>
       withMocks(
         () => stub(sumupApi, "createCheckout", () => Promise.resolve(null)),
         async () => {
@@ -173,7 +173,7 @@ describe("sumup-provider", () => {
         },
       ));
 
-    test("returns an expected checkout message at the adapter boundary", () =>
+    it("returns an expected checkout message at the adapter boundary", () =>
       withMocks(
         () =>
           stub(sumupApi, "createCheckout", () =>
@@ -189,7 +189,7 @@ describe("sumup-provider", () => {
         },
       ));
 
-    test("propagates an unexpected checkout failure through the adapter", () => {
+    it("propagates an unexpected checkout failure through the adapter", () => {
       const failure = new TypeError("SumUp connection failed");
       return withMocks(
         () => stub(sumupApi, "createCheckout", () => Promise.reject(failure)),
@@ -214,7 +214,7 @@ describe("sumup-provider", () => {
         new Uint8Array(),
       );
 
-    test("parses the unsigned payload into the event shape", async () => {
+    it("parses the unsigned payload into the event shape", async () => {
       expect(
         await verify('{"event_type":"CHECKOUT_STATUS_CHANGED","id":"co_42"}'),
       ).toEqual({
@@ -227,7 +227,7 @@ describe("sumup-provider", () => {
       });
     });
 
-    test("defaults missing fields to empty strings", async () => {
+    it("defaults missing fields to empty strings", async () => {
       expect(await verify("{}")).toEqual({
         listing: { data: { object: { id: "" } }, id: "", type: "" },
         valid: true,
@@ -242,7 +242,7 @@ describe("sumup-provider", () => {
       ["id", '{"event_type":"CHECKOUT_STATUS_CHANGED","id":0}'],
       ["event_type", '{"event_type":false,"id":"co_42"}'],
     ] as const) {
-      test(`rejects a ${field} that is not text`, async () => {
+      it(`rejects a ${field} that is not text`, async () => {
         expect(await verify(body)).toEqual({
           error: "Invalid JSON payload",
           valid: false,
@@ -253,7 +253,7 @@ describe("sumup-provider", () => {
     // A public unsigned door: anyone can post any JSON at all, and none of
     // these is an object carrying SumUp's two fields.
     for (const body of ["null", "123", '"text"', "true", "[]"]) {
-      test(`refuses a payload that is JSON but not a callback: ${body}`, async () => {
+      it(`refuses a payload that is JSON but not a callback: ${body}`, async () => {
         expect(await verify(body)).toEqual({
           error: "Invalid JSON payload",
           valid: false,
@@ -261,7 +261,7 @@ describe("sumup-provider", () => {
       });
     }
 
-    test("rejects an unparseable payload", async () => {
+    it("rejects an unparseable payload", async () => {
       expect(await verify("{not json")).toEqual({
         error: "Invalid JSON payload",
         valid: false,

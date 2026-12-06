@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
 import {
@@ -40,7 +40,7 @@ const pageWords = (html: string) => {
 describe("the scanner page's words", () => {
   beforeAll(setupAdminPageTest);
 
-  test("sends every word once, each the catalog's words with its holes left open", () => {
+  it("sends every word once, each the catalog's words with its holes left open", () => {
     const html = adminScannerPage(
       { name: "Doors" },
       {

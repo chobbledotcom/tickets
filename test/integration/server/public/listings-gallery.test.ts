@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setItemsForImage } from "#db/images.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "server public > listings catalog gallery",
   { db: true, triggers: true },
   () => {
-    test("text mode keeps the prose cards even with a picture", async () => {
+    it("text mode keeps the prose cards even with a picture", async () => {
       await enablePublicSite();
       const listing = await createTestListing({ name: "Gallery Plain" });
       await attachImage(listing.id, "Gallery Plain Poster");
@@ -34,7 +34,7 @@ describeWithEnv(
       assert(!html.includes("card-image"));
     });
 
-    test("image mode shows product cards", async () => {
+    it("image mode shows product cards", async () => {
       await enablePublicSite();
       const listing = await createTestListing({
         location: "Gallery Hall",
@@ -59,7 +59,7 @@ describeWithEnv(
       });
     });
 
-    test("image mode shows the header image as a placeholder on a card with no picture", async () => {
+    it("image mode shows the header image as a placeholder on a card with no picture", async () => {
       await enablePublicSite();
       await createTestListing({ name: "Gallery Bare" });
 
@@ -77,7 +77,7 @@ describeWithEnv(
       );
     });
 
-    test("image mode keeps a card's own picture over the header image", async () => {
+    it("image mode keeps a card's own picture over the header image", async () => {
       await enablePublicSite();
       const listing = await createTestListing({ name: "Gallery Pictured" });
       await attachImage(listing.id, "Gallery Pictured Poster");
@@ -92,7 +92,7 @@ describeWithEnv(
       );
     });
 
-    test("image mode adds no placeholder when no header image is set", async () => {
+    it("image mode adds no placeholder when no header image is set", async () => {
       await enablePublicSite();
       await createTestListing({ name: "Gallery Unbranded" });
 
@@ -102,7 +102,7 @@ describeWithEnv(
       });
     });
 
-    test("image mode keeps the date filter and the unavailable grid", async () => {
+    it("image mode keeps the date filter and the unavailable grid", async () => {
       await enablePublicSite();
       const daily = await createDailyTestListing({
         maxAttendees: 100,

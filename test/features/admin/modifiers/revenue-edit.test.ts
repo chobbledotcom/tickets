@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getAllModifiers,
   getModifier,
@@ -31,7 +31,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       return (await lastModifier()).id;
     };
 
-    test("posts a writeoff correction that raises the projected revenue", async () => {
+    it("posts a writeoff correction that raises the projected revenue", async () => {
       const id = await seedModifier();
       // £15 of net modifier revenue, corrected up to £25 (major units).
       await postModifierLeg({ delta: 1500, modifierId: id });
@@ -47,7 +47,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect((await getModifier(id))?.totalRevenue).toBe(2500);
     });
 
-    test("posts a writeoff correction that lowers the projected revenue", async () => {
+    it("posts a writeoff correction that lowers the projected revenue", async () => {
       const id = await seedModifier();
       await postModifierLeg({ delta: 4000, modifierId: id });
       const { response } = await adminFormPost(
@@ -62,7 +62,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect((await getModifier(id))?.totalRevenue).toBe(1000);
     });
 
-    test("accepts a negative corrected revenue (net discount)", async () => {
+    it("accepts a negative corrected revenue (net discount)", async () => {
       const id = await seedModifier();
       const { response } = await adminFormPost(
         `/admin/modifiers/${id}/revenue`,
@@ -76,7 +76,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect((await getModifier(id))?.totalRevenue).toBe(-500);
     });
 
-    test("logs a neutral activity message without the raw figure", async () => {
+    it("logs a neutral activity message without the raw figure", async () => {
       const id = await seedModifier("Promo");
       await adminFormPost(`/admin/modifiers/${id}/revenue`, {
         totalRevenue: "12.34",
@@ -87,7 +87,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       assert(!entry!.message.includes("12.34"));
     });
 
-    test("rejects a blank amount with an error flash", async () => {
+    it("rejects a blank amount with an error flash", async () => {
       const id = await seedModifier();
       const { response } = await adminFormPost(
         `/admin/modifiers/${id}/revenue`,
@@ -102,7 +102,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("POST /admin/modifiers/:id/edit", () => {
-    test("updates a modifier", async () => {
+    it("updates a modifier", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Before" }));
       const { id } = await lastModifier();
       const { response } = await adminFormPost(
@@ -123,7 +123,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(entry?.message).toBe("Modifier 'After' updated");
     });
 
-    test("does not update a modifier when enabling the feature fails", async () => {
+    it("does not update a modifier when enabling the feature fails", async () => {
       const { id } = await insertModifier({ calcValue: 10, name: "Before" });
       await enableFeature("modifiers");
 
@@ -141,7 +141,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(unchanged?.calcValue).toBe(10);
     });
 
-    test("updates modifier running totals from the edit form", async () => {
+    it("updates modifier running totals from the edit form", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Totals" }));
       const { id } = await lastModifier();
       const { response } = await adminFormPost(`/admin/modifiers/${id}/edit`, {
@@ -161,7 +161,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(updated.totalRevenue).toBe(0);
     });
 
-    test("rejects invalid modifier running totals", async () => {
+    it("rejects invalid modifier running totals", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Bad" }));
       const { id } = await lastModifier();
       const { response } = await adminFormPost(`/admin/modifiers/${id}/edit`, {
@@ -181,7 +181,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("deactivates a modifier when the toggle is cleared on edit", async () => {
+    it("deactivates a modifier when the toggle is cleared on edit", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Toggle" }));
       const { id } = await lastModifier();
       const data = createData({ name: "Toggle" });
@@ -191,7 +191,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(updated.active).toBe(false);
     });
 
-    test("rejects an invalid update", async () => {
+    it("rejects an invalid update", async () => {
       await adminFormPost("/admin/modifiers", createData());
       const { id } = await lastModifier();
       const { response } = await adminFormPost(
@@ -209,7 +209,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("modifier aggregate recalculation routes", () => {
-    test("shows current and usage-derived modifier totals", async () => {
+    it("shows current and usage-derived modifier totals", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Usage" }));
       const { id } = await lastModifier();
       await insertModifierUsage(id, 1, 2, 1000);
@@ -231,7 +231,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("resets selected modifier totals", async () => {
+    it("resets selected modifier totals", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Reset" }));
       const { id } = await lastModifier();
       await insertModifierUsage(id, 1, 2, 1000);
@@ -262,7 +262,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(entry?.message).toBe("Modifier 'Reset' totals recalculated");
     });
 
-    test("shows recalculation success on the redirected edit page", async () => {
+    it("shows recalculation success on the redirected edit page", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Reset" }));
       const { id } = await lastModifier();
 
@@ -288,7 +288,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("rejects modifier recalculation with no selected totals", async () => {
+    it("rejects modifier recalculation with no selected totals", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Empty" }));
       const { id } = await lastModifier();
 

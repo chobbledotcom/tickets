@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import { squareApi } from "#shared/square/api.ts";
@@ -26,7 +26,7 @@ describeSquare(() => {
       globalThis.fetch = originalFetch;
     });
 
-    test("sends correct headers and snake_case body for payment link creation", async () => {
+    it("sends correct headers and snake_case body for payment link creation", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -93,7 +93,7 @@ describeSquare(() => {
       expect(body.pre_populated_data.buyer_phone_number).toBe("+44123");
     });
 
-    test("ends a payment link through the whole client", async () => {
+    it("ends a payment link through the whole client", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve({
           ok: true,
@@ -125,7 +125,7 @@ describeSquare(() => {
     // A blank long address is a broken answer, not a reason to send the buyer
     // to the short one: the two name different pages, and Square fills both in
     // when it creates a link at all.
-    test("refuses a payment link whose long address is blank", async () => {
+    it("refuses a payment link whose long address is blank", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -160,7 +160,7 @@ describeSquare(() => {
       ).rejects.toBeInstanceOf(ProviderTransportError);
     });
 
-    test("omits buyer_phone_number from request when not provided", async () => {
+    it("omits buyer_phone_number from request when not provided", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -199,7 +199,7 @@ describeSquare(() => {
       );
     });
 
-    test("refuses an answer that names no payment link", async () => {
+    it("refuses an answer that names no payment link", async () => {
       mockFetch = installMockFetch(() => Promise.resolve(jsonResponse({})));
 
       const client = await squareApi.getSquareClient();
@@ -213,7 +213,7 @@ describeSquare(() => {
       ).rejects.toBeInstanceOf(ProviderTransportError);
     });
 
-    test("orders.get fetches correct URL and maps response to camelCase", async () => {
+    it("orders.get fetches correct URL and maps response to camelCase", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -246,7 +246,7 @@ describeSquare(() => {
       expect(result.order!.totalMoney!.currency).toBe("GBP");
     });
 
-    test("orders.get handles missing total_money", async () => {
+    it("orders.get handles missing total_money", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -264,7 +264,7 @@ describeSquare(() => {
       });
     });
 
-    test("orders.get returns null order when API returns none", async () => {
+    it("orders.get returns null order when API returns none", async () => {
       mockFetch = installMockFetch(() => Promise.resolve(jsonResponse({})));
 
       const client = await squareApi.getSquareClient();
@@ -272,7 +272,7 @@ describeSquare(() => {
       expect(result.order).toBeNull();
     });
 
-    test("payments.get maps response with BigInt amounts", async () => {
+    it("payments.get maps response with BigInt amounts", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -299,7 +299,7 @@ describeSquare(() => {
       expect(result.payment!.refundedMoney!.amount).toBe(BigInt(1000));
     });
 
-    test("payments.get handles missing amount_money", async () => {
+    it("payments.get handles missing amount_money", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -318,7 +318,7 @@ describeSquare(() => {
       expect(result.payment!.amountMoney).toStrictEqual(undefined);
     });
 
-    test("payments.get handles missing refunded_money", async () => {
+    it("payments.get handles missing refunded_money", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -338,7 +338,7 @@ describeSquare(() => {
       expect(result.payment!.refundedMoney).toStrictEqual(undefined);
     });
 
-    test("payments.get preserves a success response with no payment", async () => {
+    it("payments.get preserves a success response with no payment", async () => {
       mockFetch = installMockFetch(() => Promise.resolve(jsonResponse({})));
 
       const client = await squareApi.getSquareClient();
@@ -346,7 +346,7 @@ describeSquare(() => {
       expect(result.payment).toBeNull();
     });
 
-    test("locations.list sends GET to /v2/locations", async () => {
+    it("locations.list sends GET to /v2/locations", async () => {
       mockFetch = installMockFetch(() =>
         Promise.resolve(
           jsonResponse({
@@ -370,7 +370,7 @@ describeSquare(() => {
       expect(result.locations?.[1]?.status).toBe("INACTIVE");
     });
 
-    test("uses production URL when sandbox is disabled", async () => {
+    it("uses production URL when sandbox is disabled", async () => {
       squareApi.resetSquareClient();
       await settings.update.square.sandbox(false);
       mockFetch = installMockFetch(() => Promise.resolve(jsonResponse({})));

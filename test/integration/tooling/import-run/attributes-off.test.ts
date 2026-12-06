@@ -1,7 +1,7 @@
 /** The import of a catalog into a site that has attributes turned off. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runImport } from "#cli/import-run.ts";
 import {
   callPaths,
@@ -29,7 +29,7 @@ const NO_ATTRIBUTES = PRODUCT_FRONTMATTER.replace(
 );
 
 describe("frontmatter import into a site with attributes off", () => {
-  test("skips the attribute step, says so, and sends no attribute options", async () => {
+  it("skips the attribute step, says so, and sends no attribute options", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     const { api, calls } = scriptedApi(siteRoutes(false));
 
@@ -57,7 +57,7 @@ describe("frontmatter import into a site with attributes off", () => {
     );
   });
 
-  test("says nothing of attributes when the catalog names none", async () => {
+  it("says nothing of attributes when the catalog names none", async () => {
     const dir = await seedCatalog(NO_ATTRIBUTES);
     const { api } = scriptedApi(siteRoutes(false));
 
@@ -69,7 +69,7 @@ describe("frontmatter import into a site with attributes off", () => {
     ]);
   });
 
-  test("a plan run skips the attribute step too", async () => {
+  it("a plan run skips the attribute step too", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     const { api, calls } = scriptedApi(siteRoutes(false));
 
@@ -84,7 +84,7 @@ describe("frontmatter import into a site with attributes off", () => {
     ]);
   });
 
-  test("refuses a listing answer that does not name the site features", async () => {
+  it("refuses a listing answer that does not name the site features", async () => {
     const dir = await seedCatalog(PRODUCT_FRONTMATTER);
     const { api } = scriptedApi({
       ...siteRoutes(false),

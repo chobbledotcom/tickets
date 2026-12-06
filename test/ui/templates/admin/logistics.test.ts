@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, beforeEach, describe, it } from "@std/testing/bdd";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
   type AgentUserOption,
@@ -32,7 +32,7 @@ describe("LogisticsAgentEditPanel", () => {
   ): string =>
     String(LogisticsAgentEditPanel({ agent, selectedUserIds, users }));
 
-  test("groups the form into agent-details and assigned-users fieldsets", () => {
+  it("groups the form into agent-details and assigned-users fieldsets", () => {
     const html = renderPanel();
     expectIncludesAll(html, [
       "<legend>Agent details</legend>",
@@ -45,7 +45,7 @@ describe("LogisticsAgentEditPanel", () => {
     ]);
   });
 
-  test("explains that agent-class users only see the deliveries page", () => {
+  it("explains that agent-class users only see the deliveries page", () => {
     const html = renderPanel();
     assertStringIncludes(
       html,
@@ -53,7 +53,7 @@ describe("LogisticsAgentEditPanel", () => {
     );
   });
 
-  test("lists every user class as an assignable checkbox", () => {
+  it("lists every user class as an assignable checkbox", () => {
     const html = renderPanel();
     expectIncludesAll(html, [
       'name="userIds"',
@@ -62,14 +62,14 @@ describe("LogisticsAgentEditPanel", () => {
     ]);
   });
 
-  test("pre-checks the users already assigned to the agent", () => {
+  it("pre-checks the users already assigned to the agent", () => {
     const html = renderPanel(new Set([2]));
     // The assigned user's checkbox is checked; the unassigned one is not.
     expect(html).toMatch(/value="2"[^>]*checked|checked[^>]*value="2"/);
     expect(html).not.toMatch(/value="1"[^>]*checked|checked[^>]*value="1"/);
   });
 
-  test("shows a placeholder when there are no users to assign", () => {
+  it("shows a placeholder when there are no users to assign", () => {
     const html = String(
       LogisticsAgentEditPanel({
         agent,
@@ -80,7 +80,7 @@ describe("LogisticsAgentEditPanel", () => {
     assertStringIncludes(html, "No users to assign yet.");
   });
 
-  test("renders submitted values and an error", () => {
+  it("renders submitted values and an error", () => {
     const html = String(
       LogisticsAgentEditPanel({
         agent,
@@ -101,7 +101,7 @@ describe("LogisticsAgentEditPanel", () => {
 describe("logistics agent delete and new pages", () => {
   beforeAll(setupAdminPageTest);
 
-  test("confirms the agent by name with a plain submit button", () => {
+  it("confirms the agent by name with a plain submit button", () => {
     const html = logisticsAgentDeletePage(agent, OWNER_SESSION);
     expectIncludesAll(html, [
       'action="/admin/logistics/7/delete"',
@@ -113,7 +113,7 @@ describe("logistics agent delete and new pages", () => {
     assert(!html.includes('<button class="danger"'));
   });
 
-  test("renders the add-agent form posting to the logistics base path", () => {
+  it("renders the add-agent form posting to the logistics base path", () => {
     const html = logisticsAgentPages.newPage(OWNER_SESSION);
     expectIncludesAll(html, [
       "Add logistics agent",
@@ -136,7 +136,7 @@ describeWithEnv(
       await signCsrfToken();
     });
 
-    test("renders agent management and the guide without the old toggle", () => {
+    it("renders agent management and the guide without the old toggle", () => {
       const html = logisticsAgentPages.listPage([agent], OWNER_SESSION);
 
       assert(!html.includes('action="/admin/logistics/has-logistics"'));
@@ -149,7 +149,7 @@ describeWithEnv(
       ]);
     });
 
-    test("renders a row per agent and marks enabled logistics active", async () => {
+    it("renders a row per agent and marks enabled logistics active", async () => {
       await enableFeature("logistics");
       const html = logisticsAgentPages.listPage([agent], OWNER_SESSION);
 
@@ -170,7 +170,7 @@ describeWithEnv(
       assert(!html.includes("No logistics agents yet."));
     });
 
-    test("shows the empty-state placeholder with no agents", () => {
+    it("shows the empty-state placeholder with no agents", () => {
       const html = logisticsAgentPages.listPage([], OWNER_SESSION);
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { CONFIG_KEY_NAMES } from "#shared/settings/keys.ts";
 import {
   CONFIG_KEYS,
@@ -252,28 +252,28 @@ const expectedAccessors = () =>
   );
 
 describe("settings registry", () => {
-  test("declares exactly the expected config key names", () => {
+  it("declares exactly the expected config key names", () => {
     expect(CONFIG_KEY_NAMES).toEqual(EXPECTED_CONFIG_KEY_NAMES);
   });
 
-  test("derives stored config keys from their exported names", () => {
+  it("derives stored config keys from their exported names", () => {
     for (const name of CONFIG_KEY_NAMES) {
       expect(CONFIG_KEYS[name]).toBe(name.toLowerCase());
     }
   });
 
-  test("declares exactly the string-backed settings", () => {
+  it("declares exactly the string-backed settings", () => {
     expect(STRING_SETTING_DEFINITIONS.map(definitionRow)).toEqual(
       EXPECTED_SETTING_ROWS.map(settingRow),
     );
   });
 
-  test("stores each string setting key once", () => {
+  it("stores each string setting key once", () => {
     const keys = STRING_SETTING_DEFINITIONS.map((definition) => definition.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  test("uses plaintext and encrypted buckets as a full partition", () => {
+  it("uses plaintext and encrypted buckets as a full partition", () => {
     const allKeys = STRING_SETTING_DEFINITIONS.map(
       (definition) => definition.key,
     );
@@ -284,11 +284,11 @@ describe("settings registry", () => {
     expect(PLAINTEXT_KEYS.filter((key) => encrypted.has(key))).toEqual([]);
   });
 
-  test("derives tagged bundles from the same setting entries", () => {
+  it("derives tagged bundles from the same setting entries", () => {
     expect(EMAIL_BODY_KEYS).toEqual(taggedKeys("emailBody"));
   });
 
-  test("derives generated accessors from setting entries", () => {
+  it("derives generated accessors from setting entries", () => {
     const generatedKeys = Object.values(STRING_ACCESSORS).map(
       (spec) => spec.key,
     );

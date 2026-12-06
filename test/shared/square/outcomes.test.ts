@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { judgedBy } from "#payment/provider-resource-read.ts";
 import { providerDetail, transportError } from "#payment/transport-error.ts";
 import {
@@ -17,7 +17,7 @@ const readThrowing = (error: unknown) =>
 
 describe("Square failure and proof readings", () => {
   describe("namedSquareRefund", () => {
-    test("names the refund and the charge it came back from", () => {
+    it("names the refund and the charge it came back from", () => {
       expect(namedSquareRefund({ id: "ref_1", paymentId: "pay_1" })).toEqual({
         kind: "named_refund",
         refund: {
@@ -42,7 +42,7 @@ describe("Square failure and proof readings", () => {
       { kind: "uncertain", reason: "network_error" },
     ],
   ] as const) {
-    test(`reads ${name} the same way for reads and refunds`, async () => {
+    it(`reads ${name} the same way for reads and refunds`, async () => {
       const error =
         read.reason === "malformed_response"
           ? transportError.unusable(providerDetail.square())
@@ -57,13 +57,13 @@ describe("Square failure and proof readings", () => {
 
   // A bug of ours is not Square's failure, so neither reading claims it and
   // the caller re-raises what it caught.
-  test("claims nothing about an error Square does not own", async () => {
+  it("claims nothing about an error Square does not own", async () => {
     const bug = new Error("internal bug");
     await expect(readThrowing(bug)).rejects.toThrow("internal bug");
-    expect(squareRefundFailure(bug)).toBeUndefined();
+    expect(squareRefundFailure(bug)).toBe(undefined);
   });
 
-  test("reads a provider with nothing configured as unavailable", async () => {
+  it("reads a provider with nothing configured as unavailable", async () => {
     expect(
       await readSquareResource(() => Promise.resolve(null))(
         () => Promise.resolve({}),

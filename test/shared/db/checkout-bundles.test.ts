@@ -4,7 +4,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   changeCheckoutBundle,
   openCheckoutBundle,
@@ -26,7 +26,7 @@ const onlyRow = () =>
   );
 
 describeWithEnv("checkout bundles", { db: true }, () => {
-  test("opens what was sealed, with the token alone", async () => {
+  it("opens what was sealed, with the token alone", async () => {
     const token = await sealCheckoutBundle(ORDER);
 
     expect(await openCheckoutBundle(token)).toEqual({
@@ -35,7 +35,7 @@ describeWithEnv("checkout bundles", { db: true }, () => {
     });
   });
 
-  test("rewrites the bundle of its own token only, and keeps the time it was sealed", async () => {
+  it("rewrites the bundle of its own token only, and keeps the time it was sealed", async () => {
     const settled = await sealCheckoutBundle(ORDER);
     const other = await sealCheckoutBundle({
       ...ORDER,
@@ -60,7 +60,7 @@ describeWithEnv("checkout bundles", { db: true }, () => {
     expect(await sealedAt()).toEqual(before);
   });
 
-  test("refuses to seal a record that holds a value that is not text", async () => {
+  it("refuses to seal a record that holds a value that is not text", async () => {
     const record = JSON.parse('{"items":7}');
 
     await expect(sealCheckoutBundle(record)).rejects.toThrow(
@@ -69,14 +69,14 @@ describeWithEnv("checkout bundles", { db: true }, () => {
     expect(await onlyRow()).toBeNull();
   });
 
-  test("gives each order its own token", async () => {
+  it("gives each order its own token", async () => {
     const first = await sealCheckoutBundle(ORDER);
     const second = await sealCheckoutBundle(ORDER);
 
     expect(first).not.toBe(second);
   });
 
-  test("rests the order sealed, and never rests the token", async () => {
+  it("rests the order sealed, and never rests the token", async () => {
     const token = await sealCheckoutBundle(ORDER);
 
     const row = await onlyRow();
@@ -85,14 +85,14 @@ describeWithEnv("checkout bundles", { db: true }, () => {
     assert(!JSON.stringify(row).includes(token));
   });
 
-  test("reads an unknown token as missing", async () => {
+  it("reads an unknown token as missing", async () => {
     await changeCheckoutBundle("never-sealed", () => ORDER);
     expect(await openCheckoutBundle("never-sealed")).toEqual({
       status: "missing",
     });
   });
 
-  test("reads a row whose sealed text was changed as unreadable", async () => {
+  it("reads a row whose sealed text was changed as unreadable", async () => {
     const token = await sealCheckoutBundle(ORDER);
     await runWrite(sql`UPDATE checkout_bundles SET sealed = ${"enc:1:AAAA"}`);
     await changeCheckoutBundle(token, () => ORDER);
@@ -100,7 +100,7 @@ describeWithEnv("checkout bundles", { db: true }, () => {
     expect(await openCheckoutBundle(token)).toEqual({ status: "unreadable" });
   });
 
-  test("spends one database call to open a bundle", async () => {
+  it("spends one database call to open a bundle", async () => {
     const token = await sealCheckoutBundle(ORDER);
 
     const calls = await countDatabaseCalls(1, () => openCheckoutBundle(token));

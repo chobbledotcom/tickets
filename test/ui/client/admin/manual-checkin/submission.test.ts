@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { alreadyIn, checkedIn, useManualCheckinPage } from "./fixture.ts";
 
 describe("manual check-in submission", () => {
   const { pickedPage, setup } = useManualCheckinPage();
 
-  test("a search shorter than two letters asks for more and calls nothing", async () => {
+  it("a search shorter than two letters asks for more and calls nothing", async () => {
     const page = await setup();
     using fetchStub = stubFetch(Response.json({ status: "checked_in" }));
     page.input.value = " a ";
@@ -19,7 +19,7 @@ describe("manual check-in submission", () => {
     expect(page.status.className).toBe("checkin-status checkin-status-warning");
   });
 
-  test("successful submission checks in and removes the selected option", async () => {
+  it("successful submission checks in and removes the selected option", async () => {
     const page = await pickedPage("11");
     page.input.value = "Ada";
     using _fetch = stubFetch((url, init) => {
@@ -44,7 +44,7 @@ describe("manual check-in submission", () => {
     expect(page.input.value).toBe("");
   });
 
-  test("a check-in answer that misses its counts fails loudly and keeps the pick", async () => {
+  it("a check-in answer that misses its counts fails loudly and keeps the pick", async () => {
     const page = await pickedPage("11");
     using _fetch = stubFetch(Response.json(checkedIn({ quantity: "two" })));
 
@@ -58,7 +58,7 @@ describe("manual check-in submission", () => {
     expect(page.buttonLabel()).toBe("Check In");
   });
 
-  test("successful submission keeps a zero ticket quantity", async () => {
+  it("successful submission keeps a zero ticket quantity", async () => {
     const page = await pickedPage("11");
     using _fetch = stubFetch(
       Response.json(checkedIn({ quantity: 0, total: 0 })),
@@ -71,7 +71,7 @@ describe("manual check-in submission", () => {
     );
   });
 
-  test("a full check-in removes every matching option", async () => {
+  it("a full check-in removes every matching option", async () => {
     const page = await setup();
     const option = page.listbox.querySelector<HTMLElement>("[data-key='11']")!;
     page.listbox.append(option.cloneNode(true));
@@ -83,7 +83,7 @@ describe("manual check-in submission", () => {
     expect(page.listbox.querySelectorAll("[data-key='11']").length).toBe(0);
   });
 
-  test("a check-in with tickets remaining keeps the person's option, showing what is left", async () => {
+  it("a check-in with tickets remaining keeps the person's option, showing what is left", async () => {
     const page = await pickedPage("11");
     using _fetch = stubFetch(Response.json(checkedIn({ remaining: 3 })));
 
@@ -96,7 +96,7 @@ describe("manual check-in submission", () => {
     expect(page.input.value).toBe("");
   });
 
-  test("an option with no day or listing keeps the plain label as it shrinks", async () => {
+  it("an option with no day or listing keeps the plain label as it shrinks", async () => {
     const page = await pickedPage("13");
     using _fetch = stubFetch(
       Response.json(checkedIn({ name: "Cy", remaining: 1 })),
@@ -109,7 +109,7 @@ describe("manual check-in submission", () => {
     expect(option.textContent).toBe("Cy (1 pass)");
   });
 
-  test("already checked in results show a warning with their ticket quantity", async () => {
+  it("already checked in results show a warning with their ticket quantity", async () => {
     for (const [quantity, words] of [
       [0, "Ada already checked in for Ceilidh (0 tickets)"],
       [2, "Ada already checked in for Ceilidh (2 tickets)"],
@@ -150,7 +150,7 @@ describe("manual check-in submission", () => {
       result: {},
     },
   ]) {
-    test(scanError.name, async () => {
+    it(scanError.name, async () => {
       const page = await pickedPage("11");
       using _fetch = stubFetch(Response.json(scanError.result));
 
@@ -161,7 +161,7 @@ describe("manual check-in submission", () => {
     });
   }
 
-  test("marks the submit button busy while a check-in is in flight and clears it on error", async () => {
+  it("marks the submit button busy while a check-in is in flight and clears it on error", async () => {
     const page = await pickedPage("11");
     const hold = Promise.withResolvers<Response>();
     using _fetch = stubFetch(() => hold.promise);

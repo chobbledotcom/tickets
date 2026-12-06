@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
@@ -83,7 +83,7 @@ describeWithEnv(
   "public group query scaling",
   { db: true, triggers: true },
   () => {
-    test("checks all regular groups with one batched classification", async () => {
+    it("checks all regular groups with one batched classification", async () => {
       const firstNames = await addGroupPageFixtures("group", 0, 1);
       await recordListingsPage(firstNames);
       const first = await recordListingsPage(firstNames);
@@ -116,7 +116,7 @@ describeWithEnv(
       expect(seen.length).toBe(first.length);
     });
 
-    test("loads one group's members through the grouped query", async () => {
+    it("loads one group's members through the grouped query", async () => {
       const group = await createTestGroup({
         name: "One grouped query",
         slug: "one-grouped-query",
@@ -147,7 +147,7 @@ describeWithEnv(
       ).toBe(0);
     });
 
-    test("reuses package members on the order page", async () => {
+    it("reuses package members on the order page", async () => {
       await settings.update.orderEnabled(true);
       const names = await addGroupPageFixtures("package", 20, 1);
       const seen = await recordPublicPage("/order", names);
@@ -155,14 +155,14 @@ describeWithEnv(
       expect(batchedMemberQueries(seen).length).toBe(1);
     });
 
-    test("reuses package members for a date-filtered listings page", async () => {
+    it("reuses package members for a date-filtered listings page", async () => {
       const names = await addGroupPageFixtures("package", 30, 1);
       const seen = await recordPublicPage("/listings?date=2030-01-01", names);
 
       expect(batchedMemberQueries(seen).length).toBe(1);
     });
 
-    test("projects a shared listing once before mapping it to each group", async () => {
+    it("projects a shared listing once before mapping it to each group", async () => {
       const names = ["Shared group 1", "Shared group 2", "Shared group 3"];
       const groupIds: number[] = [];
       for (const [index, name] of names.entries()) {
@@ -189,7 +189,7 @@ describeWithEnv(
       );
     });
 
-    test("checks all packages with one shared set of package reads", async () => {
+    it("checks all packages with one shared set of package reads", async () => {
       const first = await recordGroupPageQueries("package", 0, 1);
       const seen = await recordGroupPageQueries("package", 1, 3);
 
@@ -211,7 +211,7 @@ describeWithEnv(
 );
 
 describeWithEnv("public regular group liveness", { db: true }, () => {
-  test("a visible group stays live when its listing is hidden", async () => {
+  it("a visible group stays live when its listing is hidden", async () => {
     const group = await createTestGroup({ name: "Visible group" });
     await createTestListing({
       groupId: group.id,
@@ -222,7 +222,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set([group.id]));
   });
 
-  test("a group that opts out drops a hidden member from its buyer-visible members", async () => {
+  it("a group that opts out drops a hidden member from its buyer-visible members", async () => {
     const group = await createTestGroup({
       name: "Surf Society",
       showHiddenListings: false,
@@ -241,7 +241,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
     expect(members.map((member) => member.id)).toEqual([publicTier.id]);
   });
 
-  test("a group that opts out stays live on its public tiers", async () => {
+  it("a group that opts out stays live on its public tiers", async () => {
     const group = await createTestGroup({
       name: "Mixed group",
       showHiddenListings: false,
@@ -256,7 +256,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set([group.id]));
   });
 
-  test("a group with only an inactive listing has no booking page", async () => {
+  it("a group with only an inactive listing has no booking page", async () => {
     const group = await createTestGroup({ name: "Inactive group" });
     const listing = await createTestListing({
       groupId: group.id,
@@ -267,7 +267,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
   });
 
-  test("a group that opts out and holds only hidden listings has no booking page", async () => {
+  it("a group that opts out and holds only hidden listings has no booking page", async () => {
     const group = await createTestGroup({
       name: "Hidden-only group",
       showHiddenListings: false,
@@ -281,7 +281,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
   });
 
-  test("a group with only an add-on has no public booking page", async () => {
+  it("a group with only an add-on has no public booking page", async () => {
     const group = await createTestGroup({ name: "Add-on group" });
     const parent = await createTestListing({ name: "Parent" });
     const child = await createTestListing({
@@ -293,7 +293,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
   });
 
-  test("a group with only a sold-out parent has no booking page", async () => {
+  it("a group with only a sold-out parent has no booking page", async () => {
     const group = await createTestGroup({ name: "Parent group" });
     const parent = await createTestListing({
       groupId: group.id,
@@ -316,7 +316,7 @@ describeWithEnv("public regular group liveness", { db: true }, () => {
 });
 
 describeWithEnv("public package liveness", { db: true }, () => {
-  test("an empty package has no booking page", async () => {
+  it("an empty package has no booking page", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Empty package",
@@ -325,7 +325,7 @@ describeWithEnv("public package liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
   });
 
-  test("a package keeps a hidden member in its bundle", async () => {
+  it("a package keeps a hidden member in its bundle", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Backstage package",
@@ -342,7 +342,7 @@ describeWithEnv("public package liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set([group.id]));
   });
 
-  test("a package with an inactive member has no booking page", async () => {
+  it("a package with an inactive member has no booking page", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Incomplete package",
@@ -357,7 +357,7 @@ describeWithEnv("public package liveness", { db: true }, () => {
     expect(await loadBookableGroupIds([group])).toEqual(new Set());
   });
 
-  test("a package with no remaining capacity has no booking page", async () => {
+  it("a package with no remaining capacity has no booking page", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Full package",

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { dirname } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fakeCommand } from "#test-utils/stripe-mock/helpers.ts";
 
 const withFakeDeno = fakeCommand("deno");
@@ -90,7 +90,7 @@ describe("Git hook output", () => {
     },
   ]) {
     for (const status of [0, 37]) {
-      test(`${mode.name} with exit status ${status}`, async () => {
+      it(`${mode.name} with exit status ${status}`, async () => {
         await withFakeDeno(probe, async (fake) => {
           const dir = dirname(fake);
           const setup = `${dir}/setup.sh`;

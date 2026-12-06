@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createAttendeeAtomicImpl } from "#db/attendees/create.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
@@ -16,7 +16,7 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > attendees > create result", { db: true }, () => {
-  test("returns and stores every default attendee value", async () => {
+  it("returns and stores every default attendee value", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
 
     const attendee = requireAttendee(
@@ -67,7 +67,7 @@ describeWithEnv("db > attendees > create result", { db: true }, () => {
     ).toMatchObject({ payment_id: "", price_paid: "0" });
   });
 
-  test("resolves the create result's owed-email flag like the database read", async () => {
+  it("resolves the create result's owed-email flag like the database read", async () => {
     // The listing collects an email, so the paid path writes the flag up and
     // owes the send: the result must say email_owed before any re-read,
     // because the notification step reads the result, not the row.
@@ -86,7 +86,7 @@ describeWithEnv("db > attendees > create result", { db: true }, () => {
     expect(attendee.email_owed).toBe(1);
   });
 
-  test("returns custom booking and contact values", async () => {
+  it("returns custom booking and contact values", async () => {
     const group = await createTestGroup({ isPackage: true, name: "Package" });
     const listing = await createDailyTestListing({
       groupId: group.id,

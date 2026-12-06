@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { generateRenewalToken } from "#shared/renewal-token.ts";
 
 describe("generateRenewalToken", () => {
-  test("returns a fresh token and its HMAC blind index", async () => {
+  it("returns a fresh token and its HMAC blind index", async () => {
     const first = await generateRenewalToken();
     const second = await generateRenewalToken();
 

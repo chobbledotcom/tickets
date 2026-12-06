@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { insertBuiltSite } from "#db/built-sites.ts";
@@ -43,7 +43,7 @@ const footerTag = `<footer class="site-footer">`;
 const footerCount = (html: string): number => html.split(footerTag).length - 1;
 
 describeWithEnv("site footer", { db: true, triggers: true }, () => {
-  test("renders nothing when the footer is empty", async () => {
+  it("renders nothing when the footer is empty", async () => {
     await enablePublicSite();
     await settings.update.siteFooter("");
 
@@ -53,7 +53,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!listings.includes(footerTag));
   });
 
-  test("renders the footer once, at the bottom of the home page and the listings page", async () => {
+  it("renders the footer once, at the bottom of the home page and the listings page", async () => {
     await enablePublicSite();
     await settings.update.siteFooter("**Thanks for visiting!**");
 
@@ -70,7 +70,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     }
   });
 
-  test("strips script and HTML from the footer", async () => {
+  it("strips script and HTML from the footer", async () => {
     await enablePublicSite();
     await settings.update.siteFooter("<script>alert(1)</script>\n\n**Bold**");
 
@@ -82,7 +82,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("<script>alert(1)"));
   });
 
-  test("keeps the footer off an embedded page", async () => {
+  it("keeps the footer off an embedded page", async () => {
     await enablePublicSite();
     await settings.update.siteFooter("A visitor-facing note.");
 
@@ -92,7 +92,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assertStringIncludes(page, footerTag);
   });
 
-  test("keeps the footer off admin pages", async () => {
+  it("keeps the footer off admin pages", async () => {
     await enablePublicSite();
     await settings.update.siteFooter("**Admin pages must not show this**");
 
@@ -104,7 +104,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("<strong>Admin pages must not show this</strong>"));
   });
 
-  test("the footer's img#N reference resolves on the pages that render it", async () => {
+  it("the footer's img#N reference resolves on the pages that render it", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterPoster");
     await settings.update.siteFooter(
@@ -119,7 +119,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     }
   });
 
-  test("the footer's img#N reference resolves on the not-found pages too", async () => {
+  it("the footer's img#N reference resolves on the not-found pages too", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterNotFound");
     await settings.update.siteFooter(
@@ -148,7 +148,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     }
   });
 
-  test("the footer's img#N reference resolves on the pages a link opens", async () => {
+  it("the footer's img#N reference resolves on the pages a link opens", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterLink");
     await settings.update.siteFooter(`Thanks.![FooterLink](img#${image.id})`);
@@ -174,7 +174,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     }
   });
 
-  test("the footer's img#N reference resolves on the check-in and join-complete pages", async () => {
+  it("the footer's img#N reference resolves on the check-in and join-complete pages", async () => {
     const image = await makeImage("FooterVisit");
     await settings.update.siteFooter(`Soon.![FooterVisit](img#${image.id})`);
     const { token } = await createTestAttendeeWithToken("Ada", "a@t.test");
@@ -188,7 +188,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     }
   });
 
-  test("the footer's img#N reference resolves on the invite page", async () => {
+  it("the footer's img#N reference resolves on the invite page", async () => {
     const image = await makeImage("FooterJoinForm");
     await settings.update.siteFooter(`Soon.![FooterJoinForm](img#${image.id})`);
     const { inviteCode } = await createTestInvite("footer-joiner");
@@ -200,7 +200,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("the footer's img#N reference resolves on the balance pages", async () => {
+  it("the footer's img#N reference resolves on the balance pages", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterBalance");
     await settings.update.siteFooter(
@@ -227,7 +227,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assertStringIncludes(await getPayPage(noTicketsId), picture);
   });
 
-  test("the footer's img#N reference resolves on the paid success page", async () => {
+  it("the footer's img#N reference resolves on the paid success page", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterPaid");
     await settings.update.siteFooter(`Thanks.![FooterPaid](img#${image.id})`);
@@ -240,7 +240,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("the footer's img#N reference resolves when a form post is refused", async () => {
+  it("the footer's img#N reference resolves when a form post is refused", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterForm");
     await settings.update.siteFooter(`Note.![FooterForm](img#${image.id})`);
@@ -254,7 +254,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("the footer's img#N reference resolves on the rate-limited page", async () => {
+  it("the footer's img#N reference resolves on the rate-limited page", async () => {
     await enablePublicSite();
     const image = await makeImage("FooterLimited");
     await settings.update.siteFooter(`Sorry.![FooterLimited](img#${image.id})`);
@@ -274,7 +274,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("img#"));
   });
 
-  test("the footer's img#N reference resolves on the 503 pages", async () => {
+  it("the footer's img#N reference resolves on the 503 pages", async () => {
     const image = await makeImage("FooterOffline");
     await settings.update.siteFooter(
       `Back soon.![FooterOffline](img#${image.id})`,
@@ -300,7 +300,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     }
   });
 
-  test("a failed footer read still renders the 503 page", async () => {
+  it("a failed footer read still renders the 503 page", async () => {
     const image = await makeImage("FooterBrokenRead");
     await settings.update.siteFooter(
       `Note.![FooterBrokenRead](img#${image.id})`,
@@ -326,7 +326,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     assert(!html.includes("<img"));
   });
 
-  test("the footer's img#N reference resolves on the migration page", async () => {
+  it("the footer's img#N reference resolves on the migration page", async () => {
     const image = await makeImage("FooterMigration");
     await settings.update.siteFooter(
       `Almost there.![FooterMigration](img#${image.id})`,
@@ -342,7 +342,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     });
   });
 
-  test("the footer's img#N reference resolves on the renewal error page", async () => {
+  it("the footer's img#N reference resolves on the renewal error page", async () => {
     const image = await makeImage("FooterRenewal");
     await settings.update.siteFooter(
       `Renew here.![FooterRenewal](img#${image.id})`,

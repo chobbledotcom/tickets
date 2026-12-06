@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobsForListings } from "#db/attendees/pii.ts";
 import {
   getAttendeeBookingRowsRaw,
@@ -18,13 +18,13 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 
 describeWithEnv("db > attendees > getAttendeeOrNull", { db: true }, () => {
-  test("returns null for missing attendee", async () => {
+  it("returns null for missing attendee", async () => {
     const privateKey = await getTestPrivateKey();
     const attendee = await getAttendeeOrNull(999, privateKey);
     expect(attendee).toBeNull();
   });
 
-  test("returns attendee by id", async () => {
+  it("returns attendee by id", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -44,7 +44,7 @@ describeWithEnv("db > attendees > getAttendeeOrNull", { db: true }, () => {
 });
 
 describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
-  test("getAttendeesByIds returns nothing for no ids and rows for one", async () => {
+  it("getAttendeesByIds returns nothing for no ids and rows for one", async () => {
     const listing = await createTestListing();
     const attendeeId = await bookTestAttendeeId(
       [{ listingId: listing.id, quantity: 1 }],
@@ -57,7 +57,7 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
     expect(rows[0]!.id).toBe(attendeeId);
   });
 
-  test("getFirstBooking reports a one-ticket line as active and a ghost as not", async () => {
+  it("getFirstBooking reports a one-ticket line as active and a ghost as not", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const attendeeId = await bookTestAttendeeId(
       [{ listingId: listing.id, quantity: 1 }],
@@ -80,7 +80,7 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
     expect(await getFirstBooking(999_999)).toBeNull();
   });
 
-  test("hasPaidLine reads the ledger sale stamped on the row", async () => {
+  it("hasPaidLine reads the ledger sale stamped on the row", async () => {
     const [listing, other] = await createListingPair({ maxAttendees: 10 });
     const attendeeId = await bookTestAttendeeId(
       [{ listingId: listing.id, quantity: 1 }],
@@ -96,7 +96,7 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
     expect(await hasPaidLine(attendeeId, [other.id])).toBe(false);
   });
 
-  test("getAttendeeBookingRowsRaw keeps real lines and drops ghost lines", async () => {
+  it("getAttendeeBookingRowsRaw keeps real lines and drops ghost lines", async () => {
     const [listing, ghostListing] = await createListingPair({
       maxAttendees: 10,
     });
@@ -114,7 +114,7 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
     expect(rows[0]!.listing_id).toBe(listing.id);
   });
 
-  test("getAttendeePiiBlobsForListings answers blobs for a listing and nothing for none", async () => {
+  it("getAttendeePiiBlobsForListings answers blobs for a listing and nothing for none", async () => {
     const listing = await createTestListing();
     await createTestAttendee(
       listing.id,
@@ -128,7 +128,7 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
     expect(blobs.length).toBe(1);
   });
 
-  test("getAttendeeKindsByIds maps each id to its stored kind", async () => {
+  it("getAttendeeKindsByIds maps each id to its stored kind", async () => {
     const listing = await createTestListing();
     const created = await createTestAttendee(
       listing.id,

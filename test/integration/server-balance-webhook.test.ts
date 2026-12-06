@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeeAccount } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
@@ -26,7 +26,7 @@ import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 const stubRefund = (id: string, amount = 1000) => stubRefundPayment(id, amount);
 
 describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
-  test("an unsigned balance webhook is ignored, leaving the balance outstanding", async () => {
+  it("an unsigned balance webhook is ignored, leaving the balance outstanding", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     // No price proof: we cannot prove this balance session is ours, so it is
@@ -60,7 +60,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("the webhook settles a signed balance checkout", async () => {
+  it("the webhook settles a signed balance checkout", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     const session = stubBalanceSession(attendeeId, 1500, "cs_balance_signed");
@@ -71,7 +71,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("a pruned balance replay is recovered, not refunded", async () => {
+  it("a pruned balance replay is recovered, not refunded", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     // First delivery settles the balance and posts its payment leg.
@@ -109,7 +109,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("posts a balance payment leg once the booking is in the ledger", async () => {
+  it("posts a balance payment leg once the booking is in the ledger", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     // createReserved already dual-wrote the booking, leaving the attendee owing
@@ -144,7 +144,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("a balance checkout with a tampered signature is ignored, not settled", async () => {
+  it("a balance checkout with a tampered signature is ignored, not settled", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     const refund = stubRefund("re_bal", 1500);
@@ -172,7 +172,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("settles the balance even when the booking's listing has since been deleted", async () => {
+  it("settles the balance even when the booking's listing has since been deleted", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     const session = stubBalanceSession(attendeeId, 1500, "cs_bal_nolisting", {
@@ -188,7 +188,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("refunds and does not settle when the balance changed after checkout", async () => {
+  it("refunds and does not settle when the balance changed after checkout", async () => {
     await setupStripe();
     // The customer's checkout was created for 1500, but the owner has since
     // lowered the live balance to 500. The stale 1500 callback must refund and
@@ -215,7 +215,7 @@ describeWithEnv("server (public balance page) > webhook", { db: true }, () => {
     }
   });
 
-  test("refunds when the provider charged a different amount than the checkout", async () => {
+  it("refunds when the provider charged a different amount than the checkout", async () => {
     await setupStripe();
     // The checkout was signed for 1500, but the provider reports charging only
     // 1000 — a charge/signed-total mismatch, refunded before any settlement.

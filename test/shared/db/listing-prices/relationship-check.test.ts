@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import {
@@ -11,7 +11,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { standardParentWithDailyChildEdge } from "#test-utils/listing-parents/helpers.ts";
 
 describeWithEnv("listing day-price relationship check", { db: true }, () => {
-  test("rolls back prices when an incoming edge is no longer valid", async () => {
+  it("rolls back prices when an incoming edge is no longer valid", async () => {
     const { child } = await standardParentWithDailyChildEdge();
 
     await expect(
@@ -22,7 +22,7 @@ describeWithEnv("listing day-price relationship check", { db: true }, () => {
     expect(await getListingDayPrices(child.id)).toEqual({});
   });
 
-  test("finishes relationship changes before checking final edges", async () => {
+  it("finishes relationship changes before checking final edges", async () => {
     const { parent } = await standardParentWithDailyChildEdge();
 
     await withTransaction((tx) =>

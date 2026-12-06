@@ -1,4 +1,4 @@
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectApiError } from "#test-utils/assertions.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { describeWithSitePages } from "#test-utils/feature-suites.ts";
@@ -8,7 +8,7 @@ describeWithSitePages(
   "Admin API - Site pages - taken slug",
   { db: true },
   () => {
-    test("a create refuses a slug another page owns with the form's message", async () => {
+    it("a create refuses a slug another page owns with the form's message", async () => {
       const owner = await createTestSitePage("visit", { name: "Visit" });
       await expectApiError(
         apiRequest("/api/admin/site-pages", {

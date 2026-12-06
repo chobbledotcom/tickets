@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   LIVE_STATUSES,
   observedStatusNode,
@@ -18,7 +18,7 @@ const graph = machineGraph({
 });
 
 describe("subscription machine", () => {
-  test("puts every Stripe status on the live or the ended node", () => {
+  it("puts every Stripe status on the live or the ended node", () => {
     expect(
       SUBSCRIPTION_NODES.map((node) => [
         node.id,
@@ -34,14 +34,14 @@ describe("subscription machine", () => {
     ]);
   });
 
-  test("reaches an ended subscription from a booking with none", () => {
+  it("reaches an ended subscription from a booking with none", () => {
     expect(graph.reachableFrom("none")).toEqual(
       new Set(["ended", "live", "none"]),
     );
     expect(graph.successors("ended")).toEqual([]);
   });
 
-  test("asks Stripe about live subscriptions only", () => {
+  it("asks Stripe about live subscriptions only", () => {
     expect(LIVE_STATUSES).toEqual([
       "active",
       "incomplete",
@@ -52,7 +52,7 @@ describe("subscription machine", () => {
     ]);
   });
 
-  test("moves a live row by the status Stripe reports, and refuses an ended row", () => {
+  it("moves a live row by the status Stripe reports, and refuses an ended row", () => {
     expect(observedStatusNode("trialing", "active")).toBe("live");
     expect(observedStatusNode("past_due", "canceled")).toBe("ended");
     expect(() => observedStatusNode("canceled", "active")).toThrow(

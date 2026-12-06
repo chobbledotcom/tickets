@@ -1,7 +1,7 @@
 /** The pending-notification badges on the attendee rows: what the admin sees
  * when a send never got accepted. */
 
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { expectHtml } from "#test-utils/assertions.ts";
@@ -10,7 +10,7 @@ import { bookTestAttendeeWithFlags } from "#test-utils/db-helpers/attendees.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("pending notification badges", { db: true }, () => {
-  test("a red badge says the email never went out for an online booking", async () => {
+  it("a red badge says the email never went out for an online booking", async () => {
     await bookTestAttendeeWithFlags("Flagged Buyer", 1, 0);
 
     // The whole rendered cell: the space text node between the name and the
@@ -23,7 +23,7 @@ describeWithEnv("pending notification badges", { db: true }, () => {
     });
   });
 
-  test("an orange badge marks a hand-added attendee's owed email", async () => {
+  it("an orange badge marks a hand-added attendee's owed email", async () => {
     await bookTestAttendeeWithFlags("Hand Added Buyer", 2, 0);
 
     await expectHtml(await adminGet("/admin/attendees"), {
@@ -31,7 +31,7 @@ describeWithEnv("pending notification badges", { db: true }, () => {
     });
   });
 
-  test("a booking whose listing stopped collecting email carries no email badge", async () => {
+  it("a booking whose listing stopped collecting email carries no email badge", async () => {
     const { listing } = await bookTestAttendeeWithFlags(
       "Dropped Email Buyer",
       1,
@@ -50,7 +50,7 @@ describeWithEnv("pending notification badges", { db: true }, () => {
     });
   });
 
-  test("a booking whose webhooks never went out says so", async () => {
+  it("a booking whose webhooks never went out says so", async () => {
     await bookTestAttendeeWithFlags("Webhook Buyer", 0, 1);
 
     await expectHtml(await adminGet("/admin/attendees"), {
@@ -59,7 +59,7 @@ describeWithEnv("pending notification badges", { db: true }, () => {
     });
   });
 
-  test("a booking whose sends were accepted carries no badge", async () => {
+  it("a booking whose sends were accepted carries no badge", async () => {
     await bookTestAttendeeWithFlags("Notified Buyer", 0, 0);
 
     await expectHtml(await adminGet("/admin/attendees"), {
@@ -73,7 +73,7 @@ describeWithEnv(
   "pending notification badges on the attendee page",
   { db: true },
   () => {
-    test("a red badge sits beside the name on the attendee's own page", async () => {
+    it("a red badge sits beside the name on the attendee's own page", async () => {
       const { attendee } = await bookTestAttendeeWithFlags("Page Buyer", 1, 0);
 
       await expectHtml(await adminGet(`/admin/attendees/${attendee.id}`), {
@@ -82,7 +82,7 @@ describeWithEnv(
       });
     });
 
-    test("an orange badge marks a hand-added attendee on their page", async () => {
+    it("an orange badge marks a hand-added attendee on their page", async () => {
       const { attendee } = await bookTestAttendeeWithFlags(
         "Page Hand Added",
         2,
@@ -94,7 +94,7 @@ describeWithEnv(
       });
     });
 
-    test("a page for a notified booking carries no badge", async () => {
+    it("a page for a notified booking carries no badge", async () => {
       const { attendee } = await bookTestAttendeeWithFlags(
         "Page Notified",
         0,

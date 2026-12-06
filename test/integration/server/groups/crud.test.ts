@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
@@ -34,20 +34,20 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("GET /admin/groups", () => {
-    test("accessible to managers", async () => {
+    it("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/groups", {
         cookie: await createTestManagerSession(),
       });
       expectStatus(200)(response);
     });
 
-    test("shows empty list when no groups exist", async () => {
+    it("shows empty list when no groups exist", async () => {
       const response = await adminGet("/admin/groups");
       const html = await expectHtmlResponse(response, 200, "Groups");
       assertStringIncludes(html, "<p>No groups configured.</p>");
     });
 
-    test("shows groups in table when present", async () => {
+    it("shows groups in table when present", async () => {
       const group = await createTestGroup({
         name: "Group One",
         slug: "group-one",
@@ -67,14 +67,14 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("GET /admin/groups/new", () => {
-    test("accessible to managers", async () => {
+    it("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/groups/new", {
         cookie: await createTestManagerSession(),
       });
       expectStatus(200)(response);
     });
 
-    test("shows create group form without slug field", async () => {
+    it("shows create group form without slug field", async () => {
       const response = await adminGet("/admin/groups/new");
       const html = await expectHtmlResponse(
         response,
@@ -89,7 +89,7 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("POST /admin/groups", () => {
-    test("accessible to managers", async () => {
+    it("accessible to managers", async () => {
       const cookie = await createTestManagerSession("mgr-create-post");
       const csrfToken = await signCsrfToken();
       const response = await handleRequest(
@@ -167,7 +167,7 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
     ];
 
     for (const { title, input, stored, slugLength } of createCases) {
-      test(title, async () => {
+      it(title, async () => {
         const group = await createTestGroup(input);
         expect(group).toMatchObject(stored);
         if (slugLength !== undefined) {
@@ -197,7 +197,7 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
     ];
 
     for (const [title, seed, name] of nameClashCases) {
-      test(title, async () => {
+      it(title, async () => {
         await seed();
         const { response } = await adminFormPost("/admin/groups", {
           maxAttendees: "0",
@@ -212,7 +212,7 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
       });
     }
 
-    test("lets a group keep its own name on edit", async () => {
+    it("lets a group keep its own name on edit", async () => {
       const group = await createTestGroup({ name: "Renamer" });
       // Re-saving the group under its own name must not trip the uniqueness
       // check against itself.

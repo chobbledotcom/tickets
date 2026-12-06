@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -9,7 +9,7 @@ import { awaitTestRequest, mockRequest } from "#test-utils/mocks.ts";
 
 describeWithEnv("server public > health", { db: true, triggers: true }, () => {
   describe("GET /health", () => {
-    test("returns a plain liveness reply by default", async () => {
+    it("returns a plain liveness reply by default", async () => {
       const response = await handleRequest(mockRequest("/health"));
       expect(response.status).toBe(200);
       assertStringIncludes(
@@ -19,7 +19,7 @@ describeWithEnv("server public > health", { db: true, triggers: true }, () => {
       expect(await response.text()).toBe("Up :)");
     });
 
-    test("returns build diagnostics when the request carries the debug key", async () => {
+    it("returns build diagnostics when the request carries the debug key", async () => {
       using _env = withEnv({ DEBUG_KEY: "s3cret-diag-key" });
       await assertJson(
         handleRequest(
@@ -41,7 +41,7 @@ describeWithEnv("server public > health", { db: true, triggers: true }, () => {
       );
     });
 
-    test("ignores a wrong debug key and stays on plain liveness", async () => {
+    it("ignores a wrong debug key and stays on plain liveness", async () => {
       using _env = withEnv({ DEBUG_KEY: "s3cret-diag-key" });
       const response = await handleRequest(
         mockRequest("/health", { headers: { "x-debug-key": "wrong" } }),
@@ -49,7 +49,7 @@ describeWithEnv("server public > health", { db: true, triggers: true }, () => {
       expect(await response.text()).toBe("Up :)");
     });
 
-    test("ignores the debug header when DEBUG_KEY is unset", async () => {
+    it("ignores the debug header when DEBUG_KEY is unset", async () => {
       // Without DEBUG_KEY configured, no header can unlock diagnostics.
       const response = await handleRequest(
         mockRequest("/health", { headers: { "x-debug-key": "anything" } }),
@@ -57,7 +57,7 @@ describeWithEnv("server public > health", { db: true, triggers: true }, () => {
       expect(await response.text()).toBe("Up :)");
     });
 
-    test("returns 404 for non-GET requests to /health", async () => {
+    it("returns 404 for non-GET requests to /health", async () => {
       const response = await awaitTestRequest("/health", {
         data: {},
         method: "POST",

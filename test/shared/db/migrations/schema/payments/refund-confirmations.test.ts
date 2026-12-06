@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   refundConfirmationReferenceTable,
   refundConfirmationTable,
@@ -7,7 +7,7 @@ import {
 import { jsonHash } from "#test-utils/hash.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
 
-test("keeps the complete refund confirmation declaration exact", async () => {
+it("keeps the complete refund confirmation declaration exact", async () => {
   expect(await jsonHash(sqlText(refundConfirmationTable))).toBe(
     "cab6f146d29fa7215d81168de33198dcd7179fcdf57a0313a4ef40377b2ec35d",
   );
@@ -16,7 +16,7 @@ test("keeps the complete refund confirmation declaration exact", async () => {
   );
 });
 
-test("names each returned payment reference once per confirmation", () => {
+it("names each returned payment reference once per confirmation", () => {
   const references = refundConfirmationReferenceTable[1];
 
   expect(sqlText(references.indexes)).toContainEqual({

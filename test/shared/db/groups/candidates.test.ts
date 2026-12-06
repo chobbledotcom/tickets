@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingsNotInGroup } from "#db/groups/candidates.ts";
 import { settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -12,7 +12,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
 describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
-  test("the add-listing candidates exclude current members", async () => {
+  it("the add-listing candidates exclude current members", async () => {
     const group = await createTestGroup({ name: "Candidate Group" });
     await createTestListing({ groupId: group.id, name: "Current Member" });
     const candidate = await createTestListing({ name: "Candidate" });
@@ -22,7 +22,7 @@ describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
     );
   });
 
-  test("a candidate that inherits its bookable days reports the inherited ones", async () => {
+  it("a candidate that inherits its bookable days reports the inherited ones", async () => {
     // The picker sorts daily listings by their next bookable date, which reads
     // the inherited availability fields — so a candidate must arrive with the
     // site defaults already applied, not with its own stored values.

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { createSession } from "#db/sessions.ts";
 import { sql } from "#db/sql.ts";
@@ -27,22 +27,22 @@ import {
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("role enforcement", () => {
-    test("owner user can access settings page", async () => {
+    it("owner user can access settings page", async () => {
       const response = await adminGet("/admin/settings");
       expect(response.status).toBe(200);
     });
 
-    test("owner user can access sessions page", async () => {
+    it("owner user can access sessions page", async () => {
       const response = await adminGet("/admin/sessions");
       expect(response.status).toBe(200);
     });
 
-    test("owner user can access users page", async () => {
+    it("owner user can access users page", async () => {
       const response = await adminGet("/admin/users");
       await expectHtmlResponse(response, 200, "Users", TEST_ADMIN_USERNAME);
     });
 
-    test("manager user can access dashboard", async () => {
+    it("manager user can access dashboard", async () => {
       const cookie = await createTestManagerSession(
         "mgr-dash-session",
         "dashmanager",
@@ -52,7 +52,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("session with deleted user", () => {
-    test("session with nonexistent user_id is rejected", async () => {
+    it("session with nonexistent user_id is rejected", async () => {
       await createSession(
         "orphan-session",
         "orphan-csrf",
@@ -73,7 +73,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("settings updateUserPassword failure", () => {
-    test("password change returns 500 when wrapped_data_key is corrupted", async () => {
+    it("password change returns 500 when wrapped_data_key is corrupted", async () => {
       await getDb().execute(
         sql`UPDATE users SET wrapped_data_key = 'corrupted_key' WHERE id = 1`,
       );
@@ -93,7 +93,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("settings user not found", () => {
-    test("password change redirects to login when user is deleted mid-request", async () => {
+    it("password change redirects to login when user is deleted mid-request", async () => {
       await getDb().execute(sql`DELETE FROM users WHERE id = 1`);
       invalidateUsersCache();
 
@@ -110,7 +110,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("utils.ts edge cases", () => {
-    test("withAuth JSON + owner role returns 403 JSON for manager", async () => {
+    it("withAuth JSON + owner role returns 403 JSON for manager", async () => {
       const cookie = await createTestManagerSession(
         "mgr-json-session",
         "jsonmanager",

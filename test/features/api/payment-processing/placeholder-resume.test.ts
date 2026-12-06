@@ -4,7 +4,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingEventGroup, refundEventGroup } from "#accounting/mappers.ts";
 import { transfersByEventGroup } from "#accounting/queries.ts";
 import { decrypt } from "#crypto/encryption.ts";
@@ -159,7 +159,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     });
   };
 
-  test("a redelivery finishes the refund a crashed delivery never sent", async () => {
+  it("a redelivery finishes the refund a crashed delivery never sent", async () => {
     const sessionId = "cs_resume_send";
     const placeholder = await crashedPlaceholderStore(sessionId);
 
@@ -194,7 +194,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     expect(await noteCount()).toBe(1);
   });
 
-  test("an uncertain refund releases the anchor while its authority stays observing", async () => {
+  it("an uncertain refund releases the anchor while its authority stays observing", async () => {
     const sessionId = "cs_resume_uncertain";
     const placeholder = await crashedPlaceholderStore(sessionId);
     expect(await anchorMirror()).toBe("claim");
@@ -261,7 +261,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     );
   });
 
-  test("a redelivery lets go of a claim whose money work all landed", async () => {
+  it("a redelivery lets go of a claim whose money work all landed", async () => {
     const sessionId = "cs_resume_release";
     const placeholder = await crashedPlaceholderStore(sessionId);
     // The crashed run got everything done except the release: its settle
@@ -294,7 +294,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     expect(await heldAnchorRow().catch(() => null)).toBeNull();
   });
 
-  test("keeps the books' truth when a ledger miss lost only the final words", async () => {
+  it("keeps the books' truth when a ledger miss lost only the final words", async () => {
     const sessionId = "cs_resume_unrecorded_words";
     const placeholder = await crashedPlaceholderStore(sessionId);
     // The crashed run sent the refund and hit a ledger fault: the row was
@@ -332,7 +332,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("a redelivery mends only the final words when everything else finished", async () => {
+  it("a redelivery mends only the final words when everything else finished", async () => {
     const sessionId = "cs_resume_words";
     const placeholder = await crashedPlaceholderStore(sessionId);
     await finishMoneyByHand(placeholder, await rebuiltSettlement());
@@ -363,7 +363,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     });
   });
 
-  test("a stored refunded answer replays as it is stored, even beside a completed charge", async () => {
+  it("a stored refunded answer replays as it is stored, even beside a completed charge", async () => {
     const sessionId = "cs_resume_already_told";
     const placeholder = await crashedPlaceholderStore(sessionId);
     await finishMoneyByHand(placeholder, await rebuiltSettlement());
@@ -391,7 +391,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     });
   });
 
-  test("a redelivery finishes the refund when the crash left the claim over no charge", async () => {
+  it("a redelivery finishes the refund when the crash left the claim over no charge", async () => {
     const sessionId = "cs_resume_no_charge";
     const placeholder = await crashedPlaceholderStore(sessionId);
     // A held claim whose references carry no charge: the redelivery still
@@ -410,7 +410,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
     expect(await anchorMirror()).toBe("");
   });
 
-  test("a redelivery replays the stored words when the send is armed but no claim is held", async () => {
+  it("a redelivery replays the stored words when the send is armed but no claim is held", async () => {
     const sessionId = "cs_resume_armed_unheld";
     const placeholder = await crashedPlaceholderStore(sessionId);
     // The authority arms under the held claim, then the delivery dies
@@ -464,7 +464,7 @@ describeWithEnv("resuming a crashed placeholder delivery", { db: true }, () => {
   });
 
   describe("findHeldAnchor", () => {
-    test("refuses to pick between two held anchors for one payment", async () => {
+    it("refuses to pick between two held anchors for one payment", async () => {
       const listing = await createTestListing({ maxAttendees: 20 });
       const payment = taggedPaymentReference("pi_two_anchors");
       for (const email of ["one@example.com", "two@example.com"]) {

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookedRangeLabel } from "#shared/date-labels.ts";
 import {
   addDays,
@@ -23,58 +23,58 @@ describe("dates formatting and ranges", () => {
   useSetting({ timezone: "UTC" });
 
   describe("parseIsoDateParam", () => {
-    test("accepts a well-formed real date", () => {
+    it("accepts a well-formed real date", () => {
       expect(parseIsoDateParam("2026-08-20")).toBe("2026-08-20");
     });
 
-    test("rejects an absent value", () => {
+    it("rejects an absent value", () => {
       expect(parseIsoDateParam(null)).toBe(null);
     });
 
-    test("rejects a malformed value", () => {
+    it("rejects a malformed value", () => {
       expect(parseIsoDateParam("20/08/2026")).toBe(null);
       expect(parseIsoDateParam("2026-8-20")).toBe(null);
     });
 
-    test("rejects a rolled-over calendar impossibility", () => {
+    it("rejects a rolled-over calendar impossibility", () => {
       expect(parseIsoDateParam("2026-02-30")).toBe(null);
     });
 
-    test("rejects an unparseable month", () => {
+    it("rejects an unparseable month", () => {
       expect(parseIsoDateParam("2026-99-01")).toBe(null);
     });
   });
 
   describe("bookedRangeLabel", () => {
-    test("is empty without a booked date", () => {
+    it("is empty without a booked date", () => {
       expect(bookedRangeLabel(null, null)).toBe("");
     });
 
-    test("a single booked day reads as one date", () => {
+    it("a single booked day reads as one date", () => {
       expect(bookedRangeLabel("2027-02-02", null)).toBe(
         "Tuesday 2 February 2027",
       );
     });
 
-    test("the stored [start, end) range renders its actual span", () => {
+    it("the stored [start, end) range renders its actual span", () => {
       expect(bookedRangeLabel("2027-02-02", "2027-02-05")).toBe(
         "2\u20134 February 2027",
       );
     });
 
-    test("a degenerate stored range (one day) reads as one date", () => {
+    it("a degenerate stored range (one day) reads as one date", () => {
       expect(bookedRangeLabel("2027-02-02", "2027-02-03")).toBe(
         "Tuesday 2 February 2027",
       );
     });
 
-    test("a legacy row without a stored end falls back to the fixed duration", () => {
+    it("a legacy row without a stored end falls back to the fixed duration", () => {
       expect(bookedRangeLabel("2027-02-02", null, 3)).toBe(
         "2\u20134 February 2027",
       );
     });
 
-    test("the stored range outranks the fixed-duration fallback", () => {
+    it("the stored range outranks the fixed-duration fallback", () => {
       expect(bookedRangeLabel("2027-02-02", "2027-02-04", 7)).toBe(
         "2\u20133 February 2027",
       );
@@ -86,18 +86,18 @@ describe("dates formatting and ranges", () => {
       attendee: { date, end_date: endDate },
     });
 
-    test("is null when every entry is date-less", () => {
+    it("is null when every entry is date-less", () => {
       expect(widestDatedEntry([entry(null, null)])).toBeNull();
     });
 
-    test("picks the entry whose booked range ends last", () => {
+    it("picks the entry whose booked range ends last", () => {
       const narrow = entry("2027-02-02", "2027-02-03");
       const wide = entry("2027-02-02", "2027-02-06");
       const narrowB = entry("2027-02-02", "2027-02-03");
       expect(widestDatedEntry([narrow, wide, narrowB])).toBe(wide);
     });
 
-    test("an end-less dated entry sorts below any ranged stay", () => {
+    it("an end-less dated entry sorts below any ranged stay", () => {
       const dayOnly = entry("2027-02-02", null);
       const ranged = entry("2027-02-02", "2027-02-04");
       expect(widestDatedEntry([dayOnly, ranged])).toBe(ranged);
@@ -106,13 +106,13 @@ describe("dates formatting and ranges", () => {
   });
 
   describe("bookedSpanDays", () => {
-    test("counts the whole days of a [start, end) range", () => {
+    it("counts the whole days of a [start, end) range", () => {
       expect(
         bookedSpanDays("2026-08-01T00:00:00Z", "2026-08-03T00:00:00.000Z"),
       ).toBe(2);
     });
 
-    test("a one-day range and a degenerate range both read as 1", () => {
+    it("a one-day range and a degenerate range both read as 1", () => {
       expect(
         bookedSpanDays("2026-08-01T00:00:00Z", "2026-08-02T00:00:00.000Z"),
       ).toBe(1);
@@ -121,30 +121,30 @@ describe("dates formatting and ranges", () => {
       ).toBe(1);
     });
 
-    test("a missing start or end reads as 1", () => {
+    it("a missing start or end reads as 1", () => {
       expect(bookedSpanDays(null, "2026-08-02T00:00:00Z")).toBe(1);
       expect(bookedSpanDays("2026-08-01T00:00:00Z", null)).toBe(1);
     });
   });
 
   describe("normalizeDatetime", () => {
-    test("normalizes datetime-local (16 chars) to full ISO string", () => {
+    it("normalizes datetime-local (16 chars) to full ISO string", () => {
       const result = normalizeDatetime("2026-06-15T14:30", "date");
       expect(result).toBe("2026-06-15T14:30:00.000Z");
     });
 
-    test("handles datetime with seconds", () => {
+    it("handles datetime with seconds", () => {
       const result = normalizeDatetime("2026-06-15T14:30:00", "date");
       expect(result).toBe("2026-06-15T14:30:00.000Z");
     });
 
-    test("throws on invalid datetime string", () => {
+    it("throws on invalid datetime string", () => {
       expect(() => normalizeDatetime("not-a-date", "date")).toThrow(
         "Invalid date",
       );
     });
 
-    test("includes the label in the error message", () => {
+    it("includes the label in the error message", () => {
       expect(() => normalizeDatetime("bad-value", "closes_at")).toThrow(
         "Invalid closes_at",
       );
@@ -161,7 +161,7 @@ describe("dates formatting and ranges", () => {
   });
 
   describe("listingDateToCalendarDate", () => {
-    test("converts UTC datetime to YYYY-MM-DD in UTC", () => {
+    it("converts UTC datetime to YYYY-MM-DD in UTC", () => {
       expect(listingDateToCalendarDate("2026-06-15T14:00:00.000Z")).toBe(
         "2026-06-15",
       );
@@ -177,11 +177,11 @@ describe("dates formatting and ranges", () => {
       },
     );
 
-    test("returns null for empty string", () => {
+    it("returns null for empty string", () => {
       expect(listingDateToCalendarDate("")).toBeNull();
     });
 
-    test("returns null for invalid datetime", () => {
+    it("returns null for invalid datetime", () => {
       expect(listingDateToCalendarDate("not-a-date")).toBeNull();
     });
 
@@ -195,13 +195,13 @@ describe("dates formatting and ranges", () => {
       },
     );
 
-    test("handles midnight UTC", () => {
+    it("handles midnight UTC", () => {
       expect(listingDateToCalendarDate("2026-03-01T00:00:00.000Z")).toBe(
         "2026-03-01",
       );
     });
 
-    test("pads single-digit month and day", () => {
+    it("pads single-digit month and day", () => {
       expect(listingDateToCalendarDate("2026-01-05T12:00:00.000Z")).toBe(
         "2026-01-05",
       );
@@ -209,30 +209,30 @@ describe("dates formatting and ranges", () => {
   });
 
   describe("daysAgo", () => {
-    test("returns null for empty string", () => {
+    it("returns null for empty string", () => {
       expect(daysAgo("")).toBeNull();
     });
 
-    test("returns null for an invalid date", () => {
+    it("returns null for an invalid date", () => {
       expect(daysAgo("not-a-date")).toBeNull();
     });
 
-    test("returns null for today's date", () => {
+    it("returns null for today's date", () => {
       const todayStr = today();
       expect(daysAgo(`${todayStr}T12:00:00.000Z`)).toBeNull();
     });
 
-    test("returns null for future date", () => {
+    it("returns null for future date", () => {
       const futureStr = addDays(testDate(today()), 5);
       expect(daysAgo(`${futureStr}T12:00:00.000Z`)).toBeNull();
     });
 
-    test("returns 1 for yesterday", () => {
+    it("returns 1 for yesterday", () => {
       const yesterdayStr = addDays(testDate(today()), -1);
       expect(daysAgo(`${yesterdayStr}T12:00:00.000Z`)).toBe(1);
     });
 
-    test("returns correct count for multiple days ago", () => {
+    it("returns correct count for multiple days ago", () => {
       const pastStr = addDays(testDate(today()), -10);
       expect(daysAgo(`${pastStr}T12:00:00.000Z`)).toBe(10);
     });
@@ -251,53 +251,53 @@ describe("dates formatting and ranges", () => {
   describe("formatTimeAgo", () => {
     const base = Date.parse("2026-06-15T12:00:00.000Z");
 
-    test("returns null for an unparseable timestamp", () => {
+    it("returns null for an unparseable timestamp", () => {
       expect(formatTimeAgo("not-a-date", base)).toBeNull();
     });
 
-    test("returns null for a future timestamp", () => {
+    it("returns null for a future timestamp", () => {
       expect(formatTimeAgo("2026-06-15T12:00:01.000Z", base)).toBeNull();
     });
 
-    test("labels a sub-minute span in seconds", () => {
+    it("labels a sub-minute span in seconds", () => {
       expect(formatTimeAgo("2026-06-15T11:59:30.000Z", base)).toBe(
         "30 seconds ago",
       );
     });
 
-    test("uses 'now' at zero elapsed", () => {
+    it("uses 'now' at zero elapsed", () => {
       expect(formatTimeAgo("2026-06-15T12:00:00.000Z", base)).toBe("now");
     });
 
-    test("uses singular minute at exactly one minute", () => {
+    it("uses singular minute at exactly one minute", () => {
       expect(formatTimeAgo("2026-06-15T11:59:00.000Z", base)).toBe(
         "1 minute ago",
       );
     });
 
-    test("pluralises minutes", () => {
+    it("pluralises minutes", () => {
       expect(formatTimeAgo("2026-06-15T11:45:00.000Z", base)).toBe(
         "15 minutes ago",
       );
     });
 
-    test("uses singular hour at exactly one hour", () => {
+    it("uses singular hour at exactly one hour", () => {
       expect(formatTimeAgo("2026-06-15T11:00:00.000Z", base)).toBe(
         "1 hour ago",
       );
     });
 
-    test("pluralises hours", () => {
+    it("pluralises hours", () => {
       expect(formatTimeAgo("2026-06-15T09:00:00.000Z", base)).toBe(
         "3 hours ago",
       );
     });
 
-    test("uses 'yesterday' at exactly one day", () => {
+    it("uses 'yesterday' at exactly one day", () => {
       expect(formatTimeAgo("2026-06-14T12:00:00.000Z", base)).toBe("yesterday");
     });
 
-    test("pluralises days", () => {
+    it("pluralises days", () => {
       expect(formatTimeAgo("2026-06-13T12:00:00.000Z", base)).toBe(
         "2 days ago",
       );
@@ -305,17 +305,17 @@ describe("dates formatting and ranges", () => {
   });
 
   describe("formatDatetimeLabel", () => {
-    test("formats ISO datetime as human-readable string", () => {
+    it("formats ISO datetime as human-readable string", () => {
       const label = formatDatetimeLabel("2026-06-15T14:00:00.000Z");
       assertStringIncludes(label, "Monday 15 June 2026 at 14:00");
     });
 
-    test("pads single-digit hours and minutes", () => {
+    it("pads single-digit hours and minutes", () => {
       const label = formatDatetimeLabel("2026-01-05T09:05:00.000Z");
       assertStringIncludes(label, "Monday 5 January 2026 at 09:05");
     });
 
-    test("handles midnight", () => {
+    it("handles midnight", () => {
       const label = formatDatetimeLabel("2026-03-01T00:00:00.000Z");
       assertStringIncludes(label, "Sunday 1 March 2026 at 00:00");
     });

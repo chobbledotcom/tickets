@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -28,7 +28,7 @@ describeWithEnv(
   "server webhooks > registration closed (closes_at)",
   { db: true },
   () => {
-    test("refunds and shows error when listing registration has closed (single ticket)", async () => {
+    it("refunds and shows error when listing registration has closed (single ticket)", async () => {
       await setupStripe();
 
       const listing = await createClosedListing(1000);
@@ -60,7 +60,7 @@ describeWithEnv(
       }
     });
 
-    test("webhook refunds when listing registration has closed (single ticket)", async () => {
+    it("webhook refunds when listing registration has closed (single ticket)", async () => {
       await setupStripe();
 
       const listing = await createClosedListing(1000);
@@ -86,7 +86,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook refunds when multi-ticket listing registration has closed", async () => {
+    it("webhook refunds when multi-ticket listing registration has closed", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({
@@ -127,7 +127,7 @@ describeWithEnv(
       expect(attendees1.length).toBe(0);
     });
 
-    test("multi-ticket webhook passes date to daily listings only", async () => {
+    it("multi-ticket webhook passes date to daily listings only", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({

@@ -4,32 +4,32 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { parseCoordinatePair } from "#shared/validation/coordinates.ts";
 
 describe("parseCoordinatePair", () => {
-  test("both blank is a valid empty pin", () => {
+  it("both blank is a valid empty pin", () => {
     expect(parseCoordinatePair("", "  ")).toEqual({
       ok: true,
       pin: { lat: "", lng: "" },
     });
   });
 
-  test("a valid pair round-trips trimmed but otherwise as entered", () => {
+  it("a valid pair round-trips trimmed but otherwise as entered", () => {
     expect(parseCoordinatePair(" 57.147740 ", "-2.096323")).toEqual({
       ok: true,
       pin: { lat: "57.147740", lng: "-2.096323" },
     });
   });
 
-  test("whole-degree values are valid", () => {
+  it("whole-degree values are valid", () => {
     expect(parseCoordinatePair("51", "0")).toEqual({
       ok: true,
       pin: { lat: "51", lng: "0" },
     });
   });
 
-  test("the extreme corners of the world are valid", () => {
+  it("the extreme corners of the world are valid", () => {
     expect(parseCoordinatePair("90", "-180").ok).toBe(true);
     expect(parseCoordinatePair("-90", "180").ok).toBe(true);
   });
@@ -46,7 +46,7 @@ describe("parseCoordinatePair", () => {
     ["an inner space", "51 .5", "0"],
   ];
   for (const [label, lat, lng] of invalid) {
-    test(`rejects ${label}`, () => {
+    it(`rejects ${label}`, () => {
       expect(parseCoordinatePair(lat, lng)).toEqual({ ok: false });
     });
   }

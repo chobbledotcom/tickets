@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ListingCopyContext,
   listingCopyContext,
@@ -22,7 +22,7 @@ const wordsOf = (copy: ListingCopy): string[] => [
 ];
 
 describe("the listing copy", () => {
-  test("maps each template id to its vocabulary", () => {
+  it("maps each template id to its vocabulary", () => {
     expect(
       [
         undefined,
@@ -54,7 +54,7 @@ describe("the listing copy", () => {
     ]);
   });
 
-  test("names each vocabulary's words", () => {
+  it("names each vocabulary's words", () => {
     const contexts = [
       "ticket",
       "item",

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -42,7 +42,7 @@ const expectEdgeRejected = expectEdgeResult(() => []);
 const expectEdgeAccepted = expectEdgeResult((childId) => [childId]);
 
 describeWithEnv("server > listing parents > edges", { db: true }, () => {
-  test("rejects a daily child under a non-daily parent", async () => {
+  it("rejects a daily child under a non-daily parent", async () => {
     const parent = await createTestListing({ name: "Base unit" });
     const child = await createTestListing({
       listingType: "daily",
@@ -57,7 +57,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects giving children to a listing that is itself a child", async () => {
+  it("rejects giving children to a listing that is itself a child", async () => {
     const [grandparent, parent, child] = await createNamedListings(
       "Grandparent",
       "Parent",
@@ -68,7 +68,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("rejects choosing a child that is itself a parent", async () => {
+  it("rejects choosing a child that is itself a parent", async () => {
     const [parent, child, grandchild] = await createNamedListings(
       "Parent",
       "Child",
@@ -82,7 +82,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
   // A renewal tier on either side of a standard edge makes the edge invalid,
   // so the save must leave none behind.
   for (const tieredSide of ["parent", "child"] as const) {
-    test(`rejects a renewal-tier ${tieredSide}`, async () => {
+    it(`rejects a renewal-tier ${tieredSide}`, async () => {
       const { parent, child } = await parentAndChild();
       await makeRenewalTier((tieredSide === "parent" ? parent : child).id);
 
@@ -92,14 +92,14 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     });
   }
 
-  test("rejects a daily child whose fixed duration differs from the parent", async () => {
+  it("rejects a daily child whose fixed duration differs from the parent", async () => {
     await expectEdgeRejected(
       { durationDays: 3, listingType: "daily", name: "3-day base" },
       { durationDays: 1, listingType: "daily", name: "1-day add-on" },
     );
   });
 
-  test("rejects a customisable child that can't price the parent's fixed span", async () => {
+  it("rejects a customisable child that can't price the parent's fixed span", async () => {
     await expectEdgeRejected(
       { name: "1-day base" },
       {
@@ -111,7 +111,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("accepts a customisable child that prices the parent's fixed span", async () => {
+  it("accepts a customisable child that prices the parent's fixed span", async () => {
     await expectEdgeAccepted(
       { name: "1-day base" },
       {
@@ -123,7 +123,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("accepts overlapping customisable parent and child day ranges", async () => {
+  it("accepts overlapping customisable parent and child day ranges", async () => {
     await expectEdgeAccepted(
       {
         customisableDays: true,
@@ -140,7 +140,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("rejects non-overlapping customisable parent and child day ranges", async () => {
+  it("rejects non-overlapping customisable parent and child day ranges", async () => {
     await expectEdgeRejected(
       {
         customisableDays: true,
@@ -157,7 +157,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("accepts a plain standard child under a multi-day daily parent", async () => {
+  it("accepts a plain standard child under a multi-day daily parent", async () => {
     // A one-off fee/merch add-on folds date:null and inherits no span, so it
     // is valid under any parent — including a fixed 3-day daily base.
     await expectEdgeAccepted(
@@ -166,7 +166,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("accepts a plain standard child under a parent with no 1-day span", async () => {
+  it("accepts a plain standard child under a parent with no 1-day span", async () => {
     await expectEdgeAccepted(
       {
         customisableDays: true,
@@ -178,7 +178,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("accepts a daily child whose span a customisable daily parent offers", async () => {
+  it("accepts a daily child whose span a customisable daily parent offers", async () => {
     await expectEdgeAccepted(
       {
         customisableDays: true,
@@ -191,7 +191,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("rejects a daily child whose span a customisable daily parent can't offer", async () => {
+  it("rejects a daily child whose span a customisable daily parent can't offer", async () => {
     await expectEdgeRejected(
       {
         customisableDays: true,
@@ -204,7 +204,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     );
   });
 
-  test("blocks a listing edit that would break an existing edge", async () => {
+  it("blocks a listing edit that would break an existing edge", async () => {
     const parent = await createTestListing({
       durationDays: 1,
       listingType: "daily",
@@ -224,7 +224,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(after?.listingType).toBe("daily");
   });
 
-  test("allows a compatible listing edit while edges exist", async () => {
+  it("allows a compatible listing edit while edges exist", async () => {
     const parent = await createTestListing({ name: "Base unit" });
     const child = await createTestListing({ name: "Add-on" });
     await postChildren(parent.id, [child.id]);
@@ -235,7 +235,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
   });
 
-  test("lets a listing that is itself a child save an empty children set", async () => {
+  it("lets a listing that is itself a child save an empty children set", async () => {
     const grandparent = await createTestListing({ name: "Grandparent" });
     const parent = await createTestListing({ name: "Parent" });
     await postChildren(grandparent.id, [parent.id]); // parent becomes a child
@@ -247,7 +247,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
-  test("duplicate child_listing_ids in the HTML children form collapse to one edge", async () => {
+  it("duplicate child_listing_ids in the HTML children form collapse to one edge", async () => {
     // The same dedupe applies to repeated form values.
     const parent = await createTestListing({ name: "Base unit" });
     const child = await createTestListing({ name: "Add-on" });
@@ -257,7 +257,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
   });
 
-  test("keeps a package child conflict as an error flash", async () => {
+  it("keeps a package child conflict as an error flash", async () => {
     const parent = await createTestListing({ name: "Plain parent" });
     const child = await createTestListing({ name: "Package child" });
     const group = await createTestGroup({

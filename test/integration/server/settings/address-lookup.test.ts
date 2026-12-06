@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { expectFlash, expectIncludesAll } from "#test-utils/assertions.ts";
@@ -18,7 +18,7 @@ const saveEasypostcodes = () =>
 
 describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
   describe("POST /admin/settings/address-lookup", () => {
-    test("saves the provider and its API key", async () => {
+    it("saves the provider and its API key", async () => {
       const { response } = await saveEasypostcodes();
 
       expect(response.status).toBe(302);
@@ -30,7 +30,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.apiKey).toBe("epc-key-1");
     });
 
-    test("rejects a provider outside the picklist", async () => {
+    it("rejects a provider outside the picklist", async () => {
       const { response } = await post({
         addressLookupApiKey: "k",
         addressLookupProvider: "surprise-provider",
@@ -45,7 +45,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.provider).toBe("none");
     });
 
-    test("rejects enabling a provider with no API key", async () => {
+    it("rejects enabling a provider with no API key", async () => {
       const { response } = await post({
         addressLookupApiKey: "",
         addressLookupProvider: "easypostcodes",
@@ -61,7 +61,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.hasKey).toBe(false);
     });
 
-    test("a masked key keeps the stored value when re-saving", async () => {
+    it("a masked key keeps the stored value when re-saving", async () => {
       await saveEasypostcodes();
 
       const { response } = await post({
@@ -73,7 +73,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.apiKey).toBe("epc-key-1");
     });
 
-    test("a masked key with nothing stored cannot enable a provider", async () => {
+    it("a masked key with nothing stored cannot enable a provider", async () => {
       const { response } = await post({
         addressLookupApiKey: MASK_SENTINEL,
         addressLookupProvider: "easypostcodes",
@@ -87,7 +87,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.provider).toBe("none");
     });
 
-    test("switching to none can clear the stored key", async () => {
+    it("switching to none can clear the stored key", async () => {
       await saveEasypostcodes();
 
       await post({
@@ -99,7 +99,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.hasKey).toBe(false);
     });
 
-    test("switching to none with a masked key keeps it for later", async () => {
+    it("switching to none with a masked key keeps it for later", async () => {
       await saveEasypostcodes();
 
       await post({
@@ -113,7 +113,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
   });
 
   describe("GET /admin/settings-advanced", () => {
-    test("shows the address lookup section with the provider picklist", async () => {
+    it("shows the address lookup section with the provider picklist", async () => {
       const response = await adminGet("/admin/settings-advanced");
       const html = await response.text();
       expectIncludesAll(html, [
@@ -125,7 +125,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       assert(!html.includes(MASK_SENTINEL));
     });
 
-    test("masks a stored API key instead of echoing it", async () => {
+    it("masks a stored API key instead of echoing it", async () => {
       await saveEasypostcodes();
       const response = await adminGet("/admin/settings-advanced");
       const html = await response.text();

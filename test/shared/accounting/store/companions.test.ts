@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
 import {
   postTransferGroupBatches,
@@ -23,7 +23,7 @@ describe("db > accounting > atomic companion statements", () => {
     await execute(sql`CREATE TABLE posting_markers (name TEXT PRIMARY KEY)`);
   });
 
-  test("runs domain guards before transfer inserts in the same commit", async () => {
+  it("runs domain guards before transfer inserts in the same commit", async () => {
     await execute(
       sql`CREATE TRIGGER require_marker BEFORE INSERT ON transfers WHEN NOT EXISTS (SELECT 1 FROM posting_markers WHERE name = 'ready') BEGIN SELECT RAISE(ABORT, 'The domain marker is missing'); END`,
     );
@@ -32,13 +32,13 @@ describe("db > accounting > atomic companion statements", () => {
     expect(await allTransfers()).toHaveLength(1);
   });
 
-  test("stores domain statements even when an exact reversal needs no new transfer", async () => {
+  it("stores domain statements even when an exact reversal needs no new transfer", async () => {
     await postTransferGroups([], [marker("closed")]);
     expect(await markers()).toEqual([{ name: "closed" }]);
     expect(await allTransfers()).toEqual([]);
   });
 
-  test("omits a conflicted plan's companion while another plan commits", async () => {
+  it("omits a conflicted plan's companion while another plan commits", async () => {
     const original = tx();
     await postTransfers([original]);
     const outcomes = await postTransferGroupBatches(

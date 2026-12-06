@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
 import { expectRedirectWithFlash } from "#test-utils/assertions.ts";
@@ -12,7 +12,7 @@ import {
 import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
 
 describeWithEnv("login as a legacy v1 user", { db: true }, () => {
-  test("first login signs in and re-wraps the DATA_KEY under the password", async () => {
+  it("first login signs in and re-wraps the DATA_KEY under the password", async () => {
     const seeded = await seedV1User("v1-login", "v1pass12345");
     expect(seeded.kekVersion).toBe(1);
     const oldWrap = seeded.wrappedDataKey;

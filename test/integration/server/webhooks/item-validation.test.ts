@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -18,7 +18,7 @@ describeWithEnv(
   "server webhooks > item metadata validation",
   { db: true },
   () => {
-    test("corrupt booking item in metadata throws (missing p)", async () => {
+    it("corrupt booking item in metadata throws (missing p)", async () => {
       await setupStripe();
 
       const listing1 = await createTestListing({
@@ -49,7 +49,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(listing1.id)).length).toBe(0);
     });
 
-    test("webhook returns error for invalid multi-ticket items", async () => {
+    it("webhook returns error for invalid multi-ticket items", async () => {
       await setupStripe();
 
       await expectWebhookIgnored(
@@ -67,7 +67,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook with non-array items in multi-ticket returns null", async () => {
+    it("webhook with non-array items in multi-ticket returns null", async () => {
       await setupStripe();
 
       await expectWebhookIgnored(
@@ -85,7 +85,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook with missing items in multi-ticket metadata acknowledges without processing", async () => {
+    it("webhook with missing items in multi-ticket metadata acknowledges without processing", async () => {
       await setupStripe();
 
       // Returns 200 to prevent provider retries
@@ -104,7 +104,7 @@ describeWithEnv(
       );
     });
 
-    test("webhook ignores retrieved session when items is missing from metadata", async () => {
+    it("webhook ignores retrieved session when items is missing from metadata", async () => {
       await setupStripe();
 
       // Session with missing items carries no valid price proof, so it can't be
@@ -153,7 +153,7 @@ describeWithEnv(
       );
     });
 
-    test("corrupt booking item in metadata throws (non-integer p)", async () => {
+    it("corrupt booking item in metadata throws (non-integer p)", async () => {
       const listing = await createStripeTestListing();
 
       await expectWebhookIgnored(
@@ -175,7 +175,7 @@ describeWithEnv(
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("corrupt booking item in metadata throws (non-object item)", async () => {
+    it("corrupt booking item in metadata throws (non-object item)", async () => {
       const listing = await createStripeTestListing();
 
       await expectWebhookIgnored(

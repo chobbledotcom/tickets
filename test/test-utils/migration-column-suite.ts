@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import {
   applySchemaChanges,
@@ -47,7 +47,7 @@ export const describeColumnMigration = (spec: ColumnMigration): void => {
   const context = buildMigrationContext({ applySchemaChanges, syncIndexes });
   const migration = () => spec.migration(context);
   describeWithEnv(spec.name, { db: true }, () => {
-    test(spec.title, async () => {
+    it(spec.title, async () => {
       await getDb().execute(spec.insertRow);
       await getDb().execute(
         sql`ALTER TABLE ${sqlName(spec.table)} DROP COLUMN ${sqlName(spec.column)}`,
@@ -66,7 +66,7 @@ export const describeColumnMigration = (spec: ColumnMigration): void => {
     });
     const declared = spec.declared;
     if (declared) {
-      test("declares every object it owns", () => {
+      it("declares every object it owns", () => {
         // Anything left off this list is never verified, so a partial upgrade
         // would record itself as applied.
         expect(migration().id).toBe(declared.id);

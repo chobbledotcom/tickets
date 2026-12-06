@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initClosesAtAutofill } from "#src/ui/client/admin/closes-at-autofill.ts";
 import { getListingForm } from "#templates/fields/listing.ts";
 import {
@@ -50,18 +50,18 @@ describe("closes-at autofill", () => {
     return [form.closesAtDate.value, form.closesAtTime.value];
   };
 
-  test("fills the closing date and time from the listing date", () => {
+  it("fills the closing date and time from the listing date", () => {
     expect(closingAfterListingPick("", "")).toEqual(["2026-06-15", "14:30"]);
   });
 
-  test("keeps a closing part that the operator already set", () => {
+  it("keeps a closing part that the operator already set", () => {
     expect(closingAfterListingPick("2026-06-01", "09:00")).toEqual([
       "2026-06-01",
       "09:00",
     ]);
   });
 
-  test("keeps the closing date when the listing date is cleared", () => {
+  it("keeps the closing date when the listing date is cleared", () => {
     const form = setupForm();
     pick(form.date, "2026-06-15");
 
@@ -70,13 +70,13 @@ describe("closes-at autofill", () => {
     expect(form.closesAtDate.value).toBe("2026-06-15");
   });
 
-  test("wires nothing on a page without the listing form", () => {
+  it("wires nothing on a page without the listing form", () => {
     dom.installDom("<form><input name='name' value='Spring fair'></form>");
 
     expect(() => initClosesAtAutofill()).not.toThrow();
   });
 
-  test("wires nothing when the page shows no closing time parts", () => {
+  it("wires nothing when the page shows no closing time parts", () => {
     const window = dom.installDom(getListingForm().renderField("date"));
 
     expect(() => initClosesAtAutofill()).not.toThrow();

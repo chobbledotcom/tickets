@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
@@ -21,7 +21,7 @@ import {
 
 describeWithEnv("integration: duration_days", { db: true }, () => {
   describe("admin edit flow", () => {
-    test("POST /admin/listing/:id/edit reconciles booking ranges when duration changes", async () => {
+    it("POST /admin/listing/:id/edit reconciles booking ranges when duration changes", async () => {
       const listing = await createDailyTestListing({
         maxAttendees: 10,
         maximumDaysAfter: 60,

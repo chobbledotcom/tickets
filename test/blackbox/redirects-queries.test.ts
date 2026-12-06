@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   addRedirect,
   deleteRedirect,
@@ -58,7 +58,7 @@ const ADVANCED = "/admin/settings-advanced";
 
 describeWithEnv("the database requests of redirects", { db: true }, () => {
   describe("the advanced settings page", () => {
-    test("reads no redirect, and sends as many statements with five redirects as with none", async () => {
+    it("reads no redirect, and sends as many statements with five redirects as with none", async () => {
       const app = await shopWith();
       await app.get(ADVANCED);
       const none = await statementsOf(() => app.get(ADVANCED));
@@ -74,7 +74,7 @@ describeWithEnv("the database requests of redirects", { db: true }, () => {
   });
 
   describe("a missing page", () => {
-    test("reads no redirect while none exists, and again after the last one is deleted", async () => {
+    it("reads no redirect while none exists, and again after the last one is deleted", async () => {
       const app = await shopWith();
       await visit("/missing");
       const before = await touchingRedirects(() => visit("/missing"));
@@ -85,7 +85,7 @@ describeWithEnv("the database requests of redirects", { db: true }, () => {
       expect([before, after]).toEqual([[], []]);
     });
 
-    test("reads the table once by the blind index, and never the page in plain text", async () => {
+    it("reads the table once by the blind index, and never the page in plain text", async () => {
       await shopWith(["/secret-old-page", "/secret-new-page"]);
       await visit("/missing");
       const reads = await touchingRedirects(() => visit("/missing"));
@@ -95,7 +95,7 @@ describeWithEnv("the database requests of redirects", { db: true }, () => {
       expect(reads[0]).not.toContain("secret");
     });
 
-    test("is not read for a request that cannot follow a redirect", async () => {
+    it("is not read for a request that cannot follow a redirect", async () => {
       await shopWith(["/old", "/new"]);
       await visit("/missing");
       expect([
@@ -106,7 +106,7 @@ describeWithEnv("the database requests of redirects", { db: true }, () => {
   });
 
   describe("what an add writes", () => {
-    test("holds no plain text, and sets the stored count after the row in the same transaction", async () => {
+    it("holds no plain text, and sets the stored count after the row in the same transaction", async () => {
       const app = await shopWith();
       const sent = await sentBy(() =>
         addRedirect(app, "/secret-old", "https://example.com/secret-new"),

@@ -1,7 +1,7 @@
 import { type Client, createClient, type Transaction } from "@libsql/client";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { DatabaseBusyError } from "#db/busy-error.ts";
 import { queryOne, setDb, withTransaction } from "#db/client.ts";
 import {
@@ -51,7 +51,7 @@ describe("withTransaction", () => {
   // of the shared isolate; the budget tests need the default throw mode.
   beforeEach(() => setN1GuardNotifyOnly(null));
 
-  test("commits all writes on success", async () => {
+  it("commits all writes on success", async () => {
     await withFileDb(async () => {
       await withTransaction(async (tx) => {
         await tx.execute(sql`INSERT INTO t VALUES (1)`);
@@ -61,7 +61,7 @@ describe("withTransaction", () => {
     });
   });
 
-  test("tracks transactional statements for the query log / N+1 guard", async () => {
+  it("tracks transactional statements for the query log / N+1 guard", async () => {
     await withFileDb(async () => {
       const log = await withRequestContext(async () => {
         enableQueryLog();
@@ -77,7 +77,7 @@ describe("withTransaction", () => {
     });
   });
 
-  test("allows a transaction holding exactly the threshold of statements", async () => {
+  it("allows a transaction holding exactly the threshold of statements", async () => {
     // Boundary of the round-trip guard: exactly THRESHOLD statements is fine —
     // the counter must start at zero, or the guard would trip one early.
     await withFileDb(async () => {
@@ -92,7 +92,7 @@ describe("withTransaction", () => {
     });
   });
 
-  test("trips the round-trip guard when a transaction holds too many statements", async () => {
+  it("trips the round-trip guard when a transaction holds too many statements", async () => {
     // A chatty interactive transaction (many sequential round-trips holding the
     // write lock) is the "Transaction timed-out" shape; the guard fails it loudly
     // in dev/test so it gets restructured into a batch.
@@ -114,7 +114,7 @@ describe("withTransaction", () => {
     }
   });
 
-  test("fires cache invalidation for each written statement after the commit", async () => {
+  it("fires cache invalidation for each written statement after the commit", async () => {
     await withFileDb(async () => {
       let fired = 0;
       const unregister = registerTableInvalidation(["t"], () => {
@@ -135,7 +135,7 @@ describe("withTransaction", () => {
     });
   });
 
-  test("a failed transaction does not poison the queue for the next one", async () => {
+  it("a failed transaction does not poison the queue for the next one", async () => {
     // Each transaction waits for the previous one however it settled; the
     // predecessor's failure is its own caller's concern and must not reject
     // (or block) the transaction queued behind it.
@@ -152,7 +152,7 @@ describe("withTransaction", () => {
     });
   });
 
-  test("rolls back every write on error, then rethrows", async () => {
+  it("rolls back every write on error, then rethrows", async () => {
     await withFileDb(async () => {
       let message = "";
       try {
@@ -185,7 +185,7 @@ describe("withTransaction lock contention", () => {
   const clientWith = (transaction: () => Promise<Transaction>): Client =>
     stubClient({ transaction });
 
-  test("retries a briefly-locked write lock, then succeeds", async () => {
+  it("retries a briefly-locked write lock, then succeeds", async () => {
     let calls = 0;
     setDb(
       clientWith(() => {
@@ -203,7 +203,7 @@ describe("withTransaction lock contention", () => {
     }
   });
 
-  test("rethrows a non-lock error without retrying", async () => {
+  it("rethrows a non-lock error without retrying", async () => {
     let calls = 0;
     setDb(
       clientWith(() => {
@@ -225,7 +225,7 @@ describe("withTransaction lock contention", () => {
     }
   });
 
-  test("gives up as DatabaseBusyError when the lock never frees", async () => {
+  it("gives up as DatabaseBusyError when the lock never frees", async () => {
     setDb(clientWith(() => Promise.reject(busy())));
     try {
       let error: unknown;
@@ -240,7 +240,7 @@ describe("withTransaction lock contention", () => {
     }
   });
 
-  test("surfaces the original error when the rollback also fails", async () => {
+  it("surfaces the original error when the rollback also fails", async () => {
     // A failed commit leaves the transaction in a state where rollback can itself
     // throw; that failure is swallowed so the real cause (here the commit error)
     // is what propagates — and what the retry/give-up logic keys off.

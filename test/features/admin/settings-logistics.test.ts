@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
@@ -17,7 +17,7 @@ import { racedBy } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("settings-logistics", { db: true }, () => {
-  test("creates a logistics agent and shows it on the list page", async () => {
+  it("creates a logistics agent and shows it on the list page", async () => {
     const { response } = await adminFormPost("/admin/logistics", {
       name: "Mirror Van",
     });
@@ -30,7 +30,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     assertStringIncludes(html, "Mirror Van");
   });
 
-  test("edits an agent and renames it", async () => {
+  it("edits an agent and renames it", async () => {
     const id = await createLogisticsAgent("Rename Me");
 
     const { response } = await adminFormPost(`/admin/logistics/${id}/edit`, {
@@ -44,7 +44,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     expect((await records.logistics_agents.find(id))!.name).toBe("Renamed");
   });
 
-  test("the edit afterWrite persists assigned users", async () => {
+  it("the edit afterWrite persists assigned users", async () => {
     const { id, response, userId } =
       await createAgentAssignedToFirstUser("Assigned Van");
 
@@ -55,7 +55,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     expect(await agentUsers.getIds(id)).toEqual([userId]);
   });
 
-  test("the edit afterWrite drops unknown user ids", async () => {
+  it("the edit afterWrite drops unknown user ids", async () => {
     const id = await createLogisticsAgent("Unknown Id Van");
 
     const { response } = await adminFormPost(`/admin/logistics/${id}/edit`, {
@@ -70,7 +70,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     expect(await agentUsers.getIds(id)).toEqual([]);
   });
 
-  test("the edit form pre-checks assigned users", async () => {
+  it("the edit form pre-checks assigned users", async () => {
     const { id, userId } =
       await createAgentAssignedToFirstUser("Pre-check Van");
 
@@ -79,7 +79,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     expect(html).toMatch(new RegExp(`checked[^>]*value="${userId}"`));
   });
 
-  test("an edit of a missing agent, or of one deleted mid-edit, answers 404 and logs nothing", async () => {
+  it("an edit of a missing agent, or of one deleted mid-edit, answers 404 and logs nothing", async () => {
     const id = await createLogisticsAgent("Racing Van");
     const missing = await adminFormPost("/admin/logistics/99999/edit", {
       name: "Ghost",
@@ -96,7 +96,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     ]).toEqual([404, 404, ["Logistics agent 'Racing Van' created"]]);
   });
 
-  test("deletes an agent and clears its references", async () => {
+  it("deletes an agent and clears its references", async () => {
     const id = await createLogisticsAgent("Delete Me");
     const html = await (
       await adminGet(`/admin/logistics/${id}/actions`)
@@ -114,7 +114,7 @@ describeWithEnv("settings-logistics", { db: true }, () => {
     expect(await records.logistics_agents.find(id)).toBeNull();
   });
 
-  test("deleting an agent clears its user assignments", async () => {
+  it("deleting an agent clears its user assignments", async () => {
     const { id, userId } =
       await createAgentAssignedToFirstUser("Clear Users Agent");
     expect(await agentUsers.getIds(id)).toEqual([userId]);

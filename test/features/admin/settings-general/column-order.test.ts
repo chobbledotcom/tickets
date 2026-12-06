@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -19,7 +19,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
     const formUrl =
       "/admin/settings-advanced?form=settings-listing-column-order#settings-listing-column-order";
 
-    test("saves valid listing column order", async () => {
+    it("saves valid listing column order", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/listing-column-order",
         { columnOrder: "{{name}}, {{status}}" },
@@ -35,7 +35,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
       ]);
     });
 
-    test("rejects invalid column name", async () => {
+    it("rejects invalid column name", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/listing-column-order",
         { columnOrder: "{{invalid}}" },
@@ -47,7 +47,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
       )(response);
     });
 
-    test("clears to default when empty", async () => {
+    it("clears to default when empty", async () => {
       await settings.update.listingColumnOrder("{{name}}");
       const { response } = await adminFormPost(
         "/admin/settings/listing-column-order",
@@ -61,7 +61,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
       expect(settings.listingColumnLayout.columnKeys[0]).toBe("name");
     });
 
-    test("rejects a malformed template loaded from settings", async () => {
+    it("rejects a malformed template loaded from settings", async () => {
       await execute(
         sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${CONFIG_KEYS.LISTING_COLUMN_ORDER}, ${"{{not_a_column}}"})`,
       );
@@ -78,7 +78,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
     const formUrl =
       "/admin/settings-advanced?form=settings-attendee-column-order#settings-attendee-column-order";
 
-    test("saves valid attendee column order", async () => {
+    it("saves valid attendee column order", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/attendee-column-order",
         { columnOrder: "{{name}}, {{qty}}, {{ticket}}" },
@@ -97,7 +97,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
       ]);
     });
 
-    test("rejects invalid column name", async () => {
+    it("rejects invalid column name", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/attendee-column-order",
         { columnOrder: "{{bogus}}" },
@@ -109,7 +109,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
       )(response);
     });
 
-    test("clears to default when empty", async () => {
+    it("clears to default when empty", async () => {
       await settings.update.attendeeColumnOrder("{{name}}");
       const { response } = await adminFormPost(
         "/admin/settings/attendee-column-order",

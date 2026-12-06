@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   hashEmail,
@@ -48,7 +48,7 @@ const rowExists = async (hash: string): Promise<boolean> =>
 // cover of.
 describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   describe("GET /unsubscribe", () => {
-    test("shows the subscribed state for a known hash", async () => {
+    it("shows the subscribed state for a known hash", async () => {
       const hash = await hashEmail("reader@example.com");
       const response = await getUnsubscribe(
         `?email=${encodeURIComponent(hash)}`,
@@ -65,7 +65,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       );
     });
 
-    test("shows the unsubscribed state once opted out", async () => {
+    it("shows the unsubscribed state once opted out", async () => {
       const hash = await hashEmail("gone@example.com");
       await unsubscribeHash(hash);
       const response = await getUnsubscribe(
@@ -74,12 +74,12 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       await expectHtmlResponse(response, 200, "unsubscribed", "Resubscribe");
     });
 
-    test("explains an invalid link with no hash", async () => {
+    it("explains an invalid link with no hash", async () => {
       const response = await getUnsubscribe();
       await expectHtmlResponse(response, 200, "invalid or incomplete");
     });
 
-    test("includes the website title when one is set", async () => {
+    it("includes the website title when one is set", async () => {
       settings.setForTest({ website_title: "Acme Tickets" });
       const response = await getUnsubscribe();
       await expectHtmlResponse(
@@ -91,7 +91,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   });
 
   describe("POST /unsubscribe", () => {
-    test("unsubscribes the hash and confirms with an info flash", async () => {
+    it("unsubscribes the hash and confirms with an info flash", async () => {
       const hash = await hashEmail("leaver@example.com");
       const response = await postUnsubscribe({
         action: "unsubscribe",
@@ -115,7 +115,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       assert(!html.includes('class="success"'));
     });
 
-    test("resubscribes the hash and confirms with a success flash", async () => {
+    it("resubscribes the hash and confirms with a success flash", async () => {
       const hash = await hashEmail("returner@example.com");
       await unsubscribeHash(hash);
       const response = await postUnsubscribe({
@@ -139,7 +139,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       assert(!html.includes('class="info"'));
     });
 
-    test("forgetting deletes the contact row outright", async () => {
+    it("forgetting deletes the contact row outright", async () => {
       const hash = await hashEmail("forgetme@example.com");
       await unsubscribeHash(hash);
       expect(await rowExists(hash)).toBe(true);
@@ -149,7 +149,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       expect(await rowExists(hash)).toBe(false);
     });
 
-    test("explains a POST with no hash instead of acting", async () => {
+    it("explains a POST with no hash instead of acting", async () => {
       // Unreachable through the rendered page (its forms always carry the
       // hash), so this stays a direct contract with no story scenario.
       const response = await postUnsubscribe({ action: "unsubscribe" });
@@ -162,7 +162,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       );
     });
 
-    test("an operator rebrand changes the route flash copy", async () => {
+    it("an operator rebrand changes the route flash copy", async () => {
       const hash = await hashEmail("rebrand@example.com");
       using _env = withEnv({ I18N_REPLACEMENTS: "marketing|newsletter" });
       resetI18nForTest();
@@ -182,7 +182,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       }
     });
 
-    test("rejects an invalid CSRF token", async () => {
+    it("rejects an invalid CSRF token", async () => {
       const hash = await hashEmail("nope@example.com");
       const response = await postUnsubscribe(
         { action: "unsubscribe", email: hash },

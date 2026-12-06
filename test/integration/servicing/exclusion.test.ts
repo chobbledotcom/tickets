@@ -16,7 +16,7 @@
  */
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   getAllAttendeePiiBlobs,
@@ -65,7 +65,7 @@ describeWithEnv(
   "servicing §7 — exclusion from customer surfaces",
   { db: true },
   () => {
-    test("the attendees browser excludes servicing (kind predicate on getAttendeesPage)", async () => {
+    it("the attendees browser excludes servicing (kind predicate on getAttendeesPage)", async () => {
       await createMixedAudience();
       const page = await getAttendeesPage({
         listingIds: null,
@@ -77,7 +77,7 @@ describeWithEnv(
       assert(!names.includes(HOLD_NAME));
     });
 
-    test("the dashboard 'newest attendees' feed excludes servicing", async () => {
+    it("the dashboard 'newest attendees' feed excludes servicing", async () => {
       const { listing } = await createMixedAudience();
       const { attendee: newest } = await createTestAttendeeDirect(
         listing.id,
@@ -91,7 +91,7 @@ describeWithEnv(
       assert(!kinds.includes(SERVICING_KIND));
     });
 
-    test("bulk-email targets exclude servicing (all + per-listing)", async () => {
+    it("bulk-email targets exclude servicing (all + per-listing)", async () => {
       const { listing } = await createMixedAudience();
       expect((await getAllAttendeePiiBlobs()).length).toBe(1);
       expect((await getAttendeePiiBlobsForListings([listing.id])).length).toBe(
@@ -99,21 +99,21 @@ describeWithEnv(
       );
     });
 
-    test("the per-listing attendee table excludes servicing (getListingWithAttendeesRaw)", async () => {
+    it("the per-listing attendee table excludes servicing (getListingWithAttendeesRaw)", async () => {
       const { holdId, listing } = await createMixedAudience();
       const result = await getListingWithAttendeesRaw(listing.id);
       expect(result?.attendeesRaw.some((a) => a.id === holdId)).toBe(false);
       expect(result?.attendeesRaw.length).toBe(1);
     });
 
-    test("raw per-listing attendee reads exclude servicing", async () => {
+    it("raw per-listing attendee reads exclude servicing", async () => {
       const { holdId, listing } = await createMixedAudience();
       const rows = await getAttendeesRaw(listing.id);
       expect(rows.some((a) => a.id === holdId)).toBe(false);
       expect(rows.length).toBe(1);
     });
 
-    test("CSV export excludes servicing (shares the listing attendee reader)", async () => {
+    it("CSV export excludes servicing (shares the listing attendee reader)", async () => {
       const { listing } = await createMixedAudience();
       const body = await renderAdminPage(
         `/admin/listing/${listing.id}/attendees.csv`,
@@ -124,7 +124,7 @@ describeWithEnv(
       assert(!body.includes(HOLD_NAME));
     });
 
-    test("refund-all and check-in counts exclude servicing (no real line ⇒ no action)", async () => {
+    it("refund-all and check-in counts exclude servicing (no real line ⇒ no action)", async () => {
       // A servicing hold on a listing with zero real attendees yields no
       // refundable / checkable rows (the readers feed getListingWithAttendeesRaw).
       const listing = await createTestListing({ maxAttendees: 10, name: "L" });
@@ -133,7 +133,7 @@ describeWithEnv(
       expect(result?.attendeesRaw.length).toBe(0);
     });
 
-    test("attendee merge candidate lookup excludes servicing (token resolves to null)", async () => {
+    it("attendee merge candidate lookup excludes servicing (token resolves to null)", async () => {
       const { ticketToken } = await createServicingHold();
       const [resolved] = await getAttendeesByTokens([ticketToken]);
       expect(resolved).toBeNull();

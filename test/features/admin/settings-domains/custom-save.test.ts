@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   describeCustomDomain,
@@ -24,7 +24,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
       customDomain === undefined ? undefined : { customDomain },
     );
 
-  test("rejects when Bunny CDN is not configured", async () => {
+  it("rejects when Bunny CDN is not configured", async () => {
     const { response } = await post("tickets.example.com");
     expectRedirectWithFlash(
       REDIRECT,
@@ -33,7 +33,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
     )(response);
   });
 
-  test("blocks changes until payment provider recovery is complete", async () => {
+  it("blocks changes until payment provider recovery is complete", async () => {
     enable();
     await requirePaymentProviderRecovery();
     const { response } = await post("tickets.example.com");
@@ -45,7 +45,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
     expect(settings.customDomain).toBe("");
   });
 
-  test("saves and validates a normalized domain", async () => {
+  it("saves and validates a normalized domain", async () => {
     enable();
     await withValidatedDomain(async () => {
       const { response } = await post("Tickets.Example.COM");
@@ -60,7 +60,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
     });
   });
 
-  test("saves the domain and reports a validation failure", async () => {
+  it("saves the domain and reports a validation failure", async () => {
     enable();
     await withMockBunnyCdnApi(
       {
@@ -89,7 +89,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
   });
 
   for (const field of ["empty", "missing"] as const) {
-    test(`clears the domain when the field is ${field}`, async () => {
+    it(`clears the domain when the field is ${field}`, async () => {
       enable();
       await settings.update.customDomain("tickets.example.com");
       const { response } = await post(field === "empty" ? "" : undefined);
@@ -99,7 +99,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
     });
   }
 
-  test("does not clear the domain while another settings task runs", async () => {
+  it("does not clear the domain while another settings task runs", async () => {
     enable();
     await settings.update.customDomain("tickets.example.com");
     await settings.update.currentTask("payment-provider-stripe");
@@ -116,13 +116,13 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
     }
   });
 
-  test("rejects an invalid domain", async () => {
+  it("rejects an invalid domain", async () => {
     enable();
     const { response } = await post("not a domain!");
     expectRedirectWithFlash(REDIRECT, "Invalid domain format", false)(response);
   });
 
-  test("holds the custom-domain task lock while validating", async () => {
+  it("holds the custom-domain task lock while validating", async () => {
     enable();
     await withMockBunnyCdnApi(
       {

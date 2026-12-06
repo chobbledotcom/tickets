@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type CompletedStaticAssetBuild,
   lookUpTrackedFiles,
@@ -102,13 +102,13 @@ describe("static asset cache", () => {
     const output = recorded("/p/static/admin.js", "bbb", 600);
     const record = manifest([input, output], [output.path]);
 
-    test("accepts a build whose every file is untouched", () => {
+    it("accepts a build whose every file is untouched", () => {
       expect(
         manifestStillMatches(record, [output.path], disk([input, output])),
       ).toBe(true);
     });
 
-    test("rejects a build when a source file's contents changed", () => {
+    it("rejects a build when a source file's contents changed", () => {
       expect(
         manifestStillMatches(
           record,
@@ -118,7 +118,7 @@ describe("static asset cache", () => {
       ).toBe(false);
     });
 
-    test("accepts a build when only a file's modified time moved", () => {
+    it("accepts a build when only a file's modified time moved", () => {
       // Re-saving the same bytes, or a checkout that rewrites timestamps, is
       // not a reason to rebuild — the assets would come out identical.
       expect(
@@ -130,13 +130,13 @@ describe("static asset cache", () => {
       ).toBe(true);
     });
 
-    test("rejects a build when an output file is gone", () => {
+    it("rejects a build when an output file is gone", () => {
       expect(manifestStillMatches(record, [output.path], disk([input]))).toBe(
         false,
       );
     });
 
-    test("rejects a build that produced a different set of assets", () => {
+    it("rejects a build that produced a different set of assets", () => {
       expect(
         manifestStillMatches(
           record,
@@ -146,7 +146,7 @@ describe("static asset cache", () => {
       ).toBe(false);
     });
 
-    test("rejects a build whose assets were renamed", () => {
+    it("rejects a build whose assets were renamed", () => {
       expect(
         manifestStillMatches(
           record,
@@ -158,7 +158,7 @@ describe("static asset cache", () => {
   });
 
   describe("trackFile", () => {
-    test("reports the content hash and modified time of a real file", async () => {
+    it("reports the content hash and modified time of a real file", async () => {
       const dir = await Deno.makeTempDir();
       try {
         const path = join(dir, "asset.js");
@@ -176,7 +176,7 @@ describe("static asset cache", () => {
       }
     });
 
-    test("reports null for a file that is not there", async () => {
+    it("reports null for a file that is not there", async () => {
       const dir = await Deno.makeTempDir();
       try {
         expect(await trackFile(join(dir, "missing.js"))).toBe(null);
@@ -187,7 +187,7 @@ describe("static asset cache", () => {
   });
 
   describe("lookUpTrackedFiles", () => {
-    test("pairs every recorded path with how it looks now", async () => {
+    it("pairs every recorded path with how it looks now", async () => {
       const dir = await Deno.makeTempDir();
       try {
         const present = join(dir, "present.js");
@@ -211,7 +211,7 @@ describe("static asset cache", () => {
   });
 
   describe("reading and writing the record", () => {
-    test("writes each file once, in a settled order", async () => {
+    it("writes each file once, in a settled order", async () => {
       await withBuildDir(async ({ asset, record, source, write }) => {
         await write({ inputs: [source, source] });
         const written = await readStaticAssetManifest(record);
@@ -226,13 +226,13 @@ describe("static asset cache", () => {
       });
     });
 
-    test("reports no record when the file is not there", async () => {
+    it("reports no record when the file is not there", async () => {
       await withBuildDir(async ({ record }) => {
         expect(await readStaticAssetManifest(record)).toBe(null);
       });
     });
 
-    test("refuses to record a build that left an asset missing", async () => {
+    it("refuses to record a build that left an asset missing", async () => {
       await withBuildDir(async ({ asset, record, write }) => {
         await expect(write()).rejects.toThrow(
           `did not leave every asset on disk: ${asset}`,
@@ -241,7 +241,7 @@ describe("static asset cache", () => {
       }, true);
     });
 
-    test("keeps the previous record when a write is interrupted", async () => {
+    it("keeps the previous record when a write is interrupted", async () => {
       await withBuildDir(async ({ asset, dir, record, write }) => {
         await write();
 
@@ -273,7 +273,7 @@ describe("static asset cache", () => {
     ];
 
     for (const timing of timings) {
-      test(timing.name, async () => {
+      it(timing.name, async () => {
         await withBuildDir(async ({ asset, record, write }) => {
           await write({ startedAt: timing.startedAt });
 
@@ -284,7 +284,7 @@ describe("static asset cache", () => {
       });
     }
 
-    test("records nothing when a source vanished under the build", async () => {
+    it("records nothing when a source vanished under the build", async () => {
       await withBuildDir(async ({ dir, record, write }) => {
         // The build read it, then it was renamed or deleted before we looked.
         await write({ inputs: [join(dir, "deleted-since.ts")] });
@@ -293,7 +293,7 @@ describe("static asset cache", () => {
       });
     });
 
-    test("leaves no working file behind when two runs record at once", async () => {
+    it("leaves no working file behind when two runs record at once", async () => {
       await withBuildDir(async ({ asset, dir, record, write }) => {
         await Promise.all([write(), write(), write()]);
 
@@ -306,14 +306,14 @@ describe("static asset cache", () => {
       });
     });
 
-    test("ignores a record left half-written", async () => {
+    it("ignores a record left half-written", async () => {
       await withBuildDir(async ({ record }) => {
         await Deno.writeTextFile(record, '{"files":[{"path":"a.js"');
         expect(await readStaticAssetManifest(record)).toBe(null);
       });
     });
 
-    test("ignores a record whose shape it does not recognise", async () => {
+    it("ignores a record whose shape it does not recognise", async () => {
       await withBuildDir(async ({ record }) => {
         await Deno.writeTextFile(
           record,
@@ -325,13 +325,13 @@ describe("static asset cache", () => {
   });
 
   describe("staticAssetsAreUpToDate", () => {
-    test("says no when this working copy has no record of a build", async () => {
+    it("says no when this working copy has no record of a build", async () => {
       await withBuildDir(async ({ record }) => {
         expect(await staticAssetsAreUpToDate(record)).toBe(false);
       });
     });
 
-    test("says no when the record is for a different set of assets", async () => {
+    it("says no when the record is for a different set of assets", async () => {
       await withBuildDir(async ({ record, write }) => {
         await write();
 

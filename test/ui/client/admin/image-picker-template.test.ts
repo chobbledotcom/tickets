@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import {
   IMAGE_LIBRARY_CHANGED,
   type ImageChoice,
@@ -105,7 +105,7 @@ describe("the image picker template", () => {
     installDom(ADMIN_TEMPLATES);
   });
 
-  test("finds the server's template and one of its notes", () => {
+  it("finds the server's template and one of its notes", () => {
     const template = requireValue(pickerTemplateOrNull(), "picker template");
 
     expect(template.id).toBe("md-image-picker");
@@ -114,7 +114,7 @@ describe("the image picker template", () => {
     );
   });
 
-  test("builds one option button with its pressed state", () => {
+  it("builds one option button with its pressed state", () => {
     let picked = 0;
     const button = optionButton(
       ALPHA,
@@ -136,7 +136,7 @@ describe("the image picker template", () => {
     expect(picked).toBe(1);
   });
 
-  test("lists the options, or the empty note", () => {
+  it("lists the options, or the empty note", () => {
     const { template } = parts();
 
     const empty = imageOptionNodes(template, [], () => null as never);
@@ -148,7 +148,7 @@ describe("the image picker template", () => {
     expect((nodes[0] as HTMLElement).textContent).toBe("Alpha");
   });
 
-  test("clones the picker's named parts", () => {
+  it("clones the picker's named parts", () => {
     const picker = parts();
 
     expect(picker.content.className).toBe("md-image-picker");
@@ -158,7 +158,7 @@ describe("the image picker template", () => {
     expect(picker.title).toBe("Choose an image");
   });
 
-  test("gives each picker its own window name", () => {
+  it("gives each picker its own window name", () => {
     const [first, second] = [parts(), parts()];
 
     expect(first.key).toMatch(/^image-picker:\d+$/);
@@ -166,7 +166,7 @@ describe("the image picker template", () => {
     expect(second.key).not.toBe(first.key);
   });
 
-  test("puts a state and its content into the grid", () => {
+  it("puts a state and its content into the grid", () => {
     const { grid } = parts();
 
     fillGrid(grid, "ready", [document.createElement("p")]);
@@ -174,7 +174,7 @@ describe("the image picker template", () => {
     expect(grid.children).toHaveLength(1);
   });
 
-  test("opens the picker in a window and raises it when open", () => {
+  it("opens the picker in a window and raises it when open", () => {
     const picker = parts();
 
     expect(isAdminModalOpen(picker.key)).toBe(false);
@@ -191,7 +191,7 @@ describe("the image picker template", () => {
     expect(document.querySelectorAll("dialog.admin-modal")).toHaveLength(1);
   });
 
-  test("shows the title that the caller names", () => {
+  it("shows the title that the caller names", () => {
     const picker = parts();
 
     showPicker(picker, () => undefined, "Choose pictures");
@@ -202,7 +202,7 @@ describe("the image picker template", () => {
     ).toBe("Choose pictures");
   });
 
-  test("tells the caller once when the window closes", () => {
+  it("tells the caller once when the window closes", () => {
     const picker = parts();
     let closes = 0;
     showPicker(picker, () => {
@@ -215,7 +215,7 @@ describe("the image picker template", () => {
     expect(isAdminModalOpen(picker.key)).toBe(false);
   });
 
-  test("keeps the window open during an upload and announces the change", async () => {
+  it("keeps the window open during an upload and announces the change", async () => {
     const picker = parts();
     const { promise: upload, resolve: resolveUpload } =
       Promise.withResolvers<Response>();
@@ -251,7 +251,7 @@ describe("the image picker template", () => {
     expect(dialog.open).toBe(false);
   });
 
-  test("keeps the grid and shows the upload failure note", async () => {
+  it("keeps the grid and shows the upload failure note", async () => {
     const picker = parts();
     fillGrid(picker.grid, "ready", [optionButton(ALPHA, 0, () => undefined)]);
     fetchStubHolder.stub = stubFetch(new Response("refused", { status: 500 }));
@@ -275,7 +275,7 @@ describe("the image picker template", () => {
     expect({ ...picker.content.dataset }).toEqual({});
   });
 
-  test("refuses a redirect outside the image edit route", async () => {
+  it("refuses a redirect outside the image edit route", async () => {
     const picker = parts();
     fetchStubHolder.stub = stubFetch(redirected("/admin/images/12/edits"));
     let called = false;
@@ -291,7 +291,7 @@ describe("the image picker template", () => {
     );
   });
 
-  test("shows the server's refusal reason", async () => {
+  it("shows the server's refusal reason", async () => {
     const picker = await refusedUpload(
       '<div class="error" role="alert">Image name is required</div>',
     );
@@ -299,7 +299,7 @@ describe("the image picker template", () => {
     expect(picker.grid.textContent).toBe("Image name is required");
   });
 
-  test("uses the generic note for an empty server refusal", async () => {
+  it("uses the generic note for an empty server refusal", async () => {
     const picker = await refusedUpload(
       '<div class="error" role="alert"> </div>',
     );
@@ -309,7 +309,7 @@ describe("the image picker template", () => {
     );
   });
 
-  test("replaces the failure note when a second upload is refused", async () => {
+  it("replaces the failure note when a second upload is refused", async () => {
     const picker = parts();
     fetchStubHolder.stub = stubFetch(
       refusal('<div class="error" role="alert">First refusal</div>'),
@@ -326,7 +326,7 @@ describe("the image picker template", () => {
     expect(picker.grid.textContent).toBe("Second refusal");
   });
 
-  test("sends the chosen file's bytes with its name", async () => {
+  it("sends the chosen file's bytes with its name", async () => {
     const picker = parts();
     const form = picker.form;
     const file = new File([new Uint8Array([1, 2, 3])], "harbour.png", {

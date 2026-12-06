@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { readCopiedSecrets } from "#scripts/preview/copied-secrets.ts";
 
 const ENV: Record<string, string> = {
@@ -11,7 +11,7 @@ const ENV: Record<string, string> = {
 };
 
 describe("readCopiedSecrets", () => {
-  test("maps the staging storage zone onto the site storage names", () => {
+  it("maps the staging storage zone onto the site storage names", () => {
     const result = readCopiedSecrets((key) => ENV[key]);
 
     expect(result).toEqual({
@@ -26,7 +26,7 @@ describe("readCopiedSecrets", () => {
     });
   });
 
-  test("trims each value", () => {
+  it("trims each value", () => {
     const result = readCopiedSecrets((key) => ` ${ENV[key]}\n`);
 
     expect(result.ok && result.value[0]).toEqual([
@@ -35,7 +35,7 @@ describe("readCopiedSecrets", () => {
     ]);
   });
 
-  test("names every missing or blank variable", () => {
+  it("names every missing or blank variable", () => {
     const result = readCopiedSecrets((key) =>
       key === "HOST_EMAIL_PROVIDER"
         ? "  "

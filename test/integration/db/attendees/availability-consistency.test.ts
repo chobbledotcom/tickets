@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type {
   BatchAvailabilityItem,
   ListingBooking,
@@ -88,7 +88,7 @@ describeWithEnv(
         quantity: 4,
       },
     ]) {
-      test(name, async () => {
+      it(name, async () => {
         const listing = await createTestListing({ maxAttendees: cap });
         await expectConsistent([{ listingId: listing.id, quantity }], fits);
       });
@@ -108,7 +108,7 @@ describeWithEnv(
         name: "cross-listing demand exceeding a shared group cap is rejected by BOTH",
       },
     ]) {
-      test(name, async () => {
+      it(name, async () => {
         const { members } = await groupWithMembers({ cap: 4, count: 2 });
         const [a, b] = members;
         // Each line fits its OWN listing cap; only the combined group demand
@@ -124,7 +124,7 @@ describeWithEnv(
       });
     }
 
-    test("a shared group already partly full, combined cart tips it over", async () => {
+    it("a shared group already partly full, combined cart tips it over", async () => {
       const { members } = await groupWithMembers({ cap: 6, count: 2 });
       const [a, b] = members;
       await bookAttendee(a!, { quantity: 3 });
@@ -154,7 +154,7 @@ describeWithEnv(
         "2026-05-01",
       );
 
-    test("a mixed standard+daily dated cart agrees when the standard line is full", async () => {
+    it("a mixed standard+daily dated cart agrees when the standard line is full", async () => {
       // The date must not leak into the standard line's counting: its running
       // total is what's full, on every date.
       const { daily, standard } = await dailyListingBesideBookedStandard({
@@ -164,7 +164,7 @@ describeWithEnv(
       await expectDailyAndStandardCart(daily.id, standard.id, false);
     });
 
-    test("daily per-date capacity agrees on a full date", async () => {
+    it("daily per-date capacity agrees on a full date", async () => {
       const listing = await dailyListingBooked({
         booked: [{ day: "2026-05-01", quantity: 2 }],
         maxAttendees: 2,
@@ -176,7 +176,7 @@ describeWithEnv(
       );
     });
 
-    test("daily multi-day cart agrees when one day in the span is full", async () => {
+    it("daily multi-day cart agrees when one day in the span is full", async () => {
       // The listing spans 3 days; day 2 of the span is already full.
       const listing = await dailyListingBooked({
         booked: [{ day: "2026-05-02", quantity: 2 }],
@@ -197,7 +197,7 @@ describeWithEnv(
       );
     });
 
-    test("a date-less line on a daily member counts against the group's running total on both paths", async () => {
+    it("a date-less line on a daily member counts against the group's running total on both paths", async () => {
       // The daily member holds two booked units from another day, so its
       // running total is what tips the group cap. The write's date-less
       // statement counts every member's running total; the preflight must
@@ -208,7 +208,7 @@ describeWithEnv(
       await expectDailyAndStandardCart(daily.id, standard.id, false);
     });
 
-    test("a zero-quantity line books on an over-full listing and both paths agree", async () => {
+    it("a zero-quantity line books on an over-full listing and both paths agree", async () => {
       // The no-op line demands nothing, so the preflight admits the cart and
       // the write lands every row, however far past its cap the running
       // total sits.
@@ -218,7 +218,7 @@ describeWithEnv(
       await expectConsistent([{ listingId: listing.id, quantity: 0 }], true);
     });
 
-    test("a multi-day dated daily line beside a standard line counts the dated units once on both paths", async () => {
+    it("a multi-day dated daily line beside a standard line counts the dated units once on both paths", async () => {
       // The two-day daily line bumps the group's running total once; the
       // standard line's undated guard reads one unit from it, not one per
       // occupied day. Both lines write against a group cap of 2.
@@ -238,7 +238,7 @@ describeWithEnv(
       );
     });
 
-    test("a zero-quantity line refuses when its listing row is gone", async () => {
+    it("a zero-quantity line refuses when its listing row is gone", async () => {
       // The no-op line demands no places, but it still names a listing that
       // must exist: listing_attendees has no foreign key, so an unconditional
       // insert would commit an orphan row when a listing is deleted between

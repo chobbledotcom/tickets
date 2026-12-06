@@ -8,7 +8,7 @@
 
 import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { execute, getDb, queryOne, requireOne } from "#db/client.ts";
@@ -97,12 +97,12 @@ const childCount = async (
 
 describeWithEnv("db > orphan-attendees", { db: true }, () => {
   describe("countPurgeableOrphanedAttendees", () => {
-    test("counts an attendee with no listing booking", async () => {
+    it("counts an attendee with no listing booking", async () => {
       await insertOrphan(daysAgoIso(365));
       expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(1);
     });
 
-    test("ignores an attendee that still has a booking", async () => {
+    it("ignores an attendee that still has a booking", async () => {
       const listing = await createTestListing();
       await createTestAttendeeDirect(
         listing.id,
@@ -112,7 +112,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
     });
 
-    test("ignores orphans newer than the cut-off", async () => {
+    it("ignores orphans newer than the cut-off", async () => {
       await insertOrphan(nowIso());
       const cutoff = new Date(nowMs() - 60_000).toISOString();
       expect(await countPurgeableOrphanedAttendees(cutoff)).toBe(0);
@@ -120,14 +120,14 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
   });
 
   describe("purgeOrphanedAttendees", () => {
-    test("deletes orphans older than the cut-off and returns the count", async () => {
+    it("deletes orphans older than the cut-off and returns the count", async () => {
       const id = await insertOrphan(daysAgoIso(365));
       const deleted = await purgeOrphanedAttendees(nowIso());
       expect(deleted).toBe(1);
       expect(await attendeeExists(id)).toBe(false);
     });
 
-    test("keeps orphans newer than the cut-off", async () => {
+    it("keeps orphans newer than the cut-off", async () => {
       const id = await insertOrphan(nowIso());
       const cutoff = new Date(nowMs() - 60_000).toISOString();
       const deleted = await purgeOrphanedAttendees(cutoff);
@@ -135,7 +135,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    test("keeps attendees that still have a booking", async () => {
+    it("keeps attendees that still have a booking", async () => {
       const listing = await createTestListing();
       const { attendee } = await createTestAttendeeDirect(
         listing.id,
@@ -146,7 +146,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await attendeeExists(attendee.id)).toBe(true);
     });
 
-    test("removes service_costs rows whose servicing_attendee_id is an orphan", async () => {
+    it("removes service_costs rows whose servicing_attendee_id is an orphan", async () => {
       const id = await insertOrphan(daysAgoIso(365));
       await getDb().execute(
         insertInto(tables.service_costs, {
@@ -165,7 +165,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(remaining?.c).toBe(0);
     });
 
-    test("removes the orphan's dependent rows", async () => {
+    it("removes the orphan's dependent rows", async () => {
       const id = await insertOrphan(daysAgoIso(365));
       await getDb().execute(
         insertInto(tables.attendee_answers, {
@@ -198,7 +198,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await getNoteRows("attendee", [id])).toEqual([]);
     });
 
-    test("removes the orphan's checkout stage", async () => {
+    it("removes the orphan's checkout stage", async () => {
       const id = await insertOrphan(daysAgoIso(365));
       await insertCheckoutStage(id, "stage-orphan-purge");
 
@@ -207,7 +207,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await childCount("checkout_stages", id)).toBe(0);
     });
 
-    test("detaches a built site from an orphan before purging it", async () => {
+    it("detaches a built site from an orphan before purging it", async () => {
       const id = await insertOrphan(daysAgoIso(365));
       const site = await insertBuiltSite(
         "Orphan site",
@@ -243,7 +243,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       return id;
     };
 
-    test("lists each kind of blocking work in the owner recovery queue", async () => {
+    it("lists each kind of blocking work in the owner recovery queue", async () => {
       const claimId = await insertOrphan(nowIso());
       await addPaymentWork(claimId, CLAIM_MIRROR);
       const reviewId = await insertOrphan(nowIso());
@@ -258,7 +258,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       ]);
     });
 
-    test("does not call a booked attendee or finished payment an orphan", async () => {
+    it("does not call a booked attendee or finished payment an orphan", async () => {
       await insertOrphan(daysAgoIso(365));
       const listing = await createTestListing();
       const { attendee } = await createTestAttendeeDirect(
@@ -271,7 +271,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect((await getOrphanPaymentWorkPage()).attendeeIds).toEqual([]);
     });
 
-    test("is not offered up for purging", async () => {
+    it("is not offered up for purging", async () => {
       const id = await heldOrphan();
       // The count and the delete share one clause, so a page that offered to
       // remove this orphan would promise something the purge then refuses.
@@ -279,7 +279,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
-    test("keeps the payment row that says money may be going back", async () => {
+    it("keeps the payment row that says money may be going back", async () => {
       const id = await heldOrphan();
 
       await purgeOrphanedAttendees(nowIso());
@@ -288,7 +288,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await childCount("processed_payments", id)).toBe(1);
     });
 
-    test("keeps canonical refund work when the legacy mirror is clear", async () => {
+    it("keeps canonical refund work when the legacy mirror is clear", async () => {
       const id = await insertOrphan(daysAgoIso(365));
       const reference = "orphan-authority-ready";
       await finalizeProcessedPayment(
@@ -311,7 +311,7 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       expect(await childCount("processed_payments", id)).toBe(1);
     });
 
-    test("goes as normal once the work on its payment is finished", async () => {
+    it("goes as normal once the work on its payment is finished", async () => {
       const id = await heldOrphan();
       await execute(
         sql`UPDATE processed_payments SET protected_state = '' WHERE attendee_id = ${id}`,

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute, queryOne } from "#db/client.ts";
 import {
   forgetContact,
@@ -104,7 +104,7 @@ const expectCounts = async (
 };
 
 describeWithEnv("storedBookingSource", { db: true }, () => {
-  test("reads the source the booking stored", async () => {
+  it("reads the source the booking stored", async () => {
     const privateKey = await getTestPrivateKey();
     await seedOrderActivity(
       "sourced@example.com",
@@ -132,7 +132,7 @@ describeWithEnv("storedBookingSource", { db: true }, () => {
     ).toBe("admin");
   });
 
-  test("reads a phone-only contact", async () => {
+  it("reads a phone-only contact", async () => {
     const privateKey = await getTestPrivateKey();
     await seedOrderActivity("", "07700 900002", "admin", "PHONETOKEN1");
 
@@ -141,7 +141,7 @@ describeWithEnv("storedBookingSource", { db: true }, () => {
     ).toBe("admin");
   });
 
-  test("answers null when no contact holds the token", async () => {
+  it("answers null when no contact holds the token", async () => {
     const privateKey = await getTestPrivateKey();
     await seedOrderActivity("gone@example.com", "", "public", "GONETOKEN1");
 
@@ -166,7 +166,7 @@ describeWithEnv("storedBookingSource", { db: true }, () => {
 });
 
 describeWithEnv("contact-tokens", { db: true }, () => {
-  test("order activity splits the count by source, leaving outreach stats intact", async () => {
+  it("order activity splits the count by source, leaving outreach stats intact", async () => {
     const contact = emailOnly("bookings@example.com");
     const pk = await getTestPrivateKey();
     const hash = await contactHash(contact);
@@ -207,10 +207,10 @@ describeWithEnv("contact-tokens", { db: true }, () => {
   };
 
   for (const activity of orderActivityCases) {
-    test(activity.name, () => expectOrderActivity(activity));
+    it(activity.name, () => expectOrderActivity(activity));
   }
 
-  test("decodeRecentBookingTokens is empty for a contact with no bookings", async () => {
+  it("decodeRecentBookingTokens is empty for a contact with no bookings", async () => {
     const pk = await getTestPrivateKey();
     expect(
       await readAllTokens(await hashEmail("nobody@example.com"), pk),
@@ -262,7 +262,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
   };
 
   for (const window of limitedReads) {
-    test(`getRecentBookingTokens ${window.what}`, () =>
+    it(`getRecentBookingTokens ${window.what}`, () =>
       expectLimitedRead(window));
   }
 
@@ -295,10 +295,10 @@ describeWithEnv("contact-tokens", { db: true }, () => {
   };
 
   for (const syncCase of syncCases) {
-    test(syncCase.name, () => expectSync(syncCase));
+    it(syncCase.name, () => expectSync(syncCase));
   }
 
-  test("syncAttendeeContactTokens does not recreate an erased unchanged contact", async () => {
+  it("syncAttendeeContactTokens does not recreate an erased unchanged contact", async () => {
     const contact = emailOnly("erased-token@example.com");
     const pk = await getTestPrivateKey();
     const hash = await contactHash(contact);
@@ -314,7 +314,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("syncAttendeeContactTokens adds to an unchanged contact whose last token moved away", async () => {
+  it("syncAttendeeContactTokens adds to an unchanged contact whose last token moved away", async () => {
     const contact = emailOnly("emptied-token@example.com");
     const pk = await getTestPrivateKey();
     await recordLine(contact, "public", "tok-moved");
@@ -333,7 +333,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
     ]);
   });
 
-  test("a real create appends the new attendee's ticket token", async () => {
+  it("a real create appends the new attendee's ticket token", async () => {
     const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "Tok" });
     const attendee = await bookTestAttendee(
@@ -346,7 +346,7 @@ describeWithEnv("contact-tokens", { db: true }, () => {
     ).toEqual([{ source: "public", token: attendee.ticket_token }]);
   });
 
-  test("a no-quantity create does not append a ticket token", async () => {
+  it("a no-quantity create does not append a ticket token", async () => {
     const pk = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 5, name: "None" });
     await createTestAttendeeDirect(

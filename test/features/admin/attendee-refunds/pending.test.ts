@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { setN1GuardNotifyOnly } from "#db/query-log.ts";
 import {
   createPaidListing,
@@ -33,7 +33,7 @@ describeWithEnv("server (admin refunds still settling)", { db: true }, () => {
   beforeEach(() => setN1GuardNotifyOnly(true));
   afterEach(() => setN1GuardNotifyOnly(null));
 
-  test("reports an accepted bulk refund as pending, not failed", async () => {
+  it("reports an accepted bulk refund as pending, not failed", async () => {
     const listing = await createPaidListing();
     await createRefundableAttendee(
       listing.id,
@@ -58,7 +58,7 @@ describeWithEnv("server (admin refunds still settling)", { db: true }, () => {
     }
   });
 
-  test("keeps an untouched refund separate from a pending refund", async () => {
+  it("keeps an untouched refund separate from a pending refund", async () => {
     const listing = await createPaidListing();
     await createRefundableAttendee(
       listing.id,
@@ -95,7 +95,7 @@ describeWithEnv("server (admin refunds still settling)", { db: true }, () => {
     }
   });
 
-  test("a blocked bulk run says every untouched refund remains", async () => {
+  it("a blocked bulk run says every untouched refund remains", async () => {
     const listing = await createPaidListing();
     const held = await createRefundableAttendee(
       listing.id,

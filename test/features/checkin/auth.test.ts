@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
@@ -62,7 +62,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
   };
 
   describe("GET /checkin/:tokens (delivery agent session)", () => {
-    test("delivery agents cannot use check-in tokens for another agent's booking", async () => {
+    it("delivery agents cannot use check-in tokens for another agent's booking", async () => {
       const today = testDate(todayInTz(settings.timezone));
       const own = await agentBooking(
         "Assigned van",
@@ -111,7 +111,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
       ]);
     });
 
-    test("delivery agents see no bulk action on a fully refunded run-sheet leg", async () => {
+    it("delivery agents see no bulk action on a fully refunded run-sheet leg", async () => {
       const { refundThroughLedger } = await import("#test-utils/ledger.ts");
       const own = await agentBooking(
         "Refunded van",
@@ -127,7 +127,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
       expectExcludesAll(body, ["Check In All", 'name="checkIn"']);
     });
 
-    test("a scanner's door role alone offers no action on a token no row can change", async () => {
+    it("a scanner's door role alone offers no action on a token no row can change", async () => {
       const { refundThroughLedger } = await import("#test-utils/ledger.ts");
       const { attendee, token } = await createTestAttendeeWithToken(
         "Still Home",
@@ -148,7 +148,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
       ]);
     });
 
-    test("keeps the door-safe columns even when a staff layout names contact ones", async () => {
+    it("keeps the door-safe columns even when a staff layout names contact ones", async () => {
       const { token } = await setupCheckinTest("Perry", "perry@test.com");
       const scanner = await createTestScannerSession();
 
@@ -173,7 +173,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
       ]);
     });
 
-    test("delivery agents see only the row whose leg is on their run sheet when one attendee has two rows on the same listing on different dates", async () => {
+    it("delivery agents see only the row whose leg is on their run sheet when one attendee has two rows on the same listing on different dates", async () => {
       // One attendee books the same listing twice on different dates, so both
       // rows share the (attendee, listing) pair. An agent who owns the leg on
       // only one date must not see the other row's date or quantity. Row A
@@ -207,7 +207,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
       expectExcludesAll(body, [">3<", formatDateLabel(laterDate)]);
     });
 
-    test("delivery agents see a leg that is on tomorrow's run sheet", async () => {
+    it("delivery agents see a leg that is on tomorrow's run sheet", async () => {
       const tomorrow = addDays(testDate(todayInTz(settings.timezone)), 1);
       const { token, cookie } = await agentBooking(
         "Tomorrow van",
@@ -224,7 +224,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
   });
 
   describe("GET /checkin/:tokens (editor session)", () => {
-    test("editors cannot use check-in tokens to decrypt attendee details", async () => {
+    it("editors cannot use check-in tokens to decrypt attendee details", async () => {
       const { cookie } = await createTestEditorSession({
         token: "checkin-editor",
         username: "checkin-editor",
@@ -245,7 +245,7 @@ describeWithEnv("check-in page role authorization", { db: true }, () => {
   });
 
   describe("GET /checkin/:tokens (scanner session)", () => {
-    test("shows a scanner login the attendee and the check-in toggle", async () => {
+    it("shows a scanner login the attendee and the check-in toggle", async () => {
       const { token } = await createTestAttendeeWithToken(
         "Door Guest",
         "doorguest@example.com",

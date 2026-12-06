@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { storePaymentReference } from "#db/payment-reference-store.ts";
 import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
@@ -113,7 +113,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     await Promise.all([...createdIds].map(discardCase));
   });
 
-  test("accepts every owner-work state named by the lifecycle", async () => {
+  it("accepts every owner-work state named by the lifecycle", async () => {
     const ready = readyRefundTestState("valid-ready");
     const armed = armRefundSend(ready, 11, 20);
     const states = [
@@ -148,7 +148,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  test("rejects fractional or negative whole-number columns", async () => {
+  it("rejects fractional or negative whole-number columns", async () => {
     await expectQueueFailure(
       "refund_revision",
       1.5,
@@ -161,7 +161,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  test("the database driver refuses an integer JavaScript cannot represent", async () => {
+  it("the database driver refuses an integer JavaScript cannot represent", async () => {
     const id = await addCase("unsafe-integer");
     await corruptCase(id, "refund_revision", Number.MAX_SAFE_INTEGER + 1);
 
@@ -170,7 +170,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  test("rejects invalid summary facts", async () => {
+  it("rejects invalid summary facts", async () => {
     await expectQueueFailure(
       "provider",
       "paypal",
@@ -183,7 +183,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  test("the owner-work query excludes an unknown state name", async () => {
+  it("the owner-work query excludes an unknown state name", async () => {
     const id = await addCase("unknown-state");
     await corruptCase(id, "refund_state_name", "lost");
 
@@ -218,12 +218,12 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
       "Payment charge refund capability does not match provider",
     ],
   ] as const) {
-    test(`rejects a ${name} mirror which disagrees with state`, async () => {
+    it(`rejects a ${name} mirror which disagrees with state`, async () => {
       await expectDetailFailure(column, value, message);
     });
   }
 
-  test("rejects an old unqualified owner-key reference", async () => {
+  it("rejects an old unqualified owner-key reference", async () => {
     const id = await addCase("old-reference");
     const old = await historicalPaymentReferenceStorage("old-reference");
     await corruptCase(id, "provider_reference", old.encrypted);
@@ -234,7 +234,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     ).rejects.toThrow("Payment charge reference is not provider-qualified");
   });
 
-  test("rejects a reference encrypted for a different provider", async () => {
+  it("rejects a reference encrypted for a different provider", async () => {
     const id = await addCase("wrong-provider-reference");
     const wrong = await storePaymentReference({
       kind: "tagged",
@@ -250,7 +250,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  test("rejects a reference whose blind identity changed", async () => {
+  it("rejects a reference whose blind identity changed", async () => {
     const id = await addCase("wrong-reference-index");
     await corruptCase(id, "reference_index", "not-the-reference-index");
 
@@ -261,13 +261,13 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     );
   });
 
-  test("treats malformed detail ids as absent", async () => {
+  it("treats malformed detail ids as absent", async () => {
     const privateKey = await getTestPrivateKey();
     expect(await loadProviderRefundCase(0, privateKey)).toBeNull();
     expect(await loadProviderRefundCase(Number.NaN, privateKey)).toBeNull();
   });
 
-  test("rejects malformed resolution identities before querying", async () => {
+  it("rejects malformed resolution identities before querying", async () => {
     const privateKey = await getTestPrivateKey();
     for (const input of [
       { id: 0, revision: 1 },
@@ -288,7 +288,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     }
   });
 
-  test("rejects an owner decision without an audit message", async () => {
+  it("rejects an owner decision without an audit message", async () => {
     await expect(
       resolveProviderRefundCase({
         activityMessage: " ",
@@ -300,7 +300,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     ).rejects.toThrow("Refund-case activity message must not be empty");
   });
 
-  test("rejects invalid returned money in a current case", async () => {
+  it("rejects invalid returned money in a current case", async () => {
     const id = await addCase("invalid-refunded-money");
     await corruptCase(id, "refunded_amount", -1);
 
@@ -315,7 +315,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     ).rejects.toThrow("payment_charges refunded money is invalid");
   });
 
-  test("a provider choice cannot rewrite ready or retired work", async () => {
+  it("a provider choice cannot rewrite ready or retired work", async () => {
     const ready = await addCase(
       "wrong-ready-choice",
       readyRefundTestState("wrong-ready-choice-request"),
@@ -346,7 +346,7 @@ describeWithEnv("provider refund case validation", { db: true }, () => {
     }
   });
 
-  test("a crafted choice cannot override the exact evidence", async () => {
+  it("a crafted choice cannot override the exact evidence", async () => {
     const id = await addCase(
       "choice-not-admitted",
       markRefundProviderConflict(

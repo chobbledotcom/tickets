@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { map } from "#fp";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
@@ -28,7 +28,7 @@ const githubValue = (name: string): string =>
 const shellVariable = (name: string): string => ["$", "{", name, "}"].join("");
 
 describe("Bunny deploy workflow", () => {
-  test("deploys built bundles through first-party code", async () => {
+  it("deploys built bundles through first-party code", async () => {
     const action = await readText(DEPLOY_ACTION_PATH);
 
     expectIncludesAll(action, [
@@ -40,7 +40,7 @@ describe("Bunny deploy workflow", () => {
     expect(action).not.toMatch(/uses:\s+BunnyWay\/actions\/deploy-script@/);
   });
 
-  test("staging and production keep the deploy key in a repository action", async () => {
+  it("staging and production keep the deploy key in a repository action", async () => {
     const workflows = await Promise.all(
       BUNNY_DEPLOY_WORKFLOW_PATHS.map(readText),
     );
@@ -66,7 +66,7 @@ describe("Bunny deploy workflow", () => {
     expect(checks).toEqual(workflows.map(() => expected));
   });
 
-  test("grants read permission for the same trimmed path it passes to the script", async () => {
+  it("grants read permission for the same trimmed path it passes to the script", async () => {
     const action = await readText(DEPLOY_ACTION_PATH);
     const lines = action.split("\n").map((line) => line.trim());
 
@@ -86,7 +86,7 @@ describe("Bunny deploy workflow", () => {
 
   // GitHub writes a step's env, run inputs included, to the public job log
   // before any mask applies. Only a secret stays masked.
-  test("every deploy workflow reads MAIN_INSTANCE_KEY from secrets only", async () => {
+  it("every deploy workflow reads MAIN_INSTANCE_KEY from secrets only", async () => {
     const workflows = await Promise.all(
       MAIN_INSTANCE_KEY_WORKFLOW_PATHS.map(readText),
     );
@@ -106,7 +106,7 @@ describe("Bunny deploy workflow", () => {
     );
   });
 
-  test("restore deploy pins the external Bunny action to a commit SHA", async () => {
+  it("restore deploy pins the external Bunny action to a commit SHA", async () => {
     const workflow = await readText(RESTORE_WORKFLOW_PATH);
 
     expect(workflow).toMatch(
@@ -115,7 +115,7 @@ describe("Bunny deploy workflow", () => {
     assert(!workflow.includes("BunnyWay/actions/deploy-script@main"));
   });
 
-  test("update-mode runs grant the hosts the CLI prints", async () => {
+  it("update-mode runs grant the hosts the CLI prints", async () => {
     const [action, clients] = await Promise.all([
       readText(DEPLOY_ACTION_PATH),
       readText(CLIENT_DEPLOY_WORKFLOW_PATH),
@@ -130,7 +130,7 @@ describe("Bunny deploy workflow", () => {
     expect(action).not.toContain("host_name%.bunny.run");
   });
 
-  test("the client deploy masks each site URL and database", async () => {
+  it("the client deploy masks each site URL and database", async () => {
     const workflow = await readText(CLIENT_DEPLOY_WORKFLOW_PATH);
 
     expectIncludesAll(workflow, [
@@ -144,7 +144,7 @@ describe("Bunny deploy workflow", () => {
     expect(maskAt).toBeLessThan(workflow.indexOf("deno task backup"));
   });
 
-  test("the client deploy names each site by its numeric id", async () => {
+  it("the client deploy names each site by its numeric id", async () => {
     const workflow = await readText(CLIENT_DEPLOY_WORKFLOW_PATH);
     const scriptIdLogLines = workflow
       .split("\n")

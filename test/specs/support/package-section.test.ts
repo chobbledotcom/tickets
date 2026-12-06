@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   memberRowHtml,
   packageSectionHtml,
@@ -52,17 +52,17 @@ describe("the package section helpers", () => {
   const memberLabel = (label: string, qty: number): string =>
     `<label>${label} <span class="package-member-qty">&times;${qty}</span></label>`;
 
-  test("slices the section from its attribute to its own close", () => {
+  it("slices the section from its attribute to its own close", () => {
     expect(section.startsWith('data-package-section="7">')).toBe(true);
     expect(section.endsWith("</fieldset>")).toBe(true);
     assert(!section.includes("</main>"));
   });
 
-  test("keeps the rows that follow a member's nested fieldset inside", () => {
+  it("keeps the rows that follow a member's nested fieldset inside", () => {
     assertStringIncludes(section, memberLabel("Lantern", 2));
   });
 
-  test("slices a section that holds no nested fieldset whole", () => {
+  it("slices a section that holds no nested fieldset whole", () => {
     const page =
       '<fieldset class="package-section" data-package-section="7">' +
       "<legend>Camp Kit</legend>" +
@@ -75,13 +75,13 @@ describe("the package section helpers", () => {
     );
   });
 
-  test("fails loudly when the page shows no section for the package", () => {
+  it("fails loudly when the page shows no section for the package", () => {
     expect(() => packageSectionHtml("<main></main>", group)).toThrow(
       "shows no section for the package Camp Kit",
     );
   });
 
-  test("fails loudly when the page never closes the section", () => {
+  it("fails loudly when the page never closes the section", () => {
     const page =
       '<fieldset class="package-section" data-package-section="7">' +
       "<legend>Camp Kit</legend>";
@@ -90,7 +90,7 @@ describe("the package section helpers", () => {
     );
   });
 
-  test("slices one member's row out of the section", () => {
+  it("slices one member's row out of the section", () => {
     const row = rowSlice("Tent");
     expectIncludesAll(row, ['alt="Bedroll"', memberLabel("Tent", 1)]);
     assert(!row.includes("Lantern"));
@@ -101,14 +101,14 @@ describe("the package section helpers", () => {
     ]);
   });
 
-  test("slices the last member's row to the section's end", () => {
+  it("slices the last member's row to the section's end", () => {
     const row = rowSlice("Lantern");
     assertStringIncludes(row, memberLabel("Lantern", 2));
     assert(!row.includes('alt="Bedroll"'));
     expect(row.endsWith("</fieldset>")).toBe(true);
   });
 
-  test("reads a member name the page escapes, like Bed & Breakfast", () => {
+  it("reads a member name the page escapes, like Bed & Breakfast", () => {
     const page =
       '<fieldset class="package-section" data-package-section="7">' +
       "<legend>Camp Kit</legend>" +
@@ -122,7 +122,7 @@ describe("the package section helpers", () => {
     assertStringIncludes(row, 'alt="Bedroll"');
   });
 
-  test("fails loudly when the member's label sits outside any row", () => {
+  it("fails loudly when the member's label sits outside any row", () => {
     const rowless = section.replace(
       '<div class="ticket-row package-member">',
       "",
@@ -132,7 +132,7 @@ describe("the package section helpers", () => {
     );
   });
 
-  test("does not count a picture hoisted above the rows as the row's own", () => {
+  it("does not count a picture hoisted above the rows as the row's own", () => {
     // The regression the row slice exists to catch: the member's picture
     // rendered at the top of the section, outside its row, once passed.
     const hoisted = pageWithNestedMemberRow()
@@ -150,7 +150,7 @@ describe("the package section helpers", () => {
     assert(!row.includes('alt="Bedroll"'));
   });
 
-  test("fails loudly when the section shows no row for the member", () => {
+  it("fails loudly when the section shows no row for the member", () => {
     expect(() => memberRowHtml(section, "Stove")).toThrow(
       "shows no row for Stove",
     );

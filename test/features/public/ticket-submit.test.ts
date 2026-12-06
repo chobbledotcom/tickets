@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { ChildAllocation } from "#db/attendee-types.ts";
 import { withPaidBookingMetadata } from "#routes/public/ticket-submit/submit.ts";
 import { parseQuantityPrefill } from "#routes/public/ticket-submit.ts";
@@ -27,7 +27,7 @@ const intent: CheckoutIntent = {
 const allocation: ChildAllocation = { childId: 2, parentId: 1, qty: 1 };
 
 describe("withPaidBookingMetadata", () => {
-  test("carries non-empty child allocations", () => {
+  it("carries non-empty child allocations", () => {
     expect(
       withPaidBookingMetadata(intent, {
         allocations: [allocation],
@@ -38,7 +38,7 @@ describe("withPaidBookingMetadata", () => {
     ).toEqual({ ...intent, allocations: [allocation] });
   });
 
-  test("omits an empty child allocation list", () => {
+  it("omits an empty child allocation list", () => {
     expect(
       withPaidBookingMetadata(intent, {
         allocations: [],
@@ -49,7 +49,7 @@ describe("withPaidBookingMetadata", () => {
     ).toEqual(intent);
   });
 
-  test("carries a parent redirect only when folding added a listing", () => {
+  it("carries a parent redirect only when folding added a listing", () => {
     expect(
       withPaidBookingMetadata(intent, {
         allocations: [],
@@ -72,7 +72,7 @@ describe("withPaidBookingMetadata", () => {
 describe("parseQuantityPrefill", () => {
   const listings = [resolved({ id: 7 }), resolved({ id: 8 })];
 
-  test("reads chosen quantities and the date", () => {
+  it("reads chosen quantities and the date", () => {
     const prefill = parseQuantityPrefill(
       new Request("https://example.com/ticket/a?q_7=2&q_8=no&date=2026-09-12"),
       listings,
@@ -84,16 +84,16 @@ describe("parseQuantityPrefill", () => {
     });
   });
 
-  test("returns no prefill when the query has no valid choice", () => {
+  it("returns no prefill when the query has no valid choice", () => {
     expect(
       parseQuantityPrefill(
         new Request("https://example.com/ticket/a?q_7="),
         listings,
       ),
-    ).toBeUndefined();
+    ).toBe(undefined);
   });
 
-  test("keeps a date when no quantity is chosen", () => {
+  it("keeps a date when no quantity is chosen", () => {
     expect(
       parseQuantityPrefill(
         new Request("https://example.com/ticket/a?date=2026-09-12"),
@@ -102,7 +102,7 @@ describe("parseQuantityPrefill", () => {
     ).toEqual({ date: "2026-09-12", listings: new Map() });
   });
 
-  test("reads a promo code without case or surrounding spaces", () => {
+  it("reads a promo code without case or surrounding spaces", () => {
     expect(
       parseQuantityPrefill(
         new Request("https://example.com/ticket/a?promo=%20Summer25%20"),
@@ -111,7 +111,7 @@ describe("parseQuantityPrefill", () => {
     ).toEqual({ listings: new Map(), promo: "summer25" });
   });
 
-  test("keeps the promo code beside quantities and the date", () => {
+  it("keeps the promo code beside quantities and the date", () => {
     expect(
       parseQuantityPrefill(
         new Request(
@@ -126,12 +126,12 @@ describe("parseQuantityPrefill", () => {
     });
   });
 
-  test("ignores a promo code that is only spaces", () => {
+  it("ignores a promo code that is only spaces", () => {
     expect(
       parseQuantityPrefill(
         new Request("https://example.com/ticket/a?promo=%20%20"),
         listings,
       ),
-    ).toBeUndefined();
+    ).toBe(undefined);
   });
 });

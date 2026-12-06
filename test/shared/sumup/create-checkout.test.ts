@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   getSealedSumupCheckout,
@@ -76,7 +76,7 @@ const bodyCapturingClient = (checkout: { id: string; url: string }) => {
 describe("sumup createCheckout", () => {
   const { loggedDebug } = setupSumupSuite();
 
-  test("returns null and stores no orphan when merchant code is absent", async () => {
+  it("returns null and stores no orphan when merchant code is absent", async () => {
     settings.setForTest({ sumup_merchant_code: "" });
     const client = makeSumupClient({ create: () => Promise.resolve({}) });
     await withSumupClient(client, async () => {
@@ -86,7 +86,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("creates a hosted checkout, converts the total, and persists metadata + id", async () => {
+  it("creates a hosted checkout, converts the total, and persists metadata + id", async () => {
     const capture = bodyCapturingClient({
       id: "co_created",
       url: "https://pay.sumup.com/x",
@@ -121,7 +121,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("describes the order by every ticket it sells, across listings", async () => {
+  it("describes the order by every ticket it sells, across listings", async () => {
     const capture = bodyCapturingClient({
       id: "co_multi",
       url: "https://pay.sumup.com/multi",
@@ -149,7 +149,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("says what a site plan order's units buy in months", async () => {
+  it("says what a site plan order's units buy in months", async () => {
     const capture = bodyCapturingClient({
       id: "co_plan",
       url: "https://pay.sumup.com/plan",
@@ -169,7 +169,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("keeps each line's unit in a mixed plan-and-ticket order", async () => {
+  it("keeps each line's unit in a mixed plan-and-ticket order", async () => {
     const capture = bodyCapturingClient({
       id: "co_mixed",
       url: "https://pay.sumup.com/mixed",
@@ -190,7 +190,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("states a plan's term once when a discount splits the charge", async () => {
+  it("states a plan's term once when a discount splits the charge", async () => {
     const capture = bodyCapturingClient({
       id: "co_split",
       url: "https://pay.sumup.com/split",
@@ -215,7 +215,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("states each unit once in a split plan-and-ticket order", async () => {
+  it("states each unit once in a split plan-and-ticket order", async () => {
     const capture = bodyCapturingClient({
       id: "co_split_mixed",
       url: "https://pay.sumup.com/split-mixed",
@@ -236,7 +236,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("logs the provider id and public session id, not the reference", async () => {
+  it("logs the provider id and public session id, not the reference", async () => {
     const capture = bodyCapturingClient({
       id: "co_logged",
       url: "https://pay.sumup.com/x",
@@ -266,7 +266,7 @@ describe("sumup createCheckout", () => {
     return result;
   };
 
-  test("closes SumUp API bodies before they reach diagnostics", async () => {
+  it("closes SumUp API bodies before they reach diagnostics", async () => {
     const privateBody = "buyer private.person@example.com checkout co_private";
     const providerError = transportError.answered(
       providerDetail.sumup(),
@@ -281,7 +281,7 @@ describe("sumup createCheckout", () => {
     );
   });
 
-  test("closes SumUp network failures", async () => {
+  it("closes SumUp network failures", async () => {
     const providerError = transportError.unreachable(
       providerDetail.sumup(),
       "network_error",
@@ -294,7 +294,7 @@ describe("sumup createCheckout", () => {
     );
   });
 
-  test("closes SumUp checkout timeouts", async () => {
+  it("closes SumUp checkout timeouts", async () => {
     const providerError = transportError.unreachable(
       providerDetail.sumup(),
       "timeout",
@@ -307,7 +307,7 @@ describe("sumup createCheckout", () => {
     );
   });
 
-  test("closes malformed SumUp checkout responses", async () => {
+  it("closes malformed SumUp checkout responses", async () => {
     const providerError = transportError.unusable(providerDetail.sumup());
     await expectClosedCheckoutFailure(
       checkoutFailure(providerError),
@@ -317,17 +317,17 @@ describe("sumup createCheckout", () => {
     );
   });
 
-  test("does not relabel a raw transport failure the transport did not name", async () => {
+  it("does not relabel a raw transport failure the transport did not name", async () => {
     const raw = new TypeError("network failed beside checkout co_private");
     await expectSameThrown(checkoutFailure(raw), raw);
   });
 
-  test("does not relabel an internal SumUp checkout failure", async () => {
+  it("does not relabel an internal SumUp checkout failure", async () => {
     const applicationError = new Error("SumUp checkout mapper bug");
     await expectSameThrown(checkoutFailure(applicationError), applicationError);
   });
 
-  test("derives the major-unit amount from the configured currency", async () => {
+  it("derives the major-unit amount from the configured currency", async () => {
     // CLP is a SumUp-supported zero-decimal currency: 2000 stays 2000.
     settings.setForTest({ currency: "CLP" });
     const capture = bodyCapturingClient({
@@ -341,7 +341,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("throws when the response lacks an id", async () => {
+  it("throws when the response lacks an id", async () => {
     const client = makeSumupClient({
       create: () =>
         Promise.resolve({ hosted_checkout_url: "https://pay.sumup.com/z" }),
@@ -353,7 +353,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("throws when the response lacks a hosted checkout URL", async () => {
+  it("throws when the response lacks a hosted checkout URL", async () => {
     const client = makeSumupClient({
       create: () => Promise.resolve({ id: "co_no_url" }),
     });
@@ -364,7 +364,7 @@ describe("sumup createCheckout", () => {
     });
   });
 
-  test("returns null when the client is unavailable", async () => {
+  it("returns null when the client is unavailable", async () => {
     await withSumupClient(null, async () => {
       expect(
         await sumupApi.createCheckout(intent, "http://localhost"),

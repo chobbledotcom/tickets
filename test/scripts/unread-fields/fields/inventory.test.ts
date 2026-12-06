@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { scannedFixture } from "#test/scripts/unread-fields/fixture/build.ts";
 import { EVERY_FIELD } from "#test/scripts/unread-fields/fixture/every-field.ts";
 
@@ -10,7 +10,7 @@ import { EVERY_FIELD } from "#test/scripts/unread-fields/fixture/every-field.ts"
 describe("the whole inventory", () => {
   const scanned = scannedFixture();
 
-  test("reports every field of every exported shape, and only those", () => {
+  it("reports every field of every exported shape, and only those", () => {
     expect(scanned.all.map((f) => `${f.owner}.${f.field}`).sort()).toEqual([
       ...EVERY_FIELD,
     ]);

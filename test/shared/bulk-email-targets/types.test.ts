@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   AUDIENCES,
   BULK_COMPOSE_COPY,
@@ -14,14 +14,14 @@ import { FormParams } from "#shared/form-data.ts";
 import { caseRecords } from "#test-utils/case-table.ts";
 
 describe("the bulk-email target types module", () => {
-  test("fixedControl round-trips one pre-chosen field value", () => {
+  it("fixedControl round-trips one pre-chosen field value", () => {
     expect(fixedControl("attendee", "token-1")).toEqual({
       fields: [["attendee", "token-1"]],
       mode: "fixed",
     });
   });
 
-  test("rawFieldReaders skips a blank value and parses a claimed one", () => {
+  it("rawFieldReaders skips a blank value and parses a claimed one", () => {
     const { fromForm, fromQuery } = rawFieldReaders(
       (raw: string) => ({ kind: "attendee", token: raw }),
       { form: "attendee", query: "attendee_id" },
@@ -39,12 +39,12 @@ describe("the bulk-email target types module", () => {
     ).toEqual(attendee);
   });
 
-  test("the bulk compose copy carries a heading and an intro", () => {
+  it("the bulk compose copy carries a heading and an intro", () => {
     expect(BULK_COMPOSE_COPY.heading).toBe("Send a bulk email");
     assertStringIncludes(BULK_COMPOSE_COPY.intro, "Choose who receives it");
   });
 
-  test("each audience names itself and who it covers", () => {
+  it("each audience names itself and who it covers", () => {
     const expected = caseRecords(["description", "id", "label"], {
       active: [
         "Everyone booked onto a listing that is currently active.",
@@ -68,7 +68,7 @@ describe("the bulk-email target types module", () => {
     );
   });
 
-  test("the target guard names each kind a target can have", () => {
+  it("the target guard names each kind a target can have", () => {
     // A blanked kind literal widens the variant: a target of that kind no
     // longer parses, so a stored draft would read as invalid.
     expect(isBulkEmailTarget({ audience: "active", kind: "audience" })).toBe(

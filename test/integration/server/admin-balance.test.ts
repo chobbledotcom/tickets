@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
@@ -70,7 +70,7 @@ const reservedAttendee = async () => {
 describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
   testRequiresAuth("/admin/attendees/1/ledger");
 
-  test("shows the order summary, statement, payment link and activity pointer", async () => {
+  it("shows the order summary, statement, payment link and activity pointer", async () => {
     // A provider must be configured for the customer pay link to function.
     await setupStripe();
     const attendeeId = await reservedAttendee();
@@ -102,7 +102,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     ]);
   });
 
-  test("explains why the payment link is missing for a reservation with no provider", async () => {
+  it("explains why the payment link is missing for a reservation with no provider", async () => {
     // A reservation status, but no payment provider — the /pay POST would
     // dead-end, so the customer link must not be offered and the reason (no
     // provider) is spelled out, not the not-a-reservation one.
@@ -123,7 +123,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
       adminGet("/admin/attendees/9999/ledger"),
   });
 
-  test("shows a fully-paid state once the balance is settled", async () => {
+  it("shows a fully-paid state once the balance is settled", async () => {
     const attendeeId = await reservedAttendee();
     await settleAttendeeBalance(attendeeId, 1500, settle());
     const response = await adminGet(`/admin/attendees/${attendeeId}/ledger`);
@@ -134,7 +134,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     assert(!html.includes("/pay/bal1."));
   });
 
-  test("lists only the no-provider reason for a non-reservation balance without a provider", async () => {
+  it("lists only the no-provider reason for a non-reservation balance without a provider", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       thankYouUrl: "https://example.com",
@@ -155,7 +155,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     });
   });
 
-  test("treats a single penny outstanding as a balance to collect, not fully paid", async () => {
+  it("treats a single penny outstanding as a balance to collect, not fully paid", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       thankYouUrl: "https://example.com",
@@ -170,7 +170,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     });
   });
 
-  test("withholds the pay link (real-line reason) for a no-quantity-only reservation", async () => {
+  it("withholds the pay link (real-line reason) for a no-quantity-only reservation", async () => {
     // A reservation with a provider and an outstanding balance, but its only
     // line is no-quantity — the public /pay page refuses this, so the admin
     // panel must not offer a dead-end link and must say why.
@@ -188,7 +188,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     });
   });
 
-  test("shows the customer pay link for a non-reservation status once a provider is connected", async () => {
+  it("shows the customer pay link for a non-reservation status once a provider is connected", async () => {
     // Removing the reservation-only restriction: a named, non-reservation
     // status with a provider and a real line can now take a balance payment
     // online, so the customer link is offered — not the offline guidance.
@@ -210,7 +210,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     });
   });
 
-  test("the attendee page links to the ledger panel when a balance is due", async () => {
+  it("the attendee page links to the ledger panel when a balance is due", async () => {
     // A linked payment id makes the read-only payment-details panel (which hosts
     // the "Balance outstanding" link) render; the deposit + sale legs leave £15
     // owed in the ledger so the outstanding-balance block shows.
@@ -228,7 +228,7 @@ describeWithEnv("server (admin attendee ledger)", { db: true }, () => {
     ]);
   });
 
-  test("a manager's overview shows the balance owed but never the owner-only ledger link", async () => {
+  it("a manager's overview shows the balance owed but never the owner-only ledger link", async () => {
     // The Ledger tab is owner-only, so its link must never render for a
     // manager (never render a forbidden link) — neither in the payment-details
     // panel nor in the tab strip.

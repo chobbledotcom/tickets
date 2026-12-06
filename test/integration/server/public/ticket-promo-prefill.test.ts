@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { handleRequest } from "#routes";
 import { formatCurrency } from "#shared/currency.ts";
@@ -53,7 +53,7 @@ describeWithEnv(
   "server public > ?promo= prefill",
   { db: true, triggers: true },
   () => {
-    test("fills the promo box from the URL without case or spaces", async () => {
+    it("fills the promo box from the URL without case or spaces", async () => {
       const listing = await setupPromoListing();
 
       const html = await assertPublicHtml(
@@ -64,7 +64,7 @@ describeWithEnv(
       expect(hasInputWithValue(html, "promoCode", "summer25")).toBe(true);
     });
 
-    test("fills the promo box for an unknown code — matching happens at submit", async () => {
+    it("fills the promo box for an unknown code — matching happens at submit", async () => {
       const listing = await setupPromoListing();
 
       const html = await assertPublicHtml(
@@ -75,7 +75,7 @@ describeWithEnv(
       expect(hasInputWithValue(html, "promoCode", "nosuchcode")).toBe(true);
     });
 
-    test("fills the one shared promo box on a multi-listing page", async () => {
+    it("fills the one shared promo box on a multi-listing page", async () => {
       const a = await setupPromoListing();
       const b = await createTestListing({
         maxAttendees: 50,
@@ -91,7 +91,7 @@ describeWithEnv(
       expect(hasInputWithValue(html, "promoCode", "summer25")).toBe(true);
     });
 
-    test("keeps the typed code after a failed submit, not the URL code", async () => {
+    it("keeps the typed code after a failed submit, not the URL code", async () => {
       const listing = await setupPromoListing();
 
       // The buyer lands via the operator's link, then types their own code.
@@ -113,7 +113,7 @@ describeWithEnv(
       expect(hasInputWithValue(html, "promoCode", "summer25")).toBe(false);
     });
 
-    test("applies the prefilled code's discount through the submit path", async () => {
+    it("applies the prefilled code's discount through the submit path", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 50,

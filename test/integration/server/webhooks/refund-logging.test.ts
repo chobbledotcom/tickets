@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { setSuppressDebugLogs } from "#shared/log-settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -29,7 +29,7 @@ const findRefundActivityEntry = async (listingId: number) => {
 };
 
 describeWithEnv("server webhooks > refund logging", { db: true }, () => {
-  test("logs success when the durable refund completes", async () => {
+  it("logs success when the durable refund completes", async () => {
     const listing = await createStripeTestListing();
     await deactivateTestListing(listing.id);
 
@@ -87,7 +87,7 @@ describeWithEnv("server webhooks > refund logging", { db: true }, () => {
     }
   });
 
-  test("automatic refund logs to activity log for price mismatch", async () => {
+  it("automatic refund logs to activity log for price mismatch", async () => {
     const listing = await createStripeTestListing();
 
     const mockVerify = await stubWebhookVerify(

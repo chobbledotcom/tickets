@@ -1,6 +1,6 @@
 /** Booking-row behavior for attendee merges. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { bookingKey } from "#shared/merge/diff-rules.ts";
@@ -51,7 +51,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ];
 
     for (const { copied, name, sourceLine } of copiedLineCases) {
-      test(name, async () => {
+      it(name, async () => {
         const { listing2, source, target } = await createMergePair();
         await getDb().execute(
           sql`UPDATE listing_attendees
@@ -94,7 +94,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     ] as const;
 
     for (const bookingCase of sameListingCases) {
-      test(bookingCase.name, async () => {
+      it(bookingCase.name, async () => {
         const { listing, target, source } = await createMergePair({
           sameListing: true,
         });
@@ -139,7 +139,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     }
 
-    test("keeps the subscription plan of a moved booking", async () => {
+    it("keeps the subscription plan of a moved booking", async () => {
       const { listing2, source, target } = await createMergePair();
       await givePlan(source.id, "sub_bob", MONTHLY);
 

@@ -2,7 +2,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -32,7 +32,7 @@ const storedReadyRevision = (id: number): Promise<StoredReadyRevision | null> =>
   );
 
 describeWithEnv("owner refund HTTP revision fence", { db: true }, () => {
-  test("a stale ready form cannot send after a newer revision wins", async () => {
+  it("a stale ready form cannot send after a newer revision wins", async () => {
     const rawReference = "owner-stale-ready-reference";
     const reference = {
       kind: "tagged",

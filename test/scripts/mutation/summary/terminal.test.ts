@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   formatSummaryLines,
   type MutantResult,
@@ -14,7 +14,7 @@ describe("the terminal mutation report", () => {
   const terminalLines = (results: MutantResult[]): string[] =>
     formatSummaryLines(summarize(results)).map(plain);
 
-  test("calls a terminal run with nothing to mutate inconclusive", () => {
+  it("calls a terminal run with nothing to mutate inconclusive", () => {
     expect(terminalLines([])).toEqual([
       "\nMutation testing summary",
       "  No mutable operators were found — nothing to mutate.",
@@ -22,14 +22,14 @@ describe("the terminal mutation report", () => {
     ]);
   });
 
-  test("tells the terminal when every mutant is a known-equivalent", () => {
+  it("tells the terminal when every mutant is a known-equivalent", () => {
     expect(terminalLines([fakeResult("ignored", 1, "??", "||")])).toEqual([
       "\nMutation testing summary",
       "  All 1 mutant(s) suppressed as known-equivalent — nothing killable.",
     ]);
   });
 
-  test("lines the terminal counts up under their labels", () => {
+  it("lines the terminal counts up under their labels", () => {
     expect(
       terminalLines([
         fakeResult("killed", 1, "===", "!=="),
@@ -47,7 +47,7 @@ describe("the terminal mutation report", () => {
     ]);
   });
 
-  test("lists the terminal survivors under their own heading", () => {
+  it("lists the terminal survivors under their own heading", () => {
     expect(
       terminalLines([
         fakeResult("killed", 1, "===", "!=="),
@@ -67,7 +67,7 @@ describe("the terminal mutation report", () => {
     ]);
   });
 
-  test("formats phase timing work in terminal summaries", () => {
+  it("formats phase timing work in terminal summaries", () => {
     expect(formatSummaryLines(timingSummary()).map(plain).slice(-5)).toEqual([
       "",
       "  phase timings (cumulative elapsed):",
@@ -77,7 +77,7 @@ describe("the terminal mutation report", () => {
     ]);
   });
 
-  test("formats phase timing work when all mutants are ignored", () => {
+  it("formats phase timing work when all mutants are ignored", () => {
     const terminal = formatSummaryLines(timingSummary("ignored")).join("\n");
 
     expectIncludesAll(terminal, [
@@ -86,7 +86,7 @@ describe("the terminal mutation report", () => {
     ]);
   });
 
-  test("formats inconclusive and all-ignored terminal summaries", () => {
+  it("formats inconclusive and all-ignored terminal summaries", () => {
     assertStringIncludes(
       formatSummaryLines(summarize([])).join("\n"),
       "INCONCLUSIVE",
@@ -99,7 +99,7 @@ describe("the terminal mutation report", () => {
     );
   });
 
-  test("formats detected terminal summaries with ignored counts", () => {
+  it("formats detected terminal summaries with ignored counts", () => {
     const lines = formatSummaryLines(
       summarize([
         fakeResult("killed", 1, "===", "!=="),

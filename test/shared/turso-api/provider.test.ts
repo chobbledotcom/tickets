@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { tursoDbProvider } from "#shared/turso-api.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { expectCreateDatabaseErrorOn403 } from "#test-utils/builder-mocks.ts";
@@ -47,7 +47,7 @@ const captureCreateBody =
   };
 
 describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
-  test("createDatabase calls create and token endpoints", async () => {
+  it("createDatabase calls create and token endpoints", async () => {
     const fetchCalls: string[] = [];
 
     await withMocks(
@@ -70,7 +70,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase POSTs name and group to the create endpoint", async () => {
+  it("createDatabase POSTs name and group to the create endpoint", async () => {
     const out: { body?: unknown } = {};
     await withMocks(
       () => stubTursoFetch("x", "db_x", "j", captureCreateBody(out)),
@@ -81,7 +81,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase slugifies the name before sending to Turso API", async () => {
+  it("createDatabase slugifies the name before sending to Turso API", async () => {
     const slug: { body?: unknown } = {};
     await withMocks(
       () => stubTursoFetch("my-site", "db_slug", "j", captureCreateBody(slug)),
@@ -92,7 +92,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase uses Bearer token auth header", async () => {
+  it("createDatabase uses Bearer token auth header", async () => {
     const authHeaders: string[] = [];
 
     await withMocks(
@@ -111,7 +111,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase uses org and db name in URLs", async () => {
+  it("createDatabase uses org and db name in URLs", async () => {
     const fetchedUrls: string[] = [];
 
     await withMocks(
@@ -130,11 +130,11 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase returns error when create endpoint fails", async () => {
+  it("createDatabase returns error when create endpoint fails", async () => {
     await expectCreateDatabaseErrorOn403(tursoDbProvider);
   });
 
-  test("createDatabase returns error when create endpoint fails with JSON error", async () => {
+  it("createDatabase returns error when create endpoint fails with JSON error", async () => {
     await withMocks(
       () =>
         stubFetch(
@@ -155,7 +155,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase returns error when token endpoint fails", async () => {
+  it("createDatabase returns error when token endpoint fails", async () => {
     await withMocks(
       () =>
         stubFetch((url) => {
@@ -188,7 +188,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase constructs libsql:// URL from hostname", async () => {
+  it("createDatabase constructs libsql:// URL from hostname", async () => {
     await withMocks(
       () => stubTursoFetch("my-app", "db_turso123", "jwt_abc123"),
       async () => {
@@ -202,7 +202,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     );
   });
 
-  test("createDatabase refuses a database host that is not a bare hostname", async () => {
+  it("createDatabase refuses a database host that is not a bare hostname", async () => {
     // A host only round-trips through the URL parser when it is bare:
     // lowercase, no port, no spaces. Anything else means the platform is not
     // pointing at a plain database host, so the schema must reject it.
@@ -235,7 +235,7 @@ describeWithEnv("turso-api", { env: TEST_TURSO_ENV }, () => {
     }
   });
 
-  test("createDatabase names the token operation when its reply is not JSON", async () => {
+  it("createDatabase names the token operation when its reply is not JSON", async () => {
     await withMocks(
       () =>
         stubFetch(

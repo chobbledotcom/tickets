@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
@@ -9,7 +9,7 @@ import type { FieldSpec } from "#shared/rest/field-specs.ts";
 const WEEKDAYS = ["monday", "friday"] as const;
 
 describe("newRowDefaults", () => {
-  test("gives the declared default of each kind that keeps one", () => {
+  it("gives the declared default of each kind that keeps one", () => {
     expect(
       newRowDefaults([
         { default: "email", key: "fields", kind: "contactFields" },
@@ -29,7 +29,7 @@ describe("newRowDefaults", () => {
     });
   });
 
-  test("gives an empty text to a datetime and to a private text, and no value to a rating and to a web address", () => {
+  it("gives an empty text to a datetime and to a private text, and no value to a rating and to a web address", () => {
     expect(
       newRowDefaults([
         { key: "closesAt", kind: "datetime" },
@@ -40,7 +40,7 @@ describe("newRowDefaults", () => {
     ).toEqual({ closesAt: "", notes: "", rating: null, url: null });
   });
 
-  test("gives a switch true only when its default is true", () => {
+  it("gives a switch true only when its default is true", () => {
     expect(
       newRowDefaults([
         { default: true, key: "on", kind: "switch" },
@@ -50,7 +50,7 @@ describe("newRowDefaults", () => {
     ).toEqual({ off: false, on: true, unset: false });
   });
 
-  test("gives a copy of the weekday list, and nothing without one", () => {
+  it("gives a copy of the weekday list, and nothing without one", () => {
     const field: FieldSpec = {
       default: WEEKDAYS,
       key: "days",
@@ -62,7 +62,7 @@ describe("newRowDefaults", () => {
     expect(values.days).not.toBe(field.default);
   });
 
-  test("leaves out each kind that a new row must give", () => {
+  it("leaves out each kind that a new row must give", () => {
     expect(
       newRowDefaults([
         { default: "x", key: "startDate", kind: "date" },
@@ -76,7 +76,7 @@ describe("newRowDefaults", () => {
 });
 
 describe("newRowDefaults over the record field lists", () => {
-  test("gives every listing default", () => {
+  it("gives every listing default", () => {
     expect(newRowDefaults(LISTING_FIELDS)).toEqual({
       active: true,
       assignBuiltSite: false,
@@ -111,7 +111,7 @@ describe("newRowDefaults over the record field lists", () => {
     });
   });
 
-  test("gives every group default", () => {
+  it("gives every group default", () => {
     expect(newRowDefaults(GROUP_FIELDS)).toEqual({
       description: "",
       hidden: false,

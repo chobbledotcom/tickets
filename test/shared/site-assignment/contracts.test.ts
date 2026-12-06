@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { ErrorCode } from "#shared/logger.ts";
 import {
@@ -65,7 +65,7 @@ const expectBlockedNotification = async (
 };
 
 describe("site assignment configuration contracts", () => {
-  test("requires every renewal-tier condition", () => {
+  it("requires every renewal-tier condition", () => {
     expect([
       isQualifyingTierListing(tierFields()),
       isQualifyingTierListing(tierFields({ assignBuiltSite: true })),
@@ -76,7 +76,7 @@ describe("site assignment configuration contracts", () => {
     ]).toEqual([true, false, false, false, false, false]);
   });
 
-  test("returns the complete builder-disabled error", async () => {
+  it("returns the complete builder-disabled error", async () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
 
     expect(await validateSiteAssignmentConfig([configEntry()])).toEqual({
@@ -91,7 +91,7 @@ describeWithEnv(
   "site assignment validation contracts",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("returns the complete invalid-months error", async () => {
+    it("returns the complete invalid-months error", async () => {
       expect(await validateSiteAssignmentConfig([configEntry(0)])).toEqual({
         listingId: 71,
         message: configMessage,
@@ -100,11 +100,11 @@ describeWithEnv(
       });
     });
 
-    test("reports invalid initial months after checkout", async () => {
+    it("reports invalid initial months after checkout", async () => {
       await expectBlockedNotification(configEntry(0), ErrorCode.DATA_INVALID);
     });
 
-    test("accepts an initial term of one month", async () => {
+    it("accepts an initial term of one month", async () => {
       await createTestListing({
         hidden: true,
         monthsPerUnit: 1,
@@ -116,7 +116,7 @@ describeWithEnv(
       });
     });
 
-    test("returns the complete missing-tier error", async () => {
+    it("returns the complete missing-tier error", async () => {
       expect(await validateSiteAssignmentConfig([configEntry()])).toEqual({
         message: configMessage,
         ok: false,
@@ -124,11 +124,11 @@ describeWithEnv(
       });
     });
 
-    test("reports a missing renewal tier after checkout", async () => {
+    it("reports a missing renewal tier after checkout", async () => {
       await expectBlockedNotification(configEntry(), ErrorCode.CONFIG_MISSING);
     });
 
-    test("picks the cheapest qualifying tier regardless of insert order", async () => {
+    it("picks the cheapest qualifying tier regardless of insert order", async () => {
       const cheap = await createTestListing({
         hidden: true,
         monthsPerUnit: 1,

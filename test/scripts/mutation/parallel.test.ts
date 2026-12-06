@@ -1,9 +1,9 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { inParallel } from "#scripts/mutation/parallel.ts";
 
 describe("the worker pool", () => {
-  test("gives every item's result in order, and each worker one item at a time", async () => {
+  it("gives every item's result in order, and each worker one item at a time", async () => {
     const items = Array.from({ length: 10 }, (_, index) => index);
     for (const count of [1, 3, 20]) {
       const workers = Array.from({ length: count }, (_, worker) => worker);
@@ -25,7 +25,7 @@ describe("the worker pool", () => {
     }
   });
 
-  test("returns no results when there is nothing to do", async () => {
+  it("returns no results when there is nothing to do", async () => {
     let calls = 0;
     const results = await inParallel([], [1, 2], () => {
       calls += 1;

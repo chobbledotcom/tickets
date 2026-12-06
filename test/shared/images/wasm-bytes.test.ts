@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ASSETS, readAsset } from "#shared/images/wasm-assets.ts";
 import {
   jpegDec,
@@ -35,18 +35,18 @@ const expectWasm = (bytes: Uint8Array): void => {
 };
 
 describe("jSquash wasm sidecars", () => {
-  test("declares package sidecar paths instead of repo-local wasm files", () => {
+  it("declares package sidecar paths instead of repo-local wasm files", () => {
     expect(ASSETS.map((asset) => asset.exportName)).toEqual(EXPECTED_EXPORTS);
     expect(ASSETS.map((asset) => asset.specifier)).toEqual(EXPECTED_SPECIFIERS);
   });
 
-  test("reads every declared sidecar through Deno package resolution", () => {
+  it("reads every declared sidecar through Deno package resolution", () => {
     for (const asset of ASSETS) {
       expectWasm(readAsset(asset));
     }
   });
 
-  test("public getters return the matching sidecar bytes", () => {
+  it("public getters return the matching sidecar bytes", () => {
     const getters: Record<ExportName, () => Uint8Array> = {
       jpegDec,
       pngDec,

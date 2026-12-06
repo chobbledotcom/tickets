@@ -11,7 +11,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -70,7 +70,7 @@ const hiddenOneMemberPackage = async () => {
 
 describeWithEnv("ticket view package grouping", { db: true }, () => {
   describe("rows a customer journey cannot produce", () => {
-    test("leaves a standalone row of a private package's listing uncollapsed", async () => {
+    it("leaves a standalone row of a private package's listing uncollapsed", async () => {
       // A private package's member has no public page, so only an operator's
       // own booking can carry the member with no package id on its row. That
       // row is not a package purchase and must render as itself rather than
@@ -85,7 +85,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
       assert(!body.includes("Kit Bag"));
     });
 
-    test("collapses the package half of a mixed token and leaves the rest", async () => {
+    it("collapses the package half of a mixed token and leaves the rest", async () => {
       // After an attendee merge one code can carry both a private package row
       // and an ordinary one. The package collapses (member concealed) while the
       // ordinary booking still renders — the mixed set must not fall back to a
@@ -111,7 +111,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
     });
   });
 
-  test("keeps two buyers of one package on separate cards and codes", async () => {
+  it("keeps two buyers of one package on separate cards and codes", async () => {
     // Cards bucket by (code, package), so two attendees sharing one private
     // package each collapse to their own card, keeping their own check-in
     // code. Bucketing on anything the two share would merge them and name the
@@ -158,7 +158,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
       return { group, made };
     };
 
-    test("shows the widest member's stay, whatever order the rows arrive in", async () => {
+    it("shows the widest member's stay, whatever order the rows arrive in", async () => {
       // A daily package books every member on one start date, and its members
       // can carry different fixed lengths — the widest covers the whole stay.
       // Booked narrow → widest → narrow, so the scan must both REPLACE a
@@ -203,7 +203,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
       );
     });
 
-    test("shows the stay that was booked, not the longest one on offer", async () => {
+    it("shows the stay that was booked, not the longest one on offer", async () => {
       // Both the widest-member pick and the label read the stay that was
       // stored — the facts the confirmation email renders — never the listing's
       // own duration_days, which is the longest stay it can sell.
@@ -279,7 +279,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
         [`packageQuantity${group.id}`]: "1",
       });
 
-    test("stamps the package id onto the booking row", async () => {
+    it("stamps the package id onto the booking row", async () => {
       // The standalone-versus-package distinction is a stored fact, not one the
       // ticket page infers, so the free path must thread the package id all the
       // way through to the write.
@@ -300,7 +300,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
       expect(Number(row.package_group_id)).toBe(group.id);
     });
 
-    test("ignores the member's own thank-you page", async () => {
+    it("ignores the member's own thank-you page", async () => {
       // With one member a package booking would otherwise fall through the
       // single-listing thank-you redirect and send the buyer to that member's
       // page, naming what the private package conceals.

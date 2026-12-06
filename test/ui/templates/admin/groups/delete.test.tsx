@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
 import {
   OWNER_SESSION,
@@ -13,7 +13,7 @@ const group = testGroup({ id: 5, name: "Autumn Tours", slug: "autumn-tours" });
 describe("adminGroupDeletePage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the heading, confirm copy, note, and prompt", () => {
+  it("renders the heading, confirm copy, note, and prompt", () => {
     const html = adminGroupDeletePage(group, OWNER_SESSION);
 
     expectIncludesAll(html, [
@@ -26,7 +26,7 @@ describe("adminGroupDeletePage", () => {
     ]);
   });
 
-  test("escapes the group name inside the confirm copy", () => {
+  it("escapes the group name inside the confirm copy", () => {
     const tricky = testGroup({
       id: 6,
       name: "Fish & Chips <b>",
@@ -39,14 +39,14 @@ describe("adminGroupDeletePage", () => {
     assert(!html.includes("Chips <b>"));
   });
 
-  test("renders a non-dangerous submit button", () => {
+  it("renders a non-dangerous submit button", () => {
     const html = adminGroupDeletePage(group, OWNER_SESSION);
 
     assert(!html.includes('<button class="danger" type="submit">'));
     expectIncludesAll(html, ["/icons.svg#check", "Delete Group"]);
   });
 
-  test("renders a rejected-submit error", () => {
+  it("renders a rejected-submit error", () => {
     const html = adminGroupDeletePage(
       group,
       OWNER_SESSION,

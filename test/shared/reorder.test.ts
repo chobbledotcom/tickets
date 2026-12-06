@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type MovePlace, moveKey } from "#shared/reorder.ts";
 
 describe("moveKey", () => {
@@ -42,12 +42,12 @@ describe("moveKey", () => {
       keys,
     ],
   ] as const) {
-    test(title, () => {
+    it(title, () => {
       expect(moveKey(keys, target, place, anchor)).toEqual(expected);
     });
   }
 
-  test("null when the row or the anchor is missing, or they are the same", () => {
+  it("null when the row or the anchor is missing, or they are the same", () => {
     expect(moveKey(keys, "listing:99", "before", "page:1")).toBeNull();
     expect(moveKey(keys, "page:1", "after", "listing:99")).toBeNull();
     expect(moveKey(keys, "page:1", "after", "page:1")).toBeNull();
@@ -64,7 +64,7 @@ describe("moveKey", () => {
         })),
       );
 
-  test("keeps every key exactly once for every move", () => {
+  it("keeps every key exactly once for every move", () => {
     for (const target of keys) {
       for (const { anchor, place } of movesOf(target)) {
         const order = moveKey(keys, target, place, anchor)!;
@@ -75,7 +75,7 @@ describe("moveKey", () => {
     }
   });
 
-  test("works over numeric row ids", () => {
+  it("works over numeric row ids", () => {
     expect(moveKey([10, 20, 30], 30, "before", 10)).toEqual([30, 10, 20]);
   });
 });

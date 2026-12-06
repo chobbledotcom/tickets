@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { printLineCounts } from "#scripts/line-counts-lib.ts";
 import { tempDir } from "#test-utils/files.ts";
 
 describe("line-counts", () => {
-  test("prints recursive line counts grouped by extension", async () => {
+  it("prints recursive line counts grouped by extension", async () => {
     using dir = tempDir();
     const root = dir.path;
     await Deno.mkdir(`${root}/nested`);

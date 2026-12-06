@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -14,7 +14,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/payment-provider (square)", () => {
-    test("sets provider to square", async () => {
+    it("sets provider to square", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/payment-provider",
         { paymentProvider: "square" },
@@ -26,7 +26,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/payment-provider", () => {
-    test("sets payment provider to stripe", async () => {
+    it("sets payment provider to stripe", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/payment-provider",
         { paymentProvider: "stripe" },
@@ -37,7 +37,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(redirectFormId(response)).toBe("settings-payment-provider");
     });
 
-    test("disables payment provider with none", async () => {
+    it("disables payment provider with none", async () => {
       await adminFormPost("/admin/settings/payment-provider", {
         paymentProvider: "stripe",
       });
@@ -52,7 +52,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.lastActivePaymentProvider).toBe("stripe");
     });
 
-    test("refuses a provider that cannot take the site currency", async () => {
+    it("refuses a provider that cannot take the site currency", async () => {
       settings.setForTest({ currency: "JPY" });
       try {
         const { response } = await adminFormPost(
@@ -71,7 +71,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("rejects invalid payment provider", async () => {
+    it("rejects invalid payment provider", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/payment-provider",
         { paymentProvider: "invalid-provider" },
@@ -84,7 +84,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("payment provider POST without payment_provider field uses empty fallback", async () => {
+    it("payment provider POST without payment_provider field uses empty fallback", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/payment-provider",
       );
@@ -96,7 +96,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    test("requires ambiguous existing payments to be recovered before enabling sales", async () => {
+    it("requires ambiguous existing payments to be recovered before enabling sales", async () => {
       await settings.update.stripe.secretKey("sk_test_ambiguous");
       await settings.update.square.accessToken("square-ambiguous");
       await settings.update.setPaymentProviderNone();
@@ -114,7 +114,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.paymentProvider).toBeNull();
     });
 
-    test("does not change the provider while another settings task runs", async () => {
+    it("does not change the provider while another settings task runs", async () => {
       await settings.update.currentTask("custom-domain");
       try {
         const { response } = await adminFormPost(
@@ -129,7 +129,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("does not apply a provider choice from a stale settings page", async () => {
+    it("does not apply a provider choice from a stale settings page", async () => {
       const staleVersion = await getCurrentSettingsVersion();
       await settings.update.theme("dark");
 
@@ -149,7 +149,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.paymentProvider).toBeNull();
     });
 
-    test("rejects a malformed settings revision", async () => {
+    it("rejects a malformed settings revision", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/payment-provider",
         { paymentProvider: "stripe", settingsVersion: "not-a-number" },
@@ -163,7 +163,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.paymentProvider).toBeNull();
     });
 
-    test("recovers the provider for old payments without enabling sales", async () => {
+    it("recovers the provider for old payments without enabling sales", async () => {
       await settings.update.stripe.secretKey("sk_test_recovery");
       await settings.update.square.accessToken("square-recovery");
       await settings.update.setPaymentProviderNone();
@@ -192,7 +192,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.paymentProvider).toBe("stripe");
     });
 
-    test("claims the payment-provider task lock while recovering", async () => {
+    it("claims the payment-provider task lock while recovering", async () => {
       await settings.update.stripe.secretKey("sk_test_task_name");
       await settings.update.square.accessToken("square-task-name");
       await settings.update.setPaymentProviderNone();
@@ -216,7 +216,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("does not recover while another settings task runs", async () => {
+    it("does not recover while another settings task runs", async () => {
       await settings.update.stripe.secretKey("sk_test_recovery");
       await settings.update.square.accessToken("square-recovery");
       await settings.update.setPaymentProviderNone();
@@ -234,7 +234,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       }
     });
 
-    test("rejects recovery through a provider without saved credentials", async () => {
+    it("rejects recovery through a provider without saved credentials", async () => {
       await settings.update.stripe.secretKey("sk_test_recovery");
       await settings.update.setPaymentProviderNone();
 
@@ -248,7 +248,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.lastActivePaymentProvider).toBeNull();
     });
 
-    test("rejects a stale recovery post after sales were enabled", async () => {
+    it("rejects a stale recovery post after sales were enabled", async () => {
       await settings.update.stripe.secretKey("sk_test_active");
       await settings.update.paymentProvider("stripe");
       await settings.update.square.accessToken("square-stale-recovery");
@@ -268,7 +268,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     });
   });
 
-  test("logs activity when payment provider is set", async () => {
+  it("logs activity when payment provider is set", async () => {
     await adminFormPost("/admin/settings/payment-provider", {
       paymentProvider: "stripe",
     });
@@ -279,7 +279,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("logs activity when payment provider is disabled", async () => {
+  it("logs activity when payment provider is disabled", async () => {
     await adminFormPost("/admin/settings/payment-provider", {
       paymentProvider: "none",
     });

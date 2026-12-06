@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
@@ -33,7 +33,7 @@ describeWithEnv(
     describe("GET /order with a selection (redirect into the booking page)", () => {
       enablePublicOrder();
 
-      test("redirects one selected item into its pre-filled booking page", async () => {
+      it("redirects one selected item into its pre-filled booking page", async () => {
         const item = await createTestListing({
           maxQuantity: 5,
           name: "Widget",
@@ -42,7 +42,7 @@ describeWithEnv(
         expectRedirect(response, `/ticket/${item.slug}?q_${item.id}=1`);
       });
 
-      test("redirects multiple items to the multi-listing booking page", async () => {
+      it("redirects multiple items to the multi-listing booking page", async () => {
         const a = await createTestListing({ name: "Alpha" });
         const b = await createTestListing({ name: "Bravo" });
         const location = expectRedirect(await selectOrder([a.id, b.id]));
@@ -54,7 +54,7 @@ describeWithEnv(
         ]);
       });
 
-      test("pre-fills a minimum-quantity listing at its minimum, not one", async () => {
+      it("pre-fills a minimum-quantity listing at its minimum, not one", async () => {
         // The booking page offers no quantity below the minimum, so a pre-fill
         // of one would lose the buyer's selection on arrival.
         const item = await createTestListing({
@@ -66,7 +66,7 @@ describeWithEnv(
         expectRedirect(response, `/ticket/${item.slug}?q_${item.id}=3`);
       });
 
-      test("names a minimum-quantity listing in the URL but pre-fills nothing when too few remain", async () => {
+      it("names a minimum-quantity listing in the URL but pre-fills nothing when too few remain", async () => {
         const item = await createTestListing({
           maxAttendees: 5,
           maxQuantity: 5,
@@ -85,7 +85,7 @@ describeWithEnv(
         expect(location).toBe(`/ticket/${item.slug}`);
       });
 
-      test("includes a sold-out pick as a slug but does not pre-fill it", async () => {
+      it("includes a sold-out pick as a slug but does not pre-fill it", async () => {
         const open = await createTestListing({ name: "In Stock" });
         const sold = await createTestListing({
           maxAttendees: 1,
@@ -98,14 +98,14 @@ describeWithEnv(
         assert(!location.includes(`q_${sold.id}=1`));
       });
 
-      test("redirects with no pre-fill when every pick is sold out", async () => {
+      it("redirects with no pre-fill when every pick is sold out", async () => {
         const sold = await createTestListing({ maxAttendees: 1, name: "Gone" });
         await createTestAttendee(sold.id, sold.slug, "Buyer", "b@example.com");
         const location = expectRedirect(await selectOrder([sold.id]));
         expect(location).toBe(`/ticket/${sold.slug}`);
       });
 
-      test("ignores ids that are not bookable listings and shows the gallery", async () => {
+      it("ignores ids that are not bookable listings and shows the gallery", async () => {
         await createTestListing({ name: "Only Me" });
         // No valid selection → fall through to the gallery, not a redirect.
         const response = await handleRequest(
@@ -114,7 +114,7 @@ describeWithEnv(
         expectStatus(200)(response);
       });
 
-      test("drops a crafted package id that names no bookable package", async () => {
+      it("drops a crafted package id that names no bookable package", async () => {
         const solo = await createTestListing({ name: "Lantern" });
         const location = expectRedirect(
           await handleRequest(
@@ -125,7 +125,7 @@ describeWithEnv(
         expect(location).toBe(`/ticket/${solo.slug}?q_${solo.id}=1`);
       });
 
-      test("redirects a package pick to its booking page without a pre-fill", async () => {
+      it("redirects a package pick to its booking page without a pre-fill", async () => {
         const group = await createTestGroup({
           isPackage: true,
           name: "Camp Bundle",
@@ -139,7 +139,7 @@ describeWithEnv(
         expect(expectRedirect(response)).toBe(`/ticket/${group.slug}`);
       });
 
-      test("orders the booking page's slugs by when things were added", async () => {
+      it("orders the booking page's slugs by when things were added", async () => {
         const group = await createTestGroup({
           isPackage: true,
           name: "Camp Bundle",
@@ -160,7 +160,7 @@ describeWithEnv(
         );
       });
 
-      test("a tampered order value cannot smuggle an unselected item along", async () => {
+      it("a tampered order value cannot smuggle an unselected item along", async () => {
         const chosen = await createTestListing({ name: "Chosen" });
         const other = await createTestListing({ name: "Unchosen" });
         const location = expectRedirect(
@@ -173,7 +173,7 @@ describeWithEnv(
         expect(location).toBe(`/ticket/${chosen.slug}?q_${chosen.id}=1`);
       });
 
-      test("carries the chosen date into the booking page", async () => {
+      it("carries the chosen date into the booking page", async () => {
         const daily = await createDailyTestListing({ name: "Day Pass" });
         const date = orderDate();
         const location = expectRedirect(
@@ -190,7 +190,7 @@ describeWithEnv(
     describe("GET /order/availability (live evaluation)", () => {
       enablePublicOrder();
 
-      test("is gated like the order page", async () => {
+      it("is gated like the order page", async () => {
         await settings.update.orderEnabled(false);
         const response = await handleRequest(
           mockRequest("/order/availability"),
@@ -198,7 +198,7 @@ describeWithEnv(
         expectStatus(404)(response);
       });
 
-      test("greys a card whose capacity the visitor's own pick holds, naming it", async () => {
+      it("greys a card whose capacity the visitor's own pick holds, naming it", async () => {
         const shared = await createTestGroup({
           maxAttendees: 1,
           name: "One Slot",
@@ -226,7 +226,7 @@ describeWithEnv(
         });
       });
 
-      test("asks for a date before judging date-needing picks", async () => {
+      it("asks for a date before judging date-needing picks", async () => {
         const chosen = await createDailyTestListing({ name: "Boat Day" });
         const other = await createDailyTestListing({ name: "Kayak Day" });
 
@@ -247,7 +247,7 @@ describeWithEnv(
         });
       });
 
-      test("a fixed multi-day booking is judged across its whole span", async () => {
+      it("a fixed multi-day booking is judged across its whole span", async () => {
         // The 2-day pass occupies its start date AND the next day; with day two
         // already full, a booking starting today can never fit — the card must
         // read sold out for that date, matching what the form would enforce.
@@ -296,7 +296,7 @@ describeWithEnv(
         });
       });
 
-      test("a shared group pool is judged across the selections' spans", async () => {
+      it("a shared group pool is judged across the selections' spans", async () => {
         // Two 2-day barges share a group capped at 3. A one-day hire already
         // loads the group's SECOND day with 2 units, so only 1 unit fits on
         // every day a 2-day booking starting today occupies. Selecting one
@@ -350,7 +350,7 @@ describeWithEnv(
         });
       });
 
-      test("a date the calendar cannot serve reads as sold out for that day", async () => {
+      it("a date the calendar cannot serve reads as sold out for that day", async () => {
         const daily = await createDailyTestListing({
           maximumDaysAfter: 1,
           name: "Near Pass",

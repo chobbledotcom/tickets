@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   LIST,
   listedRedirects,
@@ -57,7 +57,7 @@ describeWithEnv("redirects never chain", { db: true }, () => {
       ["in order", PAIRS],
       ["in reverse", [...PAIRS].reverse()],
     ] as const) {
-      test(`adds ${name} leave no chain`, async () => {
+      it(`adds ${name} leave no chain`, async () => {
         const app = await shopWith();
         for (const [from, to] of pairs) {
           await app.submit(`${LIST}/new`, { fromPath: from, toUrl: to }, LIST);

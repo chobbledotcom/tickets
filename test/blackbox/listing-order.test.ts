@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -52,7 +52,7 @@ const order = async (app: App): Promise<number[]> =>
   shownIds((await app.get(LIST)).html);
 
 describeWithEnv("listing order", { db: true }, () => {
-  test("the up arrow moves a listing before the one above", async () => {
+  it("the up arrow moves a listing before the one above", async () => {
     const { app, listings } = await openShop();
 
     const moved = await move(app, listings.charlie, "before", listings.bravo);
@@ -65,7 +65,7 @@ describeWithEnv("listing order", { db: true }, () => {
     ]);
   });
 
-  test("a drop moves a listing several places, beside a listing a filter can hide", async () => {
+  it("a drop moves a listing several places, beside a listing a filter can hide", async () => {
     const { app, listings } = await openShop();
 
     await move(app, listings.alpha, "after", listings.charlie);
@@ -77,7 +77,7 @@ describeWithEnv("listing order", { db: true }, () => {
     ]);
   });
 
-  test("a new listing shows first, before the moved ones", async () => {
+  it("a new listing shows first, before the moved ones", async () => {
     const { add, app, listings } = await openShop();
     await move(app, listings.alpha, "after", listings.bravo);
 
@@ -91,7 +91,7 @@ describeWithEnv("listing order", { db: true }, () => {
     ]);
   });
 
-  test("brings the owner back to the page with its filters", async () => {
+  it("brings the owner back to the page with its filters", async () => {
     const { app, listings } = await openShop();
 
     const moved = await move(app, listings.alpha, "after", listings.bravo, {
@@ -101,7 +101,7 @@ describeWithEnv("listing order", { db: true }, () => {
     expect(moved.location).toMatch(/^\/admin\/listings\?type=standard&flash=/);
   });
 
-  test("only the listings page offers the moves", async () => {
+  it("only the listings page offers the moves", async () => {
     const { app } = await openShop();
 
     const [listingsPage, dashboard] = await Promise.all([

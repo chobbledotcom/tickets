@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
 
     afterEach(hostEmail.resetOverride);
 
-    test("sends the exact single-site setup message", async () => {
+    it("sends the exact single-site setup message", async () => {
       const body = await sendSetupEmail(["A"]);
       expect(body.subject).toBe("Your new site is ready");
       expect(body.html).toBe(
@@ -43,7 +43,7 @@ describeWithEnv(
       );
     });
 
-    test("separates every site in the exact multi-site setup message", async () => {
+    it("separates every site in the exact multi-site setup message", async () => {
       const body = await sendSetupEmail(["A", "B"]);
       expect(body.subject).toBe("Your 2 new sites are ready");
       expect(body.html).toBe(
@@ -54,7 +54,7 @@ describeWithEnv(
       );
     });
 
-    test("a no-quantity line books no site and sends no email", async () => {
+    it("a no-quantity line books no site and sends no email", async () => {
       using fetchStub = stubFetch(new Response());
       using _secret = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),
@@ -76,7 +76,7 @@ describeWithEnv(
       expect(fetchStub.calls).toEqual([]);
     });
 
-    test("one email names every plan listing a multi-listing buyer booked", async () => {
+    it("one email names every plan listing a multi-listing buyer booked", async () => {
       using fetchStub = stubFetch(new Response());
       using _secret = stub(bunnyCdnApi, "setEdgeScriptSecret", () =>
         Promise.resolve({ ok: true as const }),

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
@@ -68,7 +68,7 @@ describeWithEnv(
       return { child, metadata, parent };
     };
 
-    test("a hidden package booking completes (member name never leaks in the flow)", async () => {
+    it("a hidden package booking completes (member name never leaks in the flow)", async () => {
       const { group, listing } = await setupPackage();
       await records.groups.update(group.id, { hidePackageListings: true });
       // A normal hidden-package session: it processes, exercising the path that
@@ -83,7 +83,7 @@ describeWithEnv(
       );
     });
 
-    test("a standalone session completes after its listing joins a concealing package", async () => {
+    it("a standalone session completes after its listing joins a concealing package", async () => {
       const { group, listing } = await setupPackage();
       await records.groups.update(group.id, { hidePackageListings: true });
       await runWebhook(
@@ -101,7 +101,7 @@ describeWithEnv(
       );
     });
 
-    test("a standalone session for a child whose bookable_alone was cleared is refunded, not booked", async () => {
+    it("a standalone session for a child whose bookable_alone was cleared is refunded, not booked", async () => {
       await setupStripe();
       // The child was `bookable_alone` when the buyer opened a STANDALONE checkout
       // for it; the operator then cleared the flag. The parent/child EDGE is
@@ -124,7 +124,7 @@ describeWithEnv(
       );
     });
 
-    test("a standalone session for a still-bookable_alone child completes normally", async () => {
+    it("a standalone session for a still-bookable_alone child completes normally", async () => {
       await setupStripe();
       // The contrast: the flag is STILL set, so the standalone child books
       // normally — the guard must not fire on a flag that never changed.
@@ -142,7 +142,7 @@ describeWithEnv(
       );
     });
 
-    test("a mixed folded+standalone child order refunds once the flag clears", async () => {
+    it("a mixed folded+standalone child order refunds once the flag clears", async () => {
       await setupStripe();
       // The child was bookable-on-its-own: the buyer booked two units under
       // /ticket/<parent+child> — one folded under the parent (an allocation) and one
@@ -159,7 +159,7 @@ describeWithEnv(
       );
     });
 
-    test("a fully-folded child order still completes after the flag clears", async () => {
+    it("a fully-folded child order still completes after the flag clears", async () => {
       await setupStripe();
       // Every child unit is allocated under the parent (no standalone remainder), so
       // clearing the flag leaves nothing standalone to leak — the order completes.

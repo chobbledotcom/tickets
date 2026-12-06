@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   type ChargeMoney,
   chargeMoneyRead,
@@ -14,7 +14,7 @@ import {
 } from "#test-utils/payment-state.ts";
 
 describe("what a refund says about the money going back", () => {
-  test("keeps completed, pending, and failed refunds on a charge", () => {
+  it("keeps completed, pending, and failed refunds on a charge", () => {
     const refunds = [
       { amount: gbp(100), status: "completed" },
       {
@@ -50,14 +50,14 @@ describe("what a refund says about the money going back", () => {
     [{ amount: noMoney, status: "pending" }, false],
     [{ amount: noMoney, reason: "not_observed", status: "failed" }, true],
   ] as const satisfies readonly (readonly [RefundObservation, boolean])[]) {
-    test(`${allowed ? "keeps" : "refuses"} a ${refund.status} refund for no money`, () => {
+    it(`${allowed ? "keeps" : "refuses"} a ${refund.status} refund for no money`, () => {
       expect(chargeMoneyRead(100, "GBP", 0, [refund]).status === "found").toBe(
         allowed,
       );
     });
   }
 
-  test("keeps a pending refund when the provider names no refund of its own", () => {
+  it("keeps a pending refund when the provider names no refund of its own", () => {
     const charge = chargeMoneyRead(100, "GBP", 0, [
       { amount: gbp(100), status: "pending" },
     ]);
@@ -72,7 +72,7 @@ describe("what a refund says about the money going back", () => {
     });
   });
 
-  test("refuses a charge that took no money at all", () => {
+  it("refuses a charge that took no money at all", () => {
     // Nothing was ever taken, so there is no money a refund could be measured
     // against.
     expect(chargeMoneyRead(0, "GBP", 0, [])).toEqual({
@@ -81,7 +81,7 @@ describe("what a refund says about the money going back", () => {
     });
   });
 
-  test("names malformed provider money instead of hiding it as no charge", () => {
+  it("names malformed provider money instead of hiding it as no charge", () => {
     expect(chargeMoneyRead("not money", "GBP", 0)).toEqual({
       reason: "malformed_money",
       status: "invalid",
@@ -174,7 +174,7 @@ describe("what a refund says about the money going back", () => {
   ];
 
   for (const [name, charge, addsUp] of captureCases) {
-    test(`${addsUp ? "accepts" : "refuses"} ${name}`, () => {
+    it(`${addsUp ? "accepts" : "refuses"} ${name}`, () => {
       expect(refundMoneyMatchesCapture(charge)).toBe(addsUp);
     });
   }

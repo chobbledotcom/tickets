@@ -11,7 +11,7 @@
 
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getOverlappingBookings } from "#db/attendees/overlap.ts";
 import { dateToRange } from "#db/capacity.ts";
@@ -137,34 +137,34 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
     };
   };
 
-  test("lists other attendees' overlapping bookings, earliest start first", async () => {
+  it("lists other attendees' overlapping bookings, earliest start first", async () => {
     const f = await overlapFixture();
     // `before` was created after `inside`, so it has the higher id but the
     // earlier date — this only equals [before, inside] under a start_at sort.
     expect(f.ids).toEqual([f.before, f.inside]);
   });
 
-  test("excludes the queried attendee's own overlapping booking", async () => {
+  it("excludes the queried attendee's own overlapping booking", async () => {
     const f = await overlapFixture();
     assert(!f.ids.includes(f.self));
   });
 
-  test("excludes a booking ending exactly when the window starts", async () => {
+  it("excludes a booking ending exactly when the window starts", async () => {
     const f = await overlapFixture();
     assert(!f.ids.includes(f.adjacentBefore));
   });
 
-  test("excludes a booking starting exactly when the window ends", async () => {
+  it("excludes a booking starting exactly when the window ends", async () => {
     const f = await overlapFixture();
     assert(!f.ids.includes(f.adjacentAfter));
   });
 
-  test("excludes a booking whose range is entirely outside the window", async () => {
+  it("excludes a booking whose range is entirely outside the window", async () => {
     const f = await overlapFixture();
     assert(!f.ids.includes(f.far));
   });
 
-  test("returns each overlapping booking's listing, quantity, and stored range", async () => {
+  it("returns each overlapping booking's listing, quantity, and stored range", async () => {
     const f = await overlapFixture();
     const range = dateToRange("2030-03-11", 1);
     expect(f.results.find((row) => row.attendee_id === f.inside)).toMatchObject(
@@ -179,7 +179,7 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
   });
 
   for (const { breakHold, name } of EXCLUSION_CASES) {
-    test(name, async () => {
+    it(name, async () => {
       const daily = await createDailyTestListing({ maxAttendees: 50 });
       const held = await bookOne("Held Booking", daily.id, {
         date: "2030-03-10",
@@ -190,7 +190,7 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
     });
   }
 
-  test("includes an overlapper booked on a different listing", async () => {
+  it("includes an overlapper booked on a different listing", async () => {
     const listingA = await createDailyTestListing({ maxAttendees: 50 });
     const listingB = await createDailyTestListing({ maxAttendees: 50 });
     const current = await bookOne("Current On A", listingA.id, {
@@ -206,7 +206,7 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
     assertArrayIncludes(await overlappingIds(current), [onB]);
   });
 
-  test("returns every overlapping row of an attendee with several bookings", async () => {
+  it("returns every overlapping row of an attendee with several bookings", async () => {
     const listingA = await createDailyTestListing({ maxAttendees: 50 });
     const listingB = await createDailyTestListing({ maxAttendees: 50 });
     const multi = await makeAttendee("Two Bookings", [
@@ -222,7 +222,7 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
     );
   });
 
-  test("excludes a date-less booking, keeping only the dated overlapper", async () => {
+  it("excludes a date-less booking, keeping only the dated overlapper", async () => {
     const standard = await createTestListing({ maxAttendees: 10 });
     const dateless = await bookOne("Dateless", standard.id);
     const daily = await createDailyTestListing({ maxAttendees: 50 });

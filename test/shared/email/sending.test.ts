@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import {
   EMAIL_PROVIDER_LABELS,
@@ -38,14 +38,14 @@ describe("sendEmail", () => {
     return body;
   };
 
-  test("sends no signal when the caller passes none", async () => {
+  it("sends no signal when the caller passes none", async () => {
     await sendEmail(testEmailConfig, minimalEmailMessage);
 
     const [, init] = fetch.getFetchArgs();
     expect(init?.signal).toBe(null);
   });
 
-  test("carries the caller's signal into the request", async () => {
+  it("carries the caller's signal into the request", async () => {
     const controller = new AbortController();
 
     await sendEmail(testEmailConfig, minimalEmailMessage, controller.signal);
@@ -54,7 +54,7 @@ describe("sendEmail", () => {
     expect(init?.signal).toBe(controller.signal);
   });
 
-  test("reports a cancelled send as undelivered instead of throwing", async () => {
+  it("reports a cancelled send as undelivered instead of throwing", async () => {
     const controller = new AbortController();
     fetch.restubFetch((_url, init) => {
       controller.abort();
@@ -72,7 +72,7 @@ describe("sendEmail", () => {
     expect(delivery.delivered).toBe(false);
   });
 
-  test("sends via Resend with correct URL, headers, and body", async () => {
+  it("sends via Resend with correct URL, headers, and body", async () => {
     const msg: EmailMessage = {
       html: "<p>Hi</p>",
       replyTo: validEmail("reply@test.com"),
@@ -99,7 +99,7 @@ describe("sendEmail", () => {
     expect(body.text).toBe("Hi");
   });
 
-  test("sends via Postmark with correct URL, headers, and body", async () => {
+  it("sends via Postmark with correct URL, headers, and body", async () => {
     await sendWithProvider("postmark", {
       html: "<p>Hi</p>",
       subject: "Test",
@@ -122,7 +122,7 @@ describe("sendEmail", () => {
     );
   });
 
-  test("sends via SendGrid with correct URL, headers, and body", async () => {
+  it("sends via SendGrid with correct URL, headers, and body", async () => {
     const msg: EmailMessage = {
       html: "<p>Hi</p>",
       replyTo: validEmail("reply@test.com"),
@@ -149,7 +149,7 @@ describe("sendEmail", () => {
     });
   });
 
-  test("sends via SendGrid without reply_to when not provided", async () => {
+  it("sends via SendGrid without reply_to when not provided", async () => {
     await sendWithProvider("sendgrid", {
       html: "<p>Hi</p>",
       subject: "Test",
@@ -160,7 +160,7 @@ describe("sendEmail", () => {
     expect(fetch.getFetchJsonBody().reply_to).toBe(undefined);
   });
 
-  test("sends via Mailgun (US) with correct URL, headers, and FormData body", async () => {
+  it("sends via Mailgun (US) with correct URL, headers, and FormData body", async () => {
     await sendWithProvider("mailgun-us", {
       ...plainMsg,
       replyTo: validEmail("reply@test.com"),
@@ -176,13 +176,13 @@ describe("sendEmail", () => {
     expect(body.get("h:Reply-To")).toBe("reply@test.com");
   });
 
-  test("sends via Mailgun (EU) with EU API endpoint", async () => {
+  it("sends via Mailgun (EU) with EU API endpoint", async () => {
     await sendWithProvider("mailgun-eu", plainMsg);
 
     expectMailgunRequest("https://api.eu.mailgun.net/v3/example.com/messages");
   });
 
-  test("sends via Mailgun without h:Reply-To when not provided", async () => {
+  it("sends via Mailgun without h:Reply-To when not provided", async () => {
     await sendWithProvider("mailgun-us", {
       html: "<p>Hi</p>",
       subject: "Test",
@@ -194,7 +194,7 @@ describe("sendEmail", () => {
   });
 });
 
-test("email providers have display labels", () => {
+it("email providers have display labels", () => {
   expect(EMAIL_PROVIDER_LABELS).toEqual({
     "mailgun-eu": "Mailgun (EU)",
     "mailgun-us": "Mailgun (US)",
@@ -207,7 +207,7 @@ test("email providers have display labels", () => {
 describe("sendTestEmail", () => {
   const fetch = useFetchStub();
 
-  test("sends the translated test message", async () => {
+  it("sends the translated test message", async () => {
     const delivery = await sendTestEmail(
       testEmailConfig,
       validEmail("admin@test.com"),

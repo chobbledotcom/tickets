@@ -9,7 +9,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { packageQuantityFieldName } from "#booking/tree.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -51,7 +51,7 @@ const sorted = (ids: Iterable<number>): number[] =>
 
 describeWithEnv("prepareOrder", { db: true }, () => {
   describe("refusing a form it cannot price", () => {
-    test("refuses a standalone count above the live limit and books nothing", async () => {
+    it("refuses a standalone count above the live limit and books nothing", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         maxQuantity: 3,
@@ -65,7 +65,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("refuses a package count above the live limit and books nothing", async () => {
+    it("refuses a package count above the live limit and books nothing", async () => {
       const { ctx, group, member } = await hiddenPackageWithMember();
       const form = quantityForm({}, { [group.id]: 6 });
 
@@ -76,7 +76,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect((await getAttendeesRaw(member.id)).length).toBe(0);
     });
 
-    test("refuses an order that selected no tickets", async () => {
+    it("refuses an order that selected no tickets", async () => {
       const { ctx, listing } = await oneListingTicketContext();
       const result = await prepareOrder(ctx, quantityForm({ [listing.id]: 0 }));
       expect(result.ok).toBe(false);
@@ -84,7 +84,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect(result.error).toBe("Please select at least one ticket");
     });
 
-    test("names a mixed package member by its chosen path", async () => {
+    it("names a mixed package member by its chosen path", async () => {
       const group = await createHiddenPackageGroup("Mystery Box");
       const member = await createDailyTestListing({
         customisableDays: true,
@@ -119,7 +119,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
   });
 
   describe("the order's lines", () => {
-    test("carries one line per chosen listing", async () => {
+    it("carries one line per chosen listing", async () => {
       const first = await createTestListing({
         maxAttendees: 5,
         maxQuantity: 5,
@@ -140,7 +140,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect(firstLine?.quantity).toBe(2);
     });
 
-    test("leaves out a listing the buyer chose none of", async () => {
+    it("leaves out a listing the buyer chose none of", async () => {
       const chosen = await createTestListing({ maxAttendees: 5 });
       const ignored = await createTestListing({ maxAttendees: 5 });
       const { items } = await preparedOrder([chosen.id, ignored.id], {
@@ -153,7 +153,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
   });
 
   describe("the answer scope", () => {
-    test("names exactly the listings the order has a line for", async () => {
+    it("names exactly the listings the order has a line for", async () => {
       const first = await createTestListing({ maxAttendees: 5 });
       const second = await createTestListing({
         maxAttendees: 5,
@@ -169,7 +169,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       );
     });
 
-    test("leaves out a listing the buyer chose none of", async () => {
+    it("leaves out a listing the buyer chose none of", async () => {
       const chosen = await createTestListing({
         maxAttendees: 5,
         maxQuantity: 5,
@@ -184,7 +184,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect(info.selectedListingIds.has(ignored.id)).toBe(false);
     });
 
-    test("names a listing that every one of its lines can be priced by", async () => {
+    it("names a listing that every one of its lines can be priced by", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         maxQuantity: 5,
@@ -202,7 +202,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
     });
   });
   describe("the booking date", () => {
-    test("carries a date the page offers", async () => {
+    it("carries a date the page offers", async () => {
       const listing = await createDailyTestListing({ maxQuantity: 5 });
       const offered = (await bookableStartDates(listing.id))[0]!;
       const ctx = await ticketContext([listing.id]);
@@ -213,7 +213,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect(result.pricingParams.date).toBe(offered);
     });
 
-    test("refuses a date the page does not offer", async () => {
+    it("refuses a date the page does not offer", async () => {
       const listing = await createDailyTestListing({ maxQuantity: 5 });
       const ctx = await ticketContext([listing.id]);
       const form = quantityForm({ [listing.id]: 1 });
@@ -225,7 +225,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
   });
 
   describe("questions the buyer must answer", () => {
-    test("refuses an order that left an active question unanswered", async () => {
+    it("refuses an order that left an active question unanswered", async () => {
       const listing = await createTestListing({ maxAttendees: 5 });
       await createQuestionWithAnswer([listing.id]);
       const ctx = await ticketContext([listing.id]);
@@ -236,7 +236,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
   });
 
   describe("the promo code", () => {
-    test("carries the code the buyer typed", async () => {
+    it("carries the code the buyer typed", async () => {
       const { ctx, listing } = await oneListingTicketContext();
       const form = quantityForm({ [listing.id]: 1 });
       form.set("promoCode", "SAVE10");
@@ -247,7 +247,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
   });
 
   describe("the thank-you page a booking lands on", () => {
-    test("uses a single listing's own thank-you page", async () => {
+    it("uses a single listing's own thank-you page", async () => {
       const listing = await createTestListing({
         maxAttendees: 5,
         thankYouUrl: "https://example.com/listing-thanks",
@@ -263,13 +263,13 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       );
     });
 
-    test("uses none when the cart holds more than one listing", async () => {
+    it("uses none when the cart holds more than one listing", async () => {
       const { ctx } = await twoListingContext();
 
       expect(singleListingThankYouUrl(ctx, [])).toBeNull();
     });
 
-    test("uses none for a hidden package's only member", async () => {
+    it("uses none for a hidden package's only member", async () => {
       const group = await createHiddenPackageGroup("Mystery Box");
       const member = await createTestListing({
         groupId: group.id,
@@ -294,7 +294,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       ).toBeNull();
     });
 
-    test("uses a package member's URL for its standalone path", async () => {
+    it("uses a package member's URL for its standalone path", async () => {
       const group = await createHiddenPackageGroup("Mystery Box");
       const member = await createTestListing({
         groupId: group.id,
@@ -318,7 +318,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       ).toBe("https://example.com/separate");
     });
 
-    test("keeps the standalone URL when both paths are selected", async () => {
+    it("keeps the standalone URL when both paths are selected", async () => {
       const group = await createHiddenPackageGroup("Mystery Box");
       const member = await createTestListing({
         groupId: group.id,
@@ -338,7 +338,7 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       );
     });
 
-    test("a folded child does not reveal a concealed parent's URL", async () => {
+    it("a folded child does not reveal a concealed parent's URL", async () => {
       const group = await createHiddenPackageGroup("Mystery Box");
       const member = await createTestListing({
         groupId: group.id,

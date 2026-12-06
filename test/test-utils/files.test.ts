@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   directoryNames,
   pathExists,
@@ -9,7 +9,7 @@ import {
 } from "#test-utils/files.ts";
 
 describe("temporary paths", () => {
-  test("lists directory entry names in order", () =>
+  it("lists directory entry names in order", () =>
     withTempDir(async (path) => {
       await Deno.writeTextFile(`${path}/second.txt`, "second");
       await Deno.mkdir(`${path}/first`);
@@ -17,7 +17,7 @@ describe("temporary paths", () => {
       expect(await directoryNames(path)).toEqual(["first", "second.txt"]);
     }));
 
-  test("removes a directory and everything inside it on disposal", async () => {
+  it("removes a directory and everything inside it on disposal", async () => {
     const dir = tempDir({ prefix: "tickets-files-test-" });
     const path = dir.path;
     await Deno.writeTextFile(`${path}/nested.txt`, "test");
@@ -28,7 +28,7 @@ describe("temporary paths", () => {
     expect(() => dir.dispose()).not.toThrow();
   });
 
-  test("removes a file after its callback", async () => {
+  it("removes a file after its callback", async () => {
     let path = "";
     await withTempFile(async (tempPath) => {
       path = tempPath;
@@ -38,7 +38,7 @@ describe("temporary paths", () => {
     expect(await pathExists(path)).toBe(false);
   });
 
-  test("removes a directory after its callback throws", async () => {
+  it("removes a directory after its callback throws", async () => {
     let path = "";
     await expect(
       withTempDir((tempPath) => {

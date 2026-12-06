@@ -7,7 +7,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { refundOwnerChoices } from "#payment/refund-authority-choice.ts";
 import type { RefundAuthorityState } from "#payment/refund-authority-state.ts";
 import {
@@ -61,7 +61,7 @@ describe("the refund machine table", () => {
     registerTableChecks(REFUND_SPEC, { events: 15, nodes: 9, shapes: 28 });
   });
 
-  test("the representatives cover every stored state kind", () => {
+  it("the representatives cover every stored state kind", () => {
     const kinds = new Set(
       REFUND_NODES.flatMap(({ reps }) => reps.map(({ state }) => state.kind)),
     );
@@ -75,23 +75,23 @@ describe("the refund machine table", () => {
     ]);
   });
 
-  test("recorded is terminal: the table declares no move out of it", () => {
+  it("recorded is terminal: the table declares no move out of it", () => {
     expect(EXPECTED_MOVES.recorded).toEqual({});
   });
 
-  test("only the two sends move money", () => {
+  it("only the two sends move money", () => {
     expect(
       REFUND_EVENTS.filter(({ movesMoney }) => movesMoney).map(({ id }) => id),
     ).toEqual(["arm", "replay"]);
   });
 
-  test("every event's map key follows the machine's own naming", () => {
+  it("every event's map key follows the machine's own naming", () => {
     for (const event of REFUND_EVENTS) {
       expect(event.labelKey, event.id).toBe(`schema.refund.edge.${event.id}`);
     }
   });
 
-  test("fresh not-sent evidence advances the revision fence by one", () => {
+  it("fresh not-sent evidence advances the revision fence by one", () => {
     // The engine passes evidenceRevision + 1 when a fresh read proves the
     // send never left; a replayed judgment must never reuse the old fence.
     const provedNotSent = REFUND_EVENTS.find(
@@ -105,7 +105,7 @@ describe("the refund machine table", () => {
     }
   });
 
-  test("the table's owner exits are exactly the choices the code admits", () => {
+  it("the table's owner exits are exactly the choices the code admits", () => {
     let checkedShapes = 0;
     for (const node of REFUND_NODES) {
       for (const { state, tag } of node.reps) {
@@ -131,12 +131,12 @@ describe("the refund machine table", () => {
     expect(checkedShapes).toBe(10);
   });
 
-  test("owner choices resolve to the nodes the table declares", () => {
+  it("owner choices resolve to the nodes the table declares", () => {
     expect(refundChoiceTarget("provider_confirmed_not_sent")).toBe("ready");
     expect(refundChoiceTarget("provider_confirmed_returned")).toBe("returned");
   });
 
-  test("money-capable nodes are exactly the send launchpads", () => {
+  it("money-capable nodes are exactly the send launchpads", () => {
     expect(
       REFUND_NODES.filter(({ id }) => refundNodeSendsMoney(id)).map(
         ({ id }) => id,

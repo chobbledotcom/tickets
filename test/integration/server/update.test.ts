@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { backupKey, backupTimestamp } from "#db/backup-storage.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
@@ -115,7 +115,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
   });
 
   describe("GET /admin/update", () => {
-    test("shows update page when authenticated", async () => {
+    it("shows update page when authenticated", async () => {
       const response = await adminGet("/admin/update");
       await expectHtmlResponse(
         response,
@@ -126,25 +126,25 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       );
     });
 
-    test("shows Development build in dev mode", async () => {
+    it("shows Development build in dev mode", async () => {
       const response = await adminGet("/admin/update");
       const html = await response.text();
       assertStringIncludes(html, "Development build");
     });
 
-    test("shows update available when latest version is newer", async () => {
+    it("shows update available when latest version is newer", async () => {
       await setLatestVersion("v2099-01-01-120000", "2099-01-01 - Big Update");
       const html = await getUpdatePageHtml();
       expectIncludesAll(html, ["Update Available", "2099-01-01 - Big Update"]);
     });
 
-    test("shows no update available when version is current", async () => {
+    it("shows no update available when version is current", async () => {
       await setLatestVersion("v2025-01-01-000000", "2025-01-01 - Old");
       const html = await getUpdatePageHtml();
       assertStringIncludes(html, "No Update Available");
     });
 
-    test("displays success flash message", async () => {
+    it("displays success flash message", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/update?flash=${FLASH_TEST_ID}`,
@@ -156,7 +156,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       assertStringIncludes(html, "Update available: v1");
     });
 
-    test("displays error flash message", async () => {
+    it("displays error flash message", async () => {
       const cookie = await testCookie();
       const response = await awaitTestRequest(
         `/admin/update?flash=${FLASH_TEST_ID}`,
@@ -170,14 +170,14 @@ describeWithEnv("server (admin update)", { db: true }, () => {
   });
 
   describe("POST /admin/update/check", () => {
-    test("stores latest version and redirects on success", async () => {
+    it("stores latest version and redirects on success", async () => {
       await withMocks(stubReleaseFetch, async () => {
         const { response } = await adminFormPost("/admin/update/check");
         expectRedirect(response, "/admin/update");
       });
     });
 
-    test("stores tag name in settings after check", async () => {
+    it("stores tag name in settings after check", async () => {
       await withMocks(stubReleaseFetch, async () => {
         await adminFormPost("/admin/update/check");
         settings.invalidateCache();
@@ -189,7 +189,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       });
     });
 
-    test("reports update available when release is newer", async () => {
+    it("reports update available when release is newer", async () => {
       simulateProductionBuild();
       await withMocks(stubReleaseFetch, async () => {
         const { response } = await adminFormPost("/admin/update/check");
@@ -197,7 +197,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       });
     });
 
-    test("reports up to date when release is older", async () => {
+    it("reports up to date when release is older", async () => {
       setBuildTimestampForTest("2099-12-31T23:59:59Z");
       await withMocks(stubReleaseFetch, async () => {
         const { response } = await adminFormPost("/admin/update/check");
@@ -205,7 +205,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       });
     });
 
-    test("redirects with error on GitHub API failure", async () => {
+    it("redirects with error on GitHub API failure", async () => {
       using _fetch = stubFetch(new Response("Not Found", { status: 404 }));
       const { response } = await adminFormPost("/admin/update/check");
       expectRedirect(response, "/admin/update");
@@ -214,7 +214,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
   });
 
   describe("POST /admin/update", () => {
-    test("redirects with error when no latest version stored", async () => {
+    it("redirects with error when no latest version stored", async () => {
       const { response } = await adminFormPost("/admin/update");
       expectRedirect(response, "/admin/update");
       expectFlash(
@@ -224,7 +224,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       );
     });
 
-    test("redirects with error when version is not newer", async () => {
+    it("redirects with error when version is not newer", async () => {
       setBuildTimestampForTest("2099-12-31T23:59:59Z");
       await settings.update.latestScriptVersion("v2026-01-01-000000");
       settings.invalidateCache();
@@ -238,7 +238,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       );
     });
 
-    test("blocks the update when no backup was taken in the last hour", async () => {
+    it("blocks the update when no backup was taken in the last hour", async () => {
       // A newer version is available (passes the version check), but storage
       // holds no recent backup, so the gate refuses to deploy.
       simulateProductionBuild();
@@ -255,7 +255,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       );
     });
 
-    test("redirects with error when release has no asset", async () => {
+    it("redirects with error when release has no asset", async () => {
       await setupForDeploy();
       using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
       await withMocks(
@@ -266,7 +266,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
         async () => expectDeployFailure(),
       );
     });
-    test("deploys successfully and redirects with success flash", async () => {
+    it("deploys successfully and redirects with success flash", async () => {
       await setupForDeploy();
       using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
       await withMocks(stubSuccessfulDeploy, async ({ deployStub }) => {
@@ -279,14 +279,14 @@ describeWithEnv("server (admin update)", { db: true }, () => {
       });
     });
 
-    test("redirects with error when asset download fails", () =>
+    it("redirects with error when asset download fails", () =>
       expectDeployFails(() =>
         deployMocks({
           download: () => new Response("Not Found", { status: 404 }),
         }),
       ));
 
-    test("redirects with error when Bunny deploy fails", () =>
+    it("redirects with error when Bunny deploy fails", () =>
       expectDeployFails(() =>
         deployMocks({
           deployResult: {
@@ -297,7 +297,7 @@ describeWithEnv("server (admin update)", { db: true }, () => {
         }),
       ));
 
-    test("redirects with error when another task is in progress", async () => {
+    it("redirects with error when another task is in progress", async () => {
       await setupForDeploy();
       using _env = withEnv({ BUNNY_SCRIPT_ID: "42" });
       await settings.update.currentTask("other-task");

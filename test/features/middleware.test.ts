@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   applySecurityHeaders,
@@ -26,21 +26,21 @@ const BASE_CSP =
   "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; form-action 'self'";
 
 describe("buildCspHeader", () => {
-  test("defaults to the self-only resource policy", () => {
+  it("defaults to the self-only resource policy", () => {
     expect(buildCspHeader(true)).toBe(BASE_CSP);
   });
 
-  test("blocks framing for ordinary pages", () => {
+  it("blocks framing for ordinary pages", () => {
     expect(buildCspHeader(false)).toBe(`frame-ancestors 'none'; ${BASE_CSP}`);
   });
 
-  test("allows Botpoison's exact connection endpoint", () => {
+  it("allows Botpoison's exact connection endpoint", () => {
     expect(buildCspHeader(true, undefined, true)).toBe(
       "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; connect-src 'self' https://api.botpoison.com; form-action 'self'",
     );
   });
 
-  test("allows a baked CDN only for scripts and styles", () => {
+  it("allows a baked CDN only for scripts and styles", () => {
     expect(
       buildCspHeader(false, undefined, false, "https://assets.example.com"),
     ).toBe(
@@ -48,7 +48,7 @@ describe("buildCspHeader", () => {
     );
   });
 
-  test("allows a guide origin for the modal video, not for frames", () => {
+  it("allows a guide origin for the modal video, not for frames", () => {
     expect(
       buildCspHeader(
         true,
@@ -63,7 +63,7 @@ describe("buildCspHeader", () => {
     );
   });
 
-  test("names the guide origin alone when the assets are self-hosted", () => {
+  it("names the guide origin alone when the assets are self-hosted", () => {
     expect(
       buildCspHeader(true, undefined, false, null, false, [
         "https://guides.example.com",
@@ -73,13 +73,13 @@ describe("buildCspHeader", () => {
     );
   });
 
-  test("names the fonts origin for styles and fonts when the custom CSS uses it", () => {
+  it("names the fonts origin for styles and fonts when the custom CSS uses it", () => {
     expect(buildCspHeader(false, undefined, false, null, true)).toBe(
       "frame-ancestors 'none'; default-src 'self'; img-src 'self' https://tile.openstreetmap.org; base-uri 'self'; object-src 'none'; style-src 'self' https://fonts.bunny.net; font-src 'self' https://fonts.bunny.net; form-action 'self'",
     );
   });
 
-  test("keeps the baked CDN origin beside the fonts origin", () => {
+  it("keeps the baked CDN origin beside the fonts origin", () => {
     expect(
       buildCspHeader(
         false,
@@ -93,7 +93,7 @@ describe("buildCspHeader", () => {
     );
   });
 
-  test("leaves the fonts origin out when the flag is off", () => {
+  it("leaves the fonts origin out when the flag is off", () => {
     const csp = buildCspHeader(
       true,
       undefined,
@@ -105,21 +105,21 @@ describe("buildCspHeader", () => {
     assert(!csp.includes("font-src"));
   });
 
-  test("allows Stripe's hosted checkout", () => {
+  it("allows Stripe's hosted checkout", () => {
     assertStringIncludes(
       buildCspHeader(true, { provider: "stripe" }),
       "form-action 'self' https://checkout.stripe.com",
     );
   });
 
-  test("allows SumUp's hosted checkout domains", () => {
+  it("allows SumUp's hosted checkout domains", () => {
     assertStringIncludes(
       buildCspHeader(true, { provider: "sumup" }),
       "form-action 'self' https://checkout.sumup.com https://pay.sumup.com",
     );
   });
 
-  test("uses Square production domains", () => {
+  it("uses Square production domains", () => {
     const csp = buildCspHeader(true, { provider: "square", sandbox: false });
     expectIncludesAll(csp, [
       "https://connect.squareup.com",
@@ -128,7 +128,7 @@ describe("buildCspHeader", () => {
     assert(!csp.includes("squareupsandbox.com"));
   });
 
-  test("uses Square sandbox domains", () => {
+  it("uses Square sandbox domains", () => {
     const csp = buildCspHeader(true, { provider: "square", sandbox: true });
     expectIncludesAll(csp, [
       "https://connect.squareupsandbox.com",
@@ -143,7 +143,7 @@ describe("buildCspHeader", () => {
   // for whatever providers the registry declares.
   for (const provider of PAYMENT_PROVIDER_IDS) {
     for (const sandbox of [false, true]) {
-      test(`names every ${provider} checkout origin (sandbox: ${sandbox})`, () => {
+      it(`names every ${provider} checkout origin (sandbox: ${sandbox})`, () => {
         const csp = buildCspHeader(true, { provider, sandbox });
         const formAction = csp
           .split("; ")
@@ -160,18 +160,18 @@ describe("buildCspHeader", () => {
 });
 
 describe("EMBEDDABLE_PATH", () => {
-  test("accepts one or more valid ticket slugs", () => {
+  it("accepts one or more valid ticket slugs", () => {
     expect(EMBEDDABLE_PATH.test("/ticket/one")).toBe(true);
     expect(EMBEDDABLE_PATH.test("/ticket/one-two+three_4")).toBe(true);
   });
 
-  test("rejects malformed ticket paths", () => {
+  it("rejects malformed ticket paths", () => {
     expect(EMBEDDABLE_PATH.test("/ticket/UPPERCASE")).toBe(false);
     expect(EMBEDDABLE_PATH.test("/ticket/two--hyphens")).toBe(false);
   });
 });
 
-test("contentTypeRejectionResponse is an exact secured plain-text 400", async () => {
+it("contentTypeRejectionResponse is an exact secured plain-text 400", async () => {
   const response = contentTypeRejectionResponse();
   expect(response.status).toBe(400);
   expect(response.headers.get("content-type")).toBe("text/plain");
@@ -191,7 +191,7 @@ describe("getCleanUrl", () => {
     "utm_content",
     "utm_id",
   ]) {
-    test(`strips ${parameter}`, () => {
+    it(`strips ${parameter}`, () => {
       expect(
         getCleanUrl(
           new URL(`https://example.com/page?keep=yes&${parameter}=tracking`),
@@ -200,13 +200,13 @@ describe("getCleanUrl", () => {
     });
   }
 
-  test("returns the bare path when every query parameter is tracking", () => {
+  it("returns the bare path when every query parameter is tracking", () => {
     expect(
       getCleanUrl(new URL("https://example.com/page?utm_source=tracking")),
     ).toBe("/page");
   });
 
-  test("returns null when there is nothing to remove", () => {
+  it("returns null when there is nothing to remove", () => {
     expect(
       getCleanUrl(new URL("https://example.com/page?keep=yes")),
     ).toBeNull();
@@ -214,7 +214,7 @@ describe("getCleanUrl", () => {
 });
 
 describe("getSecurityHeaders", () => {
-  test("sets the exact base headers on ordinary pages", () => {
+  it("sets the exact base headers on ordinary pages", () => {
     expect(getSecurityHeaders("/admin")).toMatchObject({
       "referrer-policy": "strict-origin-when-cross-origin",
       "x-content-type-options": "nosniff",
@@ -223,7 +223,7 @@ describe("getSecurityHeaders", () => {
     });
   });
 
-  test("allows indexing and framing on embeddable pages", () => {
+  it("allows indexing and framing on embeddable pages", () => {
     const headers = getSecurityHeaders("/ticket/example");
     expect(headers["x-robots-tag"]).toBe("index, follow");
     expect(headers["x-frame-options"]).toBe(undefined);
@@ -241,7 +241,7 @@ describe("getSecurityHeaders", () => {
       "/page/about-us",
     ] as const;
 
-    test("every public site page drops noindex once the feature is on", async () => {
+    it("every public site page drops noindex once the feature is on", async () => {
       await enablePublicSite();
       try {
         for (const path of PUBLIC_PATHS) {
@@ -254,7 +254,7 @@ describe("getSecurityHeaders", () => {
       }
     });
 
-    test("every public site page keeps noindex while the feature is off", async () => {
+    it("every public site page keeps noindex while the feature is off", async () => {
       await disablePublicSite();
       for (const path of PUBLIC_PATHS) {
         expect(getSecurityHeaders(path)["x-robots-tag"]).toBe(
@@ -263,7 +263,7 @@ describe("getSecurityHeaders", () => {
       }
     });
 
-    test("a private page keeps noindex even with the feature on", async () => {
+    it("a private page keeps noindex even with the feature on", async () => {
       await enablePublicSite();
       try {
         for (const path of ["/admin", "/api/listings", "/pay/balance"]) {
@@ -277,7 +277,7 @@ describe("getSecurityHeaders", () => {
     });
   });
 
-  test("sets HSTS only for a resolved production host", () => {
+  it("sets HSTS only for a resolved production host", () => {
     setEffectiveDomainForTest("tickets.example.com");
     try {
       expect(getSecurityHeaders("/admin")["strict-transport-security"]).toBe(
@@ -293,7 +293,7 @@ describe("getSecurityHeaders", () => {
 });
 
 describeWithEnv("applySecurityHeaders", { db: true }, () => {
-  test("turns the hidden-listing signal into the public noindex header", async () => {
+  it("turns the hidden-listing signal into the public noindex header", async () => {
     const response = await applySecurityHeaders(
       new Response("page", { headers: { "x-robots-noindex": "true" } }),
       "/ticket/example",
@@ -302,7 +302,7 @@ describeWithEnv("applySecurityHeaders", { db: true }, () => {
     expect(response.headers.has("x-robots-noindex")).toBe(false);
   });
 
-  test("keeps a non-2xx public page out of the index", async () => {
+  it("keeps a non-2xx public page out of the index", async () => {
     await enablePublicSite();
     try {
       const response = await applySecurityHeaders(
@@ -315,12 +315,12 @@ describeWithEnv("applySecurityHeaders", { db: true }, () => {
     }
   });
 
-  test("prevents caching when the response has no explicit policy", async () => {
+  it("prevents caching when the response has no explicit policy", async () => {
     const response = await applySecurityHeaders(new Response("page"), "/admin");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  test("preserves an explicit cache policy", async () => {
+  it("preserves an explicit cache policy", async () => {
     const response = await applySecurityHeaders(
       new Response("asset", {
         headers: { "cache-control": "public, max-age=60" },
@@ -330,7 +330,7 @@ describeWithEnv("applySecurityHeaders", { db: true }, () => {
     expect(response.headers.get("cache-control")).toBe("public, max-age=60");
   });
 
-  test("uses the configured Square sandbox policy", async () => {
+  it("uses the configured Square sandbox policy", async () => {
     await settings.update.paymentProvider("square");
     await settings.update.square.sandbox(true);
     const response = await applySecurityHeaders(new Response("page"), "/admin");
@@ -340,7 +340,7 @@ describeWithEnv("applySecurityHeaders", { db: true }, () => {
     );
   });
 
-  test("adds configured frame ancestors only to embeddable pages", async () => {
+  it("adds configured frame ancestors only to embeddable pages", async () => {
     await settings.update.embedHosts("example.com");
     const response = await applySecurityHeaders(
       new Response("page"),

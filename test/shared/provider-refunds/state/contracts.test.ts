@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
   loadRefundAuthorityByReference,
@@ -56,11 +56,11 @@ const storeAndLoad = async (
   return row;
 };
 
-test("pending provider evidence waits five minutes before another check", () => {
+it("pending provider evidence waits five minutes before another check", () => {
   expect(REFUND_OBSERVATION_DELAY_MS).toBe(300_000);
 });
 
-test("only the exact provider may use an authority", () => {
+it("only the exact provider may use an authority", () => {
   const stripe = notSentRefundProvider("stripe").provider;
 
   // The capability half of this rule is now unrepresentable: a provider's
@@ -81,7 +81,7 @@ test("only the exact provider may use an authority", () => {
   ).toThrow("Refund provider does not match its durable identity");
 });
 
-test("only due sends escalate to the owner", () => {
+it("only due sends escalate to the owner", () => {
   const keyless = armRefundSend(readyRefundForTest("keyless"), 100, 200);
   const keyed = armRefundSend(
     readyRefundForTest("keyed", { replayUntil: 300 }),
@@ -97,7 +97,7 @@ test("only due sends escalate to the owner", () => {
 });
 
 describeWithEnv("provider refund state contracts", { db: true }, () => {
-  test("attention answers preserve the exact stored kind and reason", async () => {
+  it("attention answers preserve the exact stored kind and reason", async () => {
     const ownerReference = refundReference("attention-owner");
     const providerReference = refundReference("attention-provider");
     const owner = await storeAndLoad(
@@ -131,7 +131,7 @@ describeWithEnv("provider refund state contracts", { db: true }, () => {
     });
   });
 
-  test("a transition result wins, while a lost write reloads current state", async () => {
+  it("a transition result wins, while a lost write reloads current state", async () => {
     const reference = refundReference("transition-result");
     const current = await storeAndLoad(
       reference.reference,
@@ -147,7 +147,7 @@ describeWithEnv("provider refund state contracts", { db: true }, () => {
     );
   });
 
-  test("pending evidence advances only send work", async () => {
+  it("pending evidence advances only send work", async () => {
     const providerReference = refundReference("pending-provider-check");
     const providerCheck = await storeAndLoad(
       providerReference.reference,

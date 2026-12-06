@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   centredPosition,
   clampModalPosition,
@@ -23,11 +23,11 @@ const clamped = (
   clampModalPosition({ left, top }, size, VIEWPORT);
 
 describe("the modal position clamp", () => {
-  test("leaves a modal that already fits where it is", () => {
+  it("leaves a modal that already fits where it is", () => {
     expect(clamped(120, 80)).toEqual({ left: 120, top: 80 });
   });
 
-  test("keeps the modal on the screen at each edge it crosses", () => {
+  it("keeps the modal on the screen at each edge it crosses", () => {
     expect(clamped(-40, -30)).toEqual({ left: 0, top: 0 });
     expect(clamped(900, 700)).toEqual({ left: 700, top: 600 });
     expect(clamped(700, 600)).toEqual({ left: 700, top: 600 });
@@ -35,7 +35,7 @@ describe("the modal position clamp", () => {
     expect(clamped(75, 75, VIEWPORT)).toEqual({ left: 0, top: 0 });
   });
 
-  test("keeps an oversized window's title bar and controls reachable", () => {
+  it("keeps an oversized window's title bar and controls reachable", () => {
     // Wider than the screen: the right edge holds the two controls.
     expect(clamped(50, 50, { height: 200, width: 1400 })).toEqual({
       left: -400,
@@ -48,7 +48,7 @@ describe("the modal position clamp", () => {
     });
   });
 
-  test("centres a window that fits, and keeps an oversized one reachable", () => {
+  it("centres a window that fits, and keeps an oversized one reachable", () => {
     expect(centredPosition(SIZE, VIEWPORT)).toEqual({ left: 350, top: 300 });
     expect(
       centredPosition({ height: 400, width: 600 }, { height: 300, width: 500 }),

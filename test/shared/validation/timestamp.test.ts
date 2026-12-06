@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   epochMsToIso,
   instantToEpochMs,
@@ -15,7 +15,7 @@ describe("validation > timestamp", () => {
       ["numeric offset", "2026-01-01T01:00:00+01:00"],
     ];
     for (const [name, value] of accepted) {
-      test(`accepts ${name}`, () => {
+      it(`accepts ${name}`, () => {
         expect(isInstant(value)).toBe(true);
       });
     }
@@ -32,18 +32,18 @@ describe("validation > timestamp", () => {
       ["an empty string", ""],
     ];
     for (const [name, value] of rejected) {
-      test(`rejects ${name}`, () => {
+      it(`rejects ${name}`, () => {
         expect(isInstant(value)).toBe(false);
       });
     }
   });
 
   describe("instantToEpochMs", () => {
-    test("returns epoch-millis for a canonical instant", () => {
+    it("returns epoch-millis for a canonical instant", () => {
       expect(instantToEpochMs("2026-01-01T00:00:00.000Z")).toBe(1767225600000);
     });
 
-    test("resolves an offset to the same instant as its UTC form", () => {
+    it("resolves an offset to the same instant as its UTC form", () => {
       expect(instantToEpochMs("2026-01-01T01:00:00+01:00")).toBe(
         instantToEpochMs("2026-01-01T00:00:00Z"),
       );
@@ -51,12 +51,12 @@ describe("validation > timestamp", () => {
   });
 
   describe("epochMsToIso", () => {
-    test("formats epoch-millis as the canonical .sssZ string", () => {
+    it("formats epoch-millis as the canonical .sssZ string", () => {
       expect(epochMsToIso(1767225600000)).toBe("2026-01-01T00:00:00.000Z");
     });
   });
 
-  test("round-trips a non-canonical instant to its canonical form", () => {
+  it("round-trips a non-canonical instant to its canonical form", () => {
     // An offset input stores its epoch and reads back canonical UTC.
     expect(epochMsToIso(instantToEpochMs("2026-01-01T01:00:00+01:00"))).toBe(
       "2026-01-01T00:00:00.000Z",

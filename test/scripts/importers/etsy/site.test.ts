@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   etsyListingLinks,
   etsyListingLinksOf,
@@ -40,7 +40,7 @@ const recordingTransport = (): {
 };
 
 describe("Etsy site lookups", () => {
-  test("selects the one Etsy source and refuses a duplicate", () => {
+  it("selects the one Etsy source and refuses a duplicate", () => {
     const etsy = source();
     const other = { ...etsy, id: 3, name: "Shop" };
     expect(etsySourceMatches([etsy, other])).toEqual([etsy]);
@@ -51,7 +51,7 @@ describe("Etsy site lookups", () => {
     );
   });
 
-  test("uses the override only when the site does not report a currency", () => {
+  it("uses the override only when the site does not report a currency", () => {
     expect(resolveCurrency("GBP", null)).toBe("GBP");
     expect(resolveCurrency("GBP", "GBP")).toBe("GBP");
     expect(() => resolveCurrency("GBP", "EUR")).toThrow(
@@ -63,7 +63,7 @@ describe("Etsy site lookups", () => {
     );
   });
 
-  test("keeps one Etsy listing link per id and refuses a conflict", () => {
+  it("keeps one Etsy listing link per id and refuses a conflict", () => {
     expect(etsyListingLinksOf([link("111", 1)])).toEqual([
       { etsyId: "111", listingId: 1 },
     ]);
@@ -81,7 +81,7 @@ describe("Etsy site lookups", () => {
     );
   });
 
-  test("adds a fresh query to every GET and nothing to a write", async () => {
+  it("adds a fresh query to every GET and nothing to a write", async () => {
     const { calls, transport } = recordingTransport();
     const fresh = freshReads(transport, () => "nonce");
     await fresh({ method: "GET", path: "/api/admin/listings" });
@@ -97,20 +97,20 @@ describe("Etsy site lookups", () => {
     ]);
   });
 
-  test("uses a generated nonce by default", async () => {
+  it("uses a generated nonce by default", async () => {
     const { calls, transport } = recordingTransport();
     await freshReads(transport)({ method: "GET", path: "/api/admin/images" });
     expect(calls[0]).toMatch(/^\/api\/admin\/images\?_=[0-9a-f-]+$/);
   });
 
-  test("refuses an invalid source link answer", async () => {
+  it("refuses an invalid source link answer", async () => {
     const { transport } = scriptedTransport({
       "GET /api/admin/external-sources/2/links": () => ({}),
     });
     await expect(siteLinks(transport, 2)).rejects.toThrow(/answer is invalid/);
   });
 
-  test("requires an Etsy source to refresh listing links", async () => {
+  it("requires an Etsy source to refresh listing links", async () => {
     const { calls, transport } = scriptedTransport({
       "GET /api/admin/external-sources": () => ({ "external-sources": [] }),
     });
@@ -122,7 +122,7 @@ describe("Etsy site lookups", () => {
     ]);
   });
 
-  test("reads the listings answer and leaves the currency null when absent", async () => {
+  it("reads the listings answer and leaves the currency null when absent", async () => {
     const { transport } = scriptedTransport({
       "GET /api/admin/listings": () => ({
         listings: [{ id: 7, name: "Winter box", slug: "winter" }],
@@ -134,7 +134,7 @@ describe("Etsy site lookups", () => {
     });
   });
 
-  test("refuses a listing answer with a broken currency", async () => {
+  it("refuses a listing answer with a broken currency", async () => {
     const { transport } = scriptedTransport({
       "GET /api/admin/listings": () => ({ currency: 7, listings: [] }),
     });

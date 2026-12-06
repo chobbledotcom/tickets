@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   SUPPORT_MESSAGE_KEY,
@@ -21,17 +21,17 @@ describeWithEnv(
   "site support message",
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
-    test("pins the stored limit's encoded-byte edge", () => {
+    it("pins the stored limit's encoded-byte edge", () => {
       expect(supportMessageTooLong("a".repeat(2048))).toBe(false);
       expect(supportMessageTooLong("a".repeat(2049))).toBe(true);
     });
 
-    test("too-long counts the encoded bytes, not the characters", () => {
+    it("too-long counts the encoded bytes, not the characters", () => {
       // 1025 two-byte characters hold 2050 bytes while looking half the limit.
       expect(supportMessageTooLong("é".repeat(1025))).toBe(true);
     });
 
-    test("reads the set variable value", async () => {
+    it("reads the set variable value", async () => {
       await expectReadWith(
         new Response(
           scriptWithVariables([
@@ -42,21 +42,21 @@ describeWithEnv(
       );
     });
 
-    test("reads null when the script reports no variables at all", async () => {
+    it("reads null when the script reports no variables at all", async () => {
       await expectReadWith(new Response('{"EdgeScriptVariables":null}'), {
         ok: true,
         value: null,
       });
     });
 
-    test("reads null when no variable is set", async () => {
+    it("reads null when no variable is set", async () => {
       await expectReadWith(new Response(scriptWithVariables([])), {
         ok: true,
         value: null,
       });
     });
 
-    test("reads an empty string value as a value, not an unset message", async () => {
+    it("reads an empty string value as a value, not an unset message", async () => {
       await expectReadWith(
         new Response(
           scriptWithVariables([
@@ -67,7 +67,7 @@ describeWithEnv(
       );
     });
 
-    test("reads the message when an unrelated entry carries no DefaultValue", async () => {
+    it("reads the message when an unrelated entry carries no DefaultValue", async () => {
       await expectReadWith(
         new Response(
           scriptWithVariables([
@@ -79,14 +79,14 @@ describeWithEnv(
       );
     });
 
-    test("reads null when the support entry itself carries no DefaultValue", async () => {
+    it("reads null when the support entry itself carries no DefaultValue", async () => {
       await expectReadWith(
         new Response(scriptWithVariables([{ Name: SUPPORT_MESSAGE_KEY }])),
         { ok: true, value: null },
       );
     });
 
-    test("reports a failed Bunny read as an error result", async () => {
+    it("reports a failed Bunny read as an error result", async () => {
       await withMocks(
         () => stubFetch(new Response("nope", { status: 500 })),
         async () => {
@@ -98,7 +98,7 @@ describeWithEnv(
       );
     });
 
-    test("labels a thrown read failure with the read step's name", async () => {
+    it("labels a thrown read failure with the read step's name", async () => {
       await withMocks(
         () => stubFetch(new Error("network down")),
         async () => {
@@ -110,7 +110,7 @@ describeWithEnv(
       );
     });
 
-    test("puts the value to the script's variables endpoint", async () => {
+    it("puts the value to the script's variables endpoint", async () => {
       const seen: { body: string; method: string; url: string }[] = [];
       await withMocks(
         () =>
@@ -142,7 +142,7 @@ describeWithEnv(
       ]);
     });
 
-    test("reports a failed Bunny write as an error result", async () => {
+    it("reports a failed Bunny write as an error result", async () => {
       await withMocks(
         () => stubFetch(new Response("bad", { status: 400 })),
         async () => {
@@ -154,7 +154,7 @@ describeWithEnv(
       );
     });
 
-    test("labels a thrown write failure with the write step's name", async () => {
+    it("labels a thrown write failure with the write step's name", async () => {
       await withMocks(
         () => stubFetch(new Error("network down")),
         async () => {
@@ -166,7 +166,7 @@ describeWithEnv(
       );
     });
 
-    test("reports a malformed Bunny success without the variable list", async () => {
+    it("reports a malformed Bunny success without the variable list", async () => {
       await withMocks(
         () => stubFetch(new Response('{"DefaultHostname":"x.b-cdn.net"}')),
         async () => {
@@ -178,7 +178,7 @@ describeWithEnv(
       );
     });
 
-    test("saves a reachable site's message through its provider", async () => {
+    it("saves a reachable site's message through its provider", async () => {
       const seen: { hostingId: string; provider: string; value: string }[] = [];
       using _set = stub(
         supportMessageApi,
@@ -200,7 +200,7 @@ describeWithEnv(
 );
 
 describe("site support message save gate", () => {
-  test("refuses to save without the site's provider key", async () => {
+  it("refuses to save without the site's provider key", async () => {
     expectErrorResult(
       await saveSiteSupportMessage(bunnySite({ hostingId: "" }), "# No way"),
       "This site has no hosting ID, so its support message can't be set.",
@@ -217,7 +217,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("refuses to set a Bunny site's message without its key", async () => {
+    it("refuses to set a Bunny site's message without its key", async () => {
       expectErrorResult(
         await supportMessageApi.setSupportMessage("bunny", "501", "# New"),
         "Set support message",

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
@@ -35,7 +35,7 @@ const expectBadgeRow = (
 };
 
 describe("admin debug template rendering", () => {
-  test("keeps the debug navigation and every section heading", () => {
+  it("keeps the debug navigation and every section heading", () => {
     const html = adminDebugPage(debugOwnerSession, makeDebugState());
 
     assertStringIncludes(html, 'href="/admin/debug"');
@@ -60,7 +60,7 @@ describe("admin debug template rendering", () => {
     expect(headings).toEqual(sectionKeys.map((key) => escapeHtml(t(key))));
   });
 
-  test("shows every missing value in its own row", () => {
+  it("shows every missing value in its own row", () => {
     const html = adminDebugPage(debugOwnerSession, makeDebugState());
     const missingValue = "—";
     const missingValueLabels = [
@@ -106,7 +106,7 @@ describe("admin debug template rendering", () => {
     ]);
   });
 
-  test("renders every supplied configuration value", () => {
+  it("renders every supplied configuration value", () => {
     const html = adminDebugPage(
       debugOwnerSession,
       makeDebugState({
@@ -243,7 +243,7 @@ describe("admin debug template rendering", () => {
     ]);
   });
 
-  test("renders the disabled site and database states", () => {
+  it("renders the disabled site and database states", () => {
     const html = adminDebugPage(debugOwnerSession, makeDebugState());
 
     expectBadgeRow(html, t("debug.field.public_site"), "missing", "Hidden");
@@ -258,7 +258,7 @@ describe("admin debug template rendering", () => {
     expectBadgeRow(html, "DB_URL", "missing", t("common.not_configured"));
   });
 
-  test("renders each availability state", () => {
+  it("renders each availability state", () => {
     const expected = {
       active: { label: "Active", variant: "ok" },
       readonly: { label: "Read-only", variant: "missing" },
@@ -278,7 +278,7 @@ describe("admin debug template rendering", () => {
     }
   });
 
-  test("renders each storage backend", () => {
+  it("renders each storage backend", () => {
     const expected = {
       bunny: { label: "Bunny CDN", variant: "ok" },
       local: { label: "Local filesystem", variant: "ok" },
@@ -298,7 +298,7 @@ describe("admin debug template rendering", () => {
     }
   });
 
-  test("marks only changed limits as overridden", () => {
+  it("marks only changed limits as overridden", () => {
     const html = adminDebugPage(
       debugOwnerSession,
       makeDebugState({
@@ -329,7 +329,7 @@ describe("admin debug template rendering", () => {
     ]);
   });
 
-  test("uses the stable Sentry test form id", () => {
+  it("uses the stable Sentry test form id", () => {
     expect(SENTRY_TEST_FORM_ID).toBe("debug-sentry-test");
   });
 });

@@ -1,10 +1,10 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 
 describe("formatDateLongLabel", () => {
-  test("formats a UTC datetime as a date-only label, dropping the time", () => {
+  it("formats a UTC datetime as a date-only label, dropping the time", () => {
     expect(formatDateLongLabel("2026-06-15T14:30:00.000Z")).toBe(
       "Monday 15 June 2026",
     );
@@ -21,11 +21,11 @@ describe("formatDateLongLabel", () => {
     },
   );
 
-  test("returns an empty string for an empty input", () => {
+  it("returns an empty string for an empty input", () => {
     expect(formatDateLongLabel("")).toBe("");
   });
 
-  test("returns an empty string for an invalid input", () => {
+  it("returns an empty string for an invalid input", () => {
     expect(formatDateLongLabel("not-a-date")).toBe("");
   });
 });

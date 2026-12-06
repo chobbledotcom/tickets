@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAllModifiers } from "#db/modifiers.ts";
 import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -60,7 +60,7 @@ export const createAcceptanceTests = (
   ])[],
 ): void => {
   for (const [name, data, stored] of cases) {
-    test(name, async () => {
+    it(name, async () => {
       expect(await createModifier(data)).toMatchObject(stored);
     });
   }
@@ -72,7 +72,7 @@ export const createRefusalTests = (
   cases: readonly (readonly [string, Record<string, string>, string])[],
 ): void => {
   for (const [name, data, message] of cases) {
-    test(name, async () => {
+    it(name, async () => {
       await expectCreateRefused(createData(data), message);
     });
   }

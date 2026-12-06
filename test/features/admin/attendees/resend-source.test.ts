@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -53,7 +53,7 @@ describeWithEnv("the booking source a re-send reports", { db: true }, () => {
     };
   };
 
-  test("a booking made online reports public", async () => {
+  it("a booking made online reports public", async () => {
     const { attendee } = await setupListingAndAttendee({
       listing: { name: "Online Source", webhookUrl: WEBHOOK_URL },
       name: "Online Buyer",
@@ -66,7 +66,7 @@ describeWithEnv("the booking source a re-send reports", { db: true }, () => {
     expect(postedWebhookBody(before)?.source).toBe("public");
   });
 
-  test("a booking an admin added reports admin", async () => {
+  it("a booking an admin added reports admin", async () => {
     const listing = await createTestListing({
       name: "Admin Source",
       webhookUrl: WEBHOOK_URL,
@@ -85,7 +85,7 @@ describeWithEnv("the booking source a re-send reports", { db: true }, () => {
     expect(postedWebhookBody(before)?.source).toBe("admin");
   });
 
-  test("a phone-only online booking reports public after an admin adds the email", async () => {
+  it("a phone-only online booking reports public after an admin adds the email", async () => {
     const listing = await createTestListing({
       name: "Phone Then Email",
       webhookUrl: WEBHOOK_URL,
@@ -113,7 +113,7 @@ describeWithEnv("the booking source a re-send reports", { db: true }, () => {
     expect(body?.source).toBe("public");
   });
 
-  test("a booking with no contact history reports unknown", async () => {
+  it("a booking with no contact history reports unknown", async () => {
     const { attendee } = await setupListingAndAttendee({
       listing: { name: "Historyless", webhookUrl: WEBHOOK_URL },
       name: "No History",

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { cliErrorFromUnknown, exitCodeFor } from "#cli/errors.ts";
 import { IMPORT_ACTIONS } from "#cli/import-actions.ts";
 import { parseProductFile } from "#cli/product-catalog/parse.ts";
@@ -57,7 +57,7 @@ faqs:
 Body text that the importer never reads.
 `;
 
-  test("writes the tickets ids before the closing fence once", () => {
+  it("writes the tickets ids before the closing fence once", () => {
     const stamp = { id: 42, slug: "9zz9z" };
     const withMeta = withTicketsMeta(productFrontmatter, stamp);
     assertStringIncludes(
@@ -68,7 +68,7 @@ Body text that the importer never reads.
     expect(withTicketsMeta(withMeta, stamp)).toBe(withMeta);
   });
 
-  test("replaces a stored placeholder and an older stamp", () => {
+  it("replaces a stored placeholder and an older stamp", () => {
     const placeholder = "---\ntitle: Tumble Tower Hire\ntickets_id:\n---\n";
     expect(withTicketsMeta(placeholder, { id: 42, slug: "b" })).toBe(
       "---\ntitle: Tumble Tower Hire\ntickets_id: 42\ntickets_slug: b\n---\n",
@@ -79,12 +79,12 @@ Body text that the importer never reads.
     );
   });
 
-  test("leaves text without a closing fence unchanged", () => {
+  it("leaves text without a closing fence unchanged", () => {
     const text = "---\ntitle: Tumble Tower Hire";
     expect(withTicketsMeta(text, { id: 42, slug: "b" })).toBe(text);
   });
 
-  test("rejects a product with no rental options", () => {
+  it("rejects a product with no rental options", () => {
     expect(() =>
       parseProductFile(
         "tumble-tower.md",
@@ -99,7 +99,7 @@ Body text that the importer never reads.
     ).toThrow("tumble-tower.md: a product needs at least one rental option");
   });
 
-  test("reads the importer flags, consuming the directory operand", () => {
+  it("reads the importer flags, consuming the directory operand", () => {
     expect(parseImportFlags(["--dir", "cat", "--plan", "--update"])).toEqual({
       dir: "cat",
       plan: true,
@@ -112,7 +112,7 @@ Body text that the importer never reads.
     });
   });
 
-  test("rejects a missing or flag-like --dir operand", () => {
+  it("rejects a missing or flag-like --dir operand", () => {
     expect(() => parseImportFlags(["--dir"])).toThrow(
       "--dir requires a directory",
     );
@@ -121,7 +121,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("rejects an unknown or stray argument", () => {
+  it("rejects an unknown or stray argument", () => {
     expect(() => parseImportFlags(["--paln"])).toThrow(
       "unknown argument: --paln",
     );
@@ -130,7 +130,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("classifies every flag failure as a usage error, not an io error", () => {
+  it("classifies every flag failure as a usage error, not an io error", () => {
     const flagFailures = [
       ["--dir"],
       ["--dir", "--plan"],
@@ -152,7 +152,7 @@ Body text that the importer never reads.
     }
   });
 
-  test("resolves every filter attribute to its option id", () => {
+  it("resolves every filter attribute to its option id", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     const ids = new Map(
       product.filterAttributes.map((attribute, index) => [
@@ -163,7 +163,7 @@ Body text that the importer never reads.
     expect(resolveOptionIds(product, ids)).toEqual([10, 11, 12]);
   });
 
-  test("names the product whose attribute has no option id", () => {
+  it("names the product whose attribute has no option id", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(() => resolveOptionIds(product, new Map())).toThrow(
       "a: no option id for Guest Capacity: 50-500+ guests",
@@ -198,7 +198,7 @@ Body text that the importer never reads.
     ],
   ] as const;
 
-  test("decides one action per product file", () => {
+  it("decides one action per product file", () => {
     for (const [stamp, matchedIds, update, listings, expected] of planCases) {
       expect(resolveImportPlan(stamp, matchedIds, update, listings)).toEqual(
         expected,
@@ -225,14 +225,14 @@ Body text that the importer never reads.
   ] as const;
 
   for (const [name, stamp, listings, message] of refusedStampCases) {
-    test(name, () => {
+    it(name, () => {
       expect(() => resolveImportPlan(stamp, [], false, listings)).toThrow(
         message,
       );
     });
   }
 
-  test("refuses to stamp a file that changed since the read", () => {
+  it("refuses to stamp a file that changed since the read", () => {
     // The stamp is written from the snapshot every decision read: the write
     // would discard the editor's newer content.
     expect(() =>
@@ -245,7 +245,7 @@ Body text that the importer never reads.
     ).not.toThrow();
   });
 
-  test("prints the plan from the product's own selection", () => {
+  it("prints the plan from the product's own selection", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(
       IMPORT_ACTIONS.create.line("plan", { action: "create" }, product),
@@ -292,7 +292,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("prints a real-run conflict line that names the way out", () => {
+  it("prints a real-run conflict line that names the way out", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(
       IMPORT_ACTIONS["skip-conflict"].line(
@@ -306,7 +306,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("reads a stored tickets id, or null for a placeholder", () => {
+  it("reads a stored tickets id, or null for a placeholder", () => {
     expect(storedTicketsId("a.md", "---\ntickets_id: 42\n---\n")).toBe(42);
     expect(storedTicketsId("a.md", "---\ntickets_id:\n---\n")).toBeNull();
     expect(
@@ -314,7 +314,7 @@ Body text that the importer never reads.
     ).toBeNull();
   });
 
-  test("ignores a tickets id line in the body", () => {
+  it("ignores a tickets id line in the body", () => {
     // A body that repeats the field name must not make the importer skip a
     // product it never imported.
     expect(
@@ -325,11 +325,11 @@ Body text that the importer never reads.
     ).toBeNull();
   });
 
-  test("reads nothing for text without a frontmatter block", () => {
+  it("reads nothing for text without a frontmatter block", () => {
     expect(storedTicketsId("a.md", "no frontmatter here")).toBeNull();
   });
 
-  test("matches listings the way the site's name registry does", () => {
+  it("matches listings the way the site's name registry does", () => {
     // The server folds case and trims names, so a catalog title that differs
     // only by case is the same listing, not a duplicate create.
     const existing = [
@@ -342,7 +342,7 @@ Body text that the importer never reads.
     expect(matchedIds("Coconut Shy", existing)).toEqual([]);
   });
 
-  test("refuses a product title a group already holds", () => {
+  it("refuses a product title a group already holds", () => {
     // The server keeps one namespace for listings and groups, so the create
     // would fail after the import had already written attributes and groups.
     const product = parseProductFile("a.md", productFrontmatter)!;
@@ -358,7 +358,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("refuses a product title a category of the same catalog holds", () => {
+  it("refuses a product title a category of the same catalog holds", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(() =>
       ensureNamespaceFree(
@@ -372,7 +372,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("refuses a category name a listing already holds", () => {
+  it("refuses a category name a listing already holds", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(() =>
       ensureNamespaceFree(
@@ -386,7 +386,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("refuses two categories under one folded name", () => {
+  it("refuses two categories under one folded name", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(() =>
       ensureNamespaceFree(
@@ -403,7 +403,7 @@ Body text that the importer never reads.
     );
   });
 
-  test("leaves the plan's own name matches to the plan", () => {
+  it("leaves the plan's own name matches to the plan", () => {
     // A title matching an existing listing is the plan's conflict path, and
     // a category matching a group is the reuse path: neither is a refusal.
     const product = parseProductFile("a.md", productFrontmatter)!;
@@ -417,7 +417,7 @@ Body text that the importer never reads.
     ).not.toThrow();
   });
 
-  test("rejects a stored id that cannot name a listing", () => {
+  it("rejects a stored id that cannot name a listing", () => {
     for (const value of ["0", "99999999999999999999"]) {
       expect(() =>
         storedTicketsId("a.md", `---\ntickets_id: ${value}\n---\n`),
@@ -425,7 +425,7 @@ Body text that the importer never reads.
     }
   });
 
-  test("rejects a non-numeric stored tickets id", () => {
+  it("rejects a non-numeric stored tickets id", () => {
     // A present but malformed value must not read as absent: the importer
     // would create the product again or overwrite a name match.
     for (const value of ["abc", "-1", "1.5"]) {
@@ -435,14 +435,14 @@ Body text that the importer never reads.
     }
   });
 
-  test("keeps the stamp out of a body that mentions tickets_id", () => {
+  it("keeps the stamp out of a body that mentions tickets_id", () => {
     const text = "---\ntitle: Tumble Tower Hire\n---\n\nbody tickets_id: 5\n";
     expect(withTicketsMeta(text, { id: 42, slug: "b" })).toBe(
       "---\ntitle: Tumble Tower Hire\ntickets_id: 42\ntickets_slug: b\n---\n\nbody tickets_id: 5\n",
     );
   });
 
-  test("stamps a CRLF file with its own line endings", () => {
+  it("stamps a CRLF file with its own line endings", () => {
     // A stamp must stay a two-line change: the body keeps the file's CRLF.
     expect(
       withTicketsMeta("---\r\ntitle: Tumble Tower Hire\r\n---\r\n", {
@@ -454,11 +454,11 @@ Body text that the importer never reads.
     );
   });
 
-  test("maps whole pounds to minor units", () => {
+  it("maps whole pounds to minor units", () => {
     expect(minorUnits(1695)).toBe(169500);
   });
 
-  test("composes the description from subtitle, specs, and features", () => {
+  it("composes the description from subtitle, specs, and features", () => {
     const product = parseProductFile("a.md", productFrontmatter)!;
     expect(composeDescription(product)).toBe(
       [

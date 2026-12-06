@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   EXTRA_SCAN_FILES,
   flashLiterals,
@@ -56,14 +56,14 @@ const missingMessageReferences = (file: string): string[] => {
 };
 
 describe("i18n coverage", () => {
-  test('forward: every t("key") in the source resolves to a locale key', () => {
+  it('forward: every t("key") in the source resolves to a locale key', () => {
     const missing = walkSourceFiles(SRC_DIR, [".ts", ".tsx"]).flatMap(
       missingMessageReferences,
     );
     expect(missing).toEqual([]);
   });
 
-  test("reviewed template prose stays catalog-backed", () => {
+  it("reviewed template prose stays catalog-backed", () => {
     const missing: string[] = [];
     const REQUIRED_TEMPLATE_KEYS = new Map<string, readonly string[]>([
       [
@@ -94,7 +94,7 @@ describe("i18n coverage", () => {
     expect(missing).toEqual([]);
   });
 
-  test("backward: no hard-coded user-facing strings in scanned files", () => {
+  it("backward: no hard-coded user-facing strings in scanned files", () => {
     const offenders: string[] = [];
     for (const file of scanTargets()) {
       const hits = leftoverLiterals(
@@ -114,7 +114,7 @@ describe("i18n coverage", () => {
 });
 
 describe("unused locale keys", () => {
-  test("every locale key has a reference in the source", () => {
+  it("every locale key has a reference in the source", () => {
     // A key that only a test names has no reader, so the scan leaves test/
     // out.
     const sources = [
@@ -130,7 +130,7 @@ describe("unused locale keys", () => {
 });
 
 describe("flash messages", () => {
-  test("backward: no hard-coded flash messages under src/features/", () => {
+  it("backward: no hard-coded flash messages under src/features/", () => {
     const offenders = walkSourceFiles("src/features", [".ts", ".tsx"]).flatMap(
       (file) => flashLiterals(Deno.readTextFileSync(file)),
     );

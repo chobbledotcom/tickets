@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import {
   aggregateNodeQuantities,
@@ -50,7 +50,7 @@ const plainOrderLinePairs = (
   }).map((line) => [line.listingId, line.quantity]);
 
 describe("nodeQuantitiesFor", () => {
-  test("a member node books its fixed quantity times the package count", () => {
+  it("a member node books its fixed quantity times the package count", () => {
     const quantities = nodeQuantitiesFor(
       dualPathTree(),
       new Map([
@@ -64,13 +64,13 @@ describe("nodeQuantitiesFor", () => {
     expect(quantities.get("listing:2")).toBe(3);
   });
 
-  test("missing counts resolve to zero on both paths", () => {
+  it("missing counts resolve to zero on both paths", () => {
     const quantities = nodeQuantitiesFor(dualPathTree(), new Map(), new Map());
     expect(quantities.get("package:7/member:1")).toBe(0);
     expect(quantities.get("listing:1")).toBe(0);
   });
 
-  test("a regular group member reads the listing's own chosen quantity", () => {
+  it("a regular group member reads the listing's own chosen quantity", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 5 })],
       rootGroupId: 3,
@@ -81,7 +81,7 @@ describe("nodeQuantitiesFor", () => {
 });
 
 describe("aggregateNodeQuantities", () => {
-  test("sums every path's units per listing", () => {
+  it("sums every path's units per listing", () => {
     const tree = dualPathTree();
     const totals = aggregateNodeQuantities(
       tree,
@@ -100,7 +100,7 @@ describe("aggregateNodeQuantities", () => {
     ]);
   });
 
-  test("omits listings whose paths total zero", () => {
+  it("omits listings whose paths total zero", () => {
     const tree = dualPathTree();
     const totals = aggregateNodeQuantities(
       tree,
@@ -109,7 +109,7 @@ describe("aggregateNodeQuantities", () => {
     expect([...totals]).toEqual([[2, 3]]);
   });
 
-  test("a node missing from the quantities map counts as zero", () => {
+  it("a node missing from the quantities map counts as zero", () => {
     const totals = aggregateNodeQuantities(
       dualPathTree(),
       new Map([["listing:2", 3]]),
@@ -127,7 +127,7 @@ describe("buildOrderLines", () => {
       listings: [resolved({ id: 1, name: "Bouncy Castle", slug: "bounc" })],
     });
 
-  test("books one line per path, each priced by its own rule", () => {
+  it("books one line per path, each priced by its own rule", () => {
     const tree = dualPathTree();
     const nodeQuantities = nodeQuantitiesFor(
       tree,
@@ -174,7 +174,7 @@ describe("buildOrderLines", () => {
     expect(Object.hasOwn(lines[2]!, "packageGroupId")).toBe(false);
   });
 
-  test("keeps a single folded child unit as its own line", () => {
+  it("keeps a single folded child unit as its own line", () => {
     // One booked add-on is still a line: dropping quantity-1 child lines
     // would silently lose a paid unit from the order.
     const tree = childLineTree({
@@ -198,7 +198,7 @@ describe("buildOrderLines", () => {
     ]);
   });
 
-  test("skips paths booked zero times or missing from the map entirely", () => {
+  it("skips paths booked zero times or missing from the map entirely", () => {
     const tree = dualPathTree();
     // The member path is explicitly zero and listing:2 is absent — only the
     // standalone path of listing 1 books.
@@ -214,7 +214,7 @@ describe("buildOrderLines", () => {
     ).toEqual([[1, 1]]);
   });
 
-  test("reads buyer-chosen prices for pay-more listings", () => {
+  it("reads buyer-chosen prices for pay-more listings", () => {
     const tree = buildBookingTree({
       listings: [
         resolved({
@@ -237,7 +237,7 @@ describe("buildOrderLines", () => {
     expect(lines[0]!.unitPrice).toBe(12345);
   });
 
-  test("prices a customisable member's line by the chosen day count", () => {
+  it("prices a customisable member's line by the chosen day count", () => {
     const tree = buildBookingTree({
       listings: [
         resolved({
@@ -264,7 +264,7 @@ describe("buildOrderLines", () => {
     expect(lines[0]!.unitPrice).toBe(777);
   });
 
-  test("adds one line per folded child for units the top level does not cover", () => {
+  it("adds one line per folded child for units the top level does not cover", () => {
     const tree = childLineTree({ id: 10, name: "Generator", slug: "genrt" });
     const lines = buildOrderLines(
       tree,
@@ -296,7 +296,7 @@ describe("buildOrderLines", () => {
     expect(Object.hasOwn(lines[1]!, "packageGroupId")).toBe(false);
   });
 
-  test("a bookable-alone child beside its parent keeps ONE aggregated line", () => {
+  it("a bookable-alone child beside its parent keeps ONE aggregated line", () => {
     // The child books 2 folded units under parent 1 AND 1 unit on its own
     // row. One line carries all 3 — the create paths split it back into
     // per-parent and standalone rows by the fold's allocations, and a second
@@ -343,7 +343,7 @@ describe("buildOrderLines", () => {
     ]);
   });
 
-  test("skips a folded listing the top-level lines already cover", () => {
+  it("skips a folded listing the top-level lines already cover", () => {
     const tree = dualPathTree();
     const nodeQuantities = nodeQuantitiesFor(
       tree,

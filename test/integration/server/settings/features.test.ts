@@ -13,7 +13,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { getDb, queryOne } from "#db/client.ts";
@@ -45,21 +45,21 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 describeAdminSettings(() => {
-  test("shows the feature table last on the settings page", async () => {
+  it("shows the feature table last on the settings page", async () => {
     const html = await (await adminGet("/admin/settings")).text();
     expect(html.indexOf("Features")).toBeGreaterThan(
       html.indexOf("Calendar feeds"),
     );
   });
 
-  test("treats an absent checkbox as disabled", async () => {
+  it("treats an absent checkbox as disabled", async () => {
     const { response } = await adminFormPost("/admin/features/money", {});
     expect(response.status).toBe(302);
     expectFlash(response, "Money disabled.", true);
     expect(settings.features.money).toBe(false);
   });
 
-  test("caches the feature setting it just wrote", async () => {
+  it("caches the feature setting it just wrote", async () => {
     await settings.update.listingDefaults({
       hidden: true,
       usesLogistics: true,
@@ -75,7 +75,7 @@ describeAdminSettings(() => {
     expect(parseEnabledFeatures(cached).logistics).toBe(false);
   });
 
-  test("disables Logistics without creating a listing default", async () => {
+  it("disables Logistics without creating a listing default", async () => {
     await expectFeatureSaved("logistics", false, "Logistics disabled.");
     expect(Object.hasOwn(settings.listingDefaults, "usesLogistics")).toBe(
       false,
@@ -88,7 +88,7 @@ describeAdminSettings(() => {
     expect(await storedFeatureEnabled("logistics")).toBe(false);
   });
 
-  test("keeps listing defaults that do not use Logistics", async () => {
+  it("keeps listing defaults that do not use Logistics", async () => {
     await settings.update.listingDefaults({ hidden: true });
     await setAdminFeatureEnabled("logistics", true);
 
@@ -97,7 +97,7 @@ describeAdminSettings(() => {
     expect(settings.listingDefaults).toEqual({ hidden: true });
   });
 
-  test("keeps a concurrent listing-default change while disabling Logistics", async () => {
+  it("keeps a concurrent listing-default change while disabling Logistics", async () => {
     await settings.update.listingDefaults({
       hidden: false,
       usesLogistics: true,
@@ -130,7 +130,7 @@ describeAdminSettings(() => {
     });
   });
 
-  test("fails when listing defaults keep changing during Logistics disable", async () => {
+  it("fails when listing defaults keep changing during Logistics disable", async () => {
     await settings.update.listingDefaults({ usesLogistics: true });
     await setAdminFeatureEnabled("logistics", true);
     const db = getDb();
@@ -156,7 +156,7 @@ describeAdminSettings(() => {
     expect(attempts).toBe(8);
   });
 
-  test("keeps the Logistics default when new use rejects disabling", async () => {
+  it("keeps the Logistics default when new use rejects disabling", async () => {
     await settings.update.listingDefaults({ usesLogistics: true });
     await setAdminFeatureEnabled("logistics", true);
     const db = getDb();
@@ -204,7 +204,7 @@ describeAdminSettings(() => {
     expect(await storedFeatureEnabled("logistics")).toBe(true);
   });
 
-  test("rolls back Logistics disable when its feature write fails", async () => {
+  it("rolls back Logistics disable when its feature write fails", async () => {
     await settings.update.listingDefaults({ usesLogistics: true });
     await setAdminFeatureEnabled("logistics", true);
 
@@ -223,7 +223,7 @@ describeAdminSettings(() => {
     expect(settings.listingDefaults.usesLogistics).toBe(true);
   });
 
-  test("refuses a crafted send that would disable a feature in use", async () => {
+  it("refuses a crafted send that would disable a feature in use", async () => {
     // The page offers no form at all while a feature is in use, so this send
     // is one no browser could have made. The story owns what that page shows.
     await saveAModifier();
@@ -237,7 +237,7 @@ describeAdminSettings(() => {
     expect(await storedFeatureEnabled("modifiers")).toBe(true);
   });
 
-  test("keeps a feature enabled when its first record appears during disable", async () => {
+  it("keeps a feature enabled when its first record appears during disable", async () => {
     await setAdminFeatureEnabled("modifiers", true);
     const db = getDb();
     const originalExecute = db.execute.bind(db);
@@ -262,7 +262,7 @@ describeAdminSettings(() => {
     expect(await storedFeatureEnabled("modifiers")).toBe(true);
   });
 
-  test("a feature write works when the stored list lacks a newer feature", async () => {
+  it("a feature write works when the stored list lacks a newer feature", async () => {
     const { invoices: _absent, ...saved } = parseEnabledFeatures("");
     await getDb().execute(
       sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${CONFIG_KEYS.ENABLED_FEATURES}, ${JSON.stringify(saved)})`,

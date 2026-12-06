@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { LineBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { refusedOrderUnfitListingIds } from "#db/attendees/capacity/refusal-diagnosis.ts";
@@ -40,7 +40,7 @@ const dailyTakenOnDay = async (): Promise<{ id: number }> => {
 };
 
 describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
-  test("names the first line that does not fit on its predecessors", async () => {
+  it("names the first line that does not fit on its predecessors", async () => {
     const { first, second } = await createTwoListingsSharingOnePlace();
 
     expect(
@@ -48,12 +48,12 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([second.id]);
   });
 
-  test("names nothing when every prefix fits", async () => {
+  it("names nothing when every prefix fits", async () => {
     const roomy = await createTestListing({ maxAttendees: 10 });
     expect(await refusedOrderUnfitListingIds([line(roomy.id)])).toEqual([]);
   });
 
-  test("dated lines on ONE shared day still get the cumulative check", async () => {
+  it("dated lines on ONE shared day still get the cumulative check", async () => {
     // Each line fits alone; only the prefix check can name the second one.
     const { first, second } = await createTwoListingsSharingOnePlace("daily");
 
@@ -65,7 +65,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([second.id]);
   });
 
-  test("a day with room is judged on that day, not the listing's total", async () => {
+  it("a day with room is judged on that day, not the listing's total", async () => {
     // A booking on another day fills the running total but not this day, so
     // the order's own day must reach the probes.
     const daily = await dailyTakenOnDay();
@@ -75,7 +75,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("an order whose FIRST line is the unfit one names it", async () => {
+  it("an order whose FIRST line is the unfit one names it", async () => {
     const daily = await dailyTakenOnDay();
     const roomy = await createTestListing({ maxAttendees: 10 });
 
@@ -84,7 +84,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([daily.id]);
   });
 
-  test("a deep search lands exactly on the first line past the room", async () => {
+  it("a deep search lands exactly on the first line past the room", async () => {
     // Twelve lines share four places: prefixes one to four fit, five fails.
     // The halving must keep its fitting bound exact — an inflated bound
     // skips the probe that pins the fifth line and names the sixth.
@@ -100,7 +100,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ]);
   });
 
-  test("lines on one date of a multi-date order still get the cumulative check", async () => {
+  it("lines on one date of a multi-date order still get the cumulative check", async () => {
     // Two same-date lines share a one-place group: each fits alone, only the
     // prefix check can name the second one. A third line sits on another
     // date, so the order spans two dates.
@@ -116,7 +116,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([second.id]);
   });
 
-  test("lines on different dates that share a running total get the cumulative check", async () => {
+  it("lines on different dates that share a running total get the cumulative check", async () => {
     // A standard listing's cap is one running total across all dates: 1
     // booked + 2 + 2 fits line by line but not line two on top of line one.
     const standard = await createTestListing({ maxAttendees: 3 });
@@ -134,7 +134,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([standard.id]);
   });
 
-  test("a daily listing's date-less line counts against its running total", async () => {
+  it("a daily listing's date-less line counts against its running total", async () => {
     // Two booked units sit in the running total from another day. The dated
     // line fits the day; the date-less line then tips the total over. The
     // diagnosis must see both demands in one bucket.
@@ -167,7 +167,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     return [members[0]!, members[1]!, members[2]!];
   };
 
-  test("a multi-day dated line counts once toward the running total the undated guards read", async () => {
+  it("a multi-day dated line counts once toward the running total the undated guards read", async () => {
     // The trigger bumps the group's running total once per line, whatever the
     // line's day count. A two-day dated unit plus a date-less unit both write
     // against a cap of 2, so only the third line can be the culprit — the
@@ -183,7 +183,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([second.id]);
   });
 
-  test("an undated guard does not see a dated line booked after the last date-less line", async () => {
+  it("an undated guard does not see a dated line booked after the last date-less line", async () => {
     // The undated statements run before the dated one, and the dated
     // statement never sees the undated row because its range is null. So
     // [date-less 3, dated 3] both write against a cap of 5, and only a later
@@ -199,7 +199,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([after.id]);
   });
 
-  test("two date-less lines in one bucket read each other's totals once", async () => {
+  it("two date-less lines in one bucket read each other's totals once", async () => {
     // Each date-less statement reads the running total the earlier lines
     // left: one unit each against a cap of 2 fits line by line, so the whole
     // order fits. Adding the totals together would refuse it.
@@ -216,7 +216,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toEqual([]);
   });
 
-  test("an order that fits again costs two calls across several dates", async () => {
+  it("an order that fits again costs two calls across several dates", async () => {
     const listings = await createListings({
       count: 8,
       daily: true,
@@ -231,11 +231,11 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toBe(2);
   });
 
-  test("a line whose listing is gone names nothing", async () => {
+  it("a line whose listing is gone names nothing", async () => {
     expect(await refusedOrderUnfitListingIds([line(999_999)])).toEqual([]);
   });
 
-  test("an order that fits again costs two calls however long it is", async () => {
+  it("an order that fits again costs two calls however long it is", async () => {
     const lines = (await createListings({ count: 8, maxAttendees: 10 })).map(
       (listing) => line(listing.id),
     );
@@ -256,14 +256,14 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     return members.map(({ id }) => line(id));
   };
 
-  test("a long refused order still names the line that tips the limit", async () => {
+  it("a long refused order still names the line that tips the limit", async () => {
     const lines = await eightLinesSharingOnePlace();
     expect(await refusedOrderUnfitListingIds(lines)).toEqual([
       lines[1]!.listingId,
     ]);
   });
 
-  test("a cancellation after the probes' one snapshot still names the tipping line", async () => {
+  it("a cancellation after the probes' one snapshot still names the tipping line", async () => {
     // The facts batch and the prefix probes are the read's only two round
     // trips, and the probes share one snapshot. A cancellation observed after
     // that snapshot cannot change its answer, so the line that did not fit at
@@ -301,7 +301,7 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     });
   });
 
-  test("a long refused order is named in one facts batch and one snapshot batch", async () => {
+  it("a long refused order is named in one facts batch and one snapshot batch", async () => {
     // The prefix probes share one snapshot, so the whole order's answer and
     // every prefix's answer come back together: all prefixes this order
     // needs are one probe batch, so the diagnosis costs two database calls.
@@ -311,11 +311,11 @@ describeWithEnv("db > refusedOrderUnfitListingIds", { db: true }, () => {
     ).toBe(2);
   });
 
-  test("an empty order names nothing", async () => {
+  it("an empty order names nothing", async () => {
     expect(await refusedOrderUnfitListingIds([])).toEqual([]);
   });
 
-  test("a single unfit line names itself", async () => {
+  it("a single unfit line names itself", async () => {
     const daily = await dailyTakenOnDay();
     expect(await refusedOrderUnfitListingIds([line(daily.id, DAY)])).toEqual([
       daily.id,

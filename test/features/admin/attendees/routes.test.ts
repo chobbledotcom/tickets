@@ -7,7 +7,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -21,12 +21,12 @@ describeWithEnv("the attendee pages every listing shares", { db: true }, () => {
       "/admin/attendees/new",
     ],
   ] as const) {
-    test(name, async () => {
+    it(name, async () => {
       expectStatus(200)(await adminGet(path));
     });
   }
 
-  test("serves the list as a spreadsheet", async () => {
+  it("serves the list as a spreadsheet", async () => {
     const response = expectStatus(200)(await adminGet("/admin/attendees/csv"));
 
     assertStringIncludes(
@@ -35,7 +35,7 @@ describeWithEnv("the attendee pages every listing shares", { db: true }, () => {
     );
   });
 
-  test("takes that form back", async () => {
+  it("takes that form back", async () => {
     // Nothing is filled in, so the form comes straight back with the reason on
     // it, rather than the submission going through.
     const { response } = await adminFormPost("/admin/attendees/new", {});
@@ -44,7 +44,7 @@ describeWithEnv("the attendee pages every listing shares", { db: true }, () => {
     assertStringIncludes(await response.text(), "required");
   });
 
-  test("renders the date error when a malformed startDate rides a daily booking", async () => {
+  it("renders the date error when a malformed startDate rides a daily booking", async () => {
     // A daily listing is booked, so the shared start date is required. The
     // submitted "not-a-date" must answer the form page with the validation
     // error, not throw while the rejected values re-render.

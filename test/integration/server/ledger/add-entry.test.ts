@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   MANUAL_ATTENDEE_CHARGE,
   MANUAL_ATTENDEE_PAYMENT,
@@ -29,7 +29,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
-  test("account statements link to the add-entry page with the current statement as return URL", async () => {
+  it("account statements link to the add-entry page with the current statement as return URL", async () => {
     const { attendeeId } = await seededAttendee();
     const response = await adminGet(`/admin/ledger/attendee/${attendeeId}`);
     expect(response.status).toBe(200);
@@ -40,7 +40,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     ]);
   });
 
-  test("renders attendee add choices in plain language", async () => {
+  it("renders attendee add choices in plain language", async () => {
     const { attendeeId } = await seededAttendee();
     const response = await adminGet(
       `/admin/ledger/attendee/${attendeeId}/add?return_url=%2Fadmin%2Fattendees%2F${attendeeId}`,
@@ -56,7 +56,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     ]);
   });
 
-  test("renders listing add choices for outside income and listing costs", async () => {
+  it("renders listing add choices for outside income and listing costs", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Village Hall",
@@ -73,7 +73,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     assert(!html.includes("Extra amount this customer needs to pay"));
   });
 
-  test("renders modifier add choices for modifier-specific changes", async () => {
+  it("renders modifier add choices for modifier-specific changes", async () => {
     const modifier = await insertModifier({
       calcValue: 500,
       name: "Helmet hire",
@@ -91,7 +91,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     assert(!html.includes("Listing cost paid another way"));
   });
 
-  test("posts an attendee payment received outside checkout", async () => {
+  it("posts an attendee payment received outside checkout", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
@@ -102,7 +102,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(entry?.destination).toEqual(account("attendee", attendeeId));
   });
 
-  test("posts a listing cost against the listing revenue account", async () => {
+  it("posts a listing cost against the listing revenue account", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Repairs",
@@ -127,7 +127,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(entry?.destination).toEqual(account("external", "world"));
   });
 
-  test("posts every account-local manual entry shape", async () => {
+  it("posts every account-local manual entry shape", async () => {
     const { attendeeId } = await seededAttendee();
     const listing = await createTestListing({
       maxAttendees: 10,
@@ -187,7 +187,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     }
   });
 
-  test("posts modifier income without moving money between item types", async () => {
+  it("posts modifier income without moving money between item types", async () => {
     const modifier = await insertModifier({
       calcValue: 500,
       name: "Insurance",
@@ -211,7 +211,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(entry?.destination).toEqual(account("modifier", modifier.id));
   });
 
-  test("rejects a manual entry type that does not belong to the account", async () => {
+  it("rejects a manual entry type that does not belong to the account", async () => {
     const { attendeeId } = await seededAttendee();
     const { response } = await adminFormPost(
       `/admin/ledger/attendee/${attendeeId}/add`,
@@ -230,7 +230,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(await allTransfers()).toEqual([]);
   });
 
-  test("rejects invalid add-entry forms without posting a transfer", async () => {
+  it("rejects invalid add-entry forms without posting a transfer", async () => {
     const { attendeeId } = await seededAttendee();
     const path = `/admin/ledger/attendee/${attendeeId}/add`;
     const valid = {
@@ -262,7 +262,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(await allTransfers()).toEqual([]);
   });
 
-  test("validates add-entry amounts with the configured currency precision", async () => {
+  it("validates add-entry amounts with the configured currency precision", async () => {
     const { attendeeId } = await seededAttendee();
     const path = `/admin/ledger/attendee/${attendeeId}/add`;
     const valid = {
@@ -296,7 +296,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(entry?.kind).toBe(MANUAL_ATTENDEE_PAYMENT);
   });
 
-  test("404s add-entry routes for non-addable or missing accounts", async () => {
+  it("404s add-entry routes for non-addable or missing accounts", async () => {
     const getCases = [
       "/admin/ledger/nonsense/1/add",
       "/admin/ledger/external/world/add",
@@ -316,7 +316,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(response.status).toBe(404);
   });
 
-  test("404s the add-entry route for a cost account (no owner-enterable types)", async () => {
+  it("404s the add-entry route for a cost account (no owner-enterable types)", async () => {
     // A cost account has a statement page but the manual-entry spec table
     // offers it nothing, so the add form must 404 rather than render empty.
     const { listingId } = await seededSale("Workshop", 4000);

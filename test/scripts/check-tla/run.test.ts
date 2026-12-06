@@ -1,11 +1,11 @@
 import { expect } from "@std/expect";
 import { resolve } from "@std/path";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { checkVerification } from "#scripts/check-tla/run.ts";
 import { collectTlaSources } from "#scripts/tla/files.ts";
 import { tempDir } from "#test-utils/files.ts";
 
-test("an unregistered source reports failure before source reads", async () => {
+it("an unregistered source reports failure before source reads", async () => {
   const sources = await collectTlaSources(["verification"]);
   const errors: string[] = [];
   const logged: string[] = [];
@@ -24,7 +24,7 @@ test("an unregistered source reports failure before source reads", async () => {
   );
 });
 
-test("a directory cannot stand in for a declared review source", async () => {
+it("a directory cannot stand in for a declared review source", async () => {
   using dir = tempDir();
   const directory = await Deno.stat(dir.path);
   await expect(

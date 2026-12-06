@@ -4,7 +4,7 @@
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { setListingGroups } from "#db/groups.ts";
 import { expectHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -33,14 +33,14 @@ const expectFallsBackToAllListings = async (
 
 describeWithEnv("the attendees browser filters", { db: true }, () => {
   describe("the listing filter", () => {
-    test("shows attendees from every listing when nothing is chosen", async () => {
+    it("shows attendees from every listing when nothing is chosen", async () => {
       await seedListingFilterPair();
       await expectHtml(await adminGet("/admin/attendees"), {
         contains: ["AliceOne", "BobTwo"],
       });
     });
 
-    test("filters the table to a single listing", async () => {
+    it("filters the table to a single listing", async () => {
       const { first } = await seedListingFilterPair();
 
       await expectHtml(await adminGet(`/admin/attendees?listing=${first.id}`), {
@@ -49,15 +49,15 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       });
     });
 
-    test("falls back to all listings for an unknown listing filter", async () => {
+    it("falls back to all listings for an unknown listing filter", async () => {
       await expectFallsBackToAllListings(() => "999999");
     });
 
-    test("falls back to all listings for a malformed listing filter", async () => {
+    it("falls back to all listings for a malformed listing filter", async () => {
       await expectFallsBackToAllListings((id) => `${id}x`);
     });
 
-    test("a listing filter matches attendees but still shows their other listings", async () => {
+    it("a listing filter matches attendees but still shows their other listings", async () => {
       const booked = await makeListing("Booked Show");
       const also = await makeListing("Also Booked");
       const unrelated = await makeListing("Unrelated Show");
@@ -110,7 +110,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       return { daily, merch, standard };
     };
 
-    test("filters to standard listings (singular heading)", async () => {
+    it("filters to standard listings (singular heading)", async () => {
       await seedTypes();
       const response = await adminGet("/admin/attendees?type=standard");
       const html = await response.text();
@@ -123,7 +123,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       ]);
     });
 
-    test("filters to daily listings (plural heading)", async () => {
+    it("filters to daily listings (plural heading)", async () => {
       const { daily } = await seedTypes();
       await createTestAttendeeDirect(daily.id, "DailyTwo", "d2@example.com");
       const response = await adminGet("/admin/attendees?type=daily");
@@ -136,7 +136,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       ]);
     });
 
-    test("filters to purchase-only listings", async () => {
+    it("filters to purchase-only listings", async () => {
       await seedTypes();
       const response = await adminGet("/admin/attendees?type=purchase-only");
       const html = await response.text();
@@ -145,7 +145,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       assertStringIncludes(html, "<strong>No check-in</strong>");
     });
 
-    test("shows the type filter bar when several types exist", async () => {
+    it("shows the type filter bar when several types exist", async () => {
       await seedTypes();
       const response = await adminGet("/admin/attendees");
       const html = await response.text();
@@ -156,7 +156,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       ]);
     });
 
-    test("hides the type filter bar when only one type exists", async () => {
+    it("hides the type filter bar when only one type exists", async () => {
       const listing = await makeListing("Solo");
       await createTestAttendeeDirect(listing.id, "Solo", "solo@example.com");
       const response = await adminGet("/admin/attendees");
@@ -164,14 +164,14 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       assert(!html.includes("Showing:"));
     });
 
-    test("treats an unknown type as 'all'", async () => {
+    it("treats an unknown type as 'all'", async () => {
       await seedTypes();
       const response = await adminGet("/admin/attendees?type=bogus");
       const html = await response.text();
       expectIncludesAll(html, ["StdGoer", "DailyGoer", "MerchBuyer"]);
     });
 
-    test("a specific listing filter overrides the type filter", async () => {
+    it("a specific listing filter overrides the type filter", async () => {
       const { standard } = await seedTypes();
       const response = await adminGet(
         `/admin/attendees?type=daily&listing=${standard.id}`,
@@ -181,7 +181,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       assert(!html.includes("DailyGoer"));
     });
 
-    test("shows nothing for a type with no listings", async () => {
+    it("shows nothing for a type with no listings", async () => {
       const listing = await makeListing("Only Standard");
       await createTestAttendeeDirect(listing.id, "Lonely", "l@example.com");
       const response = await adminGet("/admin/attendees?type=daily");
@@ -192,21 +192,21 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
   });
 
   describe("the group filter", () => {
-    test("offers a group dropdown with every stored group", async () => {
+    it("offers a group dropdown with every stored group", async () => {
       await seedGroupRoster();
       const response = await adminGet("/admin/attendees");
       const html = await response.text();
       expectIncludesAll(html, ['name="group"', "All groups", "Autumn fair"]);
     });
 
-    test("hides the group dropdown when the site stores no groups", async () => {
+    it("hides the group dropdown when the site stores no groups", async () => {
       await seedListingFilterPair();
       const response = await adminGet("/admin/attendees");
       const html = await response.text();
       assert(!html.includes('name="group"'));
     });
 
-    test("narrows the table to the group's member listings", async () => {
+    it("narrows the table to the group's member listings", async () => {
       const { group } = await seedGroupRoster();
       await expectHtml(await adminGet(`/admin/attendees?group=${group.id}`), {
         contains: ["FairOne", "FairTwo"],
@@ -214,7 +214,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       });
     });
 
-    test("matches a listing that belongs to several groups", async () => {
+    it("matches a listing that belongs to several groups", async () => {
       const { group, listings } = await seedGroupRoster();
       const shared = listings[0]!;
       const second = await createTestGroup({ name: "Spring fair" });
@@ -225,7 +225,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       });
     });
 
-    test("keeps the group choice in the sort and CSV links", async () => {
+    it("keeps the group choice in the sort and CSV links", async () => {
       const { group } = await seedGroupRoster();
       const html = await (
         await adminGet(`/admin/attendees?group=${group.id}`)
@@ -236,21 +236,21 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       ]);
     });
 
-    test("falls back to all listings for an unknown group", async () => {
+    it("falls back to all listings for an unknown group", async () => {
       const { group } = await seedGroupRoster();
       await expectHtml(await adminGet(`/admin/attendees?group=${group.id}9`), {
         contains: ["FairOne", "FairTwo", "OutsidePerson"],
       });
     });
 
-    test("falls back to all listings for a malformed group", async () => {
+    it("falls back to all listings for a malformed group", async () => {
       const { group } = await seedGroupRoster();
       await expectHtml(await adminGet(`/admin/attendees?group=${group.id}x`), {
         contains: ["FairOne", "FairTwo", "OutsidePerson"],
       });
     });
 
-    test("an empty group shows the usual empty state", async () => {
+    it("an empty group shows the usual empty state", async () => {
       const group = await createTestGroup({ name: "Empty group" });
       await seedListingFilterPair();
       await expectHtml(await adminGet(`/admin/attendees?group=${group.id}`), {
@@ -259,7 +259,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       });
     });
 
-    test("combines with the listing filter", async () => {
+    it("combines with the listing filter", async () => {
       const { group, listings, outside } = await seedGroupRoster();
       const workshop = listings[1]!;
       // A member listing: the group narrows nothing further.
@@ -278,7 +278,7 @@ describeWithEnv("the attendees browser filters", { db: true }, () => {
       );
     });
 
-    test("combines with the type filter", async () => {
+    it("combines with the type filter", async () => {
       const daily = await createTestListing({
         bookableDays: ["Monday"],
         listingType: "daily",

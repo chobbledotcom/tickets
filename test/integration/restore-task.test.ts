@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { zipSync } from "fflate";
 import { inspectBackupZip, PostResetError } from "#db/backup.ts";
 import { SCHEMA_HASH } from "#db/migrations.ts";
@@ -107,7 +107,7 @@ const cliState = (overrides: Partial<RestoreCliDeps> = {}): CliState => {
 };
 
 describe("restore task", () => {
-  test("requires one backup path", async () => {
+  it("requires one backup path", async () => {
     const state = cliState({ args: [] });
 
     expect(await runRestoreCli(state.deps)).toBe(1);
@@ -115,7 +115,7 @@ describe("restore task", () => {
     expect(state.readPaths).toEqual([]);
   });
 
-  test("requires DB_URL before reading the backup", async () => {
+  it("requires DB_URL before reading the backup", async () => {
     const state = cliState({ getEnv: () => undefined });
 
     expect(await runRestoreCli(state.deps)).toBe(1);
@@ -123,7 +123,7 @@ describe("restore task", () => {
     expect(state.readPaths).toEqual([]);
   });
 
-  test("requires DB_TOKEN for every remote database URL", async () => {
+  it("requires DB_TOKEN for every remote database URL", async () => {
     for (const dbUrl of [
       "libsql://tickets.example.com",
       "https://tickets.example.com",
@@ -138,7 +138,7 @@ describe("restore task", () => {
     }
   });
 
-  test("requires DB_ENCRYPTION_KEY before reading the backup", async () => {
+  it("requires DB_ENCRYPTION_KEY before reading the backup", async () => {
     const state = cliState({
       getEnv: (key) => (key === "DB_URL" ? "file:target.db" : undefined),
     });
@@ -148,7 +148,7 @@ describe("restore task", () => {
     expect(state.readPaths).toEqual([]);
   });
 
-  test("validates DB_ENCRYPTION_KEY before reading the backup", async () => {
+  it("validates DB_ENCRYPTION_KEY before reading the backup", async () => {
     const state = cliState({
       getEnv: cliEnv({ DB_ENCRYPTION_KEY: "c2hvcnQ=" }),
     });
@@ -160,7 +160,7 @@ describe("restore task", () => {
     expect(state.readPaths).toEqual([]);
   });
 
-  test("refuses an in-memory restore target", async () => {
+  it("refuses an in-memory restore target", async () => {
     const state = cliState({
       getEnv: cliEnv({ DB_URL: ":memory:" }),
     });
@@ -172,7 +172,7 @@ describe("restore task", () => {
     expect(state.readPaths).toEqual([]);
   });
 
-  test("reports a backup file read failure", async () => {
+  it("reports a backup file read failure", async () => {
     const state = cliState({
       readFile: () => Promise.reject(new Error("permission denied")),
     });
@@ -183,7 +183,7 @@ describe("restore task", () => {
     ]);
   });
 
-  test("rejects an invalid ZIP before asking for confirmation", async () => {
+  it("rejects an invalid ZIP before asking for confirmation", async () => {
     const state = cliState({
       readFile: () => Promise.resolve(new Uint8Array([1, 2, 3])),
     });
@@ -193,7 +193,7 @@ describe("restore task", () => {
     expect(state.promptMessages).toEqual([]);
   });
 
-  test("stops when the confirmation does not match", async () => {
+  it("stops when the confirmation does not match", async () => {
     const state = cliState({ prompt: () => "restore" });
 
     expect(await runRestoreCli(state.deps)).toBe(1);
@@ -203,7 +203,7 @@ describe("restore task", () => {
     expect(state.restored).toEqual([]);
   });
 
-  test("shows backup details and every restore phase", async () => {
+  it("shows backup details and every restore phase", async () => {
     const state = cliState({
       getEnv: cliEnv({
         DB_TOKEN: "secret",
@@ -242,7 +242,7 @@ describe("restore task", () => {
     ]);
   });
 
-  test("warns when the backup schema differs", async () => {
+  it("warns when the backup schema differs", async () => {
     const state = cliState({
       readFile: () =>
         Promise.resolve(
@@ -261,7 +261,7 @@ describe("restore task", () => {
     ]);
   });
 
-  test("handles an older backup without a manifest", async () => {
+  it("handles an older backup without a manifest", async () => {
     const state = cliState({
       readFile: () => Promise.resolve(backupZip(null)),
       readRecordedScriptCommit: () => Promise.resolve("not-a-full-sha"),
@@ -272,7 +272,7 @@ describe("restore task", () => {
     expect(state.stdout.some((line) => line.includes("commit"))).toBe(false);
   });
 
-  test("reports a failure that leaves the old database intact", async () => {
+  it("reports a failure that leaves the old database intact", async () => {
     const state = cliState({
       restoreFromZip: () => Promise.reject(new Error("newer backup")),
     });
@@ -282,7 +282,7 @@ describe("restore task", () => {
     expect(state.stderr.some((line) => line.includes("was reset"))).toBe(false);
   });
 
-  test("makes a post-reset restore failure explicit", async () => {
+  it("makes a post-reset restore failure explicit", async () => {
     const state = cliState({
       restoreFromZip: () =>
         Promise.reject(new PostResetError("database import failed")),
@@ -297,7 +297,7 @@ describe("restore task", () => {
     ]);
   });
 
-  test("reports when restored build information cannot be read", async () => {
+  it("reports when restored build information cannot be read", async () => {
     const state = cliState({
       readRecordedScriptCommit: () =>
         Promise.reject(new Error("settings unavailable")),

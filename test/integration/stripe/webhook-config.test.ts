@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { stripeClientRuntime } from "#shared/stripe/runtime.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -20,14 +20,14 @@ const withStripeClient = async (
 
 describeStripe("Stripe webhook setup", () => {
   describe("client configuration", () => {
-    test("creates a client without mock-server configuration", async () => {
+    it("creates a client without mock-server configuration", async () => {
       await withStripeClient(
         { STRIPE_MOCK_HOST: undefined, STRIPE_MOCK_PORT: undefined },
         (client) => expect(client).not.toBeNull(),
       );
     });
 
-    test("uses the default mock-server port", async () => {
+    it("uses the default mock-server port", async () => {
       await withStripeClient(
         { STRIPE_MOCK_HOST: "localhost", STRIPE_MOCK_PORT: undefined },
         (client) => expect(client).not.toBeNull(),
@@ -36,7 +36,7 @@ describeStripe("Stripe webhook setup", () => {
   });
 
   describe("mock helper", () => {
-    test("returns null for non-webhook URLs", async () => {
+    it("returns null for non-webhook URLs", async () => {
       const calls = newWebhookApiCalls();
       const api = webhookEndpointsApi(
         "https://example.com/payment/webhook",
@@ -45,7 +45,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(await api("https://example.com/other", {})).toBeNull();
     });
 
-    test("handles GET without init (defaults to GET method)", async () => {
+    it("handles GET without init (defaults to GET method)", async () => {
       const calls = newWebhookApiCalls();
       const api = webhookEndpointsApi(
         "https://example.com/payment/webhook",
@@ -56,7 +56,7 @@ describeStripe("Stripe webhook setup", () => {
       expect(body.data).toHaveLength(2);
     });
 
-    test("records the created body on a successful POST", async () => {
+    it("records the created body on a successful POST", async () => {
       const calls = newWebhookApiCalls();
       const api = webhookEndpointsApi(
         "https://example.com/payment/webhook",
@@ -77,7 +77,7 @@ describeStripe("Stripe webhook setup", () => {
       );
     });
 
-    test("handles POST without init body (defaults to empty string)", async () => {
+    it("handles POST without init body (defaults to empty string)", async () => {
       const calls = newWebhookApiCalls();
       const api = webhookEndpointsApi(
         "https://example.com/payment/webhook",

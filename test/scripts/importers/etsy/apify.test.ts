@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { apifyRun } from "#scripts/importers/apify.ts";
 import { scrapeEtsyShop } from "#scripts/importers/etsy/apify.ts";
@@ -25,7 +25,7 @@ const identified = (id: string) => answer({ data: { id } });
 const finished = () => answer({ data: { status: "SUCCEEDED" } });
 
 describe("Etsy listing discovery", () => {
-  test("starts the UK shop scrape and reads the finished dataset", async () => {
+  it("starts the UK shop scrape and reads the finished dataset", async () => {
     const rows = [{ id: "111", title: "Organic Face Cream" }];
     using requests = stubFetch(
       identified("run-1"),
@@ -54,7 +54,7 @@ describe("Etsy listing discovery", () => {
     ).toEqual(Array.from({ length: 4 }, () => `Bearer ${token}`));
   });
 
-  test("refuses a blank token before contacting Apify", async () => {
+  it("refuses a blank token before contacting Apify", async () => {
     using requests = stubFetch(new Error("Unexpected Apify request"));
     await expect(scrape(" ")).rejects.toThrow(
       "Set APIFY_TOKEN or APIFY_API_TOKEN, or pass --token-file.",
@@ -62,7 +62,7 @@ describe("Etsy listing discovery", () => {
     expect(requestLines(requests)).toEqual([]);
   });
 
-  test("reports an HTTP refusal without the token or excess response text", async () => {
+  it("reports an HTTP refusal without the token or excess response text", async () => {
     const detail = "Rate limit exceeded. ".padEnd(300, "x");
     using _requests = stubFetch(
       new Response(`${detail}omitted`, { status: 429 }),
@@ -72,14 +72,14 @@ describe("Etsy listing discovery", () => {
     );
   });
 
-  test("refuses a non-JSON success body", async () => {
+  it("refuses a non-JSON success body", async () => {
     using _requests = stubFetch(new Response("<html>Not JSON</html>"));
     await expect(scrape()).rejects.toThrow(
       "Apify answered with text that is not JSON.",
     );
   });
 
-  test("identifies a malformed run start answer", async () => {
+  it("identifies a malformed run start answer", async () => {
     using requests = stubFetch(answer({ data: { id: 9 } }));
     await expect(scrape()).rejects.toThrow(
       "Apify run start answer is invalid.",
@@ -89,7 +89,7 @@ describe("Etsy listing discovery", () => {
     ]);
   });
 
-  test("refuses a completed run whose dataset does not contain a list", async () => {
+  it("refuses a completed run whose dataset does not contain a list", async () => {
     using _requests = stubFetch(
       identified("run-1"),
       finished(),
@@ -103,7 +103,7 @@ describe("Etsy listing discovery", () => {
 });
 
 describe("Apify polling", () => {
-  test("stops at the polling deadline without reading an unfinished dataset", async () => {
+  it("stops at the polling deadline without reading an unfinished dataset", async () => {
     using requests = stubFetch(
       identified("run-1"),
       answer({ data: { status: "RUNNING" } }),

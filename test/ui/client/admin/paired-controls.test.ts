@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { initPairedControls } from "#src/ui/client/admin/paired-controls.ts";
 import { createDomInstaller, requireElement } from "#test-utils/happy-dom.ts";
 
@@ -47,7 +47,7 @@ describe("paired controls", () => {
     );
   };
 
-  test("holding one control of a pair disables the counterpart and shows why", () => {
+  it("holding one control of a pair disables the counterpart and shows why", () => {
     const { paid, reservation } = setupPair();
 
     paid.checked = true;
@@ -71,7 +71,7 @@ describe("paired controls", () => {
     expect(why.hidden).toBe(true);
   });
 
-  test("a control whose counterpart never renders stays alone", () => {
+  it("a control whose counterpart never renders stays alone", () => {
     const window = dom.installDom(`
       <form>
         <label><input type="checkbox" name="lonely"
@@ -89,7 +89,7 @@ describe("paired controls", () => {
     expect(lonely.closest("label")!.querySelector(".exclusive-why")).toBeNull();
   });
 
-  test("a pair without a why renders its holder without a reason", () => {
+  it("a pair without a why renders its holder without a reason", () => {
     const window = dom.installDom(`
       <form>
         <label><input type="checkbox" name="customisableDays"
@@ -108,7 +108,7 @@ describe("paired controls", () => {
     expect(whyHolder(days).textContent).toBe("");
   });
 
-  test("a control the server rendered already checked holds its counterpart at once", () => {
+  it("a control the server rendered already checked holds its counterpart at once", () => {
     const window = dom.installDom(`
       <form>
         <label><input type="checkbox" name="customisableDays" checked
@@ -128,7 +128,7 @@ describe("paired controls", () => {
     expect(payMore.disabled).toBe(true);
   });
 
-  test("a conflict the server re-rendered keeps both controls editable, and stays resolved", () => {
+  it("a conflict the server re-rendered keeps both controls editable, and stays resolved", () => {
     const window = dom.installDom(`
       <form>
         <label><input type="checkbox" name="isReservation" checked

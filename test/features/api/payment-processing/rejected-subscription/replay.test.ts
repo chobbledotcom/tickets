@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { allTransfers } from "#accounting/queries.ts";
 import {
@@ -56,7 +56,7 @@ describeWithEnv("subscription checkout replay recovery", { db: true }, () => {
   const errorLog = setupErrorSpy();
 
   for (const staleMarker of [false, true]) {
-    test(`replays a settled rejected refund with ${staleMarker ? "a stale" : "the final"} outcome`, async () => {
+    it(`replays a settled rejected refund with ${staleMarker ? "a stale" : "the final"} outcome`, async () => {
       await setupStripe();
       const listingId = await checkoutListingId();
       let pending: ProcessedPayment["failureData"] | undefined;
@@ -100,7 +100,7 @@ describeWithEnv("subscription checkout replay recovery", { db: true }, () => {
     });
   }
 
-  test("fails each delivery while a paid checkout names no charge, then books it", async () => {
+  it("fails each delivery while a paid checkout names no charge, then books it", async () => {
     await setupStripe();
     const listingId = await checkoutListingId();
     const started = startedCheckout(listingId);
@@ -123,7 +123,7 @@ describeWithEnv("subscription checkout replay recovery", { db: true }, () => {
   });
 
   for (const readableAmount of [false, true]) {
-    test(`fails each delivery when a stored unpaid checkout later names a paid charge with a ${readableAmount ? "readable" : "still malformed"} amount`, async () => {
+    it(`fails each delivery when a stored unpaid checkout later names a paid charge with a ${readableAmount ? "readable" : "still malformed"} amount`, async () => {
       await setupStripe();
       const listingId = await checkoutListingId();
       const started = startedCheckout(listingId);
@@ -154,7 +154,7 @@ describeWithEnv("subscription checkout replay recovery", { db: true }, () => {
     });
   }
 
-  test("retries an occupied fresh reservation without canceling or refunding its owner", async () => {
+  it("retries an occupied fresh reservation without canceling or refunding its owner", async () => {
     await setupStripe();
     const listingId = await checkoutListingId();
     using cancel = stub(stripeApi, "cancelSubscription", (id) =>
@@ -193,7 +193,7 @@ describeWithEnv("subscription checkout replay recovery", { db: true }, () => {
     );
   });
 
-  test("releases an unreadable owned booking and still ends its subscription before refunding", async () => {
+  it("releases an unreadable owned booking and still ends its subscription before refunding", async () => {
     await setupStripe();
     const listingId = await checkoutListingId();
     const started = startedCheckout(listingId);

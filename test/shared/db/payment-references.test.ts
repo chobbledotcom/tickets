@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { storePaymentReference } from "#db/payment-reference-store.ts";
 import {
@@ -31,7 +31,7 @@ import {
 } from "#test-utils/processed-payments.ts";
 
 describeWithEnv("db > payment references", { db: true }, () => {
-  test("PII-only payment ids make refund history incomplete", async () => {
+  it("PII-only payment ids make refund history incomplete", async () => {
     expect(
       await getRefundPaymentReferencesForAttendee(
         { currentPaymentId: "pi_legacy", id: 1234 },
@@ -46,7 +46,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
     ).toEqual({ kind: "complete", references: [] });
   });
 
-  test("canonical refund completion marks processed-payment references", async () => {
+  it("canonical refund completion marks processed-payment references", async () => {
     const attendeeId = await bookedAttendeeId({
       email: "returned@example.com",
       name: "Returned",
@@ -83,7 +83,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
     expect(after[0]!.refundState).toBe("completed");
   });
 
-  test("marks a returned anchor by its index without a checkout session", async () => {
+  it("marks a returned anchor by its index without a checkout session", async () => {
     const { attendeeId } = await bookAnchoredAttendee("pi_index_marker", {
       email: "index-marker@example.com",
       name: "Index Marker",
@@ -105,7 +105,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
     ).toBe("completed");
   });
 
-  test("finds indexed references without loading their encrypted values", async () => {
+  it("finds indexed references without loading their encrypted values", async () => {
     expect(await attendeeIdsWithIndexedPaymentReferences([])).toEqual(
       new Set(),
     );
@@ -136,7 +136,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
     expect(ids).toBeInstanceOf(Set);
   });
 
-  test("merges tagged rows in stable processing order", async () => {
+  it("merges tagged rows in stable processing order", async () => {
     const attendeeId = await bookedAttendeeId({
       email: "shared-ref@example.com",
       name: "Shared Ref",
@@ -168,7 +168,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
     ]);
   });
 
-  test("merges tagged rows keeping an earlier row's refund flag", async () => {
+  it("merges tagged rows keeping an earlier row's refund flag", async () => {
     const attendeeId = await bookedAttendeeId({
       email: "shared-refunded@example.com",
       name: "Shared Refunded",
@@ -194,7 +194,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
     ]);
   });
 
-  test("finds no reference when neither storage path has one", async () => {
+  it("finds no reference when neither storage path has one", async () => {
     const attendeeId = await bookedAttendeeId({
       email: "norref@example.com",
       name: "No Ref",
@@ -216,7 +216,7 @@ describeWithEnv(
   "db > payment references > rows with nothing to refund",
   { db: true },
   () => {
-    test("passes over a row holding no reference", async () => {
+    it("passes over a row holding no reference", async () => {
       const attendeeId = await bookedAttendeeId({
         email: "no-reference@example.com",
         name: "No Reference",
@@ -248,33 +248,33 @@ describe("db > payment references > still with the provider", () => {
       refundReference(`pi_${index}`, { refundState }),
     );
 
-  test("a watched charge not seen back is still out", () => {
+  it("a watched charge not seen back is still out", () => {
     expect(stillWithTheProvider(withStates("none"))).toBe(true);
   });
 
-  test("a charge seen back is settled", () => {
+  it("a charge seen back is settled", () => {
     expect(stillWithTheProvider(withStates("completed"))).toBe(false);
   });
 
-  test("an unknown legacy charge beside a returned one keeps retry open", () => {
+  it("an unknown legacy charge beside a returned one keeps retry open", () => {
     expect(stillWithTheProvider(withStates("completed", "unknown"))).toBe(true);
   });
 
-  test("an unknown legacy charge on its own stays settled", () => {
+  it("an unknown legacy charge on its own stays settled", () => {
     expect(stillWithTheProvider(withStates("unknown"))).toBe(false);
   });
 
-  test("nothing to refund is not still with the provider", () => {
+  it("nothing to refund is not still with the provider", () => {
     expect(stillWithTheProvider([])).toBe(false);
   });
 });
 
 describe("db > payment references > refund claim", () => {
-  test("an unheld charge has no claim", () => {
+  it("an unheld charge has no claim", () => {
     expect(underRefundClaim([refundReference("pi_unheld")])).toBe(false);
   });
 
-  test("any held row means the refund claim is live", () => {
+  it("any held row means the refund claim is live", () => {
     expect(
       underRefundClaim([
         refundReference("pi_held", {

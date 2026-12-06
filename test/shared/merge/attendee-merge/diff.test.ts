@@ -1,6 +1,6 @@
 /** Diff behavior for the split attendee merge service test suite. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
@@ -98,7 +98,7 @@ const expectSourceLegsDiff = async (args: {
 
 describeWithEnv("attendee merge service", { db: true }, () => {
   describe("buildAttendeeMergeDiff", () => {
-    test("detects PII diffs", async () => {
+    it("detects PII diffs", async () => {
       const { source, target } = await createMergePair({ sameListing: true });
 
       const diff = await buildMergeDiff({ source, target });
@@ -147,7 +147,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       ]);
     });
 
-    test("detects answer conflicts", async () => {
+    it("detects answer conflicts", async () => {
       const { listing, source, target } = await createMergePair({
         sameListing: true,
       });
@@ -173,7 +173,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expect(item.sourceAnswerId).toBe(answers[1]!.id);
     });
 
-    test("marks non-conflicting answers when only one has answer", async () => {
+    it("marks non-conflicting answers when only one has answer", async () => {
       const { listing, source, target } = await createMergePair({
         sameListing: true,
       });
@@ -197,7 +197,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expect(item.sourceAnswerId).toBe(answers[1]!.id);
     });
 
-    test("classifies bookings as moveable, duplicate, or conflicting", async () => {
+    it("classifies bookings as moveable, duplicate, or conflicting", async () => {
       // target and source both sit on the same listing (a duplicate booking).
       const { source, target } = await createMergePair({ sameListing: true });
       // A second listing exists but the source isn't on it, so the diff still
@@ -215,7 +215,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expectSoleRow(diff.bookingItems, { conflictClass: "duplicate" });
     });
 
-    test("classifies as moveable when target has no booking at the source's key", async () => {
+    it("classifies as moveable when target has no booking at the source's key", async () => {
       // The default `createMergePair` puts the source on listing2 and target on
       // listing1, so the source booking has no twin to conflict with — the
       // conflict class is moveable.
@@ -232,7 +232,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     });
 
-    test("includes version hash in diff", async () => {
+    it("includes version hash in diff", async () => {
       const { listing, source, target } = await createMergePair({
         sameListing: true,
       });
@@ -275,7 +275,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
     });
 
-    test("bookingSaleAmount counts only `sale` legs of one event group", async () => {
+    it("bookingSaleAmount counts only `sale` legs of one event group", async () => {
       // Source and target both sit on the same listing (a duplicate
       // conflict), so its diff's `sourceSaleAmount` is loaded via the
       // private `bookingSaleAmount` helper. The event group gets TWO legs:
@@ -308,7 +308,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     });
 
-    test("a moveable booking's sale amounts stay 0 even when the source has a posted sale", async () => {
+    it("a moveable booking's sale amounts stay 0 even when the source has a posted sale", async () => {
       // A moveable booking (target has no twin at the source's key) carries
       // its own money — its sale amount is hardcoded to 0 (line 350) and the
       // target's to 0 (line 358) since `tb` is null. To verify the moveable
@@ -327,7 +327,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     });
   });
 
-  test("bookingKey distinguishes an empty-string start_at from a null one", () => {
+  it("bookingKey distinguishes an empty-string start_at from a null one", () => {
     // `?? "null"` substitutes "null" only when startAt is nullish; an empty
     // string stays "". The `||` mutant would substitute "null" for "" too — so
     // this exact format on each case is what distinguishes ?? from ||.
@@ -336,7 +336,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     expect(bookingKey(2, "2026-06-21", 3, 4)).toBe("2:2026-06-21:3:4");
   });
 
-  test("itemBookingKey reads a diff item's booking identity", () => {
+  it("itemBookingKey reads a diff item's booking identity", () => {
     // The admin merge form keys its radio choices with the same key the
     // decision parser reads, so both spellings must stay one function.
     const item = {
@@ -348,7 +348,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     expect(itemBookingKey(item)).toBe(bookingKey(2, null, 3, 4));
   });
 
-  test("uses fallback question text for orphaned answers", async () => {
+  it("uses fallback question text for orphaned answers", async () => {
     const { listing, source, target } = await createMergePair({
       sameListing: true,
     });

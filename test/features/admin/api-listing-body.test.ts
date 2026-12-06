@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import {
@@ -108,12 +108,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     ];
 
     for (const { body, error, label } of createRefusals) {
-      test(label, async () => {
+      it(label, async () => {
         expect(await bodyToCreateInput(body)).toEqual({ error, ok: false });
       });
     }
 
-    test("handles all field types correctly", async () => {
+    it("handles all field types correctly", async () => {
       const value = requireSuccess(
         await bodyToCreateInput({
           active: false,
@@ -139,7 +139,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(value.slug).toMatch(/^[0-9a-h]{5}$/);
     });
 
-    test("maps every supported scalar without changing neutral values", async () => {
+    it("maps every supported scalar without changing neutral values", async () => {
       // Each row: the body key, the value sent, and the read value when the
       // read changes it. The read key is the camelCase body key.
       const rows: [string, unknown, unknown?][] = [
@@ -198,7 +198,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("accepts the stored blank frequency while subscriptions are on", () =>
+    it("accepts the stored blank frequency while subscriptions are on", () =>
       withSetting(featureSetting("subscriptions"), async () => {
         const value = requireSuccess(
           await bodyToCreateInput(
@@ -208,14 +208,14 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         expect(value.recurringInterval).toBe("");
       }));
 
-    test("defaults max_price to zero", async () => {
+    it("defaults max_price to zero", async () => {
       const value = requireSuccess(
         await bodyToCreateInput(listingBody("No Maximum Price", {})),
       );
       expect(value.maxPrice).toBe(0);
     });
 
-    test("maps the use_defaults flag both ways and turns it off when absent", async () => {
+    it("maps the use_defaults flag both ways and turns it off when absent", async () => {
       // true/false both round-trip (so the API can opt in *and* out), and an
       // absent flag on create takes the column default, off.
       const cases: [boolean | undefined, boolean][] = [
@@ -233,7 +233,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("bodyToUpdateInput", () => {
-    test("rejects a maximum attendee count below one or beyond the safe integer range", async () => {
+    it("rejects a maximum attendee count below one or beyond the safe integer range", async () => {
       // Number.isInteger passes 1e100: the stored column could never hold a
       // capacity whose neighbours JavaScript cannot tell apart.
       for (const maxAttendees of [0, 1e100]) {
@@ -246,7 +246,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("uses supplied prices, a zero maximum price included, and groups", async () => {
+    it("uses supplied prices, a zero maximum price included, and groups", async () => {
       const result = await bodyToUpdateInput(
         {
           day_prices: { 2: 2_000 },
@@ -268,7 +268,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("takes a supplied name, trimmed", async () => {
+    it("takes a supplied name, trimmed", async () => {
       const result = await bodyToUpdateInput(
         { name: " Renamed " },
         testListingWithCount({ maxAttendees: 10, name: "Old" }),
@@ -276,7 +276,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(result.ok && result.value.name).toBe("Renamed");
     });
 
-    test("rejects malformed group_ids instead of silently clearing membership", async () => {
+    it("rejects malformed group_ids instead of silently clearing membership", async () => {
       const existing = testListingWithCount({
         maxAttendees: 10,
         name: "Has Groups",
@@ -288,7 +288,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       });
     });
 
-    test("preserves existing values when fields not provided", async () => {
+    it("preserves existing values when fields not provided", async () => {
       const existing = testListingWithCount({
         bookableDays: ["Monday"],
         closesAt: "2026-01-02T00:00:00.000Z",
@@ -329,7 +329,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       }
     });
 
-    test("merges onto stored values, not inherited defaults", async () => {
+    it("merges onto stored values, not inherited defaults", async () => {
       // Set the default first so creating the listing invalidates the cache and
       // the resolving lookup sees the default live.
       await settings.update.listingDefaults({ hidden: true });
@@ -347,7 +347,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       if (result.ok) expect(result.value.hidden).toBe(false);
     });
 
-    test("preserves use_defaults when absent and toggles it when sent", async () => {
+    it("preserves use_defaults when absent and toggles it when sent", async () => {
       const existing = testListingWithCount({
         maxAttendees: 10,
         name: "Inheriting",
@@ -362,7 +362,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(off).toMatchObject({ ok: true, value: { useDefaults: false } });
     });
 
-    test("leaves an unset closing time out of an update that omits it", async () => {
+    it("leaves an unset closing time out of an update that omits it", async () => {
       const existing = testListingWithCount({
         closesAt: null,
         maxAttendees: 10,
@@ -376,7 +376,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
   });
 
   describe("months_per_unit and initial_site_months", () => {
-    test("months_per_unit round-trips on save", async () => {
+    it("months_per_unit round-trips on save", async () => {
       const listing = await createTestListing({
         hidden: true,
         monthsPerUnit: 3,
@@ -387,7 +387,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(fetched?.monthsPerUnit).toBe(3);
     });
 
-    test("initial_site_months round-trips on save", async () => {
+    it("initial_site_months round-trips on save", async () => {
       const listing = await createTestListing({
         assignBuiltSite: true,
         initialSiteMonths: 6,
@@ -396,7 +396,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(fetched?.initialSiteMonths).toBe(6);
     });
 
-    test("months_per_unit > 0 with purchase_only=0 is rejected", async () => {
+    it("months_per_unit > 0 with purchase_only=0 is rejected", async () => {
       await expect(
         createTestListing({
           monthsPerUnit: 1,
@@ -405,7 +405,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ).rejects.toThrow();
     });
 
-    test("the body sets the site building fields while site building is on", async () => {
+    it("the body sets the site building fields while site building is on", async () => {
       using _builder = withEnv({ CAN_BUILD_SITES: "true" });
       const plan = { assign_built_site: true, initial_site_months: 6 };
       const created = requireSuccess(

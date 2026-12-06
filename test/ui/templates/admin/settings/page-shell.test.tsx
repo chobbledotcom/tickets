@@ -1,4 +1,4 @@
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
 import {
   OWNER_SESSION,
@@ -13,7 +13,7 @@ const pageOf = (title: string, route: "debug" | "settings"): string =>
 describe("settingsPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the title, the body, and the settings guide footer", () => {
+  it("renders the title, the body, and the settings guide footer", () => {
     expectIncludesAll(pageOf("Site settings", "settings"), [
       "<title>Site settings</title>",
       "Page body line",
@@ -22,13 +22,13 @@ describe("settingsPage", () => {
     ]);
   });
 
-  test("marks the settings nav link active on the settings route", () => {
+  it("marks the settings nav link active on the settings route", () => {
     expectIncludesAll(pageOf("Site settings", "settings"), [
       '<a class="active" href="/admin/settings">',
     ]);
   });
 
-  test("marks the page's own nav link active when it names one", () => {
+  it("marks the page's own nav link active when it names one", () => {
     expectIncludesAll(pageOf("Debug", "debug"), [
       '<a class="active" href="/admin/debug">',
     ]);

@@ -3,7 +3,7 @@
  * nothing, and a reservation status prices each line as its deposit. */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { postRunningTotal } from "#test-utils/csrf.ts";
@@ -13,7 +13,7 @@ import { setPublicReservation } from "#test-utils/reservation/helpers.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describeWithEnv("server (/calculate deposit quotes)", { db: true }, () => {
-  test("shows the full value as owed when payments are disabled", async () => {
+  it("shows the full value as owed when payments are disabled", async () => {
     // No payment provider configured: the submit path still completes the
     // booking but records the full value as the amount owed (like a zero-deposit
     // reservation), so the quote must surface that figure.
@@ -32,7 +32,7 @@ describeWithEnv("server (/calculate deposit quotes)", { db: true }, () => {
     expectIncludesAll(html, ["you'll owe", formatCurrency(1)]);
   });
 
-  test("shows no amount owed for a free booking when payments are disabled", async () => {
+  it("shows no amount owed for a free booking when payments are disabled", async () => {
     // A genuinely free order owes nothing, so the quote keeps the free wording.
     const listing = await createTestListing({
       maxQuantity: 5,
@@ -49,7 +49,7 @@ describeWithEnv("server (/calculate deposit quotes)", { db: true }, () => {
     assert(!html.includes("you'll owe"));
   });
 
-  test("shows the deposit charged now for a reservation, not the full list price", async () => {
+  it("shows the deposit charged now for a reservation, not the full list price", async () => {
     await setupStripe();
     await setPublicReservation("10%");
     const listing = await createTestListing({

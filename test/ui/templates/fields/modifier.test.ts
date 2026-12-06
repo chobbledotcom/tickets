@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withMessageGroups } from "#i18n";
 import type { Field } from "#shared/forms/field.ts";
 import { getModifierForm } from "#templates/fields/modifier.ts";
@@ -141,33 +141,33 @@ const EXPECTED_FIELDS = [
 /* jscpd:ignore-end */
 
 describe("modifier fields", () => {
-  test("defines the complete form", async () => {
+  it("defines the complete form", async () => {
     await withMessageGroups(["modifiers"], () => {
       const form = getModifierForm();
       expect(JSON.parse(JSON.stringify(form.fields))).toEqual(EXPECTED_FIELDS);
     });
   });
 
-  test("rejects a number followed by junk", async () => {
+  it("rejects a number followed by junk", async () => {
     await withMessageGroups(["modifiers"], () => {
       expect(validateWith("calcValue", "150abc")).toBe("Enter a valid number");
     });
   });
 
-  test("rejects JavaScript-only number syntax", async () => {
+  it("rejects JavaScript-only number syntax", async () => {
     await withMessageGroups(["modifiers"], () => {
       expect(validateWith("calcValue", "0x10")).toBe("Enter a valid number");
       expect(validateWith("calcValue", "1e2")).toBe("Enter a valid number");
     });
   });
 
-  test("parses a valid percentage", async () => {
+  it("parses a valid percentage", async () => {
     await withMessageGroups(["modifiers"], () => {
       expect(parseWith("calcValue", "150")).toBe(150);
     });
   });
 
-  test("parses and validates the optional minimum order", async () => {
+  it("parses and validates the optional minimum order", async () => {
     await withMessageGroups(["modifiers"], () => {
       expect(parseWith("minSubtotal", "")).toBe(0);
       expect(parseWith("minSubtotal", "5")).toBe(5);
@@ -178,7 +178,7 @@ describe("modifier fields", () => {
     });
   });
 
-  test("parses the optional previous-booking count", async () => {
+  it("parses the optional previous-booking count", async () => {
     await withMessageGroups(["modifiers"], () => {
       expect(parseWith("minVisits", "")).toBe(0);
       expect(parseWith("minVisits", "3")).toBe(3);

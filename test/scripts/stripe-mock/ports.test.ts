@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   reserveAvailablePort,
   STRIPE_MOCK_FAILED_TO_START,
@@ -27,7 +27,7 @@ import {
 } from "#test-utils/stripe-mock/ports.ts";
 
 describe("stripe-mock ports and environment", () => {
-  test("keeps a reserved port unavailable until release", () =>
+  it("keeps a reserved port unavailable until release", () =>
     withFreshPortWhileTaken(
       async () => {
         const reserved = reserveAvailablePort();
@@ -63,23 +63,23 @@ describe("stripe-mock ports and environment", () => {
       () => "The released port kept being taken before it could be re-bound",
     ));
 
-  test("uses the default port when the env var is absent", () => {
+  it("uses the default port when the env var is absent", () => {
     expect(stripeMockPortFromEnv(testEnv({}))).toBe(stripeMock.defaultPort);
   });
 
-  test("uses the explicit port from the env var", () => {
+  it("uses the explicit port from the env var", () => {
     expect(stripeMockPortFromEnv(testEnv({ STRIPE_MOCK_PORT: "12345" }))).toBe(
       12345,
     );
   });
 
-  test("rejects invalid env ports", () => {
+  it("rejects invalid env ports", () => {
     expect(() =>
       stripeMockPortFromEnv(testEnv({ STRIPE_MOCK_PORT: "abc" })),
     ).toThrow("STRIPE_MOCK_PORT must be a number from 1 to 65535");
   });
 
-  test("builds the child-process stripe-mock environment", () => {
+  it("builds the child-process stripe-mock environment", () => {
     expect(stripeMockEnv(12345)).toEqual({
       NO_PROXY: "localhost,127.0.0.1,::1",
       no_proxy: "localhost,127.0.0.1,::1",
@@ -90,7 +90,7 @@ describe("stripe-mock ports and environment", () => {
 });
 
 describe("startStripeMock ports", () => {
-  test("returns a no-op handle when the port is already running", async () => {
+  it("returns a no-op handle when the port is already running", async () => {
     const port = stripeMockPortFromEnv();
     const stripeMock = await startStripeMock({ port });
 
@@ -100,7 +100,7 @@ describe("startStripeMock ports", () => {
     await expectPortOpen(port);
   });
 
-  test("starts and stops a managed mock on an explicit port", async () => {
+  it("starts and stops a managed mock on an explicit port", async () => {
     await withUnusedPort(async (port) => {
       const stripeMock = await startStripeMock({ port });
 
@@ -115,7 +115,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("has synchronous cleanup for raw setup unload", async () => {
+  it("has synchronous cleanup for raw setup unload", async () => {
     await withUnusedPort(async (port) => {
       const stripeMock = await startStripeMock({ port });
       expect(stripeMock.port).toBe(port);
@@ -128,7 +128,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("uses STRIPE_MOCK_PORT when no explicit port is passed", async () => {
+  it("uses STRIPE_MOCK_PORT when no explicit port is passed", async () => {
     await withUnusedPort(async (port) => {
       const stripeMock = await startStripeMock({
         env: testEnv({ STRIPE_MOCK_PORT: String(port) }),
@@ -143,7 +143,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("chooses a free port when STRIPE_MOCK_PORT is absent", async () => {
+  it("chooses a free port when STRIPE_MOCK_PORT is absent", async () => {
     const stripeMock = await startStripeMock({ env: testEnv({}) });
 
     try {
@@ -154,7 +154,7 @@ describe("startStripeMock ports", () => {
     }
   });
 
-  test("retries instead of adopting an auto-selected taken port", async () => {
+  it("retries instead of adopting an auto-selected taken port", async () => {
     await withHeldPort(async (port) => {
       await expect(
         startStripeMock({
@@ -166,7 +166,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("does not accept another listener when the spawned mock exits", async () => {
+  it("does not accept another listener when the spawned mock exits", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeStandInMock(paths, "exit");
       await expectStripeMockFails({
@@ -178,7 +178,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("surfaces stderr when the spawned mock fails", async () => {
+  it("surfaces stderr when the spawned mock fails", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeFailingMock(paths, "wrong binary");
       await expectStripeMockFails(
@@ -192,7 +192,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("retries an auto-selected port when the spawned mock exits", async () => {
+  it("retries an auto-selected port when the spawned mock exits", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeStandInMock(
         paths,
@@ -217,7 +217,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("starts a stand-in whose folder path has a space in it", async () => {
+  it("starts a stand-in whose folder path has a space in it", async () => {
     const binDir = await Deno.makeTempDir({ prefix: "stripe mock " });
     try {
       const paths = { binaryPath: join(binDir, "stripe-mock"), binDir };
@@ -246,7 +246,7 @@ describe("startStripeMock ports", () => {
     }
   });
 
-  test("says what is missing when started without a port flag", async () => {
+  it("says what is missing when started without a port flag", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeStandInMock(paths, "exit");
       const { success, stderr } = await new Deno.Command(paths.binaryPath, {
@@ -261,7 +261,7 @@ describe("startStripeMock ports", () => {
     });
   });
 
-  test("kills an unresponsive managed mock on stop", async () => {
+  it("kills an unresponsive managed mock on stop", async () => {
     await withTempStripeMockPaths(async (paths) => {
       await writeTermIgnoringMock(paths);
       await withUnusedPort(async (port) => {

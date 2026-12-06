@@ -1,7 +1,7 @@
 // Direct pins on the site-page input layer: the mapped write for a create and
 // an update, and the parent plan an update runs inside its transaction.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { addPageItem, getAllPageItems } from "#db/site-page-items.ts";
 import type { SitePageWriteInput } from "#db/site-pages.ts";
@@ -51,13 +51,13 @@ const mappedWrite = (fields: Partial<SitePageWriteInput>) => ({
 
 describeWithEnv("Site page input layer", { db: true }, () => {
   describe("toPageWrite", () => {
-    test("a create with only a name and slug takes the form's defaults", () => {
+    it("a create with only a name and slug takes the form's defaults", () => {
       expect(toPageWrite({ name: "About", slug: "about" }, null)).toEqual(
         mappedWrite({ name: "About", slug: "about" }),
       );
     });
 
-    test("content keeps its first-line indent and the meta fields trim", () => {
+    it("content keeps its first-line indent and the meta fields trim", () => {
       const body = {
         content: "\n\n    code block  \n",
         meta_description: "  Short  ",
@@ -76,7 +76,7 @@ describeWithEnv("Site page input layer", { db: true }, () => {
       );
     });
 
-    test("an update clears stored text that the body sends as empty", async () => {
+    it("an update clears stored text that the body sends as empty", async () => {
       const page = await createTestSitePage("stored-text", {
         content: "Stored body",
         metaDescription: "Stored description",
@@ -89,7 +89,7 @@ describeWithEnv("Site page input layer", { db: true }, () => {
       );
     });
 
-    test("an update refuses an empty slug instead of keeping the stored one", async () => {
+    it("an update refuses an empty slug instead of keeping the stored one", async () => {
       const page = await createTestSitePage("kept-slug", { name: "Kept" });
       expect(toPageWrite({ slug: "" }, page)).toEqual({
         error: validateSlug(""),
@@ -99,7 +99,7 @@ describeWithEnv("Site page input layer", { db: true }, () => {
   });
 
   describe("planParentChange", () => {
-    test("moving a page to the top level drops only its own edge", async () => {
+    it("moving a page to the top level drops only its own edge", async () => {
       const first = await nestedPages("first-parent", "first-child");
       const second = await nestedPages("second-parent", "moved-child");
 
@@ -115,7 +115,7 @@ describeWithEnv("Site page input layer", { db: true }, () => {
       { name: "moves a page under another page", nested: false },
     ];
     for (const { name, nested } of placements) {
-      test(name, async () => {
+      it(name, async () => {
         const parent = await createTestSitePage("placed-parent");
         const child = await createTestSitePage("placed-child");
         if (nested) await addPageItem(parent.id, "page", child.id);
@@ -125,7 +125,7 @@ describeWithEnv("Site page input layer", { db: true }, () => {
       });
     }
 
-    test("refuses a parent that is not a page id", async () => {
+    it("refuses a parent that is not a page id", async () => {
       const { child, parent } = await nestedPages("loop-parent", "loop-child");
       const ineligible = t("site.pages.error.ineligible");
       const notAnId = "parent must be a page id or null";

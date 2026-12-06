@@ -2,7 +2,7 @@
  * then records the renewals and the status that the read reports. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { handleRequest } from "#routes";
 import type { WebhookEvent } from "#shared/payments.ts";
@@ -108,7 +108,7 @@ const expectNoWork = async (event: WebhookEvent): Promise<void> => {
 };
 
 describeWithEnv("subscription webhook deliveries", { db: true }, () => {
-  test("records a renewal that Stripe reports as paid, and its status", async () => {
+  it("records a renewal that Stripe reports as paid, and its status", async () => {
     const ada = await stripeSubscriber("Ada");
     await withStripeRenewals(
       "active",
@@ -136,7 +136,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     expect(await statusOf(ada)).toBe("active");
   });
 
-  test("records the status of a subscription that changed with no payment", async () => {
+  it("records the status of a subscription that changed with no payment", async () => {
     const ada = await stripeSubscriber("Ada");
     await withStripeRenewals("past_due", [], async () => {
       await postDelivery(
@@ -146,7 +146,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     expect(await statusOf(ada)).toBe("past_due");
   });
 
-  test("posts one invoice once when Stripe sends the same delivery twice", async () => {
+  it("posts one invoice once when Stripe sends the same delivery twice", async () => {
     await stripeSubscriber("Ada");
     await withStripeRenewals(
       "active",
@@ -159,7 +159,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     expect(await renewalLegs("in_twice")).toHaveLength(3);
   });
 
-  test("ends the row, and keeps the money of the last period", async () => {
+  it("ends the row, and keeps the money of the last period", async () => {
     const ada = await stripeSubscriber("Ada");
     await withStripeRenewals(
       "canceled",
@@ -174,12 +174,12 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     expect(await statusOf(ada)).toBe("canceled");
   });
 
-  test("acknowledges a delivery for a subscription with no live row", async () => {
+  it("acknowledges a delivery for a subscription with no live row", async () => {
     await setupStripe();
     await expectNoWork(invoiceDelivery("invoice.paid", "sub_another_site"));
   });
 
-  test("does not reopen an ended row", async () => {
+  it("does not reopen an ended row", async () => {
     const ada = await stripeSubscriber("Ada", {
       ...MONTHLY,
       status: "canceled",
@@ -188,7 +188,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     expect(await statusOf(ada)).toBe("canceled");
   });
 
-  test("asks Stripe to deliver again when its read fails", async () => {
+  it("asks Stripe to deliver again when its read fails", async () => {
     const ada = await stripeSubscriber("Ada");
     await withMocks(
       () => ({
@@ -212,7 +212,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     { status: "missing" as const },
     { reason: "malformed_response" as const, status: "invalid" as const },
   ]) {
-    test(`acknowledges a delivery whose subscription Stripe reports as ${read.status}`, async () => {
+    it(`acknowledges a delivery whose subscription Stripe reports as ${read.status}`, async () => {
       const ada = await stripeSubscriber("Ada");
       await withMocks(
         () => ({
@@ -229,7 +229,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     });
   }
 
-  test("finds the row of a delivery through the subscription index", async () => {
+  it("finds the row of a delivery through the subscription index", async () => {
     await setupStripe();
     expect(
       await queryPlanOfSent("subscription_id", () =>
@@ -240,7 +240,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     );
   });
 
-  test("records the status and the home renewals beside one in another currency", async () => {
+  it("records the status and the home renewals beside one in another currency", async () => {
     const ada = await stripeSubscriber("Ada");
     await withStripeRenewals(
       "active",
@@ -260,7 +260,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     ]).toEqual([3, [], "active"]);
   });
 
-  test("leaves a signed invoice that no subscription made to the booking path", async () => {
+  it("leaves a signed invoice that no subscription made to the booking path", async () => {
     await setupStripe();
     await expectNoWork({
       data: { object: { parent: null } },
@@ -269,7 +269,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     });
   });
 
-  test("leaves a delivery of another kind to the booking path", async () => {
+  it("leaves a delivery of another kind to the booking path", async () => {
     await setupStripe();
     await expectNoWork({
       data: { object: { id: "ch_1" } },
@@ -278,7 +278,7 @@ describeWithEnv("subscription webhook deliveries", { db: true }, () => {
     });
   });
 
-  test("refuses a subscription delivery that names no subscription", async () => {
+  it("refuses a subscription delivery that names no subscription", async () => {
     await setupStripe();
     await expectWebhookRejected(
       {

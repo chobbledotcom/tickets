@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import {
   type SchemaAnomalyKey,
@@ -75,12 +75,12 @@ const scanCases: ScanCase[] = [
 ];
 
 describeWithEnv("schema anomaly scan", { db: true }, () => {
-  test("finds nothing on a clean database", async () => {
+  it("finds nothing on a clean database", async () => {
     expect(await scanSchemaAnomalies()).toEqual([]);
   });
 
   for (const [title, brokenRule, row, checkoutIdCleared] of scanCases) {
-    test(title, async () => {
+    it(title, async () => {
       await plantSumupRecoveryRow(...row);
       if (checkoutIdCleared === true) {
         await execute(

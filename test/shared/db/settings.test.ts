@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
@@ -26,7 +26,7 @@ const superuserChoice: SettingAccess<"enabled" | "self-managed" | ""> = {
 
 describeWithEnv("db > settings", { db: true }, () => {
   describe("generated string accessors", () => {
-    test("read and write registry-backed plaintext and encrypted settings", async () => {
+    it("read and write registry-backed plaintext and encrypted settings", async () => {
       await settings.update.customCss("body { color: red; }");
       await settings.update.businessEmail("owner@example.com");
       await reloadSettings([
@@ -44,7 +44,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       );
     });
 
-    test("keeps read-only registry settings out of the update API", () => {
+    it("keeps read-only registry settings out of the update API", () => {
       expect("publicKey" in settings.update).toBe(false);
       expect("wrappedPrivateKey" in settings.update).toBe(false);
     });
@@ -74,13 +74,13 @@ describeWithEnv("db > settings", { db: true }, () => {
         stored: "false",
       },
     ]) {
-      test(name, async () => {
+      it(name, async () => {
         await loadRawSetting(key, stored);
         expect(read()).toBe(expected);
       });
     }
 
-    test("update.bookingFee with empty string resets to 0", async () => {
+    it("update.bookingFee with empty string resets to 0", async () => {
       await expectStoredThenCleared(
         {
           read: () => settings.bookingFee,
@@ -91,7 +91,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       );
     });
 
-    test("updateUserPassword returns false when dataKey unwrap fails", async () => {
+    it("updateUserPassword returns false when dataKey unwrap fails", async () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(user).not.toBeNull();
       const storedHash = user!.passwordHash;
@@ -121,11 +121,11 @@ describeWithEnv("db > settings", { db: true }, () => {
   // ---------------------------------------------------------------------------
 
   describe("superuser_choice schema and key registration", () => {
-    test("CONFIG_KEYS.SUPERUSER_CHOICE exists with value 'superuser_choice'", () => {
+    it("CONFIG_KEYS.SUPERUSER_CHOICE exists with value 'superuser_choice'", () => {
       expect(CONFIG_KEYS.SUPERUSER_CHOICE).toBe("superuser_choice");
     });
 
-    test("superuser_choice is listed in PLAINTEXT_KEYS", async () => {
+    it("superuser_choice is listed in PLAINTEXT_KEYS", async () => {
       // Write it and check it comes back without encryption prefix
       await settings.update.superuserChoice("self-managed");
       await settings.loadKeys([CONFIG_KEYS.SUPERUSER_CHOICE]);
@@ -133,7 +133,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       expect(raw).toBe("self-managed");
     });
 
-    test("superuser_choice is NOT in ENCRYPTED_KEYS", async () => {
+    it("superuser_choice is NOT in ENCRYPTED_KEYS", async () => {
       await settings.update.superuserChoice("enabled");
       await settings.loadKeys([CONFIG_KEYS.SUPERUSER_CHOICE]);
       const raw = settings.getCachedRaw("superuser_choice");
@@ -142,7 +142,7 @@ describeWithEnv("db > settings", { db: true }, () => {
   });
 
   describe("superuserChoice getter behavior", () => {
-    test("settings.superuserChoice returns '' from a fresh database", () => {
+    it("settings.superuserChoice returns '' from a fresh database", () => {
       settings.invalidateCache();
       expect(settings.superuserChoice).toBe("");
     });
@@ -157,12 +157,12 @@ describeWithEnv("db > settings", { db: true }, () => {
         value: "enabled",
       },
     ] as const) {
-      test(name, async () => {
+      it(name, async () => {
         await expectStoredSetting(superuserChoice, value);
       });
     }
 
-    test("settings.superuserChoice getter is consistent across multiple reads", async () => {
+    it("settings.superuserChoice getter is consistent across multiple reads", async () => {
       await settings.update.superuserChoice("self-managed");
       const read1 = settings.superuserChoice;
       const read2 = settings.superuserChoice;
@@ -170,7 +170,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       expect(read2).toBe("self-managed");
     });
 
-    test("settings.superuserChoice returns '' when stored value is invalid", async () => {
+    it("settings.superuserChoice returns '' when stored value is invalid", async () => {
       await loadRawSetting(CONFIG_KEYS.SUPERUSER_CHOICE, "invalid");
 
       expect(settings.superuserChoice).toBe("");
@@ -178,7 +178,7 @@ describeWithEnv("db > settings", { db: true }, () => {
   });
 
   describe("addressLookup provider getter behavior", () => {
-    test("settings.addressLookup.provider reads none when the stored value is unknown", async () => {
+    it("settings.addressLookup.provider reads none when the stored value is unknown", async () => {
       await loadRawSetting(
         CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER,
         "carrier-pigeon",
@@ -189,7 +189,7 @@ describeWithEnv("db > settings", { db: true }, () => {
   });
 
   describe("customCss writer behavior", () => {
-    test("settings.customCssBunnyFonts follows the stylesheet it was saved with", async () => {
+    it("settings.customCssBunnyFonts follows the stylesheet it was saved with", async () => {
       await settings.update.customCss(
         "@import url(https://fonts.bunny.net/css?family=aleo);",
       );
@@ -207,18 +207,18 @@ describeWithEnv("db > settings", { db: true }, () => {
   });
 
   describe("superuserChoice writer behavior", () => {
-    test("settings.update.superuserChoice persists across a round-trip", async () => {
+    it("settings.update.superuserChoice persists across a round-trip", async () => {
       await settings.update.superuserChoice("enabled");
       await reloadSettings([CONFIG_KEYS.SUPERUSER_CHOICE]);
       expect(settings.superuserChoice).toBe("enabled");
     });
 
-    test("writing the same value twice is idempotent", async () => {
+    it("writing the same value twice is idempotent", async () => {
       await expectStoredSetting(superuserChoice, "self-managed");
       await expectStoredSetting(superuserChoice, "self-managed");
     });
 
-    test("writing '' (empty string) resets the choice", async () => {
+    it("writing '' (empty string) resets the choice", async () => {
       await expectStoredSetting(superuserChoice, "enabled");
       await settings.update.superuserChoice("");
       expect(settings.superuserChoice).toBe("");
@@ -226,26 +226,26 @@ describeWithEnv("db > settings", { db: true }, () => {
   });
 
   describe("superuserChoice test override support", () => {
-    test("setForTest can override superuser_choice to 'self-managed'", () => {
+    it("setForTest can override superuser_choice to 'self-managed'", () => {
       settings.setForTest({ superuser_choice: "self-managed" });
       expect(settings.superuserChoice).toBe("self-managed");
       settings.clearTestOverride("superuser_choice");
     });
 
-    test("setForTest can override superuser_choice to 'enabled'", () => {
+    it("setForTest can override superuser_choice to 'enabled'", () => {
       settings.setForTest({ superuser_choice: "enabled" });
       expect(settings.superuserChoice).toBe("enabled");
       settings.clearTestOverride("superuser_choice");
     });
 
-    test("setForTest override for superuser_choice does not interfere with other settings", () => {
+    it("setForTest override for superuser_choice does not interfere with other settings", () => {
       settings.setForTest({ country: "US", superuser_choice: "self-managed" });
       expect(settings.superuserChoice).toBe("self-managed");
       expect(settings.country).toBe("US");
       settings.clearTestOverride("superuser_choice", "country");
     });
 
-    test("setForTest with empty superuser_choice resets it", async () => {
+    it("setForTest with empty superuser_choice resets it", async () => {
       await settings.update.superuserChoice("enabled");
       settings.setForTest({ superuser_choice: "" });
       expect(settings.superuserChoice).toBe("");
@@ -259,48 +259,48 @@ describeWithEnv("db > settings", { db: true }, () => {
       CONFIG_KEYS.ORPHAN_PURGE_RETENTION,
     ];
 
-    test("autoPurgeOrphans defaults to on for a fresh database", async () => {
+    it("autoPurgeOrphans defaults to on for a fresh database", async () => {
       await reloadSettings(orphanKeys);
       expect(settings.autoPurgeOrphans).toBe(true);
     });
 
-    test("autoPurgeOrphans reads an explicit 'false'", async () => {
+    it("autoPurgeOrphans reads an explicit 'false'", async () => {
       await settings.setRaw(CONFIG_KEYS.AUTO_PURGE_ORPHANS, "false");
       await reloadSettings(orphanKeys);
       expect(settings.autoPurgeOrphans).toBe(false);
     });
 
-    test("autoPurgeOrphans reads an explicit 'true'", async () => {
+    it("autoPurgeOrphans reads an explicit 'true'", async () => {
       await settings.setRaw(CONFIG_KEYS.AUTO_PURGE_ORPHANS, "true");
       await reloadSettings(orphanKeys);
       expect(settings.autoPurgeOrphans).toBe(true);
     });
 
-    test("update.autoPurgeOrphans persists across a round-trip", async () => {
+    it("update.autoPurgeOrphans persists across a round-trip", async () => {
       await settings.update.autoPurgeOrphans(false);
       expect(settings.autoPurgeOrphans).toBe(false);
       await reloadSettings(orphanKeys);
       expect(settings.autoPurgeOrphans).toBe(false);
     });
 
-    test("orphanPurgeRetention defaults to 6 months (182 days)", async () => {
+    it("orphanPurgeRetention defaults to 6 months (182 days)", async () => {
       await reloadSettings(orphanKeys);
       expect(settings.orphanPurgeRetention).toBe(DEFAULT_ORPHAN_RETENTION);
     });
 
-    test("orphanPurgeRetention keeps a valid stored age", async () => {
+    it("orphanPurgeRetention keeps a valid stored age", async () => {
       await settings.setRaw(CONFIG_KEYS.ORPHAN_PURGE_RETENTION, "365");
       await reloadSettings(orphanKeys);
       expect(settings.orphanPurgeRetention).toBe("365");
     });
 
-    test("orphanPurgeRetention coerces an invalid stored age to the default", async () => {
+    it("orphanPurgeRetention coerces an invalid stored age to the default", async () => {
       await settings.setRaw(CONFIG_KEYS.ORPHAN_PURGE_RETENTION, "not-an-age");
       await reloadSettings(orphanKeys);
       expect(settings.orphanPurgeRetention).toBe(DEFAULT_ORPHAN_RETENTION);
     });
 
-    test("update.orphanPurgeRetention persists across a round-trip", async () => {
+    it("update.orphanPurgeRetention persists across a round-trip", async () => {
       await settings.update.orphanPurgeRetention("730");
       expect(settings.orphanPurgeRetention).toBe("730");
       await reloadSettings(orphanKeys);

@@ -2,7 +2,7 @@
  *  holiday, status, group, and listing fields. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Holiday, HolidayInput } from "#db/holidays.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
@@ -73,7 +73,7 @@ const stored = {
 };
 
 describe("field reads", () => {
-  test("the row and the input follow the field list", () => {
+  it("the row and the input follow the field list", () => {
     const shapes: [
       Same<
         Holiday,
@@ -87,7 +87,7 @@ describe("field reads", () => {
     expect(shapes).toEqual([true, true]);
   });
 
-  test("a create reads every field as required, in declaration order", () => {
+  it("a create reads every field as required, in declaration order", () => {
     const refusals: readonly [Record<string, string>, string][] = [
       [{ end_date: "2026-08-31" }, "name cannot be empty"],
       [{ end_date: "2026-08-31", name: "Summer" }, "start_date is required"],
@@ -105,7 +105,7 @@ describe("field reads", () => {
     }
   });
 
-  test("a create keys the cleaned values by their input names", () => {
+  it("a create keys the cleaned values by their input names", () => {
     expect(
       toCreateInput({
         end_date: " 2026-08-31 ",
@@ -122,7 +122,7 @@ describe("field reads", () => {
     });
   });
 
-  test("an update keeps each stored value it does not supply", () => {
+  it("an update keeps each stored value it does not supply", () => {
     expect(toUpdateInput({}, stored)).toEqual({
       ok: true,
       value: {
@@ -146,7 +146,7 @@ describe("field reads", () => {
     });
   });
 
-  test("an update refuses an unusable value it supplies", () => {
+  it("an update refuses an unusable value it supplies", () => {
     expect(toUpdateInput({ start_date: "2027-02-30" }, stored)).toEqual({
       error: "start_date has an invalid value",
       ok: false,
@@ -157,7 +157,7 @@ describe("field reads", () => {
     });
   });
 
-  test("a switch and a text default on create and keep on update", () => {
+  it("a switch and a text default on create and keep on update", () => {
     const status = bodyMappers(STATUS_FIELDS);
     const storedStatus = {
       id: 1,
@@ -207,7 +207,7 @@ describe("field reads", () => {
     });
   });
 
-  test("a checked form becomes the input the fields declare", () => {
+  it("a checked form becomes the input the fields declare", () => {
     expect(
       formInput(HOLIDAY_FIELDS)({
         endDate: "2026-12-26",
@@ -221,7 +221,7 @@ describe("field reads", () => {
     });
   });
 
-  test("an API create gives each switch it leaves out its default, and leaves the rest to the column", () => {
+  it("an API create gives each switch it leaves out its default, and leaves the rest to the column", () => {
     const read = readOpenBody(
       GROUP_FIELDS,
       { hidden: true, name: "Package" },
@@ -240,7 +240,7 @@ describe("field reads", () => {
     });
   });
 
-  test("an API create refuses a required field it leaves out or sends as null", () => {
+  it("an API create refuses a required field it leaves out or sends as null", () => {
     expect([
       readBody(LISTING_FIELDS, { name: "Listing" }, null, NONE),
       readBody(LISTING_FIELDS, { max_attendees: 5, name: null }, null, NONE),
@@ -252,7 +252,7 @@ describe("field reads", () => {
     ]);
   });
 
-  test("an API read refuses a name that is not text, and an update without one keeps it", () => {
+  it("an API read refuses a name that is not text, and an update without one keeps it", () => {
     const storedNamed = { ...storedGroup, name: "Stored" };
     const kept = readOpenBody(GROUP_FIELDS, {}, storedNamed);
     expect([
@@ -261,7 +261,7 @@ describe("field reads", () => {
     ]).toEqual([{ error: "name must be a string", ok: false }, "Stored"]);
   });
 
-  test("an API read refuses a field the writer cannot set, before any value check", () => {
+  it("an API read refuses a field the writer cannot set, before any value check", () => {
     const closed: ClosedFields = new Map([["webhookUrl", "editor"]]);
     expect([
       readBody(
@@ -274,7 +274,7 @@ describe("field reads", () => {
     ]).toEqual([{ error: "editors cannot set webhook_url", ok: false }, true]);
   });
 
-  test("an API null clears a text field and keeps any other field", () => {
+  it("an API null clears a text field and keeps any other field", () => {
     const read = readOpenBody(
       GROUP_FIELDS,
       { description: null, is_package: null, max_attendees: null },
@@ -286,7 +286,7 @@ describe("field reads", () => {
     });
   });
 
-  test("an API read refuses the first value its kind does not take", () => {
+  it("an API read refuses the first value its kind does not take", () => {
     expect([
       readOpenBody(
         GROUP_FIELDS,
@@ -310,7 +310,7 @@ describe("field reads", () => {
     ]);
   });
 
-  test("an API null empties a listing's times and day prices", () => {
+  it("an API null empties a listing's times and day prices", () => {
     const read = listingCreate({
       closes_at: null,
       date: null,
@@ -325,7 +325,7 @@ describe("field reads", () => {
     });
   });
 
-  test("an API null empties a contact list, a listing type, and a plain text", () => {
+  it("an API null empties a contact list, a listing type, and a plain text", () => {
     const listing = listingCreate({ fields: null, listing_type: null });
     const status = bodyMappers(STATUS_FIELDS).toCreateInput({
       name: "New",
@@ -337,7 +337,7 @@ describe("field reads", () => {
     ]).toEqual([["", ""], ""]);
   });
 
-  test("an API update keeps a stored switch that is off when its default is on", () => {
+  it("an API update keeps a stored switch that is off when its default is on", () => {
     expect(
       readOpenBody(
         GROUP_FIELDS,
@@ -350,12 +350,12 @@ describe("field reads", () => {
     });
   });
 
-  test("an API update leaves an unset closing time out of the write", () => {
+  it("an API update leaves an unset closing time out of the write", () => {
     const read = readBody(LISTING_FIELDS, {}, storedListing, NONE);
     expect(read.ok && Object.hasOwn(read.value, "closesAt")).toBe(false);
   });
 
-  test("the shown fields are the visible declared boxes and the named extras", () => {
+  it("the shown fields are the visible declared boxes and the named extras", () => {
     const shown = shownFieldKeys(
       LISTING_FIELDS,
       [
@@ -369,7 +369,7 @@ describe("field reads", () => {
     expect([...shown]).toEqual(["hidden", "name", "useDefaults"]);
   });
 
-  test("a form that sends a declared box its page did not show names that field", () => {
+  it("a form that sends a declared box its page did not show names that field", () => {
     const shown = new Set(["name"]);
     expect([
       unshownFieldOrNull(LISTING_FIELDS, ["name", "csrfToken"], shown),
@@ -377,7 +377,7 @@ describe("field reads", () => {
     ]).toEqual([null, "webhookUrl"]);
   });
 
-  test("a transfer leaves out withheld columns and empty day prices", () => {
+  it("a transfer leaves out withheld columns and empty day prices", () => {
     const row = {
       attachmentName: "private.pdf",
       dayPrices: {},
@@ -390,7 +390,7 @@ describe("field reads", () => {
     ]).toEqual([{ name: "Listing" }, { dayPrices: { 1: 500 } }]);
   });
 
-  test("a transfer that supplies a closed field is refused by its transfer key", () => {
+  it("a transfer that supplies a closed field is refused by its transfer key", () => {
     const closed: ClosedFields = new Map([["usesLogistics", "logistics"]]);
     expect([
       closedFieldErrorOrNull(closed, ["name", "usesLogistics"]),

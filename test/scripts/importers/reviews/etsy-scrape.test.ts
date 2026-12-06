@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { scrapeEtsyReviews } from "#scripts/importers/reviews/etsy.ts";
 import { reviewLinkTargets } from "#scripts/importers/reviews/etsy-links.ts";
 import { etsyCollection } from "#scripts/importers/reviews/urls.ts";
@@ -36,7 +36,7 @@ const scrape = (
 };
 
 describe("Etsy review scrape", () => {
-  test("skips run info before validation and polls until success", async () => {
+  it("skips run info before validation and polls until success", async () => {
     const { api, run, result } = scrape(
       [
         { _type: "info", rating: { ignored: true } },
@@ -94,7 +94,7 @@ describe("Etsy review scrape", () => {
     );
   });
 
-  test("keeps an incomplete review as a skipped row", async () => {
+  it("keeps an incomplete review as a skipped row", async () => {
     const { result } = scrape([
       { listing_id: null, rating: null, review_id: 1, text: " " },
     ]);
@@ -107,7 +107,7 @@ describe("Etsy review scrape", () => {
     ]);
   });
 
-  test("falls back to the handle from a supported Etsy shop address", async () => {
+  it("falls back to the handle from a supported Etsy shop address", async () => {
     for (const shop of [
       "SomeShop",
       "https://www.etsy.com/shop/SomeShop/reviews?ref=shop",
@@ -127,12 +127,12 @@ describe("Etsy review scrape", () => {
     }
   });
 
-  test("refuses the dataset before reading reviews if a row is invalid", async () => {
+  it("refuses the dataset before reading reviews if a row is invalid", async () => {
     const { result } = scrape([reviewData(1), { review_id: "" }]);
     await expect(result).rejects.toThrow(/invalid review/);
   });
 
-  test("keeps a review with no listing, an unknown listing, or a bad rating", async () => {
+  it("keeps a review with no listing, an unknown listing, or a bad rating", async () => {
     const { result } = scrape(
       [
         { ...reviewData(1), listing_id: null, rating: 9 },
@@ -165,7 +165,7 @@ describe("Etsy review scrape", () => {
     ]);
   });
 
-  test("refuses a collection address that is not Etsy", async () => {
+  it("refuses a collection address that is not Etsy", async () => {
     const api = site();
     await expect(
       scrapeEtsyReviews(
@@ -176,12 +176,12 @@ describe("Etsy review scrape", () => {
     ).rejects.toThrow("The Etsy collection address is invalid.");
   });
 
-  test("refuses an Apify run that ends with another status", async () => {
+  it("refuses an Apify run that ends with another status", async () => {
     const { result } = scrape([], "SomeShop", ["FAILED"]);
     await expect(result).rejects.toThrow("Apify run run-1 ended with FAILED.");
   });
 
-  test("the review run fake refuses an unexpected request", () => {
+  it("the review run fake refuses an unexpected request", () => {
     const run = reviewRun([]);
     expect(() => run.fetch("https://example.com")).toThrow(
       "Unexpected Apify origin",
@@ -191,7 +191,7 @@ describe("Etsy review scrape", () => {
     );
   });
 
-  test("links the listing, its groups, and named content", () => {
+  it("links the listing, its groups, and named content", () => {
     expect(
       reviewLinkTargets({
         groupIds: [1, 1, 7],

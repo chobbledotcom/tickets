@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { encrypt } from "#crypto/encryption.ts";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
@@ -32,7 +32,7 @@ import { testListingWithCount, webhookMeta } from "#test-utils/factories.ts";
 import { pricedOrder } from "#test-utils/factories-pricing.ts";
 import type { ListingWithCount } from "#types";
 
-test("builds standalone and package booking slots", () => {
+it("builds standalone and package booking slots", () => {
   expect(bookingSlot({ e: 7, p: 100, q: 1 })).toEqual({
     listingId: 7,
     packageGroupId: 0,
@@ -43,7 +43,7 @@ test("builds standalone and package booking slots", () => {
   });
 });
 
-test("fails when a promo code has no pricing application", () => {
+it("fails when a promo code has no pricing application", () => {
   const spec: ModifierSpec = {
     id: 1,
     kind: "fixed",
@@ -229,7 +229,7 @@ const stubSuccessfulBooking = () =>
   );
 
 describeWithEnv("payment booking lines", { db: true }, () => {
-  test("reports a preparation error before the atomic write starts", async () => {
+  it("reports a preparation error before the atomic write starts", async () => {
     const result = await preparationResult({ total: Number.NaN });
     expect(result).toEqual({
       detail:
@@ -241,7 +241,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     expect(specForFailure(result).code).toBe("unexpected_error");
   });
 
-  test("asks for a retry when it cannot seal the booking", async () => {
+  it("asks for a retry when it cannot seal the booking", async () => {
     const error = new Error("The key could not seal the booking");
     using _encrypt = stub(crypto.subtle, "encrypt", () =>
       Promise.reject(error),
@@ -255,7 +255,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     expect(create.calls).toHaveLength(0);
   });
 
-  test("reports a missing paid amount before the atomic write starts", async () => {
+  it("reports a missing paid amount before the atomic write starts", async () => {
     using create = stubSuccessfulBooking();
 
     expect(
@@ -269,13 +269,13 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     expect(create.calls).toHaveLength(0);
   });
 
-  test("passes zero remaining balance for a full payment", async () => {
+  it("passes zero remaining balance for a full payment", async () => {
     using create = stubSuccessfulBooking();
     await preparationResult({ total: 1000 });
     expect(create.calls[0]!.args[0].remainingBalance).toBe(0);
   });
 
-  test("passes the unpaid balance for a reservation payment", async () => {
+  it("passes the unpaid balance for a reservation payment", async () => {
     using create = stubSuccessfulBooking();
     await preparationResult({
       chargedUnitAmount: 250,
@@ -284,7 +284,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     });
     expect(create.calls[0]!.args[0].remainingBalance).toBe(750);
   });
-  test("leaves the full VAT assessment less the actual deposit owed", async () => {
+  it("leaves the full VAT assessment less the actual deposit owed", async () => {
     using create = stubSuccessfulBooking();
     await preparationResult({
       chargedUnitAmount: 240,
@@ -295,7 +295,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     expect(create.calls[0]!.args[0].remainingBalance).toBe(960);
   });
 
-  test("reports the exact modifier sellout failure", async () => {
+  it("reports the exact modifier sellout failure", async () => {
     using _create = stub(attendeesApi, "createBookingAtomic", () =>
       Promise.resolve("sold-out"),
     );
@@ -306,7 +306,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     });
   });
 
-  test("names the listing the refusal says sold out, not the order's first", async () => {
+  it("names the listing the refusal says sold out, not the order's first", async () => {
     using _create = stub(attendeesApi, "createBookingAtomic", () =>
       Promise.resolve({
         listingIds: [2],
@@ -327,7 +327,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     });
   });
 
-  test("uses the generic capacity message when the listing name is empty", async () => {
+  it("uses the generic capacity message when the listing name is empty", async () => {
     using _create = stub(attendeesApi, "createBookingAtomic", () =>
       Promise.resolve({
         listingIds: [],
@@ -342,7 +342,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     });
   });
 
-  test("a concealed package capacity error names the package", async () => {
+  it("a concealed package capacity error names the package", async () => {
     using _create = stub(attendeesApi, "createBookingAtomic", () =>
       Promise.resolve({
         listingIds: [],
@@ -370,7 +370,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     ["a code worth nothing", "FREE", 0, "Promo code 'FREE' used: +£0"],
     ["money off", "POUNDOFF", -100, "Promo code 'POUNDOFF' used: £1 off"],
   ] as const) {
-    test(`writes down ${name}`, async () => {
+    it(`writes down ${name}`, async () => {
       const listing: ListingWithCount = await createTestListing();
       const attendee = await bookTestAttendee(
         [listing.id],
@@ -420,7 +420,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     ["several tickets", "tok_a+tok_b+tok_c", ["tok_a", "tok_b", "tok_c"]],
     ["one ticket", "tok_only", ["tok_only"]],
   ] as const) {
-    test(`hands back ${name} from a checkout already finished`, async () => {
+    it(`hands back ${name} from a checkout already finished`, async () => {
       const listing = await createTestListing();
       const attendee = await bookTestAttendee(
         [listing.id],
@@ -442,7 +442,7 @@ describeWithEnv("payment booking lines", { db: true }, () => {
     });
   }
 
-  test("hands back no tickets when the finished checkout kept none", async () => {
+  it("hands back no tickets when the finished checkout kept none", async () => {
     const listing = await createTestListing();
     const attendee = await bookTestAttendee(
       [listing.id],

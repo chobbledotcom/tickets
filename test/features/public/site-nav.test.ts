@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { execute } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
@@ -92,7 +92,7 @@ const navShowingListing = async (
 };
 
 describeWithEnv("public site nav", { db: true, triggers: true }, () => {
-  test("lists the site's pages in their chosen order", async () => {
+  it("lists the site's pages in their chosen order", async () => {
     await addPage("Second", "second", 2);
     await addPage("First", "first", 1);
 
@@ -101,7 +101,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect(rootLabels(model)).toEqual(["First", "Second"]);
   });
 
-  test("carries the settings flags and whether any news exists", async () => {
+  it("carries the settings flags and whether any news exists", async () => {
     await settings.update.terms("Some terms");
     await settings.update.orderEnabled(true);
 
@@ -114,7 +114,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect((await publicNavProps(null)).hasNews).toBe(true);
   });
 
-  test("builds the whole nav from a single round trip", async () => {
+  it("builds the whole nav from a single round trip", async () => {
     await addPage("About", "about", 1);
 
     const calls = await withRequestContext(() =>
@@ -126,7 +126,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect(calls).toBe(1);
   });
 
-  test("does not classify listings when the current page has none", async () => {
+  it("does not classify listings when the current page has none", async () => {
     const page = await addPage("About", "about", 1);
     const current = pageKey(page.id);
 
@@ -139,7 +139,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect(calls).toBe(2);
   });
 
-  test("resolves a page's listing item to a live link", async () => {
+  it("resolves a page's listing item to a live link", async () => {
     const { listing, model } = await navShowingListing("Live listing");
 
     expectOnlyChild(model, "Live listing", true);
@@ -147,7 +147,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
   });
 
   for (const unlinked of unlinkedChildCases) {
-    test(unlinked.name, async () => {
+    it(unlinked.name, async () => {
       const { model } = await navShowingListing(
         unlinked.label,
         unlinked.change,
@@ -157,7 +157,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     });
   }
 
-  test("leaves a hidden page out of the menus", async () => {
+  it("leaves a hidden page out of the menus", async () => {
     await createTestSitePage("public-page", { name: "Public Page" });
     const hidden = await createTestSitePage("secret-page", {
       hidden: true,
@@ -177,7 +177,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect((await publicNavModel(secret)).activeRootId).toBeNull();
   });
 
-  test("promotes a visible child of a hidden page to the top level", async () => {
+  it("promotes a visible child of a hidden page to the top level", async () => {
     const parent = await createTestSitePage("hidden-parent", {
       hidden: true,
       name: "Hidden Parent",
@@ -199,7 +199,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     expect((await publicNavModel(current)).activeRootId).toBe(child.id);
   });
 
-  test("resolves the chain's leaves and pays nothing for the leaves off it", async () => {
+  it("resolves the chain's leaves and pays nothing for the leaves off it", async () => {
     const things = await addPage("Things", "things", 1);
     const other = await addPage("Other", "other", 2);
     const onChain = await createTestListing({ name: "On chain" });
@@ -243,7 +243,7 @@ describeWithEnv("public site nav", { db: true, triggers: true }, () => {
     );
   });
 
-  test("resolves the group leaves the chain itself carries", async () => {
+  it("resolves the group leaves the chain itself carries", async () => {
     const things = await addPage("Things", "things", 1);
     const { group } = await createGroupWithListings("Weekend", ["Tent"]);
     const onChain = await createTestListing({ name: "On chain" });

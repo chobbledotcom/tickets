@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isItemLinkType } from "#shared/item-links/target.ts";
 import { checkBothArms } from "#test-utils/picklist-guard.ts";
 import {
@@ -37,7 +37,7 @@ describe("isRecord", () => {
   ];
 
   for (const { is, value, what } of CASES) {
-    test(`${is ? "accepts" : "rejects"} ${what}`, () => {
+    it(`${is ? "accepts" : "rejects"} ${what}`, () => {
       expect(isRecord(value)).toBe(is);
     });
   }
@@ -76,7 +76,7 @@ describe("ContactField picklist", () => {
     ["", "Email", "name", "notes", "phone_number"],
   );
 
-  test("is the list the rest of the app reads its fields from", () => {
+  it("is the list the rest of the app reads its fields from", () => {
     // CONTACT_FIELDS is derived from the schema, so a member that changed
     // spelling would quietly change every loop over the contact fields.
     expect(CONTACT_FIELDS).toEqual([

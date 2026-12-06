@@ -1,6 +1,6 @@
 import type { Client } from "@libsql/client";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import {
@@ -12,7 +12,7 @@ import {
 
 describe("primary read results", () => {
   for (const intMode of ["number", "bigint", "string"] as const) {
-    test(`preserves scalar values and JSON in ${intMode} mode`, async () => {
+    it(`preserves scalar values and JSON in ${intMode} mode`, async () => {
       using remote = hranaTestSqlite(intMode);
       const [result] = await remote.client.batch(
         [
@@ -65,7 +65,7 @@ describe("primary read results", () => {
   }
 
   for (const intMode of ["bigint", "string"] as const) {
-    test(`preserves signed 64-bit limits in ${intMode} mode`, async () => {
+    it(`preserves signed 64-bit limits in ${intMode} mode`, async () => {
       using remote = hranaTestSqlite(intMode);
       const values = [-9223372036854775808n, 9223372036854775807n];
       const [result] = await remote.client.batch(
@@ -79,7 +79,7 @@ describe("primary read results", () => {
     });
   }
 
-  test("preserves column declarations, empty results, and result order", async () => {
+  it("preserves column declarations, empty results, and result order", async () => {
     using remote = hranaTestSqlite();
     await remote.local.batch(
       [
@@ -126,7 +126,7 @@ describe("primary read results", () => {
     expect(remote.requests).toHaveLength(1);
   });
 
-  test("preserves affected rows and a large insert row id from the server", async () => {
+  it("preserves affected rows and a large insert row id from the server", async () => {
     using remote = hranaTestDatabase({
       select: () =>
         Promise.resolve({
@@ -147,7 +147,7 @@ describe("primary read results", () => {
     });
   });
 
-  test("normalises optional column metadata without losing row positions", async () => {
+  it("normalises optional column metadata without losing row positions", async () => {
     using remote = hranaTestDatabase({
       reply: hranaChangedReply((body) => {
         body.results[1] = hranaBatchReply(
@@ -170,7 +170,7 @@ describe("primary read results", () => {
     expect(result!.toJSON().lastInsertRowid).toBeNull();
   });
 
-  test("binds strings, objects, tuples, and named arguments through Hrana", async () => {
+  it("binds strings, objects, tuples, and named arguments through Hrana", async () => {
     using remote = hranaTestSqlite();
     const statements: Parameters<Client["batch"]>[0] = [
       "SELECT 1 AS value",

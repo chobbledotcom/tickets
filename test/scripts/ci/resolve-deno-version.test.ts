@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { projectRoot } from "#scripts/project-root.ts";
 
 /**
@@ -93,9 +93,9 @@ const expectResolved = async (succeedOnCall: number): Promise<void> => {
 };
 
 describe("the setup-devenv Deno version resolve", () => {
-  test("succeeds when the first eval works", () => expectResolved(1));
+  it("succeeds when the first eval works", () => expectResolved(1));
 
-  test("succeeds when the second eval works, after one torn cold eval", () =>
+  it("succeeds when the second eval works, after one torn cold eval", () =>
     expectResolved(2));
 
   const failureModes = [
@@ -107,7 +107,7 @@ describe("the setup-devenv Deno version resolve", () => {
   ];
 
   for (const failure of failureModes) {
-    test(`fails after ${failure.when}`, async () => {
+    it(`fails after ${failure.when}`, async () => {
       const stub = await makeStubbedDevenv(4, failure.printOnFailingCalls);
       try {
         const result = await runResolve(stub);

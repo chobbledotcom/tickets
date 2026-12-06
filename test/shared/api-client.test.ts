@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { defineApiClient, faultNamingError } from "#shared/api-client.ts";
 import type { FetchResult } from "#shared/fetch.ts";
@@ -18,7 +18,7 @@ const client = defineApiClient({
   headers: () => ({ Authorization: "Bearer tok" }),
 });
 
-test("request sends the auth headers and returns the validated body", async () => {
+it("request sends the auth headers and returns the validated body", async () => {
   const seen: { auth: string | undefined; url: string | undefined } = {
     auth: undefined,
     url: undefined,
@@ -42,7 +42,7 @@ test("request sends the auth headers and returns the validated body", async () =
   });
 });
 
-test("request lets the caller's own headers win", async () => {
+it("request lets the caller's own headers win", async () => {
   let seenAuth: string | undefined;
   using _fetch = stubFetch((_url, init) => {
     seenAuth = (init?.headers as Record<string, string>)?.Authorization;
@@ -58,7 +58,7 @@ test("request lets the caller's own headers win", async () => {
   expect(seenAuth).toBe("Override");
 });
 
-test("request reports a failed status with the parsed message", async () => {
+it("request reports a failed status with the parsed message", async () => {
   using _fetch = stubFetch(
     new Response(JSON.stringify({ error: "refused" }), { status: 422 }),
   );
@@ -79,7 +79,7 @@ for (const [label, body] of [
   ["a torn body", "not json"],
   ["a body that fails the schema", JSON.stringify({ wrong: true })],
 ] as const) {
-  test(`request reports ${label} as an invalid response`, async () => {
+  it(`request reports ${label} as an invalid response`, async () => {
     using _fetch = stubFetch(new Response(body));
     const result = await client.request(
       "/things",
@@ -97,7 +97,7 @@ for (const [label, body] of [
   });
 }
 
-test("send succeeds with no body read", async () => {
+it("send succeeds with no body read", async () => {
   using _fetch = stubFetch(new Response(null, { status: 204 }));
   const result = await client.send(
     "/things/1",
@@ -107,7 +107,7 @@ test("send succeeds with no body read", async () => {
   expect(result).toEqual({ ok: true, value: undefined });
 });
 
-test("send reports a failed status", async () => {
+it("send reports a failed status", async () => {
   using _fetch = stubFetch(new Response("gone", { status: 404 }));
   const result = await client.send(
     "/things/1",
@@ -120,7 +120,7 @@ test("send reports a failed status", async () => {
   }
 });
 
-test("raw returns the untouched response", async () => {
+it("raw returns the untouched response", async () => {
   using _fetch = stubFetch(new Response(JSON.stringify({ name: "raw" })));
   const response = await client.raw("/things", { method: "GET" });
   expect(response.ok).toBe(true);
@@ -145,7 +145,7 @@ const richErrorClient = () =>
     }),
   });
 
-test("a custom error parser supplies the error branch", async () => {
+it("a custom error parser supplies the error branch", async () => {
   const rich = richErrorClient();
   using _fetch = stubFetch(new Response("nope", { status: 500 }));
   const result = await rich.send("/things", {}, "List things");
@@ -155,7 +155,7 @@ test("a custom error parser supplies the error branch", async () => {
   }
 });
 
-test("a rich-error client's unreadable parser supplies that branch too", async () => {
+it("a rich-error client's unreadable parser supplies that branch too", async () => {
   const rich = richErrorClient();
   using _fetch = stubFetch(new Response("not json", { status: 200 }));
   const result = await rich.request("/things", {}, schema, "List things");
@@ -168,7 +168,7 @@ test("a rich-error client's unreadable parser supplies that branch too", async (
   }
 });
 
-test("a custom fetch implementation performs the request", async () => {
+it("a custom fetch implementation performs the request", async () => {
   const seen: string[] = [];
   const fetchImpl = async (
     url: string,
@@ -193,7 +193,7 @@ test("a custom fetch implementation performs the request", async () => {
   expect(seen).toEqual(["PATCH https://other.test/x"]);
 });
 
-test("a notFound answer turns a 404 into a success that carries it", async () => {
+it("a notFound answer turns a 404 into a success that carries it", async () => {
   using _fetch = stubFetch(() => new Response("missing", { status: 404 }));
   expect(
     await client.request("/things", {}, schema, "List things", {
@@ -205,7 +205,7 @@ test("a notFound answer turns a 404 into a success that carries it", async () =>
   ).toEqual({ ok: true, value: false });
 });
 
-test("a notFound answer leaves every other refusal an error", async () => {
+it("a notFound answer leaves every other refusal an error", async () => {
   using _fetch = stubFetch(new Response("gone", { status: 410 }));
   expect(
     await client.send("/things/1", {}, "Check thing", { notFound: false }),
@@ -219,7 +219,7 @@ const faultClient = defineApiClient({
   unreadableError: faultNamingError,
 });
 
-test("read names torn JSON apart from a body that fails its schema", async () => {
+it("read names torn JSON apart from a body that fails its schema", async () => {
   using _fetch = stubFetch(
     () => new Response("not json"),
     () => new Response(JSON.stringify({ wrong: true })),

@@ -6,13 +6,13 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the listings routes", { db: true }, () => {
-  test("serves one listing's page and its named tabs", async () => {
+  it("serves one listing's page and its named tabs", async () => {
     const listing = await createTestListing({ name: "Bouncy Castle" });
 
     const page = await adminGet(`/admin/listing/${listing.id}`);
@@ -23,7 +23,7 @@ describeWithEnv("the listings routes", { db: true }, () => {
     expect(tab.status).toBe(200);
   });
 
-  test("sends an image save back to the edit tab with storage off", async () => {
+  it("sends an image save back to the edit tab with storage off", async () => {
     // Pictures need a storage zone. With none configured the save cannot
     // happen, and the operator returns to the form they came from.
     const listing = await createTestListing({ name: "No Pictures" });
@@ -40,7 +40,7 @@ describeWithEnv("the listings routes", { db: true }, () => {
     );
   });
 
-  test("exports the listing's attendees as a CSV download", async () => {
+  it("exports the listing's attendees as a CSV download", async () => {
     const listing = await createTestListing({ name: "Exported" });
 
     const response = await adminGet(

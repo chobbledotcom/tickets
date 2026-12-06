@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import {
   apiBookPackage,
@@ -14,7 +14,7 @@ import {
 import { wrapDbClient } from "#test-utils/record-queries.ts";
 
 describePackageBooking(() => {
-  test("POST keeps a package fact read failure after a free booking", async () => {
+  it("POST keeps a package fact read failure after a free booking", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Free notify kit",
@@ -59,7 +59,7 @@ describePackageBooking(() => {
     expect(await bookingRows(member.id)).toHaveLength(1);
   });
 
-  test("POST refuses a package whose member's registration closed", async () => {
+  it("POST refuses a package whose member's registration closed", async () => {
     // A closed member caps the bundle at zero: the package load answers
     // 404 before any fold or capacity math, and no booking row persists.
     const group = await createTestGroup({
@@ -96,7 +96,7 @@ describePackageBooking(() => {
     expect((await bookingRows(open.id)).length).toBe(0);
   });
 
-  test("POST returns 404 for an unknown package", async () => {
+  it("POST returns 404 for an unknown package", async () => {
     const { response } = await apiBookPackage("nope", { quantity: 1 });
     expect(response.status).toBe(404);
   });

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 
@@ -14,7 +14,7 @@ const readableField = (field: (typeof HOLIDAY_FIELDS)[number]) => ({
 });
 
 describe("the holiday fields", () => {
-  test("name each field with the words the form and the list show", () => {
+  it("name each field with the words the form and the list show", () => {
     expect(HOLIDAY_FIELDS.map(readableField)).toEqual([
       {
         header: "Name",

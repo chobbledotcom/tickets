@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -12,7 +12,7 @@ import { adminGet, adminMultipartPost } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("server (listing logistics field)", { db: true }, () => {
-  test("renders the logistics field and stores it when logistics is on", async () => {
+  it("renders the logistics field and stores it when logistics is on", async () => {
     settings.setForTest(featureSetting("logistics"));
     const listing = await createTestListing({ usesLogistics: true });
     const stored = await getListingWithCount(listing.id);
@@ -23,7 +23,7 @@ describeWithEnv("server (listing logistics field)", { db: true }, () => {
     expectIncludesAll(html, ['name="usesLogistics"', "Needs logistics"]);
   });
 
-  test("the new and duplicate forms include the logistics field", async () => {
+  it("the new and duplicate forms include the logistics field", async () => {
     settings.setForTest(featureSetting("logistics"));
     const listing = await createTestListing({ name: "Original" });
 
@@ -34,13 +34,13 @@ describeWithEnv("server (listing logistics field)", { db: true }, () => {
     assertStringIncludes(await dupForm.text(), 'name="usesLogistics"');
   });
 
-  test("the new form omits the logistics field when logistics is off", async () => {
+  it("the new form omits the logistics field when logistics is off", async () => {
     settings.setForTest(featureSetting());
     const newForm = await adminGet("/admin/listing/new?template=custom");
     assert(!(await newForm.text()).includes('name="usesLogistics"'));
   });
 
-  test("refuses the logistics field when logistics is off, and the edit page omits it", async () => {
+  it("refuses the logistics field when logistics is off, and the edit page omits it", async () => {
     settings.setForTest(featureSetting());
     const { response: refused } = await adminMultipartPost("/admin/listing", {
       ...buildCreateListingForm(testListingInput({ name: "No logistics" })),

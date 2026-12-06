@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { GITHUB_RELEASES_URL } from "#shared/update.ts";
 import {
   adminUpdatePage,
@@ -18,18 +18,18 @@ const baseState = (): UpdatePageState => ({
 });
 
 describe("adminUpdatePage", () => {
-  test("renders build commit when present", () => {
+  it("renders build commit when present", () => {
     const state = { ...baseState(), buildCommit: "abc123def456" };
     const html = adminUpdatePage(OWNER_SESSION, state);
     expectIncludesAll(html, ["abc123def456", "<code>"]);
   });
 
-  test("hides commit section when buildCommit is empty", () => {
+  it("hides commit section when buildCommit is empty", () => {
     const html = adminUpdatePage(OWNER_SESSION, baseState());
     assert(!html.includes("<code>"));
   });
 
-  test("renders update available with Bunny configured", () => {
+  it("renders update available with Bunny configured", () => {
     const state = {
       ...baseState(),
       latestVersion: "v2099-01-01-120000",
@@ -42,7 +42,7 @@ describe("adminUpdatePage", () => {
     assert(!html.includes("Cannot update automatically"));
   });
 
-  test("renders cannot update when Bunny not configured", () => {
+  it("renders cannot update when Bunny not configured", () => {
     const state = {
       ...baseState(),
       latestVersion: "v2099-01-01-120000",
@@ -55,7 +55,7 @@ describe("adminUpdatePage", () => {
     assert(!html.includes("Update Now"));
   });
 
-  test("renders up to date with checked version", () => {
+  it("renders up to date with checked version", () => {
     const state = {
       ...baseState(),
       latestVersion: "v2026-01-01-000000",
@@ -64,13 +64,13 @@ describe("adminUpdatePage", () => {
     expectIncludesAll(html, ["No Update Available", "v2026-01-01-000000"]);
   });
 
-  test("does not show update sections when no check performed", () => {
+  it("does not show update sections when no check performed", () => {
     const html = adminUpdatePage(OWNER_SESSION, baseState());
     assert(!html.includes("No Update Available"));
     assert(!html.includes("Update Available"));
   });
 
-  test("includes release notes link", () => {
+  it("includes release notes link", () => {
     const html = adminUpdatePage(OWNER_SESSION, baseState());
     assertStringIncludes(
       html,

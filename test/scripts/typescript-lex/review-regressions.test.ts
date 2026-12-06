@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   commentSpans,
   lexicalSpans,
@@ -9,7 +9,7 @@ import {
 import { interpolated, template } from "./samples.ts";
 
 describe("shape scanner review regressions", () => {
-  test("skips a line comment before a for-await header", () => {
+  it("skips a line comment before a for-await header", () => {
     const source = template(
       interpolated(
         " (rows) => { for await // note\n(const row of rows) /}/.test(row); finish(); } ",
@@ -46,7 +46,7 @@ describe("shape scanner review regressions", () => {
     ]);
   });
 
-  test("still divides an awaited value after a line comment", () => {
+  it("still divides an awaited value after a line comment", () => {
     expect(shapeOf("await // note\n(total) / 2")).toEqual([
       "await",
       "(",
@@ -57,7 +57,7 @@ describe("shape scanner review regressions", () => {
     ]);
   });
 
-  test("ignores a backtick in a line comment instead of opening a template", () => {
+  it("ignores a backtick in a line comment instead of opening a template", () => {
     const source = "one(); // `\nif (ready) {\n  two();\n}";
     const spans = [...lexicalSpans(source)];
     const backtickAt = source.indexOf("`");
@@ -67,7 +67,7 @@ describe("shape scanner review regressions", () => {
     expect(source.slice(comment?.start, comment?.end)).toBe("// `");
   });
 
-  test("keeps a regex class inside a template interpolation", () => {
+  it("keeps a regex class inside a template interpolation", () => {
     const value = template(interpolated("/[/*]/.test(value)"));
     const shallow = `const found = ${value};\nafter();`;
     const deep = `    const found = ${value};\n    after();`;
@@ -75,7 +75,7 @@ describe("shape scanner review regressions", () => {
     expect(shapeOf(shallow)).toEqual(shapeOf(deep));
   });
 
-  test("keeps the whitespace inside a template literal", () => {
+  it("keeps the whitespace inside a template literal", () => {
     const templateSpanOf = (source: string): string => {
       const span = [...lexicalSpans(source)].find(
         (entry) => entry.kind === "string",
@@ -86,7 +86,7 @@ describe("shape scanner review regressions", () => {
     expect(templateSpanOf("return `a\nb`")).toBe("`a\nb`");
   });
 
-  test("ends a template after JSX closing tags", () => {
+  it("ends a template after JSX closing tags", () => {
     const templateSource = template(
       "x",
       interpolated("<div><span /></div>"),
@@ -100,7 +100,7 @@ describe("shape scanner review regressions", () => {
     );
   });
 
-  test("keeps a pattern after a comparison operator", () => {
+  it("keeps a pattern after a comparison operator", () => {
     expect(shapeOf("value < /name>/.test(text)")).toEqual([
       "ID",
       "<",
@@ -123,7 +123,7 @@ describe("shape scanner review regressions", () => {
     ]);
   });
 
-  test("reads division after valid identifier forms", () => {
+  it("reads division after valid identifier forms", () => {
     expect(shapeOf("row.type / 2")).toEqual(["ID", ".", "ID", "/", "NUM"]);
     expect(shapeOf("café / 2")).toEqual(["ID", "/", "NUM"]);
     expect(shapeOf("runner.for(value) / 2")).toEqual([
@@ -163,7 +163,7 @@ describe("shape scanner review regressions", () => {
     ]);
   });
 
-  test("leaves a JSX apostrophe, opens one after a keyword, wide or not", () => {
+  it("leaves a JSX apostrophe, opens one after a keyword, wide or not", () => {
     const jsx = "<p>It's ready</p>";
     expect(skipString(jsx, jsx.indexOf("'"))).toBe(jsx.indexOf("'"));
 

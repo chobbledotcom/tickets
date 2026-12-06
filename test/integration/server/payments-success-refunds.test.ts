@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { records } from "#db/record-table.ts";
@@ -30,7 +30,7 @@ import { stubRefundPayment } from "#test-utils/webhooks/stripe.ts";
 
 describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
   describe("GET /payment/success (ticket)", () => {
-    test("skips refund for ticket payment when listing not found", async () => {
+    it("skips refund for ticket payment when listing not found", async () => {
       await setupStripe();
 
       const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
@@ -67,7 +67,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("a standalone session keeps its listing name after it joins a concealing package", async () => {
+    it("a standalone session keeps its listing name after it joins a concealing package", async () => {
       await setupStripe();
       const visible = await createTestListing({
         name: "Open Add-On",
@@ -118,7 +118,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("a package session whose group was deleted refunds without naming members", async () => {
+    it("a package session whose group was deleted refunds without naming members", async () => {
       await setupStripe();
       // A package checkout signed while the group existed; the group is then
       // deleted and a member deactivated before /payment/success. The stale
@@ -181,7 +181,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("refunds ticket payment when listing is inactive", async () => {
+    it("refunds ticket payment when listing is inactive", async () => {
       await setupStripe();
 
       const listing = await createTestListing({
@@ -229,7 +229,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("shows refund failure message when refund fails", async () => {
+    it("shows refund failure message when refund fails", async () => {
       await setupStripe();
 
       const listing = await fillSoleCapacityListing();
@@ -297,7 +297,7 @@ describeWithEnv("server (payment flow: ticket success)", { db: true }, () => {
       }
     });
 
-    test("ticket payment capacity failure is kept as a placeholder and refunded", async () => {
+    it("ticket payment capacity failure is kept as a placeholder and refunded", async () => {
       await setupStripe();
 
       // listing2 holds a single slot, so its line cannot be seated.

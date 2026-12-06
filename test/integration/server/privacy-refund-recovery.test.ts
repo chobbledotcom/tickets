@@ -2,7 +2,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -55,7 +55,7 @@ const refundStateOf = async (id: number, label: string) => {
 };
 
 describeWithEnv("server (provider refund recovery)", { db: true }, () => {
-  test("returns 403 when a manager submits a copied owner decision", async () => {
+  it("returns 403 when a manager submits a copied owner decision", async () => {
     const cookie = await createTestManagerSession(
       "refund-case-manager-post",
       "refund-case-manager-post",
@@ -66,21 +66,21 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     assert(!(await response.text()).includes("Check the provider again"));
   });
 
-  test("returns 404 when an owner opens a case which does not exist", async () => {
+  it("returns 404 when an owner opens a case which does not exist", async () => {
     expectStatus(404)(await adminGet(MISSING_CASE_PATH));
   });
 
-  test("returns 404 when an owner submits a case which no longer exists", async () => {
+  it("returns 404 when an owner submits a case which no longer exists", async () => {
     expectStatus(404)(await submitRefundCase(await testCookie()));
   });
 
-  test("returns 404 when an owner checks a case which no longer exists", async () => {
+  it("returns 404 when an owner checks a case which no longer exists", async () => {
     expectStatus(404)(
       await submitRefundCase(await testCookie(), { choice: "check_again" }),
     );
   });
 
-  test("requires one declared choice and a positive seen revision", async () => {
+  it("requires one declared choice and a positive seen revision", async () => {
     await expectFlashRedirect(
       MISSING_CASE_PATH,
       "Choose exactly what the payment provider shows.",
@@ -93,11 +93,11 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     );
   });
 
-  test("refuses a malformed refund queue cursor", async () => {
+  it("refuses a malformed refund queue cursor", async () => {
     expectStatus(400)(await adminGet("/admin/privacy?refund_after=20"));
   });
 
-  test("checks one active case through the canonical provider engine", async () => {
+  it("checks one active case through the canonical provider engine", async () => {
     const reference = "owner-check-again-reference";
     const id = await addProviderRefundTestCase(
       reference,
@@ -130,7 +130,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     assert(!messages.join(" ").includes(reference));
   });
 
-  test("says no refund was sent when an active provider check is unreadable", async () => {
+  it("says no refund was sent when an active provider check is unreadable", async () => {
     const id = await addProviderRefundTestCase(
       "owner-unreadable-active-reference",
       armRefundSend(
@@ -149,7 +149,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     );
   });
 
-  test("turns a persistently unreadable ready refund into a required choice", async () => {
+  it("turns a persistently unreadable ready refund into a required choice", async () => {
     const id = await addProviderRefundTestCase(
       "owner-unreadable-ready-reference",
       readyRefundTestState("owner-unreadable-ready-request"),
@@ -168,7 +168,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     });
   });
 
-  test("a ready intent is reachable and sends only through the canonical engine", async () => {
+  it("a ready intent is reachable and sends only through the canonical engine", async () => {
     const reference = "owner-ready-reference";
     const identity = await refundRequestIdentityIndex(
       { kind: "tagged", provider: "sumup", reference },
@@ -211,7 +211,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     );
   });
 
-  test("rechecks inconclusive provider-conflict evidence without sending", async () => {
+  it("rechecks inconclusive provider-conflict evidence without sending", async () => {
     const reference = "owner-waiting-conflict-reference";
     const id = await addProviderRefundTestCase(
       reference,
@@ -248,7 +248,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     assert(!returnedChoiceHtml.includes('value="provider_confirmed_not_sent"'));
   });
 
-  test("keeps a partial return protected without asking for a false choice", async () => {
+  it("keeps a partial return protected without asking for a false choice", async () => {
     const id = await addProviderRefundTestCase(
       "owner-partial-return-reference",
       markRefundProviderConflict(
@@ -311,7 +311,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     ).toMatchObject({ refund_state_name: "completed", refunded_amount: 400 });
   });
 
-  test("refuses check-again outside an active provider check", async () => {
+  it("refuses check-again outside an active provider check", async () => {
     const ownerChoice = await addProviderRefundTestCase("owner-choice-check");
     const completed = await addProviderRefundTestCase(
       "completed-check",
@@ -337,7 +337,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     }
   });
 
-  test("refuses an owner decision made from a stale case revision", async () => {
+  it("refuses an owner decision made from a stale case revision", async () => {
     const id = await addProviderRefundTestCase("stale-owner-decision");
 
     await expectFlashRedirect(
@@ -351,7 +351,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     expect(row?.refund_revision).toBe(1);
   });
 
-  test("lets the owner complete the real returned-money journey without leaking the reference", async () => {
+  it("lets the owner complete the real returned-money journey without leaking the reference", async () => {
     const reference = "owner-only-provider-reference";
     const id = await addProviderRefundTestCase(reference);
 

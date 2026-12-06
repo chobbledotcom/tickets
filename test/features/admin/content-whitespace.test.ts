@@ -4,7 +4,7 @@
 // stored value.
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import { getContactRecord, hashEmail } from "#db/contact-preferences.ts";
 import { getGroupsById } from "#db/groups.ts";
@@ -97,7 +97,7 @@ const SETTINGS_TEXTS = [
 
 describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
   for (const [label, path, field, setting] of SETTINGS_TEXTS) {
-    test(`the ${label} setting keeps the indentation of a code block`, () =>
+    it(`the ${label} setting keeps the indentation of a code block`, () =>
       expectFormStoresMarkdown(
         path,
         { [field]: MARKDOWN_BOX },
@@ -105,7 +105,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
       ));
   }
 
-  test("the home page text setting keeps the indentation of a code block", async () => {
+  it("the home page text setting keeps the indentation of a code block", async () => {
     await expectFormStoresMarkdown(
       "/admin/site",
       { homepageText: MARKDOWN_BOX, websiteTitle: "My Site" },
@@ -113,7 +113,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     );
   });
 
-  test("the page form keeps the indentation of a code block", async () => {
+  it("the page form keeps the indentation of a code block", async () => {
     await adminFormPost("/admin/site/pages", {
       content: MARKDOWN_BOX,
       name: "Code page",
@@ -124,7 +124,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(renderMarkdown(page.content, new Map())).toContain("<pre><code>");
   });
 
-  test("the page API keeps the indentation of a code block", async () => {
+  it("the page API keeps the indentation of a code block", async () => {
     const created = await assertJson<{ page: { content: string } }>(
       apiRequest("/api/admin/site-pages", {
         body: { content: MARKDOWN_BOX, name: "Code page", slug: "code-api" },
@@ -135,7 +135,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(created.page.content).toBe(MARKDOWN_CODE);
   });
 
-  test("the news form keeps the indentation of a code block", async () => {
+  it("the news form keeps the indentation of a code block", async () => {
     await expectFormStoresMarkdown(
       "/admin/site/news",
       {
@@ -149,7 +149,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     );
   });
 
-  test("the group form keeps the indentation of a code block", async () => {
+  it("the group form keeps the indentation of a code block", async () => {
     await adminFormPost("/admin/groups", {
       description: MARKDOWN_BOX,
       maxAttendees: "0",
@@ -159,7 +159,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     await expectGroupMarkdown("Code group");
   });
 
-  test("the group API keeps the indentation of a code block", async () => {
+  it("the group API keeps the indentation of a code block", async () => {
     const id = await createApiGroup("Code API group");
     await putGroup(
       id,
@@ -169,7 +169,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     await expectGroupMarkdown("Code API group");
   });
 
-  test("the group API refuses a description that is not text", async () => {
+  it("the group API refuses a description that is not text", async () => {
     const id = await createApiGroup("Refused group");
     const refused = await putGroup<{ error: string }>(
       id,
@@ -179,7 +179,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(refused.error).toBe("description has an invalid value");
   });
 
-  test("the question form keeps the indentation of a code block", async () => {
+  it("the question form keeps the indentation of a code block", async () => {
     await expectFormStoresMarkdown(
       "/admin/questions",
       { displayType: "radio", text: MARKDOWN_BOX },
@@ -191,7 +191,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     );
   });
 
-  test("the question API keeps the indentation of a code block", async () => {
+  it("the question API keeps the indentation of a code block", async () => {
     const created = await assertJson<{ question: { id: number } }>(
       apiRequest("/api/admin/questions", {
         body: { display_type: "radio", text: "Question" },
@@ -209,7 +209,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(updated.question.text).toBe(MARKDOWN_CODE);
   });
 
-  test("a record note keeps the indentation of a code block", async () => {
+  it("a record note keeps the indentation of a code block", async () => {
     const { id } = await createTestGroup({ name: "Noted group" });
     await adminFormPost(`/admin/groups/${id}/note`, { note: MARKDOWN_BOX });
     const notes = await getNotesFor(
@@ -219,7 +219,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(notes.map((row) => row.note)).toEqual([MARKDOWN_CODE]);
   });
 
-  test("a contact record note keeps the indentation of a code block", async () => {
+  it("a contact record note keeps the indentation of a code block", async () => {
     const hash = await hashEmail("indented@example.com");
     await adminFormPost(`/admin/history/${base64ToBase64Url(hash)}`, {
       adminNotes: MARKDOWN_BOX,
@@ -228,7 +228,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(record.adminNotes).toBe(MARKDOWN_CODE);
   });
 
-  test("the invoice text keeps the indentation of a code block", async () => {
+  it("the invoice text keeps the indentation of a code block", async () => {
     const attendeeId = await createOwing(1500);
     await adminFormPost("/admin/invoices/new", {
       attendeeId: String(attendeeId),
@@ -238,7 +238,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(settings.invoiceBodyTemplate).toBe(MARKDOWN_CODE);
   });
 
-  test("the bulk email body keeps the indentation of a code block", async () => {
+  it("the bulk email body keeps the indentation of a code block", async () => {
     await adminFormPost("/admin/emails/preview", {
       audience: "active",
       body: MARKDOWN_BOX,
@@ -248,7 +248,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     expect(html).toContain("<pre><code>const value = 7;");
   });
 
-  test("a box with only spaces stores no text", async () => {
+  it("a box with only spaces stores no text", async () => {
     await adminFormPost("/admin/site/pages", {
       content: "   \n  ",
       name: "Blank page",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import { fillTogether } from "#db/fill-together.ts";
 import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
@@ -13,7 +13,7 @@ import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 const navReads = [newsExistenceRead, sitePagesNavRead, allPageItemsRead];
 
 describeWithEnv("db > fill-together", { db: true }, () => {
-  test("answers the nav's three reads in a single round trip", async () => {
+  it("answers the nav's three reads in a single round trip", async () => {
     await withRequestContext(async () => {
       const calls = await countDatabaseCalls(1, () => fillTogether(navReads));
 
@@ -21,7 +21,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     });
   });
 
-  test("leaves every read's own cache holding the answer", async () => {
+  it("leaves every read's own cache holding the answer", async () => {
     await withRequestContext(async () => {
       await fillTogether(navReads);
 
@@ -36,7 +36,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     });
   });
 
-  test("serves the rows a later reader expects, with sealed columns opened", async () => {
+  it("serves the rows a later reader expects, with sealed columns opened", async () => {
     const page = await records.site_pages.insert({
       hidden: true,
       name: "About us",
@@ -61,7 +61,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     });
   });
 
-  test("asks nothing when there are no reads to fill", async () => {
+  it("asks nothing when there are no reads to fill", async () => {
     const calls = await countDatabaseCalls(0, () => fillTogether([]));
 
     expect(calls).toBe(0);

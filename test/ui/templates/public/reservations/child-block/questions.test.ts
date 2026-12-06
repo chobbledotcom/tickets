@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
@@ -34,7 +34,7 @@ describeWithEnv(
   "public reservations > child block > questions",
   { db: true, triggers: true },
   () => {
-    test("a selected child's question is non-required and saved", async () => {
+    it("a selected child's question is non-required and saved", async () => {
       const { parent, child } = await makeParent();
       const { question, answer } = await assignQuestion(
         child.id,
@@ -62,7 +62,7 @@ describeWithEnv(
       expect(batch.get(childRows[0]!.id)).toEqual([answer.id]);
     });
 
-    test("a required child question rejects a missing answer", async () => {
+    it("a required child question rejects a missing answer", async () => {
       const { parent, child } = await makeParent();
       await assignQuestionId(child.id, "Size?", "Large");
 
@@ -70,7 +70,7 @@ describeWithEnv(
       await expectRejectedBooking(res, parent.id);
     });
 
-    test("different child questions all render with their listing ids", async () => {
+    it("different child questions all render with their listing ids", async () => {
       const { parent, childA, childB } = await makeTwoDefaultChildren();
       const questionAId = await assignQuestionId(
         childA.id,
@@ -90,7 +90,7 @@ describeWithEnv(
       ]);
     });
 
-    test("one child's questions render next to each other", async () => {
+    it("one child's questions render next to each other", async () => {
       const { parent, child } = await makeParent();
       const questionAId = await assignQuestionId(child.id, "First question?");
       const questionBId = await assignQuestionId(child.id, "Second question?");
@@ -104,7 +104,7 @@ describeWithEnv(
       );
     });
 
-    test("a question shared by sibling children renders once", async () => {
+    it("a question shared by sibling children renders once", async () => {
       const { parent, childA, childB } = await makeTwoDefaultChildren();
       const pageQuestionId = await assignQuestionId(
         parent.id,
@@ -129,7 +129,7 @@ describeWithEnv(
       assert(!html.includes(`name="question${sharedQuestionId}" required`));
     });
 
-    test("an all-deactivated child choice question does not render", async () => {
+    it("an all-deactivated child choice question does not render", async () => {
       const { parent, child } = await makeParent();
       const { question } = await assignQuestion(
         child.id,

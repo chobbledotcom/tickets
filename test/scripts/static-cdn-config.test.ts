@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { loadStaticCdnConfig } from "#scripts/static-cdn.ts";
 import { CONFIG, ENV } from "./static-cdn-fixtures.ts";
 
@@ -15,15 +15,15 @@ const REGIONAL_STORAGE_HOSTS = [
 ] as const;
 
 describe("loadStaticCdnConfig", () => {
-  test("keeps builds self-contained when every CDN value is absent", () => {
+  it("keeps builds self-contained when every CDN value is absent", () => {
     expect(loadStaticCdnConfig({})).toBeNull();
   });
 
-  test("normalizes a complete CDN configuration", () => {
+  it("normalizes a complete CDN configuration", () => {
     expect(loadStaticCdnConfig(ENV)).toEqual(CONFIG);
   });
 
-  test("normalizes repeated trailing slashes in the CDN base", () => {
+  it("normalizes repeated trailing slashes in the CDN base", () => {
     expect(
       loadStaticCdnConfig({
         ...ENV,
@@ -33,7 +33,7 @@ describe("loadStaticCdnConfig", () => {
   });
 
   for (const storageHost of REGIONAL_STORAGE_HOSTS) {
-    test(`accepts the ${storageHost} Bunny storage host`, () => {
+    it(`accepts the ${storageHost} Bunny storage host`, () => {
       expect(
         loadStaticCdnConfig({
           ...ENV,
@@ -43,19 +43,19 @@ describe("loadStaticCdnConfig", () => {
     });
   }
 
-  test("requires a storage host for a configured CDN", () => {
+  it("requires a storage host for a configured CDN", () => {
     expect(() =>
       loadStaticCdnConfig({ ...ENV, CDN_BUNNY_STORAGE_HOST: undefined }),
     ).toThrow("CDN_BUNNY_STORAGE_HOST");
   });
 
-  test("rejects a blank storage host", () => {
+  it("rejects a blank storage host", () => {
     expect(() =>
       loadStaticCdnConfig({ ...ENV, CDN_BUNNY_STORAGE_HOST: " " }),
     ).toThrow("CDN_BUNNY_STORAGE_HOST");
   });
 
-  test("rejects an unknown Bunny storage host", () => {
+  it("rejects an unknown Bunny storage host", () => {
     expect(() =>
       loadStaticCdnConfig({
         ...ENV,
@@ -66,7 +66,7 @@ describe("loadStaticCdnConfig", () => {
     );
   });
 
-  test("rejects a partial CDN configuration", () => {
+  it("rejects a partial CDN configuration", () => {
     expect(() =>
       loadStaticCdnConfig({ CDN_URL: "https://assets.example.com" }),
     ).toThrow(
@@ -74,7 +74,7 @@ describe("loadStaticCdnConfig", () => {
     );
   });
 
-  test("rejects a CDN URL that is not a clean HTTPS base", () => {
+  it("rejects a CDN URL that is not a clean HTTPS base", () => {
     expect(() =>
       loadStaticCdnConfig({
         ...ENV,
@@ -92,19 +92,19 @@ describe("loadStaticCdnConfig", () => {
     ).toThrow("clean HTTPS base");
   };
 
-  test("rejects credentials in an HTTPS base", () => {
+  it("rejects credentials in an HTTPS base", () => {
     expectUncleanUrlRejected("https://user@assets.example.com/static");
   });
 
-  test("rejects a query string in an HTTPS base", () => {
+  it("rejects a query string in an HTTPS base", () => {
     expectUncleanUrlRejected("https://assets.example.com/static?mutable=true");
   });
 
-  test("rejects a fragment in an HTTPS base", () => {
+  it("rejects a fragment in an HTTPS base", () => {
     expectUncleanUrlRejected("https://assets.example.com/static#asset");
   });
 
-  test("rejects unsafe storage and pull-zone names", () => {
+  it("rejects unsafe storage and pull-zone names", () => {
     expect(() =>
       loadStaticCdnConfig({
         ...ENV,
@@ -114,7 +114,7 @@ describe("loadStaticCdnConfig", () => {
     ).toThrow("storage zone");
   });
 
-  test("rejects a non-numeric pull-zone id", () => {
+  it("rejects a non-numeric pull-zone id", () => {
     expect(() =>
       loadStaticCdnConfig({
         ...ENV,
@@ -123,13 +123,13 @@ describe("loadStaticCdnConfig", () => {
     ).toThrow("must be numeric");
   });
 
-  test("requires the account key used to purge a configured CDN", () => {
+  it("requires the account key used to purge a configured CDN", () => {
     expect(() =>
       loadStaticCdnConfig({ ...ENV, BUNNY_ACCESS_KEY: undefined }),
     ).toThrow("BUNNY_ACCESS_KEY is required to purge the static CDN");
   });
 
-  test("rejects a whitespace-only account key", () => {
+  it("rejects a whitespace-only account key", () => {
     expect(() =>
       loadStaticCdnConfig({ ...ENV, BUNNY_ACCESS_KEY: "   " }),
     ).toThrow("BUNNY_ACCESS_KEY is required to purge the static CDN");

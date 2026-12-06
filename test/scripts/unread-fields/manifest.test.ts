@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   manifestReader,
@@ -16,7 +16,7 @@ const read = manifestReader(
 const entry = { path: [{ name: "Body" }] };
 
 describe("unread-field manifest reader", () => {
-  test("hands each entry over beside the file that exports its owner", () => {
+  it("hands each entry over beside the file that exports its owner", () => {
     expect(
       read({
         "src/shared/api.ts": [entry, { path: [{ name: "Reply" }] }],
@@ -32,7 +32,7 @@ describe("unread-field manifest reader", () => {
     ]);
   });
 
-  test("keeps a way step apart from a name it shares", () => {
+  it("keeps a way step apart from a name it shares", () => {
     expect(
       read({
         "src/shared/api.ts": [{ path: [{ way: "[]" }, { name: "[]" }] }],
@@ -45,7 +45,7 @@ describe("unread-field manifest reader", () => {
     ]);
   });
 
-  test("names the manifest and lists each issue at its own place", () => {
+  it("names the manifest and lists each issue at its own place", () => {
     expect(() =>
       read({ "./src/shared/api.ts": [entry], "src/shared/sum.ts": [] }),
     ).toThrow(
@@ -57,13 +57,13 @@ describe("unread-field manifest reader", () => {
     );
   });
 
-  test("refuses a manifest that is not an object", () => {
+  it("refuses a manifest that is not an object", () => {
     expect(() => read(null)).toThrow(
       "  the top of the manifest: Invalid type: Expected Object but received null",
     );
   });
 
-  test("refuses a step that carries a name and a way at once", () => {
+  it("refuses a step that carries a name and a way at once", () => {
     expect(() =>
       read({ "src/shared/api.ts": [{ path: [{ name: "Body", way: "[]" }] }] }),
     ).toThrow(
@@ -71,7 +71,7 @@ describe("unread-field manifest reader", () => {
     );
   });
 
-  test("refuses an entry with no owner path step", () => {
+  it("refuses an entry with no owner path step", () => {
     expect(() => read({ "src/shared/api.ts": [{ path: [] }] })).toThrow(
       "src/shared/api.ts / 0 / path: A sample entry must name at least one owner path step",
     );

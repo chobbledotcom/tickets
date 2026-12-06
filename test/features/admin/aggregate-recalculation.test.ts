@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   createRecalculatePageRenderer,
   parseEditableAggregateForm,
@@ -14,7 +14,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 const FIELDS = ["income", "tickets"] as const;
 
 describe("selectedRecalculationFields", () => {
-  test("returns selected fields in their declared order", () => {
+  it("returns selected fields in their declared order", () => {
     expect(
       selectedRecalculationFields(
         new FormParams("recalculateFields=tickets&recalculateFields=income"),
@@ -23,11 +23,11 @@ describe("selectedRecalculationFields", () => {
     ).toEqual(["income", "tickets"]);
   });
 
-  test("returns no fields when none were submitted", () => {
+  it("returns no fields when none were submitted", () => {
     expect(selectedRecalculationFields(new FormParams(), FIELDS)).toEqual([]);
   });
 
-  test("rejects the first unknown field", () => {
+  it("rejects the first unknown field", () => {
     expect(() =>
       selectedRecalculationFields(
         new FormParams("recalculateFields=income&recalculateFields=bogus"),
@@ -40,7 +40,7 @@ describe("selectedRecalculationFields", () => {
 const editableFields: Field[] = [{ label: "Name", name: "name", type: "text" }];
 
 describe("parseEditableAggregateForm", () => {
-  test("skips an aggregate whose fields were not submitted", () => {
+  it("skips an aggregate whose fields were not submitted", () => {
     expect(
       parseEditableAggregateForm(
         new FormParams({ other: "value" }),
@@ -49,7 +49,7 @@ describe("parseEditableAggregateForm", () => {
     ).toEqual({ input: null, ok: true });
   });
 
-  test("parses an aggregate when one of its fields was submitted", () => {
+  it("parses an aggregate when one of its fields was submitted", () => {
     expect(
       parseEditableAggregateForm<{ name: string }>(
         new FormParams({ name: "New name" }),
@@ -60,7 +60,7 @@ describe("parseEditableAggregateForm", () => {
 
   // The declared fields decide the columns, so a stray form value can never
   // reach a write.
-  test("keeps only the declared fields", () => {
+  it("keeps only the declared fields", () => {
     expect(
       parseEditableAggregateForm<{ name: string }>(
         new FormParams({ name: "New name", other: "value" }),
@@ -71,7 +71,7 @@ describe("parseEditableAggregateForm", () => {
 });
 
 describe("runRecalculatePost", () => {
-  test("renders the choice error without changing aggregates", async () => {
+  it("renders the choice error without changing aggregates", async () => {
     let resetCount = 0;
     let logCount = 0;
     const response = await runRecalculatePost({
@@ -96,7 +96,7 @@ describe("runRecalculatePost", () => {
     expect(logCount).toBe(0);
   });
 
-  test("resets selected aggregates, logs, and redirects", async () => {
+  it("resets selected aggregates, logs, and redirects", async () => {
     const calls: string[] = [];
     const response = await withRequestContext(() =>
       runRecalculatePost({
@@ -137,7 +137,7 @@ describe("runRecalculatePost", () => {
 });
 
 describe("createRecalculatePageRenderer", () => {
-  test("renders the snapshot and success response", async () => {
+  it("renders the snapshot and success response", async () => {
     const render = createRecalculatePageRenderer(
       (entity: { id: number }) => Promise.resolve(`snapshot-${entity.id}`),
       (entity, snapshot, session: string, error, success) =>
@@ -149,7 +149,7 @@ describe("createRecalculatePageRenderer", () => {
     expect(await response.text()).toBe("3|snapshot-3|owner||Saved.");
   });
 
-  test("uses status 400 when rendering an error", async () => {
+  it("uses status 400 when rendering an error", async () => {
     const render = createRecalculatePageRenderer(
       () => Promise.resolve("snapshot"),
       (_entity: string, _snapshot, _session: string, error) => error ?? "",

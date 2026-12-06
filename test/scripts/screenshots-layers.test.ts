@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { withWholePaintGroups } from "#scripts/screenshots/layers.ts";
 import { addScreenshotStyle } from "#scripts/screenshots/style.ts";
 import {
@@ -209,7 +209,7 @@ describe("screenshot layer styles", () => {
     pageGlobals = undefined;
   });
 
-  test("loads and removes styles in nested open shadow roots", async () => {
+  it("loads and removes styles in nested open shadow roots", async () => {
     const nested = makeRoot("load");
     const shadow = makeRoot("load", [nested]);
     const documentRoot = makeRoot("load", [shadow]);
@@ -234,7 +234,7 @@ describe("screenshot layer styles", () => {
     expect(state.unrouted()).toBe(true);
   });
 
-  test("cleans up when a shadow-root stylesheet fails to load", async () => {
+  it("cleans up when a shadow-root stylesheet fails to load", async () => {
     const shadow = makeRoot("error");
     const state = setupPage(makeRoot("load", [shadow]));
     pageGlobals = state.globals;
@@ -248,7 +248,7 @@ describe("screenshot layer styles", () => {
     expect(state.unrouted()).toBe(true);
   });
 
-  test("marks direct root text without changing the document tree", async () => {
+  it("marks direct root text without changing the document tree", async () => {
     const dom = createDomInstaller(["ShadowRoot", "getComputedStyle"]);
     const window = dom.installDom("Words <p>Element</p>   ");
     const originalText = window.document.body.firstChild;
@@ -273,7 +273,7 @@ describe("screenshot layer styles", () => {
     }
   });
 
-  test("marks paint groups and visible controls across composed trees", async () => {
+  it("marks paint groups and visible controls across composed trees", async () => {
     const globals = createGlobalStash();
     const whole = makePaintElement({ opacity: "0.5" });
     const wholeChild = makePaintElement();

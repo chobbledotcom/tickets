@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { runApi } from "#cli/run.ts";
 import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -15,7 +15,7 @@ describeWithQuestions("CLI questions flow", { db: true }, () => {
   const run = (args: string[]) =>
     runApi(args, runDeps(ADMIN_API_RESOURCES, adminApiTestTransport));
 
-  test("creates, reads, and deletes a question and its answers", async () => {
+  it("creates, reads, and deletes a question and its answers", async () => {
     const created = await run([
       "create",
       "questions",
@@ -84,7 +84,7 @@ describeWithQuestions("CLI questions flow", { db: true }, () => {
     expect(await getAllQuestionsWithAnswers()).toEqual([]);
   });
 
-  test("refuses a delete whose confirmation does not match", async () => {
+  it("refuses a delete whose confirmation does not match", async () => {
     const created = await run([
       "create",
       "questions",

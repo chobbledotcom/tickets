@@ -9,7 +9,7 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { startTunnelProxy } from "#e2e/tunnel-proxy.ts";
 
 interface Backend {
@@ -78,7 +78,7 @@ const sendRawHttp = (
   });
 
 describe("startTunnelProxy", () => {
-  test("answers /health with 200 and rejects other routes with 503 while idle", async () => {
+  it("answers /health with 200 and rejects other routes with 503 while idle", async () => {
     const proxy = await startTunnelProxy();
     try {
       const health = await fetch(`http://127.0.0.1:${proxy.port}/health`);
@@ -96,7 +96,7 @@ describe("startTunnelProxy", () => {
     }
   });
 
-  test("forwards requests verbatim including Host, signature, raw body, redirects, and Set-Cookie", async () => {
+  it("forwards requests verbatim including Host, signature, raw body, redirects, and Set-Cookie", async () => {
     const backend1 = await startBackend((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => {
@@ -172,7 +172,7 @@ describe("startTunnelProxy", () => {
     }
   });
 
-  test("returns 502 cleanly when the attached backend refuses connections", async () => {
+  it("returns 502 cleanly when the attached backend refuses connections", async () => {
     const dead = await startBackend((_req, res) => res.end("gone"));
     const deadPort = dead.port;
     await dead.close();

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites } from "#db/built-sites.ts";
 import {
@@ -45,7 +45,7 @@ describeWithEnv(
       return site;
     };
 
-    test("flanks the title with the previous and next site", async () => {
+    it("flanks the title with the previous and next site", async () => {
       await createTestBuiltSite({ name: "Zulu" });
       await createTestBuiltSite({ name: "Middle" });
       await createTestBuiltSite({ name: "Alpha" });
@@ -68,7 +68,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps the requested tab on the arrows", async () => {
+    it("keeps the requested tab on the arrows", async () => {
       await createTestBuiltSite({ name: "Zulu" });
       await createTestBuiltSite({ name: "Middle" });
       const middle = await readSite("Middle");
@@ -85,7 +85,7 @@ describeWithEnv(
       );
     });
 
-    test("wraps around at both ends of the list", async () => {
+    it("wraps around at both ends of the list", async () => {
       await createTestBuiltSite({ name: "Zulu" });
       await createTestBuiltSite({ name: "Middle" });
       await createTestBuiltSite({ name: "Alpha" });
@@ -109,7 +109,7 @@ describeWithEnv(
       );
     });
 
-    test("renders no arrows when only one site exists", async () => {
+    it("renders no arrows when only one site exists", async () => {
       const site = await createTestBuiltSite({ name: "Only Site" });
       const response = await adminGet(`/admin/built-sites/${site.id}`);
       const html = await expectHtmlResponse(response, 200, "Only Site");
@@ -117,7 +117,7 @@ describeWithEnv(
       assert(!html.includes("Next built site"));
     });
 
-    test("lands the pager's support-message cycle on a Deno site", async () => {
+    it("lands the pager's support-message cycle on a Deno site", async () => {
       await createTestBuiltSite({ name: "Zulu" });
       await createTestBuiltSite({ name: "Middle" });
       await createTestBuiltSite({
@@ -144,7 +144,7 @@ describeWithEnv(
       );
     });
 
-    test("keeps the pager links outside the heading", async () => {
+    it("keeps the pager links outside the heading", async () => {
       await createTestBuiltSite({ name: "Zulu" });
       await createTestBuiltSite({ name: "Middle" });
       // Always read back by name: the create helper returns the list's last

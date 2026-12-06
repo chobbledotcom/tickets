@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   tryFirstVisibleIn,
   type VisibleLocator,
@@ -7,7 +7,7 @@ import {
 } from "#e2e/providers/visible-action.ts";
 
 describe("hosted card fields", () => {
-  test("retries when a visible field is not ready for input", async () => {
+  it("retries when a visible field is not ready for input", async () => {
     let actionCalls = 0;
     const locator: VisibleLocator = {
       first() {
@@ -34,7 +34,7 @@ describe("hosted card fields", () => {
     expect(actionCalls).toBe(2);
   });
 
-  test("uses the first visible selector", async () => {
+  it("uses the first visible selector", async () => {
     const root: VisibleRoot<VisibleLocator> = {
       locator: (selector: string) => ({
         first() {

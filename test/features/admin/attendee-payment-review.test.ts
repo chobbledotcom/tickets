@@ -1,7 +1,7 @@
 /** Owner-facing payment-review route behavior. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { deleteListing } from "#db/listings/delete.ts";
 import { getPaymentReviewState } from "#db/payment-review.ts";
 import { resetI18nForTest } from "#i18n";
@@ -117,7 +117,7 @@ const submitReview = async (
 
 describeWithEnv("admin payment review action", { db: true }, () => {
   describe("GET confirmation", () => {
-    test("asks the owner to type the attendee name and keeps the return URL", async () => {
+    it("asks the owner to type the attendee name and keeps the return URL", async () => {
       const context = await setupReview();
       const returnUrl = `${actionsUrl(context.attendeeId)}#payment`;
       const response = await awaitTestRequest(
@@ -141,7 +141,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       );
     });
 
-    test("renders an accurate error when no review work remains", async () => {
+    it("renders an accurate error when no review work remains", async () => {
       const context = await setupReview(false);
       const response = await awaitTestRequest(reviewUrl(context.attendeeId), {
         cookie: context.cookie,
@@ -150,7 +150,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       await expectHtmlResponse(response, 400, NOTHING);
     });
 
-    test("translates guard errors inside the current request", async () => {
+    it("translates guard errors inside the current request", async () => {
       const context = await setupReview(false);
       using _env = withEnv({ I18N_REPLACEMENTS: "review|inspection" });
       resetI18nForTest();
@@ -171,7 +171,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
   });
 
   describe("POST confirmation", () => {
-    test("requires a valid CSRF token", async () => {
+    it("requires a valid CSRF token", async () => {
       const context = await setupReview();
       const before = await storedRecordOf(context.sessionId);
 
@@ -181,7 +181,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await storedRecordOf(context.sessionId)).toBe(before);
     });
 
-    test("requires the exact attendee name", async () => {
+    it("requires the exact attendee name", async () => {
       const context = await setupReview();
       const before = await storedRecordOf(context.sessionId);
 
@@ -197,7 +197,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await storedRecordOf(context.sessionId)).toBe(before);
     });
 
-    test("uses trusted attendee and listing context and honors return_url", async () => {
+    it("uses trusted attendee and listing context and honors return_url", async () => {
       const context = await setupReview();
       const returnUrl = `/admin/attendees/${context.attendeeId}/activity`;
 
@@ -226,7 +226,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       ]);
     });
 
-    test("acknowledges an orphan attendee without inventing a listing", async () => {
+    it("acknowledges an orphan attendee without inventing a listing", async () => {
       const context = await setupReview();
       await deleteListing(context.listingId);
 
@@ -242,7 +242,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       ]);
     });
 
-    test("treats a concurrent replay as already current and logs nothing", async () => {
+    it("treats a concurrent replay as already current and logs nothing", async () => {
       const context = await setupReview(false);
       const response = await submitReview(context);
 
@@ -253,7 +253,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });
 
-    test("treats acknowledgement replay as current and logs only once", async () => {
+    it("treats acknowledgement replay as current and logs only once", async () => {
       const context = await setupReview();
       await submitReview(context);
       const replay = await submitReview(context);
@@ -266,7 +266,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await protectedStateOf(context.sessionId)).toBe(REVIEW_MIRROR);
     });
 
-    test("rejects a stale form after a newer review case opens", async () => {
+    it("rejects a stale form after a newer review case opens", async () => {
       const context = await setupReview();
       const first = await getPaymentReviewState(context.attendeeId);
       if (first.status !== "needs_review")
@@ -281,7 +281,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });
 
-    test("keeps an in-progress claim and review for a later retry", async () => {
+    it("keeps an in-progress claim and review for a later retry", async () => {
       const context = await setupReview(false);
       await putRowState(
         context.sessionId,
@@ -318,7 +318,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });
 
-    test("managers receive 403 and cannot acknowledge the review", async () => {
+    it("managers receive 403 and cannot acknowledge the review", async () => {
       const context = await setupReview();
       const before = await storedRecordOf(context.sessionId);
       const manager = await createTestManagerSession(

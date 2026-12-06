@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -58,7 +58,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     id: "co_e2e",
   };
 
-  test("processes an unsigned SumUp webhook end to end, idempotently", async () => {
+  it("processes an unsigned SumUp webhook end to end, idempotently", async () => {
     const { reference } = await stageSumupCheckout();
     const restore = withSumupCheckoutStatus(reference, "PAID", "txn_e2e");
     try {
@@ -76,7 +76,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
-  test("acknowledges a verified pending webhook without decrypting its order", async () => {
+  it("acknowledges a verified pending webhook without decrypting its order", async () => {
     const { reference } = await stageSumupCheckout();
     await execute(
       sql`UPDATE sumup_checkouts SET metadata = ${"not encrypted"} WHERE sumup_id = ${"co_e2e"}`,
@@ -91,7 +91,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
-  test("keeps typed answers sealed until the callback writes a receipt", async () => {
+  it("keeps typed answers sealed until the callback writes a receipt", async () => {
     const owner = createApp(inProcess);
     await owner.logIn();
     await setupSumUp();
@@ -229,14 +229,14 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   };
 
-  test("refuses an oversized SumUp checkout id with the fixed response", () =>
+  it("refuses an oversized SumUp checkout id with the fixed response", () =>
     expectRefusedLocally("x".repeat(256)));
 
-  test("refuses unknown SumUp checkout ids retryably without fetching from the API", () =>
+  it("refuses unknown SumUp checkout ids retryably without fetching from the API", () =>
     // The same refusal covers a real callback racing our staging write.
     expectRefusedLocally("co_spam"));
 
-  test("shows the cancel page when a SumUp payment fails", async () => {
+  it("shows the cancel page when a SumUp payment fails", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
     const restore = withSumupCheckoutStatus(reference, "FAILED", "");
     try {
@@ -247,7 +247,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
-  test("renders the waiting page when the return lands before payment confirms", async () => {
+  it("renders the waiting page when the return lands before payment confirms", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
     const restore = withSumupCheckoutStatus(reference, "PENDING", "");
     try {
@@ -268,7 +268,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   });
 
-  test("the same return books successfully once the callback completes it", async () => {
+  it("the same return books successfully once the callback completes it", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
     let status: "PAID" | "PENDING" = "PENDING";
     const restore = stub(sumupApi, "readCheckoutById", () =>
@@ -362,7 +362,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     }
   };
 
-  test("does not send a rejected SumUp charge twice while its first refund is not yet visible", async () => {
+  it("does not send a rejected SumUp charge twice while its first refund is not yet visible", async () => {
     const text = "Call my parent";
     const { listing, reference } = await stageSignedSumupCheckout(
       "co_e2e",
@@ -390,13 +390,13 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     expect(proof).toMatch(/^1000\./);
   });
 
-  test("does not release a reserved failed booking into a second SumUp refund", async () => {
+  it("does not release a reserved failed booking into a second SumUp refund", async () => {
     const { listing, reference } = await stageSumupCheckout();
     await deactivateTestListing(listing.id);
     await expectOneRefundAcrossRetries(reference, "txn_reserved_once");
   });
 
-  test("shares one SumUp refund between a browser return and webhook", async () => {
+  it("shares one SumUp refund between a browser return and webhook", async () => {
     const { reference, sessionId } = await stageSumupCheckout();
     const checkout = withSumupCheckoutStatus(
       reference,
@@ -431,7 +431,7 @@ describeWithEnv("server webhooks > SumUp", { db: true }, () => {
     ["before its provider call", false],
     ["after its provider call", true],
   ] as const) {
-    test(`does not repeat a keyless refund after crashing ${name}`, async () => {
+    it(`does not repeat a keyless refund after crashing ${name}`, async () => {
       const { reference } = await stageSumupCheckout();
       const checkout = withSumupCheckoutStatus(
         reference,

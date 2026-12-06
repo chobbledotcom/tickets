@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb, queryAll } from "#db/client.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
@@ -32,7 +32,7 @@ describeWithEnv(
       );
     };
 
-    test("rolls the whole free booking back when the answers write fails", async () => {
+    it("rolls the whole free booking back when the answers write fails", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "",
@@ -59,7 +59,7 @@ describeWithEnv(
       ).toEqual([]);
     });
 
-    test("saves choice answers in the same boundary as the booking", async () => {
+    it("saves choice answers in the same boundary as the booking", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "",
@@ -89,7 +89,7 @@ describeWithEnv(
       ).toEqual([{ answer_id: answerId }]);
     });
 
-    test("saves free-text answers in the same boundary as the booking", async () => {
+    it("saves free-text answers in the same boundary as the booking", async () => {
       const listing = await createTestListing({
         maxAttendees: 50,
         thankYouUrl: "",

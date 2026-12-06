@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import type { TicketListing } from "#booking/model.ts";
@@ -51,19 +51,19 @@ const contact: ContactInfo = {
 
 describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
   describe("parseQuantityValue", () => {
-    test("defaults malformed input and honours the field minimum", () => {
+    it("defaults malformed input and honours the field minimum", () => {
       expect(parseQuantityValue(" 2 ", 0)).toBe(2);
       expect(parseQuantityValue("0", 0)).toBe(0);
       expect(parseQuantityValue("2x", 0)).toBe(0);
     });
 
-    test("uses the minimum default when zero is below the field minimum", () => {
+    it("uses the minimum default when zero is below the field minimum", () => {
       expect(parseQuantityValue("0", 5)).toBe(5);
     });
   });
 
   describe("createFreeReservation (all-or-nothing)", () => {
-    test("rejects the whole cart and persists nothing when a group cap is partially exceeded", async () => {
+    it("rejects the whole cart and persists nothing when a group cap is partially exceeded", async () => {
       const group = await createTestGroup({
         maxAttendees: 3,
         name: "free-rollback",
@@ -101,7 +101,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       await expectNoAttendeesForListings([e1.id, e2.id]);
     });
 
-    test("books the whole cart when the combined order fits the group cap", async () => {
+    it("books the whole cart when the combined order fits the group cap", async () => {
       const group = await createTestGroup({
         maxAttendees: 3,
         name: "free-ok",
@@ -142,7 +142,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       expect((await getAttendeesRaw(e2.id))[0]!.quantity).toBe(2);
     });
 
-    test("a package capacity error uses its buyer-safe name", async () => {
+    it("a package capacity error uses its buyer-safe name", async () => {
       // The prepared package line supplies its buyer-safe name to a later capacity error.
       const group = await createTestGroup({
         isPackage: true,
@@ -213,7 +213,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       });
     };
 
-    test("two carts racing for the last shared-child spot: only one wins, the loser's parent rolls back", async () => {
+    it("two carts racing for the last shared-child spot: only one wins, the loser's parent rolls back", async () => {
       // parentA and parentB both fold the SAME child, which has a single spot.
       const parentA = await createTestListing({
         maxAttendees: 10,
@@ -247,7 +247,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       expect((await getAttendeesRaw(loser)).length).toBe(0);
     });
 
-    test("parent+child sharing a capped group consume two group spots; a concurrent second order is refused", async () => {
+    it("parent+child sharing a capped group consume two group spots; a concurrent second order is refused", async () => {
       // Parent and child share a group with only two spots, so one parent+child
       // order (one spot each, PARENT_CHILD_GROUP_UNITS) fills the group exactly.
       const group = await createTestGroup({
@@ -320,7 +320,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       };
     };
 
-    test("records the gross sale and the balance owed for a payments-enabled zero-total reservation", async () => {
+    it("records the gross sale and the balance owed for a payments-enabled zero-total reservation", async () => {
       const { base, listing } = await oneLineBooking();
       const result = await createFreeReservation({
         ...base,
@@ -338,7 +338,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       expect(await accountBalance(attendeeAccount(attendeeId))).toBe(-5000);
     });
 
-    test("commits a large free multi-listing order in a bounded number of round-trips", async () => {
+    it("commits a large free multi-listing order in a bounded number of round-trips", async () => {
       // Regression: a free/owed multi-listing cart posts one sale leg per listing.
       // Posting them inside an interactive transaction (a read-then-write per leg)
       // held the write lock open and could blow the primary's transaction timeout.
@@ -393,7 +393,7 @@ describeWithEnv("routes > public > ticket-payment", { db: true }, () => {
       expect(roundTrips).toBeLessThanOrEqual(8);
     });
 
-    test("rolls back and reports the add-on as sold out when its stock is gone", async () => {
+    it("rolls back and reports the add-on as sold out when its stock is gone", async () => {
       const m = await insertModifier({
         stock: 0,
       });

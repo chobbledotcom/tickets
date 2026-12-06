@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bookingRow, pricePaidFromLedger } from "#db/attendees/select.ts";
 import { getDb } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
@@ -20,7 +20,7 @@ describeWithEnv(
   "server (reservation deposit at checkout)",
   { db: true },
   () => {
-    test("books a reserved attendee owing the balance after the deposit", async () => {
+    it("books a reserved attendee owing the balance after the deposit", async () => {
       await setupStripe();
       await settings.update.bookingFee("10");
       const statusId = await setPublicReservation("10%");
@@ -50,7 +50,7 @@ describeWithEnv(
       expect(attendee.statusId).toBe(statusId);
     });
 
-    test("distributes reservation deposits across multiple listings", async () => {
+    it("distributes reservation deposits across multiple listings", async () => {
       await setupStripe();
       await settings.update.bookingFee("0");
       await setPublicReservation("10%");
@@ -97,7 +97,7 @@ describeWithEnv(
       expect(paidByListing.get(vip.id)).toBe(2000);
     });
 
-    test("recomputes flat split deposits exactly when storing the remaining balance", async () => {
+    it("recomputes flat split deposits exactly when storing the remaining balance", async () => {
       await setupStripe();
       await settings.update.bookingFee("0");
       await setPublicReservation("10");
@@ -124,7 +124,7 @@ describeWithEnv(
       expect(attendee.remainingBalance).toBe(2000);
     });
 
-    test("keeps and refunds when the charged total does not match deposit plus fee", async () => {
+    it("keeps and refunds when the charged total does not match deposit plus fee", async () => {
       await setupStripe();
       await settings.update.bookingFee("10");
       await setPublicReservation("10%");

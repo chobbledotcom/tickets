@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { HTMLButtonElement, type Window } from "happy-dom";
 import { initShareButtons } from "#src/ui/client/admin/share-button.ts";
@@ -100,7 +100,7 @@ describe("share buttons", () => {
     await time.tickAsync(0);
   };
 
-  test("a browser share sheet takes the URL and no copy runs", async () => {
+  it("a browser share sheet takes the URL and no copy runs", async () => {
     using time = new FakeTime();
     const { button } = setup();
     const shared: string[] = [];
@@ -121,7 +121,7 @@ describe("share buttons", () => {
    *  copied label flashes, then the original label returns. `bare` swaps the
    *  full row for a button with no link beside it and no copied label of its
    *  own. */
-  const fallsBackToCopy = async (
+  const expectFallsBackToCopy = async (
     bare: boolean,
     shareStub: unknown = null,
   ): Promise<void> => {
@@ -139,17 +139,17 @@ describe("share buttons", () => {
     expect(button.textContent).toBe("Share");
   };
 
-  test("without a share sheet the URL is copied and the button says Copied", async () => {
-    await fallsBackToCopy(false);
+  it("without a share sheet the URL is copied and the button says Copied", async () => {
+    await expectFallsBackToCopy(false);
   });
 
-  test("a failed share falls back to the clipboard", async () => {
-    await fallsBackToCopy(false, () =>
+  it("a failed share falls back to the clipboard", async () => {
+    await expectFallsBackToCopy(false, () =>
       Promise.reject(new Error("unsupported")),
     );
   });
 
-  test("a cancelled share sheet copies nothing and keeps the label", async () => {
+  it("a cancelled share sheet copies nothing and keeps the label", async () => {
     using time = new FakeTime();
     const { button } = setup();
     const cancelled = new DOMException(
@@ -165,7 +165,7 @@ describe("share buttons", () => {
     expect(button.textContent).toBe("Share");
   });
 
-  test("a copy during the flash still restores the original label", async () => {
+  it("a copy during the flash still restores the original label", async () => {
     using time = new FakeTime();
     const { button } = setup();
     stubNavigator("clipboard", {
@@ -182,7 +182,7 @@ describe("share buttons", () => {
     expect(button.textContent).toBe("Share");
   });
 
-  test("a refused clipboard copy selects the full link URL instead", async () => {
+  it("a refused clipboard copy selects the full link URL instead", async () => {
     using time = new FakeTime();
     const { button, window } = setup();
     stubNavigator("clipboard", {
@@ -196,7 +196,7 @@ describe("share buttons", () => {
     expect(button.textContent).toBe("Share");
   });
 
-  test("no share sheet and no clipboard selects the full link URL", async () => {
+  it("no share sheet and no clipboard selects the full link URL", async () => {
     using time = new FakeTime();
     const { button, window } = setup();
     stubNavigator("share", null);
@@ -220,7 +220,7 @@ describe("share buttons", () => {
     return { button, window };
   };
 
-  test("a share button with no link in its row selects nothing", async () => {
+  it("a share button with no link in its row selects nothing", async () => {
     using time = new FakeTime();
     const { button, window } = setupBareButton();
     stubNavigator("share", null);
@@ -232,13 +232,13 @@ describe("share buttons", () => {
     expect(selected).toEqual([]);
   });
 
-  test("a click on the wired button runs the chain and flashes Copied", async () => {
+  it("a click on the wired button runs the chain and flashes Copied", async () => {
     // The bare row carries no data-copied-label, so the module's default
     // label shows.
-    await fallsBackToCopy(true);
+    await expectFallsBackToCopy(true);
   });
 
-  test("a browser without a selection API selects nothing", async () => {
+  it("a browser without a selection API selects nothing", async () => {
     using time = new FakeTime();
     const { button, window } = setup();
     stubNavigator("share", null);

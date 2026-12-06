@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type BookingLedgerDisposition,
   classifyBookingLedger,
@@ -13,7 +13,7 @@ const cases: [boolean, number | null, BookingLedgerDisposition][] = [
 ];
 
 for (const [hasLegs, owner, expected] of cases) {
-  test(`classifyBookingLedger(${hasLegs}, ${owner}) => ${expected.status}`, () => {
+  it(`classifyBookingLedger(${hasLegs}, ${owner}) => ${expected.status}`, () => {
     expect(classifyBookingLedger(hasLegs, owner)).toEqual(expected);
   });
 }

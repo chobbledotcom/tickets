@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { createStripeTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -11,7 +11,7 @@ import {
 } from "#test-utils/webhooks.ts";
 
 describeWithEnv("server webhooks > delayed payment", { db: true }, () => {
-  test("books the ticket when the async success event follows an unpaid completion", async () => {
+  it("books the ticket when the async success event follows an unpaid completion", async () => {
     const listing = await createStripeTestListing();
     const event = (opts: {
       eventId: string;

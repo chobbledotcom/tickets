@@ -1,14 +1,14 @@
 /** Every client call shape must record and forward correctly — a mishandled
  *  shape would silently corrupt the exact-query assertions built on this. */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("recordQueries", { db: true }, () => {
-  test("records every client call shape and forwards to the real client", async () => {
+  it("records every client call shape and forwards to the real client", async () => {
     const real = getDb();
     const seen: string[] = [];
     const restore = recordQueries(seen);

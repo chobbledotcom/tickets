@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { fireEvent, waitUntilSettled } from "#test-utils/happy-dom.ts";
 import { REBRANDED_WORDS, useManualCheckinPage } from "./fixture.ts";
 
 describe("manual check-in under the ticket-to-booking rebrand", () => {
   const { pickedPage, stubScans } = useManualCheckinPage(REBRANDED_WORDS);
 
-  test("asks how many bookings at the quantity ask", async () => {
+  it("asks how many bookings at the quantity ask", async () => {
     stubScans([
       { max: 2, name: "Ada", status: "select_quantity" },
       {

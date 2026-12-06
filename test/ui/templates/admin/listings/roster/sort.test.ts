@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   detailHtml,
   registerListingTemplateHooks,
@@ -37,7 +37,7 @@ const shownOrder = (html: string): string[] =>
 describe("adminListingPage roster sort", () => {
   registerListingTemplateHooks();
 
-  test("offers its own order plus the two registration orders", () => {
+  it("offers its own order plus the two registration orders", () => {
     const html = detailHtml(listing(), { attendees: trio() });
     expectIncludesAll(html, [
       "Sort: <strong><u>By date and name</u></strong>",
@@ -46,7 +46,7 @@ describe("adminListingPage roster sort", () => {
     ]);
   });
 
-  test("orders by name (its own order) when no sort is chosen", () => {
+  it("orders by name (its own order) when no sort is chosen", () => {
     const html = detailHtml(listing(), { attendees: trio() });
     expect(shownOrder(html)).toEqual([
       "Alpha Person",
@@ -55,7 +55,7 @@ describe("adminListingPage roster sort", () => {
     ]);
   });
 
-  test("newest first puts the latest registration on top", () => {
+  it("newest first puts the latest registration on top", () => {
     const html = detailHtml(listing(), { attendees: trio(), sort: "newest" });
     expect(shownOrder(html)).toEqual([
       "Zulu Person",
@@ -65,7 +65,7 @@ describe("adminListingPage roster sort", () => {
     assertStringIncludes(html, "<strong><u>Newest first</u></strong>");
   });
 
-  test("oldest first puts the earliest registration on top", () => {
+  it("oldest first puts the earliest registration on top", () => {
     const html = detailHtml(listing(), { attendees: trio(), sort: "oldest" });
     expect(shownOrder(html)).toEqual([
       "Mid Person",
@@ -74,7 +74,7 @@ describe("adminListingPage roster sort", () => {
     ]);
   });
 
-  test("a check-in press returns to the sorted view", () => {
+  it("a check-in press returns to the sorted view", () => {
     const html = detailHtml(listing(), {
       attendees: [testAttendee({ id: 1 })],
       sort: "newest",

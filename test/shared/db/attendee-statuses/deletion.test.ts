@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type AttendeeStatus,
   attendeeStatuses,
@@ -69,7 +69,7 @@ const assignStatus = (attendeeId: number, statusId: number): Promise<void> =>
   });
 
 describeWithEnv("db > attendee status deletion", { db: true }, () => {
-  test("status writes fail loudly for a missing status", async () => {
+  it("status writes fail loudly for a missing status", async () => {
     await expect(
       attendeeStatusWrites.save(99_999, {
         isPaidDefault: false,
@@ -84,7 +84,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     );
   });
 
-  test("attendee creation rejects a missing status", async () => {
+  it("attendee creation rejects a missing status", async () => {
     await expect(
       getDb().execute(
         sql`INSERT INTO attendees (created, pii_blob, status_id) VALUES (${new Date().toISOString()}, '', ${99_999})`,
@@ -92,7 +92,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     ).rejects.toThrow("attendee status does not exist");
   });
 
-  test("concurrent deletion attempts keep the last status", async () => {
+  it("concurrent deletion attempts keep the last status", async () => {
     const seed = await seedStatus();
     const spare = await addStatus("Spare");
 
@@ -111,7 +111,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     expect(remaining.rows).toEqual([{ id: spare.id }]);
   });
 
-  test("an attendee assignment queued after deletion cannot use the deleted status", async () => {
+  it("an attendee assignment queued after deletion cannot use the deleted status", async () => {
     const { attendeeId, seedId, spareId } = await setUpAssignmentRace();
 
     const deletion = attendeeStatusWrites.delete(spareId);
@@ -122,7 +122,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     expect(await storedAttendeeStatus(attendeeId)).toBe(seedId);
   });
 
-  test("an attendee assignment queued before deletion makes the status in use", async () => {
+  it("an attendee assignment queued before deletion makes the status in use", async () => {
     const { attendeeId, spareId } = await setUpAssignmentRace();
 
     const assignment = assignStatus(attendeeId, spareId);
@@ -133,7 +133,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     expect(await storedAttendeeStatus(attendeeId)).toBe(spareId);
   });
 
-  test("deleting a status nobody holds removes it outright", async () => {
+  it("deleting a status nobody holds removes it outright", async () => {
     const seed = await seedStatus();
     const spare = await addStatus("Free To Go");
 
@@ -145,7 +145,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     expect(await getAttendeeStatus(seed.id)).not.toBeNull();
   });
 
-  test("deleting a held status moves its attendees and logs the move", async () => {
+  it("deleting a held status moves its attendees and logs the move", async () => {
     const busy = await addStatus("Busy");
     const other = await addStatus("Landing");
     const attendeeId = await createAttendeeWithStatus(busy.id);
@@ -158,7 +158,7 @@ describeWithEnv("db > attendee status deletion", { db: true }, () => {
     expect(await getAttendeeStatus(busy.id)).toBeNull();
   });
 
-  test("deleting a held status without a reachable target keeps everything", async () => {
+  it("deleting a held status without a reachable target keeps everything", async () => {
     const seed = await seedStatus();
     const busy = await addStatus("Stuck");
     const attendeeId = await createAttendeeWithStatus(busy.id);

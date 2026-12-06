@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttendeeMergeDiff } from "#shared/merge/attendee-merge-types.ts";
 import { AttendeeMergePanel } from "#templates/admin/attendees/merge-panel.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -32,7 +32,7 @@ describe("AttendeeMergePanel", () => {
     version: "merge-version-9",
   };
 
-  test("renders an empty token search without a merge form", () => {
+  it("renders an empty token search without a merge form", () => {
     const html = String(AttendeeMergePanel(target, null, null));
 
     expectIncludesAll(html, [
@@ -44,7 +44,7 @@ describe("AttendeeMergePanel", () => {
     assert(!html.includes('action="/admin/attendees/42/merge"'));
   });
 
-  test("preserves a searched token and renders an escaped error", () => {
+  it("preserves a searched token and renders an escaped error", () => {
     const html = String(
       AttendeeMergePanel(target, null, "bad&token", "No <match> found."),
     );
@@ -55,7 +55,7 @@ describe("AttendeeMergePanel", () => {
     ]);
   });
 
-  test("waits for a complete diff before showing the preview", () => {
+  it("waits for a complete diff before showing the preview", () => {
     const html = String(
       AttendeeMergePanel(target, source, "source&token", undefined, undefined),
     );
@@ -66,7 +66,7 @@ describe("AttendeeMergePanel", () => {
     assert(!html.includes('action="/admin/attendees/42/merge"'));
   });
 
-  test("renders the complete destructive merge preview", () => {
+  it("renders the complete destructive merge preview", () => {
     const html = String(
       AttendeeMergePanel(target, source, "source&token", undefined, diff),
     );

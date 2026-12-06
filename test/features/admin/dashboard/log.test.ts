@@ -1,5 +1,5 @@
 import { assert } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { logActivity } from "#test-utils/activity-log.ts";
 import {
   assertAdminHtmlWithCookie,
@@ -17,17 +17,17 @@ import {
 } from "#test-utils/session.ts";
 
 describeWithEnv("admin activity log", { db: true }, () => {
-  test("shows log page when authenticated", async () => {
+  it("shows log page when authenticated", async () => {
     await createTestListing({ maxAttendees: 50, name: "Log Test" });
     await expectHtmlResponse(await adminGet("/admin/log"), 200, "Log");
   });
 
-  test("shows log page for manager", async () => {
+  it("shows log page for manager", async () => {
     const managerCookie = await createTestManagerSession();
     await assertAdminHtmlWithCookie("/admin/log", managerCookie, "Log");
   });
 
-  test("shows only the most recent 200 entries", async () => {
+  it("shows only the most recent 200 entries", async () => {
     for (let index = 0; index < 201; index++) {
       await logActivity(`Action ${index}`);
     }
@@ -40,7 +40,7 @@ describeWithEnv("admin activity log", { db: true }, () => {
     assert(!html.includes("Action 0</td>"));
   });
 
-  test("does not mark exactly 200 entries as truncated", async () => {
+  it("does not mark exactly 200 entries as truncated", async () => {
     for (let index = 0; index < 200; index++) {
       await logActivity(`Exact action ${index}`);
     }
@@ -48,7 +48,7 @@ describeWithEnv("admin activity log", { db: true }, () => {
     assert(!html.includes("Showing the most recent 200 entries"));
   });
 
-  test("links each entry to its attendee and listing by name", async () => {
+  it("links each entry to its attendee and listing by name", async () => {
     const { listing, cookie } = await setupListingAndLogin({
       maxAttendees: 50,
       name: "Gala Dinner",

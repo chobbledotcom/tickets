@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { MANUAL_LISTING_INCOME } from "#accounting/manual-entries.ts";
@@ -148,7 +148,7 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
   // CASE arms, which mutation testing cannot reach (they are string literals).
   // These dual-read tests compare each figure with the same pure fold over the
   // identical slice, so an edited CASE arm cannot silently skew a report.
-  test("ledgerTotals equals the pure folds over the whole ledger", async () => {
+  it("ledgerTotals equals the pure folds over the whole ledger", async () => {
     await seedMixedLedger();
     const all = await allTransfers();
     const totals = await ledgerTotals(emptyRange);
@@ -182,7 +182,7 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
     expect(totals.servicingCosts).toBeGreaterThan(0);
   });
 
-  test("listingMoneyTotals equals the pure folds over selected listing legs", async () => {
+  it("listingMoneyTotals equals the pure folds over selected listing legs", async () => {
     await seedMixedLedger();
     const totals = await ledgerTotals(emptyRange);
     for (const [listingId, revenue] of [
@@ -212,7 +212,7 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
     expect(one.recognisedIncome + two.recognisedIncome).toBe(totals.income);
   });
 
-  test("the all-scope service costs are the per-listing costs summed", async () => {
+  it("the all-scope service costs are the per-listing costs summed", async () => {
     await seedMixedLedger();
     const totals = await ledgerTotals(emptyRange);
     const breakdowns = await Promise.all(

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { runInSnapshot } from "#scripts/mutation/isolation.ts";
 import {
   captureConsole,
@@ -34,7 +34,7 @@ const runKeeper = async (
 const REWRITE_KEPT = `await Deno.writeTextFile("${KEPT}", "first\\n");\n`;
 
 describe("keeping a snapshot run's file edits", () => {
-  test("copies the run's version into the checkout and says so", async () => {
+  it("copies the run's version into the checkout and says so", async () => {
     await withTempDir(async (root) => {
       const run = await runKeeper(root, REWRITE_KEPT);
 
@@ -44,7 +44,7 @@ describe("keeping a snapshot run's file edits", () => {
     });
   });
 
-  test("keeps the edit even when the run itself reports a failure", async () => {
+  it("keeps the edit even when the run itself reports a failure", async () => {
     await withTempDir(async (root) => {
       const run = await runKeeper(root, REWRITE_KEPT, 3);
 
@@ -53,7 +53,7 @@ describe("keeping a snapshot run's file edits", () => {
     });
   });
 
-  test("fails without overwriting an edit made while the run was going", async () => {
+  it("fails without overwriting an edit made while the run was going", async () => {
     await withTempDir(async (root) => {
       const changeItMidRun = `
 await Deno.writeTextFile("${join(root, KEPT)}", "changed by hand\\n");
@@ -76,7 +76,7 @@ ${REWRITE_KEPT}`;
     });
   });
 
-  test("leaves the checkout alone when the run changed nothing", async () => {
+  it("leaves the checkout alone when the run changed nothing", async () => {
     await withTempDir(async (root) => {
       const run = await runKeeper(root, "");
 

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -28,7 +28,7 @@ describeWithEnv(
     describe("daily listings (ticket)", () => {
       const validDate = addDays(testDate(todayInTz("UTC")), 1);
 
-      test("GET shows date selector for ticket with daily listings", async () => {
+      it("GET shows date selector for ticket with daily listings", async () => {
         const listing1 = await createDailyListing();
         const listing2 = await createDailyListing();
         await assertPublicHtml(
@@ -38,7 +38,7 @@ describeWithEnv(
         );
       });
 
-      test("POST rejects ticket daily listing without date", async () => {
+      it("POST rejects ticket daily listing without date", async () => {
         const listing1 = await createDailyListing();
         const listing2 = await createDailyListing();
 
@@ -57,7 +57,7 @@ describeWithEnv(
         );
       });
 
-      test("POST succeeds for free ticket daily listings with valid date", async () => {
+      it("POST succeeds for free ticket daily listings with valid date", async () => {
         const listing1 = await createDailyListing();
         const listing2 = await createDailyListing();
 
@@ -74,7 +74,7 @@ describeWithEnv(
         expectReservedRedirectWithTokens(response);
       });
 
-      test("POST redirects to checkout for paid ticket daily listings", async () => {
+      it("POST redirects to checkout for paid ticket daily listings", async () => {
         await setupStripe();
 
         const listing1 = await createDailyListing({ unitPrice: 500 });
@@ -95,7 +95,7 @@ describeWithEnv(
         expect(location).not.toBeNull();
       });
 
-      test("shows date and location on ticket page when listings have them", async () => {
+      it("shows date and location on ticket page when listings have them", async () => {
         const listing1 = await createTestListing({
           date: "2026-06-15T14:00",
           location: "Village Hall",
@@ -114,7 +114,7 @@ describeWithEnv(
         );
       });
 
-      test("computes shared dates across daily listings", async () => {
+      it("computes shared dates across daily listings", async () => {
         // listing1: only bookable on Monday, listing2: bookable all days
         // Shared dates should only be Mondays
         const listing1 = await createDailyListing({
@@ -131,7 +131,7 @@ describeWithEnv(
     });
 
     describe("cart conflict notes", () => {
-      test("names both listings when their booking windows never overlap", async () => {
+      it("names both listings when their booking windows never overlap", async () => {
         // 0-2 days out vs 5-7 days out: each has dates, none shared.
         const near = await createDailyListing({
           maximumDaysAfter: 2,
@@ -148,7 +148,7 @@ describeWithEnv(
         );
       });
 
-      test("names the listing that has no dates at all", async () => {
+      it("names the listing that has no dates at all", async () => {
         // A one-day window (tomorrow only, since maximum_days_after 0 means
         // "no maximum") whose weekday the listing excludes, so it can never
         // offer a date whatever day the test runs.
@@ -172,7 +172,7 @@ describeWithEnv(
         );
       });
 
-      test("names both listings when no booking length suits them all", async () => {
+      it("names both listings when no booking length suits them all", async () => {
         const short = await createDailyListing({
           customisableDays: true,
           dayPrices: { 1: 500 },
@@ -193,7 +193,7 @@ describeWithEnv(
         );
       });
 
-      test("shows no conflict note when the listings get along", async () => {
+      it("shows no conflict note when the listings get along", async () => {
         const listing1 = await createDailyListing({ name: "Friendly One" });
         const listing2 = await createDailyListing({ name: "Friendly Two" });
         const html = await assertPublicHtml(

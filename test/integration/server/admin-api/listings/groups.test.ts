@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { listingGroups } from "#db/groups/table.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
 import { assertJson } from "#test-utils/assertions.ts";
@@ -11,7 +11,7 @@ import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("POST /api/admin/listings - group validation", () => {
-    test("creates listing in a valid group", async () => {
+    it("creates listing in a valid group", async () => {
       const group = await createTestGroup({ name: "Valid Group" });
 
       const body = await assertJson(
@@ -29,7 +29,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(await listingGroups.getIds(body.listing.id)).toEqual([group.id]);
     });
 
-    test("creates a default-standard listing in an existing group without listing_type", async () => {
+    it("creates a default-standard listing in an existing group without listing_type", async () => {
       const group = await createTestGroup({ name: "Standard Group" });
       // Seed the group with one standard listing.
       await assertJson(
@@ -60,7 +60,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(await listingGroups.getIds(body.listing.id)).toEqual([group.id]);
     });
 
-    test("listing responses include group_ids so clients can round-trip them", async () => {
+    it("listing responses include group_ids so clients can round-trip them", async () => {
       const group = await createTestGroup({ name: "Roundtrip Group" });
       const created = await assertJson(
         apiRequest("/api/admin/listings", {
@@ -87,7 +87,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(inList.group_ids).toEqual([group.id]);
     });
 
-    test("deactivating and reactivating answer with group_ids too", async () => {
+    it("deactivating and reactivating answer with group_ids too", async () => {
       const group = await createTestGroup({ name: "Toggle Group" });
       const created = await assertJson(
         apiRequest("/api/admin/listings", {
@@ -118,7 +118,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(reactivated.listing.group_ids).toEqual([group.id]);
     });
 
-    test("list batch-hydrates group_ids, including an empty array for ungrouped", async () => {
+    it("list batch-hydrates group_ids, including an empty array for ungrouped", async () => {
       const group = await createTestGroup({ name: "Batch Group" });
       const grouped = await assertJson(
         apiRequest("/api/admin/listings", {
@@ -144,7 +144,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(byId.get(ungrouped.listing.id)?.group_ids).toEqual([]);
     });
 
-    test("PUT moves a listing from one group to another", async () => {
+    it("PUT moves a listing from one group to another", async () => {
       const groupA = await createTestGroup({ name: "From Group" });
       const groupB = await createTestGroup({ name: "To Group" });
       const created = await assertJson(
@@ -173,7 +173,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ]);
     });
 
-    test("rejects listing with mismatched type in group", async () => {
+    it("rejects listing with mismatched type in group", async () => {
       const group = await createTestGroup({ name: "Type Group" });
 
       // Create a standard listing in the group
@@ -205,7 +205,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("rejects a customisable-days listing created into a fixed-length group", async () => {
+    it("rejects a customisable-days listing created into a fixed-length group", async () => {
       const group = await createTestGroup({ name: "Fixed Length Group" });
       await apiRequest("/api/admin/listings", {
         body: {
@@ -242,7 +242,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       assert(!(await storedListingNames()).includes("Customisable Candidate"));
     });
 
-    test("rejects flipping a grouped listing's type when the update leaves membership alone", async () => {
+    it("rejects flipping a grouped listing's type when the update leaves membership alone", async () => {
       const group = await createTestGroup({ name: "Type Fold Group" });
       // A second member, so the flip would genuinely mix the group's types —
       // a group's only member can always flip without mixing anything.
@@ -289,7 +289,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       ).toBe("standard");
     });
 
-    test("can_pay_more with valid max_price passes validation", async () => {
+    it("can_pay_more with valid max_price passes validation", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {
@@ -308,7 +308,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    test("can_pay_more without unit_price passes validation", async () => {
+    it("can_pay_more without unit_price passes validation", async () => {
       await assertJson(
         apiRequest("/api/admin/listings", {
           body: {

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
@@ -27,7 +27,7 @@ describeWithEnv(
       settle: () => Promise.resolve(),
     });
 
-    test("a blocked run does not ask the provider", async () => {
+    it("a blocked run does not ask the provider", async () => {
       const untouched = provider({ refundCapability: "keyless" });
       const result = await processRefundBatchAt(
         untouched,
@@ -40,7 +40,7 @@ describeWithEnv(
       expect([...untouched.reads, ...untouched.refunds]).toEqual([]);
     });
 
-    test("holds the whole batch once", async () => {
+    it("holds the whole batch once", async () => {
       const rowClaim = grantingRowClaim(
         new Map([
           [11, ["sess_pi_1"]],
@@ -76,7 +76,7 @@ describeWithEnv(
     });
 
     for (const capability of ["keyed", "keyless"] as const) {
-      test(`releases the attendee fence after uncertain ${capability} work`, async () => {
+      it(`releases the attendee fence after uncertain ${capability} work`, async () => {
         const rowClaim = grantingRowClaim(new Map([[42, ["sess_uncertain"]]]));
 
         await processRefundBatchAt(
@@ -100,7 +100,7 @@ describeWithEnv(
       });
     }
 
-    test("uses a stored returned marker without provider IO", async () => {
+    it("uses a stored returned marker without provider IO", async () => {
       const untouched = provider({ refundCapability: "keyless" });
       const candidate = readyCandidate(
         [{ kind: "already_returned", reference: "pi_raced" }],
@@ -116,7 +116,7 @@ describeWithEnv(
       expect([...untouched.reads, ...untouched.refunds]).toEqual([]);
     });
 
-    test("reports and propagates a failed release after returned money", async () => {
+    it("reports and propagates a failed release after returned money", async () => {
       const refusingRelease = holdingClaim(
         () => Promise.reject(new Error("the row would not let go")),
         ["sess_pi_held"],
@@ -134,7 +134,7 @@ describeWithEnv(
       expect(errors.contains("Refund claim could not be settled")).toBe(true);
     });
 
-    test("a changed payment set stands the whole run down", async () => {
+    it("a changed payment set stands the whole run down", async () => {
       const changed: RowClaim = {
         claim: () => Promise.resolve({ kind: "changed" }),
         settle: () => Promise.resolve(),

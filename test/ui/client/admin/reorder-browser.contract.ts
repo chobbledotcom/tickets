@@ -11,7 +11,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { Locator, Page } from "playwright";
 import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
@@ -57,7 +57,7 @@ describeWithBrowser(
   (contract) => {
     const { withPage } = contract;
 
-    test("the listings page hides the arrows and stores a dragged row", async () => {
+    it("the listings page hides the arrows and stores a dragged row", async () => {
       const alpha = await createTestListing({ name: "Alpha" });
       await createTestListing({ name: "Bravo" });
       const charlie = await createTestListing({ name: "Charlie" });
@@ -112,7 +112,7 @@ describeWithBrowser(
       });
     });
 
-    test("the Images tab moves a dragged picture in the form, and Save stores it", async () => {
+    it("the Images tab moves a dragged picture in the form, and Save stores it", async () => {
       const { listing, images } = await listingWithImages("Gallery order", [
         "Harbour",
         "Lighthouse",
@@ -152,7 +152,7 @@ describeWithBrowser(
       });
     });
 
-    test("a picture added in the picker can be dragged before it is saved", async () => {
+    it("a picture added in the picker can be dragged before it is saved", async () => {
       const { listing, images } = await listingWithImages("Gallery new", [
         "Harbour",
       ]);

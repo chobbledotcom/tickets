@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -15,17 +15,17 @@ import {
 
 attendeeTableSuite(() => {
   describe("always-visible columns", () => {
-    test("renders check-in button column", () => {
+    it("renders check-in button column", () => {
       const html = render(makeOpts());
       expectIncludesAll(html, ["Check in", "/checkin"]);
     });
 
-    test("renders Name column", () => {
+    it("renders Name column", () => {
       const html = render(makeOpts());
       expectIncludesAll(html, ["<th>Name</th>", "John Doe"]);
     });
 
-    test("links Name to the edit attendee page", () => {
+    it("links Name to the edit attendee page", () => {
       const html = render(
         makeOpts({
           rows: [makeRow({ attendee: testAttendee({ id: 7, name: "Jane" }) })],
@@ -34,7 +34,7 @@ attendeeTableSuite(() => {
       assertStringIncludes(html, '<a href="/admin/attendees/7">Jane</a>');
     });
 
-    test("shows owed-send badges only where admin links show", () => {
+    it("shows owed-send badges only where admin links show", () => {
       const flagged = testAttendee({
         email_owed: 1,
         email_pending: 1,
@@ -53,14 +53,14 @@ attendeeTableSuite(() => {
       expectExcludesAll(scanner, ["Email not sent", "Webhooks not sent"]);
     });
 
-    test("renders Qty column", () => {
+    it("renders Qty column", () => {
       assertStringIncludes(
         render(makeOpts()),
         '<th class="col-quantity">Qty</th>',
       );
     });
 
-    test("renders Ticket column with link", () => {
+    it("renders Ticket column with link", () => {
       const html = render(makeOpts());
       expectIncludesAll(html, [
         "<th>Order</th>",
@@ -68,11 +68,11 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("renders Registered column", () => {
+    it("renders Registered column", () => {
       assertStringIncludes(render(makeOpts()), "<th>Ordered</th>");
     });
 
-    test("does not render the moved Actions column", () => {
+    it("does not render the moved Actions column", () => {
       const html = render(makeOpts());
       expectExcludesAll(html, [
         "<th>Actions</th>",
@@ -84,7 +84,7 @@ attendeeTableSuite(() => {
     });
   });
 
-  test("renders columns in the configured default order", () => {
+  it("renders columns in the configured default order", () => {
     const rows = [
       namedListingRow(
         "Gala",
@@ -116,12 +116,12 @@ attendeeTableSuite(() => {
   });
 
   describe("Listings column", () => {
-    test("is hidden when showListing is false", () => {
+    it("is hidden when showListing is false", () => {
       const html = render(makeOpts({ showListing: false }));
       expectExcludesAll(html, ["<th>Listings</th>", "listings-cell"]);
     });
 
-    test("links the listing when showListing is true", () => {
+    it("links the listing when showListing is true", () => {
       const html = render(
         makeOpts({
           rows: [makeRow({ listings: [{ id: 42, name: "Test Gala" }] })],
@@ -149,7 +149,7 @@ attendeeTableSuite(() => {
         }),
       );
 
-    test("links grouped listings in row order", () => {
+    it("links grouped listings in row order", () => {
       assertStringIncludes(
         groupedRowHtml(),
         '<a href="/admin/listing/5">Spring Fair</a>, ' +
@@ -157,14 +157,14 @@ attendeeTableSuite(() => {
       );
     });
 
-    test("puts the complete grouped listing names in the title", () => {
+    it("puts the complete grouped listing names in the title", () => {
       assertStringIncludes(
         groupedRowHtml(),
         '<span class="listings-cell" title="Spring Fair, Autumn Ball">',
       );
     });
 
-    test("escapes listing names in links and titles", () => {
+    it("escapes listing names in links and titles", () => {
       const html = render(
         makeOpts({
           rows: [
@@ -192,7 +192,7 @@ attendeeTableSuite(() => {
     ] as const;
 
     for (const [heading, field, value] of fieldCases) {
-      test(`hides ${heading} when every value is blank`, () => {
+      it(`hides ${heading} when every value is blank`, () => {
         const attendee = testAttendee({ [field]: "" });
         assert(
           !render(makeOpts({ rows: [makeRow({ attendee })] })).includes(
@@ -201,25 +201,25 @@ attendeeTableSuite(() => {
         );
       });
 
-      test(`shows ${heading} when a value is present`, () => {
+      it(`shows ${heading} when a value is present`, () => {
         const attendee = testAttendee({ [field]: value });
         const html = render(makeOpts({ rows: [makeRow({ attendee })] }));
         expectIncludesAll(html, [`<th>${heading}</th>`, value]);
       });
     }
 
-    test("hides Date when showDate is false", () => {
+    it("hides Date when showDate is false", () => {
       assert(!render(makeOpts({ showDate: false })).includes("<th>Date</th>"));
     });
 
-    test("shows Date when showDate is true", () => {
+    it("shows Date when showDate is true", () => {
       assertStringIncludes(
         render(makeOpts({ showDate: true })),
         "<th>Date</th>",
       );
     });
 
-    test("renders phone as a normalized tel link", () => {
+    it("renders phone as a normalized tel link", () => {
       const attendee = testAttendee({ phone: "07700 900000" });
       const html = render(
         makeOpts({ phonePrefix: "44", rows: [makeRow({ attendee })] }),
@@ -230,7 +230,7 @@ attendeeTableSuite(() => {
       ]);
     });
 
-    test("uses the supplied phone prefix", () => {
+    it("uses the supplied phone prefix", () => {
       const attendee = testAttendee({ phone: "0234 567 8900" });
       const html = render(
         makeOpts({ phonePrefix: "1", rows: [makeRow({ attendee })] }),
@@ -238,7 +238,7 @@ attendeeTableSuite(() => {
       assertStringIncludes(html, 'href="tel:+12345678900"');
     });
 
-    test("defaults the phone prefix to 44", () => {
+    it("defaults the phone prefix to 44", () => {
       const attendee = testAttendee({ phone: "07700 900000" });
       assertStringIncludes(
         render(makeOpts({ rows: [makeRow({ attendee })] })),
@@ -257,7 +257,7 @@ attendeeTableSuite(() => {
       ["Address", "address"],
       ["Special instructions", "special_instructions"],
     ] as const) {
-      test(`renders a blank ${heading} cell beside a filled one`, () => {
+      it(`renders a blank ${heading} cell beside a filled one`, () => {
         const html = render(makeOpts({ rows: mixedRows(field) }));
         expectIncludesAll(html, [
           `<th>${heading}</th>`,
@@ -267,7 +267,7 @@ attendeeTableSuite(() => {
       });
     }
 
-    test("renders special instructions on one line", () => {
+    it("renders special instructions on one line", () => {
       const attendee = testAttendee({
         special_instructions: "Line 1\nLine 2",
       });

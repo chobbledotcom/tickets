@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { LOGIN_LOCKOUT_MS, MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
@@ -304,12 +304,12 @@ const guideChecks: readonly GuideCheck[] = [
 describeWithEnv("server (admin guide)", { db: true }, () => {
   describe("GET /admin/guide", () => {
     for (const [name, ...needles] of guideChecks) {
-      test(name, async () => {
+      it(name, async () => {
         await expectGuidePage(...needles);
       });
     }
 
-    test("renders ampersands in guide section titles once", async () => {
+    it("renders ampersands in guide section titles once", async () => {
       const html = await expectGuidePage(
         "Data &amp; privacy",
         "Daily listings &amp; holidays",
@@ -324,7 +324,7 @@ describeWithEnv("server (admin guide)", { db: true }, () => {
     // Modifiers renders as its own <h3> section immediately before Booking
     // Questions, so the slice between those two headings is exactly the
     // Modifiers section's body — every <summary> in it is a Modifiers FAQ.
-    test("Modifiers section contains exactly its own three FAQs", async () => {
+    it("Modifiers section contains exactly its own three FAQs", async () => {
       const html = await expectGuidePage();
       const start = html.indexOf(`>${t("guide.sections.modifiers")}</h3>`);
       const end = html.indexOf(
@@ -348,7 +348,7 @@ describeWithEnv("server (admin guide)", { db: true }, () => {
     // Listings FAQ list, so its <h3> rendered before later listing FAQs and
     // pulled them under its heading. Pinning the Modifiers heading after the
     // last listing FAQ and before the next section catches any such regression.
-    test("Modifiers heading sits after the listing FAQs, not in the middle", async () => {
+    it("Modifiers heading sits after the listing FAQs, not in the middle", async () => {
       const html = await expectGuidePage();
       const indexOf = (needle: string): number => {
         const i = html.indexOf(needle);

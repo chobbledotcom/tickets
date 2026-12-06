@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
@@ -60,7 +60,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
   });
 
   describe("a resource of a feature", () => {
-    test("a gated route answers the feature refusal", async () => {
+    it("a gated route answers the feature refusal", async () => {
       setFeatures();
 
       await assertJson(apiRequest("/api/admin/attributes"), 403, (body) => {
@@ -68,7 +68,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       });
     });
 
-    test("a refused create stores nothing and does not turn the feature on", async () => {
+    it("a refused create stores nothing and does not turn the feature on", async () => {
       setFeatures();
       await apiRequest("/api/admin/attributes", {
         body: { name: "Difficulty" },
@@ -81,7 +81,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       });
     });
 
-    test("the routes answer again when the feature is on", async () => {
+    it("the routes answer again when the feature is on", async () => {
       setFeatures("attributes", "questions", "site");
 
       await assertJson(apiRequest("/api/admin/attributes"), 200);
@@ -89,13 +89,13 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       await assertJson(apiRequest("/api/admin/site-pages"), 200);
     });
 
-    test("a caller with no key is refused as unauthorized first", async () => {
+    it("a caller with no key is refused as unauthorized first", async () => {
       setFeatures();
 
       await expectUnauthorized("/api/admin/attributes");
     });
 
-    test("a resource of no feature answers on a bare site", async () => {
+    it("a resource of no feature answers on a bare site", async () => {
       setFeatures();
 
       await assertJson(apiRequest("/api/admin/holidays"), 200);
@@ -104,7 +104,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
   });
 
   describe("a listing write", () => {
-    test("refuses attribute options while attributes are off", async () => {
+    it("refuses attribute options while attributes are off", async () => {
       setFeatures();
 
       await assertJson(
@@ -124,7 +124,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       expect(listed.listings).toEqual([]);
     });
 
-    test("refuses attribute options on an update while attributes are off", async () => {
+    it("refuses attribute options on an update while attributes are off", async () => {
       const listing = await createTestListing();
       setFeatures();
 
@@ -142,7 +142,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       );
     });
 
-    test("takes attribute options when attributes are on", async () => {
+    it("takes attribute options when attributes are on", async () => {
       setFeatures("attributes");
 
       const body = await assertJson(
@@ -159,7 +159,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
   });
 
   describe("a listing answer", () => {
-    test("leaves out every key of a feature that is off, on each route", async () => {
+    it("leaves out every key of a feature that is off, on each route", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       const listing = await createTestListing();
       setFeatures();
@@ -194,7 +194,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       expect(off.listing.active).toBe(false);
     });
 
-    test("the list names the site features, so a caller knows which keys it takes", async () => {
+    it("the list names the site features, so a caller knows which keys it takes", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       setFeatures("logistics");
 
@@ -208,7 +208,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       });
     });
 
-    test("holds the keys of each feature that is on", async () => {
+    it("holds the keys of each feature that is on", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       const listing = await createTestListing();
       setFeatures("attributes", "logistics", "subscriptions");
@@ -221,7 +221,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       expect(featureKeysOf(read.listing)).toEqual(FEATURE_KEYS);
     });
 
-    test("holds only the keys of the one feature that is on", async () => {
+    it("holds only the keys of the one feature that is on", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       const listing = await createTestListing();
       setFeatures("logistics");
@@ -260,13 +260,13 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       );
     };
 
-    test("leaves out the split-agents key while logistics is off", async () => {
+    it("leaves out the split-agents key while logistics is off", async () => {
       setFeatures();
 
       expect(await holdsSplitKey()).toEqual([false, false]);
     });
 
-    test("holds the split-agents key while logistics is on", async () => {
+    it("holds the split-agents key while logistics is on", async () => {
       setFeatures("logistics");
 
       expect(await holdsSplitKey()).toEqual([true, true]);
@@ -289,7 +289,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       "split_logistics_agents",
     ];
 
-    test("says nothing of a feature that is off", async () => {
+    it("says nothing of a feature that is off", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: undefined });
       setFeatures("apiKeys");
       const html = await docsPage();
@@ -300,7 +300,7 @@ describeWithEnv("Admin API - features that are off", { db: true }, () => {
       expect(html).toContain("<code>closes_at</code>");
     });
 
-    test("documents each feature that is on", async () => {
+    it("documents each feature that is on", async () => {
       using _env = withEnv({ CAN_BUILD_SITES: "true" });
       setFeatures(
         "apiKeys",

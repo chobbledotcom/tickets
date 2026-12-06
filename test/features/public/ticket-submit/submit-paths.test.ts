@@ -5,7 +5,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import type { ModifierInput } from "#db/modifiers.ts";
 import { settings } from "#db/settings.ts";
@@ -84,7 +84,7 @@ const expectReturningBuyerRejectedForEmail = async (
 
 describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
   describe("the Square email rule", () => {
-    test("requires email for a paid booking even when the listing asks only for a name", async () => {
+    it("requires email for a paid booking even when the listing asks only for a name", async () => {
       await selectProviderSquare();
       const listing = await createTestListing({
         fields: "",
@@ -103,7 +103,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       );
     });
 
-    test("requires email for a one-penny paid booking", async () => {
+    it("requires email for a one-penny paid booking", async () => {
       await selectProviderSquare();
       const listing = await createTestListing({
         fields: "",
@@ -122,7 +122,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       );
     });
 
-    test("keeps requiring email for a one-penny order a discount would make free", async () => {
+    it("keeps requiring email for a one-penny order a discount would make free", async () => {
       // A returning buyer's 100% discount re-prices the £0.01 order to
       // nothing — but the order was paid when the form was first checked,
       // so the email Square demands of paid orders must still be there.
@@ -134,7 +134,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       });
     });
 
-    test("books a free booking without email", async () => {
+    it("books a free booking without email", async () => {
       await selectProviderSquare();
       const listing = await createTestListing({
         fields: "",
@@ -151,7 +151,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       );
     });
 
-    test("refuses a standalone listing whose registration closed, paid or free", async () => {
+    it("refuses a standalone listing whose registration closed, paid or free", async () => {
       // The submit validates the registration window before any fold or
       // capacity math: neither the walk nor the SQL reads it. The refusal
       // sits ahead of the paid/free branch, so one check covers both
@@ -176,7 +176,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
-    test("re-checks the email rule when repricing raises a one-penny total", async () => {
+    it("re-checks the email rule when repricing raises a one-penny total", async () => {
       // A one-penny surcharge for returning buyers: the first pass (no
       // contact, zero visits) prices the order free, the repriced order
       // with the buyer's real visit count costs exactly a penny — and a
@@ -192,7 +192,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
   describe("a provider-less paid booking with a deposit status", () => {
     const fetch = useFetchStub();
 
-    test("charges nothing now, records the full value owed, and shows no paid price", async () => {
+    it("charges nothing now, records the full value owed, and shows no paid price", async () => {
       await configureTestEmail();
       await setPublicReservation("50%");
       const listing = await createTestListing({
@@ -224,7 +224,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
   describe("the provider-free booking's confirmation email", () => {
     const fetch = useFetchStub();
 
-    test("carries every answer the buyer gave, typed or chosen", async () => {
+    it("carries every answer the buyer gave, typed or chosen", async () => {
       await configureTestEmail();
       const listing = await createTestListing({
         fields: "email",
@@ -252,7 +252,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
   describe("the registration webhook on a web booking", () => {
     const fetch = useFetchStub();
 
-    test("says the person booked online", async () => {
+    it("says the person booked online", async () => {
       const listing = await createTestListing({
         fields: "email",
         unitPrice: 0,
@@ -271,7 +271,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
   });
 
   describe("quotes without a payment provider", () => {
-    test("tells the buyer they owe the full value of a paid order", async () => {
+    it("tells the buyer they owe the full value of a paid order", async () => {
       const listing = await createTestListing({
         maxQuantity: 5,
         unitPrice: 1000,
@@ -290,7 +290,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       assert(!html.includes("No payment required"));
     });
 
-    test("tells the buyer a free order needs no payment", async () => {
+    it("tells the buyer a free order needs no payment", async () => {
       const listing = await createTestListing({ maxQuantity: 5 });
 
       const html = await quoteTicketHtml(listing.slug, {
@@ -301,7 +301,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       assert(!html.includes("you'll owe"));
     });
 
-    test("tells the buyer they owe a one-penny order", async () => {
+    it("tells the buyer they owe a one-penny order", async () => {
       const listing = await createTestListing({
         maxQuantity: 5,
         unitPrice: 1,
@@ -317,7 +317,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       );
     });
 
-    test("rejects a quote without a CSRF token as 403", async () => {
+    it("rejects a quote without a CSRF token as 403", async () => {
       const listing = await createTestListing({ maxQuantity: 5 });
 
       const response = await awaitTestRequest(`/calculate/${listing.slug}`, {
@@ -327,7 +327,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       expect(response.status).toBe(403);
     });
 
-    test("quotes cleanly for an answer tier a new buyer cannot reach", async () => {
+    it("quotes cleanly for an answer tier a new buyer cannot reach", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
       // Sold out, but gated behind a returning buyer's visit count — a
       // quote strips PII, so it runs at zero visits and cannot see the
@@ -347,7 +347,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
   });
 
   describe("the site menu on the booking page", () => {
-    test("shows the menu when the public site is on", async () => {
+    it("shows the menu when the public site is on", async () => {
       await enablePublicSite();
       const listing = await createTestListing({ maxAttendees: 50 });
 
@@ -357,7 +357,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       );
     });
 
-    test("hides the menu when the public site is off", async () => {
+    it("hides the menu when the public site is off", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
 
       const html = await assertPublicHtml(`/ticket/${listing.slug}`);
@@ -365,7 +365,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
     });
   });
 
-  test("renders a one-listing group page rather than 404", async () => {
+  it("renders a one-listing group page rather than 404", async () => {
     const group = await createTestGroup({ name: "Solo Group" });
     await createTestListing({
       groupId: group.id,

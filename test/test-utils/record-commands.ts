@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { WriteVerdict } from "#shared/rest/record-contract.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import { beforeNextTransaction } from "#test-utils/record-queries.ts";
@@ -62,7 +62,7 @@ export const testMissingUpdate = <Input>(
   record: { update: (id: number, input: Input) => Promise<unknown> },
   input: Input,
 ): void => {
-  test("answers not-found for an update of a missing row", async () => {
+  it("answers not-found for an update of a missing row", async () => {
     expect(await record.update(MISSING_ID, input)).toEqual({
       kind: "not-found",
     });

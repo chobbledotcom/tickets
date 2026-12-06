@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import {
   assertAdminHtml,
@@ -17,7 +17,7 @@ import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv("server listings > date and location", { db: true }, () => {
   describe("listing date and location", () => {
-    test("creates listing with date and location", async () => {
+    it("creates listing with date and location", async () => {
       const listing = await createTestListing({
         date: "2026-06-15T14:00",
         location: "Village Hall",
@@ -27,7 +27,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       expect(saved?.location).toBe("Village Hall");
     });
 
-    test("updates listing date and location", async () => {
+    it("updates listing date and location", async () => {
       const listing = await createTestListing();
       await updateTestListing(listing.id, {
         date: "2026-12-25T18:00",
@@ -38,14 +38,14 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       expect(updated?.location).toBe("Town Centre");
     });
 
-    test("clears listing date by setting to empty string", async () => {
+    it("clears listing date by setting to empty string", async () => {
       const listing = await createTestListing({ date: "2026-06-15T14:00" });
       await updateTestListing(listing.id, { date: "" });
       const updated = await getListingWithCount(listing.id);
       expect(updated?.date).toBe("");
     });
 
-    test("admin detail page shows Listing Date and Location when set", async () => {
+    it("admin detail page shows Listing Date and Location when set", async () => {
       const { listing } = await setupListingAndLogin({
         date: "2026-06-15T14:00",
         location: "Village Hall",
@@ -59,14 +59,14 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       );
     });
 
-    test("admin detail page hides Listing Date and Location when empty", async () => {
+    it("admin detail page hides Listing Date and Location when empty", async () => {
       const { listing } = await setupListingAndLogin();
       const html = await assertAdminHtml(`/admin/listing/${listing.id}`);
       assert(!html.includes("Listing Date"));
       assert(!html.includes("<th>Location</th>"));
     });
 
-    test("admin edit page pre-fills date as split inputs", async () => {
+    it("admin edit page pre-fills date as split inputs", async () => {
       const { listing } = await setupListingAndLogin({
         date: "2026-06-15T14:00",
       });
@@ -77,7 +77,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       );
     });
 
-    test("admin edit page pre-fills location", async () => {
+    it("admin edit page pre-fills location", async () => {
       const { listing } = await setupListingAndLogin({
         location: "Village Hall",
       });
@@ -87,7 +87,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       );
     });
 
-    test("CSV export includes Listing Date and Listing Location columns", async () => {
+    it("CSV export includes Listing Date and Listing Location columns", async () => {
       const { listing } = await setupListingAndLogin({
         date: "2026-06-15T14:00",
         location: "Village Hall",
@@ -106,7 +106,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       );
     });
 
-    test("CSV export omits Listing Date and Listing Location when empty", async () => {
+    it("CSV export omits Listing Date and Listing Location when empty", async () => {
       const { listing, cookie } = await setupListingAndLogin();
       await createTestAttendee(listing.id, listing.slug, "Bob", "bob@test.com");
       const csv = await fetchListingExportCsv(listing.id, cookie);
@@ -114,7 +114,7 @@ describeWithEnv("server listings > date and location", { db: true }, () => {
       assert(!csv.includes("Listing Location"));
     });
 
-    test("rejects invalid listing date on edit", async () => {
+    it("rejects invalid listing date on edit", async () => {
       await expectOwnEditRefused(
         {
           dateDate: "not-a-date",

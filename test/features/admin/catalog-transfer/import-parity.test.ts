@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import type { ImportedBundle } from "#routes/admin/catalog-transfer/bundle-plan.ts";
 import { importCatalog } from "#routes/admin/catalog-transfer/import.ts";
@@ -63,7 +63,7 @@ const expectSameRefusal = (
 };
 
 describeWithEnv("single import equals a bundle of one", { db: true }, () => {
-  test("stores the same listing columns through either shape", async () => {
+  it("stores the same listing columns through either shape", async () => {
     const [solo, bundled] = await importBothShapes(
       "Parity Solo",
       "Parity Bundled",
@@ -96,7 +96,7 @@ describeWithEnv("single import equals a bundle of one", { db: true }, () => {
     expect(comparable(storedSolo)).toEqual(comparable(storedBundled));
   });
 
-  test("refuses a taken name with the same reason through either shape", async () => {
+  it("refuses a taken name with the same reason through either shape", async () => {
     await createTestListing({ name: "Parity Taken" });
     const [solo, bundled] = await importBothShapes(
       "Parity Taken",
@@ -105,7 +105,7 @@ describeWithEnv("single import equals a bundle of one", { db: true }, () => {
     expectSameRefusal(solo, bundled, "Parity Taken");
   });
 
-  test("refuses a missing parent reference with the same reason through either shape", async () => {
+  it("refuses a missing parent reference with the same reason through either shape", async () => {
     const [solo, bundled] = await importBothShapes(
       "Parity Orphan Solo",
       "Parity Orphan Bundled",
@@ -114,7 +114,7 @@ describeWithEnv("single import equals a bundle of one", { db: true }, () => {
     expectSameRefusal(solo, bundled, "Parity Missing Parent");
   });
 
-  test("stores the same group membership through either shape", async () => {
+  it("stores the same group membership through either shape", async () => {
     const member = await createTestListing({ name: "Parity Group Member" });
     const solo = await importCatalog({
       group: { name: "Parity Solo Group" },

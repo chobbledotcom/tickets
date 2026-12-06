@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { CheckerResult } from "#scripts/verify-models/check.ts";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
@@ -45,7 +45,7 @@ const invalidOutcomes = [
 ];
 
 describe("model check queue", () => {
-  test("keeps two checks active and fills a free place before the other check ends", async () => {
+  it("keeps two checks active and fills a free place before the other check ends", async () => {
     using _log = stub(console, "log", () => {});
     const checks: ModelCheck[] = [
       proof("First"),
@@ -87,7 +87,7 @@ describe("model check queue", () => {
   });
 
   for (const { check, result, name } of invalidOutcomes) {
-    test(`stops queued work after ${name}`, async () => {
+    it(`stops queued work after ${name}`, async () => {
       using _log = stub(console, "log", () => {});
       const busy = Promise.withResolvers<CheckerResult>();
       const busyStarted = Promise.withResolvers<void>();
@@ -120,7 +120,7 @@ describe("model check queue", () => {
     });
   }
 
-  test("keeps three checks active for three workers", async () => {
+  it("keeps three checks active for three workers", async () => {
     using _log = stub(console, "log", () => {});
     const checks = ["One", "Two", "Three", "Four"].map(proof);
     const release = Promise.withResolvers<CheckerResult>();
@@ -143,7 +143,7 @@ describe("model check queue", () => {
     expect(started).toEqual(["One", "Two", "Three", "Four"]);
   });
 
-  test("does not run a check that passed before with the same inputs", async () => {
+  it("does not run a check that passed before with the same inputs", async () => {
     const lines: string[] = [];
     using _log = logTo(lines);
     const started: string[] = [];
@@ -170,7 +170,7 @@ describe("model check queue", () => {
     );
   });
 
-  test("accepts a scope that the checker passes, under its own label", async () => {
+  it("accepts a scope that the checker passes, under its own label", async () => {
     const lines: string[] = [];
     using _log = logTo(lines);
     await runChecks(
@@ -182,7 +182,7 @@ describe("model check queue", () => {
     expect(lines[0]).toBe("Check Kept: one wrong amount scope.");
   });
 
-  test("refuses a scope that the checker does not pass", async () => {
+  it("refuses a scope that the checker does not pass", async () => {
     using _log = stub(console, "log", () => {});
     await expect(
       runChecks(
@@ -197,7 +197,7 @@ describe("model check queue", () => {
     );
   });
 
-  test("propagates a process failure and stops the queued work", async () => {
+  it("propagates a process failure and stops the queued work", async () => {
     using _log = stub(console, "log", () => {});
     const failure = new Error("The checker could not start.");
     const busy = Promise.withResolvers<CheckerResult>();

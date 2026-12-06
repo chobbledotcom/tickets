@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { getCurrentCsrfToken } from "#shared/csrf.ts";
 import {
@@ -28,13 +28,13 @@ const renderStatus = (
 describe("attendee status cells", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders the no-quantity indicator exactly", () => {
+  it("renders the no-quantity indicator exactly", () => {
     expect(String(noQuantityIndicator())).toBe(
       '<span class="muted small">No quantity</span>',
     );
   });
 
-  test("gives servicing status precedence over ticket state", () => {
+  it("gives servicing status precedence over ticket state", () => {
     expect(
       renderStatus({ kind: "servicing", quantity: 0, refunded: true }),
     ).toBe(
@@ -42,7 +42,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("gives no quantity precedence over refund and check-in actions", () => {
+  it("gives no quantity precedence over refund and check-in actions", () => {
     const html = renderStatus({ quantity: 0, refunded: true });
 
     expect(html).toBe('<span class="muted small">No quantity</span>');
@@ -50,14 +50,14 @@ describe("attendee status cells", () => {
     assert(!html.includes("/checkin"));
   });
 
-  test("renders refunded tickets as an alert without a form", () => {
+  it("renders refunded tickets as an alert without a form", () => {
     const html = renderStatus({ refunded: true });
 
     expect(html).toBe('<span class="badge-alert">Refunded</span>');
     assert(!html.includes("<form"));
   });
 
-  test("renders read-only state badges when the toggle form is refused", () => {
+  it("renders read-only state badges when the toggle form is refused", () => {
     const checked = renderStatus(
       { checked_in: 1 },
       { showCheckin: false, showCheckinState: true },
@@ -73,7 +73,7 @@ describe("attendee status cells", () => {
     assert(!unchecked.includes("<form"));
   });
 
-  test("a part-admitted booking's badge says how many are in", () => {
+  it("a part-admitted booking's badge says how many are in", () => {
     const html = renderStatus(
       { checked_in: 1, quantity: 3 },
       { showCheckin: false, showCheckinState: true },
@@ -81,7 +81,7 @@ describe("attendee status cells", () => {
     expect(html).toBe('<span class="badge-ok">Checked in (1 of 3)</span>');
   });
 
-  test("gives the refunded badge precedence over the state badge", () => {
+  it("gives the refunded badge precedence over the state badge", () => {
     const html = renderStatus(
       { checked_in: 1, refunded: true },
       { showCheckin: false, showCheckinState: true },
@@ -90,14 +90,14 @@ describe("attendee status cells", () => {
     expect(html).toBe('<span class="badge-alert">Refunded</span>');
   });
 
-  test("keeps the toggle form when showCheckinState is not requested", () => {
+  it("keeps the toggle form when showCheckinState is not requested", () => {
     const html = renderStatus({ checked_in: 1, id: 8 });
 
     assertStringIncludes(html, 'class="link-button checkout"');
     assert(!html.includes("badge-ok"));
   });
 
-  test("keeps the toggle form when the state badge is also available", () => {
+  it("keeps the toggle form when the state badge is also available", () => {
     // A staff session's check-in page sets both flags: the toggle form is
     // what the operator acts on, never a read-only badge.
     const html = renderStatus(
@@ -110,7 +110,7 @@ describe("attendee status cells", () => {
     assert(!html.includes('<span class="muted small"'));
   });
 
-  test("keeps a supplied empty active filter instead of the default", () => {
+  it("keeps a supplied empty active filter instead of the default", () => {
     const html = renderStatus({ checked_in: 1, id: 8 }, { activeFilter: "" });
 
     assertStringIncludes(
@@ -119,7 +119,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("renders an unchecked attendee with default return state", () => {
+  it("renders an unchecked attendee with default return state", () => {
     const token = getCurrentCsrfToken();
 
     expect(renderStatus({ checked_in: 0, id: 7 })).toBe(
@@ -132,7 +132,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("renders a checked-in attendee with supplied return state", () => {
+  it("renders a checked-in attendee with supplied return state", () => {
     const html = renderStatus(
       { checked_in: 1, id: 8 },
       { activeFilter: "in", returnUrl: "/admin/checkin/today" },
@@ -147,7 +147,7 @@ describe("attendee status cells", () => {
     ]);
   });
 
-  test("links a multi-ticket line to the quantity page", () => {
+  it("links a multi-ticket line to the quantity page", () => {
     const html = renderStatus(
       { checked_in: 0, id: 11, quantity: 3 },
       { activeFilter: "out", returnUrl: "/admin/checkin/today" },
@@ -162,7 +162,7 @@ describe("attendee status cells", () => {
     assert(!html.includes("Check out"));
   });
 
-  test("a partly admitted multi-ticket line offers one Check in/out link", () => {
+  it("a partly admitted multi-ticket line offers one Check in/out link", () => {
     const html = renderStatus({ checked_in: 1, id: 12, quantity: 3 });
 
     // Both directions open the same page, so one link names both.
@@ -171,7 +171,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("a multi-ticket line with exactly one ticket left still says Check in/out", () => {
+  it("a multi-ticket line with exactly one ticket left still says Check in/out", () => {
     const html = renderStatus({ checked_in: 2, id: 16, quantity: 3 });
 
     // One place remains, so both directions still open the quantity page.
@@ -180,7 +180,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("a fully admitted multi-ticket line offers Check out", () => {
+  it("a fully admitted multi-ticket line offers Check out", () => {
     const html = renderStatus({ checked_in: 3, id: 12, quantity: 3 });
 
     expect(html).toBe(
@@ -188,7 +188,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("picks the control from the pair's booking, not the row's line", () => {
+  it("picks the control from the pair's booking, not the row's line", () => {
     // One qty-1 line of a two-line pair: the check-in write moves the pair,
     // so the row links to the quantity page instead.
     const html = String(
@@ -205,7 +205,7 @@ describe("attendee status cells", () => {
     assert(!html.includes("<form"));
   });
 
-  test("a pair holding one ticket keeps the direct toggle", () => {
+  it("a pair holding one ticket keeps the direct toggle", () => {
     const html = String(
       createStatusRenderer(makeOpts())(
         makeRow({
@@ -219,7 +219,7 @@ describe("attendee status cells", () => {
     assertStringIncludes(html, '<button class="link-button checkin"');
   });
 
-  test("a none-in multi-ticket line reads Check in, not Check in/out", () => {
+  it("a none-in multi-ticket line reads Check in, not Check in/out", () => {
     const html = renderStatus({ checked_in: 0, id: 15, quantity: 3 });
 
     expect(html).toBe(
@@ -227,7 +227,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("a checked-in single booking posts check_in=false", () => {
+  it("a checked-in single booking posts check_in=false", () => {
     const html = renderStatus({ checked_in: 1, id: 16 });
 
     assertStringIncludes(
@@ -236,7 +236,7 @@ describe("attendee status cells", () => {
     );
   });
 
-  test("a badge with one ticket left still says how many are in", () => {
+  it("a badge with one ticket left still says how many are in", () => {
     const html = renderStatus(
       { checked_in: 2, quantity: 3 },
       { showCheckin: false, showCheckinState: true },
@@ -245,7 +245,7 @@ describe("attendee status cells", () => {
     expect(html).toBe('<span class="badge-ok">Checked in (2 of 3)</span>');
   });
 
-  test("keeps the toggle form when showCheckinState is explicitly false", () => {
+  it("keeps the toggle form when showCheckinState is explicitly false", () => {
     const html = renderStatus(
       { checked_in: 1, id: 17 },
       { showCheckin: false, showCheckinState: false },
@@ -259,7 +259,7 @@ describe("attendee status cells", () => {
     assert(!html.includes("badge-ok"));
   });
 
-  test("throws when a check-in row has no listing", () => {
+  it("throws when a check-in row has no listing", () => {
     expect(() => renderStatus({ id: 42 }, {}, [])).toThrow(
       "Attendee 42 has no listing",
     );

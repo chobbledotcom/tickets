@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { DAY_NAMES } from "#shared/day-names.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "server > parents gate > render: dates & spans",
   { db: true, triggers: true },
   () => {
-    test("a daily child full on one date still renders bookable; the parent qty is not clamped to 0", async () => {
+    it("a daily child full on one date still renders bookable; the parent qty is not clamped to 0", async () => {
       // Render regression: a 1-capacity daily child full on ANY single
       // date reads `isSoldOut` date-lessly, but the render predicate must NOT use
       // that aggregate for a daily child (its per-date capacity is the fold's
@@ -53,7 +53,7 @@ describeWithEnv(
       );
     });
 
-    test("a daily parent offers only dates its only child can serve", async () => {
+    it("a daily parent offers only dates its only child can serve", async () => {
       // The daily parent is bookable every day, but its only (daily) child is
       // bookable on a single weekday. The rendered date selector must offer only
       // the child's dates (parentDates ∩ child union), never a parent-only date
@@ -80,7 +80,7 @@ describeWithEnv(
       assert(!html.includes(`<option value="${otherDate}"`));
     });
 
-    test("a daily parent with a dateless child keeps all its dates", async () => {
+    it("a daily parent with a dateless child keeps all its dates", async () => {
       // A STANDARD (dateless) child imposes no date constraint, so the parent
       // keeps every one of its own bookable dates.
       const { parent } = await makeParent({ parent: { daily: true } });
@@ -93,7 +93,7 @@ describeWithEnv(
       }
     });
 
-    test("a daily parent builds its date union from SELECTABLE children only", async () => {
+    it("a daily parent builds its date union from SELECTABLE children only", async () => {
       // ACTIVE child bookable only Monday, INACTIVE child bookable only Tuesday.
       // The inactive child must contribute NOTHING to the union, so only Monday
       // is offered — its Tuesday must never become selectable.
@@ -124,7 +124,7 @@ describeWithEnv(
       assert(!html.includes(`<option value="${tuesdayDate}"`));
     });
 
-    test("a fixed-span daily parent drops a child date with no valid full-span start", async () => {
+    it("a fixed-span daily parent drops a child date with no valid full-span start", async () => {
       // A fixed 3-day parent with a customisable child priced for 3 days but
       // bookable only on Mondays: a 3-day span starting Monday needs Mon+Tue+Wed
       // all bookable for the child, which it is not, so Monday must NOT be offered
@@ -154,7 +154,7 @@ describeWithEnv(
       assert(!html.includes(`<option value="${mondayDate}"`));
     });
 
-    test("a customisable daily parent offers a fixed daily child's full-span starts, not single days", async () => {
+    it("a customisable daily parent offers a fixed daily child's full-span starts, not single days", async () => {
       // The parent is CUSTOMISABLE daily (no fixed span at render). For a daily
       // child the union must use the child's OWN bookable START dates
       // (getBookableStartDates), which for a FIXED 3-day daily child are the days a
@@ -202,7 +202,7 @@ describeWithEnv(
       assert(!html.includes(`<option value="${tuesdayDate}"`));
     });
 
-    test("a daily child full on one date does not make its parent render sold out", async () => {
+    it("a daily child full on one date does not make its parent render sold out", async () => {
       // A 1-capacity daily child fully booked on one date reads date-less
       // isSoldOut=true, but the parent page must still render a bookable form —
       // the daily child is potentially bookable on the dates it still has room

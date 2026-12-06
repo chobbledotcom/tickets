@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { Review } from "#shared/reviews/types.ts";
 import {
   type ReviewsLabels,
@@ -31,7 +31,7 @@ const body = (reviews: readonly Review[] = [review()]): string =>
   String(reviewsBody(reviews, labels));
 
 describe("the reviews page body", () => {
-  test("renders stars, date, body, avatar, and review link", () => {
+  it("renders stars, date, body, avatar, and review link", () => {
     const html = body([
       review({
         rating: 5,
@@ -57,14 +57,14 @@ describe("the reviews page body", () => {
     ]);
   });
 
-  test("uses a plain review link for a site that is not Google", () => {
+  it("uses a plain review link for a site that is not Google", () => {
     const html = body();
 
     expectIncludesAll(html, ["View review"]);
     assert(!html.includes("View on Google"));
   });
 
-  test("renders every review in the order it was given", () => {
+  it("renders every review in the order it was given", () => {
     const html = body([
       review({ name: "Newer Reviewer", text: "Newer words." }),
       review({ id: 2, name: "Older Reviewer", text: "Older words." }),
@@ -75,14 +75,14 @@ describe("the reviews page body", () => {
     );
   });
 
-  test("escapes raw HTML in a review", () => {
+  it("escapes raw HTML in a review", () => {
     const html = body([review({ text: "<script>x</script>" })]);
 
     assert(!html.includes("<script>"));
     assertStringIncludes(html, "&lt;script&gt;");
   });
 
-  test("builds initials for one word and for several words", () => {
+  it("builds initials for one word and for several words", () => {
     const cases = [
       ["Alice", "AL"],
       ["Jane Smith", "JS"],

@@ -1,14 +1,14 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { shapeOf } from "#scripts/typescript-lex.ts";
 
 describe("shapeOf slash basics", () => {
-  test("gives two patterns that differ only in what they match one shape", () => {
+  it("gives two patterns that differ only in what they match one shape", () => {
     expect(shapeOf("/foo/.test(s)")).toEqual(shapeOf("/bar-baz/i.test(s)"));
   });
 
-  test("reads a slash inside a character class as part of the pattern", () => {
+  it("reads a slash inside a character class as part of the pattern", () => {
     expect(shapeOf("/a[/*]b/.test(s) && s.length")).toEqual([
       "RE",
       ".",
@@ -24,11 +24,11 @@ describe("shapeOf slash basics", () => {
     ]);
   });
 
-  test("reads an escaped slash without ending the pattern", () => {
+  it("reads an escaped slash without ending the pattern", () => {
     expect(shapeOf("/a\\/b/.test(s)")).toEqual(shapeOf("/xy/.test(s)"));
   });
 
-  test("still reads a slash after a value as dividing", () => {
+  it("still reads a slash after a value as dividing", () => {
     expect(shapeOf("a / b")).toEqual(["ID", "/", "ID"]);
     expect(shapeOf("total() / 2")).toEqual(["ID", "(", ")", "/", "NUM"]);
     expect(shapeOf("total! / divisor")).toEqual(["ID", "!", "/", "ID"]);
@@ -45,18 +45,18 @@ describe("shapeOf slash basics", () => {
     ]);
   });
 
-  test("reads a step operator as one token", () => {
+  it("reads a step operator as one token", () => {
     expect(shapeOf("_++")).toEqual(["ID", "++"]);
     expect(shapeOf("_--")).toEqual(["ID", "--"]);
     expect(shapeOf("_ + _")).toEqual(["ID", "+", "ID"]);
   });
 
-  test("still reads a slash after a step operator as dividing", () => {
+  it("still reads a slash after a step operator as dividing", () => {
     expect(shapeOf("count++ / divisor")).toEqual(["ID", "++", "/", "ID"]);
     expect(shapeOf("count-- / divisor")).toEqual(["ID", "--", "/", "ID"]);
   });
 
-  test("opens a pattern after a control header", () => {
+  it("opens a pattern after a control header", () => {
     expect(shapeOf("if (ready) /foo/.test(value)")).toEqual([
       "if",
       "(",
@@ -98,7 +98,7 @@ describe("shapeOf slash basics", () => {
     ]);
   });
 
-  test("opens a pattern after for-await but divides an await operand", () => {
+  it("opens a pattern after for-await but divides an await operand", () => {
     expect(shapeOf("for await (const item of items) /x/.test(item)")).toEqual([
       "for",
       "await",
@@ -141,14 +141,14 @@ describe("shapeOf slash basics", () => {
     ]);
   });
 
-  test("reads unmatched brackets as values and a leading brace as a block", () => {
+  it("reads unmatched brackets as values and a leading brace as a block", () => {
     expect(shapeOf(") / 2")).toEqual([")", "/", "NUM"]);
     expect(shapeOf("} / 2")).toEqual(["}", "/", "NUM"]);
     expect(shapeOf("{} / 2")).toEqual(["{", "}", "RE"]);
     expect(shapeOf("done]: {} / 2")).toEqual(["ID", "]", ":", "{", "}", "RE"]);
   });
 
-  test("still divides after a bracket that ends a call or sum", () => {
+  it("still divides after a bracket that ends a call or sum", () => {
     expect(shapeOf("f(g(a)) / 2")).toEqual([
       "ID",
       "(",
@@ -171,7 +171,7 @@ describe("shapeOf slash basics", () => {
     ]);
   });
 
-  test("still divides inside a braced control body", () => {
+  it("still divides inside a braced control body", () => {
     assertArrayIncludes(shapeOf("if (a) { b = c() / 2; }"), ["/"]);
   });
 });

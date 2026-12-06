@@ -3,7 +3,7 @@
 // api-groups.test.ts so each file stays under the ~400-line target.
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { t } from "#i18n";
@@ -20,7 +20,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
-  test("POST persists is_package and hide_package_listings", async () => {
+  it("POST persists is_package and hide_package_listings", async () => {
     await assertJson(
       apiRequest("/api/admin/groups", {
         body: {
@@ -38,7 +38,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("GET hydrates even a single day price, and strips the blind index", async () => {
+  it("GET hydrates even a single day price, and strips the blind index", async () => {
     const { group, listing } = await groupWithMember("SoloDay");
     await putGroup(group.id, {
       is_package: true,
@@ -67,7 +67,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT rejects malformed package members (bad id, price, or quantity)", async () => {
+  it("PUT rejects malformed package members (bad id, price, or quantity)", async () => {
     const { group, listing } = await groupWithMember("BadMembers");
     const cases: [Record<string, unknown>, string][] = [
       [{ listing_id: -1, price: 100 }, "listing_id"],
@@ -85,7 +85,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     }
   });
 
-  test("POST rejects package_members on create (assign listings first)", async () => {
+  it("POST rejects package_members on create (assign listings first)", async () => {
     // A brand-new group has no listings, so member overrides can't attach —
     // creation must reject them rather than 201 an empty package.
     await assertJson(
@@ -104,7 +104,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("POST rejects package_members that is not an array", async () => {
+  it("POST rejects package_members that is not an array", async () => {
     await assertJson(
       apiRequest("/api/admin/groups", {
         body: {
@@ -121,7 +121,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT updates hide_package_listings", async () => {
+  it("PUT updates hide_package_listings", async () => {
     const group = await packagedGroup("HideUpd", 500);
     await assertJson(
       putGroup(group.id, { hide_package_listings: true, is_package: true }),
@@ -132,7 +132,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT sets is_package, package member prices and quantities", async () => {
+  it("PUT sets is_package, package member prices and quantities", async () => {
     const { group, listing } = await groupWithMember("PUT Pkg", 3);
 
     await assertJson(
@@ -156,13 +156,13 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     ]);
   });
 
-  test("PUT defaults a member's quantity to 1 when omitted", async () => {
+  it("PUT defaults a member's quantity to 1 when omitted", async () => {
     const group = await packagedGroup("DefaultQty", 900);
     const rows = await getGroupPackagePrices(group.id);
     expect(rows[0]!.quantity).toBe(1);
   });
 
-  test("PUT refuses a member quantity above the member's per-order cap", async () => {
+  it("PUT refuses a member quantity above the member's per-order cap", async () => {
     const { group, listing } = await groupWithMember("CapApi");
 
     await assertJson(
@@ -185,7 +185,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     expect(rows[0]!.quantity).toBe(1);
   });
 
-  test("PUT drops a package_members entry naming a non-member listing", async () => {
+  it("PUT drops a package_members entry naming a non-member listing", async () => {
     const { group, listing } = await groupWithMember("ForeignMember", 5);
     const stranger = await createTestListing({ maxQuantity: 1 });
 
@@ -211,7 +211,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     ]);
   });
 
-  test("GET hydrates package_members so config round-trips", async () => {
+  it("GET hydrates package_members so config round-trips", async () => {
     const { group, listing } = await groupWithMember("RoundTrip", 2);
     await putGroup(group.id, {
       is_package: true,
@@ -228,7 +228,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT saves a member's day_prices and GET round-trips them", async () => {
+  it("PUT saves a member's day_prices and GET round-trips them", async () => {
     const { group, listing } = await groupWithMember("DayRoundTrip");
     await assertJson(
       putGroup(group.id, {
@@ -266,7 +266,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT rejects malformed day_prices (shape, keys, and values)", async () => {
+  it("PUT rejects malformed day_prices (shape, keys, and values)", async () => {
     const { group, listing } = await groupWithMember("BadDayPrices");
     const cases: [Record<string, unknown>, string][] = [
       [
@@ -303,7 +303,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     }
   });
 
-  test("GET omits package_members for a non-package group", async () => {
+  it("GET omits package_members for a non-package group", async () => {
     const group = await createTestGroup({ name: "Plain" });
     await assertJson(
       apiRequest(`/api/admin/groups/${group.id}`),
@@ -314,7 +314,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT without package_members leaves existing overrides untouched", async () => {
+  it("PUT without package_members leaves existing overrides untouched", async () => {
     const group = await packagedGroup("Keep", 800);
 
     // A name-only update must not wipe the saved override.
@@ -326,7 +326,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     expect(prices[0]!.packagePrice).toBe(800);
   });
 
-  test("PUT is_package:false clears overrides", async () => {
+  it("PUT is_package:false clears overrides", async () => {
     const group = await packagedGroup("Drop", 400);
 
     await apiRequest(`/api/admin/groups/${group.id}`, {
@@ -337,7 +337,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     expect(prices[0]!.packagePrice).toBeNull();
   });
 
-  test("PUT rejects a malformed package_members entry without wiping overrides", async () => {
+  it("PUT rejects a malformed package_members entry without wiping overrides", async () => {
     const group = await packagedGroup("FailClosed", 600);
     await assertJson(
       apiRequest(`/api/admin/groups/${group.id}`, {
@@ -357,7 +357,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     expect(prices[0]!.packagePrice).toBe(600);
   });
 
-  test("PUT rejects is_package on an incompatible group", async () => {
+  it("PUT rejects is_package on an incompatible group", async () => {
     const group = await createTestGroup({ name: "BadPkg" });
     await createTestListing({ canPayMore: true, groupId: group.id });
 
@@ -373,7 +373,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     );
   });
 
-  test("PUT rejects un-packaging a hidden package with sold tickets", async () => {
+  it("PUT rejects un-packaging a hidden package with sold tickets", async () => {
     const group = await soldPackage("Hidden sold unpackage", true);
 
     await assertJson(

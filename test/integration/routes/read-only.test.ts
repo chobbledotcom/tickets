@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
 import { createListing } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
@@ -39,14 +39,14 @@ describeWithEnv(
   "read-only mode",
   { db: true, env: { READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" } },
   () => {
-    test("GET /read-only returns the read-only page", async () => {
+    it("GET /read-only returns the read-only page", async () => {
       const res = await handleRequest(mockRequest("/read-only"));
       expect(res.status).toBe(200);
       const html = await res.text();
       assertStringIncludes(html, "This site is in read-only mode.");
     });
 
-    test("the page names the running build for the post-update wait", async () => {
+    it("the page names the running build for the post-update wait", async () => {
       setBuildTimestampForTest("2026-03-28T14:30:22.000Z");
       try {
         const res = await handleRequest(mockRequest("/read-only"));
@@ -57,13 +57,13 @@ describeWithEnv(
       }
     });
 
-    test("a build with no timestamp reports no build tag", async () => {
+    it("a build with no timestamp reports no build tag", async () => {
       const res = await handleRequest(mockRequest("/read-only"));
       const html = await res.text();
       assert(!html.includes('name="update-build-tag"'));
     });
 
-    test("POST /api/listings/my-listing/book returns 403 JSON", async () => {
+    it("POST /api/listings/my-listing/book returns 403 JSON", async () => {
       await expectReadOnly403(
         await handleRequest(
           jsonRequest("/api/listings/my-listing/book", {
@@ -74,13 +74,13 @@ describeWithEnv(
       );
     });
 
-    test("GET /api/admin/listings is allowed", async () => {
+    it("GET /api/admin/listings is allowed", async () => {
       const res = await handleRequest(jsonRequest("/api/admin/listings"));
       // Should not be 403 — may be 401 (no auth) but not blocked by read-only
       expect(res.status).not.toBe(403);
     });
 
-    test("POST /ticket/my-listing redirects to /read-only", async () => {
+    it("POST /ticket/my-listing redirects to /read-only", async () => {
       expectReadOnlyRedirect(await postForm("/ticket/my-listing"));
     });
 
@@ -94,15 +94,15 @@ describeWithEnv(
       expect((await allTransfers()).length).toBe(0);
     };
 
-    test("POST /admin/listing/42/income is blocked and posts no ledger leg", async () => {
+    it("POST /admin/listing/42/income is blocked and posts no ledger leg", async () => {
       await expectBlockedNoLedgerLeg("/admin/listing/42/income");
     });
 
-    test("POST /admin/modifiers/7/revenue is blocked and posts no ledger leg", async () => {
+    it("POST /admin/modifiers/7/revenue is blocked and posts no ledger leg", async () => {
       await expectBlockedNoLedgerLeg("/admin/modifiers/7/revenue");
     });
 
-    test("POST /admin/attendees/42 (balance correction) redirects to /read-only", async () => {
+    it("POST /admin/attendees/42 (balance correction) redirects to /read-only", async () => {
       // The unified attendee edit posts a writeoff balance correction, so it
       // must be blocked read-only. The bare-id pattern ends in `$`, so it matches
       // only the edit endpoint, not its `/merge` or `/refresh-payment` sub-routes.
@@ -115,23 +115,23 @@ describeWithEnv(
       "/admin/ledger/entries/9/delete",
     ];
     for (const path of ledgerMutationPaths) {
-      test(`POST ${path} is blocked and posts no ledger leg`, async () => {
+      it(`POST ${path} is blocked and posts no ledger leg`, async () => {
         await expectBlockedNoLedgerLeg(path);
       });
     }
 
-    test("GET / is not blocked by read-only guard", async () => {
+    it("GET / is not blocked by read-only guard", async () => {
       const res = await handleRequest(mockRequest("/"));
       // May redirect to /admin/login if public site is disabled, but not to /read-only
       expect(res.headers.get("location")).not.toBe("/read-only");
     });
 
-    test("GET /listings is not blocked by read-only guard", async () => {
+    it("GET /listings is not blocked by read-only guard", async () => {
       const res = await handleRequest(mockRequest("/listings"));
       expect(res.headers.get("location")).not.toBe("/read-only");
     });
 
-    test("groups on listings page show Closed in read-only mode", async () => {
+    it("groups on listings page show Closed in read-only mode", async () => {
       const { assignListingsToGroup } = await import(
         "#db/groups/membership/package-writes.ts"
       );
@@ -159,13 +159,13 @@ describeWithEnv(
       expectIncludesAll(html, ["Read Only Group", "Closed"]);
     });
 
-    test("GET /ticket/my-listing is allowed (view form)", async () => {
+    it("GET /ticket/my-listing is allowed (view form)", async () => {
       const res = await handleRequest(mockRequest("/ticket/my-listing"));
       // 404 (no such listing) is fine — not blocked by read-only
       expect(res.status).not.toBe(302);
     });
 
-    test("POST /admin/login is not blocked (safe list)", async () => {
+    it("POST /admin/login is not blocked (safe list)", async () => {
       const res = await handleRequest(
         mockRequest("/admin/login", {
           body: "password=test",
@@ -202,13 +202,13 @@ describeWithEnv(
     ];
     /* jscpd:ignore-end */
     for (const path of safePostPaths) {
-      test(`POST ${path} is not blocked by read-only guard`, async () => {
+      it(`POST ${path} is not blocked by read-only guard`, async () => {
         const res = await postForm(path);
         expect(res.headers.get("location")).not.toBe("/read-only");
       });
     }
 
-    test("DELETE /v1/devices/abc/registrations/pass.com/tok is not blocked (wallet protocol)", async () => {
+    it("DELETE /v1/devices/abc/registrations/pass.com/tok is not blocked (wallet protocol)", async () => {
       const res = await handleRequest(
         mockRequest("/v1/devices/abc/registrations/pass.com/tok", {
           method: "DELETE",
@@ -221,7 +221,7 @@ describeWithEnv(
     // pre-routing fast-404 gate answers it with a bare 404 before the
     // read-only guard runs. The mutation still never reaches a handler. The
     // default-deny guard itself stays covered by the /admin/* posts above.
-    test("POST /read-only is fast-404'd before the guard", async () => {
+    it("POST /read-only is fast-404'd before the guard", async () => {
       const res = await handleRequest(
         mockRequest("/read-only", {
           body: "test=1",
@@ -235,7 +235,7 @@ describeWithEnv(
 
     // HEAD is not a mutating method, so it passes the guard and reaches the
     // /read-only prefix handler, which only handles GET — returning null → 404.
-    test("HEAD /read-only returns 404 (handler only handles GET)", async () => {
+    it("HEAD /read-only returns 404 (handler only handles GET)", async () => {
       const res = await handleRequest(
         mockRequest("/read-only", { method: "HEAD" }),
       );
@@ -248,7 +248,7 @@ describeWithEnv(
   "update mode (UPDATE_IN_PROGRESS set)",
   { db: true, env: { READ_ONLY_FROM: undefined, UPDATE_IN_PROGRESS: "1" } },
   () => {
-    test("GET /read-only shows the update message and the marker", async () => {
+    it("GET /read-only shows the update message and the marker", async () => {
       const res = await handleRequest(mockRequest("/read-only"));
       expect(res.status).toBe(200);
       const html = await res.text();
@@ -258,7 +258,7 @@ describeWithEnv(
       ]);
     });
 
-    test("a mutating /api/ request returns 503 with the update message", async () => {
+    it("a mutating /api/ request returns 503 with the update message", async () => {
       const res = await handleRequest(
         jsonRequest("/api/admin/listings", {
           body: { name: "test" },
@@ -272,7 +272,7 @@ describeWithEnv(
       );
     });
 
-    test("POST /payment/webhook returns the retryable 503", async () => {
+    it("POST /payment/webhook returns the retryable 503", async () => {
       // The webhook endpoints take JSON only; the guard runs before the
       // handler, so the delivery gets the 503 its sender redelivers.
       const res = await handleRequest(
@@ -281,27 +281,27 @@ describeWithEnv(
       expect(res.status).toBe(503);
     });
 
-    test("POST /sms/webhook returns the retryable 503", async () => {
+    it("POST /sms/webhook returns the retryable 503", async () => {
       const res = await handleRequest(
         jsonRequest("/sms/webhook", { body: {}, method: "POST" }),
       );
       expect(res.status).toBe(503);
     });
 
-    test("update mode refuses the public writes read-only mode allows, with the redirect", async () => {
+    it("update mode refuses the public writes read-only mode allows, with the redirect", async () => {
       expectReadOnlyRedirect(await postForm("/renew"));
       expectReadOnlyRedirect(await postForm("/join/some-code"));
       expectReadOnlyRedirect(await postForm("/contact"));
     });
 
-    test("the admin can still sign in and read pages", async () => {
+    it("the admin can still sign in and read pages", async () => {
       const login = await postForm("/admin/login", "password=test");
       expect(login.headers.get("location")).not.toBe("/read-only");
       const page = await handleRequest(mockRequest("/admin/listings"));
       expect(page.headers.get("location")).not.toBe("/read-only");
     });
 
-    test("update mode refuses the listed admin writes, with the redirect", async () => {
+    it("update mode refuses the listed admin writes, with the redirect", async () => {
       // The migration must see a still database, so even the operations
       // ordinary read-only mode allows stop while an update runs. The scan
       // API takes JSON; the check-in form takes a form post.
@@ -317,7 +317,7 @@ describeWithEnv(
         ),
       );
     });
-    test("an admin mutation still redirects to /read-only", async () => {
+    it("an admin mutation still redirects to /read-only", async () => {
       expectReadOnlyRedirect(await postForm("/admin/listing"));
     });
   },
@@ -333,7 +333,7 @@ describeWithEnv(
     },
   },
   () => {
-    test("the page shows the update message, not the expired one", async () => {
+    it("the page shows the update message, not the expired one", async () => {
       const res = await handleRequest(mockRequest("/read-only"));
       const html = await res.text();
       assertStringIncludes(html, "The site is being updated.");
@@ -346,7 +346,7 @@ describeWithEnv(
   "the expired read-only page keeps the update marker",
   { db: true, env: { READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" } },
   () => {
-    test("the marker says supported, so a later deploy's wait can run", async () => {
+    it("the marker says supported, so a later deploy's wait can run", async () => {
       const res = await handleRequest(mockRequest("/read-only"));
       const html = await res.text();
       expectIncludesAll(html, [

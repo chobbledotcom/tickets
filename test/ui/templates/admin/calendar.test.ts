@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { formatCurrency } from "#shared/currency.ts";
 import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
 import { adminCalendarPage } from "#templates/admin/calendar.tsx";
@@ -23,14 +23,14 @@ import {
 describe("adminCalendarPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders Calendar title", () => {
+  it("renders Calendar title", () => {
     const html = calendarHtml();
     assertStringIncludes(html, "Calendar");
     assert(!html.includes("Attendees by Date"));
     assertStringIncludes(html, '<article id="attendees">');
   });
 
-  test("renders date selector dropdown", () => {
+  it("renders date selector dropdown", () => {
     const dates = [
       calendarDate("Sunday 15 March 2026", "2026-03-15"),
       calendarDate("Monday 16 March 2026", "2026-03-16", false),
@@ -43,7 +43,7 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("disables options for dates without bookings", () => {
+  it("disables options for dates without bookings", () => {
     const html = calendarHtml({
       availableDates: [
         calendarDate("Sunday 15 March 2026", "2026-03-15", false),
@@ -52,7 +52,7 @@ describe("adminCalendarPage", () => {
     assertStringIncludes(html, "<option disabled>");
   });
 
-  test("enables options for dates with bookings", () => {
+  it("enables options for dates with bookings", () => {
     const html = calendarHtml({
       availableDates: [calendarDate("Sunday 15 March 2026", "2026-03-15")],
     });
@@ -62,22 +62,22 @@ describe("adminCalendarPage", () => {
     );
   });
 
-  test("shows prompt when no date selected", () => {
+  it("shows prompt when no date selected", () => {
     const html = calendarHtml();
     assertStringIncludes(html, "Select a date above to view customers");
   });
 
-  test("shows no attendees message when date selected but empty", () => {
+  it("shows no attendees message when date selected but empty", () => {
     const html = calendarHtml({ dateFilter: "2026-03-15" });
     assertStringIncludes(html, "No customers for this date");
   });
 
-  test("shows formatted date label when date is selected", () => {
+  it("shows formatted date label when date is selected", () => {
     const html = calendarHtml({ dateFilter: "2026-03-15" });
     assertStringIncludes(html, "Sunday 15 March 2026");
   });
 
-  test("renders attendee rows with listing name and link", () => {
+  it("renders attendee rows with listing name and link", () => {
     const html = calendarHtml({
       attendees: [calendarAttendee()],
       dateFilter: "2026-03-15",
@@ -89,12 +89,12 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("renders Listings column header", () => {
+  it("renders Listings column header", () => {
     const html = calendarHtml();
     assertStringIncludes(html, "<th>Listings</th>");
   });
 
-  test("shows CSV export link when date has attendees", () => {
+  it("shows CSV export link when date has attendees", () => {
     const html = calendarHtml({
       attendees: [calendarAttendee()],
       dateFilter: "2026-03-15",
@@ -105,7 +105,7 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("renders the roster with no date column, plain count, no revenue", () => {
+  it("renders the roster with no date column, plain count, no revenue", () => {
     // The day is already chosen and listings carry their own dates, so the
     // roster omits the Date column, and a day holds no capacity or revenue.
     const attendees = [calendarAttendee()];
@@ -123,17 +123,17 @@ describe("adminCalendarPage", () => {
     assert(!html.includes("Total Revenue"));
   });
 
-  test("does not show CSV export when date has no attendees", () => {
+  it("does not show CSV export when date has no attendees", () => {
     const html = calendarHtml({ dateFilter: "2026-03-15" });
     assert(!html.includes("Export CSV"));
   });
 
-  test("does not show CSV export when no date selected", () => {
+  it("does not show CSV export when no date selected", () => {
     const html = calendarHtml();
     assert(!html.includes("Export CSV"));
   });
 
-  test("shows the agent filter bar with a link per agent", () => {
+  it("shows the agent filter bar with a link per agent", () => {
     const html = calendarHtml({
       agents: [{ id: 3, name: "Van 1" }],
     });
@@ -145,23 +145,23 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("omits the agent filter bar when no agents exist", () => {
+  it("omits the agent filter bar when no agents exist", () => {
     const html = calendarHtml();
     assert(!html.includes(">Agent<"));
     assert(!html.includes("agent="));
   });
 
-  test("includes Calendar link in admin nav", () => {
+  it("includes Calendar link in admin nav", () => {
     const html = calendarHtml();
     assertStringIncludes(html, 'href="/admin/calendar"');
   });
 
-  test("marks the calendar link as the page the operator is on", () => {
+  it("marks the calendar link as the page the operator is on", () => {
     const html = calendarHtml();
     assertStringIncludes(html, 'class="active" href="/admin/calendar"');
   });
 
-  test("renders the shared detail rows only for a day with attendees", () => {
+  it("renders the shared detail rows only for a day with attendees", () => {
     const html = calendarHtml({
       attendees: [calendarAttendee()],
       dateFilter: "2026-03-15",
@@ -176,13 +176,13 @@ describe("adminCalendarPage", () => {
     assert(!html.includes("Total Revenue"));
   });
 
-  test("omits the shared detail rows when the day has no attendees", () => {
+  it("omits the shared detail rows when the day has no attendees", () => {
     const html = calendarHtml({ dateFilter: "2026-03-15" });
     assert(!html.includes("listing-details-table"));
     assert(!calendarHtml().includes("listing-details-table"));
   });
 
-  test("renders empty string for attendee without email", () => {
+  it("renders empty string for attendee without email", () => {
     const html = calendarHtml({
       attendees: [calendarAttendee({ email: "" })],
       dateFilter: "2026-03-15",
@@ -190,7 +190,7 @@ describe("adminCalendarPage", () => {
     assertStringIncludes(html, "John Doe");
   });
 
-  test("escapes attendee data", () => {
+  it("escapes attendee data", () => {
     const html = calendarHtml({
       attendees: [calendarAttendee({ name: "<script>evil()</script>" })],
       dateFilter: "2026-03-15",
@@ -198,7 +198,7 @@ describe("adminCalendarPage", () => {
     assertStringIncludes(html, "&lt;script&gt;");
   });
 
-  test("places Select a date between past and future dates", () => {
+  it("places Select a date between past and future dates", () => {
     const dates = [
       calendarDate("Sunday 8 March 2026", "2026-03-08"),
       calendarDate("Monday 9 March 2026", "2026-03-09"),
@@ -215,7 +215,7 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("places Select a date at end when all dates are past", () => {
+  it("places Select a date at end when all dates are past", () => {
     const dates = [
       calendarDate("Sunday 8 March 2026", "2026-03-08"),
       calendarDate("Monday 9 March 2026", "2026-03-09"),
@@ -228,7 +228,7 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("places Select a date at start when all dates are future", () => {
+  it("places Select a date at start when all dates are future", () => {
     const dates = [
       calendarDate("Sunday 15 March 2026", "2026-03-15"),
       calendarDate("Monday 16 March 2026", "2026-03-16"),
@@ -241,7 +241,7 @@ describe("adminCalendarPage", () => {
     ]);
   });
 
-  test("renders the calendar grid above the dropdown", () => {
+  it("renders the calendar grid above the dropdown", () => {
     const html = calendarHtml({
       availableDates: [calendarDate("Sunday 15 March 2026", "2026-03-15")],
     });
@@ -251,7 +251,7 @@ describe("adminCalendarPage", () => {
     );
   });
 
-  test("calendar day for a selectable date links to that date", () => {
+  it("calendar day for a selectable date links to that date", () => {
     const html = calendarHtml({
       availableDates: [calendarDate("Thursday 12 March 2026", "2026-03-12")],
     });
@@ -261,7 +261,7 @@ describe("adminCalendarPage", () => {
     );
   });
 
-  test("calendar shows the selected date's month", () => {
+  it("calendar shows the selected date's month", () => {
     const html = calendarHtml({
       dateFilter: "2026-03-15",
       today: "2026-01-10",
@@ -269,19 +269,19 @@ describe("adminCalendarPage", () => {
     expect(html).toMatch(/<option selected[^>]*>March 2026<\/option>/);
   });
 
-  test("calendar respects the view month parameter", () => {
+  it("calendar respects the view month parameter", () => {
     const html = calendarHtml({ viewMonth: "2026-08" });
     expect(html).toMatch(/<option selected[^>]*>August 2026<\/option>/);
   });
 
-  test("month navigation links preserve the selected date", () => {
+  it("month navigation links preserve the selected date", () => {
     const html = calendarHtml({ dateFilter: "2026-03-15" });
     // The selected date rides along on the month-paging links so paging
     // months never clears the current selection.
     assertStringIncludes(html, "date=2026-03-15&amp;cal=");
   });
 
-  test("every in-page link returns to the calendar's attendee list", () => {
+  it("every in-page link returns to the calendar's attendee list", () => {
     const html = calendarHtml({
       attendees: [calendarAttendee()],
       dateFilter: "2026-03-15",
@@ -300,7 +300,7 @@ describe("adminCalendarPage", () => {
 describe("admin nav Calendar link", () => {
   beforeAll(setupAdminPageTest);
 
-  test("admin dashboard includes Calendar link in nav", () => {
+  it("admin dashboard includes Calendar link in nav", () => {
     const html = adminDashboardPage([], OWNER_SESSION);
     expectIncludesAll(html, ['href="/admin/calendar"', "Calendar"]);
   });
@@ -326,7 +326,7 @@ describe("adminCalendarPage availability checker", () => {
     dateFilter: string | null = null,
   ): string => calendarHtml({ availabilityRows: rows, dateFilter });
 
-  test("renders a closed disclosure with a selectable row per listing", () => {
+  it("renders a closed disclosure with a selectable row per listing", () => {
     const html = checkerHtml([
       availabilityRow({ id: 7, name: "Kayak Hire", remaining: 3, total: 5 }),
     ]);
@@ -343,14 +343,14 @@ describe("adminCalendarPage availability checker", () => {
     ]);
   });
 
-  test("marks a sold-out row as danger", () => {
+  it("marks a sold-out row as danger", () => {
     const html = checkerHtml([
       availabilityRow({ id: 8, remaining: 0, total: 2 }),
     ]);
     expectIncludesAll(html, ["0/2", 'class="col-quantity danger"']);
   });
 
-  test("shows Free, From and plain prices", () => {
+  it("shows Free, From and plain prices", () => {
     const html = checkerHtml([
       availabilityRow({ id: 1, unitPrice: 0 }),
       availabilityRow({ canPayMore: true, id: 2, unitPrice: 500 }),
@@ -363,17 +363,17 @@ describe("adminCalendarPage availability checker", () => {
     ]);
   });
 
-  test("includes the selected date as a hidden start_date field", () => {
+  it("includes the selected date as a hidden start_date field", () => {
     const html = checkerHtml([availabilityRow()], "2026-03-15");
     expectIncludesAll(html, ['name="start_date"', 'value="2026-03-15"']);
   });
 
-  test("omits start_date when no date is selected", () => {
+  it("omits start_date when no date is selected", () => {
     const html = checkerHtml([availabilityRow()]);
     assert(!html.includes('name="start_date"'));
   });
 
-  test("shows a fallback when there are no bookable listings", () => {
+  it("shows a fallback when there are no bookable listings", () => {
     const html = checkerHtml([]);
     expectIncludesAll(html, ["Check availability", "No available listings"]);
   });

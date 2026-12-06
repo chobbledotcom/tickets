@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,7 +31,7 @@ const fetchVideo = (slug: string): Promise<Response> =>
   );
 
 describeWithEnv("local guide videos", { db: true }, () => {
-  test("shows the camera link for a local video", async () => {
+  it("shows the camera link for a local video", async () => {
     using _env = withEnv({ GUIDE_VIDEOS: mapFor("create-a-listing") });
     const app = createApp(inProcess);
     await app.logIn();
@@ -44,7 +44,7 @@ describeWithEnv("local guide videos", { db: true }, () => {
     ]);
   });
 
-  test("serves the recorded MP4 that the map names", async () => {
+  it("serves the recorded MP4 that the map names", async () => {
     const slug = newSlug();
     await Deno.mkdir(guideDir(slug), { recursive: true });
     await Deno.writeFile(`${guideDir(slug)}/guide.mp4`, VIDEO);
@@ -60,13 +60,13 @@ describeWithEnv("local guide videos", { db: true }, () => {
     }
   });
 
-  test("answers 404 when the map names no video", async () => {
+  it("answers 404 when the map names no video", async () => {
     using _env = withEnv({ GUIDE_VIDEOS: undefined });
 
     expect((await fetchVideo("create-a-listing")).status).toBe(404);
   });
 
-  test("answers 404 when the map names a CDN video", async () => {
+  it("answers 404 when the map names a CDN video", async () => {
     const slug = newSlug();
     using _env = withEnv({
       GUIDE_VIDEOS: mapFor(slug, "https://cdn.example.com/guides/x.mp4"),
@@ -75,14 +75,14 @@ describeWithEnv("local guide videos", { db: true }, () => {
     expect((await fetchVideo(slug)).status).toBe(404);
   });
 
-  test("answers 404 when the recorder left no file", async () => {
+  it("answers 404 when the recorder left no file", async () => {
     const slug = newSlug();
     using _env = withEnv({ GUIDE_VIDEOS: mapFor(slug) });
 
     expect((await fetchVideo(slug)).status).toBe(404);
   });
 
-  test("fails loudly when the local path is not a directory", async () => {
+  it("fails loudly when the local path is not a directory", async () => {
     const slug = newSlug();
     await Deno.mkdir(GUIDES, { recursive: true });
     await Deno.writeFile(guideDir(slug), VIDEO);

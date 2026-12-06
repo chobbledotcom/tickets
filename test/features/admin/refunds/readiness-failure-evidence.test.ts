@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   processRefundBatch,
   type RefundRunDependencies,
@@ -41,7 +41,7 @@ const runPreparationCrash = async (
 describeWithEnv("admin refund readiness failure evidence", { db: true }, () => {
   setupErrorSpy();
 
-  test("carries a returned sibling observation when another read fails", async () => {
+  it("carries a returned sibling observation when another read fails", async () => {
     const returned = await canonicalTagged(
       "returned",
       "stripe",
@@ -90,7 +90,7 @@ describeWithEnv("admin refund readiness failure evidence", { db: true }, () => {
     ]);
   });
 
-  test("protects a known return before readiness itself throws", async () => {
+  it("protects a known return before readiness itself throws", async () => {
     const reference = await canonicalTagged(
       "known_return",
       "stripe",
@@ -112,7 +112,7 @@ describeWithEnv("admin refund readiness failure evidence", { db: true }, () => {
     expect(claim.released).toEqual([reference.rowSessionIds]);
   });
 
-  test("releases the checking fence when readiness itself throws", async () => {
+  it("releases the checking fence when readiness itself throws", async () => {
     const reference = await canonicalTagged(
       "unread_throw",
       "stripe",

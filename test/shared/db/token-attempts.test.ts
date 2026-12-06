@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
 import { queryOne } from "#db/client.ts";
@@ -34,12 +34,12 @@ const rawRow = async (ip: string): Promise<{ ip: string } | null> =>
 
 describeWithEnv("db > token-attempts", { db: true }, () => {
   describe("isTokenRateLimited", () => {
-    test("returns false for new IP", async () => {
+    it("returns false for new IP", async () => {
       const limited = await isTokenRateLimited("10.0.0.1");
       expect(limited).toBe(false);
     });
 
-    test("returns true after MAX_TOKEN_404S distinct failures", async () => {
+    it("returns true after MAX_TOKEN_404S distinct failures", async () => {
       const ip = "10.0.0.2";
       const locked = await recordTokenFailure(
         ip,
@@ -49,7 +49,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(true);
     });
 
-    test("resets expired lockout and returns false", async () => {
+    it("resets expired lockout and returns false", async () => {
       const ip = "10.0.0.3";
       using time = new FakeTime(1_800_000_000_000);
       await recordTokenFailure(ip, makeTokens("tok-b", MAX_TOKEN_404S));
@@ -59,7 +59,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(false);
     });
 
-    test("deletes the stored row when an expired lockout is checked", async () => {
+    it("deletes the stored row when an expired lockout is checked", async () => {
       const ip = "10.0.0.11";
       using time = new FakeTime(1_800_000_000_000);
       await recordTokenFailure(ip, makeTokens("exp", MAX_TOKEN_404S));
@@ -76,7 +76,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
   });
 
   describe("recordTokenFailure", () => {
-    test("does not lock below threshold", async () => {
+    it("does not lock below threshold", async () => {
       const ip = "10.0.0.4";
       const locked = await recordTokenFailure(
         ip,
@@ -86,7 +86,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(false);
     });
 
-    test("repeat failures on the same token do not count toward the limit", async () => {
+    it("repeat failures on the same token do not count toward the limit", async () => {
       const ip = "10.0.0.5";
       for (let i = 0; i < MAX_TOKEN_404S + 3; i++) {
         const locked = await recordTokenFailure(ip, ["same-token"]);
@@ -95,7 +95,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(false);
     });
 
-    test("locks on the Nth distinct token across multiple calls", async () => {
+    it("locks on the Nth distinct token across multiple calls", async () => {
       const ip = "10.0.0.6";
       for (let i = 0; i < MAX_TOKEN_404S - 1; i++) {
         const locked = await recordTokenFailure(ip, [`d-${i}`]);
@@ -105,7 +105,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(finalLocked).toBe(true);
     });
 
-    test("ignores attempts older than TOKEN_WINDOW_MS", async () => {
+    it("ignores attempts older than TOKEN_WINDOW_MS", async () => {
       const ip = "10.0.0.7";
       using time = new FakeTime(1_800_000_000_000);
       for (let i = 0; i < MAX_TOKEN_404S - 1; i++) {
@@ -119,14 +119,14 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(false);
     });
 
-    test("empty token list is a no-op", async () => {
+    it("empty token list is a no-op", async () => {
       const ip = "10.0.0.8";
       const locked = await recordTokenFailure(ip, []);
       expect(locked).toBe(false);
       expect(await isTokenRateLimited(ip)).toBe(false);
     });
 
-    test("a failure recorded while locked keeps the lockout", async () => {
+    it("a failure recorded while locked keeps the lockout", async () => {
       const ip = "10.0.0.13";
       await recordTokenFailure(ip, makeTokens("lock", MAX_TOKEN_404S));
       expect(await isTokenRateLimited(ip)).toBe(true);
@@ -137,7 +137,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(true);
     });
 
-    test("concurrent failures each count their distinct token", async () => {
+    it("concurrent failures each count their distinct token", async () => {
       const ip = "10.0.0.12";
 
       const results = await Promise.all(
@@ -154,7 +154,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
       expect(await isTokenRateLimited(ip)).toBe(true);
     });
 
-    test("locks when a single request supplies MAX_TOKEN_404S distinct tokens", async () => {
+    it("locks when a single request supplies MAX_TOKEN_404S distinct tokens", async () => {
       const ip = "10.0.0.9";
       const locked = await recordTokenFailure(
         ip,
@@ -165,7 +165,7 @@ describeWithEnv("db > token-attempts", { db: true }, () => {
   });
 
   describe("clearTokenAttempts", () => {
-    test("removes tracked attempts for an IP", async () => {
+    it("removes tracked attempts for an IP", async () => {
       const ip = "10.0.0.10";
       await recordTokenFailure(ip, makeTokens("clr", MAX_TOKEN_404S));
       expect(await isTokenRateLimited(ip)).toBe(true);

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { invalidateInitDbCache, resetDatabase } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
@@ -49,7 +49,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         await createTestDb();
       });
 
-      test("returns not-activated page for home when setup is incomplete", async () => {
+      it("returns not-activated page for home when setup is incomplete", async () => {
         const response = await handleRequest(mockRequest("/"));
         await expectHtmlResponse(
           response,
@@ -58,7 +58,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         );
       });
 
-      test("the not-activated response waits for the version prefetch to settle", async () => {
+      it("the not-activated response waits for the version prefetch to settle", async () => {
         // An unactivated site never reaches loadKeys, so the pending-work
         // flush must settle the prefetch before the 503 goes out (the edge
         // runtime kills queries that outlive the response).
@@ -101,7 +101,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         }
       });
 
-      test("does not probe the settings version before setup bootstraps the schema", async () => {
+      it("does not probe the settings version before setup bootstraps the schema", async () => {
         // On a setup path the settings table may not exist yet, and the
         // request cache would share a still-pending probe failure with the
         // loadKeys read that renders the page.
@@ -127,7 +127,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         ).toEqual([]);
       });
 
-      test("returns not-activated page without bootstrapping a missing settings table", async () => {
+      it("returns not-activated page without bootstrapping a missing settings table", async () => {
         await resetToBrandNewDatabase();
 
         const response = await handleRequest(mockRequest("/"));
@@ -141,7 +141,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         expect(await settingsTableExists()).toBe(false);
       });
 
-      test("returns not-activated page without bootstrapping an empty settings table", async () => {
+      it("returns not-activated page without bootstrapping an empty settings table", async () => {
         await resetToBrandNewDatabase();
         await createEmptySettingsTable();
 
@@ -155,7 +155,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         await assertSchemaEmpty();
       });
 
-      test("returns not-activated page for admin when setup is incomplete", async () => {
+      it("returns not-activated page for admin when setup is incomplete", async () => {
         const response = await handleRequest(mockRequest("/admin/"));
         await expectHtmlResponse(
           response,
@@ -164,13 +164,13 @@ describeWithEnv("server (setup)", { db: true }, () => {
         );
       });
 
-      test("health check still works", async () => {
+      it("health check still works", async () => {
         const response = await handleRequest(mockRequest("/health"));
         expect(response.status).toBe(200);
         expect(await response.text()).toBe("Up :)");
       });
 
-      test("health check works without a settings table", async () => {
+      it("health check works without a settings table", async () => {
         await resetToBrandNewDatabase();
 
         const response = await handleRequest(mockRequest("/health"));
@@ -179,7 +179,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         expect(await settingsTableExists()).toBe(false);
       });
 
-      test("static assets work without a settings table", async () => {
+      it("static assets work without a settings table", async () => {
         await resetToBrandNewDatabase();
 
         const response = await handleRequest(mockRequest("/style.css"));
@@ -192,7 +192,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         expect(await settingsTableExists()).toBe(false);
       });
 
-      test("custom.css is served as a stylesheet, not the HTML system page", async () => {
+      it("custom.css is served as a stylesheet, not the HTML system page", async () => {
         // The layout links /custom.css on the not-activated page itself, so the
         // asset must stay text/css even before setup — an HTML fallback trips
         // the browser's strict MIME check.
@@ -208,7 +208,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         expect(await response.text()).toBe("");
       });
 
-      test("health and static assets work when settings DB cannot be read", async () => {
+      it("health and static assets work when settings DB cannot be read", async () => {
         const { stub } = await import("@std/testing/mock");
         const executeStub = stub(getDb(), "execute", () =>
           Promise.reject(new Error("db unavailable")),
@@ -230,7 +230,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         }
       });
 
-      test("returns the temporary status page when settings DB cannot be read", async () => {
+      it("returns the temporary status page when settings DB cannot be read", async () => {
         const { stub } = await import("@std/testing/mock");
         // Drop the per-isolate "ready" cache so initDb really runs and the
         // generic DB failure propagates through initializeDatabaseForPath.
@@ -254,7 +254,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         }
       });
 
-      test("GET /setup/ bootstraps a database with no settings table", async () => {
+      it("GET /setup/ bootstraps a database with no settings table", async () => {
         await resetToBrandNewDatabase();
 
         const response = await handleRequest(mockRequest("/setup/"));
@@ -263,7 +263,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         expect(await settingsTableExists()).toBe(true);
       });
 
-      test("GET /setup/ bootstraps an empty settings table with schema markers", async () => {
+      it("GET /setup/ bootstraps an empty settings table with schema markers", async () => {
         await resetToBrandNewDatabase();
         await createEmptySettingsTable();
 
@@ -278,7 +278,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
         ]);
       });
 
-      test("POST /setup/ returns 503 when completeSetup fails", async () => {
+      it("POST /setup/ returns 503 when completeSetup fails", async () => {
         const { stub } = await import("@std/testing/mock");
         const { settings } = await import("#db/settings.ts");
 

@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { buildOgTags } from "#templates/public/reservations/og-tags.ts";
 
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
@@ -10,7 +10,7 @@ describe("buildOgTags", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("includes title, type, and url", () => {
+  it("includes title, type, and url", () => {
     const html = buildOgTags(
       {
         description: "",
@@ -27,7 +27,7 @@ describe("buildOgTags", () => {
     ]);
   });
 
-  test("includes description when present", () => {
+  it("includes description when present", () => {
     const html = buildOgTags(
       {
         description: "Come join us",
@@ -43,7 +43,7 @@ describe("buildOgTags", () => {
     );
   });
 
-  test("excludes description when empty", () => {
+  it("excludes description when empty", () => {
     const html = buildOgTags(
       {
         description: "",
@@ -56,7 +56,7 @@ describe("buildOgTags", () => {
     assert(!html.includes("og:description"));
   });
 
-  test("includes image when present", () => {
+  it("includes image when present", () => {
     const html = buildOgTags(
       {
         description: "",
@@ -72,7 +72,7 @@ describe("buildOgTags", () => {
     );
   });
 
-  test("excludes image when empty", () => {
+  it("excludes image when empty", () => {
     const html = buildOgTags(
       {
         description: "",
@@ -85,7 +85,7 @@ describe("buildOgTags", () => {
     assert(!html.includes("og:image"));
   });
 
-  test("escapes HTML in listing name", () => {
+  it("escapes HTML in listing name", () => {
     const html = buildOgTags(
       {
         description: "",

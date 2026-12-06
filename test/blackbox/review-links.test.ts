@@ -2,7 +2,7 @@
  *  to, and its link goes when the review or the record goes. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -33,7 +33,7 @@ const linkValues = (html: string) =>
   );
 
 describeWithEnv("linked reviews", { db: true }, () => {
-  test("shows a linked review on each kind of page", () =>
+  it("shows a linked review on each kind of page", () =>
     withReviews(async (app) => {
       const listing = await createTestListing({ name: "Linked product" });
       const unlinked = await createTestListing({ name: "Unlinked product" });
@@ -108,7 +108,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect((await app.get("/reviews")).status).toBe(404);
     }));
 
-  test("groups the link choices in review editor order", () =>
+  it("groups the link choices in review editor order", () =>
     withReviews(async (app) => {
       const group = await createTestGroup({ name: "Linkable category" });
       const listing = await createTestListing({
@@ -136,7 +136,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       ]);
     }));
 
-  test("starts with linked listings and keeps extra choices in More listings", () =>
+  it("starts with linked listings and keeps extra choices in More listings", () =>
     withReviews(async (app) => {
       const initial = await Array.fromAsync([1, 2, 3, 4, 5, 6], (number) =>
         createTestListing({ name: `Listing ${number}` }),
@@ -165,7 +165,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       ]);
     }));
 
-  test("orders groups and news newest first", () =>
+  it("orders groups and news newest first", () =>
     withReviews(async (app) => {
       const groupA = await createTestGroup({ name: "Group A" });
       const groupB = await createTestGroup({ name: "Group B" });
@@ -181,7 +181,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       ]);
     }));
 
-  test("uses the admin order for listings and pages", () =>
+  it("uses the admin order for listings and pages", () =>
     withReviews(async (app) => {
       const alpha = await createTestListing({ name: "Alpha" });
       const bravo = await createTestListing({ name: "Bravo" });
@@ -216,7 +216,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       ]);
     }));
 
-  test("uses the listing date tiers before names at the same admin place", () =>
+  it("uses the listing date tiers before names at the same admin place", () =>
     withReviews(async (app) => {
       const daily = await createDailyTestListing({ name: "A daily listing" });
       const later = await createTestListing({
@@ -235,7 +235,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       );
     }));
 
-  test("moves a review from one product to another", () =>
+  it("moves a review from one product to another", () =>
     withReviews(async (app) => {
       const first = await linkedProduct(
         app,
@@ -271,7 +271,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       );
     }));
 
-  test("refuses a link to a record that is gone", () =>
+  it("refuses a link to a record that is gone", () =>
     withReviews(async (app) => {
       const refused = await follow(
         app,
@@ -291,7 +291,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
       expect((await app.get("/reviews")).status).toBe(404);
     }));
 
-  test("removing a review or its product drops the link", () =>
+  it("removing a review or its product drops the link", () =>
     withReviews(async (app) => {
       const deletedUrl = reviewUrl("product-gone");
       const stayingUrl = reviewUrl("review-gone");

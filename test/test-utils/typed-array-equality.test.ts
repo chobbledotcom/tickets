@@ -6,66 +6,66 @@
  */
 import { Buffer } from "node:buffer";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import "#test-utils/typed-array-equality.ts";
 
 describe("fast byte-array comparison", () => {
   const bytes = (...values: number[]) => Uint8Array.from(values);
 
-  test("equal byte arrays match", () => {
+  it("equal byte arrays match", () => {
     expect(bytes(1, 2, 3)).toEqual(bytes(1, 2, 3));
   });
 
-  test("differing contents do not match", () => {
+  it("differing contents do not match", () => {
     expect(bytes(1, 2, 3)).not.toEqual(bytes(1, 9, 3));
   });
 
-  test("differing lengths do not match", () => {
+  it("differing lengths do not match", () => {
     expect(bytes(1, 2)).not.toEqual(bytes(1, 2, 3));
   });
 
-  test("empty arrays match", () => {
+  it("empty arrays match", () => {
     expect(new Uint8Array(0)).toEqual(new Uint8Array(0));
   });
 
   // The built-in refuses these too, by comparing "[object Uint8Array]" against
   // "[object Int8Array]". The fast path must not become more generous.
-  test("two kinds holding the same numbers do not match", () => {
+  it("two kinds holding the same numbers do not match", () => {
     expect(bytes(1, 2)).not.toEqual(Int8Array.from([1, 2]));
   });
 
   // The built-in refuses these pairs as well, so answering `false` for them
   // keeps the fast path in step with it rather than tightening anything.
-  test("a subclass does not match the plain kind it extends", () => {
+  it("a subclass does not match the plain kind it extends", () => {
     class Sub extends Uint8Array {}
     expect(Sub.from([1, 2])).not.toEqual(bytes(1, 2));
   });
 
-  test("a Buffer does not match a byte array of the same numbers", () => {
+  it("a Buffer does not match a byte array of the same numbers", () => {
     expect(Buffer.from([1, 2])).not.toEqual(bytes(1, 2));
   });
 
-  test("a byte array does not match a plain array of the same numbers", () => {
+  it("a byte array does not match a plain array of the same numbers", () => {
     expect(bytes(1, 2)).not.toEqual([1, 2]);
   });
 
   // A view compares by the bytes it shows, not by the buffer it was cut from.
-  test("a subarray matches a standalone array of the bytes it shows", () => {
+  it("a subarray matches a standalone array of the bytes it shows", () => {
     expect(bytes(9, 1, 2).subarray(1)).toEqual(bytes(1, 2));
   });
 
-  test("two subarrays of one buffer match only where they overlap", () => {
+  it("two subarrays of one buffer match only where they overlap", () => {
     const buffer = bytes(1, 2, 1, 2);
     expect(buffer.subarray(0, 2)).toEqual(buffer.subarray(2));
     expect(buffer.subarray(0, 2)).not.toEqual(buffer.subarray(1, 3));
   });
 
-  test("wider integer kinds compare by value", () => {
+  it("wider integer kinds compare by value", () => {
     expect(Uint32Array.from([1, 70000])).toEqual(Uint32Array.from([1, 70000]));
     expect(Uint32Array.from([70000])).not.toEqual(Uint32Array.from([70001]));
   });
 
-  test("bigint kinds compare by value", () => {
+  it("bigint kinds compare by value", () => {
     expect(BigInt64Array.from([1n, -2n])).toEqual(
       BigInt64Array.from([1n, -2n]),
     );
@@ -79,16 +79,16 @@ describe("fast byte-array comparison", () => {
   // one — a fast path that named only the kinds it knew about would read it
   // as raw bytes and call these pairs unequal.
   for (const kind of [Float16Array, Float32Array, Float64Array]) {
-    test(`zero and minus zero match in a ${kind.name}`, () => {
+    it(`zero and minus zero match in a ${kind.name}`, () => {
       expect(kind.from([0])).toEqual(kind.from([-0]));
     });
 
-    test(`NaN matches itself in a ${kind.name}`, () => {
+    it(`NaN matches itself in a ${kind.name}`, () => {
       expect(kind.from([Number.NaN])).toEqual(kind.from([Number.NaN]));
     });
   }
 
-  test("differing floats do not match", () => {
+  it("differing floats do not match", () => {
     expect(Float64Array.from([1.5])).not.toEqual(Float64Array.from([1.25]));
     expect(Float32Array.from([1.5])).not.toEqual(Float32Array.from([1.25]));
     expect(Float16Array.from([1.5])).not.toEqual(Float16Array.from([1.25]));
@@ -97,7 +97,7 @@ describe("fast byte-array comparison", () => {
   // The one place this differs from the built-in, recorded so it is a known
   // trade rather than a surprise: telling these apart needs the `Object.keys`
   // call that makes the built-in slow in the first place.
-  test("extra properties hung off a byte array are not compared", () => {
+  it("extra properties hung off a byte array are not compared", () => {
     const labelled = (label: string) => Object.assign(bytes(1, 2), { label });
 
     expect(labelled("a")).toEqual(labelled("b"));
@@ -105,7 +105,7 @@ describe("fast byte-array comparison", () => {
 
   // The tester answers only for pairs of typed arrays, so everything else
   // keeps the comparison it always had.
-  test("values that are not typed arrays are compared as before", () => {
+  it("values that are not typed arrays are compared as before", () => {
     expect({ a: 1, b: [1, 2] }).toEqual({ a: 1, b: [1, 2] });
     expect(new Map([[1, "a"]])).toEqual(new Map([[1, "a"]]));
     expect({ a: 1 }).not.toEqual({ a: 2 });
@@ -114,19 +114,19 @@ describe("fast byte-array comparison", () => {
     );
   });
 
-  test("a byte array nested in an object is compared by its contents", () => {
+  it("a byte array nested in an object is compared by its contents", () => {
     expect({ blob: bytes(1, 2) }).toEqual({ blob: bytes(1, 2) });
     expect({ blob: bytes(1, 2) }).not.toEqual({ blob: bytes(1, 3) });
   });
 
   // Asymmetric matchers are resolved before any equality tester runs, so they
   // still win over the fast path.
-  test("an asymmetric matcher still matches a byte array", () => {
+  it("an asymmetric matcher still matches a byte array", () => {
     expect(bytes(1, 2)).toEqual(expect.any(Uint8Array));
     expect({ blob: bytes(1, 2) }).toEqual({ blob: expect.any(Uint8Array) });
   });
 
-  test("every matcher built on deep comparison gets the fast path", () => {
+  it("every matcher built on deep comparison gets the fast path", () => {
     expect(bytes(1, 2)).toStrictEqual(bytes(1, 2));
     expect([bytes(1, 2)]).toContainEqual(bytes(1, 2));
     expect([bytes(1, 2)]).not.toContainEqual(bytes(1, 3));

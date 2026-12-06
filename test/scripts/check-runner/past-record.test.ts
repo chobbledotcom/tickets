@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { findingsPastRecord, type RecordWords } from "#scripts/check-runner.ts";
 import { REGISTRIES } from "#scripts/registry-ratchet/registries.ts";
 
@@ -50,12 +50,12 @@ const LINE_CASES: Record<string, [number, number | null, number[]]> = {
 
 describe("findingsPastRecord", () => {
   for (const [name, [count, recorded, lines]] of Object.entries(LINE_CASES)) {
-    test(name, () => {
+    it(name, () => {
       expect(findings(count, recorded).map(({ line }) => line)).toEqual(lines);
     });
   }
 
-  test("asks for the entry of an empty file to go", () => {
+  it("asks for the entry of an empty file to go", () => {
     expect(findings(0, 2)).toEqual([
       finding(
         "stale-entry",
@@ -65,7 +65,7 @@ describe("findingsPastRecord", () => {
     ]);
   });
 
-  test("asks for the record when the count has fallen", () => {
+  it("asks for the record when the count has fallen", () => {
     expect(findings(1, 3)).toEqual([
       finding(
         "improved",

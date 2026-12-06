@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   squareConnectionAnswer,
   stripeConnectionAnswer,
@@ -19,12 +19,12 @@ const stripeResult = (
 });
 
 describe("stripeConnectionAnswer", () => {
-  test("names a valid key with its mode", () => {
+  it("names a valid key with its mode", () => {
     const answer = stripeConnectionAnswer(stripeResult({}));
     expect(answer.lines[0]).toBe("API Key: Valid (test mode)");
   });
 
-  test("names an invalid key, with its reason when there is one", () => {
+  it("names an invalid key, with its reason when there is one", () => {
     const withReason = stripeConnectionAnswer(
       stripeResult({ apiKey: { error: "rate limited", valid: false } }),
     );
@@ -35,7 +35,7 @@ describe("stripeConnectionAnswer", () => {
     expect(bare.lines[0]).toBe("API Key: Invalid");
   });
 
-  test("reports a webhook error instead of listing endpoints", () => {
+  it("reports a webhook error instead of listing endpoints", () => {
     const answer = stripeConnectionAnswer(
       stripeResult({ webhookError: "key revoked" }),
     );
@@ -45,7 +45,7 @@ describe("stripeConnectionAnswer", () => {
     ]);
   });
 
-  test("says so when no webhook endpoint is configured", () => {
+  it("says so when no webhook endpoint is configured", () => {
     const answer = stripeConnectionAnswer(stripeResult({}));
     expect(answer.lines).toEqual([
       "API Key: Valid (test mode)",
@@ -53,7 +53,7 @@ describe("stripeConnectionAnswer", () => {
     ]);
   });
 
-  test("lists each endpoint, marking the one this site created", () => {
+  it("lists each endpoint, marking the one this site created", () => {
     const answer = stripeConnectionAnswer(
       stripeResult({
         ok: true,
@@ -97,7 +97,7 @@ const squareResult = (
 });
 
 describe("squareConnectionAnswer", () => {
-  test("names the token, the place, and the webhook key", () => {
+  it("names the token, the place, and the webhook key", () => {
     const answer = squareConnectionAnswer(
       squareResult({
         location: {
@@ -118,7 +118,7 @@ describe("squareConnectionAnswer", () => {
     ]);
   });
 
-  test("falls back to the location id and skips an absent status", () => {
+  it("falls back to the location id and skips an absent status", () => {
     const answer = squareConnectionAnswer(
       squareResult({
         location: { configured: true, locationId: "L2", name: "" },
@@ -127,7 +127,7 @@ describe("squareConnectionAnswer", () => {
     expect(answer.lines[1]).toBe("Location: L2");
   });
 
-  test("names a missing location, with its reason when there is one", () => {
+  it("names a missing location, with its reason when there is one", () => {
     const withReason = squareConnectionAnswer(
       squareResult({
         location: { configured: false, error: "Location ID not found" },
@@ -140,14 +140,14 @@ describe("squareConnectionAnswer", () => {
     expect(bare.lines[1]).toBe("Location: Not configured");
   });
 
-  test("names a missing webhook key", () => {
+  it("names a missing webhook key", () => {
     const answer = squareConnectionAnswer(
       squareResult({ webhook: { configured: false, error: "no key" } }),
     );
     expect(answer.lines[2]).toBe("Webhook: Not configured - no key");
   });
 
-  test("names an invalid token with its reason", () => {
+  it("names an invalid token with its reason", () => {
     const answer = squareConnectionAnswer(
       squareResult({ accessToken: { error: "expired", valid: false } }),
     );
@@ -166,7 +166,7 @@ const sumupResult = (
 });
 
 describe("sumupConnectionAnswer", () => {
-  test("names the key without a mode, the merchant, and a supported currency", () => {
+  it("names the key without a mode, the merchant, and a supported currency", () => {
     const answer = sumupConnectionAnswer(
       sumupResult({
         merchant: { configured: true, merchantCode: "MCODE" },
@@ -181,14 +181,14 @@ describe("sumupConnectionAnswer", () => {
     ]);
   });
 
-  test("a rejected key answers with the key line alone", () => {
+  it("a rejected key answers with the key line alone", () => {
     const answer = sumupConnectionAnswer(
       sumupResult({ apiKey: { error: "unauthorized", valid: false } }),
     );
     expect(answer.lines).toEqual(["API Key: Invalid - unauthorized"]);
   });
 
-  test("names a missing merchant, with its reason when there is one", () => {
+  it("names a missing merchant, with its reason when there is one", () => {
     const withReason = sumupConnectionAnswer(
       sumupResult({ merchant: { configured: false, error: "not found" } }),
     );
@@ -197,7 +197,7 @@ describe("sumupConnectionAnswer", () => {
     expect(bare.lines[1]).toBe("Merchant: Not configured");
   });
 
-  test("names a currency SumUp does not support", () => {
+  it("names a currency SumUp does not support", () => {
     const answer = sumupConnectionAnswer(
       sumupResult({ currency: { code: "XYZ", supported: false } }),
     );

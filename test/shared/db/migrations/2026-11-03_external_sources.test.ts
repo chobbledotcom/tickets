@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import externalSourcesMigration from "#db/migrations/2026-11-03_external_sources.ts";
 import { applySchemaChanges, syncIndexes } from "#db/migrations/schema-sync.ts";
@@ -43,7 +43,7 @@ describeWithEnv(
   "db > migrations > 2026-11-03_external_sources",
   { db: true },
   () => {
-    test("declares its identity, tables, and indexes", () => {
+    it("declares its identity, tables, and indexes", () => {
       const migration = externalSourcesMigration(context);
       expect({
         description: migration.description,
@@ -64,7 +64,7 @@ describeWithEnv(
       });
     });
 
-    test("adds the feature as off to a setting written before this release", async () => {
+    it("adds the feature as off to a setting written before this release", async () => {
       await storeFeatures(settingFromPreviousRelease());
 
       await runMigration();
@@ -75,7 +75,7 @@ describeWithEnv(
       });
     });
 
-    test("keeps a stored choice for the feature", async () => {
+    it("keeps a stored choice for the feature", async () => {
       await storeFeatures(
         JSON.stringify({ ...parseEnabledFeatures(""), externalSources: true }),
       );
@@ -88,7 +88,7 @@ describeWithEnv(
       });
     });
 
-    test("runs on a site upgrading from the previous release", async () => {
+    it("runs on a site upgrading from the previous release", async () => {
       await storeFeatures(settingFromPreviousRelease());
       await simulateUpgradeFromRelease(
         "Store every listing's contact fields as trimmed, comma-joined tokens.",
@@ -104,7 +104,7 @@ describeWithEnv(
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
     });
 
-    test("widens installed link kinds without losing stored links or indexes", async () => {
+    it("widens installed link kinds without losing stored links or indexes", async () => {
       await execute(sql`DROP TABLE external_source_links`);
       await execute(sql`
         CREATE TABLE external_source_links (

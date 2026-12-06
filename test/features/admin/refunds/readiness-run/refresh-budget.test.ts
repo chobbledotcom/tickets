@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { refundReadinessSubrequestCost } from "#routes/admin/refunds/budget.ts";
 import type { RowClaim } from "#routes/admin/refunds/claim.ts";
@@ -110,7 +110,7 @@ describeWithEnv(
   "admin refund refresh > whole-command budget",
   { db: true },
   () => {
-    test("refuses a merged payment set before claiming rows or reading providers", async () => {
+    it("refuses a merged payment set before claiming rows or reading providers", async () => {
       const claimed = countedClaim();
 
       const run = await runRefusedRefresh(
@@ -124,7 +124,7 @@ describeWithEnv(
       expect(run.providerReads).toBe(0);
     });
 
-    test("refuses an exact row set that grows beyond the limit inside the claim", async () => {
+    it("refuses an exact row set that grows beyond the limit inside the claim", async () => {
       const granted = grantingRowClaim();
       const claim: RowClaim = {
         claim: ([attendee], admit) => {
@@ -149,7 +149,7 @@ describeWithEnv(
       expect(granted.released).toEqual([]);
     });
 
-    test("rechecks remaining room immediately before its provider reads", async () => {
+    it("rechecks remaining room immediately before its provider reads", async () => {
       const recheckReferences = references(1, "recheck");
       const granted = grantingRowClaim(new Map([[25, ["session_recheck_0"]]]));
       const claim: RowClaim = {
@@ -181,7 +181,7 @@ describeWithEnv(
       expect(granted.released).toEqual([["session_recheck_0"]]);
     });
 
-    test("reserves settlement before a route-sized refresh can claim rows", async () => {
+    it("reserves settlement before a route-sized refresh can claim rows", async () => {
       await settings.update.stripe.secretKey("sk_test_refresh_budget");
       const claimed = countedClaim(6);
       let providerReads = 0;
@@ -207,7 +207,7 @@ describeWithEnv(
       expect(providerReads).toBe(0);
     });
 
-    test("admits two independently retryable observations", async () => {
+    it("admits two independently retryable observations", async () => {
       const run = await runCountedRefresh(27, 2);
 
       expect(run.result).toMatchObject({ kind: "not_ready" });
@@ -215,7 +215,7 @@ describeWithEnv(
       expect(run.providerReads).toBe(1);
     });
 
-    test("refuses eight independently retryable observations before provider reads", async () => {
+    it("refuses eight independently retryable observations before provider reads", async () => {
       const run = await runCountedRefresh(29, 8);
 
       expect(run.result).toEqual(REFUSED);
@@ -223,7 +223,7 @@ describeWithEnv(
       expect(run.providerReads).toBe(0);
     });
 
-    test("admits one observation with its complete statement envelope", async () => {
+    it("admits one observation with its complete statement envelope", async () => {
       const run = await runCountedRefresh(28, 1);
 
       expect(run.result).toMatchObject({ kind: "not_ready" });

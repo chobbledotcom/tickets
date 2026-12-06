@@ -5,7 +5,7 @@
  * proven for every stored shape rather than a hand-picked few. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   mirroredMoveRefusalOrNull,
   mirrorFor,
@@ -177,13 +177,13 @@ const cellsLandingOnSettled = (): readonly string[] =>
   );
 
 describe("the payment row graph", () => {
-  test("every node is reachable from free", () => {
+  it("every node is reachable from free", () => {
     expect([...graph.reachableFrom("free")].sort()).toEqual(
       ROW_NODES.map(({ id }) => id).sort(),
     );
   });
 
-  test("every live node can come free", () => {
+  it("every live node can come free", () => {
     for (const node of LIVE_NODES) {
       expect(
         graph.reachableFrom(node.id).has("free"),
@@ -192,7 +192,7 @@ describe("the payment row graph", () => {
     }
   });
 
-  test("every shape of a live node has its own way out", () => {
+  it("every shape of a live node has its own way out", () => {
     for (const node of LIVE_NODES) {
       for (const { tag } of node.reps) {
         const hasExit = ROW_EVENTS.some(
@@ -203,7 +203,7 @@ describe("the payment row graph", () => {
     }
   });
 
-  test("the one clearer drops each kind of work from every node holding it", () => {
+  it("the one clearer drops each kind of work from every node holding it", () => {
     for (const [field, entry] of Object.entries(PAYMENT_ROW_LIFECYCLE)) {
       expect(entry.clearedBy, field).toBe("settleAttendeeRows");
       for (const node of ROW_NODES) {
@@ -213,7 +213,7 @@ describe("the payment row graph", () => {
     }
   });
 
-  test("a terminal outcome is sealed off from live work", () => {
+  it("a terminal outcome is sealed off from live work", () => {
     for (const node of LIVE_NODES) {
       for (const { tag } of node.reps) {
         expect(
@@ -228,7 +228,7 @@ describe("the payment row graph", () => {
     ]);
   });
 
-  test("the lifecycle's words hold for every stored shape", () => {
+  it("the lifecycle's words hold for every stored shape", () => {
     for (const node of ROW_NODES) {
       const facts = NODE_FACTS[node.id];
       for (const { state, tag } of node.reps) {
@@ -245,7 +245,7 @@ describe("the payment row graph", () => {
     }
   });
 
-  test("the words and the stored record always agree", () => {
+  it("the words and the stored record always agree", () => {
     for (const node of ROW_NODES) {
       for (const { state, tag } of node.reps) {
         for (const providerWork of [false, true]) {

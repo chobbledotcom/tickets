@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -11,7 +11,7 @@ describeWithEnv(
   "createEdgeScript",
   { env: { BUNNY_API_KEY: "test-bunny-key", BUNNY_SCRIPT_ID: "99" } },
   () => {
-    test("returns script ID, pull zone ID, and hostname on success", async () => {
+    it("returns script ID, pull zone ID, and hostname on success", async () => {
       await withMocks(
         () =>
           stubFetch(
@@ -50,7 +50,7 @@ describeWithEnv(
       );
     });
 
-    test("defaults hostname to empty string when not in response", async () => {
+    it("defaults hostname to empty string when not in response", async () => {
       await withMocks(
         () =>
           stubFetch(
@@ -70,7 +70,7 @@ describeWithEnv(
       );
     });
 
-    test("returns the invalid-response error when no pull zone is linked", async () => {
+    it("returns the invalid-response error when no pull zone is linked", async () => {
       using _fetch = stubFetch(
         new Response(JSON.stringify({ Id: 7, LinkedPullZones: [] })),
       );
@@ -81,7 +81,7 @@ describeWithEnv(
       });
     });
 
-    test("returns error on API failure", async () => {
+    it("returns error on API failure", async () => {
       await withMocks(
         () =>
           stubFetch(
@@ -102,7 +102,7 @@ describeWithEnv(
   "deployScriptCode",
   { env: { BUNNY_API_KEY: "test-key", BUNNY_SCRIPT_ID: "99" } },
   () => {
-    test("uploads code and publishes script", async () => {
+    it("uploads code and publishes script", async () => {
       await withMocks(
         () => stubFetch(() => new Response(null, { status: 204 })),
         async (fetchStub) => {
@@ -130,7 +130,7 @@ describeWithEnv(
       );
     });
 
-    test("deploys to an explicit script id instead of the host's", async () => {
+    it("deploys to an explicit script id instead of the host's", async () => {
       await withMocks(
         () => stubFetch(() => new Response(null, { status: 204 })),
         async (fetchStub) => {
@@ -148,7 +148,7 @@ describeWithEnv(
       );
     });
 
-    test("returns error when code upload fails", async () => {
+    it("returns error when code upload fails", async () => {
       await withMocks(
         () => stubFetch(new Response("Server Error", { status: 500 })),
         async () => {
@@ -161,7 +161,7 @@ describeWithEnv(
       );
     });
 
-    test("returns error when publish fails", async () => {
+    it("returns error when publish fails", async () => {
       await withMocks(
         () =>
           stubFetch(
@@ -184,7 +184,7 @@ describeWithEnv(
   "publishEdgeScript",
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
-    test("publishes script successfully", async () => {
+    it("publishes script successfully", async () => {
       using fetchStub = stubFetch(new Response(null, { status: 204 }));
       const result = await bunnyCdnApi.publishEdgeScript(42);
       expect(result.ok).toBe(true);
@@ -196,7 +196,7 @@ describeWithEnv(
       expect((fetchStub.calls[0]!.args[1] as RequestInit).body).toBe("{}");
     });
 
-    test("returns error on API failure", async () => {
+    it("returns error on API failure", async () => {
       using _fetch = stubFetch(new Response("Server Error", { status: 500 }));
       const result = await bunnyCdnApi.publishEdgeScript(42);
       expectErrorResult(result, "Publish edge script failed");
@@ -208,7 +208,7 @@ describeWithEnv(
   "setEdgeScriptSecret",
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
-    test("sends PUT request with secret payload", async () => {
+    it("sends PUT request with secret payload", async () => {
       using fetchStub = stubFetch(new Response(null, { status: 204 }));
       const result = await bunnyCdnApi.setEdgeScriptSecret(
         42,
@@ -227,7 +227,7 @@ describeWithEnv(
       expect(body.Secret).toBe("libsql://test");
     });
 
-    test("returns error on API failure", async () => {
+    it("returns error on API failure", async () => {
       using _fetch = stubFetch(new Response("Forbidden", { status: 403 }));
       const result = await bunnyCdnApi.setEdgeScriptSecret(
         42,
@@ -243,7 +243,7 @@ describeWithEnv(
   "listEdgeScriptSecrets",
   { env: { BUNNY_API_KEY: "test-bunny-key" } },
   () => {
-    test("returns the secrets reported by the API", async () => {
+    it("returns the secrets reported by the API", async () => {
       const apiSecrets = [
         { Id: 1, LastModified: "2026-01-01T00:00:00Z", Name: "DB_URL" },
         { Id: 2, LastModified: "2026-01-02T00:00:00Z", Name: "NTFY_URL" },
@@ -260,7 +260,7 @@ describeWithEnv(
       );
     });
 
-    test("GETs the script secrets endpoint", async () => {
+    it("GETs the script secrets endpoint", async () => {
       await withMocks(
         () => stubFetch(new Response(JSON.stringify({ Secrets: [] }))),
         async (fetchStub) => {
@@ -277,13 +277,13 @@ describeWithEnv(
       );
     });
 
-    test("treats a null Secrets array as empty", async () => {
+    it("treats a null Secrets array as empty", async () => {
       using _fetch = stubFetch(new Response(JSON.stringify({ Secrets: null })));
       const result = await bunnyCdnApi.listEdgeScriptSecrets(42);
       expect(result).toEqual({ ok: true, secrets: [] });
     });
 
-    test("returns error on API failure", async () => {
+    it("returns error on API failure", async () => {
       using _fetch = stubFetch(new Response("Forbidden", { status: 403 }));
       const result = await bunnyCdnApi.listEdgeScriptSecrets(42);
       expectErrorResult(result, "List secrets failed (403)");

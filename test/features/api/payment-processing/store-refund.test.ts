@@ -2,7 +2,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { requirePublicStatusId } from "#db/attendee-statuses.ts";
@@ -47,7 +47,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
   checkPaymentSeam();
 
   describe("when the money could be sent back", () => {
-    test("fences the placeholder from merging until its refund record is complete", async () => {
+    it("fences the placeholder from merging until its refund record is complete", async () => {
       let attendeeId = 0;
       await withRefundMock(
         async (request) => {
@@ -77,7 +77,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       );
     });
 
-    test("tells the customer their details were saved", async () => {
+    it("tells the customer their details were saved", async () => {
       await withRefundMock(refundCompletes, async () => {
         const { result } = await storedPlaceholder("cs_refunded");
         expect(result.error).toBe(
@@ -86,14 +86,14 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       });
     });
 
-    test("records that the refund happened", async () => {
+    it("records that the refund happened", async () => {
       await withRefundMock(refundCompletes, async () => {
         const { result } = await storedPlaceholder("cs_refunded_flag");
         expect(result.refunded).toBe(true);
       });
     });
 
-    test("replays the completed refund instead of its pending placeholder", async () => {
+    it("replays the completed refund instead of its pending placeholder", async () => {
       await withRefundMock(refundCompletes, async () => {
         const sessionId = "cs_refunded_replay";
         const { data, result } = await storedPlaceholder(sessionId);
@@ -107,7 +107,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       });
     });
 
-    test("keeps the row saying unrecorded when Money misses the return", async () => {
+    it("keeps the row saying unrecorded when Money misses the return", async () => {
       await withRefundLedgerFault(() =>
         withRefundMock(refundCompletes, async () => {
           const { result } = await storedPlaceholder("cs_ledger_miss");
@@ -129,7 +129,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       expect(charge?.refund_local_state).toBe("due");
     });
 
-    test("a redelivery finishes the tail a crashed create left open", async () => {
+    it("a redelivery finishes the tail a crashed create left open", async () => {
       const sessionId = "cs_pending_refund_replay";
       const placeholder = await crashedPlaceholderStore(sessionId);
 
@@ -176,19 +176,19 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
   });
 
   describe("when the money could not be sent back", () => {
-    test("tells the customer a refund is being arranged", async () => {
+    it("tells the customer a refund is being arranged", async () => {
       const { result } = await storedPlaceholder("cs_unrefunded");
       expect(result.error).toBe(
         "We couldn't complete your booking, so we've saved your details and a member of our team can help you rebook. Your refund is being arranged — please contact us if it does not arrive.",
       );
     });
 
-    test("does not claim the refund happened", async () => {
+    it("does not claim the refund happened", async () => {
       const { result } = await storedPlaceholder("cs_unrefunded_flag");
       expect(Object.hasOwn(result, "refunded")).toBe(false);
     });
 
-    test("keeps only a non-sensitive explanatory note", async () => {
+    it("keeps only a non-sensitive explanatory note", async () => {
       const { listing } = await storedPlaceholder("cs_plain_explanation");
       const row = await queryOne<{
         note: EnvKeyEncrypted;
@@ -212,7 +212,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       assert(!(await decrypt(row.note)).includes("pi_cs_plain_explanation"));
     });
 
-    test("keeps the unresolved refund from being deleted", async () => {
+    it("keeps the unresolved refund from being deleted", async () => {
       const { listing } = await storedPlaceholder("cs_unrefunded_delete");
       const attendee = (await getAttendeesRaw(listing.id))[0];
       if (attendee === undefined) throw new Error("placeholder was not stored");
@@ -224,7 +224,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
   });
 
   describe("either way", () => {
-    test("rolls back when another outcome takes the session reservation", async () => {
+    it("rolls back when another outcome takes the session reservation", async () => {
       const sessionId = "cs_session_failure_race";
       const placeholder = await reservedPlaceholder(sessionId);
       await markSessionFailed(sessionId, {
@@ -246,7 +246,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       });
     });
 
-    test("rolls back the placeholder when its payment anchor cannot be stored", async () => {
+    it("rolls back the placeholder when its payment anchor cannot be stored", async () => {
       const listing = await createTestListing({});
       const intent = bookingIntent([{ e: listing.id, p: 1000, q: 1 }]);
       const session = paymentSession("cs_anchor_failure", 1000, intent);
@@ -288,7 +288,7 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       expect(await getAttendeesRaw(listing.id)).toEqual([]);
     });
 
-    test("stores a tagged indexed reference with reachable recovery", async () => {
+    it("stores a tagged indexed reference with reachable recovery", async () => {
       const sessionId = "cs_indexed_recovery";
       const { listing } = await storedPlaceholder(sessionId);
       const attendee = (await getAttendeesRaw(listing.id))[0];
@@ -322,18 +322,18 @@ describeWithEnv("keeping a booking we could not honour", { db: true }, () => {
       );
     });
 
-    test("is a handled outcome the provider should not retry", async () => {
+    it("is a handled outcome the provider should not retry", async () => {
       const { result } = await storedPlaceholder("cs_status");
       expect(result.status).toBe(200);
       expect(result.success).toBe(false);
     });
 
-    test("carries the internal detail for the log", async () => {
+    it("carries the internal detail for the log", async () => {
       const { result } = await storedPlaceholder("cs_detail");
       expect(result.detail).toBe("listing full");
     });
 
-    test("keeps the booking, holding no places", async () => {
+    it("keeps the booking, holding no places", async () => {
       const { listing } = await storedPlaceholder("cs_kept");
       const { getAttendeesByListingIds } = await import(
         "#db/listings/attendees.ts"
@@ -352,7 +352,7 @@ describeWithEnv(
   "a placeholder for a listing that is over capacity",
   { db: true },
   () => {
-    test("is still stored, because capacity must never lose the record of a payment", async () => {
+    it("is still stored, because capacity must never lose the record of a payment", async () => {
       const listing = await createTestListing({ maxAttendees: 2 });
       await createTestAttendee(
         listing.id,

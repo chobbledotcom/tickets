@@ -4,7 +4,7 @@
 // no cell content can break. fast-check runs each property with a fixed seed
 // and run count, so every run generates the same cases.
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as fc from "fast-check";
 import { type Column, CSV } from "#shared/csv/index.ts";
 
@@ -136,7 +136,7 @@ const headerOf = (cells: string[]): string[] =>
   cells.map((_, index) => `c${index}`);
 
 describe("CSV.generate properties", () => {
-  test("parses back to the cells, or to their tab-neutralized form", () => {
+  it("parses back to the cells, or to their tab-neutralized form", () => {
     const arbitraryCells = fc.array(arbitraryCell, {
       maxLength: 6,
       minLength: 1,
@@ -154,7 +154,7 @@ describe("CSV.generate properties", () => {
     );
   });
 
-  test("keeps one line per item and one field per column", () => {
+  it("keeps one line per item and one field per column", () => {
     const arbitraryRows = fc.array(
       fc.array(arbitraryCell, { maxLength: 6, minLength: 1 }),
       { maxLength: 8, minLength: 0 },

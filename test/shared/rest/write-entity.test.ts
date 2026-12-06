@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { resultRows, type TxScope } from "#db/client.ts";
 
 import { recordsOf } from "#db/record-table.ts";
@@ -43,7 +43,7 @@ describe("writeEntity", () => {
   });
   afterEach(() => resetDb());
 
-  test("transactional path: writes the row, runs the join write in-tx, reads back on the primary", async () => {
+  it("transactional path: writes the row, runs the join write in-tx, reads back on the primary", async () => {
     const joinIds: number[] = [];
     const afterCommitIds: number[] = [];
 
@@ -70,7 +70,7 @@ describe("writeEntity", () => {
     expect(await recordsOf(AGENTS).find(1)).toEqual({ id: 1, name: "row" });
   });
 
-  test("runs every join write in order, all inside the one transaction", async () => {
+  it("runs every join write in order, all inside the one transaction", async () => {
     const order: string[] = [];
     const scopes: TxScope[] = [];
 
@@ -95,7 +95,7 @@ describe("writeEntity", () => {
     expect(scopes[0]).toBe(scopes[1]);
   });
 
-  test("reads update state before the row write and passes it to every join write", async () => {
+  it("reads update state before the row write and passes it to every join write", async () => {
     await recordsOf(AGENTS).insert({ name: "before" });
     const events: string[] = [];
     const states: string[] = [];
@@ -126,7 +126,7 @@ describe("writeEntity", () => {
     expect(row).toEqual({ id: 1, name: "after" });
   });
 
-  test("passes null state without running a reader when none is configured", async () => {
+  it("passes null state without running a reader when none is configured", async () => {
     await recordsOf(AGENTS).insert({ name: "before" });
     const states: null[] = [];
 
@@ -144,7 +144,7 @@ describe("writeEntity", () => {
     expect(states).toEqual([null]);
   });
 
-  test("transactional path rolls the row back when a join write throws", async () => {
+  it("transactional path rolls the row back when a join write throws", async () => {
     let afterCommitRan = false;
 
     await expect(
@@ -163,7 +163,7 @@ describe("writeEntity", () => {
     expect(afterCommitRan).toBe(false);
   });
 
-  test("rolls an update back when a state-aware join write throws", async () => {
+  it("rolls an update back when a state-aware join write throws", async () => {
     await recordsOf(AGENTS).insert({ name: "before" });
     const seen: string[] = [];
 
@@ -185,7 +185,7 @@ describe("writeEntity", () => {
     expect(await recordsOf(AGENTS).find(1)).toEqual({ id: 1, name: "before" });
   });
 
-  test("checkTx without join writes refuses before the row is written", async () => {
+  it("checkTx without join writes refuses before the row is written", async () => {
     const checkedIds: number[] = [];
 
     await expect(
@@ -202,7 +202,7 @@ describe("writeEntity", () => {
     expect(await recordsOf(AGENTS).find(1)).toBeNull();
   });
 
-  test("a write with no join writes builds its statement and runs afterCommit", async () => {
+  it("a write with no join writes builds its statement and runs afterCommit", async () => {
     const afterCommitIds: number[] = [];
 
     const row = await writeWith({
@@ -216,7 +216,7 @@ describe("writeEntity", () => {
     expect(afterCommitIds).toEqual([1]);
   });
 
-  test("skips afterCommit when an update finds no row", async () => {
+  it("skips afterCommit when an update finds no row", async () => {
     let afterCommitRan = false;
 
     const row = await writeWith({
@@ -232,7 +232,7 @@ describe("writeEntity", () => {
     expect(afterCommitRan).toBe(false);
   });
 
-  test("throws when a create cannot read its own inserted row back", async () => {
+  it("throws when a create cannot read its own inserted row back", async () => {
     await expect(
       writeWith({
         existingId: null,
@@ -244,7 +244,7 @@ describe("writeEntity", () => {
     );
   });
 
-  test("returns null when an update's row is gone by the time it reads back", async () => {
+  it("returns null when an update's row is gone by the time it reads back", async () => {
     await recordsOf(AGENTS).insert({ name: "row" });
 
     const row = await writeWith({
@@ -257,7 +257,7 @@ describe("writeEntity", () => {
     expect(row).toBeNull();
   });
 
-  test("an update of a deleted row runs no join write and returns null", async () => {
+  it("an update of a deleted row runs no join write and returns null", async () => {
     const joinIds: number[] = [];
 
     const row = await writeWith({
@@ -276,7 +276,7 @@ describe("writeEntity", () => {
     expect(joinIds).toEqual([]);
   });
 
-  test("runs without an afterCommit hook", async () => {
+  it("runs without an afterCommit hook", async () => {
     const row = await writeWith({
       buildStatement: () => recordsOf(AGENTS).insertStatement({ name: "Dave" }),
     });

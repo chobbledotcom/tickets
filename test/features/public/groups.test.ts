@@ -6,7 +6,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import {
@@ -67,7 +67,7 @@ const coldCartCalls = (slugs: string[]): Promise<number> => {
 };
 
 describeWithEnv("public package slug loading", { db: true }, () => {
-  test("sells a package whose whole bundle still fits", async () => {
+  it("sells a package whose whole bundle still fits", async () => {
     const group = await packageWithMembers("Bookable bundle", 1);
 
     const loaded = await loadBookablePackageBySlug(group.slug);
@@ -76,7 +76,7 @@ describeWithEnv("public package slug loading", { db: true }, () => {
     expect(loaded?.listings).toHaveLength(1);
   });
 
-  test("does not sell a plain group as a package", async () => {
+  it("does not sell a plain group as a package", async () => {
     const group = await createTestGroup({ name: "Plain group" });
     await createTestListing({
       groupId: group.id,
@@ -87,13 +87,13 @@ describeWithEnv("public package slug loading", { db: true }, () => {
     expect(await loadBookablePackageBySlug(group.slug)).toBeNull();
   });
 
-  test("does not sell a package with no members", async () => {
+  it("does not sell a package with no members", async () => {
     const group = await packageWithMembers("Empty bundle", 0);
 
     expect(await loadBookablePackageBySlug(group.slug)).toBeNull();
   });
 
-  test("still shows a plain group whose members cannot be booked", async () => {
+  it("still shows a plain group whose members cannot be booked", async () => {
     const group = await createTestGroup({ name: "Sold out group" });
     const listing = await createTestListing({
       groupId: group.id,
@@ -111,7 +111,7 @@ describeWithEnv("public package slug loading", { db: true }, () => {
 });
 
 describeWithEnv("cart package resolution", { db: true }, () => {
-  test("resolves every package it was asked for", async () => {
+  it("resolves every package it was asked for", async () => {
     const slugs = await packageSlugs("Resolved", 3);
 
     const resolved = await loadCartPackagesBySlugs(slugs);
@@ -119,14 +119,14 @@ describeWithEnv("cart package resolution", { db: true }, () => {
     expect(resolved.map((pkg) => pkg?.group.slug)).toEqual(slugs);
   });
 
-  test("resolves a cart holding a single package", async () => {
+  it("resolves a cart holding a single package", async () => {
     const slugs = await packageSlugs("Alone", 1);
 
     const resolved = await loadCartPackagesBySlugs(slugs);
     expect(resolved.map((pkg) => pkg?.group.slug)).toEqual(slugs);
   });
 
-  test("drops a package whose member was deactivated", async () => {
+  it("drops a package whose member was deactivated", async () => {
     const group = await packageWithMembers("Broken bundle", 2);
     const [loaded] = await loadCartPackagesBySlugs([group.slug]);
     if (!loaded) throw new Error("The complete package did not resolve");
@@ -137,20 +137,20 @@ describeWithEnv("cart package resolution", { db: true }, () => {
     expect(await loadCartPackagesBySlugs([group.slug])).toEqual([null]);
   });
 
-  test("drops a package with no members at all", async () => {
+  it("drops a package with no members at all", async () => {
     const group = await packageWithMembers("Nothing to sell", 0);
 
     expect(await loadCartPackagesBySlugs([group.slug])).toEqual([null]);
   });
 
-  test("costs the same reads for ten packages as for two", async () => {
+  it("costs the same reads for ten packages as for two", async () => {
     const two = await packageSlugs("Small", 2);
     const ten = await packageSlugs("Large", 10);
 
     expect(await coldCartCalls(ten)).toBe(await coldCartCalls(two));
   });
 
-  test("costs one read when no slug names a package", async () => {
+  it("costs one read when no slug names a package", async () => {
     const listing = await createTestListing({ name: "Not a package" });
 
     expect(await coldCartCalls([listing.slug, "unknown-slug"])).toBe(1);

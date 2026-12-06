@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AttributeOption } from "#db/attributes.ts";
 import type { ListingOption } from "#db/listings/catalog.ts";
 import {
@@ -29,7 +29,7 @@ describe("attributeListingRows", () => {
     listing(3, "Untagged"),
   ];
 
-  test("keeps only listings that selected an option, in listing order", () => {
+  it("keeps only listings that selected an option, in listing order", () => {
     const rows = attributeListingRows(
       [easy, hard],
       new Map([
@@ -45,7 +45,7 @@ describe("attributeListingRows", () => {
     ]);
   });
 
-  test("scoped to a single option, only that option's listings remain", () => {
+  it("scoped to a single option, only that option's listings remain", () => {
     const rows = attributeListingRows(
       [hard],
       new Map([
@@ -60,13 +60,13 @@ describe("attributeListingRows", () => {
     ]);
   });
 
-  test("returns no rows when no listing selected any option", () => {
+  it("returns no rows when no listing selected any option", () => {
     expect(attributeListingRows([easy], new Map(), listings)).toEqual([]);
   });
 });
 
 describe("optionListingCounts", () => {
-  test("counts the listings behind each option id", () => {
+  it("counts the listings behind each option id", () => {
     const counts = optionListingCounts(
       new Map([
         [10, [1, 2, 3]],

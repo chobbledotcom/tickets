@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { LedgerFilterState } from "#templates/admin/ledger/filter.tsx";
 import {
   adminLedgerPage,
@@ -45,7 +45,7 @@ describe("adminLedgerPage", () => {
     ...overrides,
   });
 
-  test("renders the money heading, nav, stats, filters, and simple list", () => {
+  it("renders the money heading, nav, stats, filters, and simple list", () => {
     const html = adminLedgerPage(pageData(), OWNER_SESSION);
     assertStringIncludes(html, "Money");
     assert(!html.includes("Money history"));
@@ -70,7 +70,7 @@ describe("adminLedgerPage", () => {
     ]);
   });
 
-  test("heads the stats with the listing name when scoped to one listing", () => {
+  it("heads the stats with the listing name when scoped to one listing", () => {
     const html = adminLedgerPage(
       pageData({ statsHeading: "Summer Concert" }),
       OWNER_SESSION,
@@ -78,7 +78,7 @@ describe("adminLedgerPage", () => {
     assertStringIncludes(html, "<h2>Summer Concert</h2>");
   });
 
-  test("can switch to the detailed money-change list", () => {
+  it("can switch to the detailed money-change list", () => {
     const html = adminLedgerPage(
       pageData({ filters: { ...NO_FILTERS, view: "dual" } }),
       OWNER_SESSION,
@@ -90,7 +90,7 @@ describe("adminLedgerPage", () => {
     ]);
   });
 
-  test("preselects the chosen listing in the by-listing select", () => {
+  it("preselects the chosen listing in the by-listing select", () => {
     const html = adminLedgerPage(
       pageData({
         filters: {
@@ -107,7 +107,7 @@ describe("adminLedgerPage", () => {
     );
   });
 
-  test("preselects a group and keeps its ledger scope in links", () => {
+  it("preselects a group and keeps its ledger scope in links", () => {
     const html = adminLedgerPage(
       pageData({
         filters: {
@@ -124,7 +124,7 @@ describe("adminLedgerPage", () => {
     ]);
   });
 
-  test("day links carry the from/to filters and the other side's state", () => {
+  it("day links carry the from/to filters and the other side's state", () => {
     const html = adminLedgerPage(
       pageData({
         filters: {
@@ -139,7 +139,7 @@ describe("adminLedgerPage", () => {
     expectIncludesAll(html, ["to=2026-06-20", "from=2026-06-20", "listing=1"]);
   });
 
-  test("filter links preserve dual view and paged calendar state", () => {
+  it("filter links preserve dual view and paged calendar state", () => {
     const html = adminLedgerPage(
       pageData({
         filters: {
@@ -161,7 +161,7 @@ describe("adminLedgerPage", () => {
     ]);
   });
 
-  test("surfaces the 'showing recent' note only when truncated", () => {
+  it("surfaces the 'showing recent' note only when truncated", () => {
     const shown = adminLedgerPage(pageData({ truncated: true }), OWNER_SESSION);
     assertStringIncludes(shown, "Showing the 500 most recent money changes.");
     const all = adminLedgerPage(pageData({ truncated: false }), OWNER_SESSION);

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MESSAGE_GROUPS_FILE,
   messageGroupsSource,
@@ -8,7 +8,7 @@ import { projectRoot } from "#scripts/project-root.ts";
 import { testRefusal } from "#test-utils/refusal.ts";
 
 describe("messageGroupsSource", () => {
-  test("lists each catalog's group in order, with its literal type", () => {
+  it("lists each catalog's group in order, with its literal type", () => {
     expect(messageGroupsSource(["nav.json", "address-lookup.json"])).toBe(
       [
         "// effects: pure",
@@ -33,7 +33,7 @@ describe("messageGroupsSource", () => {
 });
 
 describe("the generated message group list", () => {
-  test("matches the catalog files (run deno task locales:generate)", async () => {
+  it("matches the catalog files (run deno task locales:generate)", async () => {
     const fileNames = Array.from(
       Deno.readDirSync(`${projectRoot}/src/locales/en`),
       (entry) => entry.name,

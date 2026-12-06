@@ -6,7 +6,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getImagesForItem } from "#db/images.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
@@ -66,7 +66,7 @@ const listingForm = (name: string, adminLevel: AdminLevel = "owner") =>
   );
 
 describeWithEnv("creating a listing", { db: true }, () => {
-  test("sends staff to their own landing page", async () => {
+  it("sends staff to their own landing page", async () => {
     // Staff land on the dashboard, which renders the flash the create sets.
     const { response } = await adminMultipartPost(
       "/admin/listing",
@@ -83,7 +83,7 @@ describeWithEnv("creating a listing", { db: true }, () => {
     );
   });
 
-  test("sends an editor to the new listing's own page", async () => {
+  it("sends an editor to the new listing's own page", async () => {
     // An editor cannot open the dashboard, so a successful create must not
     // land them on it.
     const { cookie } = await createTestEditorSession();
@@ -106,7 +106,7 @@ describeWithEnv("creating a listing", { db: true }, () => {
 });
 
 describeWithEnv("editing a listing", { db: true }, () => {
-  test("saves the change and returns to the listing's own page", async () => {
+  it("saves the change and returns to the listing's own page", async () => {
     const listing = await createTestListing({ name: "Before" });
 
     const { response } = await adminMultipartPost(
@@ -125,7 +125,7 @@ describeWithEnv("editing a listing", { db: true }, () => {
     ).toEqual({ name: "After" });
   });
 
-  test("keeps what was typed when the save is rejected", async () => {
+  it("keeps what was typed when the save is rejected", async () => {
     const listing = await createTestListing({ name: "Keep Me" });
 
     const { response } = await adminMultipartPost(
@@ -138,7 +138,7 @@ describeWithEnv("editing a listing", { db: true }, () => {
 });
 
 describeWithEnv("duplicating a listing", { db: true }, () => {
-  test("opens a confirmation naming the listing to copy", async () => {
+  it("opens a confirmation naming the listing to copy", async () => {
     const listing = await createTestListing({ name: "Copy Me" });
 
     const response = await adminGet(`/admin/listing/${listing.id}/duplicate`);
@@ -149,7 +149,7 @@ describeWithEnv("duplicating a listing", { db: true }, () => {
 });
 
 describeWithEnv("the new listing form", { db: true }, () => {
-  test("opens for an editor, who may create listings", async () => {
+  it("opens for an editor, who may create listings", async () => {
     expect(await editorGetStatus("/admin/listing/new")).toBe(200);
   });
 });
@@ -158,7 +158,7 @@ const PICKER_HEADING = "Choose a listing type";
 const FORM_HEADING = "<h1>Add Listing</h1>";
 
 describeWithEnv("which new listing page opens", { db: true }, () => {
-  test("offers the type picker until a template is named", async () => {
+  it("offers the type picker until a template is named", async () => {
     const picker = await pageAt("/admin/listing/new");
     const custom = await pageAt("/admin/listing/new?template=custom");
 
@@ -196,14 +196,14 @@ describeWithEnv("a rejected create's template", { db: true }, () => {
     ],
     ["is none for a plain standard shape", standard, {}, null],
   ] as const) {
-    test(label, async () => {
+    it(label, async () => {
       const html = await rejectedCreate(shape, extra);
 
       expect(carriedTemplate(html)).toBe(expected);
     });
   }
 
-  test("is the hireable item when the shape uses logistics", () =>
+  it("is the hireable item when the shape uses logistics", () =>
     withSetting(featureSetting("logistics"), async () => {
       const html = await rejectedCreate({
         ...standard,
@@ -214,7 +214,7 @@ describeWithEnv("a rejected create's template", { db: true }, () => {
       expect(carriedTemplate(html)).toBe("hireable-item");
     }));
 
-  test("is the subscription when the shape has a recurring price", async () => {
+  it("is the subscription when the shape has a recurring price", async () => {
     await setupStripe();
     await withSetting(featureSetting("subscriptions"), async () => {
       const html = await rejectedCreate(standard, {
@@ -226,7 +226,7 @@ describeWithEnv("a rejected create's template", { db: true }, () => {
     });
   });
 
-  test("keeps the Customise box and the chosen groups", async () => {
+  it("keeps the Customise box and the chosen groups", async () => {
     const group = await createTestGroup({ name: "Picked" });
 
     const html = await rejectedCreate(standard, {
@@ -258,13 +258,13 @@ describeWithEnv("a one-off event create", { db: true }, () => {
       templateId: "one-off-event",
     });
 
-  test("refuses a blank date and says why", async () => {
+  it("refuses a blank date and says why", async () => {
     const { response } = await createOneOff("Undated", "");
 
     await expectRefused(response, "A date is required for one-off listings");
   });
 
-  test("accepts the same form once the date is filled in", async () => {
+  it("accepts the same form once the date is filled in", async () => {
     const { response } = await createOneOff("Dated", "2026-09-01T10:00");
 
     expectRedirect(response);
@@ -295,7 +295,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
     return { ids, response };
   };
 
-  test("attaches the chosen pictures in order", async () => {
+  it("attaches the chosen pictures in order", async () => {
     const { ids, response } = await createWithStored(
       "Shipped",
       "physical-product",
@@ -308,7 +308,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
     expect(attached.map((image) => image.id)).toEqual(ids);
   });
 
-  test("refuses a single id that the library does not hold", async () => {
+  it("refuses a single id that the library does not hold", async () => {
     const { response } = await createWith("Lost", [999_999], "custom");
 
     await expectRefused(
@@ -317,7 +317,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
     );
   });
 
-  test("refuses a single picture id from a form without the field", async () => {
+  it("refuses a single picture id from a form without the field", async () => {
     const { response } = await createWithStored("Digital", "online-digital", [
       "Unshown",
     ]);
@@ -328,7 +328,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
     );
   });
 
-  test("re-renders the chosen pictures in order when the create fails", async () => {
+  it("re-renders the chosen pictures in order when the create fails", async () => {
     const { ids, response } = await createWithStored("", "custom", [
       "First Preview",
       "Second Preview",
@@ -377,7 +377,7 @@ describeWithEnv("duplicating required children", { db: true }, () => {
   const dropped = (reason: string) =>
     `Listing created but: ${t("listings_table.duplicate_children_dropped", { reason })}`;
 
-  test("gives the copy the one child and says nothing extra", async () => {
+  it("gives the copy the one child and says nothing extra", async () => {
     const { children, parent } = await parentGating("Gate", ["Gate child"]);
 
     const { childIds, message } = await copyOf(parent.id, "Gate copy");
@@ -386,7 +386,7 @@ describeWithEnv("duplicating required children", { db: true }, () => {
     expect(message).toBe("Listing created");
   });
 
-  test("drops the gate into a hidden package and names the reason", async () => {
+  it("drops the gate into a hidden package and names the reason", async () => {
     const { parent } = await parentGating("Packaged", ["Packaged child"]);
     const hidden = await createHiddenPackageGroup("Hidden");
 
@@ -404,7 +404,7 @@ describeWithEnv("duplicating required children", { db: true }, () => {
     );
   });
 
-  test("names the reason when the copied gate fails its checks", async () => {
+  it("names the reason when the copied gate fails its checks", async () => {
     const { children, parent } = await parentGating("Nested", ["Middle"]);
     const leaf = await createTestListing({ name: "Leaf" });
     await listingChildren.setIds(children[0]!.id, [leaf.id]);
@@ -424,7 +424,7 @@ const postIncome = (id: number, income: string) =>
   adminFormPost(`/admin/listing/${id}/income`, { income });
 
 describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
-  test("serves the assign page at 400 when a confirmed switch is refused", async () => {
+  it("serves the assign page at 400 when a confirmed switch is refused", async () => {
     const { rescuer } = await groupRescuedChildAddOn();
     await bookAttendee(rescuer, { quantity: 1 });
     const [day] = await bookableStartDates(rescuer.id);
@@ -448,7 +448,7 @@ describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
     );
   });
 
-  test("reads the corrected income from the income box", async () => {
+  it("reads the corrected income from the income box", async () => {
     const listing = await createTestListing({ name: "Wrong Income" });
 
     const { response } = await postIncome(listing.id, "25.00");

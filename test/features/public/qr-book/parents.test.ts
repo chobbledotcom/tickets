@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -37,7 +37,7 @@ describeWithEnv("QR booking parent gate", { db: true }, () => {
     return { child, token, tokenSlug };
   };
 
-  test("a parent with a required child renders the form", async () => {
+  it("a parent with a required child renders the form", async () => {
     const { token, tokenSlug } = await parentChildToken((ids) => ids.parent);
     await withStripe(async (stripe) => {
       const response = await awaitTestRequest(qrBookPath(tokenSlug, token));
@@ -46,7 +46,7 @@ describeWithEnv("QR booking parent gate", { db: true }, () => {
     });
   });
 
-  test("a required child's QR has no fallback booking link", async () => {
+  it("a required child's QR has no fallback booking link", async () => {
     const { child, token, tokenSlug } = await parentChildToken(
       (ids) => ids.child,
     );
@@ -58,7 +58,7 @@ describeWithEnv("QR booking parent gate", { db: true }, () => {
     assert(!html.includes(`href="/ticket/${child.slug}"`));
   });
 
-  test("a childless listing still skips to checkout", async () => {
+  it("a childless listing still skips to checkout", async () => {
     const listing = await createTestListing({
       fields: "",
       maxAttendees: 10,
@@ -74,7 +74,7 @@ describeWithEnv("QR booking parent gate", { db: true }, () => {
     });
   });
 
-  test("a token minted below a later minimum renders the form, not checkout", async () => {
+  it("a token minted below a later minimum renders the form, not checkout", async () => {
     // The token is signed while the listing sells one-at-a-time; the owner
     // then raises the minimum. The stale quantity must never reach checkout.
     const listing = await createTestListing({

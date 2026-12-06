@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   failAfterCleanups,
@@ -16,7 +16,7 @@ const failingCleanup =
   };
 
 describe("script cleanup", () => {
-  test("runs cleanup tasks in order after a successful task", async () => {
+  it("runs cleanup tasks in order after a successful task", async () => {
     const calls: string[] = [];
 
     const result = await withCleanup(() => {
@@ -38,7 +38,7 @@ describe("script cleanup", () => {
     expect(calls).toEqual(["task", "stripe", "state", "assets"]);
   });
 
-  test("attempts every cleanup and aggregates their errors", async () => {
+  it("attempts every cleanup and aggregates their errors", async () => {
     const calls: string[] = [];
     const stripeError = new Error("stripe stop failed");
     const assetError = new Error("asset removal failed");
@@ -57,7 +57,7 @@ describe("script cleanup", () => {
     expect((error as AggregateError).errors).toEqual([stripeError, assetError]);
   });
 
-  test("preserves the task error together with cleanup errors", async () => {
+  it("preserves the task error together with cleanup errors", async () => {
     const taskError = new Error("tests failed");
     const stripeError = new Error("stripe stop failed");
     const stateError = new Error("state cleanup failed");
@@ -76,7 +76,7 @@ describe("script cleanup", () => {
     ]);
   });
 
-  test("rethrows one task error unchanged after cleanup", async () => {
+  it("rethrows one task error unchanged after cleanup", async () => {
     const taskError = new Error("tests failed");
     let cleaned = false;
 
@@ -93,7 +93,7 @@ describe("script cleanup", () => {
     expect(error).toBe(taskError);
   });
 
-  test("rethrows one cleanup AggregateError unchanged", async () => {
+  it("rethrows one cleanup AggregateError unchanged", async () => {
     const cleanupError = new AggregateError(
       [new Error("dispose failed"), new Error("remove failed")],
       "asset cleanup failed",
@@ -107,15 +107,15 @@ describe("script cleanup", () => {
     expect(error).toBe(cleanupError);
   });
 
-  test("accepts a generated file that is already gone", async () => {
+  it("accepts a generated file that is already gone", async () => {
     await expect(
       removeIfPresent("generated.js", () =>
         Promise.reject(new Deno.errors.NotFound("already removed")),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(undefined);
   });
 
-  test("surfaces generated file removal failures", async () => {
+  it("surfaces generated file removal failures", async () => {
     const removeError = new Deno.errors.PermissionDenied("cannot remove");
 
     await expect(
@@ -123,7 +123,7 @@ describe("script cleanup", () => {
     ).rejects.toBe(removeError);
   });
 
-  test("preserves setup and rollback failures", async () => {
+  it("preserves setup and rollback failures", async () => {
     const setupError = new Error("setup failed");
     const rollbackError = new Error("rollback failed");
     const result = failAfterCleanups(setupError, [
@@ -138,7 +138,7 @@ describe("script cleanup", () => {
     ]);
   });
 
-  test("uses Deno remove by default", async () => {
+  it("uses Deno remove by default", async () => {
     const paths: Array<string | URL> = [];
     using _remove = stub(Deno, "remove", (path) => {
       paths.push(path);
@@ -156,7 +156,7 @@ describe("releaseWhenStarted", () => {
   const arrivesLater = <T>(value: T): Promise<T> =>
     new Promise((resolve) => setTimeout(() => resolve(value), 5));
 
-  test("releases a resource that only finished starting after the failure", async () => {
+  it("releases a resource that only finished starting after the failure", async () => {
     const stopped: string[] = [];
     const starting = arrivesLater("mock");
     const cleanup = releaseWhenStarted(starting, (started) => {
@@ -172,7 +172,7 @@ describe("releaseWhenStarted", () => {
     expect(stopped).toEqual(["mock"]);
   });
 
-  test("releases a resource that had already started", async () => {
+  it("releases a resource that had already started", async () => {
     const stopped: string[] = [];
     const cleanup = releaseWhenStarted(Promise.resolve("mock"), (started) => {
       stopped.push(started);
@@ -183,7 +183,7 @@ describe("releaseWhenStarted", () => {
     expect(stopped).toEqual(["mock"]);
   });
 
-  test("releases nothing when the resource never started", async () => {
+  it("releases nothing when the resource never started", async () => {
     let released = 0;
     const cleanup = releaseWhenStarted(
       Promise.reject(new Error("could not start")),
@@ -199,7 +199,7 @@ describe("releaseWhenStarted", () => {
     expect(released).toBe(0);
   });
 
-  test("reports a failed start alongside the failure that came first", async () => {
+  it("reports a failed start alongside the failure that came first", async () => {
     const cleanup = releaseWhenStarted(
       Promise.reject(new Error("could not start")),
       () => {},
@@ -218,7 +218,7 @@ describe("releaseWhenStarted", () => {
     ]);
   });
 
-  test("surfaces a failure to release the resource", async () => {
+  it("surfaces a failure to release the resource", async () => {
     const cleanup = releaseWhenStarted(arrivesLater("mock"), () => {
       throw new Error("could not stop the mock");
     });

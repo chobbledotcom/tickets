@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getDb, queryAll } from "#db/client.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
@@ -130,12 +130,12 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
   });
 
   describe("getAgentRunSheet", () => {
-    test("returns [] for no agent ids or no dates", async () => {
+    it("returns [] for no agent ids or no dates", async () => {
       expect(await getAgentRunSheet([], [D1])).toEqual([]);
       expect(await getAgentRunSheet([van], [])).toEqual([]);
     });
 
-    test("yields a drop-off leg for the start agent on a matching date", async () => {
+    it("yields a drop-off leg for the start agent on a matching date", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, null, D3, {
         startTime: "09:00",
       });
@@ -152,7 +152,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("yields a collection leg for the end agent on a matching date", async () => {
+    it("yields a collection leg for the end agent on a matching date", async () => {
       // end_at = D3 (exclusive), so the collection's run-sheet date is D2.
       const { attendeeId, listingId } = await makeBooking(other, D1, van, D3, {
         endTime: "17:00",
@@ -170,13 +170,13 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("yields both legs when one agent does drop-off and collection", async () => {
+    it("yields both legs when one agent does drop-off and collection", async () => {
       await makeBooking(van, D1, van, D2);
       const legs = await getAgentRunSheet([van], [D1, D2]);
       expect(legs.map((l) => l.kind).sort()).toEqual(["end", "start"]);
     });
 
-    test("yields each agent's legs when several agents share the window", async () => {
+    it("yields each agent's legs when several agents share the window", async () => {
       const a = await makeBooking(van, D1, null, D2, { startTime: "09:00" });
       const b = await makeBooking(other, D1, other, D3, { startTime: "10:00" });
       const legs = await getAgentRunSheet([van, other], [D1]);
@@ -190,12 +190,12 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("excludes legs whose date is outside the window", async () => {
+    it("excludes legs whose date is outside the window", async () => {
       await makeBooking(van, D3, van, D4);
       expect(await getAgentRunSheet([van], [D1, D2])).toEqual([]);
     });
 
-    test("issues no query at all when the agent set is empty", async () => {
+    it("issues no query at all when the agent set is empty", async () => {
       const { roundTrips, value: legs } = await runAndCountRoundTrips(() =>
         getAgentRunSheet([], [D1]),
       );
@@ -203,7 +203,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect(roundTrips).toBe(0);
     });
 
-    test("excludes a collection leg outside the window even when its drop-off matches", async () => {
+    it("excludes a collection leg outside the window even when its drop-off matches", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, van, D4);
       expect(await getAgentRunSheet([van], [D1])).toEqual([
         {
@@ -218,7 +218,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("bookings whose ids run together never collapse into one leg", async () => {
+    it("bookings whose ids run together never collapse into one leg", async () => {
       // Attendee 91 on listing 12345 and attendee 911 on listing 2345: only
       // the "|" separator in the collapse key keeps them apart.
       for (const [attendeeId, listingId] of [
@@ -241,12 +241,12 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("excludes legs for agents not in the set", async () => {
+    it("excludes legs for agents not in the set", async () => {
       await makeBooking(other, D1, other, D2);
       expect(await getAgentRunSheet([van], [D1, D2])).toEqual([]);
     });
 
-    test("ignores a collection leg when the booking has no end date", async () => {
+    it("ignores a collection leg when the booking has no end date", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, van, D1);
       await getDb().execute(
         sql`UPDATE listing_attendees SET end_at = NULL WHERE attendee_id = ${attendeeId} AND listing_id = ${listingId}`,
@@ -256,14 +256,14 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("reflects the done flags", async () => {
+    it("reflects the done flags", async () => {
       await makeBooking(van, D1, van, D2, { endDone: false, startDone: true });
       const legs = await getAgentRunSheet([van], [D1, D2]);
       expect(legs.find((l) => l.kind === "start")?.done).toBe(true);
       expect(legs.find((l) => l.kind === "end")?.done).toBe(false);
     });
 
-    test("a dual-path booking is ONE drop-off and ONE collection, not one per row", async () => {
+    it("a dual-path booking is ONE drop-off and ONE collection, not one per row", async () => {
       const { attendeeId, listingId } = await makeDualPathBooking(van);
       const made = await attendeesApi.createAttendeeAtomic({
         bookings: [{ listingId, quantity: 1 }],
@@ -285,7 +285,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       );
     });
 
-    test("a collapsed leg is done only when EVERY path row is done", async () => {
+    it("a collapsed leg is done only when EVERY path row is done", async () => {
       const { attendeeId, listingId } = await makeDualPathBooking(van);
       await getDb().execute(sql`UPDATE listing_attendees SET start_done = 1
               WHERE attendee_id = ${attendeeId} AND listing_id = ${listingId} AND package_group_id > 0`);
@@ -303,14 +303,14 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
   });
 
   describe("getAgentRunSheetBookings", () => {
-    test("returns [] for empty agents, dates, or bookings", async () => {
+    it("returns [] for empty agents, dates, or bookings", async () => {
       const one = [{ attendeeId: 1, listingId: 1 }];
       expect(await getAgentRunSheetBookings([], [D1], one)).toEqual([]);
       expect(await getAgentRunSheetBookings([van], [], one)).toEqual([]);
       expect(await getAgentRunSheetBookings([van], [D1], [])).toEqual([]);
     });
 
-    test("returns the requested bookings whose legs two agents own on the dates", async () => {
+    it("returns the requested bookings whose legs two agents own on the dates", async () => {
       const a = await makeBooking(van, D1, other, D3);
       const b = await makeBooking(other, D1, van, D3);
       const rows = await getAgentRunSheetBookings([van, other], [D1], [a, b]);
@@ -324,7 +324,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       ]);
     });
 
-    test("leaves out a requested booking whose legs fall outside the dates", async () => {
+    it("leaves out a requested booking whose legs fall outside the dates", async () => {
       const inside = await makeBooking(van, D1, null, D2);
       const outside = await makeBooking(van, D3, null, D3);
       const rows = await getAgentRunSheetBookings(
@@ -337,7 +337,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
   });
 
   describe("getAgentRunSheetDates", () => {
-    test("returns [] for no agent ids without hitting the database", async () => {
+    it("returns [] for no agent ids without hitting the database", async () => {
       const { roundTrips, value: dates } = await runAndCountRoundTrips(() =>
         getAgentRunSheetDates([]),
       );
@@ -345,24 +345,24 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect(roundTrips).toBe(0);
     });
 
-    test("returns the drop-off and collection dates, sorted and deduped", async () => {
+    it("returns the drop-off and collection dates, sorted and deduped", async () => {
       await makeBooking(van, D1, van, D3);
       await makeBooking(van, D2, van, D4);
       expect(await getAgentRunSheetDates([van])).toEqual([D1, D2, D3]);
     });
 
-    test("excludes dates for agents outside the set", async () => {
+    it("excludes dates for agents outside the set", async () => {
       await makeBooking(other, D1, other, D2);
       expect(await getAgentRunSheetDates([van])).toEqual([]);
     });
 
-    test("collects dates from every agent in the set", async () => {
+    it("collects dates from every agent in the set", async () => {
       await makeBooking(van, D1, null, D2);
       await makeBooking(other, D2, null, D3);
       expect(await getAgentRunSheetDates([van, other])).toEqual([D1, D2]);
     });
 
-    test("ignores no-quantity sentinel lines", async () => {
+    it("ignores no-quantity sentinel lines", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, van, D2);
       await getDb().execute(
         sql`UPDATE listing_attendees SET quantity = 0 WHERE attendee_id = ${attendeeId} AND listing_id = ${listingId}`,
@@ -372,11 +372,11 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
   });
 
   describe("setLegDone", () => {
-    test("returns false for no agent ids", async () => {
+    it("returns false for no agent ids", async () => {
       expect(await setLegDone(1, 1, "start", D1, true, [])).toBe(false);
     });
 
-    test("marks the start leg done for the owning agent", async () => {
+    it("marks the start leg done for the owning agent", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, null, D2);
       expect(
         await setLegDone(attendeeId, listingId, "start", D1, true, [van]),
@@ -384,7 +384,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect((await getAgentRunSheet([van], [D1]))[0]?.done).toBe(true);
     });
 
-    test("marks the end leg done independently of the start leg", async () => {
+    it("marks the end leg done independently of the start leg", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, van, D2);
       await setLegDone(attendeeId, listingId, "end", D1, true, [van]);
       const legs = await getAgentRunSheet([van], [D1]);
@@ -392,7 +392,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect(legs.find((l) => l.kind === "end")?.done).toBe(true);
     });
 
-    test("can unmark a leg", async () => {
+    it("can unmark a leg", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, null, D2, {
         startDone: true,
       });
@@ -400,7 +400,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect((await getAgentRunSheet([van], [D1]))[0]?.done).toBe(false);
     });
 
-    test("refuses to update a leg owned by another agent", async () => {
+    it("refuses to update a leg owned by another agent", async () => {
       const { attendeeId, listingId } = await makeBooking(other, D1, null, D2);
       const kind: DeliveryLegKind = "start";
       expect(
@@ -409,7 +409,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect((await getAgentRunSheet([other], [D1]))[0]?.done).toBe(false);
     });
 
-    test("refuses to update an owning agent leg on a different date", async () => {
+    it("refuses to update an owning agent leg on a different date", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D3, null, D4);
       expect(
         await setLegDone(attendeeId, listingId, "start", D1, true, [van]),
@@ -417,7 +417,7 @@ describeWithEnv("db logistics run-sheet", { db: true }, () => {
       expect((await getAgentRunSheet([van], [D3]))[0]?.done).toBe(false);
     });
 
-    test("marks each leg on its own date when drop-off and collection differ", async () => {
+    it("marks each leg on its own date when drop-off and collection differ", async () => {
       const { attendeeId, listingId } = await makeBooking(van, D1, van, D3);
       expect(
         await setLegDone(attendeeId, listingId, "start", D1, true, [van]),

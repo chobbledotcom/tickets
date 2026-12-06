@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { runWithSiteBuildScope } from "#shared/builder-dry-run.ts";
 import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -69,7 +69,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
         : fallback(url),
     );
 
-  test("createDatabase calls create, get, and token endpoints", async () => {
+  it("createDatabase calls create, get, and token endpoints", async () => {
     const fetchCalls: string[] = [];
 
     using _fetch = stubFetch((url) => {
@@ -102,7 +102,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     assertStringIncludes(fetchCalls[0] ?? "", "/v1/config");
   });
 
-  test("createDatabase rejects a token response with no token", async () => {
+  it("createDatabase rejects a token response with no token", async () => {
     using _fetch = dbCreateFetch("db_missing_token", (url) =>
       url.includes("/auth")
         ? new Response("{}")
@@ -114,7 +114,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     ).rejects.toThrow("Database response is missing token");
   });
 
-  test("createDatabase sends every region Bunny reported as primaries and replicas", async () => {
+  it("createDatabase sends every region Bunny reported as primaries and replicas", async () => {
     let createBody: unknown;
 
     using _fetch = stubFetch((url, init) => {
@@ -140,7 +140,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
       storage_region: "eu-west-1",
     });
   });
-  test("createDatabase posts the create and puts the token", async () => {
+  it("createDatabase posts the create and puts the token", async () => {
     const requests: Record<string, { body: unknown; method: string }> = {};
     const record = (url: string, init: RequestInit | undefined): void => {
       requests[url] = {
@@ -188,7 +188,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     });
   });
 
-  test("createDatabase uses AccessKey header", async () => {
+  it("createDatabase uses AccessKey header", async () => {
     const headers: string[] = [];
 
     const respondForHeaderTest = (url: string): Response => {
@@ -225,7 +225,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     expect(headers.length).toBeGreaterThan(0);
   });
 
-  test("createDatabase stops and returns error when the config endpoint fails", async () => {
+  it("createDatabase stops and returns error when the config endpoint fails", async () => {
     using fetchStub = stubFetch(new Response("Forbidden", { status: 403 }));
     const result = await bunnyDbProvider.createDatabase("Bad");
     expect(result.ok).toBe(false);
@@ -238,7 +238,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     assertStringIncludes(String(fetchStub.calls[0]!.args[0]), "/v1/config");
   });
 
-  test("createDatabase answers from canned bodies in a dry run", async () => {
+  it("createDatabase answers from canned bodies in a dry run", async () => {
     using _env = withEnv({ SITE_BUILD_DRY_RUN: "true" });
     using _network = stubFetch(() => {
       throw new Error("dry run must not touch the network");
@@ -256,7 +256,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     }
   });
 
-  test("createDatabase returns error when create endpoint fails", async () => {
+  it("createDatabase returns error when create endpoint fails", async () => {
     using _fetch = stubFetchAfterConfig(
       () => new Response("Forbidden", { status: 403 }),
     );
@@ -267,7 +267,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     }
   });
 
-  test("createDatabase returns error when get database endpoint fails with JSON Message", async () => {
+  it("createDatabase returns error when get database endpoint fails with JSON Message", async () => {
     using _fetch = dbCreateFetch(
       "db_err",
       () =>
@@ -284,7 +284,7 @@ describeWithEnv("bunny-db", { env: { BUNNY_API_KEY: "test-api-key" } }, () => {
     }
   });
 
-  test("createDatabase returns error when token generation fails with JSON body", async () => {
+  it("createDatabase returns error when token generation fails with JSON body", async () => {
     using _fetch = dbCreateFetch("db_tok", (url) => {
       if (url.includes("/v2/databases/db_tok") && !url.includes("/auth")) {
         return new Response(
@@ -434,7 +434,7 @@ describeWithEnv(
       },
     ];
 
-    test("reports a refused database list", async () => {
+    it("reports a refused database list", async () => {
       using _fetch = stubFetch(new Response("refused", { status: 500 }));
 
       expect(
@@ -454,7 +454,7 @@ describeWithEnv(
       result,
       requests,
     } of cases) {
-      test(name, async () => {
+      it(name, async () => {
         const remaining = [...pages];
         using fetchStub = stubFetch(
           keyReply(remaining, revokeStatus, tokenStatus),

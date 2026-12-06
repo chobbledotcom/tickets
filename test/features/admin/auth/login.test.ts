@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -80,29 +80,29 @@ const expectLoginRejectedWithWrappedKey = async (
 
 describeWithEnv("server (admin login)", { db: true }, () => {
   describe("GET /admin/", () => {
-    test("shows login page when not authenticated", async () => {
+    it("shows login page when not authenticated", async () => {
       await assertPublicHtml("/admin/", "Login");
     });
 
-    test("shows dashboard when authenticated", async () => {
+    it("shows dashboard when authenticated", async () => {
       await assertAdminHtml("/admin/", "Listings");
     });
   });
 
   describe("GET /admin (without trailing slash)", () => {
-    test("shows login page when not authenticated", async () => {
+    it("shows login page when not authenticated", async () => {
       await assertPublicHtml("/admin", "Login");
     });
   });
 
   describe("GET /admin/login", () => {
-    test("shows login page", async () => {
+    it("shows login page", async () => {
       const html = await assertPublicHtml("/admin/login", "Login");
       // Login page contains a signed CSRF token in the form
       expect(extractInputValue(html, "csrfToken")).toMatch(/^s1\./);
     });
 
-    test("redirects to /admin when already authenticated", async () => {
+    it("redirects to /admin when already authenticated", async () => {
       const { cookie } = await loginAsAdmin();
 
       const response = await awaitTestRequest("/admin/login", { cookie });
@@ -111,7 +111,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
   });
 
   describe("POST /admin/login", () => {
-    test("validates required password field", async () => {
+    it("validates required password field", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: "",
@@ -125,7 +125,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects wrong password", async () => {
+    it("rejects wrong password", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: "wrong",
@@ -139,7 +139,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       )(response);
     });
 
-    test("accepts correct password and sets cookie", async () => {
+    it("accepts correct password and sets cookie", async () => {
       const password = TEST_ADMIN_PASSWORD;
       const response = await handleRequest(
         await mockAdminLoginRequest({
@@ -150,7 +150,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       await expectAdminLoginSuccess(response);
     });
 
-    test("rejects login when CSRF token is missing from form", async () => {
+    it("rejects login when CSRF token is missing from form", async () => {
       const body = "username=testadmin&password=testpassword123";
       const response = await handleRequest(
         new Request("http://localhost/admin/login", {
@@ -170,7 +170,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       )(response);
     });
 
-    test("rejects login when CSRF token is invalid", async () => {
+    it("rejects login when CSRF token is invalid", async () => {
       const response = await handleRequest(
         mockFormRequest("/admin/login", {
           csrfToken: "invalid-csrf-token",
@@ -186,7 +186,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       )(response);
     });
 
-    test("redirects with a too-many-attempts flash when rate limited", async () => {
+    it("redirects with a too-many-attempts flash when rate limited", async () => {
       // Rate limiting uses direct connection IP (falls back to "direct" in tests)
       const makeRequest = () =>
         mockAdminLoginRequest({
@@ -208,7 +208,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       )(response);
     });
 
-    test("does not lock out another client IP", async () => {
+    it("does not lock out another client IP", async () => {
       for (let i = 0; i < 5; i++) {
         await expectWrongPasswordLoginFrom("192.0.2.1");
       }
@@ -216,14 +216,14 @@ describeWithEnv("server (admin login)", { db: true }, () => {
     });
   });
   describe("POST /admin/login (user without wrapped data key)", () => {
-    test("returns 302 with error when user has no wrapped data key (not activated)", async () => {
+    it("returns 302 with error when user has no wrapped data key (not activated)", async () => {
       // A null wrapped_data_key means the user exists but is not activated.
       await expectLoginRejectedWithWrappedKey(null, "not been activated");
     });
   });
 
   describe("routes/admin/auth.ts (wrappedDataKey corrupted path)", () => {
-    test("login fails when wrapped data key cannot be unwrapped", async () => {
+    it("login fails when wrapped data key cannot be unwrapped", async () => {
       // A corrupted wrapped_data_key can't be unwrapped by the KEK.
       await expectLoginRejectedWithWrappedKey(
         "corrupted_key",
@@ -237,7 +237,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       setSkipLoginDelay(true);
     });
 
-    test("waits 100 to 200ms when TEST_SKIP_LOGIN_DELAY is not set", async () => {
+    it("waits 100 to 200ms when TEST_SKIP_LOGIN_DELAY is not set", async () => {
       setSkipLoginDelay(false);
       using _random = stub(Math, "random", () => 0.5);
       using timers = spy(globalThis, "setTimeout");
@@ -255,7 +255,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
     });
   });
   describe("login error display", () => {
-    test("displays error from flash cookie on login page", async () => {
+    it("displays error from flash cookie on login page", async () => {
       const response = await handleRequest(
         mockRequest(`/admin?flash=${FLASH_TEST_ID}`, {
           headers: {
@@ -271,7 +271,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       );
     });
 
-    test("shows error after failed login attempt", async () => {
+    it("shows error after failed login attempt", async () => {
       const postResponse = await handleRequest(
         await mockAdminLoginRequest({
           password: "wrong",
@@ -292,7 +292,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       );
     });
 
-    test("failed login with existing session shows login page, not dashboard", async () => {
+    it("failed login with existing session shows login page, not dashboard", async () => {
       // Simulate a user who is already logged in but tries to log in again
       // with wrong credentials. They should be redirected to the login page,
       // not left logged in on the dashboard.
@@ -332,7 +332,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
   });
 
   describe("login return target", () => {
-    test("the gate hands the login page the address the visitor asked for", async () => {
+    it("the gate hands the login page the address the visitor asked for", async () => {
       const response = await awaitTestRequest("/admin/listings/12");
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe(
@@ -340,14 +340,14 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       );
     });
 
-    test("the gate keeps the requested query string", async () => {
+    it("the gate keeps the requested query string", async () => {
       const response = await awaitTestRequest("/admin/listings/12?tab=notes");
       expect(response.headers.get("location")).toBe(
         "/admin?return_url=%2Fadmin%2Flistings%2F12%3Ftab%3Dnotes",
       );
     });
 
-    test("the gate carries the page even when its query holds an attack", async () => {
+    it("the gate carries the page even when its query holds an attack", async () => {
       // The query is parameter data for the admin page, so a hostile value
       // rides along inert; the navigated path stays on the site.
       const response = await awaitTestRequest(
@@ -358,7 +358,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       );
     });
 
-    test("a successful login returns to the page the visitor asked for", async () => {
+    it("a successful login returns to the page the visitor asked for", async () => {
       // The journey: open a page logged out, log in from the login page the
       // gate serves, and land back on that page.
       const gate = await awaitTestRequest("/admin/listings/12");
@@ -378,7 +378,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       expect(landedAt(response).pathname).toBe("/admin/listings/12");
     });
 
-    test("a successful login keeps an encoded query value", async () => {
+    it("a successful login keeps an encoded query value", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: TEST_ADMIN_PASSWORD,
@@ -393,7 +393,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       expect(landed.searchParams.get("filter")).toBe("A&B");
     });
 
-    test("an attack target lands on the dashboard", async () => {
+    it("an attack target lands on the dashboard", async () => {
       for (const attack of [
         "//evil.com",
         "https://evil.com/admin",
@@ -411,7 +411,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       }
     });
 
-    test("a failed login keeps the return target", async () => {
+    it("a failed login keeps the return target", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: "wrong",
@@ -426,7 +426,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       );
     });
 
-    test("a login without a target lands on the dashboard", async () => {
+    it("a login without a target lands on the dashboard", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: TEST_ADMIN_PASSWORD,

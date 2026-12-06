@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { handleRequest } from "#routes";
@@ -44,7 +44,7 @@ const postRepeatedOptions = async (
 
 describeWithEnv("server (admin attributes)", { db: true }, () => {
   describe("GET /admin/attributes", () => {
-    test("shows the empty state", async () => {
+    it("shows the empty state", async () => {
       await expectHtmlResponse(
         await adminGet("/admin/attributes"),
         200,
@@ -53,7 +53,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
       );
     });
 
-    test("lists existing attributes with option counts", async () => {
+    it("lists existing attributes with option counts", async () => {
       await createTestAttributeWithOptions("Difficulty", ["Easy", "Hard"]);
 
       await expectHtmlResponse(
@@ -69,7 +69,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
   describe("listing attributes tab", () => {
     beforeEach(() => enableFeature("attributes"));
 
-    test("returns 404 without changing choices when Attributes is disabled", async () => {
+    it("returns 404 without changing choices when Attributes is disabled", async () => {
       const listing = await createTestListing({ name: "Hidden attributes" });
       await setAdminFeatureEnabled("attributes", false);
       expectStatus(404)(
@@ -84,7 +84,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
       expect(await listingAttributeOptions.getIds(listing.id)).toEqual([]);
     });
 
-    test("shows the empty state when no attributes exist", async () => {
+    it("shows the empty state when no attributes exist", async () => {
       const listing = await createTestListing({ name: "No attributes" });
 
       await expectHtmlResponse(
@@ -95,7 +95,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
       );
     });
 
-    test("shows no error box on a plain page load", async () => {
+    it("shows no error box on a plain page load", async () => {
       const listing = await createTestListing({ name: "Calm tagged listing" });
       await createTestAttributeWithOptions("Season", ["Summer"]);
 
@@ -111,7 +111,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
       assert(!html.includes('class="error"'));
     });
 
-    test("shows available options and checked selections", async () => {
+    it("shows available options and checked selections", async () => {
       const listing = await createTestListing({ name: "Tagged listing" });
       const attribute = await createTestAttributeWithOptions("Difficulty", [
         "Easy",
@@ -137,7 +137,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
       ]);
     });
 
-    test("shows attributes that do not have options yet", async () => {
+    it("shows attributes that do not have options yet", async () => {
       const listing = await createTestListing({ name: "No option listing" });
       await createTestAttributeWithOptions("Audience", []);
 
@@ -149,7 +149,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
       );
     });
 
-    test("saves repeated option ids and drops invalid ids", async () => {
+    it("saves repeated option ids and drops invalid ids", async () => {
       const listing = await createTestListing({ name: "Saved attributes" });
       const attribute = await createTestAttributeWithOptions("Format", [
         "Online",
@@ -177,7 +177,7 @@ describeWithEnv("server (admin attributes)", { db: true }, () => {
   });
 
   describe("listing duplication", () => {
-    test("copies attribute selections onto the duplicate", async () => {
+    it("copies attribute selections onto the duplicate", async () => {
       const source = await createTestListing({ name: "Attr Source" });
       const format = await createTestAttributeWithOptions("Format", [
         "Online",

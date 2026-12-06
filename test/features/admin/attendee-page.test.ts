@@ -6,7 +6,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
@@ -31,7 +31,7 @@ import {
 
 describeWithEnv("the attendee page", { db: true }, () => {
   describe("its URLs", () => {
-    test("mints the base page and each tab beneath it", () => {
+    it("mints the base page and each tab beneath it", () => {
       expect(attendeePage.path(7)).toBe("/admin/attendees/7");
       expect(attendeePage.path(7, "ledger")).toBe("/admin/attendees/7/ledger");
       expect(attendeePage.path(7, "actions")).toBe(
@@ -39,7 +39,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
       );
     });
 
-    test("selects payment recovery URLs from the attendee action schema", () => {
+    it("selects payment recovery URLs from the attendee action schema", () => {
       const refresh = paymentRecoveryAction("refresh-payment");
       const review = paymentRecoveryAction("payment-review");
       expect(refresh.action).toBe("refresh-payment");
@@ -50,19 +50,19 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("an attendee that is not there", () => {
-    test("is not found rather than an empty page", async () => {
+    it("is not found rather than an empty page", async () => {
       const response = await renderTab(999_999, "");
       expect(response.status).toBe(404);
     });
   });
 
   describe("the overview tab", () => {
-    test("names the attendee in the page title", async () => {
+    it("names the attendee in the page title", async () => {
       const html = await tabHtml(await bookAttendee(), "");
       assertStringIncludes(html, "Ada Lovelace");
     });
 
-    test("offers every tab the owner may open", async () => {
+    it("offers every tab the owner may open", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "");
       for (const slug of [
@@ -76,7 +76,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
       }
     });
 
-    test("renders refresh for a complete provider-tagged payment", async () => {
+    it("renders refresh for a complete provider-tagged payment", async () => {
       const id = await bookAttendee();
       await finalizeProcessedPayment("sess_page_refresh", id);
 
@@ -86,7 +86,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
       );
     });
 
-    test("explains provider-unknown history without rendering a dead refresh form", async () => {
+    it("explains provider-unknown history without rendering a dead refresh form", async () => {
       const id = await bookAttendee();
       await seedHistoricalProcessedPayment(
         "sess_page_provider_unknown",
@@ -104,17 +104,17 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("the ledger tab", () => {
-    test("opens for the owner", async () => {
+    it("opens for the owner", async () => {
       const response = await renderTab(await bookAttendee(), "ledger");
       expect(response.status).toBe(200);
     });
 
-    test("is not found for a manager, who may not see money movements", async () => {
+    it("is not found for a manager, who may not see money movements", async () => {
       const response = await renderTab(await bookAttendee(), "ledger", MANAGER);
       expect(response.status).toBe(404);
     });
 
-    test("is not even linked for a manager, so no one clicks a dead link", async () => {
+    it("is not even linked for a manager, so no one clicks a dead link", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "", MANAGER);
       assert(!html.includes(`/admin/attendees/${id}/ledger`));
@@ -123,20 +123,20 @@ describeWithEnv("the attendee page", { db: true }, () => {
 
   describe("the other tabs", () => {
     for (const slug of ["edit", "logistics", "activity"]) {
-      test(`${slug} opens`, async () => {
+      it(`${slug} opens`, async () => {
         const response = await renderTab(await bookAttendee(), slug);
         expect(response.status).toBe(200);
       });
     }
 
-    test("a tab that does not exist is not found", async () => {
+    it("a tab that does not exist is not found", async () => {
       const response = await renderTab(await bookAttendee(), "nonsense");
       expect(response.status).toBe(404);
     });
   });
 
   describe("the edit tab's return link", () => {
-    test("comes back to wherever the caller said", async () => {
+    it("comes back to wherever the caller said", async () => {
       const id = await bookAttendee();
       const response = await withTestSession(() =>
         attendeePage.renderPage(OWNER, id, "edit", {
@@ -151,7 +151,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
       );
     });
 
-    test("is not carried at all when the caller named nowhere", async () => {
+    it("is not carried at all when the caller named nowhere", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "edit");
       // No return URL means no hidden field, rather than an empty one.
@@ -160,7 +160,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("an attendee holding no places", () => {
-    test("shows a ticket link while they hold a place", async () => {
+    it("shows a ticket link while they hold a place", async () => {
       const listing = await createTestListing({});
       const attendee = await createTestAttendee(
         listing.id,
@@ -173,7 +173,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
       assert(!html.includes("No quantity"));
     });
 
-    test("says so instead of linking a ticket page that would not open", async () => {
+    it("says so instead of linking a ticket page that would not open", async () => {
       const listing = await createTestListing({});
       const attendee = await createTestAttendee(
         listing.id,
@@ -190,7 +190,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("the overview's activity preview", () => {
-    test("offers a way through to the full activity tab", async () => {
+    it("offers a way through to the full activity tab", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "");
       // The preview's own link, not the tab strip's — the strip would still
@@ -203,7 +203,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("the overview tab itself", () => {
-    test("sits at the attendee's own address, with no slug after it", async () => {
+    it("sits at the attendee's own address, with no slug after it", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "");
       assertStringIncludes(html, `href="/admin/attendees/${id}"`);
@@ -211,7 +211,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("the admin nav", () => {
-    test("marks Attendees as the section being viewed", async () => {
+    it("marks Attendees as the section being viewed", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "");
       assertStringIncludes(html, 'class="active" href="/admin/attendees"');
@@ -219,13 +219,13 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("adding a note", () => {
-    test("is offered while the site can be written to", async () => {
+    it("is offered while the site can be written to", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "");
       assertStringIncludes(html, "Add a note");
     });
 
-    test("is not offered once the site is read-only", async () => {
+    it("is not offered once the site is read-only", async () => {
       const id = await bookAttendee();
       using _env = withEnv({ READ_ONLY_FROM: "2000-01-01" });
       const html = await tabHtml(id, "");
@@ -234,7 +234,7 @@ describeWithEnv("the attendee page", { db: true }, () => {
   });
 
   describe("the ledger tab", () => {
-    test("links back to the full activity history", async () => {
+    it("links back to the full activity history", async () => {
       const id = await bookAttendee();
       const html = await tabHtml(id, "ledger");
       assertStringIncludes(
@@ -249,7 +249,7 @@ describeWithEnv(
   "the missing-site warning",
   { db: true, env: { CAN_BUILD_SITES: "true" } },
   () => {
-    test("shows on every tab for a paid plan whose buyer holds no site", async () => {
+    it("shows on every tab for a paid plan whose buyer holds no site", async () => {
       const plan = await planListing("Cue Plan");
       const attendee = await createPaidTestAttendee(
         plan.id,
@@ -265,7 +265,7 @@ describeWithEnv(
       }
     });
 
-    test("goes away once the buyer's site is assigned", async () => {
+    it("goes away once the buyer's site is assigned", async () => {
       const plan = await planListing("Served Cue Plan");
       const attendee = await createPaidTestAttendee(
         plan.id,
@@ -285,7 +285,7 @@ describeWithEnv(
       );
     });
 
-    test("stays away while the sale carries no payment reference", async () => {
+    it("stays away while the sale carries no payment reference", async () => {
       const plan = await planListing("Unrecorded Cue Plan");
       // A recorded sale with no payment id: the money has no provider
       // reference, so the sale never completed and owes no site yet.

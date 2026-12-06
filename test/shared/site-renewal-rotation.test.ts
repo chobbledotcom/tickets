@@ -1,7 +1,7 @@
 import type { ResultSet } from "@libsql/client";
 import { assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
@@ -10,7 +10,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { wrapDbClient } from "#test-utils/record-queries.ts";
 
 describeWithEnv("renewal token rotation", { db: true }, () => {
-  test("out-of-order responses leave the stored token on the site", async () => {
+  it("out-of-order responses leave the stored token on the site", async () => {
     await insertBuiltSite(
       "Rotate Site",
       "rotate.test.net",
@@ -77,7 +77,7 @@ describeWithEnv("renewal token rotation", { db: true }, () => {
     );
   });
 
-  test("a rotation that dies mid-flight does not block the queue behind it", async () => {
+  it("a rotation that dies mid-flight does not block the queue behind it", async () => {
     await insertBuiltSite(
       "Crash Rotate",
       "crash-rotate.test",

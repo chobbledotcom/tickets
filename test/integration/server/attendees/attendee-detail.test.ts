@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { moveTickets } from "#db/attendees/update.ts";
 import {
   hashEmail,
@@ -38,7 +38,7 @@ describeWithEnv(
       // nav-active value, which re-opened the create sub-nav). A single-attendee
       // page must highlight the Attendees top-level link but show no "Add"
       // sub-nav beside it.
-      test("the attendee page highlights Attendees but shows no Add sub-nav", async () => {
+      it("the attendee page highlights Attendees but shows no Add sub-nav", async () => {
         const { attendee } = await setupListingAndAttendee();
         const response = await adminGet(`/admin/attendees/${attendee.id}`);
         const html = await response.text();
@@ -48,7 +48,7 @@ describeWithEnv(
         assert(!html.includes("admin-subnav"));
       });
 
-      test("the attendee page hides the add-note link in read-only mode", async () => {
+      it("the attendee page hides the add-note link in read-only mode", async () => {
         const { attendee } = await setupListingAndAttendee();
         using _env = withEnv({
           READ_ONLY_FROM: "2020-01-01T00:00:00.000Z",
@@ -62,7 +62,7 @@ describeWithEnv(
         );
       });
 
-      test("resolves a note's img#N reference on the banner and notes section", async () => {
+      it("resolves a note's img#N reference on the banner and notes section", async () => {
         const { attendee } = await setupListingAndAttendee();
         const image = await makeImage("BannerPoster");
         await createSystemNote(
@@ -80,7 +80,7 @@ describeWithEnv(
         assert(!html.includes("img#"));
       });
 
-      test("resolves the contact record's note images in the stats / notes panel", async () => {
+      it("resolves the contact record's note images in the stats / notes panel", async () => {
         const { attendee } = await setupListingAndAttendee();
         const image = await makeImage("RecordPoster");
         // The booking's email is the panel's lookup key. The raw attendee row
@@ -105,7 +105,7 @@ describeWithEnv(
         assert(!html.includes("img#"));
       });
 
-      test("shows edit form with prefilled attendee data", async () => {
+      it("shows edit form with prefilled attendee data", async () => {
         const listing = await createTestListing({ maxAttendees: 100 });
         const result = await bookAttendee(listing, {
           address: "123 Main St",
@@ -131,7 +131,7 @@ describeWithEnv(
         );
       });
 
-      test("includes return_url as hidden field when provided", async () => {
+      it("includes return_url as hidden field when provided", async () => {
         const { attendee } = await setupListingAndAttendee();
         const response = await adminGet(
           `/admin/attendees/${attendee.id}/edit?return_url=${encodeURIComponent(
@@ -146,14 +146,14 @@ describeWithEnv(
         );
       });
 
-      test("shows current listing in registrations table", async () => {
+      it("shows current listing in registrations table", async () => {
         const { attendee } = await setupListingAndAttendee({
           listing: { maxAttendees: 100, name: "Current Listing" },
         });
         await expectEditPageRegistrations(attendee.id, "Current Listing");
       });
 
-      test("edit page shows listing registrations and add-to-listing sections", async () => {
+      it("edit page shows listing registrations and add-to-listing sections", async () => {
         const { attendee } = await listingWithAttendee(
           100,
           "Edit User",
@@ -168,7 +168,7 @@ describeWithEnv(
         expectIncludesAll(html, ["Save Customer", 'name="qty']);
       });
 
-      test("edit page shows checked-in badge for checked-in attendee", async () => {
+      it("edit page shows checked-in badge for checked-in attendee", async () => {
         const { attendee, listing } = await listingWithAttendee(
           100,
           "Badge User",
@@ -183,7 +183,7 @@ describeWithEnv(
         await expectHtmlResponse(response, 200, "Checked in");
       });
 
-      test("overview stat strip shows partial check-in count and latest phone contact date", async () => {
+      it("overview stat strip shows partial check-in count and latest phone contact date", async () => {
         const listing = await createTestListing({ maxAttendees: 100 });
         const { attendee } = await createTestAttendeeDirect(
           listing.id,
@@ -214,7 +214,7 @@ describeWithEnv(
         );
       });
 
-      test("edit page seeds the shared start date from a daily booking", async () => {
+      it("edit page seeds the shared start date from a daily booking", async () => {
         const listing = await createTestListing({
           listingType: "daily",
           maxAttendees: 100,
@@ -237,7 +237,7 @@ describeWithEnv(
         assertStringIncludes(html, 'value="2026-04-07"');
       });
 
-      test("includes active listings in add-to-listing selector", async () => {
+      it("includes active listings in add-to-listing selector", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 100,
           name: "Listing 1",

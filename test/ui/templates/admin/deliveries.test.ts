@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { RunSheetDay } from "#templates/admin/deliveries/run-sheet.tsx";
 import {
   agentDeliveriesPage,
@@ -43,7 +43,7 @@ describe("agentDeliveriesPage", () => {
   const renderDeliveries = (days: RunSheetDay[]): string =>
     agentDeliveriesPage(days, { noAgents: false }, agentSession, null);
 
-  test("shows a prompt when no agents are assigned", async () => {
+  it("shows a prompt when no agents are assigned", async () => {
     await withRequestContext(() => {
       const html = agentDeliveriesPage(
         [],
@@ -58,7 +58,7 @@ describe("agentDeliveriesPage", () => {
     });
   });
 
-  test("shows an empty message when every day is empty", () => {
+  it("shows an empty message when every day is empty", () => {
     const html = renderDeliveries([
       day({ bodyHtml: "<p>Nothing scheduled.</p>", empty: true }),
       day({ bodyHtml: "<p>Nothing scheduled.</p>", empty: true }),
@@ -67,7 +67,7 @@ describe("agentDeliveriesPage", () => {
     assertStringIncludes(html, "No deliveries scheduled");
   });
 
-  test("renders each day's heading and its body markup", () => {
+  it("renders each day's heading and its body markup", () => {
     const html = renderDeliveries([
       day({ bodyHtml: "<ul><li>Bouncy Castle</li></ul>", heading: "Today" }),
       day({
@@ -85,7 +85,7 @@ describe("agentDeliveriesPage", () => {
     ]);
   });
 
-  test("renders an error flash message", () => {
+  it("renders an error flash message", () => {
     const html = agentDeliveriesPage(
       [],
       { error: "Something went wrong", noAgents: true },
@@ -96,7 +96,7 @@ describe("agentDeliveriesPage", () => {
     assertStringIncludes(html, "Something went wrong");
   });
 
-  test("renders a success flash message", () => {
+  it("renders a success flash message", () => {
     const html = agentDeliveriesPage(
       [],
       { noAgents: true, success: "Marked done" },
@@ -107,7 +107,7 @@ describe("agentDeliveriesPage", () => {
     assertStringIncludes(html, "Marked done");
   });
 
-  test("no date picker renders when none is supplied (the agent's case)", () => {
+  it("no date picker renders when none is supplied (the agent's case)", () => {
     // The route passes null for agents, so a driver stays pinned to today and
     // tomorrow with no picker.
     const html = renderDeliveries([day(), day({ empty: true })]);
@@ -115,7 +115,7 @@ describe("agentDeliveriesPage", () => {
     assert(!html.includes("date-picker"));
   });
 
-  test("staff get the calendar date picker linking each date to the run sheet", () => {
+  it("staff get the calendar date picker linking each date to the run sheet", () => {
     const html = agentDeliveriesPage(
       [day(), day({ empty: true })],
       { noAgents: false },
@@ -132,7 +132,7 @@ describe("agentDeliveriesPage", () => {
     ]);
   });
 
-  test("staff picker keeps the opened date while paging months", () => {
+  it("staff picker keeps the opened date while paging months", () => {
     const html = agentDeliveriesPage(
       [
         day({ heading: "Sunday 12 July 2026" }),
@@ -148,7 +148,7 @@ describe("agentDeliveriesPage", () => {
     assertStringIncludes(html, "/admin/deliveries?date=2026-07-12&amp;cal=");
   });
 
-  test("links the owner to the template settings", () => {
+  it("links the owner to the template settings", () => {
     const html = agentDeliveriesPage(
       [day()],
       {
@@ -166,7 +166,7 @@ describe("agentDeliveriesPage", () => {
     ]);
   });
 
-  test("renders no template link when the viewer cannot edit it", () => {
+  it("renders no template link when the viewer cannot edit it", () => {
     const html = renderDeliveries([day()]);
 
     assert(!html.includes("/admin/settings-advanced"));

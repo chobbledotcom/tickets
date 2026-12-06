@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type {
   RefundAuthorityState,
@@ -69,7 +69,7 @@ const changedRequests: readonly (readonly [string, RequestChange])[] = [
 ];
 
 describe("payment proof data", () => {
-  test("rejects a node that mixes claimed and unclaimed representatives", async () => {
+  it("rejects a node that mixes claimed and unclaimed representatives", async () => {
     const node = requireValue(
       ROW_NODES.find(({ id }) => id === "claim"),
       "The claim node is absent",
@@ -85,7 +85,7 @@ describe("payment proof data", () => {
     }
   });
 
-  test("emits an unsafe send as a false fact instead of dropping its edge", async () => {
+  it("emits an unsafe send as a false fact instead of dropping its edge", async () => {
     using _arm = changeArm((before) => before);
     const model = await paymentModel();
     const unsafeMove = {
@@ -103,7 +103,7 @@ describe("payment proof data", () => {
   });
 
   for (const [field, change] of changedRequests) {
-    test(`emits a changed refund request ${field} as a false fact`, async () => {
+    it(`emits a changed refund request ${field} as a false fact`, async () => {
       using _arm = changeArm((_before, after) => ({
         ...after,
         request: change(after.request),
@@ -123,7 +123,7 @@ describe("payment proof data", () => {
       expect(records(modelData(model), "AuthMoves")).toContainEqual(unsafeMove);
     });
 
-    test(`emits a replayed refund request ${field} as a false fact`, async () => {
+    it(`emits a replayed refund request ${field} as a false fact`, async () => {
       using _replay = changeReplay((_before, after) => ({
         ...after,
         request: change(after.request),
@@ -144,7 +144,7 @@ describe("payment proof data", () => {
     });
   }
 
-  test("emits an accepted keyless replay as a false fact", async () => {
+  it("emits an accepted keyless replay as a false fact", async () => {
     using _replay = stub(replayEvent, "run", (state) => state);
     const model = await paymentModel();
     expect(records(modelData(model), "AuthMoves")).toContainEqual({
@@ -160,7 +160,7 @@ describe("payment proof data", () => {
     });
   });
 
-  test("emits a replay outside the provider window as a false fact", async () => {
+  it("emits a replay outside the provider window as a false fact", async () => {
     const run = replayEvent.run;
     using _replay = stub(replayEvent, "run", (state) => {
       const armed = run(state);
@@ -182,7 +182,7 @@ describe("payment proof data", () => {
     });
   });
 
-  test("emits a not-sent proof that re-arms a send as a false fact", async () => {
+  it("emits a not-sent proof that re-arms a send as a false fact", async () => {
     const notSentEvent = requireValue(
       REFUND_EVENTS.find(({ id }) => id === "proved_not_sent"),
       "The proved not sent event is absent",
@@ -202,7 +202,7 @@ describe("payment proof data", () => {
     });
   });
 
-  test("not-sent evidence and owner decisions never re-arm a send", async () => {
+  it("not-sent evidence and owner decisions never re-arm a send", async () => {
     const data = await registeredModel("JointState").data();
     const distinct = records(data, "AuthMoves").filter((move) =>
       [
@@ -218,7 +218,7 @@ describe("payment proof data", () => {
     }
   });
 
-  test("only completed-and-recorded refunds are eligible for deletion", async () => {
+  it("only completed-and-recorded refunds are eligible for deletion", async () => {
     const data = modelData(await paymentModel());
     expect(members(data, "PrunableStates").sort()).toEqual([
       "absent",
@@ -226,7 +226,7 @@ describe("payment proof data", () => {
     ]);
   });
 
-  test("rejects a node that mixes prunable and unprunable representatives", async () => {
+  it("rejects a node that mixes prunable and unprunable representatives", async () => {
     const node = requireValue(
       REFUND_NODES.find(({ id }) => id === "recorded"),
       "The recorded node is absent",

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -18,7 +18,7 @@ import { stubFetch } from "#test-utils/fetch-stub.ts";
 const message = "Site assignment is not configured.";
 
 describe("site assignment failure reporting", () => {
-  test("uses the matching error code for every notification", () => {
+  it("uses the matching error code for every notification", () => {
     using _env = withEnv({ NTFY_URL: "https://ntfy.test/site-assignment" });
     using fetchStub = stubFetch(() => new Response());
     using _error = stub(console, "error", () => {});
@@ -43,7 +43,7 @@ describe("site assignment failure reporting", () => {
     ]);
   });
 
-  test("includes the listing ID in an invalid-months log", () => {
+  it("includes the listing ID in an invalid-months log", () => {
     using _env = withEnv({ NTFY_URL: undefined });
     using errorStub = stub(console, "error", () => {});
 
@@ -57,7 +57,7 @@ describe("site assignment failure reporting", () => {
     );
   });
 
-  test("omits a listing ID from non-listing failure logs", () => {
+  it("omits a listing ID from non-listing failure logs", () => {
     using _env = withEnv({ NTFY_URL: undefined });
     using errorStub = stub(console, "error", () => {});
 
@@ -121,7 +121,7 @@ describeWithEnv("empty site pool reporting", { db: true }, () => {
     hostEmail.resetOverride();
   });
 
-  test("warns the business email and pushes the incident", async () => {
+  it("warns the business email and pushes the incident", async () => {
     using _env = withEnv({ NTFY_URL: "https://ntfy.test/site-assignment" });
 
     await reportOutOfStockBuyers([
@@ -151,7 +151,7 @@ describeWithEnv("empty site pool reporting", { db: true }, () => {
     expect(body.text).toBe(expectedWarningEmail([JANE, SAM]).text);
   });
 
-  test("warns with one buyer's line when the pool serves all but one", async () => {
+  it("warns with one buyer's line when the pool serves all but one", async () => {
     using _env = withEnv({ NTFY_URL: undefined });
 
     await reportOutOfStockBuyers([
@@ -167,7 +167,7 @@ describeWithEnv("empty site pool reporting", { db: true }, () => {
     expect(body.text).toBe(expectedWarningEmail([JANE]).text);
   });
 
-  test("skips the email when no business email is configured", async () => {
+  it("skips the email when no business email is configured", async () => {
     using _env = withEnv({ NTFY_URL: "https://ntfy.test/site-assignment" });
     await settings.update.businessEmail("");
 
@@ -183,7 +183,7 @@ describeWithEnv("empty site pool reporting", { db: true }, () => {
     expect(fetchStub.calls[0]!.args[1].body).toBe(ErrorCode.SITE_ASSIGNMENT);
   });
 
-  test("sends nothing and pings nobody when no buyer was missed", async () => {
+  it("sends nothing and pings nobody when no buyer was missed", async () => {
     using _env = withEnv({ NTFY_URL: "https://ntfy.test/site-assignment" });
 
     await reportOutOfStockBuyers([]);

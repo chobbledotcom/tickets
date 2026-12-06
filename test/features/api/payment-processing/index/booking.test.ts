@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -93,7 +93,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     return { bundle, data, listing, textAnswers };
   };
 
-  test("creates one paid booking and replays it without a duplicate", async () => {
+  it("creates one paid booking and replays it without a duplicate", async () => {
     const id = "cs_direct_booking";
     const { data, listing } = await singleListingPayment(id, 1000);
     await configureTestEmail();
@@ -130,7 +130,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     ).toHaveLength(1);
   });
 
-  test("a receipt that no payment row backs books nobody and stays retryable", async () => {
+  it("a receipt that no payment row backs books nobody and stays retryable", async () => {
     const id = "cs_receipt_without_row";
     const { data, listing } = await singleListingPayment(id, 1000);
 
@@ -162,13 +162,13 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     expect(calls).toBe(3);
   };
 
-  test("creates an unanswered paid booking in three database calls", async () => {
+  it("creates an unanswered paid booking in three database calls", async () => {
     const id = "cs_direct_booking_budget";
     const { data } = await singleListingPayment(id, 1000);
     await expectBookedInThreeCalls(id, data);
   });
 
-  test("creates and answers a paid booking in three database calls", async () => {
+  it("creates and answers a paid booking in three database calls", async () => {
     const id = "cs_direct_answered_booking_budget";
     const { data, listing } = await singleListingPayment(id, 1000);
     const {
@@ -184,7 +184,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
   });
 
   for (const pruneFirst of [true, false]) {
-    test(`the first Square email includes ticket answers when cleanup runs ${pruneFirst ? "before" : "after"} settlement`, async () => {
+    it(`the first Square email includes ticket answers when cleanup runs ${pruneFirst ? "before" : "after"} settlement`, async () => {
       const id = "sq_staged_ticket_answers";
       const listing = await createTestListing({
         maxAttendees: 5,
@@ -254,7 +254,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     });
   }
 
-  test("a failed create batch writes nothing and keeps the sealed answers", async () => {
+  it("a failed create batch writes nothing and keeps the sealed answers", async () => {
     const id = "cs_batch_fails";
     const { bundle, data, listing, textAnswers } =
       await checkoutWithTypedAnswer(id);
@@ -291,7 +291,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("heals a missing reservation from the durable booking ledger", async () => {
+  it("heals a missing reservation from the durable booking ledger", async () => {
     const id = "cs_direct_ledger_replay";
     const { attendeeId, data, listing } =
       await ledgeredPaymentWithoutReservation(id, 700);
@@ -319,7 +319,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("acknowledges ledger money whose booking was deleted", async () => {
+  it("acknowledges ledger money whose booking was deleted", async () => {
     const id = "cs_direct_orphan";
     const { attendeeId, data, listing } =
       await ledgeredPaymentWithoutReservation(id, 700);
@@ -335,7 +335,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
   });
 
-  test("keeps and refunds every signed line when its listing was deleted", async () => {
+  it("keeps and refunds every signed line when its listing was deleted", async () => {
     await setupStripe();
     const id = "cs_direct_deleted_listing";
     const { data, listing } = await singleListingPayment(id, 900);
@@ -362,7 +362,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     await expectSessionFailed(id);
   });
 
-  test("redacts the sealed answers and takes back staged text when a session ends refunded", async () => {
+  it("redacts the sealed answers and takes back staged text when a session ends refunded", async () => {
     await setupStripe();
     const id = "cs_direct_refunded_answers";
     const { bundle, data, listing } = await checkoutWithTypedAnswer(id);
@@ -391,7 +391,7 @@ describeWithEnv("payment processing booking outcomes", { db: true }, () => {
     );
   });
 
-  test("keeps a charge-mismatched booking and records a terminal refund", async () => {
+  it("keeps a charge-mismatched booking and records a terminal refund", async () => {
     await setupStripe();
     const id = "cs_direct_charge_mismatch";
     const { data: paid, listing } = await singleListingPayment(id, 1000);

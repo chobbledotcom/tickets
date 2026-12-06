@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 
@@ -136,14 +136,14 @@ describe("ordered lists", () => {
     const column = list.column(sample.parent);
     const params = list.paramsOf(sample.row, sample.parent);
 
-    test(`${name}: declares its two moves under the row path`, () => {
+    it(`${name}: declares its two moves under the row path`, () => {
       expect(list.writes).toEqual({
         [`${name}MoveAfter`]: `${list.rowPath}/move-after`,
         [`${name}MoveBefore`]: `${list.rowPath}/move-before`,
       });
     });
 
-    test(`${name}: the arrows post to the row and name it as the server keys it`, () => {
+    it(`${name}: the arrows post to the row and name it as the server keys it`, () => {
       expect({
         anchor: column.anchor(sample.row),
         path: column.path(sample.row),
@@ -155,14 +155,14 @@ describe("ordered lists", () => {
       });
     });
 
-    test(`${name}: a move returns to the page that shows the list`, () => {
+    it(`${name}: a move returns to the page that shows the list`, () => {
       expect([list.parentOf(params), list.listPathFor(params)]).toEqual([
         sample.parent,
         sample.listPath,
       ]);
     });
 
-    test(`${name}: says what moved`, () => {
+    it(`${name}: says what moved`, () => {
       expect(t(list.moved)).toBe(sample.moved);
     });
   }

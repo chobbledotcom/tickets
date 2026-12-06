@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { bookingFactsFromOrder } from "#shared/checkout-ledger.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { pricedLine, pricedOrder } from "#test-utils/factories-pricing.ts";
@@ -11,7 +11,7 @@ const ctx = {
 };
 
 describe("bookingFactsFromOrder", () => {
-  test("maps listings, modifiers, fee, and cash taken now", () => {
+  it("maps listings, modifiers, fee, and cash taken now", () => {
     const facts = bookingFactsFromOrder(
       pricedOrder({
         extras: [{ amount: 300, key: "fee", name: "Order fee", quantity: 1 }],
@@ -43,7 +43,7 @@ describe("bookingFactsFromOrder", () => {
     });
   });
 
-  test("gross is the full list price, not the deposit charged now", () => {
+  it("gross is the full list price, not the deposit charged now", () => {
     const facts = bookingFactsFromOrder(
       pricedOrder({ lines: [pricedLine(1, 10000, 1, 3000)], total: 3000 }),
       ctx,
@@ -52,7 +52,7 @@ describe("bookingFactsFromOrder", () => {
     expect(facts.amountPaid).toBe(3000);
   });
 
-  test("sums discount-split lines of one listing; no fee means zero", () => {
+  it("sums discount-split lines of one listing; no fee means zero", () => {
     const facts = bookingFactsFromOrder(
       pricedOrder({
         lines: [pricedLine(1, 5000, 3, 5000), pricedLine(1, 5000, 2, 4500)],
@@ -64,7 +64,7 @@ describe("bookingFactsFromOrder", () => {
     expect(facts.bookingFee).toBe(0);
   });
 
-  test("carries the booking's VAT facts", () => {
+  it("carries the booking's VAT facts", () => {
     const facts = bookingFactsFromOrder(
       pricedOrder({
         lines: [pricedLine(1, 10000, 1)],

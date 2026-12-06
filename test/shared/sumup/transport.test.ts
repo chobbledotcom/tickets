@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { ProviderTransportError } from "#payment/transport-error.ts";
 import { createSumupTransport } from "#shared/sumup/transport.ts";
@@ -41,7 +41,7 @@ describe("every call the app makes to SumUp", () => {
     globalThis.fetch = realFetch;
   });
 
-  test("opens a checkout by posting the body SumUp needs", async () => {
+  it("opens a checkout by posting the body SumUp needs", async () => {
     const calls = answerWith('{"id":"co_1"}');
     expect(await transport.createCheckout(checkoutBody)).toEqual({
       id: "co_1",
@@ -53,7 +53,7 @@ describe("every call the app makes to SumUp", () => {
     });
   });
 
-  test("reads one checkout by its id", async () => {
+  it("reads one checkout by its id", async () => {
     const calls = answerWith('{"id":"co 1"}');
     expect(await transport.readCheckout("co 1")).toEqual({ id: "co 1" });
     expect(asked(calls)).toEqual({
@@ -63,7 +63,7 @@ describe("every call the app makes to SumUp", () => {
     });
   });
 
-  test("reads the merchant the key belongs to", async () => {
+  it("reads the merchant the key belongs to", async () => {
     const calls = answerWith('{"merchant_profile":{}}');
     expect(await transport.readMerchant("MC/1")).toEqual({
       merchant_profile: {},
@@ -75,7 +75,7 @@ describe("every call the app makes to SumUp", () => {
     });
   });
 
-  test("reads one transaction by id, under its merchant", async () => {
+  it("reads one transaction by id, under its merchant", async () => {
     const calls = answerWith('{"id":"txn 1"}');
     expect(await transport.readTransaction("MC1", { id: "txn 1" })).toEqual({
       id: "txn 1",
@@ -85,7 +85,7 @@ describe("every call the app makes to SumUp", () => {
     );
   });
 
-  test("sends a refund with no body of its own", async () => {
+  it("sends a refund with no body of its own", async () => {
     const calls = answerWith("");
     await transport.refundTransaction("MC1", "txn 1");
     expect(asked(calls)).toEqual({
@@ -95,13 +95,13 @@ describe("every call the app makes to SumUp", () => {
     });
   });
 
-  test("accepts a refund answer that carries a JSON envelope", async () => {
+  it("accepts a refund answer that carries a JSON envelope", async () => {
     const calls = answerWith('{"accepted":true}');
     await transport.refundTransaction("MC1", "txn_1");
     expect(asked(calls).method).toBe("POST");
   });
 
-  test("refuses a refund answer it cannot read", async () => {
+  it("refuses a refund answer it cannot read", async () => {
     answerWith("<html>nope</html>");
     // An unreadable envelope proves only that the POST may have landed.
     await expect(
@@ -109,7 +109,7 @@ describe("every call the app makes to SumUp", () => {
     ).rejects.toBeInstanceOf(ProviderTransportError);
   });
 
-  test("carries the key and the answers it accepts on every call", async () => {
+  it("carries the key and the answers it accepts on every call", async () => {
     const calls = answerWith("{}");
     await transport.readCheckout("co_1");
     const headers = calls.calls[0]!.args[1].headers as Record<string, string>;
@@ -120,7 +120,7 @@ describe("every call the app makes to SumUp", () => {
     expect(headers.Accept).toBe("application/problem+json, application/json");
   });
 
-  test("keeps the status SumUp refused with", async () => {
+  it("keeps the status SumUp refused with", async () => {
     answerWith("gone", false);
     const error = await transport.readCheckout("co_1").catch((e) => e);
     expect(error).toBeInstanceOf(ProviderTransportError);

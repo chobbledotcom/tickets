@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { type BuildTreeInput, buildBookingTree } from "#booking/build-tree.ts";
 import { buildTicketListing } from "#booking/model.ts";
 import {
@@ -28,7 +28,7 @@ const resolved = (
   buildTicketListing(testListingWithCount(overrides), closed, groupRemaining);
 
 describe("booking tree — node identity (nodeKey scheme)", () => {
-  test("addresses each path distinctly so the same listing never collapses", () => {
+  it("addresses each path distinctly so the same listing never collapses", () => {
     // The single listing id 7 reached four ways must yield four distinct keys.
     expect(listingNodeKey(7)).toBe("listing:7");
     expect(groupMemberNodeKey(3, 7)).toBe("group:3/member:7");
@@ -43,13 +43,13 @@ describe("booking tree — node identity (nodeKey scheme)", () => {
     expect(keys.size).toBe(4);
   });
 
-  test("the same child under two parents is two distinct nodes", () => {
+  it("the same child under two parents is two distinct nodes", () => {
     expect(childNodeKey(listingNodeKey(1), 9)).not.toBe(
       childNodeKey(listingNodeKey(2), 9),
     );
   });
 
-  test("the same child under a standalone vs a package parent stays distinct", () => {
+  it("the same child under a standalone vs a package parent stays distinct", () => {
     // Parent listing 5 reached standalone vs as package group 3's member: its
     // required child 9 must NOT collapse to one signed identity, because the
     // package path carries different provenance (group id, hidden projection,
@@ -61,7 +61,7 @@ describe("booking tree — node identity (nodeKey scheme)", () => {
 });
 
 describe("booking tree — form field-name SSOT", () => {
-  test("matches the exact names render emits and submit parses", () => {
+  it("matches the exact names render emits and submit parses", () => {
     expect(quantityFieldName(4)).toBe("quantity4");
     expect(customPriceFieldName(4)).toBe("customPrice4");
     expect(childQuantityFieldName(2, 9)).toBe("childQty2_9");
@@ -71,7 +71,7 @@ describe("booking tree — form field-name SSOT", () => {
     expect(packageQuantityFieldName(8)).not.toBe(packageQuantityFieldName(3));
   });
 
-  test("child field names embed both the parent and child id", () => {
+  it("child field names embed both the parent and child id", () => {
     // The parent id precedes the child id, so a child under two parents differs.
     expect(childQuantityFieldName(2, 9)).toBe("childQty2_9");
     expect(childQuantityFieldName(3, 9)).not.toBe(childQuantityFieldName(2, 9));
@@ -84,14 +84,14 @@ describe("booking tree — form field-name SSOT", () => {
 const qtyField = (node: BookingNode) => nodeQuantityFieldName(node);
 
 describe("booking tree — nodeKey → field-name projection", () => {
-  test("standalone / regular-group / parent nodes post quantity<id>", () => {
+  it("standalone / regular-group / parent nodes post quantity<id>", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 4, slug: "ab12c" })],
     });
     expect(qtyField(tree.nodes[0]!)).toBe("quantity4");
   });
 
-  test("a required child posts childQty<parentId>_<childId>", () => {
+  it("a required child posts childQty<parentId>_<childId>", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([[4, [resolved({ id: 9, slug: "chld1" })]]]),
       listings: [resolved({ id: 4, slug: "ab12c" })],
@@ -100,7 +100,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
     expect(qtyField(child)).toBe("childQty4_9");
   });
 
-  test("a package member has no per-member quantity field (uses its package's count)", () => {
+  it("a package member has no per-member quantity field (uses its package's count)", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7, slug: "ab12c" })],
       packages: [treePackage(3, [7], { quantities: new Map([[7, 2]]) })],
@@ -108,7 +108,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
     expect(qtyField(tree.nodes[0]!)).toBeNull();
   });
 
-  test("a regular (non-package) group member DOES post quantity<id>", () => {
+  it("a regular (non-package) group member DOES post quantity<id>", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7, slug: "ab12c" })],
       rootGroupId: 3,
@@ -116,7 +116,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
     expect(qtyField(tree.nodes[0]!)).toBe("quantity7");
   });
 
-  test("pay-more price field mirrors the node's edge", () => {
+  it("pay-more price field mirrors the node's edge", () => {
     const standalone = buildBookingTree({
       listings: [resolved({ canPayMore: true, id: 4, maxPrice: 5000 })],
     });
@@ -133,7 +133,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
     );
   });
 
-  test("a non-pay-more node has no price field", () => {
+  it("a non-pay-more node has no price field", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 4 })],
     });
@@ -142,7 +142,7 @@ describe("booking tree — nodeKey → field-name projection", () => {
 });
 
 describe("buildBookingTree — node facets", () => {
-  test("a standalone node: none edge, buyer-choice qty, own key, shown, no date", () => {
+  it("a standalone node: none edge, buyer-choice qty, own key, shown, no date", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 4, slug: "ab12c" })],
     });
@@ -154,7 +154,7 @@ describe("buildBookingTree — node facets", () => {
     expect(node.children).toEqual([]);
   });
 
-  test("a regular-group member carries its group_member edge and key", () => {
+  it("a regular-group member carries its group_member edge and key", () => {
     const tree = buildBookingTree({
       listings: [resolved({ id: 7 })],
       rootGroupId: 3,
@@ -164,7 +164,7 @@ describe("buildBookingTree — node facets", () => {
     expect(node.edgeRef).toEqual({ groupId: 3, kind: "group_member" });
   });
 
-  test("a parent node nests its required children as parent_child nodes", () => {
+  it("a parent node nests its required children as parent_child nodes", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([
         [4, [resolved({ id: 9 }), resolved({ id: 10 })]],
@@ -179,7 +179,7 @@ describe("buildBookingTree — node facets", () => {
     expect(child2!.nodeKey).toBe("listing:4/child:10");
   });
 
-  test("a hidden child is a HIDDEN node (kept, never named)", () => {
+  it("a hidden child is a HIDDEN node (kept, never named)", () => {
     const tree = buildBookingTree({
       childrenByParentId: new Map([[4, [resolved({ hidden: true, id: 9 })]]]),
       listings: [resolved({ id: 4 })],
@@ -192,7 +192,7 @@ describe("buildBookingTree — price rule precedence", () => {
   const priceOf = (input: BuildTreeInput) =>
     buildBookingTree(input).nodes[0]!.priceRule;
 
-  test("OVERRIDE beats pay-more and day-price for a package member", () => {
+  it("OVERRIDE beats pay-more and day-price for a package member", () => {
     expect(
       priceOf({
         listings: [resolved({ canPayMore: true, id: 7, maxPrice: 9000 })],
@@ -201,7 +201,7 @@ describe("buildBookingTree — price rule precedence", () => {
     ).toEqual({ amountMinor: 500, kind: "OVERRIDE" });
   });
 
-  test("PAY_MORE beats day-price and base", () => {
+  it("PAY_MORE beats day-price and base", () => {
     expect(
       priceOf({
         listings: [
@@ -217,7 +217,7 @@ describe("buildBookingTree — price rule precedence", () => {
     ).toEqual({ kind: "PAY_MORE" });
   });
 
-  test("DAY_PRICE only for a customisable listing without pay-more", () => {
+  it("DAY_PRICE only for a customisable listing without pay-more", () => {
     expect(
       priceOf({
         listings: [resolved({ customisableDays: true, id: 7 })],
@@ -225,7 +225,7 @@ describe("buildBookingTree — price rule precedence", () => {
     ).toEqual({ kind: "DAY_PRICE" });
   });
 
-  test("BASE for a fixed daily listing (charged at its unit price, not day-priced)", () => {
+  it("BASE for a fixed daily listing (charged at its unit price, not day-priced)", () => {
     // A daily listing that is not `customisable_days` charges `unit_price`; the
     // date only drives availability, so it must not be day-priced.
     expect(
@@ -235,7 +235,7 @@ describe("buildBookingTree — price rule precedence", () => {
     ).toEqual({ kind: "BASE" });
   });
 
-  test("BASE for a plain standard listing", () => {
+  it("BASE for a plain standard listing", () => {
     expect(priceOf({ listings: [resolved({ id: 7 })] })).toEqual({
       kind: "BASE",
     });

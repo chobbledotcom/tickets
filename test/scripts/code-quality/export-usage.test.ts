@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   extractExports,
   findTestOnlyExportViolations,
@@ -15,7 +15,7 @@ const mapOf = (entries: [string, string][]): Map<string, string> =>
   new Map(entries);
 
 describe("extractExports", () => {
-  test("captures const, let, function, async function and class exports", () => {
+  it("captures const, let, function, async function and class exports", () => {
     const content = [
       "export const foo = 1;",
       "export let bar = 2;",
@@ -32,54 +32,54 @@ describe("extractExports", () => {
     ]);
   });
 
-  test("ignores re-exports", () => {
+  it("ignores re-exports", () => {
     expect(extractExports('export { x } from "./y.ts";')).toEqual([]);
   });
 
-  test("returns an empty list when there are no exports", () => {
+  it("returns an empty list when there are no exports", () => {
     expect(extractExports("const internal = 1;")).toEqual([]);
   });
 });
 
 describe("isUsedInSameFile", () => {
-  test("detects a usage beyond the export definition line", () => {
+  it("detects a usage beyond the export definition line", () => {
     const content = "export const foo = 1;\nfoo();\nconst other = 2;";
     expect(isUsedInSameFile("foo", content)).toBe(true);
   });
 
-  test("detects property-access usage", () => {
+  it("detects property-access usage", () => {
     expect(isUsedInSameFile("foo", "export const foo = {};\nfoo.bar;")).toBe(
       true,
     );
   });
 
-  test("returns false when only the definition line mentions the symbol", () => {
+  it("returns false when only the definition line mentions the symbol", () => {
     expect(isUsedInSameFile("foo", "export const foo = 1;")).toBe(false);
   });
 
-  test("returns false when the symbol never appears", () => {
+  it("returns false when the symbol never appears", () => {
     expect(isUsedInSameFile("foo", "const bar = 1;\nbar();")).toBe(false);
   });
 });
 
 describe("isSymbolImported", () => {
-  test("detects a named import", () => {
+  it("detects a named import", () => {
     expect(isSymbolImported("foo", 'import { foo, bar } from "./x.ts";')).toBe(
       true,
     );
   });
 
-  test("returns false when the symbol is only defined, not imported", () => {
+  it("returns false when the symbol is only defined, not imported", () => {
     expect(isSymbolImported("foo", "const foo = 1;")).toBe(false);
   });
 
-  test("returns false when a different symbol is imported", () => {
+  it("returns false when a different symbol is imported", () => {
     expect(isSymbolImported("foo", 'import { bar } from "./x.ts";')).toBe(
       false,
     );
   });
 
-  test("detects a destructured dynamic import", () => {
+  it("detects a destructured dynamic import", () => {
     expect(
       isSymbolImported(
         "foo",
@@ -88,13 +88,13 @@ describe("isSymbolImported", () => {
     ).toBe(true);
   });
 
-  test("returns false when a dynamic import destructures other symbols", () => {
+  it("returns false when a dynamic import destructures other symbols", () => {
     expect(
       isSymbolImported("foo", 'const { bar } = await import("./x.ts");'),
     ).toBe(false);
   });
 
-  test("detects a lazyExport route-table entry by its quoted name", () => {
+  it("detects a lazyExport route-table entry by its quoted name", () => {
     expect(
       isSymbolImported(
         "routeFoo",
@@ -103,7 +103,7 @@ describe("isSymbolImported", () => {
     ).toBe(true);
   });
 
-  test("detects a lazyExport entry split across lines", () => {
+  it("detects a lazyExport entry split across lines", () => {
     expect(
       isSymbolImported(
         "routeFoo",
@@ -112,7 +112,7 @@ describe("isSymbolImported", () => {
     ).toBe(true);
   });
 
-  test("does not count an alias target as usage of an unrelated export", () => {
+  it("does not count an alias target as usage of an unrelated export", () => {
     expect(
       isSymbolImported(
         "renamed",
@@ -124,7 +124,7 @@ describe("isSymbolImported", () => {
     ).toBe(false);
   });
 
-  test("reads through an inline type keyword to the imported name", () => {
+  it("reads through an inline type keyword to the imported name", () => {
     expect(
       isSymbolImported("Foo", 'import { type Foo, bar } from "./x.ts";'),
     ).toBe(true);
@@ -132,7 +132,7 @@ describe("isSymbolImported", () => {
 });
 
 describe("importedSymbolsOf", () => {
-  test("collects each import item's source-side name across the corpus", () => {
+  it("collects each import item's source-side name across the corpus", () => {
     const corpus = mapOf([
       ["a.ts", 'import { foo, bar as baz } from "./x.ts";\nconst y = 1;'],
       ["b.ts", 'import {\n  quux,\n} from "./y.ts";'],
@@ -140,34 +140,34 @@ describe("importedSymbolsOf", () => {
     expect(importedSymbolsOf(corpus)).toEqual(new Set(["bar", "foo", "quux"]));
   });
 
-  test("ignores words outside import clauses, matching isSymbolImported", () => {
+  it("ignores words outside import clauses, matching isSymbolImported", () => {
     const corpus = mapOf([["a.ts", "const loose = 1;\nexport { loose };"]]);
     expect(importedSymbolsOf(corpus).has("loose")).toBe(false);
     expect(isSymbolImported("loose", "const loose = 1;")).toBe(false);
   });
 
-  test("collects symbols pulled in via destructured dynamic imports", () => {
+  it("collects symbols pulled in via destructured dynamic imports", () => {
     const corpus = mapOf([
       ["a.ts", 'const { lazyThing } = await import("./x.ts");'],
     ]);
     expect(importedSymbolsOf(corpus)).toEqual(new Set(["lazyThing"]));
   });
 
-  test("collects only the source-side name of an aliased dynamic import", () => {
+  it("collects only the source-side name of an aliased dynamic import", () => {
     const corpus = mapOf([
       ["a.ts", 'const { foo: renamed } = await import("./x.ts");'],
     ]);
     expect(importedSymbolsOf(corpus)).toEqual(new Set(["foo"]));
   });
 
-  test("tokenizes a corpus only once, serving repeat queries from the cache", () => {
+  it("tokenizes a corpus only once, serving repeat queries from the cache", () => {
     const corpus = mapOf([["a.ts", 'import { once } from "./x.ts";']]);
     expect(importedSymbolsOf(corpus)).toBe(importedSymbolsOf(corpus));
   });
 });
 
 describe("isUsedInProductionCode", () => {
-  test("true when used within the same source file", () => {
+  it("true when used within the same source file", () => {
     expect(
       isUsedInProductionCode(
         "foo",
@@ -178,7 +178,7 @@ describe("isUsedInProductionCode", () => {
     ).toBe(true);
   });
 
-  test("true when imported by another .ts source", () => {
+  it("true when imported by another .ts source", () => {
     expect(
       isUsedInProductionCode(
         "foo",
@@ -192,7 +192,7 @@ describe("isUsedInProductionCode", () => {
     ).toBe(true);
   });
 
-  test("true when imported by a .tsx template", () => {
+  it("true when imported by a .tsx template", () => {
     expect(
       isUsedInProductionCode(
         "foo",
@@ -203,7 +203,7 @@ describe("isUsedInProductionCode", () => {
     ).toBe(true);
   });
 
-  test("false when used nowhere in production", () => {
+  it("false when used nowhere in production", () => {
     expect(
       isUsedInProductionCode(
         "foo",
@@ -219,7 +219,7 @@ describe("isUsedInProductionCode", () => {
 });
 
 describe("isUsedInTests", () => {
-  test("true when a test file imports the symbol", () => {
+  it("true when a test file imports the symbol", () => {
     expect(
       isUsedInTests(
         "foo",
@@ -228,7 +228,7 @@ describe("isUsedInTests", () => {
     ).toBe(true);
   });
 
-  test("false when no test imports the symbol", () => {
+  it("false when no test imports the symbol", () => {
     expect(isUsedInTests("foo", mapOf([["x.test.ts", "const y = 1;"]]))).toBe(
       false,
     );
@@ -236,16 +236,16 @@ describe("isUsedInTests", () => {
 });
 
 describe("isPrimarilyReExportModule", () => {
-  test("false when there are no re-exports", () => {
+  it("false when there are no re-exports", () => {
     expect(isPrimarilyReExportModule("export const x = 1;")).toBe(false);
   });
 
-  test("true when re-exports dominate", () => {
+  it("true when re-exports dominate", () => {
     const content = 'export { a } from "./a.ts";\nexport { b } from "./b.ts";';
     expect(isPrimarilyReExportModule(content)).toBe(true);
   });
 
-  test("false when direct exports tie the re-export count", () => {
+  it("false when direct exports tie the re-export count", () => {
     const content = 'export { a } from "./a.ts";\nexport const b = 1;';
     expect(isPrimarilyReExportModule(content)).toBe(false);
   });
@@ -255,7 +255,7 @@ describe("findTestOnlyExportViolations", () => {
   const src = (content: string): Map<string, string> =>
     mapOf([["a.ts", content]]);
 
-  test("flags an export used only by tests", () => {
+  it("flags an export used only by tests", () => {
     expect(
       findTestOnlyExportViolations(
         "a.ts",
@@ -268,7 +268,7 @@ describe("findTestOnlyExportViolations", () => {
     ).toEqual(['shared/a.ts: "helper" is exported but only used in tests']);
   });
 
-  test("does not flag an export also used in production", () => {
+  it("does not flag an export also used in production", () => {
     expect(
       findTestOnlyExportViolations(
         "a.ts",
@@ -284,7 +284,7 @@ describe("findTestOnlyExportViolations", () => {
     ).toEqual([]);
   });
 
-  test("does not flag an export used nowhere", () => {
+  it("does not flag an export used nowhere", () => {
     expect(
       findTestOnlyExportViolations(
         "a.ts",
@@ -297,7 +297,7 @@ describe("findTestOnlyExportViolations", () => {
     ).toEqual([]);
   });
 
-  test("respects the allowed-test-hooks list", () => {
+  it("respects the allowed-test-hooks list", () => {
     expect(
       findTestOnlyExportViolations(
         "a.ts",
@@ -310,7 +310,7 @@ describe("findTestOnlyExportViolations", () => {
     ).toEqual([]);
   });
 
-  test("returns nothing for a re-export aggregation module", () => {
+  it("returns nothing for a re-export aggregation module", () => {
     expect(
       findTestOnlyExportViolations(
         "a.ts",

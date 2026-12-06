@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
 import type { WebhookEvent } from "#shared/payments.ts";
@@ -51,7 +51,7 @@ describeSquare(() => {
       await settings.update.square.webhookSignatureKey(TEST_SECRET);
     });
 
-    test("returns error when webhook signature key not configured", async () => {
+    it("returns error when webhook signature key not configured", async () => {
       await resetDb();
       await createTestDb();
       const errorSpy = spy(console, "error");
@@ -70,7 +70,7 @@ describeSquare(() => {
       }
     });
 
-    test("returns error for invalid signature", async () => {
+    it("returns error for invalid signature", async () => {
       const { payload, signature: expectedSignature } =
         await constructTestWebhookEvent(
           TEST_EVENT,
@@ -100,7 +100,7 @@ describeSquare(() => {
       }
     });
 
-    test("does not log an error for a valid signature", async () => {
+    it("does not log an error for a valid signature", async () => {
       const { payload, signature } = await constructTestWebhookEvent(
         TEST_EVENT,
         TEST_SECRET,
@@ -118,7 +118,7 @@ describeSquare(() => {
       }
     });
 
-    test("returns error for invalid JSON payload with valid signature", async () => {
+    it("returns error for invalid JSON payload with valid signature", async () => {
       const payload = "not valid json {{{";
       // Generate correct signature for invalid JSON payload
       const encoder = new TextEncoder();
@@ -141,7 +141,7 @@ describeSquare(() => {
       await expectInvalid(payload, sigBase64, "Invalid JSON payload");
     });
 
-    test("verifies valid signature successfully", async () => {
+    it("verifies valid signature successfully", async () => {
       const { payload, signature } = await constructTestWebhookEvent(
         TEST_EVENT,
         TEST_SECRET,
@@ -158,7 +158,7 @@ describeSquare(() => {
   });
 
   describe("constructTestWebhookEvent", () => {
-    test("creates valid payload and signature pair", async () => {
+    it("creates valid payload and signature pair", async () => {
       const secret = "square_test_construction";
       const notificationUrl = "https://example.com/payment/webhook";
       const listing: WebhookEvent = {

@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { TicketListing } from "#booking/model.ts";
 import type { AddOnOption } from "#db/modifier-resolve.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
@@ -71,7 +71,7 @@ const windowSeatAssignAllTextMap = () =>
   ).textAnswers;
 
 describe("ticket form answer grouping", () => {
-  test("saves free-text-only submissions for the matching listing attendee", () => {
+  it("saves free-text-only submissions for the matching listing attendee", () => {
     const selectedListingIds = new Set([101]);
     const textMap = listingAnswerMaps(
       answerInfo({
@@ -93,7 +93,7 @@ describe("ticket form answer grouping", () => {
     });
   });
 
-  test("scopes text and choice answers to the listings that ask each question", () => {
+  it("scopes text and choice answers to the listings that ask each question", () => {
     const selectedListingIds = new Set([101, 202]);
     const questionListingMap = new Map([
       [1, [101]],
@@ -125,7 +125,7 @@ describe("ticket form answer grouping", () => {
     });
   });
 
-  test("accumulates multiple choice answers on one listing, in question order", () => {
+  it("accumulates multiple choice answers on one listing, in question order", () => {
     // Two active radio questions both assigned to listing 101. The parser yields
     // one submitted answer id per active choice question, in question order; both
     // must land in 101's bucket — the second must not overwrite the first (the
@@ -145,7 +145,7 @@ describe("ticket form answer grouping", () => {
     expect(choiceMap).toEqual({ "101": [11, 22] });
   });
 
-  test("skips an inactive-only choice question so answer ids stay aligned", () => {
+  it("skips an inactive-only choice question so answer ids stay aligned", () => {
     const inactiveOnly: QuestionWithAnswers = {
       answerLevel: "booking",
       answers: [
@@ -174,7 +174,7 @@ describe("ticket form answer grouping", () => {
     expect(choiceMap).toEqual({ "202": [20] });
   });
 
-  test("applies an assign-all question (absent from the map) to every selected listing", () => {
+  it("applies an assign-all question (absent from the map) to every selected listing", () => {
     // An empty map means the question is assigned to no listing in particular,
     // so it applies to every selected listing.
     const textMap = windowSeatAssignAllTextMap();
@@ -185,7 +185,7 @@ describe("ticket form answer grouping", () => {
     });
   });
 
-  test("deduplicates assign-all text answers by question for one attendee", () => {
+  it("deduplicates assign-all text answers by question for one attendee", () => {
     const textMap = windowSeatAssignAllTextMap();
 
     const grouped = groupListingAnswerSets(
@@ -203,7 +203,7 @@ describe("ticket form answer grouping", () => {
     });
   });
 
-  test("skips an attendee whose listing collected no answers", () => {
+  it("skips an attendee whose listing collected no answers", () => {
     const grouped = groupListingAnswerSets(
       [
         { attendee: { id: 501 }, listing: { id: 101 } },
@@ -230,7 +230,7 @@ describe("parseAddOnSelections", () => {
   const form = (record: Record<string, string>): FormParams =>
     new FormParams(new URLSearchParams(record));
 
-  test("reads each selected add-on's quantity as posted", () => {
+  it("reads each selected add-on's quantity as posted", () => {
     // A count above an add-on's ceiling is refused by validateFormState, so
     // the parser keeps the posted value instead of clamping it.
     const result = parseAddOnSelections(form({ addon5: "1", addon6: "2" }), [
@@ -245,7 +245,7 @@ describe("parseAddOnSelections", () => {
     );
   });
 
-  test("drops zero, missing, and not-offered add-ons", () => {
+  it("drops zero, missing, and not-offered add-ons", () => {
     // 5 is selected zero, 6 is offered but absent from the form, and addon7 has
     // a value but isn't an offered add-on — none of them produce a selection.
     const result = parseAddOnSelections(form({ addon5: "0", addon7: "4" }), [
@@ -271,7 +271,7 @@ describe("parseQuantities", () => {
     ...over,
   });
 
-  test("skips sold-out and closed listings even when they report capacity", () => {
+  it("skips sold-out and closed listings even when they report capacity", () => {
     // The guard skips a listing that is sold out OR closed — it must never be
     // relaxed to require both, or an unbookable listing with stale capacity would
     // book.
@@ -290,20 +290,20 @@ describe("parseQuantities", () => {
     expect(result).toEqual(new Map([[3, 2]]));
   });
 
-  test("leaves out a listing whose box is absent or carries no number", () => {
+  it("leaves out a listing whose box is absent or carries no number", () => {
     // An absent or cleared box must read as zero tickets, never one.
     const form = new FormParams(new URLSearchParams({ quantity2: "abc" }));
     expect(parseQuantities(form, [tl(1, {}), tl(2, {})])).toEqual(new Map());
   });
 
-  test("keeps a listing the buyer chose exactly one ticket for", () => {
+  it("keeps a listing the buyer chose exactly one ticket for", () => {
     const form = new FormParams(new URLSearchParams({ quantity1: "1" }));
     expect(parseQuantities(form, [tl(1, {})])).toEqual(new Map([[1, 1]]));
   });
 });
 
 describe("parseQuantityValue", () => {
-  test("lifts a too-small count to the minimum default and parses plain counts", () => {
+  it("lifts a too-small count to the minimum default and parses plain counts", () => {
     expect(parseQuantityValue("0")).toBe(1);
     expect(parseQuantityValue("")).toBe(1);
     expect(parseQuantityValue("3")).toBe(3);
@@ -319,7 +319,7 @@ describe("listingsWithQuantity", () => {
     maxPurchasable: 10,
   });
 
-  test("keeps only the listings the buyer chose tickets for", () => {
+  it("keeps only the listings the buyer chose tickets for", () => {
     const chosen = tl(1);
     const declined = tl(2);
     expect(
@@ -333,23 +333,23 @@ describe("listingsWithQuantity", () => {
     ).toEqual([{ listing: chosen.listing, qty: 1 }]);
   });
 
-  test("reads a listing the quantities map omits as zero", () => {
+  it("reads a listing the quantities map omits as zero", () => {
     expect(listingsWithQuantity([tl(1)], new Map())).toEqual([]);
   });
 });
 
 describe("resolvePageDate", () => {
-  test("a dateless page has no date to choose", () => {
+  it("a dateless page has no date to choose", () => {
     expect(resolvePageDate([], null)).toEqual({ date: null, ok: true });
   });
 
-  test("keeps a submitted date the page offers", () => {
+  it("keeps a submitted date the page offers", () => {
     expect(resolvePageDate(["2026-05-01", "2026-05-02"], "2026-05-02")).toEqual(
       { date: "2026-05-02", ok: true },
     );
   });
 
-  test("refuses a page with dates when nothing was submitted", () => {
+  it("refuses a page with dates when nothing was submitted", () => {
     // One offered date: a length check off by one would treat this as chosen.
     expect(resolvePageDate(["2026-05-01"], null)).toEqual({
       error: "Please select a valid date",
@@ -357,7 +357,7 @@ describe("resolvePageDate", () => {
     });
   });
 
-  test("refuses a submitted date the page does not offer", () => {
+  it("refuses a submitted date the page does not offer", () => {
     expect(resolvePageDate(["2026-05-01"], "2026-05-09")).toEqual({
       error: "Please select a valid date",
       ok: false,
@@ -366,7 +366,7 @@ describe("resolvePageDate", () => {
 });
 
 describeWithEnv("ticket responses", { db: true }, () => {
-  test("answers with the rendered page at 200 by default", async () => {
+  it("answers with the rendered page at 200 by default", async () => {
     const { ctx, listing } = await oneListingTicketContext();
 
     const response = ticketResponse(ctx)();
@@ -374,7 +374,7 @@ describeWithEnv("ticket responses", { db: true }, () => {
     assertStringIncludes(await response.text(), listing.name);
   });
 
-  test("carries the error and status it is given", async () => {
+  it("carries the error and status it is given", async () => {
     const { ctx } = await oneListingTicketContext();
 
     const response = ticketResponse(ctx)("No room", 400);
@@ -382,7 +382,7 @@ describeWithEnv("ticket responses", { db: true }, () => {
     assertStringIncludes(await response.text(), "No room");
   });
 
-  test("redirects a form error back to the page the form lives on", async () => {
+  it("redirects a form error back to the page the form lives on", async () => {
     const { ctx, first, second } = await twoListingContext();
 
     const response = ticketFormErrorResponse(ctx)("Pick one");
@@ -393,7 +393,7 @@ describeWithEnv("ticket responses", { db: true }, () => {
     );
   });
 
-  test("counts months on a renewal page and tickets on a plain page", async () => {
+  it("counts months on a renewal page and tickets on a plain page", async () => {
     const tier = (monthsPerUnit: number) =>
       createTestListing({
         hidden: true,

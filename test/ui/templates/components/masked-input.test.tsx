@@ -1,12 +1,12 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { MaskedInput } from "#templates/components/masked-input.tsx";
 
 describe("MaskedInput", () => {
-  test("shows the mask sentinel as the value of a stored secret", () => {
+  it("shows the mask sentinel as the value of a stored secret", () => {
     const html = String(
       MaskedInput({
         configured: true,
@@ -21,7 +21,7 @@ describe("MaskedInput", () => {
     );
   });
 
-  test("renders no value when no secret is stored yet", () => {
+  it("renders no value when no secret is stored yet", () => {
     const html = String(
       MaskedInput({
         configured: false,
@@ -37,7 +37,7 @@ describe("MaskedInput", () => {
     assert(!html.includes("value="));
   });
 
-  test("keeps a declared maxlength over the shared default", () => {
+  it("keeps a declared maxlength over the shared default", () => {
     const html = String(
       MaskedInput({
         configured: false,

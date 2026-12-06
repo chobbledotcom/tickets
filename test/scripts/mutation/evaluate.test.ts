@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   evaluateMutantTests,
   evaluateOriginalTests,
@@ -14,7 +14,7 @@ import {
 } from "./evaluate/fixtures.ts";
 
 describe("mutant evaluation", () => {
-  test("shares one mutant state across the integration test stage", async () => {
+  it("shares one mutant state across the integration test stage", async () => {
     const state = setup();
     const result = await evaluateMutantTests(
       plan(),
@@ -38,7 +38,7 @@ describe("mutant evaluation", () => {
     expect(state.writes).toEqual([" false ", "true"]);
   });
 
-  test("confirms a failed mutant state build against unmutated code", async () => {
+  it("confirms a failed mutant state build against unmutated code", async () => {
     const state = setup();
     let builds = 0;
     state.deps.createState = async () => {
@@ -78,7 +78,7 @@ describe("mutant evaluation", () => {
     expect(state.writes).toEqual([" false ", "true", "true"]);
   });
 
-  test("fails the run when unmutated state creation also fails", async () => {
+  it("fails the run when unmutated state creation also fails", async () => {
     const state = setup();
     state.deps.createState = () =>
       Promise.resolve({ message: "database unavailable", status: "failed" });
@@ -96,7 +96,7 @@ describe("mutant evaluation", () => {
     expect(state.writes).toEqual([" false ", "true", "true"]);
   });
 
-  test("fails the run when an unmutated browser rebuild also fails", async () => {
+  it("fails the run when an unmutated browser rebuild also fails", async () => {
     const state = setup();
     const restored: string[] = [];
     await expect(
@@ -123,7 +123,7 @@ describe("mutant evaluation", () => {
     expect(restored).toEqual(["assets"]);
   });
 
-  test("counts a browser failure as a kill after an unmutated rebuild passes", async () => {
+  it("counts a browser failure as a kill after an unmutated rebuild passes", async () => {
     const state = setup();
     let builds = 0;
     const result = await evaluateMutantTests(
@@ -146,7 +146,7 @@ describe("mutant evaluation", () => {
     expect(state.runs).toEqual([]);
   });
 
-  test("stops when mutant state creation uses the whole deadline", async () => {
+  it("stops when mutant state creation uses the whole deadline", async () => {
     const state = setup();
     state.deps.createState = () => Promise.resolve({ status: "cancelled" });
     const result = await evaluateIntegration(state);
@@ -161,7 +161,7 @@ describe("mutant evaluation", () => {
     expect(state.runs).toHaveLength(1);
   });
 
-  test("stops when the unmutated state retry uses the remaining deadline", async () => {
+  it("stops when the unmutated state retry uses the remaining deadline", async () => {
     const state = setup();
     let builds = 0;
     state.deps.createState = () =>
@@ -175,7 +175,7 @@ describe("mutant evaluation", () => {
     expect(builds).toBe(2);
   });
 
-  test("stops a failed browser build when its deadline has expired", async () => {
+  it("stops a failed browser build when its deadline has expired", async () => {
     const state = setup();
     const controller = new AbortController();
     const result = await evaluateMutantTests(
@@ -199,7 +199,7 @@ describe("mutant evaluation", () => {
     expect(result).toMatchObject({ detectedBy: null, status: "cancelled" });
   });
 
-  test("runs tests after a successful browser rebuild", async () => {
+  it("runs tests after a successful browser rebuild", async () => {
     const state = setup();
     let restored = 0;
     const result = await evaluateMutantTests(
@@ -225,7 +225,7 @@ describe("mutant evaluation", () => {
     expect(restored).toBe(1);
   });
 
-  test("reports integration detection after a direct-test survivor", async () => {
+  it("reports integration detection after a direct-test survivor", async () => {
     const state = setup();
     let runs = 0;
     state.deps.runTests = () =>
@@ -248,7 +248,7 @@ describe("mutant evaluation", () => {
     });
   });
 
-  test("keeps a frozen test batch as a cause, not a verdict", async () => {
+  it("keeps a frozen test batch as a cause, not a verdict", async () => {
     const state = setup();
     const stages: string[][] = [];
     state.deps.runTests = ({ testFiles }) => {
@@ -288,7 +288,7 @@ describe("mutant evaluation", () => {
     expect(stages).toEqual([["test/shared/example.test.ts"]]);
   });
 
-  test("keeps a frozen integration batch as a cause, not a verdict", async () => {
+  it("keeps a frozen integration batch as a cause, not a verdict", async () => {
     // The integration stage builds its result from the batch result, so a
     // freeze there is easy to drop. A dropped cause lets the runner carry on
     // and print a score for a run whose tests gave no verdict.
@@ -334,7 +334,7 @@ describe("mutant evaluation", () => {
     });
   });
 
-  test("classifies a test exception after cancellation as timed out", async () => {
+  it("classifies a test exception after cancellation as timed out", async () => {
     const state = setup();
     const controller = new AbortController();
     state.deps.runTests = () => {
@@ -360,7 +360,7 @@ describe("mutant evaluation", () => {
     expect(state.writes).toEqual([" false ", "true"]);
   });
 
-  test("runs the original's direct tests with the mutants' direct env", async () => {
+  it("runs the original's direct tests with the mutants' direct env", async () => {
     const state = setup();
 
     const result = await evaluateOriginalTests(
@@ -383,7 +383,7 @@ describe("mutant evaluation", () => {
     expect(state.writes).toEqual([]);
   });
 
-  test("reports the original's failing direct tests as a kill", async () => {
+  it("reports the original's failing direct tests as a kill", async () => {
     const state = setup();
     state.deps.runTests = () =>
       Promise.resolve({ durationMs: 2, outcome: "failed" });
@@ -399,7 +399,7 @@ describe("mutant evaluation", () => {
     expect(result.detectedBy).toBe("direct-tests");
   });
 
-  test("keeps the original's frozen direct tests as a cause, not a verdict", async () => {
+  it("keeps the original's frozen direct tests as a cause, not a verdict", async () => {
     const state = setup();
     const frozen = {
       batch: ["test/shared/example.test.ts"],

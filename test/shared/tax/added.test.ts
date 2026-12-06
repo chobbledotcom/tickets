@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { addedTaxByOrder } from "#shared/tax/added.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import type { TaxState } from "#shared/tax/transitions.ts";
@@ -61,7 +61,7 @@ describe("addedTaxByOrder", () => {
     ],
   ];
   for (const [name, records, expected] of cases) {
-    test(name, () => {
+    it(name, () => {
       expect(addedTaxByOrder(records)).toEqual(new Map(expected));
     });
   }

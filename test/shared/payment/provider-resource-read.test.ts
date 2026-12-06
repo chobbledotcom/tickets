@@ -1,6 +1,6 @@
 import { assertRejects } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import {
@@ -36,14 +36,14 @@ describe("provider resource read", () => {
     failure: (error: unknown) => ProviderRead<never> | undefined = neverJudged,
   ) => providerResourceReader(resolve, failure);
 
-  test("does not ask an unconfigured provider anything", async () => {
+  it("does not ask an unconfigured provider anything", async () => {
     expect(await readFrom(() => null)(neverAsked, neverJudged)).toEqual({
       reason: "not_configured",
       status: "unavailable",
     });
   });
 
-  test("hands the account to the call and to the judging", async () => {
+  it("hands the account to the call and to the judging", async () => {
     expect(
       await readFrom(() => account)(
         (given) => Promise.resolve(given.token),
@@ -52,7 +52,7 @@ describe("provider resource read", () => {
     ).toEqual(found("k:k"));
   });
 
-  test("reads an answer that carries nothing as a resource not sent", async () => {
+  it("reads an answer that carries nothing as a resource not sent", async () => {
     for (const nothing of [null, undefined]) {
       expect(
         await readFrom(() => account)(
@@ -63,7 +63,7 @@ describe("provider resource read", () => {
     }
   });
 
-  test("gives a failed call the meaning its failure reader proves", async () => {
+  it("gives a failed call the meaning its failure reader proves", async () => {
     expect(
       await readFrom(
         () => account,
@@ -72,7 +72,7 @@ describe("provider resource read", () => {
     ).toEqual({ reason: "rate_limited", status: "unavailable" });
   });
 
-  test("lets a failure the provider does not own keep travelling", async () => {
+  it("lets a failure the provider does not own keep travelling", async () => {
     const ours = new Error("a bug of ours");
     await assertRejects(
       () =>
@@ -85,7 +85,7 @@ describe("provider resource read", () => {
     );
   });
 
-  test("does not catch a bug in the judging step", async () => {
+  it("does not catch a bug in the judging step", async () => {
     await assertRejects(
       () =>
         readFrom(
@@ -108,7 +108,7 @@ describe("provider resource read", () => {
       () => ({ reason: "timeout", status: "unavailable" }),
     );
 
-    test("resolves the bound account for every read", async () => {
+    it("resolves the bound account for every read", async () => {
       expect(
         await readOne(
           (given) => Promise.resolve(given.token),
@@ -117,13 +117,13 @@ describe("provider resource read", () => {
       ).toEqual(found("k"));
     });
 
-    test("uses the bound failure reader for every read", async () => {
+    it("uses the bound failure reader for every read", async () => {
       expect(
         await readOne(() => Promise.reject(new Error("x")), neverJudged),
       ).toEqual({ reason: "timeout", status: "unavailable" });
     });
 
-    test("reports a provider whose account will not resolve as unconfigured", async () => {
+    it("reports a provider whose account will not resolve as unconfigured", async () => {
       const unconfigured = providerResourceReader(
         () => null,
         () => undefined,
@@ -158,18 +158,18 @@ describe("provider resource read", () => {
       ],
     });
 
-    test("accepts an answer that passes every rung", () => {
+    it("accepts an answer that passes every rung", () => {
       expect(judge({ id: "a", state: "done" })).toEqual(found("a"));
     });
 
-    test("refuses an answer that does not parse as malformed", () => {
+    it("refuses an answer that does not parse as malformed", () => {
       expect(judge("not an object")).toEqual({
         reason: "malformed_response",
         status: "invalid",
       });
     });
 
-    test("stops at the first rung that names a reason", () => {
+    it("stops at the first rung that names a reason", () => {
       // Both the missing-field rung and the id rung would refuse this answer.
       // The earlier one must win, so the reason names the first fact to break.
       expect(judge({ id: "b" })).toEqual({
@@ -178,7 +178,7 @@ describe("provider resource read", () => {
       });
     });
 
-    test("names the reason of the rung that actually broke", () => {
+    it("names the reason of the rung that actually broke", () => {
       expect(judge({ id: "b", state: "done" })).toEqual({
         reason: "mismatched_id",
         status: "invalid",
@@ -189,7 +189,7 @@ describe("provider resource read", () => {
       });
     });
 
-    test("refuses when any one rule of a shared reason breaks", () => {
+    it("refuses when any one rule of a shared reason breaks", () => {
       const rung = refuseUnlessAll<Parsed>("mismatched_account", [
         (parsed) => parsed.id === "a",
         (parsed) => parsed.state === "done",
@@ -199,12 +199,12 @@ describe("provider resource read", () => {
       expect(rung({ id: "a", state: "waiting" })).toBe("mismatched_account");
     });
 
-    test("a rung passes an answer that holds", () => {
+    it("a rung passes an answer that holds", () => {
       const rung = refuseUnless<Parsed>("mismatched_id", () => true);
       expect(rung({ id: "anything" })).toBe(null);
     });
 
-    test("lets the rungs alone decide an answer already in shape", () => {
+    it("lets the rungs alone decide an answer already in shape", () => {
       const judgeShaped = judgedBy<Parsed>([
         refuseUnless("mismatched_id", (parsed) => parsed.id === "a"),
       ]);
@@ -215,7 +215,7 @@ describe("provider resource read", () => {
       });
     });
 
-    test("reads an answer its schema rejects as no answer at all", () => {
+    it("reads an answer its schema rejects as no answer at all", () => {
       expect(parseOrNull(Schema, { id: 7 })).toBe(null);
       expect(parseOrNull(Schema, { id: "a" })).toEqual({ id: "a" });
     });

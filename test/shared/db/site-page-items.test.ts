@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
@@ -22,7 +22,7 @@ import { withRequestContext } from "#test-utils/request-context.ts";
 
 describeWithEnv("db > site-page-items", { db: true }, () => {
   describe("page items", () => {
-    test("addPageItem appends with the next sort_order and includes page_id", async () => {
+    it("addPageItem appends with the next sort_order and includes page_id", async () => {
       const p = await createTestSitePage("host");
       await addPageItem(p.id, "listing", 100);
       await addPageItem(p.id, "group", 200);
@@ -33,7 +33,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       ]);
     });
 
-    test("the same item cannot be added to one page twice (unique key)", async () => {
+    it("the same item cannot be added to one page twice (unique key)", async () => {
       const p = await createTestSitePage("dupe");
       expect(await addPageItem(p.id, "listing", 7)).toBe(true);
       // A repeat is reported as a conflict (false), not inserted a second time.
@@ -41,7 +41,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       expect((await getItemsForPage(p.id)).length).toBe(1);
     });
 
-    test("a page cannot be nested under two parents (single-parent guard)", async () => {
+    it("a page cannot be nested under two parents (single-parent guard)", async () => {
       const parentA = await createTestSitePage("pa");
       const parentB = await createTestSitePage("pb");
       const child = await createTestSitePage("child");
@@ -61,7 +61,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       ]);
     });
 
-    test("an add is rejected when the host or child page is missing", async () => {
+    it("an add is rejected when the host or child page is missing", async () => {
       const p = await createTestSitePage("existing");
       // Host page vanished (stale add racing a delete): no dangling edge.
       expect(await addPageItem(9999, "listing", 1)).toBe(false);
@@ -70,13 +70,13 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       expect(await getAllPageItems()).toEqual([]);
     });
 
-    test("a page cannot be nested inside itself (N4 self-loop)", async () => {
+    it("a page cannot be nested inside itself (N4 self-loop)", async () => {
       const p = await createTestSitePage("self");
       expect(await addPageItem(p.id, "page", p.id)).toBe(false);
       expect(await getItemsForPage(p.id)).toEqual([]);
     });
 
-    test("a page cannot be nested under its own descendant (N4 cycle)", async () => {
+    it("a page cannot be nested under its own descendant (N4 cycle)", async () => {
       // A contains B; nesting A under B would close an A→B→A loop.
       const a = await createTestSitePage("anc-a");
       const b = await createTestSitePage("anc-b");
@@ -85,7 +85,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       expect(await getItemsForPage(b.id)).toEqual([]);
     });
 
-    test("removePageItem drops one edge by composite key", async () => {
+    it("removePageItem drops one edge by composite key", async () => {
       const p = await createTestSitePage("rm");
       await addPageItem(p.id, "listing", 1);
       await addPageItem(p.id, "group", 1); // same numeric id, different type
@@ -95,7 +95,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       ]);
     });
 
-    test("sitePageItemOrder arranges by full composite key", async () => {
+    it("sitePageItemOrder arranges by full composite key", async () => {
       const p = await createTestSitePage("swap");
       const q = await createTestSitePage("swap-other");
       await addPageItem(p.id, "listing", 5);
@@ -117,7 +117,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       expect((await getItemsForPage(q.id))[0]?.sortOrder).toBe(0);
     });
 
-    test("sitePageItemOrder skips an item that is gone", async () => {
+    it("sitePageItemOrder skips an item that is gone", async () => {
       const p = await createTestSitePage("noop");
       await addPageItem(p.id, "listing", 1);
       await sitePageItemOrder.arrange({
@@ -132,7 +132,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
   });
 
   describe("cascade delete + edge cleanup", () => {
-    test("deleteSitePageWithEdges removes the row, its items, and edges naming it", async () => {
+    it("deleteSitePageWithEdges removes the row, its items, and edges naming it", async () => {
       const parent = await createTestSitePage("parent");
       const child = await createTestSitePage("kid");
       await addPageItem(parent.id, "page", child.id);
@@ -150,7 +150,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       ).toBe(false);
     });
 
-    test("deleteSitePageWithEdges prunes the page's image uses but keeps the images", async () => {
+    it("deleteSitePageWithEdges prunes the page's image uses but keeps the images", async () => {
       const page = await createTestSitePage("with-image");
       const image = await makeImage("Page hero");
       await appendImageToItem(image.id, { id: page.id, kind: "page" });
@@ -163,7 +163,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       expect(await records.images.find(image.id)).not.toBeNull();
     });
 
-    test("a page-item write clears the request-scoped edge cache", async () => {
+    it("a page-item write clears the request-scoped edge cache", async () => {
       const p = await createTestSitePage("cachebust");
       await addPageItem(p.id, "listing", 1); // seed one edge (outside the scope)
       await withRequestContext(async () => {
@@ -173,7 +173,7 @@ describeWithEnv("db > site-page-items", { db: true }, () => {
       });
     });
 
-    test("clearItemEdgesStatement removes every edge pointing at a listing/group", async () => {
+    it("clearItemEdgesStatement removes every edge pointing at a listing/group", async () => {
       const p1 = await createTestSitePage("h1");
       const p2 = await createTestSitePage("h2");
       await addPageItem(p1.id, "listing", 50);

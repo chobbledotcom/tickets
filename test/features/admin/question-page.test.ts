@@ -4,14 +4,14 @@
  */
 
 import { assertStringIncludes } from "@std/assert";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { addAnswer, createQuestion } from "#test-utils/questions/helpers.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the question entity page", { db: true }, () => {
-  test("opens on the overview with the edit form and answers", async () => {
+  it("opens on the overview with the edit form and answers", async () => {
     const id = await createQuestion("What is your role?");
     await addAnswer(id, "One");
     await addAnswer(id, "Two");
@@ -19,7 +19,7 @@ describeWithEnv("the question entity page", { db: true }, () => {
     expectIncludesAll(html, ["What is your role?", "One", "Two"]);
   });
 
-  test("opens the actions tab with the type-the-name delete", async () => {
+  it("opens the actions tab with the type-the-name delete", async () => {
     const id = await createQuestion("Delete me");
     const html = await (
       await adminGet(`/admin/questions/${id}/actions`)

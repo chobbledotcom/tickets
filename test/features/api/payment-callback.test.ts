@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { markSessionFailed, reserveSession } from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -82,7 +82,7 @@ const settleAsReleasedBuild = async (
 };
 
 describeWithEnv("settlePaymentCallback", { db: true }, () => {
-  test("replays a SumUp session that the released build booked under its raw reference, with no second booking", async () => {
+  it("replays a SumUp session that the released build booked under its raw reference, with no second booking", async () => {
     const { reference } = await stageSignedSumupCheckout("co_released");
     expect((await settleAsReleasedBuild("co_released", reference)).kind).toBe(
       "booked",
@@ -103,7 +103,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     await expectBookedExactlyOnce();
   });
 
-  test("takes back the text that the released build staged for a SumUp session it ended under the raw reference", async () => {
+  it("takes back the text that the released build staged for a SumUp session it ended under the raw reference", async () => {
     const listing = await createTestListing({ unitPrice: 1000 });
     const [question] = await freeTextQuestionsOn(listing.id, ["Access needs?"]);
     const reference = await stageReleasedSumupCheckout(
@@ -131,21 +131,21 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     );
   });
 
-  test("asks to be tried again when the provider's answer was unusable", async () => {
+  it("asks to be tried again when the provider's answer was unusable", async () => {
     expect(await settlePaymentCallback("retry")).toEqual({ kind: "refused" });
   });
 
-  test("says nothing has happened when the provider says not yet", async () => {
+  it("says nothing has happened when the provider says not yet", async () => {
     expect(await settlePaymentCallback("skip")).toEqual({ kind: "not_yet" });
   });
 
-  test("says it does not know the session when there is none", async () => {
+  it("says it does not know the session when there is none", async () => {
     expect(await settlePaymentCallback(null)).toEqual({
       kind: "unrecognised",
     });
   });
 
-  test("records an unpaid session rather than passing over it", async () => {
+  it("records an unpaid session rather than passing over it", async () => {
     // Kept apart from "not yet": the provider gave us a session and it is not
     // paid, which is worth a line in the log where a plain "not yet" is not.
     const session = sessionFor("unpaid");
@@ -156,7 +156,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   });
 
-  test("names a declined or expired checkout apart from an unpaid one", async () => {
+  it("names a declined or expired checkout apart from an unpaid one", async () => {
     // A browser that lands on a failed checkout gets the cancel page, so the
     // answer says it can never be paid rather than "not yet".
     const session = sessionFor("failed");
@@ -167,7 +167,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   });
 
-  test("will not touch money for a paid session nothing proves is ours", async () => {
+  it("will not touch money for a paid session nothing proves is ours", async () => {
     // No valid price proof: refunding could refund another site's payment.
     const session = sessionFor("paid");
 
@@ -177,7 +177,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   });
 
-  test("says another request holds the reservation right now", async () => {
+  it("says another request holds the reservation right now", async () => {
     // Reserved but not finalized — the two-phase lock's mid-flight window.
     // Nobody has decided anything, so the answer asks the provider again
     // rather than reporting money moved.
@@ -196,7 +196,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   });
 
-  test("blames the booking's first listing when it cannot be read", async () => {
+  it("blames the booking's first listing when it cannot be read", async () => {
     // A multi-item booking's failure is attributed for the log, and the
     // booking belongs to its first listing — not whichever item a reader
     // last happened to look at.
@@ -222,7 +222,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
       { error: "This payment has already been processed.", status: 200 },
     ],
   ] as const) {
-    test(`answers ${name} as settled, not as held`, async () => {
+    it(`answers ${name} as settled, not as held`, async () => {
       const { reference, sessionId } = await stageSignedSumupCheckout(
         `co_${stored.status}`,
       );
@@ -238,7 +238,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   }
 
-  test("asks the provider to try again when the stored outcome says the order was unreadable", async () => {
+  it("asks the provider to try again when the stored outcome says the order was unreadable", async () => {
     // A receipt whose payment row went after classification stores a 503.
     // Nothing is decided, so the answer is the unreadable one, not a refusal.
     const { reference, sessionId } = await stageSignedSumupCheckout("co_503");
@@ -254,7 +254,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   });
 
-  test("answers a rejected charge whose refund went through as settled", async () => {
+  it("answers a rejected charge whose refund went through as settled", async () => {
     const { result } = await withSucceedingRefundFor(500)(() =>
       settlePaymentCallback(ourRejection("pi_callback_settled")),
     );
@@ -265,7 +265,7 @@ describeWithEnv("settlePaymentCallback", { db: true }, () => {
     });
   });
 
-  test("answers a rejected charge whose refund was turned down as unsettled", async () => {
+  it("answers a rejected charge whose refund was turned down as unsettled", async () => {
     const { result } = await withRefundAnswering(() => ({
       kind: "rejected",
       reason: "failed",

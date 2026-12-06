@@ -4,7 +4,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { adminListingsPage } from "#templates/admin/dashboard.tsx";
 import {
   OWNER_SESSION,
@@ -18,7 +18,7 @@ import type { AdminSession } from "#types";
 describe("adminListingsPage", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders active listings first and deactivated listings second", () => {
+  it("renders active listings first and deactivated listings second", () => {
     const active = testListingWithCount({
       active: true,
       id: 1,
@@ -41,7 +41,7 @@ describe("adminListingsPage", () => {
     assertStringIncludes(html, 'href="/admin/catalog/import"');
   });
 
-  test("omits the deactivated heading when every listing is active", () => {
+  it("omits the deactivated heading when every listing is active", () => {
     const html = adminListingsPage(
       [testListingWithCount({ active: true, name: "Active Show" })],
       OWNER_SESSION,
@@ -49,7 +49,7 @@ describe("adminListingsPage", () => {
     assert(!html.includes("Deactivated"));
   });
 
-  test("links to the listings CSV export", () => {
+  it("links to the listings CSV export", () => {
     const html = adminListingsPage(
       [testListingWithCount({ name: "Active Show" })],
       OWNER_SESSION,
@@ -68,7 +68,7 @@ describe("adminListingsPage", () => {
   ];
   const EDITOR_SESSION: AdminSession = { adminLevel: "editor" };
 
-  test("renders the complete owner page: shell, staff table, sections, CSV, footer", async () => {
+  it("renders the complete owner page: shell, staff table, sections, CSV, footer", async () => {
     await withRequestContext(() => {
       const html = adminListingsPage(populated, OWNER_SESSION);
 
@@ -89,7 +89,7 @@ describe("adminListingsPage", () => {
     });
   });
 
-  test("renders the editor variant: money-free table, sections, no CSV or guide", async () => {
+  it("renders the editor variant: money-free table, sections, no CSV or guide", async () => {
     await withRequestContext(() => {
       const html = adminListingsPage(populated, EDITOR_SESSION);
 
@@ -111,7 +111,7 @@ describe("adminListingsPage", () => {
     });
   });
 
-  test("renders the complete owner empty state with the CSV export", async () => {
+  it("renders the complete owner empty state with the CSV export", async () => {
     await withRequestContext(() => {
       const html = adminListingsPage([], OWNER_SESSION);
 
@@ -131,7 +131,7 @@ describe("adminListingsPage", () => {
     });
   });
 
-  test("renders the editor empty page without the staff-only links", async () => {
+  it("renders the editor empty page without the staff-only links", async () => {
     await withRequestContext(() => {
       const html = adminListingsPage([], EDITOR_SESSION);
 

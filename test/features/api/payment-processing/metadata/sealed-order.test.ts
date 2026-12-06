@@ -5,7 +5,7 @@
  * test/shared/payment-helpers/sealed-order.test.ts. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { sealCheckoutBundle } from "#db/checkout-bundles.ts";
 import {
   extractIntent,
@@ -18,7 +18,7 @@ import { CARD_PROVIDERS, withProof } from "#test-utils/sealed-checkout.ts";
 
 describeWithEnv("reading a sealed checkout order", { db: true }, () => {
   for (const provider of CARD_PROVIDERS) {
-    test(`${provider} opens the whole order from its token`, async () => {
+    it(`${provider} opens the whole order from its token`, async () => {
       const intent = checkoutIntent({
         address: "12 Some Street",
         date: "2026-08-01",
@@ -50,7 +50,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       });
     });
 
-    test(`${provider} carries an order no provider cap would take`, async () => {
+    it(`${provider} carries an order no provider cap would take`, async () => {
       const listingIds = Array.from({ length: 80 }, (_, index) => index + 1);
       const intent = checkoutIntent({
         items: listingIds.map((listingId) => checkoutItem({ listingId })),
@@ -74,7 +74,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
       expect(Object.keys(order.intent.listingAnswerIds!)).toHaveLength(80);
     });
 
-    test(`${provider} keeps each package line's edge tag`, async () => {
+    it(`${provider} keeps each package line's edge tag`, async () => {
       const intent = checkoutIntent({
         allocations: [{ childId: 91, parentId: 11, qty: 2 }],
         items: [
@@ -113,7 +113,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
     });
   }
 
-  test("a missing token reads as a lost order, never as no booking", async () => {
+  it("a missing token reads as a lost order, never as no booking", async () => {
     const { metadata } = await withProof(checkoutIntent(), "stripe");
 
     expect(
@@ -127,7 +127,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
     });
   });
 
-  test("a rejected session whose order is gone reads as no booking", async () => {
+  it("a rejected session whose order is gone reads as no booking", async () => {
     const { metadata } = await withProof(checkoutIntent(), "stripe");
 
     expect(
@@ -137,7 +137,7 @@ describeWithEnv("reading a sealed checkout order", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("a sealed record that holds no buyer or lines reads as no booking", async () => {
+  it("a sealed record that holds no buyer or lines reads as no booking", async () => {
     const bundle = await sealCheckoutBundle({ email: "only@example.com" });
     const { metadata } = await withProof(checkoutIntent(), "stripe");
 

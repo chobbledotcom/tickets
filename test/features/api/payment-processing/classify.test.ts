@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type { SessionRejection } from "#payment/validated-session.ts";
 import { handleRequest } from "#routes";
 import {
@@ -58,7 +58,7 @@ const paidSession = (
 });
 
 describeWithEnv("telling whether a checkout is ours", { db: true }, () => {
-  test("trusts a checkout whose proof and amount both agree", async () => {
+  it("trusts a checkout whose proof and amount both agree", async () => {
     await setupStripe();
 
     expect(await classifySession(paidSession())).toEqual({
@@ -67,7 +67,7 @@ describeWithEnv("telling whether a checkout is ours", { db: true }, () => {
     });
   });
 
-  test("calls it a mismatch when the provider charged something else", async () => {
+  it("calls it a mismatch when the provider charged something else", async () => {
     // The proof is ours, so the checkout is ours — but the money taken is not
     // the money we signed for, which is a refund rather than a booking.
     await setupStripe();
@@ -78,7 +78,7 @@ describeWithEnv("telling whether a checkout is ours", { db: true }, () => {
     });
   });
 
-  test("calls it a mismatch when the provider charged in another currency", async () => {
+  it("calls it a mismatch when the provider charged in another currency", async () => {
     // The proof is ours and the amount matches, but a charge in a different
     // currency cannot be honored at the signed total — it must be refunded,
     // not booked, so the captured money is never stranded.
@@ -99,7 +99,7 @@ describeWithEnv("telling whether a checkout is ours", { db: true }, () => {
     ["carries a proof signed by somebody else", "500.deadbeef"],
     ["carries a proof for a different total", "900.deadbeef"],
   ] as const) {
-    test(`ignores a checkout that ${name}`, async () => {
+    it(`ignores a checkout that ${name}`, async () => {
       await setupStripe();
 
       expect(
@@ -110,7 +110,7 @@ describeWithEnv("telling whether a checkout is ours", { db: true }, () => {
 });
 
 describeWithEnv("reading the booking out of a checkout", { db: true }, () => {
-  test("hands back the verdict and the booking together", async () => {
+  it("hands back the verdict and the booking together", async () => {
     await setupStripe();
 
     const classified = await classifySessionIntent(paidSession());
@@ -121,7 +121,7 @@ describeWithEnv("reading the booking out of a checkout", { db: true }, () => {
     expect(classified.intent.items).toEqual([{ e: 1, p: 500, q: 1 }]);
   });
 
-  test("says nothing about a checkout we cannot show is ours", async () => {
+  it("says nothing about a checkout we cannot show is ours", async () => {
     await setupStripe();
 
     expect(
@@ -129,7 +129,7 @@ describeWithEnv("reading the booking out of a checkout", { db: true }, () => {
     ).toEqual({ kind: "unverifiable" });
   });
 
-  test("raises a checkout that is ours but whose booking will not read", async () => {
+  it("raises a checkout that is ours but whose booking will not read", async () => {
     // The buyer has been charged and we can prove the checkout is ours, so
     // silence would leave them with nothing and nobody looking.
     await setupStripe();
@@ -180,7 +180,7 @@ const redirectAnswer = (request: Request): Promise<Response> =>
   withRequestContext(() => handleRequest(request));
 
 describeWithEnv("checking a checkout before it is used", { db: true }, () => {
-  test("refuses when no provider is set up, and names the panel facts for an owner", async () => {
+  it("refuses when no provider is set up, and names the panel facts for an owner", async () => {
     const ownerRequest = requestAsSession(
       "/payment/success?session_id=cs_no_provider",
       await getTestSession(),
@@ -203,7 +203,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("refuses a checkout the provider has never heard of", async () => {
+  it("refuses a checkout the provider has never heard of", async () => {
     await setupStripe();
     using _provider = await providerAnswers(null);
 
@@ -219,7 +219,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("keeps a signed checkout retryable when its booking cannot be read", async () => {
+  it("keeps a signed checkout retryable when its booking cannot be read", async () => {
     await setupStripe();
     using _provider = await providerAnswers(
       paidSession(
@@ -244,7 +244,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
     );
   });
 
-  test("tells a buyer whose unreadable charge was refunded", async () => {
+  it("tells a buyer whose unreadable charge was refunded", async () => {
     await setupStripe();
     const { stripeApi } = await import("#shared/stripe.ts");
     const { stub } = await import("@std/testing/mock");
@@ -290,7 +290,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
   // A card that was declined and a buyer who changed their mind come back the
   // same way on some providers, so both get the friendly page rather than an
   // error telling them to contact support.
-  test("shows the cancelled page when the checkout failed", async () => {
+  it("shows the cancelled page when the checkout failed", async () => {
     await setupStripe();
     using _provider = await providerAnswers({
       amountTotal: 0,
@@ -318,7 +318,7 @@ describeWithEnv("checking a checkout before it is used", { db: true }, () => {
   // The waiting page for a checkout the provider has not confirmed has its
   // own file: classify/waiting-page.test.ts.
 
-  test("refuses a paid checkout we cannot show is ours", async () => {
+  it("refuses a paid checkout we cannot show is ours", async () => {
     await setupStripe();
     using _provider = await providerAnswers(paidSession({ price_proof: "" }));
 

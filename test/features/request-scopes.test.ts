@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   requestScopedHandler,
   runWithRequestScopes,
@@ -18,7 +18,7 @@ import {
 import { withRequestContext } from "#test-utils/request-context.ts";
 
 describe("request scopes", () => {
-  test("binds request values while building the response", async () => {
+  it("binds request values while building the response", async () => {
     const request = new Request("https://example.com/path");
     const response = await runWithRequestScopes(request, "203.0.113.9", () =>
       Promise.resolve(
@@ -30,7 +30,7 @@ describe("request scopes", () => {
     expect(getRequestClientIp()).toBe("direct");
   });
 
-  test("binds the client IP around the scoped handler", async () => {
+  it("binds the client IP around the scoped handler", async () => {
     const request = new Request("https://example.com/scoped");
     const handler = requestScopedHandler((receivedRequest) =>
       Promise.resolve(
@@ -54,7 +54,7 @@ describe("request scopes", () => {
     });
   });
 
-  test("keeps an ambient admin footer marker out of a request", async () => {
+  it("keeps an ambient admin footer marker out of a request", async () => {
     await withRequestContext(async () => {
       markAdminFooter("owner");
 
@@ -69,7 +69,7 @@ describe("request scopes", () => {
     expect(renderAdminFooter()).toBe("");
   });
 
-  test("keeps queued work inside the request subrequest budget", async () => {
+  it("keeps queued work inside the request subrequest budget", async () => {
     let blocked = "";
     // Pending work accepts promises in production. This lazy thenable makes its
     // work begin only when the request scope drains the queue.

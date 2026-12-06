@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
 
 /** A route whose path carries one plain `:id` is a record destination. */
@@ -17,7 +17,7 @@ const noParameter: AdminRecordDestinationId = "home";
 const twoParameters: AdminRecordDestinationId = "answerEdit";
 
 describe("the record destinations", () => {
-  test("keeps the ids the type checker admitted", () => {
+  it("keeps the ids the type checker admitted", () => {
     expect([record, noParameter, twoParameters]).toEqual([
       "holidayEdit",
       "home",

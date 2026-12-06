@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   registerListingTemplateHooks,
   renderListingDetail,
@@ -24,7 +24,7 @@ const detailRows = (listing: Parameters<typeof testListingWithCount>[0]) => {
 describe("listing details table copy rows", () => {
   registerListingTemplateHooks();
 
-  test("a priced listing shows its price and pay-more range", () => {
+  it("a priced listing shows its price and pay-more range", () => {
     const rows = detailRows({
       canPayMore: true,
       maxPrice: 2000,
@@ -33,7 +33,7 @@ describe("listing details table copy rows", () => {
     expectIncludesAll(rows, ["<th>Price</th>", "£15", "pay more: £15–£20"]);
   });
 
-  test("pay-more without headroom names the enabled state", () => {
+  it("pay-more without headroom names the enabled state", () => {
     const rows = detailRows({
       canPayMore: true,
       maxPrice: 1000,
@@ -42,18 +42,18 @@ describe("listing details table copy rows", () => {
     expectIncludesAll(rows, ["£10", "pay more enabled"]);
   });
 
-  test("a free listing without pay-more says Free, with no suffix", () => {
+  it("a free listing without pay-more says Free, with no suffix", () => {
     const rows = detailRows({ canPayMore: false, unitPrice: 0 });
     assertStringIncludes(rows, "<td>Free</td>");
     assert(!rows.includes("pay more"));
   });
 
-  test("one minor unit is a price, not Free", () => {
+  it("one minor unit is a price, not Free", () => {
     const rows = detailRows({ unitPrice: 1 });
     assert(!rows.includes("<td>Free</td>"));
   });
 
-  test("a customisable-days listing prices each offered day count", () => {
+  it("a customisable-days listing prices each offered day count", () => {
     const rows = detailRows({
       customisableDays: true,
       dayPrices: { 1: 1000, 3: 2500 },
@@ -67,7 +67,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("one offered day count still prices it", () => {
+  it("one offered day count still prices it", () => {
     const rows = detailRows({
       customisableDays: true,
       dayPrices: { 1: 1200 },
@@ -76,7 +76,7 @@ describe("listing details table copy rows", () => {
     assertStringIncludes(rows, "<span>1 day: £12</span>");
   });
 
-  test("customisable days with no day prices says so", () => {
+  it("customisable days with no day prices says so", () => {
     const rows = detailRows({
       customisableDays: true,
       dayPrices: {},
@@ -85,7 +85,7 @@ describe("listing details table copy rows", () => {
     assertStringIncludes(rows, "No day prices set");
   });
 
-  test("a daily listing's schedule rows name the window and duration", () => {
+  it("a daily listing's schedule rows name the window and duration", () => {
     const rows = detailRows({
       bookableDays: ["Monday", "Tuesday"],
       durationDays: 3,
@@ -104,7 +104,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("an unlimited booking window says unlimited", () => {
+  it("an unlimited booking window says unlimited", () => {
     const rows = detailRows({
       listingType: "daily",
       maximumDaysAfter: 0,
@@ -113,7 +113,7 @@ describe("listing details table copy rows", () => {
     assertStringIncludes(rows, "0 to unlimited days from today");
   });
 
-  test("renewal, non-transferable, and hidden rows render their facts", () => {
+  it("renewal, non-transferable, and hidden rows render their facts", () => {
     const rows = detailRows({
       hidden: true,
       monthsPerUnit: 1,
@@ -129,7 +129,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("a child shows no public link or embed rows", () => {
+  it("a child shows no public link or embed rows", () => {
     const child = detailRows({});
     assertStringIncludes(child, 'id="embed-toggle-1"');
 
@@ -150,7 +150,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("an inactive listing names its switched-off page instead of the links", () => {
+  it("an inactive listing names its switched-off page instead of the links", () => {
     const inactive = renderListingDetail({
       allowedDomain: "localhost",
       attendees: [],
@@ -165,7 +165,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("the public url row toggles the embed inputs beside the link", () => {
+  it("the public url row toggles the embed inputs beside the link", () => {
     const rows = detailRows({ id: 30 });
     expectIncludesAll(rows, [
       '<label class="small-action" for="embed-toggle-30">Embed</label>',
@@ -175,7 +175,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("thank-you and webhook urls become copyable rows when present", () => {
+  it("thank-you and webhook urls become copyable rows when present", () => {
     const rows = detailRows({
       location: "The Old Mill",
       thankYouUrl: "https://example.com/thanks",
@@ -193,7 +193,7 @@ describe("listing details table copy rows", () => {
     expect((rows.match(/class="embed-code-row"/g) ?? []).length).toBe(2);
   });
 
-  test("omitted thank-you and webhook urls leave no empty rows", () => {
+  it("omitted thank-you and webhook urls leave no empty rows", () => {
     const rows = detailRows({ date: "", thankYouUrl: "", webhookUrl: "" });
     // With no date and no location, neither conditional row renders.
     expectExcludesAll(rows, [
@@ -204,7 +204,7 @@ describe("listing details table copy rows", () => {
     ]);
   });
 
-  test("the header row spans both columns with the listing name", () => {
+  it("the header row spans both columns with the listing name", () => {
     const rows = detailRows({ name: "Duo Column Camp" });
     assertStringIncludes(rows, '<th colspan="2">Duo Column Camp</th>');
   });

@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
@@ -55,7 +55,7 @@ describeSquare(() => {
       );
     };
 
-    test("returns null when access token not set", async () => {
+    it("returns null when access token not set", async () => {
       await expectNoLink(
         checkoutIntent({
           items: [checkoutItem({ name: "Test Listing" })],
@@ -64,13 +64,13 @@ describeSquare(() => {
       );
     });
 
-    test("returns null when location ID not configured", async () => {
+    it("returns null when location ID not configured", async () => {
       await configureSquare();
       await expectNoLink(checkoutIntent());
       expectLastDebugMessage(debugLog, "[Square] No location ID configured");
     });
 
-    test("reports a configured link that has no available client", async () => {
+    it("reports a configured link that has no available client", async () => {
       await settings.update.square.locationId("L_loc_456");
 
       await expectNoLink(checkoutIntent());
@@ -81,7 +81,7 @@ describeSquare(() => {
       ]);
     });
 
-    test("names a site plan line for the term one unit buys", async () => {
+    it("names a site plan line for the term one unit buys", async () => {
       const { args, result } = await createLink(
         "order_plans",
         "https://square.link/plans",
@@ -109,7 +109,7 @@ describeSquare(() => {
       ]);
     });
 
-    test("constructs correct SDK call for single-listing checkout", async () => {
+    it("constructs correct SDK call for single-listing checkout", async () => {
       const { args, result } = await createLink(
         "order_abc",
         "https://square.link/abc",
@@ -164,7 +164,7 @@ describeSquare(() => {
       expect(args.idempotencyKey.length).toBeGreaterThan(0);
     });
 
-    test("includes booking fee line item when fee is set", async () => {
+    it("includes booking fee line item when fee is set", async () => {
       await settings.update.bookingFee("2.5");
       const listing = testListing({ unitPrice: 1000 });
       const { args } = await createLink(
@@ -192,7 +192,7 @@ describeSquare(() => {
       expect(feeItem.basePriceMoney.amount).toBe(BigInt(50));
     });
 
-    test("omits phone from pre-populated data when empty", async () => {
+    it("omits phone from pre-populated data when empty", async () => {
       const { args } = await createLink(
         "order_xyz",
         "https://square.link/xyz",
@@ -207,7 +207,7 @@ describeSquare(() => {
       expect(args.order.lineItems[0]!.note).toBe("Items (x1)");
     });
 
-    test("stages the sealed cancel handle for the link it made", async () => {
+    it("stages the sealed cancel handle for the link it made", async () => {
       await createLink(
         "order_stage",
         "https://square.link/stage",
@@ -234,7 +234,7 @@ describeSquare(() => {
       );
     });
 
-    test("hands out no link to pay when its sealed order cannot be tied to it", async () => {
+    it("hands out no link to pay when its sealed order cannot be tied to it", async () => {
       // Only a returned link reaches a buyer. A link that Square made but the
       // site could not tie to its order is never paid, so the unlinked order
       // can go with the short Stripe retention.
@@ -255,7 +255,7 @@ describeSquare(() => {
       }
     });
 
-    test("refuses a created link that names no address", async () => {
+    it("refuses a created link that names no address", async () => {
       await configureSquare({ locationId: "L_loc_456" });
       await expectClosedCheckoutFailure(
         withSquareAnswer(
@@ -269,7 +269,7 @@ describeSquare(() => {
   });
 
   describe("squareLinkEndsAt", () => {
-    test("ends a link one checkout window after Square made it", () => {
+    it("ends a link one checkout window after Square made it", () => {
       expect(squareLinkEndsAt("2026-01-01T00:00:00Z")).toBe(
         "2026-01-01T01:00:00.000Z",
       );

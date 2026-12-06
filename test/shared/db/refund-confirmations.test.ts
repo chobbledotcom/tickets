@@ -1,6 +1,6 @@
 import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { resultsOf, type TxScope } from "#db/client.ts";
 import { insertRefundConfirmation } from "#db/refund-confirmations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,7 +16,7 @@ describeWithEnv(
   "db > refund confirmation boundary",
   { encryptionKey: true },
   () => {
-    test("refuses an empty provider-reference set before writing", async () => {
+    it("refuses an empty provider-reference set before writing", async () => {
       await expect(
         insertRefundConfirmation(transactionReturning([]), {
           attendeeId: 7,
@@ -27,7 +27,7 @@ describeWithEnv(
       );
     });
 
-    test("fails when libsql omits the confirmation result", async () => {
+    it("fails when libsql omits the confirmation result", async () => {
       await expect(
         insertRefundConfirmation(transactionReturning([]), {
           attendeeId: 7,

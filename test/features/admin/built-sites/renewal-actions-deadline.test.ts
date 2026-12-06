@@ -1,6 +1,6 @@
 import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { updateBuiltSiteRenewalState } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
@@ -48,7 +48,7 @@ describeWithEnv(
     const suite = renewalSuiteHelpers();
 
     describe("POST /admin/built-sites/:id/bump-deadline", () => {
-      test("bumps from current deadline on future-dated site", async () => {
+      it("bumps from current deadline on future-dated site", async () => {
         using _fakeTime = new FakeTime(NOW_MS);
         const site = await createTestBuiltSite({
           hostingId: "6010",
@@ -76,7 +76,7 @@ describeWithEnv(
         );
       });
 
-      test("bumps from now on expired site", async () => {
+      it("bumps from now on expired site", async () => {
         using _fakeTime = new FakeTime(NOW_MS);
         const site = await createTestBuiltSite({
           hostingId: "6011",
@@ -95,7 +95,7 @@ describeWithEnv(
         expect(updated.readOnlyFrom).toBe(expected);
       });
 
-      test("bumps from now on deadline-less site", async () => {
+      it("bumps from now on deadline-less site", async () => {
         using _fakeTime = new FakeTime(NOW_MS);
         const site = await createTestBuiltSite({
           hostingId: "6012",
@@ -111,7 +111,7 @@ describeWithEnv(
         expect(updated.readOnlyFrom).toBe(expected);
       });
 
-      test("works without a renewal token (no RENEWAL_URL push)", async () => {
+      it("works without a renewal token (no RENEWAL_URL push)", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6013",
           name: "Bump No Token",
@@ -128,13 +128,13 @@ describeWithEnv(
         assert(!secretNames.includes("RENEWAL_URL"));
       });
 
-      test("clamps months <= 0 to 1", () =>
+      it("clamps months <= 0 to 1", () =>
         expectBumpClamps("6014", "Bump Zero", "0", 1));
 
-      test("clamps months > 120 to 120", () =>
+      it("clamps months > 120 to 120", () =>
         expectBumpClamps("6015", "Bump Large", "999", 120));
 
-      test("returns error when CDN push fails", async () => {
+      it("returns error when CDN push fails", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6016",
           name: "Bump CDN Fail",
@@ -152,10 +152,10 @@ describeWithEnv(
         });
       });
 
-      test("clamps non-numeric months to 1", () =>
+      it("clamps non-numeric months to 1", () =>
         expectBumpClamps("6017", "Bump NaN", "abc", 1));
 
-      test("treats a hexadecimal month value as zero", () =>
+      it("treats a hexadecimal month value as zero", () =>
         expectBumpClamps("6018", "Bump Hex", "0x10", 1));
     });
   },

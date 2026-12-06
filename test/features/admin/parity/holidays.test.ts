@@ -2,7 +2,7 @@
 // one test per fact. The page posts to /admin/holidays (owner-only form
 // routes); the JSON API posts to /api/admin/holidays (OWNER_API).
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { holidays } from "#db/holidays.ts";
 import { t } from "#i18n";
 import { assertJson, expectRedirectWithFlash } from "#test-utils/assertions.ts";
@@ -25,7 +25,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     return row;
   };
 
-  test("page create stores the posted dates and name", async () => {
+  it("page create stores the posted dates and name", async () => {
     const response = await ownerPagePost("/admin/holidays", {
       endDate: "2027-01-02",
       name: "Pinned Page Holiday",
@@ -39,7 +39,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     expect(row.endDate).toBe("2027-01-02");
   });
 
-  test("page create refuses end before start with the shared message", async () => {
+  it("page create refuses end before start with the shared message", async () => {
     const response = await ownerPagePost("/admin/holidays", {
       endDate: "2027-01-01",
       name: "Backwards Page Holiday",
@@ -56,7 +56,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     expect(all.map((h) => h.name)).not.toContain("Backwards Page Holiday");
   });
 
-  test("api create stores the posted dates and name", async () => {
+  it("api create stores the posted dates and name", async () => {
     await assertJson(
       ownerApiPost("/api/admin/holidays", {
         end_date: "2027-02-02",
@@ -72,7 +72,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     );
   });
 
-  test("api create refuses a missing name with the field message", async () => {
+  it("api create refuses a missing name with the field message", async () => {
     await assertJson(
       ownerApiPost("/api/admin/holidays", {
         end_date: "2027-02-02",
@@ -85,7 +85,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     );
   });
 
-  test("api update refuses end before start with the shared message", async () => {
+  it("api update refuses end before start with the shared message", async () => {
     const created = await assertJson<{ holiday: { id: number } }>(
       ownerApiPost("/api/admin/holidays", {
         end_date: "2027-03-02",
@@ -105,7 +105,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     );
   });
 
-  test("api update refuses a non-string name with the field message", async () => {
+  it("api update refuses a non-string name with the field message", async () => {
     await expectNonStringNameRefused("holidays", "holiday", {
       end_date: "2027-04-02",
       name: "Pinned Coercion Holiday",
@@ -113,7 +113,7 @@ describeWithEnv("Holiday parity pins", { db: true }, () => {
     });
   });
 
-  test("a manager is refused on both surfaces", async () => {
+  it("a manager is refused on both surfaces", async () => {
     const managerCookie = await createTestManagerSession();
     const api = await apiPostAs(
       "/api/admin/holidays",

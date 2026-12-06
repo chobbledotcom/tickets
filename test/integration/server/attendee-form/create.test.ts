@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
   expectManualAddWebhook,
@@ -51,7 +51,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("POST /admin/attendees/new", () => {
-      test("creates an attendee with one listing line", async () => {
+      it("creates an attendee with one listing line", async () => {
         const { listing: event } = await setupListingAndLogin({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -66,7 +66,7 @@ describeWithEnv(
         expect(attendees[0]!.quantity).toBe(2);
       });
 
-      test("ignores payment and charge fields that the form no longer shows", async () => {
+      it("ignores payment and charge fields that the form no longer shows", async () => {
         // Two places at 20.00 each. Nothing comes off and nothing is added.
         expect(
           await owedAfterCreate({
@@ -77,11 +77,11 @@ describeWithEnv(
         ).toBe(4000);
       });
 
-      test("reads the agreed price in pounds and pence", async () => {
+      it("reads the agreed price in pounds and pence", async () => {
         expect(await owedAfterCreate({ price0: "12.50" })).toBe(2500);
       });
 
-      test("adds tax on top of the agreed price", async () => {
+      it("adds tax on top of the agreed price", async () => {
         await settings.update.tax({
           mode: "add_to_total",
           rateBasisPoints: 2000,
@@ -90,7 +90,7 @@ describeWithEnv(
         expect(await owedAfterCreate({ price0: "12.50" })).toBe(3000);
       });
 
-      test("a no-quantity-only create persists the line and clears any balance", async () => {
+      it("a no-quantity-only create persists the line and clears any balance", async () => {
         const { listing: event } = await setupListingAndLogin({
           maxAttendees: 100,
         });
@@ -113,7 +113,7 @@ describeWithEnv(
         ).toBe(0);
       });
 
-      test("creates an attendee with multiple listing lines in one submission", async () => {
+      it("creates an attendee with multiple listing lines in one submission", async () => {
         const event1 = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -138,7 +138,7 @@ describeWithEnv(
         expect(att2[0]!.quantity).toBe(3);
       });
 
-      test("fails validation when name is blank and re-renders with the rest preserved", async () => {
+      it("fails validation when name is blank and re-renders with the rest preserved", async () => {
         const event = await createTestListing({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -158,7 +158,7 @@ describeWithEnv(
         await expectAttendeeLineCount(event.id, 0);
       });
 
-      test("create books the open listing and overbooks the full one", async () => {
+      it("create books the open listing and overbooks the full one", async () => {
         const open = await createTestListing({
           maxAttendees: 100,
           name: "Open",
@@ -185,7 +185,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/attendees/:id — line edits via the unified form", () => {
-      test("adds a new listing line to an existing attendee", async () => {
+      it("adds a new listing line to an existing attendee", async () => {
         const event1 = await createTestListing({
           maxAttendees: 50,
           name: "E1",
@@ -221,7 +221,7 @@ describeWithEnv(
         await expectAttendeeLineCount(event2.id, 1);
       });
 
-      test("removes an existing listing line via the unified form", async () => {
+      it("removes an existing listing line via the unified form", async () => {
         const event1 = await createTestListing({
           maxAttendees: 50,
           name: "E1",
@@ -256,7 +256,7 @@ describeWithEnv(
         await expectAttendeeLineCount(event2.id, 0);
       });
 
-      test("updates quantity on an existing line via the unified form", async () => {
+      it("updates quantity on an existing line via the unified form", async () => {
         const event = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -288,7 +288,7 @@ describeWithEnv(
     describe("outgoing webhooks", () => {
       const fetchSpy = stubWebhookFetch();
 
-      test("an admin create fires one webhook call and no email", async () => {
+      it("an admin create fires one webhook call and no email", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           maxQuantity: 5,
@@ -311,7 +311,7 @@ describeWithEnv(
         });
       });
 
-      test("a multi-line create sends the combined balance as amount_owed", async () => {
+      it("a multi-line create sends the combined balance as amount_owed", async () => {
         const one = await createTestListing({
           maxAttendees: 100,
           name: "Combined One",
@@ -349,7 +349,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a no-quantity-only create books nothing, so it fires no webhook", async () => {
+      it("a no-quantity-only create books nothing, so it fires no webhook", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           webhookUrl: "https://hooks.example.test/ghost",
@@ -365,7 +365,7 @@ describeWithEnv(
         expect(fetchSpy.calls.length).toBe(0);
       });
 
-      test("an edit fires no webhook", async () => {
+      it("an edit fires no webhook", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 50,
           webhookUrl: "https://hooks.example.test/edit",
@@ -389,7 +389,7 @@ describeWithEnv(
         expect(fetchSpy.calls.length).toBe(0);
       });
 
-      test("a failed webhook still saves the attendee", async () => {
+      it("a failed webhook still saves the attendee", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           webhookUrl: "https://hooks.example.test/failing",
@@ -415,7 +415,7 @@ describeWithEnv(
         ]);
       });
 
-      test("a thrown webhook delivery still saves the attendee", async () => {
+      it("a thrown webhook delivery still saves the attendee", async () => {
         const { listing } = await setupListingAndLogin({
           maxAttendees: 100,
           webhookUrl: "https://hooks.example.test/thrown",

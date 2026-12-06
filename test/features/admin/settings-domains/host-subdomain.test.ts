@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, it as test } from "@std/testing/bdd";
+import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
@@ -56,13 +56,13 @@ describeWithEnv(
       restore = null;
     });
 
-    test("hides the section when DNS is not configured", async () => {
+    it("hides the section when DNS is not configured", async () => {
       assert(
         !(await advancedPageHtml()).includes('id="settings-host-subdomain"'),
       );
     });
 
-    test("shows the section when DNS is configured", async () => {
+    it("shows the section when DNS is configured", async () => {
       enable();
       const html = await advancedPageHtml();
       expectIncludesAll(html, [
@@ -72,7 +72,7 @@ describeWithEnv(
       ]);
     });
 
-    test("shows a registered subdomain on its secure host", async () => {
+    it("shows a registered subdomain on its secure host", async () => {
       enable();
       const cookie = await testCookie();
       const token = cookie.split("=").slice(1).join("=").split(";")[0];
@@ -95,7 +95,7 @@ describeWithEnv(
       ]);
     });
 
-    test("rejects registration when DNS is not configured", async () => {
+    it("rejects registration when DNS is not configured", async () => {
       const response = await postSubdomain("mylisting");
       expectRedirectWithFlash(
         REDIRECT,
@@ -104,7 +104,7 @@ describeWithEnv(
       )(response);
     });
 
-    test("rejects a change after a subdomain is set", async () => {
+    it("rejects a change after a subdomain is set", async () => {
       enable();
       const csrfToken = await testCsrfToken();
       const cookie = await testCookie();
@@ -128,7 +128,7 @@ describeWithEnv(
     });
 
     for (const subdomain of ["", "-invalid"]) {
-      test(`rejects invalid subdomain ${JSON.stringify(subdomain)}`, async () => {
+      it(`rejects invalid subdomain ${JSON.stringify(subdomain)}`, async () => {
         enable();
         const response = await postSubdomain(subdomain);
         expectRedirectWithFlash(
@@ -139,7 +139,7 @@ describeWithEnv(
       });
     }
 
-    test("previews an available subdomain", async () => {
+    it("previews an available subdomain", async () => {
       enable();
       await withSubdomainCheck(subdomainCheck(true), async () => {
         const cookie = await testCookie();
@@ -161,7 +161,7 @@ describeWithEnv(
       });
     });
 
-    test("reports an availability-check error", async () => {
+    it("reports an availability-check error", async () => {
       enable();
       await withSubdomainCheck(
         { error: "DNS zone error", ok: false as const },
@@ -171,7 +171,7 @@ describeWithEnv(
       );
     });
 
-    test("reports a subdomain that is already taken", async () => {
+    it("reports a subdomain that is already taken", async () => {
       enable();
       await withSubdomainCheck(subdomainCheck(false), async () => {
         expectRedirectWithFlash(
@@ -182,7 +182,7 @@ describeWithEnv(
       });
     });
 
-    test("blocks registration until provider recovery is complete", async () => {
+    it("blocks registration until provider recovery is complete", async () => {
       enable();
       await requirePaymentProviderRecovery();
       const { response } = await adminFormPost(PATH, {
@@ -197,7 +197,7 @@ describeWithEnv(
       expect(settings.bunnySubdomain).toBe("");
     });
 
-    test("registers and logs a subdomain while holding its task lock", async () => {
+    it("registers and logs a subdomain while holding its task lock", async () => {
       enable();
       await withMockBunnyCdnApi(
         {
@@ -226,7 +226,7 @@ describeWithEnv(
       );
     });
 
-    test("reports a registration failure", async () => {
+    it("reports a registration failure", async () => {
       enable();
       await withMockBunnyCdnApi(
         {
@@ -243,7 +243,7 @@ describeWithEnv(
       );
     });
 
-    test("rejects registration while another task is running", async () => {
+    it("rejects registration while another task is running", async () => {
       enable();
       await settings.update.currentTask("some-other-task");
       try {

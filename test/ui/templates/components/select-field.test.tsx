@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   idOptions,
   SelectField,
@@ -11,7 +11,7 @@ const opts = (...pairs: [value: string, label: string][]): SelectOption[] =>
   pairs.map(([value, label]) => ({ label, value }));
 
 describe("SelectField", () => {
-  test("renders one <option> per choice, in order, selecting the matching value", () => {
+  it("renders one <option> per choice, in order, selecting the matching value", () => {
     const html = String(
       SelectField({
         name: "agent",
@@ -28,7 +28,7 @@ describe("SelectField", () => {
     );
   });
 
-  test("selects the empty-value option when the current value is ''", () => {
+  it("selects the empty-value option when the current value is ''", () => {
     // The documented contract: pass value "" so the same === comparison marks
     // the leading "none"/empty choice as selected.
     const html = String(
@@ -46,7 +46,7 @@ describe("SelectField", () => {
     );
   });
 
-  test("marks no option selected when no value matches", () => {
+  it("marks no option selected when no value matches", () => {
     const html = String(
       SelectField({
         name: "agent",
@@ -63,7 +63,7 @@ describe("SelectField", () => {
     assert(!html.includes("selected"));
   });
 
-  test("selects exactly one option — the empty value does not match a non-empty one", () => {
+  it("selects exactly one option — the empty value does not match a non-empty one", () => {
     // Guards the strict comparison: value "" must not select value "a".
     const html = String(
       SelectField({
@@ -77,7 +77,7 @@ describe("SelectField", () => {
     );
   });
 
-  test("adds the id attribute (before name) when an id is given", () => {
+  it("adds the id attribute (before name) when an id is given", () => {
     const html = String(
       SelectField({
         id: "agent-sel",
@@ -93,7 +93,7 @@ describe("SelectField", () => {
     );
   });
 
-  test("omits the id attribute when no id is given", () => {
+  it("omits the id attribute when no id is given", () => {
     const html = String(
       SelectField({
         name: "agent",
@@ -107,14 +107,14 @@ describe("SelectField", () => {
     assert(!html.includes("id="));
   });
 
-  test("renders an empty <select> when there are no options", () => {
+  it("renders an empty <select> when there are no options", () => {
     const html = String(SelectField({ name: "agent", options: [], value: "" }));
     expect(html).toBe('<select name="agent"></select>');
   });
 });
 
 describe("idOptions", () => {
-  test("turns named records into options with the string id as value", () => {
+  it("turns named records into options with the string id as value", () => {
     // The status-picker shape (attendee form): label from the name field.
     expect(
       idOptions(
@@ -130,14 +130,14 @@ describe("idOptions", () => {
     ]);
   });
 
-  test("takes the label the caller names, not a fixed field", () => {
+  it("takes the label the caller names, not a fixed field", () => {
     // The template-picker shape (bulk email): label from the subject field.
     expect(
       idOptions([{ id: 7, subject: "Your tickets" }], (tpl) => tpl.subject),
     ).toEqual([{ label: "Your tickets", value: "7" }]);
   });
 
-  test("returns no options for no records", () => {
+  it("returns no options for no records", () => {
     expect(
       idOptions([], (status: { id: number; name: string }) => status.name),
     ).toEqual([]);

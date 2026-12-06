@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   getTicketFieldsSetting,
   mergeListingFields,
@@ -11,17 +11,17 @@ import { CONTACT_FIELDS } from "#types";
 
 describe("listing-fields", () => {
   describe("parseListingFields", () => {
-    test("returns empty array for empty string", () => {
+    it("returns empty array for empty string", () => {
       expect(parseListingFields(storedListingFields(""))).toEqual([]);
     });
 
-    test("parses and trims comma-separated fields", () => {
+    it("parses and trims comma-separated fields", () => {
       expect(
         parseListingFields(storedListingFields(" email , phone ")),
       ).toEqual(["email", "phone"]);
     });
 
-    test("drops tokens that are not recognised contact fields", () => {
+    it("drops tokens that are not recognised contact fields", () => {
       // Listings render contactFieldMap[f] directly; an unrecognised token
       // would produce undefined and crash form rendering.
       expect(
@@ -31,7 +31,7 @@ describe("listing-fields", () => {
       ).toEqual(["email", "phone"]);
     });
 
-    test("preserves input order of valid fields", () => {
+    it("preserves input order of valid fields", () => {
       // Single-listing rendering uses this order verbatim, so it must not
       // silently re-sort.
       expect(parseListingFields(storedListingFields("phone,email"))).toEqual([
@@ -42,11 +42,11 @@ describe("listing-fields", () => {
   });
 
   describe("mergeListingFields", () => {
-    test("returns empty string when no settings are provided", () => {
+    it("returns empty string when no settings are provided", () => {
       expect(mergeListingFields([])).toBe("");
     });
 
-    test("returns fields in canonical order regardless of input order", () => {
+    it("returns fields in canonical order regardless of input order", () => {
       // Multi-listing booking must render fields consistently; the output
       // order must match CONTACT_FIELDS, not any single listing's order.
       const reversed = storedListingFields(
@@ -55,7 +55,7 @@ describe("listing-fields", () => {
       expect(mergeListingFields([reversed])).toBe(CONTACT_FIELDS.join(","));
     });
 
-    test("returns union across settings without duplicates", () => {
+    it("returns union across settings without duplicates", () => {
       expect(
         mergeListingFields([
           storedListingFields("email,phone"),
@@ -64,7 +64,7 @@ describe("listing-fields", () => {
       ).toBe("email,phone,address");
     });
 
-    test("ignores empty and unrecognised tokens while merging", () => {
+    it("ignores empty and unrecognised tokens while merging", () => {
       expect(
         mergeListingFields([
           storedListingFields(""),
@@ -82,11 +82,11 @@ describe("listing-fields", () => {
       listing: { fields: storedListingFields(value) },
     });
 
-    test("is empty when the page has no listings", () => {
+    it("is empty when the page has no listings", () => {
       expect(getTicketFieldsSetting([])).toBe("");
     });
 
-    test("folds every listing's own setting into one", () => {
+    it("folds every listing's own setting into one", () => {
       expect(
         getTicketFieldsSetting([
           listingWith("email"),
@@ -97,17 +97,17 @@ describe("listing-fields", () => {
   });
 
   describe("withRequiredEmail", () => {
-    test("prepends email when missing", () => {
+    it("prepends email when missing", () => {
       expect(withRequiredEmail(storedListingFields("phone,address"))).toBe(
         "email,phone,address",
       );
     });
 
-    test("returns email alone for empty input", () => {
+    it("returns email alone for empty input", () => {
       expect(withRequiredEmail(storedListingFields(""))).toBe("email");
     });
 
-    test("returns input unchanged when email is already present", () => {
+    it("returns input unchanged when email is already present", () => {
       // Idempotence matters: Square checkout calls this on every request.
       const input = storedListingFields("email,phone");
       expect(withRequiredEmail(input)).toBe(input);

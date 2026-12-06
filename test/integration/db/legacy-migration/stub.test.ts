@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import {
   createLegacyMigrationHarness,
@@ -10,7 +10,7 @@ describe("db > legacy migration harness > stubPragmaForeignKeysOff", () => {
   const h = createLegacyMigrationHarness();
   afterEach(h.cleanup);
 
-  test("reports PRAGMA foreign_keys = OFF as a no-op but passes other SQL through", async () => {
+  it("reports PRAGMA foreign_keys = OFF as a no-op but passes other SQL through", async () => {
     const client = await h.newFileDb();
     await client.execute(sql`CREATE TABLE probe (value INTEGER)`);
     await client.execute(sql`PRAGMA foreign_keys = ON`);

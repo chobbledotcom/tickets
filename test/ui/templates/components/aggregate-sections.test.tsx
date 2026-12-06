@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   CheckboxForm,
   CheckboxLabel,
@@ -16,7 +16,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describe("IdCheckboxLabel", () => {
-  test("ticks the box of an id inside the chosen set", () => {
+  it("ticks the box of an id inside the chosen set", () => {
     const html = String(
       IdCheckboxLabel({
         checkedIds: new Set([7]),
@@ -30,7 +30,7 @@ describe("IdCheckboxLabel", () => {
     );
   });
 
-  test("leaves the box of an id outside the chosen set unticked", () => {
+  it("leaves the box of an id outside the chosen set unticked", () => {
     const html = String(
       IdCheckboxLabel({
         checkedIds: new Set([7]),
@@ -47,7 +47,7 @@ describe("IdCheckboxLabel", () => {
 });
 
 describe("SectionFieldset", () => {
-  test("puts its children directly in a legend fieldset", () => {
+  it("puts its children directly in a legend fieldset", () => {
     const html = String(
       SectionFieldset({ children: "inner", legend: "Legend here" }),
     );
@@ -56,7 +56,7 @@ describe("SectionFieldset", () => {
 });
 
 describe("FormSections", () => {
-  test("renders each section as a listing-section legend fieldset", () => {
+  it("renders each section as a listing-section legend fieldset", () => {
     const html = String(
       FormSections({
         sections: [
@@ -71,7 +71,7 @@ describe("FormSections", () => {
     );
   });
 
-  test("keeps a section's own className when it supplies one", () => {
+  it("keeps a section's own className when it supplies one", () => {
     const html = String(
       FormSections({
         sections: [
@@ -84,7 +84,7 @@ describe("FormSections", () => {
     );
   });
 
-  test("falls back to listing-section for a blank className", () => {
+  it("falls back to listing-section for a blank className", () => {
     const html = String(
       FormSections({
         sections: [{ children: "x", className: "", legend: "L" }],
@@ -97,7 +97,7 @@ describe("FormSections", () => {
 });
 
 describe("StackDetails", () => {
-  test("keeps its related children in a page block inside the details", () => {
+  it("keeps its related children in a page block inside the details", () => {
     const html = String(
       StackDetails({ children: "inner", summary: "Summary here" }),
     );
@@ -110,7 +110,7 @@ describe("StackDetails", () => {
 describe("CheckboxForm", () => {
   beforeAll(setupAdminPageTest);
 
-  test("wraps its children in a checkboxes fieldset with a save submit", () => {
+  it("wraps its children in a checkboxes fieldset with a save submit", () => {
     const html = String(
       CheckboxForm({ action: "/x", children: "kids", submitLabel: "Save it" }),
     );
@@ -123,7 +123,7 @@ describe("CheckboxForm", () => {
 });
 
 describe("CheckboxLabel", () => {
-  test("renders a plain enabled checkbox with its label", () => {
+  it("renders a plain enabled checkbox with its label", () => {
     const html = String(
       CheckboxLabel({
         checked: undefined,
@@ -137,7 +137,7 @@ describe("CheckboxLabel", () => {
     );
   });
 
-  test("renders the checked, disabled, and class attributes when set", () => {
+  it("renders the checked, disabled, and class attributes when set", () => {
     const html = String(
       CheckboxLabel({
         checked: true,
@@ -157,7 +157,7 @@ describe("CheckboxLabel", () => {
 });
 
 describe("ItemCheckboxList", () => {
-  test("ticks exactly the items whose ids are chosen", () => {
+  it("ticks exactly the items whose ids are chosen", () => {
     const html = String(
       ItemCheckboxList({
         checkedIds: new Set([2]),
@@ -185,7 +185,7 @@ describe("RunningTotalsFieldset", () => {
     values: {},
   };
 
-  test("offers the recalculate step as a link while the site is writable", () => {
+  it("offers the recalculate step as a link while the site is writable", () => {
     const html = String(RunningTotalsFieldset({ config }));
     expectIncludesAll(html, [
       "<legend>Running totals</legend>",
@@ -193,7 +193,7 @@ describe("RunningTotalsFieldset", () => {
     ]);
   });
 
-  test("shows the recalculate label as plain text once the site is read-only", () => {
+  it("shows the recalculate label as plain text once the site is read-only", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = String(RunningTotalsFieldset({ config }));
     assertStringIncludes(html, "Recalculate");

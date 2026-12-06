@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeEach, describe, it as test } from "@std/testing/bdd";
+import { beforeEach, describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -25,7 +25,7 @@ import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("POST /admin/questions/:id/listings", () => {
-    test("assigns question to a single listing and redirects", async () => {
+    it("assigns question to a single listing and redirects", async () => {
       const listing = await createTestListing({ name: "Target listing" });
       const qId = await createQuestion("Assign me?");
 
@@ -42,7 +42,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await questionListings.getIds(qId)).toEqual([listing.id]);
     });
 
-    test("removes question from unchecked listings", async () => {
+    it("removes question from unchecked listings", async () => {
       const listing = await createTestListing({ name: "Unassign listing" });
       const qId = await createQuestion("Unassign me?");
 
@@ -60,7 +60,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await questionListings.getIds(qId)).toEqual([]);
     });
 
-    test("stores assign-all and logs all-listings assignment", async () => {
+    it("stores assign-all and logs all-listings assignment", async () => {
       const qId = await createQuestion("Assign everyone?");
       await adminFormPost(`/admin/questions/${qId}/listings`, {
         assignAll: "on",
@@ -76,7 +76,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       assertStringIncludes(body, "assigned to all listings");
     });
 
-    test("rolls back assign-all when saving listing links fails", async () => {
+    it("rolls back assign-all when saving listing links fails", async () => {
       const listing = await createTestListing({ name: "Rollback listing" });
       const qId = await createQuestion("Rollback assignment?");
       const failLinkInsert = withPoisonedWrite(
@@ -100,7 +100,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await questionListings.getIds(qId)).toEqual([]);
     });
 
-    test("logs singular when assigned to one listing", async () => {
+    it("logs singular when assigned to one listing", async () => {
       const listing = await createTestListing({ name: "Singular listing" });
       const qId = await createQuestion("Singular listings log");
       await adminFormPost(`/admin/questions/${qId}/listings`, {
@@ -120,7 +120,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("logs plural when assigned to zero listings", async () => {
+    it("logs plural when assigned to zero listings", async () => {
       const qId = await createQuestion("Plural listings log");
       await adminFormPost(`/admin/questions/${qId}/listings`, {});
 
@@ -133,7 +133,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   describe("GET /admin/listing/:id/questions", () => {
     beforeEach(() => enableFeature("questions"));
 
-    test("returns 404 while Questions is disabled", async () => {
+    it("returns 404 while Questions is disabled", async () => {
       const listing = await createTestListing({ name: "Hidden questions" });
       await setAdminFeatureEnabled("questions", false);
       expectStatus(404)(
@@ -148,7 +148,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("shows empty state when no questions exist", async () => {
+    it("shows empty state when no questions exist", async () => {
       const listing = await createTestListing({ name: "No Questions Listing" });
       const response = await adminGet(`/admin/listing/${listing.id}/questions`);
       await expectHtmlResponse(
@@ -159,7 +159,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("shows listing questions page with available questions", async () => {
+    it("shows listing questions page with available questions", async () => {
       const listing = await createTestListing({ name: "Question Listing" });
       const qId = await createQuestion("Dietary needs?");
       await addAnswer(qId, "Vegetarian");
@@ -181,7 +181,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ]);
     });
 
-    test("shows no error box on a plain page load", async () => {
+    it("shows no error box on a plain page load", async () => {
       const listing = await createTestListing({ name: "Calm listing" });
       await createQuestion("Any allergies?");
 
@@ -197,7 +197,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       assert(!body.includes('class="error"'));
     });
 
-    test("shows assigned questions as checked", async () => {
+    it("shows assigned questions as checked", async () => {
       const listing = await createTestListing({ name: "Assigned Listing" });
       const qId = await createQuestion("Shirt size?");
 
@@ -245,7 +245,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await getListingQuestionIds(listingId)).toEqual(expected);
     };
 
-    test("assigns questions to listing and redirects", async () => {
+    it("assigns questions to listing and redirects", async () => {
       const listing = await createTestListing({ name: "Assign Questions" });
       const q1 = await createQuestion("Question A?");
       await createQuestion("Question B?");
@@ -260,7 +260,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       await expectAssignedQuestionIds(listing.id, [q1]);
     });
 
-    test("assigns no questions when none selected", async () => {
+    it("assigns no questions when none selected", async () => {
       await enableFeature("questions");
       const listing = await createTestListing({ name: "No Questions" });
       const { response } = await adminFormPost(
@@ -275,7 +275,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       await expectAssignedQuestionIds(listing.id, []);
     });
 
-    test("replaces existing question assignments", async () => {
+    it("replaces existing question assignments", async () => {
       const listing = await createTestListing({ name: "Replace Questions" });
       const q1 = await createQuestion("Old question?");
       const q2 = await createQuestion("New question?");
@@ -291,7 +291,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       await expectAssignedQuestionIds(listing.id, [q2]);
     });
 
-    test("logs activity with singular when 1 question assigned", async () => {
+    it("logs activity with singular when 1 question assigned", async () => {
       const listing = await createTestListing({ name: "Singular Log" });
       const q1 = await createQuestion("Solo question?");
 
@@ -302,7 +302,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       assertStringIncludes(body, "1 question)");
     });
 
-    test("logs activity with plural when multiple questions assigned", async () => {
+    it("logs activity with plural when multiple questions assigned", async () => {
       await enableFeature("questions");
       const listing = await createTestListing({ name: "Plural Log" });
 
@@ -320,14 +320,14 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
   });
 
   describe("activity logging", () => {
-    test("logs question creation", async () => {
+    it("logs question creation", async () => {
       await createQuestion("Logged Question");
       const response = await adminGet("/admin/log");
       const body = await response.text();
       expectIncludesAll(body, ["Logged Question", "created"]);
     });
 
-    test("logs question update", async () => {
+    it("logs question update", async () => {
       const id = await createQuestion("Before Update Q");
       await adminFormPost(`/admin/questions/${id}/edit`, {
         displayType: "radio" as const,
@@ -338,7 +338,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectIncludesAll(body, ["After Update Q", "updated"]);
     });
 
-    test("logs question deletion", async () => {
+    it("logs question deletion", async () => {
       const id = await createQuestion("Deleted Question");
       await adminFormPost(`/admin/questions/${id}/delete`, {
         confirmIdentifier: "Deleted Question",
@@ -348,7 +348,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectIncludesAll(body, ["Deleted Question", "deleted"]);
     });
 
-    test("logs answer addition", async () => {
+    it("logs answer addition", async () => {
       const id = await createQuestion("Answer Log Q");
       await addAnswer(id, "Logged Answer");
       const response = await adminGet("/admin/log");
@@ -356,7 +356,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectIncludesAll(body, ["Logged Answer", "added"]);
     });
 
-    test("logs answer deletion", async () => {
+    it("logs answer deletion", async () => {
       const qId = await createQuestion("Answer Del Log Q");
       const aId = await addAnswer(qId, "Deleted Answer");
       await adminFormPost(`/admin/questions/${qId}/answers/${aId}/delete`, {

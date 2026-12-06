@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { useManualCheckinPage } from "#test/ui/client/admin/manual-checkin/fixture.ts";
 
 /** How a failure reaches the door: each fault the page can name has its
@@ -7,7 +7,7 @@ import { useManualCheckinPage } from "#test/ui/client/admin/manual-checkin/fixtu
 describe("scan failures the door reads", () => {
   const { fresh, pickedPage, stubScans } = useManualCheckinPage();
 
-  test("names each failure the page can name, and asks for a reload otherwise", async () => {
+  it("names each failure the page can name, and asks for a reload otherwise", async () => {
     const cases: [Error, string][] = [
       [
         new DOMException("full", "QuotaExceededError"),
@@ -36,7 +36,7 @@ describe("scan failures the door reads", () => {
     }
   });
 
-  test("a scan answer that names an unknown status fails loudly", async () => {
+  it("a scan answer that names an unknown status fails loudly", async () => {
     const page = await pickedPage("11");
     stubScans([{ name: "Ada", status: "teleported" }]);
     await page.submit();

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { admitObservedRefund } from "#payment/admit-refund.ts";
@@ -87,7 +87,7 @@ const expectKeylessOwnerChoice = async (
 
 describeWithEnv("provider refund engine sends", { db: true }, () => {
   for (const unfinished of ["send_armed", "observing"] as const) {
-    test(`an observation-only check escalates a due keyless ${unfinished} generation`, async () => {
+    it(`an observation-only check escalates a due keyless ${unfinished} generation`, async () => {
       const payment = refundReference(`txn-observe-due-${unfinished}`);
       let now = 100;
       const sends = sendCounter();
@@ -121,7 +121,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     });
   }
 
-  test("an observation-only check never replays and escalates an expired keyed generation", async () => {
+  it("an observation-only check never replays and escalates an expired keyed generation", async () => {
     const payment = refundReference("txn-observe-keyed", "stripe");
     let now = 100;
     const sends = sendCounter();
@@ -145,7 +145,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     expect(sends.count()).toBe(1);
   });
 
-  test("one keyless generation is sent once and later evidence completes it", async () => {
+  it("one keyless generation is sent once and later evidence completes it", async () => {
     const payment = refundReference("txn-one-send");
     let returned = false;
     const sends = sendCounter();
@@ -182,7 +182,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     });
   });
 
-  test("later proof retires a keyless owner decision without another send", async () => {
+  it("later proof retires a keyless owner decision without another send", async () => {
     const payment = refundReference("txn-owner-proof");
     let now = 100;
     const sends = sendCounter();
@@ -213,7 +213,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     expect(sends.count()).toBe(1);
   });
 
-  test("a crash after durable arming never repeats a keyless provider call", async () => {
+  it("a crash after durable arming never repeats a keyless provider call", async () => {
     const payment = refundReference("txn-crash");
     let sends = 0;
     const provider = fakeRefundProvider(
@@ -236,7 +236,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     expect(sends).toBe(1);
   });
 
-  test("refuses before sending when its result cannot be persisted", async () => {
+  it("refuses before sending when its result cannot be persisted", async () => {
     const payment = refundReference("txn-result-reserve", "stripe");
     const refunding = notSentRefundProvider("stripe");
     const target = sendRefundTarget(payment);
@@ -261,7 +261,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     ).toMatchObject({ refund_state_name: "ready" });
   });
 
-  test("arms the exact observation deadline before the provider call", async () => {
+  it("arms the exact observation deadline before the provider call", async () => {
     const now = 100;
     const payment = refundReference("txn-armed-deadline", "stripe");
     const index = await paymentReferenceIndex(payment);
@@ -292,7 +292,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     });
   });
 
-  test("replays one keyed generation exactly when its observation is due", async () => {
+  it("replays one keyed generation exactly when its observation is due", async () => {
     let now = 100;
     let sends = 0;
     let rearmedState: RefundAuthorityState | undefined;
@@ -337,7 +337,7 @@ describeWithEnv("provider refund engine sends", { db: true }, () => {
     });
   });
 
-  test("concurrent callers share the revision-fenced send", async () => {
+  it("concurrent callers share the revision-fenced send", async () => {
     const payment = refundReference("txn-race");
     let sends = 0;
     const provider = fakeRefundProvider(

@@ -3,7 +3,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { GroupEditPanel } from "#templates/admin/groups/form.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -12,7 +12,7 @@ import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
 describe("GroupEditPanel package members table", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders saved overrides and falls back to defaults for members without a row", () => {
+  it("renders saved overrides and falls back to defaults for members without a row", () => {
     const group = testGroup({ isPackage: true, name: "Bundle" });
     const withOverride = testListingWithCount({ id: 1, name: "Priced" });
     const withoutRow = testListingWithCount({ id: 2, name: "Default" });
@@ -39,7 +39,7 @@ describe("GroupEditPanel package members table", () => {
     );
   });
 
-  test("renders the group's stored yes/no boxes as they stand", () => {
+  it("renders the group's stored yes/no boxes as they stand", () => {
     // Regression: the stored door rule was once drawn clear however it
     // stood, so an operator could never see — nor keep — a stored yes.
     const opening = testGroup({
@@ -72,7 +72,7 @@ describe("GroupEditPanel package members table", () => {
     );
   });
 
-  test("shows the empty-state prompt when the package has no listings", () => {
+  it("shows the empty-state prompt when the package has no listings", () => {
     const group = testGroup({ isPackage: true, name: "Empty" });
     const html = String(
       GroupEditPanel({ group, listings: [], members: new Map() }),
@@ -80,7 +80,7 @@ describe("GroupEditPanel package members table", () => {
     assertStringIncludes(html, "Add listings to this group");
   });
 
-  test("leaves the JSON export on the Actions tab", () => {
+  it("leaves the JSON export on the Actions tab", () => {
     const group = testGroup({ id: 7, name: "Exportable" });
     const html = String(
       GroupEditPanel({ group, listings: [], members: new Map() }),

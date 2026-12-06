@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { handleRequest } from "#routes";
@@ -22,7 +22,7 @@ describeWithEnv(
   "server webhooks > extractIntent + redirect/renewal",
   { db: true },
   () => {
-    test("extractIntent rejects missing items in metadata", async () => {
+    it("extractIntent rejects missing items in metadata", async () => {
       await setupStripe();
 
       const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
@@ -53,7 +53,7 @@ describeWithEnv(
       }
     });
 
-    test("extractIntent preserves quantity 0 from metadata", async () => {
+    it("extractIntent preserves quantity 0 from metadata", async () => {
       const listing = await createStripeTestListing();
 
       const mockRetrieve = stubRetrieveCheckoutSession({
@@ -85,7 +85,7 @@ describeWithEnv(
       }
     });
 
-    test("payment success redirect threads siteToken through to the renewal push", async () => {
+    it("payment success redirect threads siteToken through to the renewal push", async () => {
       await setupStripe();
 
       const tier = await createTestListing({
@@ -154,7 +154,7 @@ describeWithEnv(
       }
     });
 
-    test("payment success rejects renewal metadata from an unrecognized origin", async () => {
+    it("payment success rejects renewal metadata from an unrecognized origin", async () => {
       await setupStripe();
 
       const tier = await createTestListing({
@@ -197,7 +197,7 @@ describeWithEnv(
       }
     });
 
-    test("payment success applies multi-tier renewal months cumulatively", async () => {
+    it("payment success applies multi-tier renewal months cumulatively", async () => {
       // Renewal extends max(now, the seeded deadline). Freeze the clock
       // before that deadline, or a wall clock past it moves the base to now.
       using _time = new FakeTime(new Date("2026-08-01T00:00:00.000Z"));
@@ -300,7 +300,7 @@ describeWithEnv(
       }
     });
 
-    test("payment success reads orderId param for Square redirect", async () => {
+    it("payment success reads orderId param for Square redirect", async () => {
       const listing = await createStripeTestListing();
 
       const mockRetrieve = stubRetrieveCheckoutSession({

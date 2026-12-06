@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { REFUND_SETTLEMENT_SUBREQUEST_RESERVE } from "#routes/admin/refunds/budget.ts";
 import { underAttendeeClaim } from "#routes/admin/refunds/claim.ts";
 import {
@@ -13,7 +13,7 @@ import { claimedRows, claimResult } from "./claim-helpers.ts";
 describe("admin refunds > attendee claim settlement", () => {
   const errors = setupErrorSpy();
 
-  test("refuses to take a checking fence without cleanup room", async () => {
+  it("refuses to take a checking fence without cleanup room", async () => {
     const attendeeId = 5;
     const sessionId = "sess-reserve";
     const claim = claimResult(
@@ -43,7 +43,7 @@ describe("admin refunds > attendee claim settlement", () => {
     expect(claim.settlements).toEqual([]);
   });
 
-  test("reports a settlement failure without replacing the work failure", async () => {
+  it("reports a settlement failure without replacing the work failure", async () => {
     const claim = claimResult(claimedRows(new Map([[1, ["sess-one"]]])), () =>
       Promise.reject(new Error("the row would not let go")),
     );
@@ -60,7 +60,7 @@ describe("admin refunds > attendee claim settlement", () => {
     expect(errors.contains("the row would not let go")).toBe(false);
   });
 
-  test("does not report successful work when settlement failed", async () => {
+  it("does not report successful work when settlement failed", async () => {
     const claim = claimResult(
       claimedRows(new Map([[1, ["sess-success"]]])),
       () => Promise.reject(new Error("the successful row stayed held")),
@@ -76,7 +76,7 @@ describe("admin refunds > attendee claim settlement", () => {
     expect(claim.settlements).toHaveLength(1);
   });
 
-  test("settles discovered facts and releases the checking fence on error", async () => {
+  it("settles discovered facts and releases the checking fence on error", async () => {
     const claim = claimResult(
       claimedRows(
         new Map([[1, ["sess-unrecorded", "sess-review", "sess-uncertain"]]]),
@@ -127,7 +127,7 @@ describe("admin refunds > attendee claim settlement", () => {
     ]);
   });
 
-  test("rejects a row reported as both recorded and unrecorded", async () => {
+  it("rejects a row reported as both recorded and unrecorded", async () => {
     const claim = claimResult(
       claimedRows(new Map([[1, ["sess-contradictory"]]])),
     );

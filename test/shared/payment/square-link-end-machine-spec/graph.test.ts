@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   LINK_END_EVENTS,
   LINK_END_MOVES,
@@ -24,19 +24,19 @@ const LINK_END_TERMINAL = derivedNodeIds({
 }).terminal();
 
 describe("square link end machine graph", () => {
-  test("every node is reachable from a row that does not exist yet", () => {
+  it("every node is reachable from a row that does not exist yet", () => {
     expect(graph.reachableFrom("unwritten")).toEqual(
       new Set(["ending", "gone", "pending", "unwritten"]),
     );
   });
 
-  test("every node can still reach the row's end", () => {
+  it("every node can still reach the row's end", () => {
     for (const node of ["unwritten", "pending", "ending"] as const) {
       expect(graph.reachableFrom(node).has("gone")).toBe(true);
     }
   });
 
-  test("a gone row has no way back out", () => {
+  it("a gone row has no way back out", () => {
     expect([...LINK_END_TERMINAL]).toEqual(["gone"]);
     expect(graph.successors("gone")).toEqual([]);
   });

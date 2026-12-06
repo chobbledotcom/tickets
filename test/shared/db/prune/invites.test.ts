@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { executeBatch, getDb, setDb } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
@@ -37,7 +37,7 @@ const cloneInvites = (
   );
 
 describeWithEnv("db > expired invite pruning", { db: true }, () => {
-  test("rejects an invalid saved scan position", async () => {
+  it("rejects an invalid saved scan position", async () => {
     for (const checkpoint of ["not-an-id", "0"]) {
       await expect(runDatabasePruning(checkpoint)).rejects.toThrow(
         `Invalid invite pruning checkpoint: ${checkpoint}`,
@@ -45,7 +45,7 @@ describeWithEnv("db > expired invite pruning", { db: true }, () => {
     }
   });
 
-  test("removes every expired invite and its owned access records", async () => {
+  it("removes every expired invite and its owned access records", async () => {
     const first = await createInvite(
       "expired-first",
       "2000-01-01T00:00:00.000Z",
@@ -80,7 +80,7 @@ describeWithEnv("db > expired invite pruning", { db: true }, () => {
     ]);
   });
 
-  test("keeps the users cache warm when no invite has expired", async () => {
+  it("keeps the users cache warm when no invite has expired", async () => {
     await createInvite("current-invite", "2099-01-01T00:00:00.000Z");
     await getAllUsers();
     const usersStat = () =>
@@ -92,7 +92,7 @@ describeWithEnv("db > expired invite pruning", { db: true }, () => {
     expect(usersStat()).toBe(2);
   });
 
-  test("removes an expired invite after a full batch of current invites", async () => {
+  it("removes an expired invite after a full batch of current invites", async () => {
     const current = await createInvite(
       "current-first",
       "2099-01-01T00:00:00.000Z",
@@ -117,7 +117,7 @@ describeWithEnv("db > expired invite pruning", { db: true }, () => {
     expect(await getUserOwnedRowSources(current.id)).toEqual(["users"]);
   });
 
-  test("keeps an invite accepted after expiry scanning", async () => {
+  it("keeps an invite accepted after expiry scanning", async () => {
     const invite = await createInvite(
       "accepted-during-prune",
       "2000-01-01T00:00:00.000Z",

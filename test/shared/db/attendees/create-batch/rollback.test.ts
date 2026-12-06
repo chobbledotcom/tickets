@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { hmacHash } from "#crypto/hashing.ts";
@@ -123,7 +123,7 @@ const expectParentRolledBack = async (
 };
 
 describeWithEnv("db > attendee create rollback", { db: true }, () => {
-  test("rolls back an open cart line when a later capacity check fails", async () => {
+  it("rolls back an open cart line when a later capacity check fails", async () => {
     const open = await createTestListing({ maxAttendees: 5, unitPrice: 500 });
     const full = await createTestListing({ maxAttendees: 0, unitPrice: 500 });
 
@@ -162,7 +162,7 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
     await expectNoContactActivity();
   });
 
-  test("rolls back modifier, ledger, contact, and attendee when finalize is missing", async () => {
+  it("rolls back modifier, ledger, contact, and attendee when finalize is missing", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -204,7 +204,7 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
     await expectNoContactActivity();
   });
 
-  test("rolls back when finalize finds an already-resolved session", async () => {
+  it("rolls back when finalize finds an already-resolved session", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,
@@ -233,7 +233,7 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
     await expectNoContactActivity();
   });
 
-  test("propagates an unrelated unique-token database error", async () => {
+  it("propagates an unrelated unique-token database error", async () => {
     const first = await createTestListing({ maxAttendees: 5 });
     const second = await createTestListing({ maxAttendees: 5 });
     const stableInput = input(
@@ -254,7 +254,7 @@ describeWithEnv("db > attendee create rollback", { db: true }, () => {
     expect(await getVisits(await hashEmail("atomic@example.com"))).toBe(1);
   });
 
-  test("stores the stable token during finalize and replays contact activity once", async () => {
+  it("stores the stable token during finalize and replays contact activity once", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       unitPrice: 500,

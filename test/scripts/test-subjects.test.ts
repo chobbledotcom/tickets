@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   cachingReader,
   collectTestSubjects,
@@ -45,7 +45,7 @@ const testTreeOf = (files: Record<string, string>): Set<string> =>
 
 describe("test subjects", () => {
   describe("resolveProjectImportOrNull", () => {
-    test("resolves a directory alias to its target path", () => {
+    it("resolves a directory alias to its target path", () => {
       expect(
         resolveProjectImportOrNull(
           "#shared/csrf.ts",
@@ -55,13 +55,13 @@ describe("test subjects", () => {
       ).toBe("src/shared/csrf.ts");
     });
 
-    test("resolves an exact alias to the whole target", () => {
+    it("resolves an exact alias to the whole target", () => {
       expect(
         resolveProjectImportOrNull("#fp", IMPORT_MAP, "test/fp.test.ts"),
       ).toBe("src/fp.ts");
     });
 
-    test("resolves an alias that points into the test tree", () => {
+    it("resolves an alias that points into the test tree", () => {
       expect(
         resolveProjectImportOrNull(
           "#test/ui/shared.ts",
@@ -71,7 +71,7 @@ describe("test subjects", () => {
       ).toBe("test/ui/shared.ts");
     });
 
-    test("resolves a sibling relative import against the importing file", () => {
+    it("resolves a sibling relative import against the importing file", () => {
       expect(
         resolveProjectImportOrNull(
           "./helpers.ts",
@@ -81,7 +81,7 @@ describe("test subjects", () => {
       ).toBe("test/shared/merge/helpers.ts");
     });
 
-    test("walks up for a parent relative import", () => {
+    it("walks up for a parent relative import", () => {
       expect(
         resolveProjectImportOrNull(
           "../../shared.ts",
@@ -91,7 +91,7 @@ describe("test subjects", () => {
       ).toBe("test/ui/shared.ts");
     });
 
-    test("resolves an alias that points at a tooling script", () => {
+    it("resolves an alias that points at a tooling script", () => {
       expect(
         resolveProjectImportOrNull(
           "#scripts/path.ts",
@@ -101,7 +101,7 @@ describe("test subjects", () => {
       ).toBe("scripts/path.ts");
     });
 
-    test("resolves an alias that points at a command-line entry", () => {
+    it("resolves an alias that points at a command-line entry", () => {
       expect(
         resolveProjectImportOrNull(
           "#cli/backup.ts",
@@ -111,7 +111,7 @@ describe("test subjects", () => {
       ).toBe("cli/backup.ts");
     });
 
-    test("ignores a bare import-map key that is not a # alias", () => {
+    it("ignores a bare import-map key that is not a # alias", () => {
       expect(
         resolveProjectImportOrNull(
           "legacy/thing.ts",
@@ -121,7 +121,7 @@ describe("test subjects", () => {
       ).toBeNull();
     });
 
-    test("returns null for a module outside the project", () => {
+    it("returns null for a module outside the project", () => {
       expect(
         resolveProjectImportOrNull(
           "@std/expect",
@@ -131,7 +131,7 @@ describe("test subjects", () => {
       ).toBeNull();
     });
 
-    test("returns null for an alias the import map does not define", () => {
+    it("returns null for an alias the import map does not define", () => {
       expect(
         resolveProjectImportOrNull(
           "#nope/thing.ts",
@@ -143,7 +143,7 @@ describe("test subjects", () => {
   });
 
   describe("collectTestSubjects", () => {
-    test("collects the sources the test imports itself", async () => {
+    it("collects the sources the test imports itself", async () => {
       const files = {
         "test/shared/csrf.test.ts": `import { signCsrf } from "#shared/csrf.ts";`,
       };
@@ -152,7 +152,7 @@ describe("test subjects", () => {
       ).toEqual(["src/shared/csrf.ts"]);
     });
 
-    test("collects the source a shared helper imports on the test's behalf", async () => {
+    it("collects the source a shared helper imports on the test's behalf", async () => {
       const files = {
         "test/ui/table/component.test.tsx": [
           `import { getCurrentCsrfToken } from "#shared/csrf.ts";`,
@@ -167,7 +167,7 @@ describe("test subjects", () => {
       ).toEqual(["src/shared/csrf.ts", "src/ui/templates/table/component.tsx"]);
     });
 
-    test("names no subject for what a test-utils helper reaches", async () => {
+    it("names no subject for what a test-utils helper reaches", async () => {
       // Shared helpers under test/test-utils/ are plumbing nearly every test
       // needs — a database row, a config value — so nothing they import says
       // what the test is about.
@@ -187,7 +187,7 @@ describe("test subjects", () => {
       ).toEqual(["src/shared/email.ts"]);
     });
 
-    test("names no subject for a test-utils helper an absolute root reached", async () => {
+    it("names no subject for a test-utils helper an absolute root reached", async () => {
       // A scan given an absolute test root walks absolute paths, and a
       // helper a test reaches by a relative import resolves absolute — the
       // utils exclusion must still leave the test naming its one subject.
@@ -210,7 +210,7 @@ describe("test subjects", () => {
       ).toEqual(["src/shared/email.ts"]);
     });
 
-    test("follows helpers through more than one hop", async () => {
+    it("follows helpers through more than one hop", async () => {
       const files = {
         "test/a.test.ts": `import { one } from "#test/first.ts";`,
         "test/first.ts": `import { two } from "#test/second.ts";`,
@@ -221,7 +221,7 @@ describe("test subjects", () => {
       ]);
     });
 
-    test("does not follow a source's own imports", async () => {
+    it("does not follow a source's own imports", async () => {
       const files = {
         // Never read: following it would make every test exercise the tree.
         "src/shared/a.ts": `import { b } from "#shared/b.ts";`,
@@ -232,7 +232,7 @@ describe("test subjects", () => {
       );
     });
 
-    test("survives helpers that import each other in a cycle", async () => {
+    it("survives helpers that import each other in a cycle", async () => {
       const files = {
         "test/a.test.ts": `import { one } from "#test/first.ts";`,
         "test/first.ts": [
@@ -246,14 +246,14 @@ describe("test subjects", () => {
       ]);
     });
 
-    test("reports no subjects for a test that imports nothing of ours", async () => {
+    it("reports no subjects for a test that imports nothing of ours", async () => {
       const files = {
         "test/pure.test.ts": `import { expect } from "@std/expect";`,
       };
       expect((await walkTree(files, "test/pure.test.ts")).subjects).toEqual([]);
     });
 
-    test("marks a test app-loading when a helper reaches the app entry", async () => {
+    it("marks a test app-loading when a helper reaches the app entry", async () => {
       // A suite that drives pages through session.ts is an integration suite
       // however it reaches the app — the misplaced-test list must not move it
       // onto the mirror of an import it only checks along the way (issue
@@ -272,7 +272,7 @@ describe("test subjects", () => {
       expect(walked.subjects).toEqual([]);
     });
 
-    test("marks a test app-loading when a helper reaches a route module", async () => {
+    it("marks a test app-loading when a helper reaches a route module", async () => {
       const files = {
         "test/features/maintenance.test.ts": `import { postSetting } from "#test-utils/session.ts";`,
         "test/test-utils/session.ts": `const { handleRequest } = await import("#routes/admin/settings.ts");`,
@@ -282,7 +282,7 @@ describe("test subjects", () => {
       ).toBe(true);
     });
 
-    test("keeps a route module the test imports itself a plain subject", async () => {
+    it("keeps a route module the test imports itself a plain subject", async () => {
       // The test file's own import names its subject on purpose, so it stays
       // a move candidate — only a helper's reach makes a test integration.
       const files = {
@@ -298,7 +298,7 @@ describe("test subjects", () => {
   });
 
   describe("cachingReader", () => {
-    test("reads each path once however often it is asked for", async () => {
+    it("reads each path once however often it is asked for", async () => {
       const reads: string[] = [];
       const read = cachingReader((path) => {
         reads.push(path);

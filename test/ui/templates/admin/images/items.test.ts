@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllImages, setItemsForImage } from "#db/images.ts";
 import { handleRequest } from "#routes";
 import {
@@ -17,7 +17,7 @@ import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
   describe("GET /admin/groups/:id/images", () => {
-    test("404s when storage is disabled", async () => {
+    it("404s when storage is disabled", async () => {
       const group = await createTestGroup({ name: "Disabled tab group" });
 
       await withStorageDisabled(async () => {
@@ -28,7 +28,7 @@ describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
   });
 
   describe("POST /admin/groups/:id/images", () => {
-    test("sets an ordered group image collection from existing images", async () => {
+    it("sets an ordered group image collection from existing images", async () => {
       const group = await createTestGroup({ name: "Poster group" });
       const first = await makeImage("First group image");
       const second = await makeImage("Second group image");
@@ -59,7 +59,7 @@ describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
       ]);
     });
 
-    test("rejects direct link edits when storage is disabled", async () => {
+    it("rejects direct link edits when storage is disabled", async () => {
       const group = await createTestGroup({ name: "Disabled group" });
       const image = await makeImage("Disabled image");
       const cookie = await testCookie();
@@ -88,7 +88,7 @@ describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
   });
 
   describe("POST /admin/groups/:id/images/upload", () => {
-    test("rejects direct uploads when storage is disabled", async () => {
+    it("rejects direct uploads when storage is disabled", async () => {
       const group = await createTestGroup({ name: "Disabled upload group" });
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
@@ -111,7 +111,7 @@ describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
       expect(await getAllImages()).toEqual([]);
     });
 
-    test("uploads a new image and appends it to the group", async () => {
+    it("uploads a new image and appends it to the group", async () => {
       const group = await createTestGroup({ name: "Upload group" });
       const existing = await makeImage("Existing group image");
       await setItemsForImage(existing.id, [{ id: group.id, kind: "group" }]);

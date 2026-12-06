@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   parseBaseline,
   UNREAD_FIELD_BASELINE,
@@ -12,11 +12,11 @@ import {
 const debt = { fields: ["total"], path: [{ name: "Sum" }] };
 
 describe("unread-field baseline", () => {
-  test("holds exact current debt in stable order", () => {
+  it("holds exact current debt in stable order", () => {
     expectStableUniqueIdentities(UNREAD_FIELD_BASELINE);
   });
 
-  test("names only exported production files", () => {
+  it("names only exported production files", () => {
     expect(
       UNREAD_FIELD_BASELINE.every(({ exportedFrom }) =>
         exportedFrom.startsWith("src/"),
@@ -26,7 +26,7 @@ describe("unread-field baseline", () => {
 });
 
 describe("unread-field baseline manifest", () => {
-  test("reads one exact identity for each field of each owner", () => {
+  it("reads one exact identity for each field of each owner", () => {
     expect(
       parseBaseline({
         "src/sum.ts": [
@@ -45,7 +45,7 @@ describe("unread-field baseline manifest", () => {
     ]);
   });
 
-  test("puts the identities in the stable order, whatever the manifest order", () => {
+  it("puts the identities in the stable order, whatever the manifest order", () => {
     expectStableUniqueIdentities(
       parseBaseline({
         "src/other.ts": [{ fields: ["b", "a"], path: [{ name: "Other" }] }],

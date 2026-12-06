@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
@@ -56,7 +56,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await getAnswerModifierId(aId)).toBeNull();
     };
 
-    test("returns 404 for a non-existent answer", async () => {
+    it("returns 404 for a non-existent answer", async () => {
       const qId = await createQuestion("Edit missing answer");
       const response = await adminGet(
         `/admin/questions/${qId}/answers/999/edit`,
@@ -64,7 +64,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectStatus(404)(response);
     });
 
-    test("shows the edit page with the answer text and modifier option", async () => {
+    it("shows the edit page with the answer text and modifier option", async () => {
       const qId = await createQuestion("Edit answer page");
       const aId = await addAnswer(qId, "Editable");
       await createAnswerModifier("Surcharge tier");
@@ -87,7 +87,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ]);
     });
 
-    test("updates the answer text and redirects to the question", async () => {
+    it("updates the answer text and redirects to the question", async () => {
       const qId = await createQuestion("Edit text question");
       const aId = await addAnswer(qId, "Before");
 
@@ -103,7 +103,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect((await findAnswer(qId, aId)).text).toBe("After");
     });
 
-    test("deactivates an answer when the active box is unchecked", async () => {
+    it("deactivates an answer when the active box is unchecked", async () => {
       const qId = await createQuestion("Deactivate question");
       const aId = await addAnswer(qId, "Retired option");
       // New answers start active.
@@ -125,7 +125,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect((await findAnswer(qId, aId)).active).toBe(true);
     });
 
-    test("links the chosen modifier to the answer", async () => {
+    it("links the chosen modifier to the answer", async () => {
       const qId = await createQuestion("Link modifier question");
       const aId = await addAnswer(qId, "Large");
       const modifierId = await createAnswerModifier("Large surcharge");
@@ -142,7 +142,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await getAnswerModifierId(aId)).toBe(modifierId);
     });
 
-    test("clears the modifier link when none is selected", async () => {
+    it("clears the modifier link when none is selected", async () => {
       const qId = await createQuestion("Clear modifier question");
       const aId = await addAnswer(qId, "Plain");
       const modifierId = await createAnswerModifier("Removable");
@@ -160,14 +160,14 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect(await getAnswerModifierId(aId)).toBeNull();
     });
 
-    test("rejects a modifier id that is not an answer-trigger modifier", async () => {
+    it("rejects a modifier id that is not an answer-trigger modifier", async () => {
       const qId = await createQuestion("Invalid modifier question");
       const aId = await addAnswer(qId, "Pick");
 
       await expectModifierRejected(qId, aId, "9999");
     });
 
-    test("parses the modifier id as decimal, rejecting a hex-encoded id", async () => {
+    it("parses the modifier id as decimal, rejecting a hex-encoded id", async () => {
       const qId = await createQuestion("Hex modifier question");
       const aId = await addAnswer(qId, "Pick");
       const modifierId = await createAnswerModifier("Hex surcharge");
@@ -179,7 +179,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       await expectModifierRejected(qId, aId, `0x${modifierId.toString(16)}`);
     });
 
-    test("rejects linking a modifier that isn't answer-triggered", async () => {
+    it("rejects linking a modifier that isn't answer-triggered", async () => {
       const qId = await createQuestion("Wrong trigger question");
       const aId = await addAnswer(qId, "Pick");
       const automatic = await insertModifier({
@@ -190,7 +190,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       await expectModifierRejected(qId, aId, String(automatic.id));
     });
 
-    test("rejects empty answer text", async () => {
+    it("rejects empty answer text", async () => {
       const qId = await createQuestion("Empty edit question");
       const aId = await addAnswer(qId, "Keep me");
 
@@ -206,7 +206,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     });
 
-    test("logs the answer update", async () => {
+    it("logs the answer update", async () => {
       const qId = await createQuestion("Edit log question");
       const aId = await addAnswer(qId, "Logged before");
       await adminFormPost(`/admin/questions/${qId}/answers/${aId}/edit`, {
@@ -219,7 +219,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectIncludesAll(body, ["Logged after", "updated"]);
     });
 
-    test("saves the edited selection total", async () => {
+    it("saves the edited selection total", async () => {
       const qId = await createQuestion("Edit total question");
       const aId = await addAnswer(qId, "Tally");
 
@@ -235,7 +235,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expect((await getAnswerSelectionTotals([qId])).get(aId)).toBe(15);
     });
 
-    test("rejects a negative selection total without saving the edit", async () => {
+    it("rejects a negative selection total without saving the edit", async () => {
       const qId = await createQuestion("Bad total question");
       const aId = await addAnswer(qId, "Before");
 
@@ -272,7 +272,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       );
     };
 
-    test("returns 404 for a non-existent answer", async () => {
+    it("returns 404 for a non-existent answer", async () => {
       const qId = await createQuestion("Recalc missing");
       const response = await adminGet(
         `/admin/questions/${qId}/answers/999/recalculate`,
@@ -280,7 +280,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       expectStatus(404)(response);
     });
 
-    test("shows the stored and recalculated totals", async () => {
+    it("shows the stored and recalculated totals", async () => {
       const qId = await createQuestion("Recalc page");
       const aId = await addAnswer(qId, "Pick");
       const listing = await createTestListing();
@@ -302,7 +302,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       ]);
     });
 
-    test("re-renders with a prompt when no field is selected", async () => {
+    it("re-renders with a prompt when no field is selected", async () => {
       const qId = await createQuestion("Recalc none");
       const aId = await addAnswer(qId, "Pick");
 
@@ -315,7 +315,7 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
       assertStringIncludes(body, "Choose at least one total to recalculate");
     });
 
-    test("resets the stored total from attendee answers and redirects", async () => {
+    it("resets the stored total from attendee answers and redirects", async () => {
       const qId = await createQuestion("Recalc reset");
       const aId = await addAnswer(qId, "Pick");
       const listing = await createTestListing();

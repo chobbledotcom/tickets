@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createFilePlan } from "#scripts/mutation/evaluate.ts";
 import type {
   StaticAssetBuild,
@@ -8,7 +8,7 @@ import type {
 } from "#scripts/static-assets/session.ts";
 
 describe("mutation file plan", () => {
-  test("includes browser and state dependencies", async () => {
+  it("includes browser and state dependencies", async () => {
     const file = await Deno.makeTempFile({ suffix: ".ts" });
     await Deno.writeTextFile(file, "export const enabled = true;");
     const bundle: StaticBundle = {
@@ -48,7 +48,7 @@ describe("mutation file plan", () => {
     }
   });
 
-  test("omits work for a type-only source", async () => {
+  it("omits work for a type-only source", async () => {
     const file = await Deno.makeTempFile({ suffix: ".ts" });
     await Deno.writeTextFile(
       file,
@@ -67,7 +67,7 @@ describe("mutation file plan", () => {
     }
   });
 
-  test("keeps a mutable server source free of browser and state work", async () => {
+  it("keeps a mutable server source free of browser and state work", async () => {
     const file = await Deno.makeTempFile({ suffix: ".ts" });
     await Deno.writeTextFile(file, "export const enabled = true;");
     try {

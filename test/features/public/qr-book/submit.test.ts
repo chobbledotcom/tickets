@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { toMinorUnits } from "#shared/currency.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
@@ -11,7 +11,7 @@ import { expectStripeCheckoutAtPrice, withStripe } from "./helpers.ts";
 
 describeWithEnv("QR booking submission", { db: true }, () => {
   describe("price override", () => {
-    test("uses the signed price for a fixed-price listing", async () => {
+    it("uses the signed price for a fixed-price listing", async () => {
       await setupStripe();
       const listing = await createTestListing({
         fields: "email",
@@ -34,7 +34,7 @@ describeWithEnv("QR booking submission", { db: true }, () => {
       });
     });
 
-    test("ignores a changed token and uses the stored price", async () => {
+    it("ignores a changed token and uses the stored price", async () => {
       await setupStripe();
       const listing = await createTestListing({
         fields: "email",
@@ -52,7 +52,7 @@ describeWithEnv("QR booking submission", { db: true }, () => {
       });
     });
 
-    test("keeps the free booking path available without a token", async () => {
+    it("keeps the free booking path available without a token", async () => {
       const listing = await createTestListing({
         fields: "email",
         maxAttendees: 10,

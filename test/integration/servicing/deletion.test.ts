@@ -14,7 +14,7 @@
  *     `listing_attendees` link is swept on the same cutoff as an attendee.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { getDb } from "#db/client.ts";
 import {
@@ -38,7 +38,7 @@ import {
 } from "#test-utils/servicing.ts";
 
 describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () => {
-  test("deleting a servicing event removes it and its dependent rows", async () => {
+  it("deleting a servicing event removes it and its dependent rows", async () => {
     const { id, listing } = await createServicingHold({ quantity: 2 });
     expect(await childRowCount("listing_attendees", id)).toBe(1);
     await deleteServicingEvent(id);
@@ -48,7 +48,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     expect((await servicingRowsForListing(listing.id)).length).toBe(0);
   });
 
-  test("orphan purge sweeps a servicing event with no bookings past the cutoff", async () => {
+  it("orphan purge sweeps a servicing event with no bookings past the cutoff", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     expect(
@@ -58,7 +58,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     expect(await attendeeExists(id)).toBe(false);
   });
 
-  test("an orphaned servicing event can still be loaded for repair before purge", async () => {
+  it("an orphaned servicing event can still be loaded for repair before purge", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     const event = await getServicingEvent(id);
@@ -66,7 +66,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     expect(event?.bookings).toEqual([]);
   });
 
-  test("a servicing orphan's kind is preserved by the purge check (kind-agnostic sweep)", async () => {
+  it("a servicing orphan's kind is preserved by the purge check (kind-agnostic sweep)", async () => {
     const { id } = await createServicingHold();
     await orphanServicingEvent(id);
     expect(await kindOf(id)).toBe(SERVICING_KIND);
@@ -75,7 +75,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     ).toBeGreaterThanOrEqual(1);
   });
 
-  test("deleting a servicing event also clears its service_costs rows", async () => {
+  it("deleting a servicing event also clears its service_costs rows", async () => {
     const { id, listing } = await createServicingHold({ quantity: 2 });
     await recordServiceCost({
       amount: 9000,
@@ -95,7 +95,7 @@ describeWithEnv("servicing §15 — deletion & orphan purge", { db: true }, () =
     expect(Number(after.rows[0]!.n)).toBe(0);
   });
 
-  test("deleting a missing servicing event reports not found", async () => {
+  it("deleting a missing servicing event reports not found", async () => {
     await expectRejects(deleteServicingEvent(999_999), /not found/);
   });
 });

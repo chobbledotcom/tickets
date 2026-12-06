@@ -2,7 +2,7 @@
  * cancels the subscription first. */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
@@ -34,7 +34,7 @@ const attendeeStillThere = async (attendeeId: number): Promise<boolean> =>
   )) !== null;
 
 describeWithEnv("removing a subscribed booking", { db: true }, () => {
-  test("blocks the delete of an attendee with a live subscription, not the merge", async () => {
+  it("blocks the delete of an attendee with a live subscription, not the merge", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     expect((await loadPaymentMoveSnapshot([ada.attendeeId])).admission).toEqual(
       {
@@ -44,7 +44,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
     );
   });
 
-  test("refuses to delete an attendee with a live subscription", async () => {
+  it("refuses to delete an attendee with a live subscription", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     expect((await rejection(deleteAttendee(ada.attendeeId))).message).toBe(
       LIVE_REFUSAL,
@@ -52,7 +52,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
     expect(await attendeeStillThere(ada.attendeeId)).toBe(true);
   });
 
-  test("deletes an attendee whose subscription ended", async () => {
+  it("deletes an attendee whose subscription ended", async () => {
     const ada = await subscribe("Ada", ENDED);
     expect(
       (await loadPaymentMoveSnapshot([ada.attendeeId])).admission.delete,
@@ -61,17 +61,17 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
     expect(await attendeeStillThere(ada.attendeeId)).toBe(false);
   });
 
-  test("refuses to delete a listing with a live subscription", async () => {
+  it("refuses to delete a listing with a live subscription", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     expect(await listingDeleteError(ada.listingId)).toBe(LIVE_REFUSAL);
   });
 
-  test("lets a listing go whose subscriptions ended", async () => {
+  it("lets a listing go whose subscriptions ended", async () => {
     const ada = await subscribe("Ada", ENDED);
     expect(await listingDeleteError(ada.listingId)).toBeNull();
   });
 
-  test("keeps a failed checkout's subscription available for cancellation", async () => {
+  it("keeps a failed checkout's subscription available for cancellation", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     const plain = await bookOwnListing("Bob");
     const bookingId = await bookingIdOf(ada);
@@ -95,7 +95,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
     );
   });
 
-  test("the delete form refuses a listing with a live subscription", async () => {
+  it("the delete form refuses a listing with a live subscription", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     const { response } = await adminFormPost(
       `/admin/listing/${ada.listingId}/delete`,
@@ -109,7 +109,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
     );
   });
 
-  test("the API refuses to delete a listing with a live subscription", async () => {
+  it("the API refuses to delete a listing with a live subscription", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     const response = await apiRequest(`/api/admin/listings/${ada.listingId}`, {
       body: { confirm_identifier: "Ada Club" },
@@ -122,7 +122,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
     expect(await attendeeStillThere(ada.attendeeId)).toBe(true);
   });
 
-  test("the merge form refuses to replace a booking with a live subscription", async () => {
+  it("the merge form refuses to replace a booking with a live subscription", async () => {
     const { listing1, target, sourceToken } = await mergePair({
       sameListing: true,
     });

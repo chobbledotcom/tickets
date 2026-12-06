@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   MUTATION_RUN_ID_ENV,
   MUTATION_RUN_ROOT_ENV,
@@ -18,12 +18,12 @@ const HANDOVER_NAMES = [
 ];
 
 describe("what a run tells its child", () => {
-  test("uses a separate name for each thing it passes down", () => {
+  it("uses a separate name for each thing it passes down", () => {
     expect(new Set(HANDOVER_NAMES).size).toBe(HANDOVER_NAMES.length);
   });
 
   for (const name of HANDOVER_NAMES) {
-    test(`can put ${name || "an unnamed value"} in an environment`, () => {
+    it(`can put ${name || "an unnamed value"} in an environment`, () => {
       // A nameless or "=" bearing variable cannot be set at all, so the child
       // would be started without it and quietly behave as if it were not in a
       // snapshot. Deno is the judge here, not a rule written out again.
@@ -32,7 +32,7 @@ describe("what a run tells its child", () => {
     });
   }
 
-  test("keeps them under our own prefix, away from anyone else's", () => {
+  it("keeps them under our own prefix, away from anyone else's", () => {
     for (const name of HANDOVER_NAMES) {
       expect(name.startsWith("TICKETS_MUTATION_")).toBe(true);
     }

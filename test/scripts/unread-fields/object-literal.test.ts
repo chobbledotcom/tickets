@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { scanUnreadFields } from "#scripts/unread-fields/scan.ts";
 
 /**
@@ -7,7 +7,7 @@ import { scanUnreadFields } from "#scripts/unread-fields/scan.ts";
  * report, and a read of one keeps it live.
  */
 describe("the keys an object literal gives a class field", () => {
-  test("counts a read of a key and reports a key nobody reads", async () => {
+  it("counts a read of a key and reports a key nobody reads", async () => {
     // Issue #2222. `config = { dead: 1 }` puts `dead` in the type a caller
     // reaches as `holder.config.dead`, so the read keeps the key alive and a
     // key nobody reads still reports.
@@ -41,7 +41,7 @@ export const read = new Holder().config.dead;
     }
   });
 
-  test("counts a read of a shorthand key and reports one nobody reads", async () => {
+  it("counts a read of a shorthand key and reports one nobody reads", async () => {
     // `{ touched }` writes the key in shorthand. The read reaches it the way
     // it reaches a written-out key. A shorthand key nobody reads still
     // reports.

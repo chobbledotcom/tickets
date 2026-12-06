@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { readJsonOrThrow } from "#scripts/read-json.ts";
 import { SOURCE_DIRS } from "#scripts/source-dirs.ts";
@@ -45,7 +45,7 @@ const uncoveredFiles = (
   files.filter((file) => !tokens.some((token) => tokenCovers(token, file)));
 
 describe("the screenshot-contract task's file list", () => {
-  test("covers every browser contract file in the repository", async () => {
+  it("covers every browser contract file in the repository", async () => {
     const tokens = await taskTokens();
     const files = (
       await Promise.all(
@@ -57,7 +57,7 @@ describe("the screenshot-contract task's file list", () => {
     expect(uncoveredFiles(tokens, files)).toEqual([]);
   });
 
-  test("reads a glob as that directory's direct children", () => {
+  it("reads a glob as that directory's direct children", () => {
     const tokens = ["test/scripts/*-browser.contract.ts"];
     expect(
       uncoveredFiles(tokens, [

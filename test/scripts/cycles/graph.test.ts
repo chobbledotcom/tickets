@@ -1,7 +1,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { resolve } from "@std/path";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   cyclicGroups,
   formatCycleReport,
@@ -36,7 +36,7 @@ const graphOf = (
 ): ModuleGraph => ({ modules: [root, ...rest], roots: [root.specifier] });
 
 describe("loadTimeEdges", () => {
-  test("keeps the static local imports as relative edges", () => {
+  it("keeps the static local imports as relative edges", () => {
     const edges = loadTimeEdges(
       graphOf(
         moduleOf("src/a.ts", [
@@ -49,7 +49,7 @@ describe("loadTimeEdges", () => {
     expect(edges.get("src/a.ts")).toEqual(new Set(["src/b.ts"]));
   });
 
-  test("drops dynamic imports, type-only imports, and far modules", () => {
+  it("drops dynamic imports, type-only imports, and far modules", () => {
     const edges = loadTimeEdges(
       graphOf(
         moduleOf("src/a.ts", [
@@ -69,7 +69,7 @@ describe("loadTimeEdges", () => {
     expect(edges.has("src/a.ts")).toBe(false);
   });
 
-  test("reports a module that imports itself as a tangle of one", () => {
+  it("reports a module that imports itself as a tangle of one", () => {
     const edges = loadTimeEdges(
       graphOf(
         moduleOf("src/entry.ts", [
@@ -84,7 +84,7 @@ describe("loadTimeEdges", () => {
     expect(cyclicGroups(edges)).toEqual([["src/self.ts"]]);
   });
 
-  test("keeps edges under a repo path whose URL form is escaped", () => {
+  it("keeps edges under a repo path whose URL form is escaped", () => {
     // A checkout under "my repo" arrives from deno info as file:///my%20repo/.
     // The dependency carries the escaped form the way deno info emits it.
     const edges = loadTimeEdges(
@@ -108,7 +108,7 @@ describe("loadTimeEdges", () => {
     expect(edges.get("src/a.ts")).toEqual(new Set(["src/b.ts"]));
   });
 
-  test("keeps a module whose name begins with two dots", () => {
+  it("keeps a module whose name begins with two dots", () => {
     // "..generated" is a folder under the root, not the parent escape.
     const edges = loadTimeEdges(
       graphOf(
@@ -122,7 +122,7 @@ describe("loadTimeEdges", () => {
     expect(edges.get("src/entry.ts")).toEqual(new Set(["..generated/a.ts"]));
   });
 
-  test("skips a cycle nothing at runtime can reach", () => {
+  it("skips a cycle nothing at runtime can reach", () => {
     // The entry imports the pair for types only, so neither module ever
     // evaluates and their mutual imports are no load-order tangle.
     const edges = loadTimeEdges(
@@ -140,7 +140,7 @@ describe("loadTimeEdges", () => {
     expect(edges.size).toBe(0);
   });
 
-  test("keeps a cycle behind a dynamic import", () => {
+  it("keeps a cycle behind a dynamic import", () => {
     // A deferred module still evaluates on first use, so its own static
     // cycle is a real load-order tangle once it loads.
     const edges = loadTimeEdges(
@@ -175,7 +175,7 @@ describe("cyclicGroups", () => {
     return edges;
   };
 
-  test("finds a two-module cycle", () => {
+  it("finds a two-module cycle", () => {
     expect(
       cyclicGroups(
         edgesOf([
@@ -186,7 +186,7 @@ describe("cyclicGroups", () => {
     ).toEqual([["a.ts", "b.ts"]]);
   });
 
-  test("finds a three-module loop beside a plain chain", () => {
+  it("finds a three-module loop beside a plain chain", () => {
     const groups = cyclicGroups(
       edgesOf([
         ["a.ts", "b.ts"],
@@ -198,7 +198,7 @@ describe("cyclicGroups", () => {
     expect(groups).toEqual([["a.ts", "b.ts", "c.ts"]]);
   });
 
-  test("lists the largest group first, members sorted", () => {
+  it("lists the largest group first, members sorted", () => {
     const groups = cyclicGroups(
       edgesOf([
         ["y.ts", "z.ts"],
@@ -214,7 +214,7 @@ describe("cyclicGroups", () => {
     ]);
   });
 
-  test("answers nothing for an acyclic graph", () => {
+  it("answers nothing for an acyclic graph", () => {
     expect(
       cyclicGroups(
         edgesOf([
@@ -225,13 +225,13 @@ describe("cyclicGroups", () => {
     ).toEqual([]);
   });
 
-  test("keeps a self-edge as a one-module group", () => {
+  it("keeps a self-edge as a one-module group", () => {
     expect(cyclicGroups(edgesOf([["a.ts", "a.ts"]]))).toEqual([["a.ts"]]);
   });
 });
 
 describe("formatCycleReport", () => {
-  test("states what was measured and names every group's members", () => {
+  it("states what was measured and names every group's members", () => {
     const edges = new Map<string, Set<string>>([
       ["a.ts", new Set(["b.ts"])],
       ["b.ts", new Set(["a.ts"])],
@@ -247,7 +247,7 @@ describe("formatCycleReport", () => {
     ]);
   });
 
-  test("still explains the measurement when the tree is clean", () => {
+  it("still explains the measurement when the tree is clean", () => {
     const report = formatCycleReport(new Map(), []);
     assertStringIncludes(report, "cyclic groups: 0");
   });
@@ -272,7 +272,7 @@ describe("runCycleGate", () => {
     return runCycleGate(() => Promise.resolve(graph));
   };
 
-  test("exits non-zero with fix guidance while a ring stands", async () => {
+  it("exits non-zero with fix guidance while a ring stands", async () => {
     const gate = await gateOverPair();
     expect(gate.exitCode).toBe(1);
     expectIncludesAll(gate.text, [
@@ -285,7 +285,7 @@ describe("runCycleGate", () => {
     ]);
   });
 
-  test("exits zero once the tree holds no ring", async () => {
+  it("exits zero once the tree holds no ring", async () => {
     const gate = await gateOverPair(false);
     expect(gate.exitCode).toBe(0);
     assertStringIncludes(gate.text, "cyclic groups: 0");

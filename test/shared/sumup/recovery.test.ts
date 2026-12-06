@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   RECOVERY_EVENTS,
   recoveryMoveTo,
@@ -21,7 +21,7 @@ const SUMUP_DECIDES: readonly [SumupCheckoutReading, string][] = [
 
 describe("sumupRecoveryOutcome", () => {
   for (const [reading, event] of SUMUP_DECIDES) {
-    test(`a ${reading} read is ${event} whatever settling said`, () => {
+    it(`a ${reading} read is ${event} whatever settling said`, () => {
       expect(sumupRecoveryOutcome(reading, "booked")).toBe(event);
     });
   }
@@ -43,19 +43,19 @@ describe("sumupRecoveryOutcome", () => {
   ];
 
   for (const [kind, event] of PAID) {
-    test(`a paid read settled as ${kind} is ${event}`, () => {
+    it(`a paid read settled as ${kind} is ${event}`, () => {
       expect(sumupRecoveryOutcome("PAID", kind)).toBe(event);
     });
   }
 
-  test("names an event for every outcome a callback can produce", () => {
+  it("names an event for every outcome a callback can produce", () => {
     // The table above must stay exhaustive: a new outcome with no row here
     // would otherwise be silently read as one of the existing ones.
     expect(PAID.length).toBe(13);
     expect([...new Set(PAID.map(([kind]) => kind))].length).toBe(PAID.length);
   });
 
-  test("only ever names events the machine actually declares", () => {
+  it("only ever names events the machine actually declares", () => {
     const declared = new Set(RECOVERY_EVENTS.map(({ id }) => id));
     const named = [
       ...SUMUP_DECIDES.map(([, event]) => event),
@@ -66,7 +66,7 @@ describe("sumupRecoveryOutcome", () => {
     }
   });
 
-  test("never names an event a waiting row would refuse", () => {
+  it("never names an event a waiting row would refuse", () => {
     // The classifier reads evidence; the table decides where it lands. A name
     // no open row accepts would crash the task rather than move the row.
     for (const [, event] of [...SUMUP_DECIDES, ...PAID]) {
@@ -77,7 +77,7 @@ describe("sumupRecoveryOutcome", () => {
     }
   });
 
-  test("never names an event an owed row would refuse", () => {
+  it("never names an event an owed row would refuse", () => {
     for (const [, event] of PAID) {
       expect(() => recoveryMoveTo("owed", event as never), event).not.toThrow();
     }

@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   listingsForServicingEdit,
@@ -32,7 +32,7 @@ const testSession = (adminLevel: "owner" | "editor" = "owner") => ({
 });
 
 describeWithEnv("servicing cost page", { db: true }, () => {
-  test("keeps an inactive former hold's name and exact owner Money link", async () => {
+  it("keeps an inactive former hold's name and exact owner Money link", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Old boiler room",
@@ -87,7 +87,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     );
   });
 
-  test("hides cost controls when no listing can receive the cost", () => {
+  it("hides cost controls when no listing can receive the cost", () => {
     const body = renderServicingPage({
       event: {
         bookings: [],
@@ -104,7 +104,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     assert(!body.includes("Record service event cost"));
   });
 
-  test("keeps only held inactive listings and reports deleted holds", () => {
+  it("keeps only held inactive listings and reports deleted holds", () => {
     const active = testListingWithCount({
       id: 1,
       name: "Main hall",
@@ -139,7 +139,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     expect(result.listings.map((listing) => listing.id)).toEqual([1, 3]);
   });
 
-  test("renders the new event page with the create form", () => {
+  it("renders the new event page with the create form", () => {
     const listings = [testListingWithCount({ id: 3, name: "Main hall" })];
     const body = renderServicingPage({
       event: null,
@@ -163,7 +163,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     assert(!body.includes("Annual service"));
   });
 
-  test("renders an event page with every editing section", () => {
+  it("renders an event page with every editing section", () => {
     const body = renderServicingPage({
       costListingNames: new Map([[3, "Main hall"]]),
       costs: [
@@ -253,7 +253,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
       session: testSession(adminLevel),
     });
 
-  test("renders the costs table with its date, note, and money links", () => {
+  it("renders the costs table with its date, note, and money links", () => {
     const ownerBody = renderCostsPage("owner");
 
     expectIncludesAll(ownerBody, [
@@ -271,7 +271,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     expect(ownerBody.match(/name="amount"/g)).toHaveLength(3);
   });
 
-  test("keeps the cost table's money link owner-only", () => {
+  it("keeps the cost table's money link owner-only", () => {
     const editorBody = renderCostsPage("editor");
 
     // The editor still sees the listing name, but the owner-only money link
@@ -280,7 +280,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     assert(!editorBody.includes("/admin/ledger?listing="));
   });
 
-  test("renders the servicing list's rows, deleted listings, and empty state", () => {
+  it("renders the servicing list's rows, deleted listings, and empty state", () => {
     const list = renderServicingList(
       testSession(),
       [

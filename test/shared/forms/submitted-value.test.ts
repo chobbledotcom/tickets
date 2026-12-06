@@ -2,7 +2,7 @@
  *  every surface gets the cleaned date without opting in. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import {
   DATETIME_PARTIAL_ERROR,
@@ -28,11 +28,11 @@ const datetimeField = {
 } as const;
 
 describe("readSubmittedFieldValue date cleanup", () => {
-  test("a date field returns the trimmed real date", () => {
+  it("a date field returns the trimmed real date", () => {
     expect(readStartDate("  2027-06-01  ")).toBe("2027-06-01");
   });
 
-  test("a date field passes an unusable value through for the field message", () => {
+  it("a date field passes an unusable value through for the field message", () => {
     // The field's own validate hook reports the old copy; the boundary only
     // guarantees that a usable value is cleaned.
     const unusable = [
@@ -47,7 +47,7 @@ describe("readSubmittedFieldValue date cleanup", () => {
     }
   });
 
-  test("a time without a date reads as the partial the message names", () => {
+  it("a time without a date reads as the partial the message names", () => {
     const form = new FormParams([["closesAtTime", "18:30"]]);
     expect(readSubmittedFieldValue(form, datetimeField)).toBe(null);
     expect(DATETIME_PARTIAL_ERROR).toBe(
@@ -55,7 +55,7 @@ describe("readSubmittedFieldValue date cleanup", () => {
     );
   });
 
-  test("a blank date field stays blank", () => {
+  it("a blank date field stays blank", () => {
     expect(readStartDate("   ")).toBe("");
   });
 
@@ -74,7 +74,7 @@ describe("readSubmittedFieldValue date cleanup", () => {
   ] as const;
 
   for (const [name, date, value] of COMPOSED) {
-    test(name, () => {
+    it(name, () => {
       const form = new FormParams([
         ["closesAtDate", date],
         ["closesAtTime", "18:30"],
@@ -110,13 +110,13 @@ describe("readSubmittedFieldValue Markdown text", () => {
   ] as const;
 
   for (const [name, field, raw, value] of READS) {
-    test(name, () => {
+    it(name, () => {
       const form = new FormParams([["content", raw]]);
       expect(readSubmittedFieldValue(form, field)).toBe(value);
     });
   }
 
-  test("a Markdown box that the form omits is blank", () => {
+  it("a Markdown box that the form omits is blank", () => {
     expect(readSubmittedFieldValue(new FormParams(), markdownField)).toBe("");
   });
 });

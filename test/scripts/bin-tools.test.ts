@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { ensureInstalled, isFileAt, withTempDir } from "#scripts/bin-tools.ts";
 import { removeTree } from "#scripts/process.ts";
 
@@ -10,7 +10,7 @@ const tempBase = async (): Promise<string> => {
 };
 
 describe("isFileAt", () => {
-  test("is true for a regular file", async () => {
+  it("is true for a regular file", async () => {
     const dir = await tempBase();
     try {
       const path = join(dir, "file");
@@ -21,7 +21,7 @@ describe("isFileAt", () => {
     }
   });
 
-  test("is false for a missing path", async () => {
+  it("is false for a missing path", async () => {
     const dir = await tempBase();
     try {
       expect(await isFileAt(join(dir, "missing"))).toBe(false);
@@ -30,7 +30,7 @@ describe("isFileAt", () => {
     }
   });
 
-  test("is false for a directory", async () => {
+  it("is false for a directory", async () => {
     const dir = await tempBase();
     try {
       expect(await isFileAt(dir)).toBe(false);
@@ -41,7 +41,7 @@ describe("isFileAt", () => {
 });
 
 describe("withTempDir", () => {
-  test("runs the body with a created folder and removes it afterwards", async () => {
+  it("runs the body with a created folder and removes it afterwards", async () => {
     const parent = await tempBase();
     try {
       let seen: string | undefined;
@@ -59,7 +59,7 @@ describe("withTempDir", () => {
     }
   });
 
-  test("removes the folder even when the body throws", async () => {
+  it("removes the folder even when the body throws", async () => {
     const parent = await tempBase();
     try {
       let seen: string | undefined;
@@ -77,7 +77,7 @@ describe("withTempDir", () => {
 });
 
 describe("ensureInstalled", () => {
-  test("installs when the binary is missing, inside the lock", async () => {
+  it("installs when the binary is missing, inside the lock", async () => {
     const dir = await tempBase();
     try {
       const binaryPath = join(dir, "tool");
@@ -102,7 +102,7 @@ describe("ensureInstalled", () => {
     }
   });
 
-  test("skips the install when the binary already exists", async () => {
+  it("skips the install when the binary already exists", async () => {
     const dir = await tempBase();
     try {
       const binaryPath = join(dir, "tool");
@@ -120,13 +120,13 @@ describe("ensureInstalled", () => {
           },
           lock,
         }),
-      ).resolves.toBeUndefined();
+      ).resolves.toBe(undefined);
     } finally {
       await removeTree(dir);
     }
   });
 
-  test("re-checks inside the lock, so a competing installer is skipped", async () => {
+  it("re-checks inside the lock, so a competing installer is skipped", async () => {
     const dir = await tempBase();
     try {
       const binaryPath = join(dir, "tool");
@@ -148,7 +148,7 @@ describe("ensureInstalled", () => {
     }
   });
 
-  test("trusts the usefulness test over the file on disk", async () => {
+  it("trusts the usefulness test over the file on disk", async () => {
     const dir = await tempBase();
     try {
       // Nothing lands on disk; the checksum test the caller passes decides.
@@ -162,7 +162,7 @@ describe("ensureInstalled", () => {
           isUsable: async () => true,
           lock: async (body) => body(),
         }),
-      ).resolves.toBeUndefined();
+      ).resolves.toBe(undefined);
     } finally {
       await removeTree(dir);
     }

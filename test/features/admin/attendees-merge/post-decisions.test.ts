@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions.ts";
@@ -30,7 +30,7 @@ describeWithEnv(
   "server (admin attendees) > merge decisions",
   { db: true },
   () => {
-    test("a take_source booking decision replaces the target's row", async () => {
+    it("a take_source booking decision replaces the target's row", async () => {
       const { listing1, response } = await submitBookingDecision("take_source");
       expect(response.status).toBe(302);
       // The flash is a short confirmation; the replaced count is log-only.
@@ -40,7 +40,7 @@ describeWithEnv(
       );
     });
 
-    test("a source answer decision takes the source's answer and logs it", async () => {
+    it("a source answer decision takes the source's answer and logs it", async () => {
       const { a2, listing1, response, target } =
         await expectAnswerConflictMerged(
           "Size?",
@@ -58,7 +58,7 @@ describeWithEnv(
       );
     });
 
-    test("a clear answer decision drops the answer and logs it", async () => {
+    it("a clear answer decision drops the answer and logs it", async () => {
       const { a1, listing1, response, target } =
         await expectAnswerConflictMerged(
           "Diet?",

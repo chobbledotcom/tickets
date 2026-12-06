@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   modalLifecycleFacts,
   modalLifecycleModelData,
@@ -7,7 +7,7 @@ import {
 import { modalTargets } from "#scripts/verify-models/modal-lifecycle-matrix.ts";
 import { parsedModalFacts } from "#test-utils/modal-lifecycle.ts";
 
-test("the checker matrix preserves every observed transition and event identity", async () => {
+it("the checker matrix preserves every observed transition and event identity", async () => {
   const facts = modalLifecycleFacts();
   const targets = modalTargets(facts);
   expect(targets).toHaveLength(71);
@@ -20,7 +20,7 @@ test("the checker matrix preserves every observed transition and event identity"
   expect(parsedModalFacts(await modalLifecycleModelData())).toEqual(facts);
 });
 
-test("matrix extraction refuses absent, duplicate and invalid observations", () => {
+it("matrix extraction refuses absent, duplicate and invalid observations", () => {
   const facts = modalLifecycleFacts();
   const first = facts.edges[0];
   if (first === undefined) throw new Error("Missing representative modal edge");
@@ -52,7 +52,7 @@ test("matrix extraction refuses absent, duplicate and invalid observations", () 
   }
 });
 
-test("checker data parsing validates actual record atoms and matrix dimensions", async () => {
+it("checker data parsing validates actual record atoms and matrix dimensions", async () => {
   const data = await modalLifecycleModelData();
   const corruptions = [
     ["aPoint |-> -1", "aPoint |-> TRUE", /Expected number/],

@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
@@ -61,7 +61,7 @@ const completeSubscriptionCheckout = (
   );
 
 describeWithEnv("subscription booking", { db: true }, () => {
-  test("takes a deposit for the first payment and keeps the full plan", async () => {
+  it("takes a deposit for the first payment and keeps the full plan", async () => {
     await setupStripe();
     await settings.update.bookingFee("0");
     await setPublicReservation("10%");
@@ -86,7 +86,7 @@ describeWithEnv("subscription booking", { db: true }, () => {
     ]);
   });
 
-  test("keeps the plan Stripe started on the booking row", async () => {
+  it("keeps the plan Stripe started on the booking row", async () => {
     await setupStripe();
     const listing = await createTestListing({
       maxAttendees: 10,

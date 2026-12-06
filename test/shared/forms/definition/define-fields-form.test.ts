@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { resetI18nForTest, t } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
@@ -11,7 +11,7 @@ describe("defineFieldsForm", () => {
     () => [{ label: t("common.name"), name: "name", type: "text" }] as const,
   );
 
-  test("builds a fresh form whose labels follow the active request", () => {
+  it("builds a fresh form whose labels follow the active request", () => {
     const labelWith = (replacement: string): string => {
       using _env = withEnv({ I18N_REPLACEMENTS: `name|${replacement}` });
       resetI18nForTest();
@@ -25,7 +25,7 @@ describe("defineFieldsForm", () => {
     assertStringIncludes(getLabelForm().render(), "Name");
   });
 
-  test("passes the caller's arguments through to the fields builder", () => {
+  it("passes the caller's arguments through to the fields builder", () => {
     const getViewForm = defineFieldsForm(
       (count: number) =>
         [
@@ -35,7 +35,7 @@ describe("defineFieldsForm", () => {
     assertStringIncludes(getViewForm(3).render(), "Visitors 3");
   });
 
-  test("keeps the field types the FormValues type reads", () => {
+  it("keeps the field types the FormValues type reads", () => {
     const getAgeForm = defineFieldsForm(
       () =>
         [

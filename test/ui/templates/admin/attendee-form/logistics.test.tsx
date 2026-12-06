@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type { AttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts";
 import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -34,11 +34,11 @@ const logistics: AttendeeLogisticsData = {
 describe("LogisticsSection", () => {
   beforeAll(setupAdminPageTest);
 
-  test("renders nothing when logistics does not apply", () => {
+  it("renders nothing when logistics does not apply", () => {
     expect(LogisticsSection({ logistics: undefined })).toBeNull();
   });
 
-  test("renders shared and per-listing assignments", () => {
+  it("renders shared and per-listing assignments", () => {
     const html = String(LogisticsSection({ logistics }));
 
     expectIncludesAll(html, [

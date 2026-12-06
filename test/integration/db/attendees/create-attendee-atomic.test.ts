@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import type {
   CreateAttendeeResult,
   ListingBooking,
@@ -126,7 +126,7 @@ const submitCart = (
   });
 
 describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
-  test("succeeds when capacity available", async () => {
+  it("succeeds when capacity available", async () => {
     const listing = await createTestListing({
       maxAttendees: 5,
       thankYouUrl: "https://example.com",
@@ -142,7 +142,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     }
   });
 
-  test("a package booking's package_group_id survives the attendee join selects", async () => {
+  it("a package booking's package_group_id survives the attendee join selects", async () => {
     const { group, member: listing } = await createPackageWithMember("Pkg");
     const result = await submitCart(
       [{ listingId: listing.id, packageGroupId: group.id, quantity: 1 }],
@@ -160,7 +160,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     ).toBe(group.id);
   });
 
-  test("records a contact visit for a real booking", async () => {
+  it("records a contact visit for a real booking", async () => {
     const listing = await createTestListing({ maxAttendees: 5 });
     const result = await submitCart(
       [{ listingId: listing.id, quantity: 1 }],
@@ -170,7 +170,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(await getVisits(await hashEmail("visitor@example.com"))).toBe(1);
   });
 
-  test("records NO visit for a no-quantity-only attendee", async () => {
+  it("records NO visit for a no-quantity-only attendee", async () => {
     const listing = await createTestListing({ maxAttendees: 5 });
     const result = await submitCart(
       [{ listingId: listing.id, quantity: 0 }],
@@ -181,7 +181,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(await getVisits(await hashEmail("ghostonly@example.com"))).toBe(0);
   });
 
-  test("links single attendee record to multiple listings for group purchase", async () => {
+  it("links single attendee record to multiple listings for group purchase", async () => {
     const listing1 = await createTestListing({ maxAttendees: 10 });
     const listing2 = await createTestListing({ maxAttendees: 10 });
     const result = await submitCart(
@@ -205,7 +205,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     ]);
   });
 
-  test("fails when capacity exceeded", async () => {
+  it("fails when capacity exceeded", async () => {
     const listing = await createTestListing({
       maxAttendees: 1,
       thankYouUrl: "https://example.com",
@@ -218,14 +218,14 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(refused.reason).toBe("capacity_exceeded");
   });
 
-  test("fails with empty bookings", async () => {
+  it("fails with empty bookings", async () => {
     expect(await submitCart([], "nobody")).toMatchObject({
       reason: "capacity_exceeded",
       success: false,
     });
   });
 
-  test("stores and returns price_paid when provided", async () => {
+  it("stores and returns price_paid when provided", async () => {
     const listing = await createTestListing({
       maxAttendees: 50,
       thankYouUrl: "https://example.com",
@@ -253,7 +253,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(attendees[0]?.price_paid).toBe("2500");
   });
 
-  test("stores end_at = start_at + duration days for daily multi-day bookings", async () => {
+  it("stores end_at = start_at + duration days for daily multi-day bookings", async () => {
     const { start_at, end_at } = await bookRange({
       date: "2026-05-01",
       durationDays: 3,
@@ -264,7 +264,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(end_at).toBe("2026-05-04T00:00:00.000Z");
   });
 
-  test("year-boundary range stores end_at correctly", async () => {
+  it("year-boundary range stores end_at correctly", async () => {
     const { start_at, end_at } = await bookRange({
       date: "2026-12-30",
       durationDays: 7,
@@ -275,7 +275,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(end_at).toBe("2027-01-06T00:00:00.000Z");
   });
 
-  test("boundary: day-N end does not overlap another booking starting on day N", async () => {
+  it("boundary: day-N end does not overlap another booking starting on day N", async () => {
     const listing = await openDailyListing(1);
     expect(
       (await submitCart([datedLine(listing, "2026-05-01")], "a")).success,
@@ -285,7 +285,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     ).toBe(true);
   });
 
-  test("atomic SQL rejects a multi-day booking spanning a full day (no preflight)", async () => {
+  it("atomic SQL rejects a multi-day booking spanning a full day (no preflight)", async () => {
     const listing = await openDailyListing(2, { durationDays: 3 });
     await submitCart(
       [datedLine(listing, "2026-05-02", { durationDays: 1, quantity: 2 })],
@@ -302,7 +302,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     );
   });
 
-  test("atomic SQL uses editable booked quantity for date-less capacity", async () => {
+  it("atomic SQL uses editable booked quantity for date-less capacity", async () => {
     const listing = await setupBookedOutListing();
     await expectWriteRefused(
       { listingId: listing.id, quantity: 1 },
@@ -310,7 +310,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     );
   });
 
-  test("atomic SQL uses editable booked quantity for dated standard listings", async () => {
+  it("atomic SQL uses editable booked quantity for dated standard listings", async () => {
     const listing = await setupBookedOutListing();
     await expectWriteRefused(
       { date: "2026-05-01", listingId: listing.id, quantity: 1 },
@@ -318,7 +318,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     );
   });
 
-  test("concurrent at-capacity inserts: only one wins", async () => {
+  it("concurrent at-capacity inserts: only one wins", async () => {
     const listing = await createTestListing({ maxAttendees: 1 });
     const [a, b] = await Promise.all(
       ["a", "b"].map((who) =>
@@ -361,7 +361,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     return { a, b, memberA, memberB };
   };
 
-  test("concurrent last-bundle package inserts: one whole bundle wins, the loser writes NOTHING", async () => {
+  it("concurrent last-bundle package inserts: one whole bundle wins, the loser writes NOTHING", async () => {
     const { a, b, memberA, memberB } = await racePackage("Race Kit", 0, 1);
     expect([a.success, b.success].filter(Boolean).length).toBe(1);
     for (const member of [memberA, memberB]) {
@@ -372,12 +372,12 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     }
   });
 
-  test("concurrent last-spot package inserts against the GROUP pool: only one bundle fits", async () => {
+  it("concurrent last-spot package inserts against the GROUP pool: only one bundle fits", async () => {
     const { a, b } = await racePackage("Pool Race", 2, 10);
     expect([a.success, b.success].filter(Boolean).length).toBe(1);
   });
 
-  test("rejects negative quantities (defensive guard at library boundary)", async () => {
+  it("rejects negative quantities (defensive guard at library boundary)", async () => {
     const listing = await createTestListing({ maxAttendees: 5 });
     await expectWriteRefused(
       { listingId: listing.id, quantity: -1 },
@@ -385,7 +385,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     );
   });
 
-  test("rejects duplicate (listing, date) rows in one cart", async () => {
+  it("rejects duplicate (listing, date) rows in one cart", async () => {
     const listing = await openDailyListing(10);
     const dup = await submitCart(
       [datedLine(listing, "2026-05-01"), datedLine(listing, "2026-05-01")],
@@ -408,7 +408,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     expect(same.success).toBe(true);
   });
 
-  test("intra-cart group cap rolls back the whole cart", async () => {
+  it("intra-cart group cap rolls back the whole cart", async () => {
     const { e1, e2 } = await cartPair("cart-accum");
     const result = await submitCart(
       [
@@ -421,7 +421,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     await expectNoAttendeesForListings([e1.id, e2.id]);
   });
 
-  test("intra-cart group cap: a cart that exactly fills the group across listings succeeds", async () => {
+  it("intra-cart group cap: a cart that exactly fills the group across listings succeeds", async () => {
     const { e1, e2 } = await cartPair("cart-fill");
     const result = await submitCart(
       [
@@ -436,7 +436,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     ]);
   });
 
-  test("intra-cart group cap is per-date for daily listings booked on the same day", async () => {
+  it("intra-cart group cap is per-date for daily listings booked on the same day", async () => {
     const { e1, e2 } = await cartPair("cart-daily", true);
     const result = await submitCart(
       [
@@ -449,7 +449,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     await expectNoAttendeesForListings([e1.id, e2.id]);
   });
 
-  test("intra-cart daily group cap is independent across different dates", async () => {
+  it("intra-cart daily group cap is independent across different dates", async () => {
     const { e1, e2 } = await cartPair("cart-daily-dates", true);
     const result = await submitCart(
       [
@@ -464,7 +464,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     ]);
   });
 
-  test("dateToRange produces half-open [start, end) with 1-day default", () => {
+  it("dateToRange produces half-open [start, end) with 1-day default", () => {
     expect(dateToRange("2026-04-15")).toEqual({
       endAt: "2026-04-16T00:00:00.000Z",
       startAt: "2026-04-15T00:00:00Z",
@@ -475,7 +475,7 @@ describeWithEnv("db > attendees > createAttendeeAtomic", { db: true }, () => {
     });
   });
 
-  test("blocks overbooking by default but allows it when opted in", async () => {
+  it("blocks overbooking by default but allows it when opted in", async () => {
     const listing = await createTestListing({ maxAttendees: 1 });
     const line = [{ listingId: listing.id, quantity: 1 }];
     expect((await submitCart(line, "Fill", { email: "" })).success).toBe(true);

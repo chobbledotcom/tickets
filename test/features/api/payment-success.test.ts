@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handlePaymentSuccess } from "#routes/api/payment-success.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -22,7 +22,7 @@ const unpaidAnswers = (): Promise<Disposable> =>
   );
 
 describeWithEnv("the payment success redirect route", { db: true }, () => {
-  test("hands an owner the diagnostics when the checkout is unpaid", async () => {
+  it("hands an owner the diagnostics when the checkout is unpaid", async () => {
     await setupStripe();
     using _provider = await unpaidAnswers();
 
@@ -47,7 +47,7 @@ describeWithEnv("the payment success redirect route", { db: true }, () => {
     ]);
   });
 
-  test("names the callback's facts to an owner when nothing readable arrived", async () => {
+  it("names the callback's facts to an owner when nothing readable arrived", async () => {
     await setupStripe();
 
     const response = await withRequestContext(async () =>

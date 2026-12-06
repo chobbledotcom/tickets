@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { deleteImageRecord, getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import {
@@ -109,7 +109,7 @@ const METADATA_CASES: readonly [
 
 describe("the image metadata rule", () => {
   for (const [title, name, altText, answer] of METADATA_CASES) {
-    test(title, () => {
+    it(title, () => {
       const expected =
         typeof answer === "string"
           ? { error: answer, ok: false }
@@ -121,7 +121,7 @@ describe("the image metadata rule", () => {
 });
 
 describe("the image record's rule", () => {
-  test("trims the name and alt text it stores", () => {
+  it("trims the name and alt text it stores", () => {
     expect(
       imageRecord.rule(
         { ...imageInput, altText: "  A cat  ", name: "  Cat photo  " },
@@ -133,7 +133,7 @@ describe("the image record's rule", () => {
     });
   });
 
-  test("reads absent alt text as empty", () => {
+  it("reads absent alt text as empty", () => {
     const { altText: _altText, ...noAlt } = imageInput;
 
     expect(imageRecord.rule(noAlt, null)).toEqual({
@@ -142,7 +142,7 @@ describe("the image record's rule", () => {
     });
   });
 
-  test("refuses a name with nothing in it", () => {
+  it("refuses a name with nothing in it", () => {
     expect(imageRecord.rule({ ...imageInput, name: "   " }, null)).toEqual({
       error: "Image name is required",
       ok: false,
@@ -154,7 +154,7 @@ describeWithEnv(
   "the image upload boundary",
   { db: true, storage: "local" },
   () => {
-    test("refuses an upload while file storage is off", async () => {
+    it("refuses an upload while file storage is off", async () => {
       const bytes = await makeTestPng(2, 2);
 
       expect(
@@ -164,7 +164,7 @@ describeWithEnv(
       ).toEqual({ error: "File storage is not configured.", ok: false });
     });
 
-    test("refuses a file that is not an image", async () => {
+    it("refuses a file that is not an image", async () => {
       expect(
         await uploadImageFiles({
           bytes: new TextEncoder().encode("not an image"),
@@ -176,7 +176,7 @@ describeWithEnv(
       });
     });
 
-    test("stores the full image and its thumbnail under two names", async () => {
+    it("stores the full image and its thumbnail under two names", async () => {
       const { filename, filenameThumb } = await uploadTestPng();
 
       expect([
@@ -188,7 +188,7 @@ describeWithEnv(
       ]).toEqual([true, true, false, true, true]);
     });
 
-    test("removes both stored files when the image insert fails", async () => {
+    it("removes both stored files when the image insert fails", async () => {
       const { filename, filenameThumb } = await uploadTestPng();
       const restore = beforeNextTransaction(() =>
         Promise.reject(new Error("insert down")),
@@ -211,7 +211,7 @@ describeWithEnv(
       ]).toEqual([false, false]);
     });
 
-    test("uploads files, inserts the row, and logs the upload in one step", async () => {
+    it("uploads files, inserts the row, and logs the upload in one step", async () => {
       const result = await uploadAndCreateImage(
         { altText: "A sunset", name: "Sunset" },
         { bytes: await makeTestPng(4, 4), contentType: "image/png" },
@@ -231,7 +231,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    test("answers a failed upload with its cause and logs it", async () => {
+    it("answers a failed upload with its cause and logs it", async () => {
       const bytes = await makeTestPng(4, 4);
 
       await withExpectedError(() =>
@@ -249,7 +249,7 @@ describeWithEnv(
       ).toBe(true);
     });
 
-    test("logs each file it cannot remove after a failed insert", async () => {
+    it("logs each file it cannot remove after a failed insert", async () => {
       const restore = beforeNextTransaction(() =>
         Promise.reject(new Error("insert down")),
       );
@@ -273,7 +273,7 @@ describeWithEnv(
 );
 
 describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
-  test("creates an image from uploaded files and logs the upload", async () => {
+  it("creates an image from uploaded files and logs the upload", async () => {
     expect(
       await imageRecord.create({ ...imageInput, name: "  Cat  " }),
     ).toMatchObject({
@@ -283,7 +283,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await loggedMessages()).toEqual(["Image 'Cat' uploaded"]);
   });
 
-  test("refuses to create an image whose name is empty", async () => {
+  it("refuses to create an image whose name is empty", async () => {
     await expectRefused(
       imageRecord.create({ ...imageInput, name: "" }),
       "Image name is required",
@@ -291,14 +291,14 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await imageRecord.getAll()).toEqual([]);
   });
 
-  test("lists the images by name", async () => {
+  it("lists the images by name", async () => {
     await makeImage("Zebra");
     await makeImage("Ant");
 
     expect(await listedNames(imageRecord)).toEqual(["Ant", "Zebra"]);
   });
 
-  test("updates the name and alt text and logs it", async () => {
+  it("updates the name and alt text and logs it", async () => {
     const image = await makeImage("Before");
 
     expect(
@@ -314,7 +314,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await loggedMessages()).toEqual(["Image 'After' updated"]);
   });
 
-  test("keeps the stored links when an update carries no link list", async () => {
+  it("keeps the stored links when an update carries no link list", async () => {
     const { image, listingId } = await imageOnListing("Linked");
 
     await imageRecord.update(image.id, {
@@ -328,7 +328,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     ).toEqual([image.id]);
   });
 
-  test("replaces the stored links with the list an update carries", async () => {
+  it("replaces the stored links with the list an update carries", async () => {
     const { group, image, listing } = await imageOnListingAndGroup(
       "Moved",
       "Summer",
@@ -347,7 +347,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     ]).toEqual([[], [image.id]]);
   });
 
-  test("refuses links to missing records and keeps the image as it was", async () => {
+  it("refuses links to missing records and keeps the image as it was", async () => {
     const image = await makeImage("Kept");
     const listing = await createTestListing({ name: "Real" });
 
@@ -367,7 +367,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await loggedMessages()).toEqual(["Listing 'Real' created"]);
   });
 
-  test("skips a link to a missing record when the write asks, and keeps the others", async () => {
+  it("skips a link to a missing record when the write asks, and keeps the others", async () => {
     const image = await makeImage("Kept");
     const listing = await createTestListing({ name: "Real" });
 
@@ -387,7 +387,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     ]).toEqual(["Changed", [image.id]]);
   });
 
-  test("refuses an update whose name is empty", async () => {
+  it("refuses an update whose name is empty", async () => {
     const image = await makeImage("Named");
 
     await expectRefused(
@@ -398,7 +398,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
 
   testMissingUpdate(imageRecord, imageInput);
 
-  test("answers not-found when the image is deleted before the write", async () => {
+  it("answers not-found when the image is deleted before the write", async () => {
     const image = await makeImage("Vanishing");
     const restore = beforeNextTransaction(() => deleteImageRecord(image.id));
     try {
@@ -415,7 +415,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await loggedMessages()).toEqual([]);
   });
 
-  test("refuses deleting an image while file storage is off", async () => {
+  it("refuses deleting an image while file storage is off", async () => {
     const image = await makeImage("Protected");
 
     expect(
@@ -428,7 +428,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     expect(await records.images.find(image.id)).not.toBeNull();
   });
 
-  test("deletes an image and its stored files, and logs it with the image name", async () => {
+  it("deletes an image and its stored files, and logs it with the image name", async () => {
     const image = await makeImage("Old");
 
     await withStorageMock(async () => {

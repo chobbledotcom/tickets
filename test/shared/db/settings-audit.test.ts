@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import {
   assertSettingsReadsDeclared,
   recordSettingRead,
@@ -14,7 +14,7 @@ describe("settings-audit", () => {
   });
 
   describe("when enabled", () => {
-    test("passes when every read key was loaded", () => {
+    it("passes when every read key was loaded", () => {
       setSettingsAuditEnabled(true);
       withRequestContext(() => {
         recordSettingsLoaded(["theme", "country"]);
@@ -24,7 +24,7 @@ describe("settings-audit", () => {
       });
     });
 
-    test("throws naming the route and the undeclared keys", () => {
+    it("throws naming the route and the undeclared keys", () => {
       setSettingsAuditEnabled(true);
       withRequestContext(() => {
         recordSettingsLoaded(["theme"]);
@@ -36,7 +36,7 @@ describe("settings-audit", () => {
       });
     });
 
-    test("treats a key written this request as available to read", () => {
+    it("treats a key written this request as available to read", () => {
       setSettingsAuditEnabled(true);
       withRequestContext(() => {
         recordSettingsLoaded(["country"]);
@@ -48,7 +48,7 @@ describe("settings-audit", () => {
   });
 
   describe("when disabled (production)", () => {
-    test("record/assert helpers are no-ops outside an audit", () => {
+    it("record/assert helpers are no-ops outside an audit", () => {
       // No state, nothing recorded, assert never throws.
       recordSettingRead("stripe_secret_key");
       recordSettingsLoaded(["theme"]);

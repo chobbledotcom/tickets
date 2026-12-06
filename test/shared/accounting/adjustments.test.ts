@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { revenueAccount, WRITEOFF } from "#accounting/accounts.ts";
 import { writeoffAdjustmentInserts } from "#accounting/adjustments.ts";
@@ -27,7 +27,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     return leg!;
   };
 
-  test("a zero delta posts nothing", async () => {
+  it("a zero delta posts nothing", async () => {
     await postWriteoffAdjustment(revenue, 0, ["income-adjust", 7]);
     expect(await allTransfers()).toEqual([]);
   });
@@ -56,7 +56,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     expect(await accountBalance(revenue)).toBe(balance);
   };
 
-  test("a positive delta credits the account (writeoff → account)", async () => {
+  it("a positive delta credits the account (writeoff → account)", async () => {
     // Crediting the account: money flows from writeoff into the account, and
     // its balance rises by the delta.
     await expectAdjustment({
@@ -68,7 +68,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     });
   });
 
-  test("the smallest credit still flows into the account", async () => {
+  it("the smallest credit still flows into the account", async () => {
     // One minor unit is a credit like any other: the direction turns on the
     // sign of the delta, not on it clearing some larger figure.
     await expectAdjustment({
@@ -80,7 +80,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     });
   });
 
-  test("a negative delta debits the account (account → writeoff)", async () => {
+  it("a negative delta debits the account (account → writeoff)", async () => {
     // Debiting the account: money flows out to writeoff, its balance falls, and
     // the amount posted is the magnitude of the delta.
     await expectAdjustment({
@@ -92,13 +92,13 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     });
   });
 
-  test("amount is the absolute value of the delta either way", async () => {
+  it("amount is the absolute value of the delta either way", async () => {
     await postWriteoffAdjustment(revenue, -300, ["income-adjust", 7]);
     const [leg] = await allTransfers();
     expect(leg!.amount).toBe(300);
   });
 
-  test("repeated edits of the same figure each post a distinct event", async () => {
+  it("repeated edits of the same figure each post a distinct event", async () => {
     // Two edits of the SAME signed figure at DIFFERENT instants must each post:
     // raising income by 1000, then later raising it by 1000 again. The delta is
     // identical, so only the fresh `occurredAt` in the references keeps them
@@ -117,7 +117,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     expect(await accountBalance(revenue)).toBe(2000);
   });
 
-  test("two opposite corrections in the same millisecond both post", async () => {
+  it("two opposite corrections in the same millisecond both post", async () => {
     // Freeze the clock so both posts share one millisecond `occurredAt`. Because
     // the signed delta is part of the reference, the raise and the lower hash
     // differently and both land — without it they would collide on
@@ -130,7 +130,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
     expect(await accountBalance(revenue)).toBe(0);
   });
 
-  test("the writeoff account mirrors the opposite of the adjusted figure", async () => {
+  it("the writeoff account mirrors the opposite of the adjusted figure", async () => {
     // A credit to revenue sinks from writeoff, so writeoff's own balance falls by
     // the same amount — conservation holds (Σ balance == 0 across the pair).
     await postWriteoffAdjustment(revenue, 800, ["income-adjust", 7]);
@@ -142,7 +142,7 @@ describe("db > accounting > postWriteoffAdjustment", () => {
 describe("writeoffAdjustmentInserts (folded into a wider batch)", () => {
   const revenue = revenueAccount(7);
 
-  test("builds one INSERT OR IGNORE per non-zero adjustment, dropping zero deltas", async () => {
+  it("builds one INSERT OR IGNORE per non-zero adjustment, dropping zero deltas", async () => {
     // An attendee merge passes one adjustment per discarded booking; a zero-delta
     // one (a booking that left nothing to write off) posts nothing, so only the
     // non-zero adjustments become statements.
@@ -160,7 +160,7 @@ describe("writeoffAdjustmentInserts (folded into a wider batch)", () => {
     }
   });
 
-  test("an all-zero set yields no statements at all", async () => {
+  it("an all-zero set yields no statements at all", async () => {
     const inserts = await writeoffAdjustmentInserts(
       [{ account: revenue, delta: 0, keyParts: ["merge", 7] }],
       "2026-06-21T00:00:00.000Z",

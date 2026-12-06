@@ -1,6 +1,6 @@
 /** Label behavior for the split attendee merge service test suite. */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   bookingConflictLabel,
   bookingKey,
@@ -11,27 +11,27 @@ import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("attendee merge service", { db: true }, () => {
   describe("bookingKey", () => {
-    test("formats key with start_at", () => {
+    it("formats key with start_at", () => {
       expect(bookingKey(1, "2026-05-01", 0, 0)).toBe("1:2026-05-01:0:0");
     });
 
-    test("formats key with null start_at", () => {
+    it("formats key with null start_at", () => {
       expect(bookingKey(1, null, 0, 0)).toBe("1:null:0:0");
     });
 
-    test("distinguishes rows by parent_listing_id", () => {
+    it("distinguishes rows by parent_listing_id", () => {
       expect(bookingKey(5, null, 1, 0)).toBe("5:null:1:0");
       expect(bookingKey(5, null, 2, 0)).toBe("5:null:2:0");
     });
 
-    test("distinguishes rows by package_group_id", () => {
+    it("distinguishes rows by package_group_id", () => {
       expect(bookingKey(5, null, 0, 3)).toBe("5:null:0:3");
       expect(bookingKey(5, null, 0, 4)).toBe("5:null:0:4");
     });
   });
 
   describe("nonConflictAnswerLabel", () => {
-    test("returns target label when target has answer", () => {
+    it("returns target label when target has answer", () => {
       const item = {
         conflict: false,
         questionId: 1,
@@ -47,7 +47,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       });
     });
 
-    test("returns source label when only source has answer", () => {
+    it("returns source label when only source has answer", () => {
       const item = {
         conflict: false,
         questionId: 1,
@@ -65,13 +65,13 @@ describeWithEnv("attendee merge service", { db: true }, () => {
   });
 
   describe("bookingConflictLabel", () => {
-    test("returns Duplicate for duplicate conflict class", () => {
+    it("returns Duplicate for duplicate conflict class", () => {
       expect(bookingConflictLabel({ conflictClass: "duplicate" })).toBe(
         "Duplicate",
       );
     });
 
-    test("returns Conflicting metadata for conflicting_metadata class", () => {
+    it("returns Conflicting metadata for conflicting_metadata class", () => {
       expect(
         bookingConflictLabel({ conflictClass: "conflicting_metadata" }),
       ).toBe("Conflicting metadata");
@@ -79,7 +79,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
   });
 
   describe("hasBookingConflicts", () => {
-    test("returns false when all items are moveable", () => {
+    it("returns false when all items are moveable", () => {
       expect([
         hasBookingConflicts([]),
         hasBookingConflicts([
@@ -89,7 +89,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       ]).toEqual([false, false]);
     });
 
-    test("returns true for either non-moveable conflict class", () => {
+    it("returns true for either non-moveable conflict class", () => {
       expect([
         hasBookingConflicts([
           { conflictClass: "moveable" },

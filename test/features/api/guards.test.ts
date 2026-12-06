@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withGuardedListing } from "#routes/api/guards.ts";
 import { LISTING_NOT_FOUND } from "#routes/api/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -25,7 +25,7 @@ const guarded = async (
 };
 
 describeWithEnv("withGuardedListing", { db: true }, () => {
-  test("passes a plain listing through as not sold out", async () => {
+  it("passes a plain listing through as not sold out", async () => {
     const listing = await createTestListing();
     expect(await guarded(listing.slug)).toEqual({
       body: { ok: true },
@@ -34,7 +34,7 @@ describeWithEnv("withGuardedListing", { db: true }, () => {
     });
   });
 
-  test("marks a parent with no bookable child as sold out", async () => {
+  it("marks a parent with no bookable child as sold out", async () => {
     const { parent } = await makeParent({ children: [{ maxAttendees: 0 }] });
     expect((await guarded(parent.slug)).seen).toEqual({
       id: parent.id,
@@ -42,7 +42,7 @@ describeWithEnv("withGuardedListing", { db: true }, () => {
     });
   });
 
-  test("answers 404 for a child listing and skips the handler", async () => {
+  it("answers 404 for a child listing and skips the handler", async () => {
     const { children } = await makeParent();
     expect(await guarded(children[0]!.slug)).toEqual({
       body: { error: LISTING_NOT_FOUND },

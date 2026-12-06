@@ -1,6 +1,6 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { execute } from "#db/client.ts";
@@ -47,7 +47,7 @@ const balanceSession = (
 });
 
 describeWithEnv("server (balance payment replay)", { db: true }, () => {
-  test("replays a ledgered balance payment when the idempotency row is gone", async () => {
+  it("replays a ledgered balance payment when the idempotency row is gone", async () => {
     await setupStripe();
     const { attendeeId, listingId } = await createReservedAttendee(1500);
     const sessionId = "cs_balance_replay_lost_row";

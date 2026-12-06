@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
@@ -13,7 +13,7 @@ describeWithEnv(
   "settings-advanced state carries lastActivePaymentProvider",
   { db: true },
   () => {
-    test("renders the domain-change warning via the last-active provider when sales are off", async () => {
+    it("renders the domain-change warning via the last-active provider when sales are off", async () => {
       await setupStripe();
       await settings.update.setPaymentProviderNone();
       using _env = withEnv({
@@ -30,7 +30,7 @@ describeWithEnv(
       assertStringIncludes(settingsHtml, 'id="settings-stripe"');
     });
 
-    test("requires a provider choice when stored credentials are ambiguous", async () => {
+    it("requires a provider choice when stored credentials are ambiguous", async () => {
       await setupStripe();
       await settings.update.square.accessToken("square-recovery-token");
       await settings.update.setPaymentProviderNone();

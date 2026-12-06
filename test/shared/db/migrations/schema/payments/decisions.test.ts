@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { paymentCaseDecisionTable } from "#db/migrations/schema/payments/decisions.ts";
 import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
@@ -33,7 +33,7 @@ const DECISION_COLUMNS: readonly string[] = [
 ];
 /* jscpd:ignore-end */
 
-test("is what the owner's decision is made of", () => {
+it("is what the owner's decision is made of", () => {
   expectSchemaColumns(
     paymentCaseDecisionTable,
     "payment_case_decisions",
@@ -50,7 +50,7 @@ describeWithEnv("db > payment decision and message rules", { db: true }, () => {
     ["what went wrong", "hyb:1:a:b:c", null, "Card declined"],
     ["under the database owner's key", "enc:1:a:b", null, null],
   ] as const) {
-    test(`refuses a decision keeping ${name}`, async () => {
+    it(`refuses a decision keeping ${name}`, async () => {
       await expectRefused(sql`INSERT INTO payment_case_decisions
         (case_id, case_revision, claim, state, attempt_count, created_at,
          decision, last_error)
@@ -58,7 +58,7 @@ describeWithEnv("db > payment decision and message rules", { db: true }, () => {
     });
   }
 
-  test("accepts a decision taken but not yet carried out", () => {
+  it("accepts a decision taken but not yet carried out", () => {
     // What was decided and what went wrong are both allowed to be missing, so
     // the rules on them have to let a missing one through as well as turning
     // a plain one away. Only the claim itself must always be there.
@@ -68,7 +68,7 @@ describeWithEnv("db > payment decision and message rules", { db: true }, () => {
       VALUES (99, 1, 'hyb:1:a:b:c', 'accepted', 0, 0, NULL, NULL)`);
   });
 
-  test("accepts a decision whose outcome is held behind the owner's key", () =>
+  it("accepts a decision whose outcome is held behind the owner's key", () =>
     expectAccepted(sql`INSERT INTO payment_case_decisions
       (case_id, case_revision, claim, state, attempt_count, created_at,
        decision, last_error)
@@ -82,14 +82,14 @@ describeWithEnv("db > payment decision and message rules", { db: true }, () => {
     ["under the database owner's key", "enc:1:a:b"],
     ["behind an envelope with nothing in it", "hyb:1:Dear Buyer"],
   ] as const) {
-    test(`refuses a message to send held ${name}`, async () => {
+    it(`refuses a message to send held ${name}`, async () => {
       await expectRefused(sql`INSERT INTO payment_completion_deliveries
         (payment_id, delivery_key, data)
         VALUES ('plain-message', 'registration_email', ${sqlLiteral(data)})`);
     });
   }
 
-  test("counts a decision as untried when the write does not say", async () => {
+  it("counts a decision as untried when the write does not say", async () => {
     await expectAccepted(sql`INSERT INTO payment_case_decisions
       (case_id, case_revision, claim, state, created_at)
       VALUES (13, 1, 'hyb:1:a:b:c', 'accepted', 1)`);
@@ -99,7 +99,7 @@ describeWithEnv("db > payment decision and message rules", { db: true }, () => {
     expect(Number(saved.rows[0]?.attempt_count)).toBe(0);
   });
 
-  test("gives each decision its own number", async () => {
+  it("gives each decision its own number", async () => {
     // The waiting-to-retry index finds a decision by its number, so two
     // sharing one would hide each other from the worker.
     await expectAccepted(
@@ -116,7 +116,7 @@ describeWithEnv("db > payment decision and message rules", { db: true }, () => {
     expect(new Set(ids).size).toBe(2);
   });
 
-  test("refuses a second decision on the same version of a problem", async () => {
+  it("refuses a second decision on the same version of a problem", async () => {
     // One version of a problem may only be settled once, so a double-click
     // cannot give the money back twice.
     await expectAccepted(

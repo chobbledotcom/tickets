@@ -14,7 +14,7 @@
  * checks the fixture at each boundary. See `chain.test.ts`.
  */
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { TRIGGERS } from "#db/migrations/schema/triggers.ts";
@@ -423,7 +423,7 @@ export const defineRestoreCasesSuite = (
       )) {
         const req = migration.requires!;
 
-        test(`restores ${migration.id} after its objects are dropped`, async () => {
+        it(`restores ${migration.id} after its objects are dropped`, async () => {
           await seedSentinelListing();
 
           // Precondition: a freshly-migrated DB satisfies the migration.

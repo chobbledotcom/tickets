@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -41,7 +41,7 @@ const tabsOf = async (
 };
 
 describeWithEnv("the tabs a listing offers", { db: true }, () => {
-  test("names each one it shows an owner", async () => {
+  it("names each one it shows an owner", async () => {
     const listing = await createTestListing({ maxAttendees: 10, name: "Full" });
 
     expect(await tabsOf(listing.id)).toEqual({
@@ -55,7 +55,7 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
     });
   });
 
-  test("adds the owner-only feature tabs once their features are on", async () => {
+  it("adds the owner-only feature tabs once their features are on", async () => {
     settings.setForTest(featureSetting("attributes", "questions"));
     try {
       const listing = await createTestListing({
@@ -71,7 +71,7 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
     }
   });
 
-  test("keeps those feature tabs from a manager", async () => {
+  it("keeps those feature tabs from a manager", async () => {
     settings.setForTest(featureSetting("attributes", "questions"));
     try {
       const listing = await createTestListing({
@@ -88,7 +88,7 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
     }
   });
 
-  test("adds the images tab once somewhere to put them is configured", async () => {
+  it("adds the images tab once somewhere to put them is configured", async () => {
     using _env = withEnv({
       STORAGE_ZONE_KEY: "test-key",
       STORAGE_ZONE_NAME: "test-zone",
@@ -101,7 +101,7 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
     expect((await tabsOf(listing.id)).images).toBe("Images");
   });
 
-  test("opens on the overview when the URL names no tab", async () => {
+  it("opens on the overview when the URL names no tab", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Default Tab",
@@ -115,7 +115,7 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
     );
   });
 
-  test("sends the overview's activity preview to the activity tab", async () => {
+  it("sends the overview's activity preview to the activity tab", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "Preview",
@@ -131,7 +131,7 @@ describeWithEnv("the tabs a listing offers", { db: true }, () => {
 });
 
 describeWithEnv("the tabs a listing does not offer", { db: true }, () => {
-  test("no scanner on a listing nobody checks in to", async () => {
+  it("no scanner on a listing nobody checks in to", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,
       name: "No Check In",
@@ -141,7 +141,7 @@ describeWithEnv("the tabs a listing does not offer", { db: true }, () => {
     expect(await tabsOf(listing.id)).not.toHaveProperty("scanner");
   });
 
-  test("no booking QR on a listing only reachable through its parent", async () => {
+  it("no booking QR on a listing only reachable through its parent", async () => {
     const parent = await createTestListing({
       maxAttendees: 10,
       name: "Parent",
@@ -153,7 +153,7 @@ describeWithEnv("the tabs a listing does not offer", { db: true }, () => {
     expect((await tabsOf(parent.id)).qr).toBe("Order QR");
   });
 
-  test("a package member keeps its standalone booking QR", async () => {
+  it("a package member keeps its standalone booking QR", async () => {
     const hidden = await createHiddenPackageGroup("Hidden");
     const member = await createTestListing({
       groupId: hidden.id,

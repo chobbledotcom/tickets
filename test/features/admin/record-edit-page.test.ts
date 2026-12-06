@@ -6,7 +6,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { recordEditPage } from "#routes/admin/record-edit-page.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
@@ -53,7 +53,7 @@ const holidayPage = async (
 };
 
 describeWithEnv("a record edit page", { db: true }, () => {
-  test("reads the record and links its tabs by the record id", async () => {
+  it("reads the record and links its tabs by the record id", async () => {
     const { html, id } = await holidayPage("Boxing Day", "");
 
     expectIncludesAll(html, [
@@ -64,32 +64,32 @@ describeWithEnv("a record edit page", { db: true }, () => {
     ]);
   });
 
-  test("leads the delete action to the record's delete route", async () => {
+  it("leads the delete action to the record's delete route", async () => {
     const { html, id } = await holidayPage("New Year", "actions");
 
     assertStringIncludes(html, `href="/admin/holidays/${id}/delete"`);
   });
 
-  test("marks the record's list in the nav when no route is given", async () => {
+  it("marks the record's list in the nav when no route is given", async () => {
     const { html } = await holidayPage("Easter", "");
 
     assertStringIncludes(html, '<a class="active" href="/admin/holidays">');
   });
 
-  test("marks the given route in place of the record's list", async () => {
+  it("marks the given route in place of the record's list", async () => {
     const { html } = await holidayPage("Whitsun", "", "settings");
 
     assertStringIncludes(html, '<a href="/admin/holidays">');
     expect(html).not.toContain('<a class="active" href="/admin/holidays">');
   });
 
-  test("marks nothing when the given route is in no nav section", async () => {
+  it("marks nothing when the given route is in no nav section", async () => {
     const { html } = await holidayPage("Lammas", "", "redirects");
 
     expect(html).not.toContain('<a class="active" href="/admin/');
   });
 
-  test("answers 404 for a record that is not there", async () => {
+  it("answers 404 for a record that is not there", async () => {
     expect((await renderHolidayPage(99999, "")).status).toBe(404);
   });
 });

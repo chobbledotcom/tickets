@@ -2,7 +2,7 @@
  *  the parsed value on the server, the same bounds the browser applies. */
 
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
@@ -22,20 +22,20 @@ describe("validateForm declared number ranges", () => {
     }),
   ];
 
-  test("rejects a number below the declared min", () => {
+  it("rejects a number below the declared min", () => {
     expect(validateForm(new FormParams({ qty: "0" }), quantityFields)).toEqual({
       error: "Qty must be 1 or greater",
       valid: false,
     });
   });
 
-  test("accepts a number at the declared min", () => {
+  it("accepts a number at the declared min", () => {
     const result = validateForm(new FormParams({ qty: "1" }), quantityFields);
     expect(result.valid).toBe(true);
     if (result.valid) expect(result.values.qty).toBe(1);
   });
 
-  test("rejects a number above the declared max and accepts the max", () => {
+  it("rejects a number above the declared max and accepts the max", () => {
     const fields: Field[] = [
       field({ label: "Count", max: 90, name: "count", type: "number" }),
     ];
@@ -48,7 +48,7 @@ describe("validateForm declared number ranges", () => {
     if (result.valid) expect(result.values.count).toBe(90);
   });
 
-  test("accepts zero when the declared min is zero", () => {
+  it("accepts zero when the declared min is zero", () => {
     const fields: Field[] = [
       field({ label: "Booked", min: 0, name: "booked", type: "number" }),
     ];
@@ -57,7 +57,7 @@ describe("validateForm declared number ranges", () => {
     if (result.valid) expect(result.values.booked).toBe(0);
   });
 
-  test("leaves a number field without bounds unbounded", () => {
+  it("leaves a number field without bounds unbounded", () => {
     const fields: Field[] = [
       field({ label: "Count", name: "count", type: "number" }),
     ];
@@ -66,7 +66,7 @@ describe("validateForm declared number ranges", () => {
     if (result.valid) expect(result.values.count).toBe(-5);
   });
 
-  test("returns null for an empty optional number with a min", () => {
+  it("returns null for an empty optional number with a min", () => {
     const fields: Field[] = [
       field({
         label: "Min tickets",
@@ -80,7 +80,7 @@ describe("validateForm declared number ranges", () => {
     if (result.valid) expect(result.values.min_tickets).toBeNull();
   });
 
-  test("enforces the min on a field parser that returns a number", () => {
+  it("enforces the min on a field parser that returns a number", () => {
     const fields: Field[] = [
       field({
         label: "Visits",

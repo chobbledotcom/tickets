@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
@@ -35,7 +35,7 @@ const data = (
 describe("ListingEditor", () => {
   beforeAll(setupAdminPageTest);
 
-  test("shows every blank booking path and labels its source", () => {
+  it("shows every blank booking path and labels its source", () => {
     const html = String(
       ListingEditor({
         data: data(
@@ -80,7 +80,7 @@ describe("ListingEditor", () => {
     expect(html).not.toContain("Checked in");
   });
 
-  test("renders the running total only on the create form", () => {
+  it("renders the running total only on the create form", () => {
     const lines = [attendeeFormLine()];
     const total =
       '<p class="attendee-total" data-attendee-total data-currency="GBP" data-tax-policy="{&quot;mode&quot;:&quot;none&quot;}" hidden>Total so far: <output></output></p>';
@@ -90,7 +90,7 @@ describe("ListingEditor", () => {
     ).not.toContain("data-attendee-total");
   });
 
-  test("shows the Dates column only when a daily listing is in play", () => {
+  it("shows the Dates column only when a daily listing is in play", () => {
     const lines = [attendeeFormLine()];
     const fixed = String(ListingEditor({ data: data(lines) }));
     expect(fixed).not.toContain("<th>Dates</th>");
@@ -104,7 +104,7 @@ describe("ListingEditor", () => {
     ]);
   });
 
-  test("carries one lowest-value package path on its own", () => {
+  it("carries one lowest-value package path on its own", () => {
     // A package id of 1 keeps every "is this a package path?" check honest.
     const html = String(
       ListingEditor({
@@ -125,7 +125,7 @@ describe("ListingEditor", () => {
     ]);
   });
 
-  test("keeps a plain selected line booked without a stored booking", () => {
+  it("keeps a plain selected line booked without a stored booking", () => {
     // A quantity picked on the form (no stored booking yet) still counts as a
     // booked line, so the editor stays in its filtered shape.
     const html = String(
@@ -144,7 +144,7 @@ describe("ListingEditor", () => {
     assert(!html.includes("attendee-line-package-blank"));
   });
 
-  test("gives create mode an agreed-price box per row", () => {
+  it("gives create mode an agreed-price box per row", () => {
     const html = String(
       ListingEditor({
         data: data([attendeeFormLine({ key: "s", quantity: 1 })]),
@@ -156,7 +156,7 @@ describe("ListingEditor", () => {
     ]);
   });
 
-  test("a zero package price placeholders zero, not the listing price", () => {
+  it("a zero package price placeholders zero, not the listing price", () => {
     const html = String(
       ListingEditor({
         data: data([
@@ -174,7 +174,7 @@ describe("ListingEditor", () => {
     assert(!html.includes('placeholder="9.00"'));
   });
 
-  test("edit mode has no agreed-price box", () => {
+  it("edit mode has no agreed-price box", () => {
     const html = String(
       ListingEditor({
         data: data([attendeeFormLine({ key: "s", quantity: 1 })], {
@@ -186,7 +186,7 @@ describe("ListingEditor", () => {
     assert(!html.includes('name="price0"'));
   });
 
-  test("keeps a paid daily booking visible with its notices", () => {
+  it("keeps a paid daily booking visible with its notices", () => {
     const existingBooking = bookingRow({
       checked_in: 1,
       end_at: "2026-07-03T00:00:00Z",

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   formatSlowTestsReport,
   JUNIT_PATH,
@@ -71,7 +71,7 @@ const PARSED = parseJunitDurations(
 );
 
 describe("parseJunitDurations", () => {
-  test("parses name, file, duration (s→ms), and line from each testcase", () => {
+  it("parses name, file, duration (s→ms), and line from each testcase", () => {
     expect(PARSED).toEqual([
       {
         durationMs: 1,
@@ -95,7 +95,7 @@ describe("parseJunitDurations", () => {
     ]);
   });
 
-  test("rounds fractional milliseconds (not truncates/floors)", () => {
+  it("rounds fractional milliseconds (not truncates/floors)", () => {
     const parsed = parseCases(
       testcase({ classname: "t.ts", line: "1", name: "a", time: "0.001" }),
       testcase({ classname: "t.ts", line: "2", name: "b", time: "0.7509" }),
@@ -104,7 +104,7 @@ describe("parseJunitDurations", () => {
     expect(parsed.map((d) => d.durationMs)).toEqual([1, 751, 750]);
   });
 
-  test("skips entries with no parseable `time`", () => {
+  it("skips entries with no parseable `time`", () => {
     const parsed = parseCases(
       testcase({ classname: "t.ts", line: "1", name: "no time" }),
       testcase({ classname: "t.ts", line: "2", name: "bad time", time: "n/a" }),
@@ -113,7 +113,7 @@ describe("parseJunitDurations", () => {
     expect(parsed.map((d) => d.name)).toEqual(["ok"]);
   });
 
-  test("skips entries with no `name`", () => {
+  it("skips entries with no `name`", () => {
     const parsed = parseCases(
       testcase({ classname: "t.ts", line: "1", time: "0.1" }),
       testcase({ classname: "t.ts", line: "2", name: "ok", time: "0.1" }),
@@ -121,7 +121,7 @@ describe("parseJunitDurations", () => {
     expect(parsed.map((d) => d.name)).toEqual(["ok"]);
   });
 
-  test("handles self-closing testcases", () => {
+  it("handles self-closing testcases", () => {
     const parsed = parseJunitDurations(junit(CASE_SELF_CLOSING));
     expect(parsed).toEqual([
       {
@@ -133,14 +133,14 @@ describe("parseJunitDurations", () => {
     ]);
   });
 
-  test("still parses attrs of a testcase that contains a <failure>", () => {
+  it("still parses attrs of a testcase that contains a <failure>", () => {
     const parsed = parseJunitDurations(junit(CASE_FAIL));
     expect(parsed).toEqual([
       { durationMs: 2, file: "test/lib/foo.test.ts", line: 12, name: "fails" },
     ]);
   });
 
-  test("unescapes XML entities in attribute values", () => {
+  it("unescapes XML entities in attribute values", () => {
     const parsed = parseJunitDurations(
       junit(
         testcase({
@@ -154,7 +154,7 @@ describe("parseJunitDurations", () => {
     expect(parsed[0]?.name).toBe(`a & b > c < d "e" 'f'`);
   });
 
-  test("treats internal classnames (ext:/http/node:) as no user file", () => {
+  it("treats internal classnames (ext:/http/node:) as no user file", () => {
     const parsed = parseCases(
       testcase({
         classname: "ext:cli/40_test.js",
@@ -189,7 +189,7 @@ describe("parseJunitDurations", () => {
     ]);
   });
 
-  test("relativizes an absolute user-file classname under the project root", () => {
+  it("relativizes an absolute user-file classname under the project root", () => {
     const abs = join(Deno.cwd(), "test/lib/abs.test.ts");
     const parsed = parseJunitDurations(
       junit(testcase({ classname: abs, line: "4", name: "abs", time: "0.1" })),
@@ -197,7 +197,7 @@ describe("parseJunitDurations", () => {
     expect(parsed[0]?.file).toBe("test/lib/abs.test.ts");
   });
 
-  test("keeps an absolute classname that lives outside the project root as-is", () => {
+  it("keeps an absolute classname that lives outside the project root as-is", () => {
     const outside = "/absolutely-outside.test.ts";
     const parsed = parseJunitDurations(
       junit(
@@ -207,7 +207,7 @@ describe("parseJunitDurations", () => {
     expect(parsed[0]?.file).toBe(outside);
   });
 
-  test("sets line to undefined when the testcase has no `line` attr", () => {
+  it("sets line to undefined when the testcase has no `line` attr", () => {
     const parsed = parseCases(
       testcase({
         classname: "test/lib/no-line.test.ts",
@@ -215,24 +215,24 @@ describe("parseJunitDurations", () => {
         time: "0.1",
       }),
     );
-    expect(parsed[0]?.line).toBeUndefined();
+    expect(parsed[0]?.line).toBe(undefined);
     expect(parsed[0]?.file).toBe("test/lib/no-line.test.ts");
     expect(parsed[0]?.durationMs).toBe(100);
   });
 
-  test("returns [] for empty input", () => {
+  it("returns [] for empty input", () => {
     expect(parseJunitDurations("")).toEqual([]);
   });
 });
 
 describe("slowTests", () => {
-  test("keeps only durations strictly over the threshold, slowest first", () => {
+  it("keeps only durations strictly over the threshold, slowest first", () => {
     const slow = slowTests(PARSED);
     expect(slow.map((d) => d.name)).toEqual(["slow test", "suite > nested"]);
     expect(slow.map((d) => d.durationMs)).toEqual([750, 600]);
   });
 
-  test("a test at exactly the threshold is not slow (> is strict)", () => {
+  it("a test at exactly the threshold is not slow (> is strict)", () => {
     const at = parseJunitDurations(junit(CASE_AT_THRESHOLD));
     expect(slowTests(at)).toEqual([]);
     expect(slowTests(at, 499).map((d) => d.name)).toEqual([
@@ -240,28 +240,28 @@ describe("slowTests", () => {
     ]);
   });
 
-  test("threshold defaults to SLOW_TEST_THRESHOLD_MS (500)", () => {
+  it("threshold defaults to SLOW_TEST_THRESHOLD_MS (500)", () => {
     expect(slowTests(PARSED, SLOW_TEST_THRESHOLD_MS)).toEqual(
       slowTests(PARSED),
     );
   });
 
-  test("threshold 0 surfaces every entry, sorted by duration descending", () => {
+  it("threshold 0 surfaces every entry, sorted by duration descending", () => {
     const all = slowTests(PARSED, 0);
     expect(all.map((d) => d.durationMs)).toEqual([750, 600, 2, 1]);
   });
 
-  test("returns [] when nothing is slow", () => {
+  it("returns [] when nothing is slow", () => {
     expect(slowTests(PARSED, 10_000)).toEqual([]);
   });
 });
 
 describe("formatSlowTestsReport", () => {
-  test("is empty when nothing exceeds the threshold", () => {
+  it("is empty when nothing exceeds the threshold", () => {
     expect(formatSlowTestsReport(PARSED, 10_000)).toBe("");
   });
 
-  test("lists slow tests slowest-first with duration, name, and location", () => {
+  it("lists slow tests slowest-first with duration, name, and location", () => {
     expect(formatSlowTestsReport(PARSED)).toBe(
       [
         "Slow tests (>500ms), slowest first:",
@@ -272,7 +272,7 @@ describe("formatSlowTestsReport", () => {
     );
   });
 
-  test("right-aligns durations to the widest entry", () => {
+  it("right-aligns durations to the widest entry", () => {
     const durations: TestDuration[] = [
       { durationMs: 1234, file: "a.ts", line: 1, name: "big" },
       { durationMs: 600, file: "b.ts", line: 2, name: "small" },
@@ -287,7 +287,7 @@ describe("formatSlowTestsReport", () => {
     );
   });
 
-  test("omits location when there is no user file, and when line is absent", () => {
+  it("omits location when there is no user file, and when line is absent", () => {
     const durations: TestDuration[] = [
       { durationMs: 700, file: "", name: "no file" },
       { durationMs: 650, file: "c.ts", name: "no line" },
@@ -302,7 +302,7 @@ describe("formatSlowTestsReport", () => {
     );
   });
 
-  test("header reports the threshold actually applied", () => {
+  it("header reports the threshold actually applied", () => {
     const durations: TestDuration[] = [
       { durationMs: 1000, file: "", name: "x" },
     ];
@@ -314,13 +314,13 @@ describe("formatSlowTestsReport", () => {
 });
 
 describe("readSlowTestsReport", () => {
-  test('returns "" for a missing file', async () => {
+  it('returns "" for a missing file', async () => {
     await expect(
       readSlowTestsReport(join(Deno.cwd(), ".does-not-exist-junit.xml")),
     ).resolves.toBe("");
   });
 
-  test("reads, parses, and formats the JUnit file at the given path", async () => {
+  it("reads, parses, and formats the JUnit file at the given path", async () => {
     await withTempJunitFile(async (path) => {
       await Deno.writeTextFile(path, junit([CASE_SLOW, CASE_QUICK].join("\n")));
       await expect(readSlowTestsReport(path)).resolves.toBe(
@@ -333,14 +333,14 @@ describe("readSlowTestsReport", () => {
     });
   });
 
-  test('returns "" when the file exists but has no slow tests', async () => {
+  it('returns "" when the file exists but has no slow tests', async () => {
     await withTempJunitFile(async (path) => {
       await Deno.writeTextFile(path, junit(CASE_QUICK));
       await expect(readSlowTestsReport(path)).resolves.toBe("");
     });
   });
 
-  test("JUNIT_PATH points under the project root", () => {
+  it("JUNIT_PATH points under the project root", () => {
     expect(JUNIT_PATH).toBe(join(Deno.cwd(), ".test-junit.xml"));
   });
 });

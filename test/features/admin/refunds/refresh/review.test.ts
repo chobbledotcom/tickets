@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   chargeMoney,
@@ -47,7 +47,7 @@ const expectCompletedReviewRetired = async (
 };
 
 describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
-  test("parks an unsafe returned obligation even while its sibling remains", async () => {
+  it("parks an unsafe returned obligation even while its sibling remains", async () => {
     const run = runHarness({
       ledger: (references) => refundLedgerResult([], references, references),
       observed: fullyRefundedMoney(),
@@ -62,7 +62,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     ]);
   });
 
-  test("persists an unsafe return while authority observes its sibling", async () => {
+  it("persists an unsafe return while authority observes its sibling", async () => {
     const run = runHarness({
       ledger: (references) => refundLedgerResult([], references, references),
       observed: fullyRefundedMoney(),
@@ -77,7 +77,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     ]);
   });
 
-  test("gives a partial provider refund only to the canonical authority", async () => {
+  it("gives a partial provider refund only to the canonical authority", async () => {
     const run = runHarness({
       observed: chargeMoneyWith({
         refunds: [refundObservation({ amount: gbp(40), status: "completed" })],
@@ -87,7 +87,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     await expectReviewUnchanged(run);
   });
 
-  test("still requires review until returned money is recorded", async () => {
+  it("still requires review until returned money is recorded", async () => {
     const run = runHarness({
       existingReview: { kind: "partially_returned_obligation" },
       observed: chargeMoney(),
@@ -96,12 +96,12 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     await expectReviewUnchanged(run);
   });
 
-  test("a completed refresh retires an obligation review", async () => {
+  it("a completed refresh retires an obligation review", async () => {
     await expectCompletedReviewRetired("partially_returned_obligation");
     await expectCompletedReviewRetired("shared_reference");
   });
 
-  test("a recorded return retires its review while a sibling remains", async () => {
+  it("a recorded return retires its review while a sibling remains", async () => {
     const run = runHarness({
       existingReview: { kind: "partially_returned_obligation" },
       ledger: (references) => refundLedgerResult(references),

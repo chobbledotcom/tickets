@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { countRows, execute } from "#db/client.ts";
 import {
   getGroupPackagePrices,
@@ -43,7 +43,7 @@ const customListing = (name: string) => ({
 });
 
 describeWithEnv("catalog import persistence", { db: true }, () => {
-  test("stores a package listing's free price, default quantity, and day price", async () => {
+  it("stores a package listing's free price, default quantity, and day price", async () => {
     const group = await createTestGroup({
       isPackage: true,
       name: "Day bundle",
@@ -69,7 +69,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     );
   });
 
-  test("refuses package-only values when a listing joins a regular group", async () => {
+  it("refuses package-only values when a listing joins a regular group", async () => {
     const group = await createTestGroup({ name: "Ordinary group" });
     const message = importRefusal(
       await importCatalog({
@@ -93,7 +93,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     expect(await getGroupPackagePrices(group.id)).toEqual([]);
   });
 
-  test("does not import attachment storage fields", async () => {
+  it("does not import attachment storage fields", async () => {
     const id = await importedId({
       kind: "listing",
       listing: { maxAttendees: 2, name: "No copied files" },
@@ -105,7 +105,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     expect(listing?.attachmentUrl).toBe("");
   });
 
-  test("writes every resolved parent edge", async () => {
+  it("writes every resolved parent edge", async () => {
     const parent = await createTestListing({ name: "Stored parent" });
     const id = await importedId({
       kind: "listing",
@@ -117,7 +117,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     expect(await listingParents.getIds(id)).toEqual([parent.id]);
   });
 
-  test("refuses package values for a group whose package flag is omitted", async () => {
+  it("refuses package values for a group whose package flag is omitted", async () => {
     const member = await createTestListing({ name: "Ordinary member" });
     const message = importRefusal(
       await importCatalog({
@@ -133,7 +133,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     ]);
   });
 
-  test("keeps a concurrent listing import from mixing group types", async () => {
+  it("keeps a concurrent listing import from mixing group types", async () => {
     const group = await createTestGroup({ name: "Import Race Group" });
     const standardInput = {
       ...testListingInput({ name: "Concurrent standard" }),
@@ -183,7 +183,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     ).toBe(1);
   });
 
-  test("propagates an unexpected catalog write error", async () => {
+  it("propagates an unexpected catalog write error", async () => {
     await execute(
       sql`CREATE TRIGGER reject_imported_listing
          BEFORE INSERT ON listings
@@ -199,7 +199,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     ).rejects.toThrow("import write failed");
   });
 
-  test("rechecks group members after importing their memberships", async () => {
+  it("rechecks group members after importing their memberships", async () => {
     const first = await createTestListing({ name: "First imported member" });
     const second = await createTestListing({ name: "Second imported member" });
     await execute(
@@ -225,7 +225,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     );
   });
 
-  test("rolls back an import when a member vanishes during its write", async () => {
+  it("rolls back an import when a member vanishes during its write", async () => {
     const member = await createTestListing({ name: "Vanishing import member" });
     await execute(
       sql`CREATE TRIGGER delete_imported_member
@@ -259,7 +259,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     ).toEqual(before);
   });
 
-  test("rolls back when a parent listing vanishes during import", async () => {
+  it("rolls back when a parent listing vanishes during import", async () => {
     const parent = await createTestListing({ name: "Vanishing parent" });
     // The parent is resolved from the name index before the transaction
     // opens. Once inside the transaction, the child listing INSERT fires this

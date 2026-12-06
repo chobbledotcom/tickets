@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { adjustListingIncome } from "#db/listings/aggregates.ts";
@@ -23,7 +23,7 @@ describeWithEnv(
   "server (admin ledger account statements)",
   { db: true },
   () => {
-    test("renders an account statement with a running balance", async () => {
+    it("renders an account statement with a running balance", async () => {
       const { attendeeId, listingId } = await seededSale("Gala", 2500);
       const html = await ledgerPageHtml(`/admin/ledger/attendee/${attendeeId}`);
       // The attendee's own label heads the page; a fully-paid sale nets to zero.
@@ -40,7 +40,7 @@ describeWithEnv(
       assert(!html.includes(`/admin/ledger?listing=${listingId}`));
     });
 
-    test("renders a revenue listing's statement", async () => {
+    it("renders a revenue listing's statement", async () => {
       const { attendeeId, listingId } = await seededSale("Workshop", 4000);
       const response = await adminGet(`/admin/ledger/revenue/${listingId}`);
       expect(response.status).toBe(200);
@@ -53,7 +53,7 @@ describeWithEnv(
       ]);
     });
 
-    test("links a service event's money change to the service event page", async () => {
+    it("links a service event's money change to the service event page", async () => {
       const hold = await createServicingHold({ name: "Boiler Service" });
       await postAttendeePayment(hold.id, "9.00");
       const html = await ledgerPageHtml(`/admin/ledger/attendee/${hold.id}`);
@@ -64,7 +64,7 @@ describeWithEnv(
       assert(!html.includes(`/admin/attendees/${hold.id}`));
     });
 
-    test("renders a listing's servicing-cost statement", async () => {
+    it("renders a listing's servicing-cost statement", async () => {
       // The cost account is row-backed like revenue, so the registry gives it a
       // statement route too (it used to 404 as an unregistered type).
       const { listingId } = await seededSale("Workshop", 4000);
@@ -83,14 +83,14 @@ describeWithEnv(
       assertStringIncludes(await response.text(), "Workshop");
     });
 
-    test("falls back to 'Modifier #<id>' when no modifier row exists", async () => {
+    it("falls back to 'Modifier #<id>' when no modifier row exists", async () => {
       await postModifierLeg({ delta: 500, modifierId: 1 });
       const html = await ledgerPageHtml("/admin/ledger/modifier/1");
       // No modifier row exists, so the account falls back to "Modifier #1".
       assertStringIncludes(html, "Modifier #1");
     });
 
-    test("renders the singleton card/bank statement", async () => {
+    it("renders the singleton card/bank statement", async () => {
       await seededSale();
       const response = await adminGet("/admin/ledger/external/world");
       expect(response.status).toBe(200);
@@ -98,7 +98,7 @@ describeWithEnv(
       assertStringIncludes(html, "Card / bank");
     });
 
-    test("renders the booking-fee income statement", async () => {
+    it("renders the booking-fee income statement", async () => {
       // A booking-fee leg lands on fee_income:booking via a real refund's reversal
       // is not needed — just assert the singleton page renders for the account.
       const response = await adminGet("/admin/ledger/fee_income/booking");
@@ -107,7 +107,7 @@ describeWithEnv(
       assertStringIncludes(html, "Order fees");
     });
 
-    test("renders the writeoff contra-revenue statement", async () => {
+    it("renders the writeoff contra-revenue statement", async () => {
       // A manual income correction posts a leg against writeoff:default, so its
       // statement must resolve (the singleton's label is admin.ledger.account.writeoff).
       const listing = await createTestListing({
@@ -125,7 +125,7 @@ describeWithEnv(
       ]);
     });
 
-    test("includes a refunded attendee's reversal legs in their statement", async () => {
+    it("includes a refunded attendee's reversal legs in their statement", async () => {
       const listing = await createTestListing({
         maxAttendees: 10,
         name: "Refundable",

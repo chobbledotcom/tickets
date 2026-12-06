@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import type { Field } from "#shared/forms/field.ts";
 import { expectStatus } from "#test-utils/assertions.ts";
 import {
@@ -42,13 +42,13 @@ describe("test-utils — error paths & contracts", () => {
   });
 
   describe("expectStatus", () => {
-    test("returns the response when status matches", () => {
+    it("returns the response when status matches", () => {
       const response = new Response("ok", { status: 200 });
       const result = expectStatus(200)(response);
       expect(result).toBe(response);
     });
 
-    test("works with different status codes", () => {
+    it("works with different status codes", () => {
       const response = new Response(null, { status: 404 });
       const result = expectStatus(404)(response);
       expect(result).toBe(response);
@@ -56,13 +56,13 @@ describe("test-utils — error paths & contracts", () => {
   });
 
   describe("errorResponse", () => {
-    test("creates a response factory with given status", () => {
+    it("creates a response factory with given status", () => {
       const make500 = errorResponse(500);
       const response = make500("Internal Server Error");
       expect(response.status).toBe(500);
     });
 
-    test("includes the error message in the response body", async () => {
+    it("includes the error message in the response body", async () => {
       const make400 = errorResponse(400);
       const response = make400("Bad Request");
       const body = await response.text();
@@ -71,7 +71,7 @@ describe("test-utils — error paths & contracts", () => {
   });
 
   describe("loginAsAdmin error path", () => {
-    test("throws when CSRF token cannot be obtained from login response", async () => {
+    it("throws when CSRF token cannot be obtained from login response", async () => {
       // createTestDb without setup means no admin password exists
       // so login will fail and no session cookie is set
       await createTestDb();
@@ -86,7 +86,7 @@ describe("test-utils — error paths & contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("falls back to loginAsAdmin when cached admin session is cleared", async () => {
+    it("falls back to loginAsAdmin when cached admin session is cleared", async () => {
       // Clear testSession and cachedAdminSession, but leave db working
       resetTestSession();
       invalidateTestDbCache();
@@ -102,14 +102,14 @@ describe("test-utils — error paths & contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("createTestListing throws on validation failure when name is empty", async () => {
+    it("createTestListing throws on validation failure when name is empty", async () => {
       // Empty name triggers validation failure, returning 400 instead of 302
       await expect(createTestListing({ name: "" })).rejects.toThrow(
         "Failed to create listing: 400",
       );
     });
 
-    test("authenticatedFormRequest throws on non-302 response via update", async () => {
+    it("authenticatedFormRequest throws on non-302 response via update", async () => {
       // Update with empty name triggers validation failure.
       // The update handler returns a 200 error page (not 302) on validation failure.
       const listing = await createTestListing();
@@ -124,7 +124,7 @@ describe("test-utils — error paths & contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("preserves existing unitPrice when update does not specify unitPrice", async () => {
+    it("preserves existing unitPrice when update does not specify unitPrice", async () => {
       // Create listing with a unit price
       const listing = await createTestListing({ unitPrice: 2500 });
       expect(listing.unitPrice).toBe(2500);
@@ -134,7 +134,7 @@ describe("test-utils — error paths & contracts", () => {
       expect(updated.maxAttendees).toBe(50);
     });
 
-    test("preserves existing closesAt when update does not specify closesAt", async () => {
+    it("preserves existing closesAt when update does not specify closesAt", async () => {
       const listing = await createTestListing({ closesAt: "2099-06-15T14:30" });
       expect(listing.closesAt).toBe("2099-06-15T14:30:00.000Z");
       const updated = await updateTestListing(listing.id, { maxAttendees: 50 });
@@ -148,7 +148,7 @@ describe("test-utils — error paths & contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("creates listing without thankYouUrl using ?? empty string fallback", async () => {
+    it("creates listing without thankYouUrl using ?? empty string fallback", async () => {
       const listing = await createTestListing({ thankYouUrl: undefined });
       expect(listing.id).toBeGreaterThan(0);
       // thankYouUrl: undefined triggers the default empty string
@@ -161,7 +161,7 @@ describe("test-utils — error paths & contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("throws when listing is deactivated", async () => {
+    it("throws when listing is deactivated", async () => {
       const listing = await createTestListing();
       await deactivateTestListing(listing.id);
       await expect(
@@ -174,7 +174,7 @@ describe("test-utils — error paths & contracts", () => {
       ).rejects.toThrow("Failed to create attendee");
     });
 
-    test("throws when form submission returns error status (listing at capacity)", async () => {
+    it("throws when form submission returns error status (listing at capacity)", async () => {
       const listing = await createTestListing({
         maxAttendees: 1,
         maxQuantity: 1,
@@ -203,7 +203,7 @@ describe("test-utils — error paths & contracts", () => {
       await createTestDbWithSetup();
     });
 
-    test("throws when listing does not exist", async () => {
+    it("throws when listing does not exist", async () => {
       await expect(
         updateTestListing(99999, { maxAttendees: 50 }),
       ).rejects.toThrow("Listing not found: 99999");
@@ -211,12 +211,12 @@ describe("test-utils — error paths & contracts", () => {
   });
 
   describe("strictly covered utility contracts", () => {
-    test("priceFormValue formats minor units for form submission", () => {
+    it("priceFormValue formats minor units for form submission", () => {
       expect(priceFormValue(1234)).toBe("12.34");
       expect(priceFormValue(0)).toBe("0.00");
     });
 
-    test("withRandomBytes pads missing deterministic bytes with zero", () => {
+    it("withRandomBytes pads missing deterministic bytes with zero", () => {
       withRandomBytes([7])(() => {
         const bytes = new Uint8Array(3);
         crypto.getRandomValues(bytes);
@@ -224,14 +224,14 @@ describe("test-utils — error paths & contracts", () => {
       });
     });
 
-    test("validEmail rejects invalid fixture addresses", () => {
+    it("validEmail rejects invalid fixture addresses", () => {
       expect(validEmail("person@example.com")).toBe("person@example.com");
       expect(() => validEmail("not an address")).toThrow(
         "Test fixture is not a valid email",
       );
     });
 
-    test("expectInvalidForm only accepts invalid form data", () => {
+    it("expectInvalidForm only accepts invalid form data", () => {
       const fields: Field[] = [
         { label: "Name", name: "name", required: true, type: "text" },
       ];
@@ -240,7 +240,7 @@ describe("test-utils — error paths & contracts", () => {
       expect(() => expectInvalidForm(fields, { name: "Alice" })).toThrow();
     });
 
-    test("rejection returns the thrown error and fails on resolved promises", async () => {
+    it("rejection returns the thrown error and fails on resolved promises", async () => {
       const thrown = await rejection(Promise.reject(new Error("boom")));
 
       expect(thrown.message).toBe("boom");
@@ -249,7 +249,7 @@ describe("test-utils — error paths & contracts", () => {
       );
     });
 
-    test("migration helpers fail closed for unused members and no-op verifiers", async () => {
+    it("migration helpers fail closed for unused members and no-op verifiers", async () => {
       await expect(unusedMigrationMember()).rejects.toThrow(
         "unused migration context member called",
       );
@@ -267,7 +267,7 @@ describe("test-utils — error paths & contracts", () => {
       await context.verifyRequirement({ columns: { example: ["id"] } })();
     });
 
-    test("recording fetch records calls and falls through when respond returns null", async () => {
+    it("recording fetch records calls and falls through when respond returns null", async () => {
       const fetchMock = installRecordingFetch(() => null);
       try {
         const response = await fetch("data:text/plain,fallback");
@@ -285,7 +285,7 @@ describe("test-utils — error paths & contracts", () => {
       }
     });
 
-    test("Bunny storage stub intercepts storage URLs and leaves unrelated URLs alone", async () => {
+    it("Bunny storage stub intercepts storage URLs and leaves unrelated URLs alone", async () => {
       const seen: string[] = [];
 
       await withBunnyStorageStub(
@@ -307,7 +307,7 @@ describe("test-utils — error paths & contracts", () => {
       expect(seen).toEqual(["https://storage.bunnycdn.com/testzone/file.txt"]);
     });
 
-    test("Bunny delete capture records storage deletes and permits custom intercepts", async () => {
+    it("Bunny delete capture records storage deletes and permits custom intercepts", async () => {
       await withBunnyDeleteCapture(
         async (deletedUrls) => {
           const storageResponse = await fetch(
@@ -332,7 +332,7 @@ describe("test-utils — error paths & contracts", () => {
       );
     });
 
-    test("storage mock covers storage, CDN, and fallback fetches", async () => {
+    it("storage mock covers storage, CDN, and fallback fetches", async () => {
       await withStorageMock(async (fetchCalls) => {
         const storage = await fetch(
           "https://storage.bunnycdn.com/testzone/upload.txt",
@@ -351,7 +351,7 @@ describe("test-utils — error paths & contracts", () => {
       });
     });
 
-    test("CDN proxy helpers intercept storage URLs and restore fetch", async () => {
+    it("CDN proxy helpers intercept storage URLs and restore fetch", async () => {
       await withCdnProxy(
         () => new Response("proxied", { status: 202 }),
         async () => {
@@ -376,7 +376,7 @@ describe("test-utils — error paths & contracts", () => {
       });
     });
 
-    test("email sandbox replaces an existing fetch stub and restores all state", () => {
+    it("email sandbox replaces an existing fetch stub and restores all state", () => {
       const sandbox = emailTestSandbox();
       const original = globalThis.fetch;
 
@@ -397,7 +397,7 @@ describe("test-utils — error paths & contracts", () => {
   describe("bookedAttendee", () => {
     // A fixture whose booking was rejected would otherwise carry on and fail
     // later somewhere confusing, so it stops here and names the reason.
-    test("stops a fixture whose booking was rejected, naming why", () => {
+    it("stops a fixture whose booking was rejected, naming why", () => {
       expect(() =>
         bookedAttendee({
           listingIds: [],

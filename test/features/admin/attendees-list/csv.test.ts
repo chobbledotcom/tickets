@@ -5,7 +5,7 @@
 
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getAllActivityLog } from "#db/activity-log.ts";
 import { ATTENDEES_PAGE_SIZE } from "#db/attendees/queries.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -30,7 +30,7 @@ const csvBody = async (query = ""): Promise<string> =>
 
 describeWithEnv("the attendees CSV export", { db: true }, () => {
   describe("GET /admin/attendees/csv", () => {
-    test("exports matching attendees with their listing as CSV", async () => {
+    it("exports matching attendees with their listing as CSV", async () => {
       const listing = await makeListing("Gala Night");
       await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
       const response = await adminGet("/admin/attendees/csv");
@@ -39,20 +39,20 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       expectIncludesAll(csv, ["Alice", "alice@example.com", "Gala Night"]);
     });
 
-    test("includes every attendee when no listing is chosen", async () => {
+    it("includes every attendee when no listing is chosen", async () => {
       await seedListingFilterPair();
       const csv = await csvBody();
       expectIncludesAll(csv, ["AliceOne", "BobTwo"]);
     });
 
-    test("filters the export to a single listing", async () => {
+    it("filters the export to a single listing", async () => {
       const { first } = await seedListingFilterPair();
       const csv = await csvBody(`?listing=${first.id}`);
       assertStringIncludes(csv, "AliceOne");
       assert(!csv.includes("BobTwo"));
     });
 
-    test("a filtered export omits a matched attendee's other-listing bookings", async () => {
+    it("a filtered export omits a matched attendee's other-listing bookings", async () => {
       const wanted = await makeListing("Wanted Show");
       const other = await makeListing("Other Show");
       await createMultiBookingAttendee("DoubleBooker", "db@example.com", [
@@ -68,7 +68,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       expect(csv.split("\n")).toHaveLength(2);
     });
 
-    test("returns just the header when the type filter matches no listings", async () => {
+    it("returns just the header when the type filter matches no listings", async () => {
       const listing = await makeListing("Only Standard");
       await createTestAttendeeDirect(listing.id, "Lonely", "l@example.com");
       const csv = await csvBody("?type=daily");
@@ -78,7 +78,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       assertStringIncludes(csv, "Listing");
     });
 
-    test("exports only the chosen group's member listings", async () => {
+    it("exports only the chosen group's member listings", async () => {
       const { group } = await seedGroupRoster();
 
       const csv = await csvBody(`?group=${group.id}`);
@@ -86,7 +86,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       assert(!csv.includes("OutsidePerson"));
     });
 
-    test("a group export omits a matched attendee's non-member bookings", async () => {
+    it("a group export omits a matched attendee's non-member bookings", async () => {
       const { group, listings } = await seedGroupRoster();
       const door = listings[0]!;
       const other = await makeListing("Other Show");
@@ -105,7 +105,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       expect(csv.split("\n")).toHaveLength(4);
     });
 
-    test("a group export for an empty group returns just the header", async () => {
+    it("a group export for an empty group returns just the header", async () => {
       await seedListingFilterPair();
       const group = await createTestGroup({ name: "Empty group" });
       const csv = await csvBody(`?group=${group.id}`);
@@ -113,7 +113,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       assertStringIncludes(csv, "Listing");
     });
 
-    test("keeps reading pages until it has every booking", async () => {
+    it("keeps reading pages until it has every booking", async () => {
       const listing = await createTestListing({
         maxAttendees: ATTENDEES_PAGE_SIZE * 3,
       });
@@ -127,7 +127,7 @@ describeWithEnv("the attendees CSV export", { db: true }, () => {
       expect(rows).toBe(total);
     });
 
-    test("notes that the attendee list was exported", async () => {
+    it("notes that the attendee list was exported", async () => {
       const listing = await makeListing("Gala Night");
       await createTestAttendeeDirect(listing.id, "Alice", "alice@example.com");
       await csvBody();

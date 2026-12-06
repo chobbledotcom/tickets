@@ -7,7 +7,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import {
   assignListingsToGroup,
@@ -30,7 +30,7 @@ const createCustomisableMember = (name: string) =>
   createTestListing({ customisableDays: true, dayPrices: { 1: 100 }, name });
 
 describeWithEnv("db > groups > membership writes", { db: true }, () => {
-  test("adding several listings at once records every one of them", async () => {
+  it("adding several listings at once records every one of them", async () => {
     const group = await createTestGroup({ name: "Bulk Add Group" });
     const one = await createTestListing({ name: "Bulk One" });
     const two = await createTestListing({ name: "Bulk Two" });
@@ -41,7 +41,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(two.id)).toEqual([group.id]);
   });
 
-  test("a vanished listing rejects the whole batch", async () => {
+  it("a vanished listing rejects the whole batch", async () => {
     const group = await createTestGroup({ name: "Vanished Batch Group" });
     const remaining = await createTestListing({ name: "Remaining Batch Row" });
 
@@ -54,7 +54,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(remaining.id)).toEqual([]);
   });
 
-  test("a vanished group rejects the batch with its own message", async () => {
+  it("a vanished group rejects the batch with its own message", async () => {
     const listing = await createTestListing({ name: "Groupless Member" });
 
     expect(await assignListingsToGroup([listing.id], 999_999)).toBe(
@@ -63,7 +63,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 
-  test("an incompatible batch adds none of its listings", async () => {
+  it("an incompatible batch adds none of its listings", async () => {
     const group = await createTestGroup({ name: "Mixed Batch Group" });
     const standard = await createTestListing({ name: "Standard Member" });
     const daily = await createTestListing({
@@ -80,7 +80,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(daily.id)).toEqual([]);
   });
 
-  test("adding no listings touches nothing", async () => {
+  it("adding no listings touches nothing", async () => {
     const group = await createTestGroup({ name: "Bulk Empty Group" });
     const listing = await createTestListing({ name: "Bulk Untouched" });
 
@@ -89,7 +89,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 
-  test("adding to a package rechecks fresh member rules", async () => {
+  it("adding to a package rechecks fresh member rules", async () => {
     const packageGroup = await createTestGroup({
       isPackage: true,
       name: "Fresh Package Rules",
@@ -122,7 +122,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(addOn.id)).toEqual([]);
   });
 
-  test("a hidden package refuses a member that offers add-ons", async () => {
+  it("a hidden package refuses a member that offers add-ons", async () => {
     const group = await createHiddenPackageGroup("Hidden Package Rules");
     const { parent } = await makeParent({
       children: [{ name: "Hidden Package Child" }],
@@ -135,7 +135,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(parent.id)).toEqual([]);
   });
 
-  test("a customisable-days group refuses a fixed-length listing", async () => {
+  it("a customisable-days group refuses a fixed-length listing", async () => {
     const group = await createTestGroup({ name: "Customisable Length Group" });
     const customisable = await createCustomisableMember("Customisable Member");
     const fixed = await createTestListing({ name: "Fixed Member" });
@@ -147,7 +147,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(fixed.id)).toEqual([]);
   });
 
-  test("a fixed-length group refuses a customisable-days listing", async () => {
+  it("a fixed-length group refuses a customisable-days listing", async () => {
     const group = await createTestGroup({ name: "Fixed Length Group" });
     const fixed = await createTestListing({ name: "Fixed Member" });
     const customisable = await createCustomisableMember("Customisable Member");
@@ -159,7 +159,7 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(customisable.id)).toEqual([]);
   });
 
-  test("adding to a deleted group reports the missing group", async () => {
+  it("adding to a deleted group reports the missing group", async () => {
     const listing = await createTestListing({ name: "Missing Group Member" });
 
     expect(await assignListingsToGroup([listing.id], 999_999)).toBe(
@@ -168,13 +168,13 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 
-  test("setting a deleted group reports the missing group", async () => {
+  it("setting a deleted group reports the missing group", async () => {
     expect(await setGroupListings([], 999_999)).toBe(
       t("error.selected_group_deleted"),
     );
   });
 
-  test("setting no listings removes every member", async () => {
+  it("setting no listings removes every member", async () => {
     const group = await createTestGroup({ name: "Cleared Set Group" });
     const listing = await createTestListing({
       groupId: group.id,

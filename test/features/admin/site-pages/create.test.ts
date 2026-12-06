@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sitePages } from "#db/site-pages.ts";
 import { sql } from "#db/sql.ts";
@@ -16,7 +16,7 @@ import { BASE, create, findPage } from "./helpers.ts";
 
 describeWithEnv("server (admin site pages)", { db: true }, () => {
   describe("create", () => {
-    test("creates a page and redirects to its editor", async () => {
+    it("creates a page and redirects to its editor", async () => {
       const response = await create("about");
       expectRedirect(response);
       expectFlash(response, "Page created", true);
@@ -24,7 +24,7 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       expect(await wasActivityLogged("Page 'Name about' created")).toBe(true);
     });
 
-    test("rolls back the page when activity logging fails", async () => {
+    it("rolls back the page when activity logging fails", async () => {
       await getDb().execute(sql`
         CREATE TRIGGER fail_page_activity_log
         BEFORE INSERT ON activity_log
@@ -43,19 +43,19 @@ describeWithEnv("server (admin site pages)", { db: true }, () => {
       );
     });
 
-    test("rejects a missing slug", async () => {
+    it("rejects a missing slug", async () => {
       const { response } = await adminFormPost(BASE, { name: "No Slug" });
       expectRedirect(response);
       expect((await sitePages.getAll()).length).toBe(0);
     });
 
-    test("rejects a reserved slug", async () => {
+    it("rejects a reserved slug", async () => {
       const response = await create("contact");
       expectRedirect(response);
       expect((await sitePages.getAll()).length).toBe(0);
     });
 
-    test("rejects a duplicate slug", async () => {
+    it("rejects a duplicate slug", async () => {
       await create("dup");
       const response = await create("dup");
       expectErrorFlash(response, "already in use by a listing, group, or page");

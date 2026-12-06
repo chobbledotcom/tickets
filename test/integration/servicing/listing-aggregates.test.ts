@@ -16,7 +16,7 @@
  *   - `booked_quantity` keeps counting every quantity > 0 row regardless of kind.
  */
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import {
   getListingWithCount,
@@ -45,30 +45,30 @@ const createHoldAndInvalidate = async (quantity: number) => {
 };
 
 describe("servicing §10 — tickets_count predicate excludes servicing by kind", () => {
-  test("TICKET_COUNTS_PREDICATE gates on kind='attendee' (mutation: dropping it counts servicing as tickets)", () => {
+  it("TICKET_COUNTS_PREDICATE gates on kind='attendee' (mutation: dropping it counts servicing as tickets)", () => {
     expect(TICKET_COUNTS_PREDICATE.sql).toMatch(/kind\s*=\s*'attendee'/);
     expect(TICKET_COUNTS_PREDICATE.sql).toMatch(/quantity\s*>\s*0/);
   });
 });
 
 describeWithEnv("servicing §10 — listing aggregates", { db: true }, () => {
-  test("booked_quantity includes servicing holds (this is what blocks capacity)", async () => {
+  it("booked_quantity includes servicing holds (this is what blocks capacity)", async () => {
     const listing = await createHoldAndInvalidate(3);
     expect((await getListingWithCount(listing.id))?.attendeeCount).toBe(3);
   });
 
-  test("tickets_count excludes servicing holds (servicing is not a ticket)", async () => {
+  it("tickets_count excludes servicing holds (servicing is not a ticket)", async () => {
     const listing = await createHoldAndInvalidate(3);
     expect((await getListingWithCount(listing.id))?.ticketsCount).toBe(0);
   });
 
-  test("income is unaffected by servicing holds (servicing is free)", async () => {
+  it("income is unaffected by servicing holds (servicing is free)", async () => {
     const listing = await createHoldAndInvalidate(3);
     // Income projects from the ledger; a servicing hold posts no sale leg (§22).
     expect(await accountBalance(revenueAccount(listing.id))).toBe(0);
   });
 
-  test("aggregate recompute matches the triggers (recalc never re-introduces servicing into tickets_count)", async () => {
+  it("aggregate recompute matches the triggers (recalc never re-introduces servicing into tickets_count)", async () => {
     const listing = await createHoldAndInvalidate(3);
     // The hold books 3 places and sells no ticket, so the recompute and the
     // triggers that carry it back must both keep servicing out of tickets.

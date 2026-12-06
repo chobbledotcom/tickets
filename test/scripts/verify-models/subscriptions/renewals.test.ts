@@ -1,6 +1,6 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import {
   type RenewalFacts,
   renderRenewals,
@@ -29,7 +29,7 @@ const legAmounts = (
   return [legs.cashAmount, legs.saleAmount, legs.vatAmount];
 };
 
-test("renewal facts preserve observed cash, independently rounded VAT, and account attribution", async () => {
+it("renewal facts preserve observed cash, independently rounded VAT, and account attribution", async () => {
   const facts = await renewalFacts();
   expect(snapshot(facts, "normal:0")).toMatchObject({
     cashAmount: 600,
@@ -92,7 +92,7 @@ test("renewal facts preserve observed cash, independently rounded VAT, and accou
   ]);
 });
 
-test("renewal facts observe exact replay and loud conflicting replay", async () => {
+it("renewal facts observe exact replay and loud conflicting replay", async () => {
   const facts = await renewalFacts();
   const before = snapshot(facts, "normal:1", "before");
   const after = snapshot(facts, "normal:1");
@@ -111,7 +111,7 @@ test("renewal facts observe exact replay and loud conflicting replay", async () 
   ]);
 });
 
-test("renewal facts observe all identity fences and preserve ended statuses with eligible money", async () => {
+it("renewal facts observe all identity fences and preserve ended statuses with eligible money", async () => {
   const facts = await renewalFacts();
   expect(
     facts.operations
@@ -139,7 +139,7 @@ test("renewal facts observe all identity fences and preserve ended statuses with
   });
 });
 
-test("renewal faults roll back a prior status and cash write before a successful retry", async () => {
+it("renewal faults roll back a prior status and cash write before a successful retry", async () => {
   const facts = await renewalFacts();
   expect(
     facts.operations
@@ -161,7 +161,7 @@ test("renewal faults roll back a prior status and cash write before a successful
   expect(legAmounts(facts, "rollback:1")).toEqual([600, 500, 100]);
 });
 
-test("renewal evidence preserves invoice identity at the full provider list limit", async () => {
+it("renewal evidence preserves invoice identity at the full provider list limit", async () => {
   const facts = await renewalFacts();
   const after = facts.snapshots.filter(
     (row) => row.attempt === "hundred:0" && row.when === "after",
@@ -178,7 +178,7 @@ test("renewal evidence preserves invoice identity at the full provider list limi
     expect(new Set(after.map((row) => row[identity])).size).toBe(100);
 });
 
-test("the exact arithmetic domain includes a real floating-point half-unit regression", async () => {
+it("the exact arithmetic domain includes a real floating-point half-unit regression", async () => {
   const facts = await renewalFacts();
   expect(facts.arithmetic).toContainEqual({
     amount: 200_000_004,
@@ -189,12 +189,12 @@ test("the exact arithmetic domain includes a real floating-point half-unit regre
   });
 });
 
-test("a stored VAT defect reaches renewal facts through the real database boundary", async () => {
+it("a stored VAT defect reaches renewal facts through the real database boundary", async () => {
   const facts = await renewalFacts("stored_vat");
   expect(legAmounts(facts, "normal:0")).toEqual([600, 500, 101]);
 });
 
-test("one stored plan survives listing edits, renewals, and owner cancellation", async () => {
+it("one stored plan survives listing edits, renewals, and owner cancellation", async () => {
   const facts = await renewalFacts();
   const first = requireValue(
     facts.journeys.find((fact) => fact.phase === "stored"),
@@ -264,7 +264,7 @@ test("one stored plan survives listing edits, renewals, and owner cancellation",
   ]);
 });
 
-test("failed checkout retries keep the observed subscription and charge on one retained booking", async () => {
+it("failed checkout retries keep the observed subscription and charge on one retained booking", async () => {
   const { failedJoins } = await renewalFacts();
   const first = requireValue(failedJoins[0], "Missing failed checkout join");
   const refunded = {
@@ -308,7 +308,7 @@ test("failed checkout retries keep the observed subscription and charge on one r
   );
 });
 
-test("provider-read evidence retains wrong and repeated targets before a later correct read", async () => {
+it("provider-read evidence retains wrong and repeated targets before a later correct read", async () => {
   const reads: RenewalFacts["reads"] = [];
   const observe = captureRead(reads, "renewal", "attempt", () =>
     Promise.resolve([]),
@@ -323,7 +323,7 @@ test("provider-read evidence retains wrong and repeated targets before a later c
   ]);
 });
 
-test("an invoice without both ledger snapshots cannot reach the checker", async () => {
+it("an invoice without both ledger snapshots cannot reach the checker", async () => {
   const facts = await renewalFacts();
   const [first, ...rest] = facts.snapshots;
   const lost = requireValue(first, "Missing renewal snapshot");
@@ -340,7 +340,7 @@ test("an invoice without both ledger snapshots cannot reach the checker", async 
   );
 });
 
-test("each rendered invoice carries its legs before and after the call", async () => {
+it("each rendered invoice carries its legs before and after the call", async () => {
   const facts = await renewalFacts();
   const rows = records(renderRenewals(facts), "InvoiceFacts").filter(
     (row) => row.attempt === "normal:1",

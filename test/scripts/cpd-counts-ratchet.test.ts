@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   checkedScans,
   countsFindings,
@@ -37,7 +37,7 @@ const scanTask = (
 const CPD = "deno run -A scripts/cpd.ts";
 
 describe("checkedScans", () => {
-  test("reads the counts file and scan name of every scan that checks a count", () => {
+  it("reads the counts file and scan name of every scan that checks a count", () => {
     expect(
       checkedScans({
         cpd:
@@ -56,13 +56,13 @@ describe("checkedScans", () => {
     ]);
   });
 
-  test("holds no scan when no task checks a count", () => {
+  it("holds no scan when no task checks a count", () => {
     expect(checkedScans({ css: `${CPD} --config cfg/jscpd.css.json` })).toEqual(
       [],
     );
   });
 
-  test("reads no counts file and no scan name when a checked scan names none", () => {
+  it("reads no counts file and no scan name when a checked scan names none", () => {
     expect(
       checkedScans({
         "cpd:no-counts": `${CPD} --config cfg/jscpd.json --scan main --update`,
@@ -76,13 +76,13 @@ describe("checkedScans", () => {
 });
 
 describe("unreadScanFindings", () => {
-  test("passes when every checked scan names a count the file holds", () => {
+  it("passes when every checked scan names a count the file holds", () => {
     expect(
       unreadScanFindings([scanTask(COUNTS_PATH, "main")], { main: 3 }),
     ).toEqual([]);
   });
 
-  test("names a task that points at another counts file", () => {
+  it("names a task that points at another counts file", () => {
     expect(
       unreadScanFindings([scanTask("cfg/other.json", "main")], { main: 3 }),
     ).toEqual([
@@ -91,14 +91,14 @@ describe("unreadScanFindings", () => {
     ]);
   });
 
-  test("names a task that gives no scan name", () => {
+  it("names a task that gives no scan name", () => {
     expect(unreadScanFindings([scanTask(COUNTS_PATH, undefined)], {})).toEqual([
       "deno.json:cpd [unread-scan]: is a scan that this check cannot read a " +
         "count for — name --counts cfg/cpd-counts.json and --scan <name>",
     ]);
   });
 
-  test("names a scan that the counts file does not hold", () => {
+  it("names a scan that the counts file does not hold", () => {
     expect(
       unreadScanFindings([scanTask(COUNTS_PATH, "specs")], { main: 3 }),
     ).toEqual([
@@ -109,26 +109,26 @@ describe("unreadScanFindings", () => {
 });
 
 describe("riseFindings", () => {
-  test("passes a scan that matches the base and one below it", () => {
+  it("passes a scan that matches the base and one below it", () => {
     expect(riseFindings({ main: 3 }, { main: 3 })).toEqual([]);
     expect(riseFindings({ main: 2 }, { main: 3 })).toEqual([]);
   });
 
-  test("names a count above the base's", () => {
+  it("names a count above the base's", () => {
     expect(riseFindings({ main: 4 }, { main: 3 })).toEqual([
       "cfg/cpd-counts.json:main [raised-count]: records 4 place(s), up from " +
         "3 — merge the duplicated code, then lower the count with --update",
     ]);
   });
 
-  test("names a scan the base does not hold", () => {
+  it("names a scan the base does not hold", () => {
     expect(riseFindings({ specs: 2 }, {})).toEqual([
       "cfg/cpd-counts.json:specs [raised-count]: records 2 place(s), up from " +
         "0 — merge the duplicated code, then lower the count with --update",
     ]);
   });
 
-  test("reports the scans in name order", () => {
+  it("reports the scans in name order", () => {
     expect(
       riseFindings({ helpers: 1, main: 1 }, {}).map((line) =>
         line.slice(0, line.indexOf(" ")),
@@ -138,7 +138,7 @@ describe("riseFindings", () => {
 });
 
 describe("countsFindings", () => {
-  test("compares the counts with the merge base's", () => {
+  it("compares the counts with the merge base's", () => {
     expect(
       countsFindings(counts({ main: 4 }), counts({ main: 3 }), []),
     ).toEqual([
@@ -147,11 +147,11 @@ describe("countsFindings", () => {
     ]);
   });
 
-  test("passes a merge base that holds no counts file", () => {
+  it("passes a merge base that holds no counts file", () => {
     expect(countsFindings(counts({ main: 4 }), undefined, [])).toEqual([]);
   });
 
-  test("holds the scan tasks to the working tree's counts", () => {
+  it("holds the scan tasks to the working tree's counts", () => {
     expect(
       countsFindings(counts({}), undefined, [scanTask(COUNTS_PATH, "main")]),
     ).toEqual([
@@ -199,14 +199,14 @@ describe("ratchetExit", () => {
     });
   };
 
-  test("passes a counts file that the base holds at the same counts", async () => {
+  it("passes a counts file that the base holds at the same counts", async () => {
     expect(await exitFor(counts({ main: 3 }), counts({ main: 3 }))).toBe(0);
     expect(output.lines).toEqual([
       "No cpd count holds more places than the merge base on origin/main.",
     ]);
   });
 
-  test("fails on a count the merge base does not hold", async () => {
+  it("fails on a count the merge base does not hold", async () => {
     expect(await exitFor(counts({ main: 4 }), counts({ main: 3 }))).toBe(1);
     expect(output.lines).toEqual([
       "cfg/cpd-counts.json:main [raised-count]: records 4 place(s), up from " +
@@ -215,7 +215,7 @@ describe("ratchetExit", () => {
     ]);
   });
 
-  test("fails on a scan task that names no count the file holds", async () => {
+  it("fails on a scan task that names no count the file holds", async () => {
     expect(await exitFor(counts({ test: 5 }), counts({ test: 5 }))).toBe(1);
     expect(output.lines).toEqual([
       "cfg/cpd-counts.json:main [missing-count]: holds no count for a scan " +
@@ -224,7 +224,7 @@ describe("ratchetExit", () => {
     ]);
   });
 
-  test("fails loudly when the merge base tree cannot be read", async () => {
+  it("fails loudly when the merge base tree cannot be read", async () => {
     const run = stubRun({
       "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
       [lsTree("base123", COUNTS_PATH)]: {
@@ -246,7 +246,7 @@ describe("ratchetExit", () => {
     );
   });
 
-  test("fails loudly when origin/main is missing", async () => {
+  it("fails loudly when origin/main is missing", async () => {
     const run = stubRun({
       "git merge-base HEAD origin/main": {
         code: 128,
@@ -266,13 +266,13 @@ describe("ratchetExit", () => {
 });
 
 describe("the committed counts", () => {
-  test("reads the counts file the scans name", async () => {
+  it("reads the counts file the scans name", async () => {
     expect(await workingCountsText()).toBe(
       await Deno.readTextFile(join(projectRoot, COUNTS_PATH)),
     );
   });
 
-  test("holds a count for every scan that a task checks", async () => {
+  it("holds a count for every scan that a task checks", async () => {
     const scans = checkedScans(await repositoryTasks());
     const names = new Set(
       scans.flatMap(({ scan }) => (scan === undefined ? [] : [scan])),

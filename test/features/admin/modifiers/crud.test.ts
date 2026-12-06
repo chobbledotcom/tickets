@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getAllModifiers } from "#db/modifiers.ts";
 import { handleRequest } from "#routes";
@@ -33,14 +33,14 @@ import {
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
   describe("GET /admin/modifiers", () => {
-    test("accessible to managers", async () => {
+    it("accessible to managers", async () => {
       const response = await awaitTestRequest("/admin/modifiers", {
         cookie: await createTestManagerSession(),
       });
       expectStatus(200)(response);
     });
 
-    test("shows empty list when no modifiers exist", async () => {
+    it("shows empty list when no modifiers exist", async () => {
       const response = await adminGet("/admin/modifiers");
       await expectHtmlResponse(
         response,
@@ -50,7 +50,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
     });
 
-    test("lists modifiers with their rule summary", async () => {
+    it("lists modifiers with their rule summary", async () => {
       await adminFormPost("/admin/modifiers", createData({ name: "Loyalty" }));
       const response = await adminGet("/admin/modifiers");
       await expectHtmlResponse(response, 200, "Loyalty", "Discount · 10%");
@@ -58,14 +58,14 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("GET /admin/modifiers/new", () => {
-    test("shows the create form", async () => {
+    it("shows the create form", async () => {
       const response = await adminGet("/admin/modifiers/new");
       await expectHtmlResponse(response, 200, "Add Modifier", "Direction");
     });
   });
 
   describe("POST /admin/modifiers", () => {
-    test("creates a percentage discount modifier", async () => {
+    it("creates a percentage discount modifier", async () => {
       await expectCreated(createData());
       const modifier = await lastModifier();
       expect(modifier.name).toBe("Early bird");
@@ -75,7 +75,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(await storedFeatureEnabled("modifiers")).toBe(true);
     });
 
-    test("does not create a modifier when enabling the feature fails", async () => {
+    it("does not create a modifier when enabling the feature fails", async () => {
       await enableFeature("modifiers");
       await expect(
         withFeatureWriteFailure(async () => {
@@ -85,7 +85,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect(await getAllModifiers()).toEqual([]);
     });
 
-    test("creates an inactive modifier when the toggle is cleared", async () => {
+    it("creates an inactive modifier when the toggle is cleared", async () => {
       const data = createData();
       // Omitting `active` mirrors an unchecked checkbox.
       const { active: _omit, ...withoutActive } = data;
@@ -248,7 +248,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ],
     ]);
 
-    test("creates a percentage charge above 100", async () => {
+    it("creates a percentage charge above 100", async () => {
       await expectCreated(
         createData({ calcValue: "150", direction: "charge" }),
       );
@@ -256,7 +256,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expect([modifier.calcValue, modifier.direction]).toEqual([150, "charge"]);
     });
 
-    test("re-renders the create form with the validation error", async () => {
+    it("re-renders the create form with the validation error", async () => {
       const { cookie, response } = await adminFormPost(
         "/admin/modifiers",
         createData({
@@ -292,7 +292,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       };
     };
 
-    test("answers 404 when the row vanished before the save commits", async () => {
+    it("answers 404 when the row vanished before the save commits", async () => {
       const { edit, id } = await seedEdit("Vanishing");
       using _update = stub(modifierRecord, "update", () =>
         Promise.resolve({ kind: "not-found" as const }),
@@ -306,7 +306,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       expectStatus(404)(response);
     });
 
-    test("re-renders the edit page with the record's refusal", async () => {
+    it("re-renders the edit page with the record's refusal", async () => {
       const { edit, id } = await seedEdit("Refused");
       using _update = stub(modifierRecord, "update", () =>
         Promise.resolve({

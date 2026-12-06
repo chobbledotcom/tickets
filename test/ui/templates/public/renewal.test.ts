@@ -1,4 +1,4 @@
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import { renewalErrorPage } from "#templates/public/renewal.tsx";
 import { registerPublicTemplateHooks } from "#test/ui/templates/helpers.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
@@ -8,7 +8,7 @@ describe("renewal error template", () => {
   beforeAll(setupAdminPageTest);
   registerPublicTemplateHooks();
 
-  test("names the site without rendering stored markup", () => {
+  it("names the site without rendering stored markup", () => {
     const html = renewalErrorPage({ siteName: "Example <Tickets>" });
 
     expectIncludesAll(html, [

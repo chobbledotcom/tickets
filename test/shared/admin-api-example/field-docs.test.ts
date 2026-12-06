@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
   QUESTION_ANSWER_LEVELS,
@@ -76,7 +76,7 @@ const writesWithBody = (): EndpointDoc[] =>
   );
 
 describe("documented request fields", () => {
-  test("a listing create names every listing field and every linked id list", () => {
+  it("a listing create names every listing field and every linked id list", () => {
     expect(keysOf(listingCreate())).toEqual(
       sorted([
         ...wireKeys(LISTING_FIELDS),
@@ -87,13 +87,13 @@ describe("documented request fields", () => {
     );
   });
 
-  test("a listing update also takes the slug", () => {
+  it("a listing update also takes the slug", () => {
     expect(keysOf(listingUpdate())).toEqual(
       sorted([...keysOf(listingCreate()), "slug"]),
     );
   });
 
-  test("a listing create takes the registration closing time", () => {
+  it("a listing create takes the registration closing time", () => {
     expect(rowOf(listingCreate(), "closes_at")).toEqual({
       defaultJson: null,
       key: "closes_at",
@@ -102,7 +102,7 @@ describe("documented request fields", () => {
     });
   });
 
-  test("a create requires the fields its body read refuses to go without", () => {
+  it("a create requires the fields its body read refuses to go without", () => {
     const required = (path: string): string[] =>
       keysOf(rowsOf("POST", path).filter((row) => row.required));
 
@@ -117,14 +117,14 @@ describe("documented request fields", () => {
     expect(required("/api/admin/attributes")).toEqual(["name"]);
   });
 
-  test("a record update requires no field and shows no default", () => {
+  it("a record update requires no field and shows no default", () => {
     const updates = RECORD_UPDATE_PATHS.flatMap((path) => rowsOf("PUT", path));
 
     expect(updates.filter((row) => row.required)).toEqual([]);
     expect(updates.filter((row) => row.defaultJson !== null)).toEqual([]);
   });
 
-  test("a create shows the value it stores for a field the body leaves out", () => {
+  it("a create shows the value it stores for a field the body leaves out", () => {
     const defaults = Object.fromEntries(
       listingCreate().map((row) => [row.key, row.defaultJson]),
     );
@@ -143,14 +143,14 @@ describe("documented request fields", () => {
     });
   });
 
-  test("a create shows the zero amount a status stores when the body leaves it out", () => {
+  it("a create shows the zero amount a status stores when the body leaves it out", () => {
     const status = rowsOf("POST", "/api/admin/attendee-statuses");
 
     expect(rowOf(status, "reservation_amount").defaultJson).toBe('"0"');
     expect(rowOf(status, "is_reservation").defaultJson).toBe("false");
   });
 
-  test("each kind of field shows the form of its value", () => {
+  it("each kind of field shows the form of its value", () => {
     const form = (key: string) => rowOf(listingCreate(), key).value;
 
     expect(form("max_attendees")).toEqual({ form: "whole_number", min: 1 });
@@ -182,7 +182,7 @@ describe("documented request fields", () => {
     ).toEqual({ form: "date" });
   });
 
-  test("a count with no smallest value of its own starts at zero", () => {
+  it("a count with no smallest value of its own starts at zero", () => {
     const { create } = specFieldDocs(
       [{ key: "seats", kind: "count" }],
       {},
@@ -199,7 +199,7 @@ describe("documented request fields", () => {
     ]);
   });
 
-  test("a rating and a web address show that they can be null", () => {
+  it("a rating and a web address show that they can be null", () => {
     const { create } = specFieldDocs(
       [
         { key: "rating", kind: "rating" },
@@ -228,7 +228,7 @@ describe("documented request fields", () => {
     ]);
   });
 
-  test("a group write names its package members by their keys", () => {
+  it("a group write names its package members by their keys", () => {
     const { create, update } = specFieldDocs(GROUP_FIELDS, {}, new Set());
     const groupCreate = rowsOf("POST", "/api/admin/groups");
 
@@ -247,7 +247,7 @@ describe("documented request fields", () => {
     });
   });
 
-  test("a question create reads its rows from the body schema", () => {
+  it("a question create reads its rows from the body schema", () => {
     expect(rowsOf("POST", "/api/admin/questions")).toEqual([
       {
         defaultJson: null,
@@ -279,7 +279,7 @@ describe("documented request fields", () => {
     ]);
   });
 
-  test("the question field list documents the rows of its body schema", () => {
+  it("the question field list documents the rows of its body schema", () => {
     const schemaRows = rowsOf("POST", "/api/admin/questions");
     const { create } = specFieldDocs(QUESTION_FIELDS, {}, new Set());
 
@@ -290,7 +290,7 @@ describe("documented request fields", () => {
     );
   });
 
-  test("an image create takes the file, and an update takes the linked records", () => {
+  it("an image create takes the file, and an update takes the linked records", () => {
     const create = rowsOf("POST", "/api/admin/images");
     const update = rowsOf("PUT", "/api/admin/images/:imageId");
 
@@ -306,7 +306,7 @@ describe("documented request fields", () => {
     });
   });
 
-  test("a site page update takes a parent page id or null", () => {
+  it("a site page update takes a parent page id or null", () => {
     const update = rowsOf("PUT", "/api/admin/site-pages/:pageId");
 
     expect(rowOf(update, "parent").value).toEqual({
@@ -318,7 +318,7 @@ describe("documented request fields", () => {
     );
   });
 
-  test("a link write requires the record it names", () => {
+  it("a link write requires the record it names", () => {
     const link = rowsOf("POST", "/api/admin/external-sources/:sourceId/links");
 
     expect(link.map((row) => [row.key, row.required])).toEqual([
@@ -329,7 +329,7 @@ describe("documented request fields", () => {
     ]);
   });
 
-  test("every documented write with a body names its fields", () => {
+  it("every documented write with a body names its fields", () => {
     const withoutFields = writesWithBody()
       .filter((endpoint) => endpoint.fields === undefined)
       .map((endpoint) => `${endpoint.method} ${endpoint.path}`);
@@ -337,7 +337,7 @@ describe("documented request fields", () => {
     expect(withoutFields).toEqual([]);
   });
 
-  test("an attendee create names every key the server reads and requires the name and the lines", () => {
+  it("an attendee create names every key the server reads and requires the name and the lines", () => {
     const rows = rowsOf("POST", "/api/admin/attendees");
 
     expect(keysOf(rows)).toEqual([
@@ -363,7 +363,7 @@ describe("documented request fields", () => {
     ]);
   });
 
-  test("an attendee update requires nothing and leaves out the keys that name the booking", () => {
+  it("an attendee update requires nothing and leaves out the keys that name the booking", () => {
     const rows = rowsOf("PUT", "/api/admin/attendees/:attendeeId");
 
     expect(keysOf(rows)).not.toContain("created");
@@ -380,7 +380,7 @@ describe("documented request fields", () => {
     });
   });
 
-  test("a fixed page update takes the content the server reads", () => {
+  it("a fixed page update takes the content the server reads", () => {
     for (const name of ["home", "contact", "terms"]) {
       expect(rowsOf("PUT", `/api/admin/site-pages/${name}`)).toEqual([
         { defaultJson: null, key: "content", required: false, value: TEXT },
@@ -388,7 +388,7 @@ describe("documented request fields", () => {
     }
   });
 
-  test("every key of an example body is a documented field", () => {
+  it("every key of an example body is a documented field", () => {
     const strays = writesWithBody().flatMap((endpoint) => {
       const keys = keysOf(endpoint.fields ?? []);
       const sent = Object.keys(JSON.parse(endpoint.request ?? "{}"));
@@ -402,7 +402,7 @@ describe("documented request fields", () => {
     expect(strays).toEqual([]);
   });
 
-  test("every example body holds the fields its write requires", () => {
+  it("every example body holds the fields its write requires", () => {
     const missing = writesWithBody().flatMap((endpoint) => {
       const sent = Object.keys(JSON.parse(endpoint.request ?? "{}"));
       return (endpoint.fields ?? [])
@@ -413,13 +413,13 @@ describe("documented request fields", () => {
     expect(missing).toEqual([]);
   });
 
-  test("a body schema of an unknown type stops the docs", () => {
+  it("a body schema of an unknown type stops the docs", () => {
     expect(() => schemaRows(v.object({ when: v.date() }))).toThrow(
       "No documented value form for a date schema",
     );
   });
 
-  test("a body that is not an object stops the docs", () => {
+  it("a body that is not an object stops the docs", () => {
     expect(() => schemaRows(v.string())).toThrow(
       "A documented body must be an object, not string",
     );

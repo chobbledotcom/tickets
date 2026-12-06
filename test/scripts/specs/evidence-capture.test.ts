@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { isAllowedEvidenceRequest } from "#scripts/specs/evidence/browser.ts";
 import { defineEvidenceCapture } from "#scripts/specs/evidence/capture-flow.ts";
 import type { EvidenceCaptureDeclaration } from "#scripts/specs/evidence/schema.ts";
@@ -225,7 +225,7 @@ const errorMessages = (error: unknown): string[] =>
     : [String(error)];
 
 describe("Cucumber evidence browser boundary", () => {
-  test("allows only the scenario server and inline data", () => {
+  it("allows only the scenario server and inline data", () => {
     const baseUrl = "http://127.0.0.1:3100";
     expect(isAllowedEvidenceRequest(baseUrl, `${baseUrl}/admin/`)).toBe(true);
     expect(
@@ -238,7 +238,7 @@ describe("Cucumber evidence browser boundary", () => {
 });
 
 describe("Cucumber evidence capture", () => {
-  test("captures the declared page through the shared browser lifecycle", async () => {
+  it("captures the declared page through the shared browser lifecycle", async () => {
     const { calls, capture, hook, world } = captureFixture();
 
     await capture(world, hook);
@@ -287,7 +287,7 @@ describe("Cucumber evidence capture", () => {
     expectCaptureClosed(calls);
   });
 
-  test("applies the selected theme to an HTML data page", async () => {
+  it("applies the selected theme to an HTML data page", async () => {
     const { calls, capture, hook, world } = captureFixture({
       leftPages: [
         [
@@ -302,7 +302,7 @@ describe("Cucumber evidence capture", () => {
     expect(calls.styles).toEqual([":root { --test-colour: blue; }"]);
   });
 
-  test("does not inject an empty default theme into an HTML data page", async () => {
+  it("does not inject an empty default theme into an HTML data page", async () => {
     const { calls, capture, hook, world } = captureFixture({
       leftPages: [
         [
@@ -318,7 +318,7 @@ describe("Cucumber evidence capture", () => {
     expect(calls.styles).toEqual([]);
   });
 
-  test("uses the session the story left for a capture", async () => {
+  it("uses the session the story left for a capture", async () => {
     const { calls, capture, hook, world } = captureFixture({
       leftCookies: [[PAYMENT_RESULT_CAPTURE.id, "session=editor; Path=/"]],
     });
@@ -334,7 +334,7 @@ describe("Cucumber evidence capture", () => {
     ]);
   });
 
-  test("rejects a request blocked while the screenshot is being prepared", async () => {
+  it("rejects a request blocked while the screenshot is being prepared", async () => {
     const { calls, capture, hook, world } = captureFixture({
       blockedUrl: "https://example.com/tracker.js",
     });
@@ -346,7 +346,7 @@ describe("Cucumber evidence capture", () => {
     expectCaptureClosed(calls);
   });
 
-  test("rejects malformed owner cookies", async () => {
+  it("rejects malformed owner cookies", async () => {
     for (const cookie of ["", "=secret", "session="]) {
       const { capture, hook, world } = captureFixture({ cookie });
       await expect(capture(world, hook)).rejects.toThrow(
@@ -355,7 +355,7 @@ describe("Cucumber evidence capture", () => {
     }
   });
 
-  test("opens the address a fixed-path capture declares", async () => {
+  it("opens the address a fixed-path capture declares", async () => {
     const { calls, capture, hook, world } = captureFixture({
       declarations: [{ ...PAYMENT_RESULT_CAPTURE, path: "/admin/settings" }],
       leftPages: [],
@@ -371,7 +371,7 @@ describe("Cucumber evidence capture", () => {
     ]);
   });
 
-  test("rejects a capture whose story left no page", async () => {
+  it("rejects a capture whose story left no page", async () => {
     const { calls, capture, hook, world } = captureFixture({ leftPages: [] });
 
     await expect(capture(world, hook)).rejects.toThrow(
@@ -380,7 +380,7 @@ describe("Cucumber evidence capture", () => {
     expectCaptureClosed(calls);
   });
 
-  test("rejects a scenario without a declared capture before opening IO", async () => {
+  it("rejects a scenario without a declared capture before opening IO", async () => {
     const { calls, capture, hook, world } = captureFixture({
       feature: twoCaseFeature,
       hookPickle: 1,
@@ -392,7 +392,7 @@ describe("Cucumber evidence capture", () => {
     expect(calls.serverClosed).toBe(0);
   });
 
-  test("closes the server when the browser cannot launch", async () => {
+  it("closes the server when the browser cannot launch", async () => {
     const { calls, capture, hook, world } = captureFixture({
       launchError: new Error("browser failed"),
     });
@@ -402,7 +402,7 @@ describe("Cucumber evidence capture", () => {
     expect(calls.serverClosed).toBe(1);
   });
 
-  test("closes the context browser and server when capture fails", async () => {
+  it("closes the context browser and server when capture fails", async () => {
     const { calls, capture, hook, world } = captureFixture({
       captureError: new Error("capture failed"),
     });
@@ -411,7 +411,7 @@ describe("Cucumber evidence capture", () => {
     expectCaptureClosed(calls);
   });
 
-  test("closes the server when browser cleanup fails", async () => {
+  it("closes the server when browser cleanup fails", async () => {
     const { calls, capture, hook, world } = captureFixture({
       browserCloseError: new Error("browser close failed"),
     });
@@ -420,7 +420,7 @@ describe("Cucumber evidence capture", () => {
     expect(calls.serverClosed).toBe(1);
   });
 
-  test("reports capture and cleanup failures together", async () => {
+  it("reports capture and cleanup failures together", async () => {
     const { calls, capture, hook, world } = captureFixture({
       browserCloseError: new Error("browser close failed"),
       captureError: new Error("capture failed"),

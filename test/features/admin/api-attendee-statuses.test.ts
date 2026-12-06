@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
@@ -80,7 +80,7 @@ const expectDeleteRefused = async (
 
 describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
   describe("GET /api/admin/attendee-statuses", () => {
-    test("lists every status with its flags and reservation amount", async () => {
+    it("lists every status with its flags and reservation amount", async () => {
       await createStatus("VIP");
       await createStatus("Reserved");
 
@@ -105,7 +105,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
   });
 
   describe("GET /api/admin/attendee-statuses/:statusId", () => {
-    test("returns a single status by ID", async () => {
+    it("returns a single status by ID", async () => {
       const status = await createStatus("Walk-in");
 
       await expectStatus(apiRequest(statusPath(status.id)), 200, (row) => {
@@ -117,7 +117,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
   });
 
   describe("POST /api/admin/attendee-statuses", () => {
-    test("creates a status that the list then shows", async () => {
+    it("creates a status that the list then shows", async () => {
       await expectStatus(
         postJson(STATUSES, {
           is_paid_default: false,
@@ -141,7 +141,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       expect(all.map((status) => status.name)).toContain("Reserved");
     });
 
-    test("a new public default clears the previous one", async () => {
+    it("a new public default clears the previous one", async () => {
       await expectStatus(
         postJson(STATUSES, { is_public_default: true, name: "New default" }),
         201,
@@ -153,32 +153,32 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       expect(defaults.map((status) => status.name)).toEqual(["New default"]);
     });
 
-    test("returns error when name is missing", async () => {
+    it("returns error when name is missing", async () => {
       await expectCreateRefused({}, "name is required");
     });
 
-    test("refuses a name past the input length cap", async () => {
+    it("refuses a name past the input length cap", async () => {
       await expectCreateRefused(
         { name: "x".repeat(251) },
         "Name must be 250 characters or fewer",
       );
     });
 
-    test("refuses a flag that is not a boolean", async () => {
+    it("refuses a flag that is not a boolean", async () => {
       await expectCreateRefused(
         { is_public_default: "yes", name: "Flagged" },
         "is_public_default must be a boolean",
       );
     });
 
-    test("refuses a reservation amount that is not a string", async () => {
+    it("refuses a reservation amount that is not a string", async () => {
       await expectCreateRefused(
         { is_reservation: true, name: "Bad hold", reservation_amount: 25 },
         "reservation_amount must be a string",
       );
     });
 
-    test("refuses a paid status that is also a reservation", async () => {
+    it("refuses a paid status that is also a reservation", async () => {
       await expectApiErrorIncludes(
         postJson(STATUSES, {
           is_paid_default: true,
@@ -191,14 +191,14 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("refuses a reservation amount without the reservation flag", async () => {
+    it("refuses a reservation amount without the reservation flag", async () => {
       await expectCreateRefused(
         { name: "Hold", reservation_amount: "25%" },
         RESERVATION_ONLY,
       );
     });
 
-    test("refuses a malformed reservation amount", async () => {
+    it("refuses a malformed reservation amount", async () => {
       await expectApiErrorIncludes(
         postJson(STATUSES, {
           is_reservation: true,
@@ -212,7 +212,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
   });
 
   describe("PUT /api/admin/attendee-statuses/:statusId", () => {
-    test("updates the name", async () => {
+    it("updates the name", async () => {
       const status = await createStatus("Old name");
 
       await expectStatus(
@@ -222,7 +222,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("an update keeps a reservation's stored amount", async () => {
+    it("an update keeps a reservation's stored amount", async () => {
       const status = await createQuarterHold();
 
       await expectStatus(
@@ -235,7 +235,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("refuses clearing the only public default", async () => {
+    it("refuses clearing the only public default", async () => {
       await expectUpdateRefused(
         (await seededStatus()).id,
         { is_public_default: false },
@@ -243,7 +243,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("refuses clearing the only paid default", async () => {
+    it("refuses clearing the only paid default", async () => {
       await expectUpdateRefused(
         (await seededStatus()).id,
         { is_paid_default: false },
@@ -251,7 +251,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("refuses an amount on a status that is not a reservation", async () => {
+    it("refuses an amount on a status that is not a reservation", async () => {
       const status = await createStatus("Plain");
 
       await expectUpdateRefused(
@@ -261,7 +261,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("refuses an amount when the update turns the reservation off", async () => {
+    it("refuses an amount when the update turns the reservation off", async () => {
       const status = await createQuarterHold();
 
       await expectUpdateRefused(
@@ -273,7 +273,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
   });
 
   describe("DELETE /api/admin/attendee-statuses/:statusId", () => {
-    test("deletes a status no attendee holds", async () => {
+    it("deletes a status no attendee holds", async () => {
       const status = await createStatus("Unused");
 
       await assertJson(
@@ -284,7 +284,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       expect(await getAttendeeStatus(status.id)).toBeNull();
     });
 
-    test("refuses deleting the public default", async () => {
+    it("refuses deleting the public default", async () => {
       const seed = await seededStatus();
       await createStatus("Spare");
 
@@ -294,14 +294,14 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       );
     });
 
-    test("refuses deleting the last status", async () => {
+    it("refuses deleting the last status", async () => {
       await expectDeleteRefused(
         await seededStatus(),
         "You must keep at least one status",
       );
     });
 
-    test("refuses deleting a status attendees hold", async () => {
+    it("refuses deleting a status attendees hold", async () => {
       const status = await createStatus("In use");
       await holdStatus(status.id);
 
@@ -316,11 +316,11 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
   // reject managers too (a cookie-authenticated manager would otherwise reach
   // owner-gated operations through the API).
   describe("owner-only authorization", () => {
-    test("rejects a manager listing statuses with 403", async () => {
+    it("rejects a manager listing statuses with 403", async () => {
       await expectApiError(requestAsManager(STATUSES), 403, "Forbidden");
     });
 
-    test("rejects a manager creating a status with 403", async () => {
+    it("rejects a manager creating a status with 403", async () => {
       const res = await requestAsManager(STATUSES, {
         body: { name: "Blocked" },
         method: "POST",
@@ -331,7 +331,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
       ).not.toContain("Blocked");
     });
 
-    test("rejects a manager deleting a status with 403", async () => {
+    it("rejects a manager deleting a status with 403", async () => {
       const status = await createStatus("Locked");
       const res = await requestAsManager(statusPath(status.id), {
         method: "DELETE",

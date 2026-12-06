@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { buildBookingTree } from "#booking/build-tree.ts";
 import type { TicketListing } from "#booking/model.ts";
 import {
@@ -42,12 +42,12 @@ const soleMemberBundleLimit = (children: readonly TicketListing[]): number =>
   );
 
 describe("packageChildTicketLimits", () => {
-  test("omits members that have no children entry", () => {
+  it("omits members that have no children entry", () => {
     const ctx = packageLimitInfo([tl(1, 10)], new Map(), new Map(), new Map());
     expect(packageChildTicketLimits(ctx)).toEqual(new Map());
   });
 
-  test("omits members whose children array is empty", () => {
+  it("omits members whose children array is empty", () => {
     const ctx = packageLimitInfo(
       [tl(1, 10)],
       new Map([[1, []]]),
@@ -57,7 +57,7 @@ describe("packageChildTicketLimits", () => {
     expect(packageChildTicketLimits(ctx)).toEqual(new Map());
   });
 
-  test("sums each bookable child's own limit when there's no group sharing", () => {
+  it("sums each bookable child's own limit when there's no group sharing", () => {
     const ctx = packageLimitInfo(
       [tl(1, 100)],
       new Map([[1, [tl(2, 3), tl(3, 4)]]]),
@@ -67,7 +67,7 @@ describe("packageChildTicketLimits", () => {
     expect(packageChildTicketLimits(ctx)).toEqual(new Map([[1, 7]]));
   });
 
-  test("excludes a non-bookable child from the sum", () => {
+  it("excludes a non-bookable child from the sum", () => {
     const closedChild = { ...tl(3, 4), isClosed: true };
     const ctx = packageLimitInfo(
       [tl(1, 100)],
@@ -78,7 +78,7 @@ describe("packageChildTicketLimits", () => {
     expect(packageChildTicketLimits(ctx)).toEqual(new Map([[1, 3]]));
   });
 
-  test("caps children sharing a capped group, whether or not the parent shares it too", () => {
+  it("caps children sharing a capped group, whether or not the parent shares it too", () => {
     const children = [tl(2, 100), tl(3, 100)];
     for (const [label, groupIdsByListingId, expected] of [
       [
@@ -106,7 +106,7 @@ describe("packageChildTicketLimits", () => {
     }
   });
 
-  test("caps by the pooled limit even with only one parent-group child", () => {
+  it("caps by the pooled limit even with only one parent-group child", () => {
     // Regression: the "no parent-group children" short-circuit checks
     // shared.length === 0, not just falsiness — with exactly one such
     // child, the real pooled computation must still run.
@@ -120,7 +120,7 @@ describe("packageChildTicketLimits", () => {
     expect(packageChildTicketLimits(ctx)).toEqual(new Map([[1, 2]]));
   });
 
-  test("picks the smallest-remaining group when a child belongs to several, regardless of iteration order", () => {
+  it("picks the smallest-remaining group when a child belongs to several, regardless of iteration order", () => {
     const groupRemainingByGroupIdAscending = new Map([
       [9, 3],
       [10, 50],
@@ -145,27 +145,27 @@ describe("packageChildTicketLimits", () => {
     }
   });
 
-  test("is empty when childrenByParentId is undefined", () => {
+  it("is empty when childrenByParentId is undefined", () => {
     const ctx = packageLimitInfo([tl(1, 100)], undefined, new Map(), new Map());
     expect(packageChildTicketLimits(ctx)).toEqual(new Map());
   });
 });
 
 describe("packageBundleLimit", () => {
-  test("is limited by the package's own quantity when there are no children", () => {
+  it("is limited by the package's own quantity when there are no children", () => {
     const tree = packageTree(new Map([[1, 1]]));
     const ctx = packageLimitInfo([tl(1, 10)], new Map(), new Map(), new Map());
     expect(packageBundleLimit(tree, ctx)).toBe(10);
   });
 
-  test("a sole non-daily child constrains the bundle limit via its own ticket pool", () => {
+  it("a sole non-daily child constrains the bundle limit via its own ticket pool", () => {
     // Each package needs 2 of this member, and its sole child can only
     // supply 5 tickets total, so floor(5/2)=2 packages — tighter than the
     // package's own quantity limit (floor(100/2)=50).
     expect(soleMemberBundleLimit([tl(2, 5)])).toBe(2);
   });
 
-  test("a sole daily child is not constrained by the per-package ticket pool", () => {
+  it("a sole daily child is not constrained by the per-package ticket pool", () => {
     // Same fixture as the non-daily case above (child limit 5, packageQty
     // 2, which would floor to 2), but a daily child's own limit is already
     // governed by the parent's capacity elsewhere — it must not also be
@@ -176,7 +176,7 @@ describe("packageBundleLimit", () => {
     );
   });
 
-  test("does not apply single-child ticket pooling when a member has more than one child", () => {
+  it("does not apply single-child ticket pooling when a member has more than one child", () => {
     // Two children (not a sole child) with no group sharing: the package's
     // own quantity limit already incorporates their summed own-limits via
     // packageChildTicketLimits, so the additional single-child pool must
@@ -184,7 +184,7 @@ describe("packageBundleLimit", () => {
     expect(soleMemberBundleLimit([tl(2, 3), tl(3, 3)])).toBe(3);
   });
 
-  test("pools a shared capped group's capacity across different package members, not per-member", () => {
+  it("pools a shared capped group's capacity across different package members, not per-member", () => {
     // Two separate package members each have a sole child in the SAME
     // capped group (pool of 3). Computed per-member, each would see the
     // full pool of 3 in isolation — but together they draw from one
@@ -210,7 +210,7 @@ describe("packageBundleLimit", () => {
     expect(packageBundleLimit(tree, ctx)).toBe(1);
   });
 
-  test("pools a shared child's own stock across different package members needing the same child", () => {
+  it("pools a shared child's own stock across different package members needing the same child", () => {
     // Two separate package members each require the SAME sole child
     // listing (id 20, stock of 3). Computed per-member, each would see the
     // full stock of 3 in isolation — but together each package-set from
@@ -235,7 +235,7 @@ describe("packageBundleLimit", () => {
     expect(packageBundleLimit(tree, ctx)).toBe(1);
   });
 
-  test("blocks a member whose only child is non-bookable, unlike a member with no children at all", () => {
+  it("blocks a member whose only child is non-bookable, unlike a member with no children at all", () => {
     // A required child that's entirely unavailable right now (inactive)
     // is NOT the same as no child requirement — it must block the package
     // (0 available), not silently fall back to the member's own capacity.
@@ -252,7 +252,7 @@ describe("packageBundleLimit", () => {
 });
 
 describe("pagePackageBundleLimit", () => {
-  test("judges one package's bundle limit on a page selling several things", () => {
+  it("judges one package's bundle limit on a page selling several things", () => {
     // Package 5 needs 2 of listing 1 (7 left → 3 bundles); package 6 and the
     // standalone listing 3 must not leak into that judgement.
     const tree = buildBookingTree({
@@ -272,7 +272,7 @@ describe("pagePackageBundleLimit", () => {
     expect(pagePackageBundleLimit(tree, pkg, page)).toBe(3);
   });
 
-  test("a package with no member node on the page sells nothing", () => {
+  it("a package with no member node on the page sells nothing", () => {
     // Every member of package 5 was dropped from the page (e.g. as another
     // listing's child), so no member node exists — the limit must read 0,
     // never Math.min()'s empty-list Infinity.

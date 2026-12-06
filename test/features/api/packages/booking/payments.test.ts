@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
 import {
   apiBookPackage,
@@ -10,7 +10,7 @@ import {
 } from "#test/features/api/packages/helpers.ts";
 
 describePackageBooking(() => {
-  test("POST creates a paid checkout carrying the package id; a hidden package's items keep its name", async () => {
+  it("POST creates a paid checkout carrying the package id; a hidden package's items keep its name", async () => {
     const { setupStripe } = await import("#test-utils/settings.ts");
     const { stub } = await import("@std/testing/mock");
     const { stripePaymentProvider } = await import(

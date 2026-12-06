@@ -5,7 +5,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { withMessageGroups } from "#i18n";
@@ -97,7 +97,7 @@ const dailyFoldIntent = async (
 };
 
 describeWithEnv("paid item validation — maximums", { db: true }, () => {
-  test("refunds when two paths book one listing past its maximum together", async () => {
+  it("refunds when two paths book one listing past its maximum together", async () => {
     // Each line sits under the per-order maximum, but the order books their
     // sum, so the webhook judges the sum.
     await setupStripe();
@@ -122,7 +122,7 @@ describeWithEnv("paid item validation — maximums", { db: true }, () => {
     ]);
   });
 
-  test("books two paths whose quantities stay within the maximum together", async () => {
+  it("books two paths whose quantities stay within the maximum together", async () => {
     await setupStripe();
     const intent = await twoPathIntent(3, 2, 1);
 
@@ -135,7 +135,7 @@ describeWithEnv("paid item validation — maximums", { db: true }, () => {
     expect(validatedQuantities(result)).toEqual([2, 1]);
   });
 
-  test("completes a folded daily child whose line exceeds the date-less maximum", async () => {
+  it("completes a folded daily child whose line exceeds the date-less maximum", async () => {
     // foldChild skips the date-less max-purchasable cap for daily children —
     // their per-date availability is the authority. The webhook re-reads the
     // stored facts, so it must not refund a booking the fold allowed.
@@ -151,7 +151,7 @@ describeWithEnv("paid item validation — maximums", { db: true }, () => {
     expect(validatedQuantities(result)).toEqual([1, 5]);
   });
 
-  test("judges a folded daily child's standalone surplus against the maximum", async () => {
+  it("judges a folded daily child's standalone surplus against the maximum", async () => {
     // A bookable-alone daily child bought through its own row AND the bundle
     // folds into one line whose allocations hold only the folded share. The
     // fold owns that share's per-date availability; the standalone surplus is

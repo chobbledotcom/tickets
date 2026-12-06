@@ -14,7 +14,7 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -51,7 +51,7 @@ describeWithEnv(
   { db: true, env: ADMIN_ENV },
   () => {
     describe("GET /admin/support", () => {
-      test("shows the Support link in the Guide sub-nav", async () => {
+      it("shows the Support link in the Guide sub-nav", async () => {
         // The story proves the link is gone when the host is silent; this
         // owns the other side of that branch — the link when they listen.
         const response = await adminGet("/admin/guide");
@@ -59,7 +59,7 @@ describeWithEnv(
         assertStringIncludes(html, 'href="/admin/support"');
       });
 
-      test("renders the host's SUPPORT_PAGE_TEXT as markdown", async () => {
+      it("renders the host's SUPPORT_PAGE_TEXT as markdown", async () => {
         // The story proves the owner reads the host's words; this owns the
         // template branch that renders them (the story's runs do not count
         // towards coverage).
@@ -74,7 +74,7 @@ describeWithEnv(
         ]);
       });
 
-      test("resolves the page text's img#N reference", async () => {
+      it("resolves the page text's img#N reference", async () => {
         const image = await makeImage("HelpPoster");
         using _env = withEnv({
           SUPPORT_PAGE_TEXT: `Read the guide. ![HelpPoster](img#${image.id})`,
@@ -90,7 +90,7 @@ describeWithEnv(
     });
 
     describe("POST /admin/support", () => {
-      test("delivers to the host and replies to the site's business email", async () => {
+      it("delivers to the host and replies to the site's business email", async () => {
         await configureEmail();
         const mock = installSupportFetch();
         try {
@@ -111,7 +111,7 @@ describeWithEnv(
         }
       });
 
-      test("ignores any submitted email and sends from the business email", async () => {
+      it("ignores any submitted email and sends from the business email", async () => {
         await configureEmail();
         const mock = installSupportFetch();
         try {
@@ -125,7 +125,7 @@ describeWithEnv(
         }
       });
 
-      test("records the submission and nags on the next visit", async () => {
+      it("records the submission and nags on the next visit", async () => {
         await configureEmail();
         const mock = installSupportFetch();
         try {
@@ -142,7 +142,7 @@ describeWithEnv(
         }
       });
 
-      test("rejects a message that exceeds the maximum length", async () => {
+      it("rejects a message that exceeds the maximum length", async () => {
         // The browser's own maxlength rule blocks this send; only a crafted
         // POST can reach the server-side length check.
         await settings.update.businessEmail("owner@example.com");
@@ -157,7 +157,7 @@ describeWithEnv(
         );
       });
 
-      test("flashes an error when the message cannot be delivered", async () => {
+      it("flashes an error when the message cannot be delivered", async () => {
         await configureEmail();
         const mock = installSupportFetch({ status: 500 });
         try {
@@ -175,7 +175,7 @@ describeWithEnv(
         }
       });
 
-      test("404s when the form is not active (no business email)", async () => {
+      it("404s when the form is not active (no business email)", async () => {
         // The page renders no form in this state, so no browser could send
         // this POST; only a crafted request reaches the guard.
         const { response } = await adminFormPost("/admin/support", {
@@ -184,7 +184,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("requires a CSRF token", async () => {
+      it("requires a CSRF token", async () => {
         const cookie = await testCookie();
         const response = await handleRequest(
           mockFormRequest("/admin/support", { message: "Help" }, cookie),
@@ -197,12 +197,12 @@ describeWithEnv(
 );
 
 describeWithEnv("server (admin support, disabled)", { db: true }, () => {
-  test("GET 404s when ADMIN_EMAIL_ADDRESS is unset", async () => {
+  it("GET 404s when ADMIN_EMAIL_ADDRESS is unset", async () => {
     const response = await adminGet("/admin/support");
     expect(response.status).toBe(404);
   });
 
-  test("POST 404s when ADMIN_EMAIL_ADDRESS is unset", async () => {
+  it("POST 404s when ADMIN_EMAIL_ADDRESS is unset", async () => {
     // No page exists to render a form, so no browser could send this POST.
     using _env = withEnv({ ADMIN_EMAIL_ADDRESS: undefined });
     const { response } = await adminFormPost("/admin/support", {

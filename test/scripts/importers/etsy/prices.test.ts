@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
   fetchEtsyPrices,
@@ -27,7 +27,7 @@ const optionsOf = (fetchFn: typeof fetch, ids = ["1", "2", "1", "3"]) => ({
 });
 
 describe("Etsy price refresh", () => {
-  test("reads buyer-facing prices and deduplicates the ids", async () => {
+  it("reads buyer-facing prices and deduplicates the ids", async () => {
     const { fetch: fetchFn, sent } = captureAnswer([
       {
         currency: "GBP",
@@ -56,7 +56,7 @@ describe("Etsy price refresh", () => {
     });
   });
 
-  test("returns an empty map without an id", async () => {
+  it("returns an empty map without an id", async () => {
     const fetchFn = () => {
       throw new Error("Unexpected request");
     };
@@ -65,7 +65,7 @@ describe("Etsy price refresh", () => {
     ).toEqual(new Map());
   });
 
-  test("writes the GBP quote and reports wrong-currency and missing quotes", async () => {
+  it("writes the GBP quote and reports wrong-currency and missing quotes", async () => {
     const site = existingState({
       links: [linkRow("1", 9), linkRow("2", 10), linkRow("3", 11)],
       listings: [
@@ -122,14 +122,14 @@ describe("Etsy price refresh", () => {
     });
   });
 
-  test("refuses an answer that is not a price list", async () => {
+  it("refuses an answer that is not a price list", async () => {
     const fetchFn = () => Promise.resolve(answer({ prices: [] }));
     await expect(
       fetchEtsyPrices(optionsOf(fetchFn as typeof fetch)),
     ).rejects.toThrow(/not return a list/);
   });
 
-  test("refuses a malformed price row", async () => {
+  it("refuses a malformed price row", async () => {
     const fetchFn = () => Promise.resolve(answer([{ currency: "GBP" }]));
     await expect(
       fetchEtsyPrices(optionsOf(fetchFn as typeof fetch)),

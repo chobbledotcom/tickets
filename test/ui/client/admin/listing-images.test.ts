@@ -6,7 +6,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { afterEach, describe, it as test } from "@std/testing/bdd";
+import { afterEach, describe, it } from "@std/testing/bdd";
 import type { Window } from "happy-dom";
 import type { ChosenImage } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
@@ -136,7 +136,7 @@ const uploadHarbourAndConfirm = async (
 };
 
 describe("the listing images field", () => {
-  test("renders the pictures a refused create carried", () => {
+  it("renders the pictures a refused create carried", () => {
     const window = installDom(
       ADMIN_TEMPLATES +
         sectionHtml([storedImage(1, "Seed", "/image/seed-thumb.webp")]),
@@ -159,7 +159,7 @@ describe("the listing images field", () => {
     expectSelection(window, ["1"], ["Remove Seed"]);
   });
 
-  test("keeps each saved picture's own card, and drops it by its remove button", () => {
+  it("keeps each saved picture's own card, and drops it by its remove button", () => {
     const window = installDom(
       ADMIN_TEMPLATES +
         sectionHtml(
@@ -180,7 +180,7 @@ describe("the listing images field", () => {
     ).toEqual(["/admin/listing/1/images/5"]);
   });
 
-  test("offers no handles or arrows on saved pictures when the site is read-only", () => {
+  it("offers no handles or arrows on saved pictures when the site is read-only", () => {
     using _readOnly = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const html = sectionHtml(
       [storedImage(4, "Seed", ""), storedImage(5, "Other", "")],
@@ -198,7 +198,7 @@ describe("the listing images field", () => {
     ).toEqual([]);
   });
 
-  test("refuses a stored picture whose id is not a positive number", () => {
+  it("refuses a stored picture whose id is not a positive number", () => {
     installDom(
       ADMIN_TEMPLATES +
         sectionHtml([storedImage(4, "Seed", "/image/seed-thumb.webp")]).replace(
@@ -210,7 +210,7 @@ describe("the listing images field", () => {
     expect(() => initListingImages()).toThrow("invalid stored image id: abc");
   });
 
-  test("keeps a stored picture without a thumbnail by its remove control", () => {
+  it("keeps a stored picture without a thumbnail by its remove control", () => {
     const window = installDom(
       ADMIN_TEMPLATES + sectionHtml([storedImage(5, "No Thumb", "")]),
     );
@@ -222,7 +222,7 @@ describe("the listing images field", () => {
     expectSelection(window, ["5"], ["Remove No Thumb"]);
   });
 
-  test("adds the marked pictures in the order they were marked", async () => {
+  it("adds the marked pictures in the order they were marked", async () => {
     const { dialog, window } = await mounted([twoImageList()]);
 
     const pressed = (): (string | null)[] =>
@@ -242,7 +242,7 @@ describe("the listing images field", () => {
     expect(removeLabels(window)).toEqual(["Remove Zebra", "Remove Alpha"]);
   });
 
-  test("drops a picture with its remove button", async () => {
+  it("drops a picture with its remove button", async () => {
     const { dialog, window } = await mounted([twoImageList()]);
     chose(window, "Zebra");
     chose(window, "Alpha");
@@ -257,7 +257,7 @@ describe("the listing images field", () => {
     expect(imageIdValues(window)).toEqual(["2"]);
   });
 
-  test("gives a chosen picture a drag handle, and a drop puts its input where its card now sits", async () => {
+  it("gives a chosen picture a drag handle, and a drop puts its input where its card now sits", async () => {
     const { window } = await mounted([twoImageList()]);
     chose(window, "Zebra");
     chose(window, "Alpha");
@@ -282,7 +282,7 @@ describe("the listing images field", () => {
     });
   });
 
-  test("keeps the window open and marks an uploaded picture", async () => {
+  it("keeps the window open and marks an uploaded picture", async () => {
     const { dialog, grid, window } = await mounted([
       twoImageList(),
       redirected("/admin/images/12/edit"),
@@ -312,7 +312,7 @@ describe("the listing images field", () => {
     expect(removeLabels(window)).toEqual(["Remove Harbour"]);
   });
 
-  test("shows the empty note and disables confirm for an empty library", async () => {
+  it("shows the empty note and disables confirm for an empty library", async () => {
     const { grid } = await mounted([json({ images: [] })]);
 
     expect(grid.textContent).toBe("No images yet.");
@@ -324,14 +324,14 @@ describe("the listing images field", () => {
     ).toBe(true);
   });
 
-  test("keeps an uploaded picture the refreshed library has not listed", async () => {
+  it("keeps an uploaded picture the refreshed library has not listed", async () => {
     const window = await uploadHarbourAndConfirm(uploadToStaleLibrary());
 
     expectSelection(window, ["12"], ["Remove Harbour"]);
     expect(attributesOf(window, ".listing-images-item img", "src")).toEqual([]);
   });
 
-  test("puts an uploaded picture in the form at once when the refreshed library fails", async () => {
+  it("puts an uploaded picture in the form at once when the refreshed library fails", async () => {
     const { dialog, window } = await mounted([
       twoImageList(),
       redirected("/admin/images/12/edit"),
@@ -346,7 +346,7 @@ describe("the listing images field", () => {
     expectSelection(window, ["12"], ["Remove Harbour"]);
   });
 
-  test("keeps the stored selection when the window closes without confirming", async () => {
+  it("keeps the stored selection when the window closes without confirming", async () => {
     const { dialog, window } = await mounted(
       [twoImageList()],
       [storedImage(2, "Alpha", "/image/alpha-thumb.webp")],
@@ -370,7 +370,7 @@ describe("the listing images field", () => {
     );
   });
 
-  test("shows the load note and retries after the library fails", async () => {
+  it("shows the load note and retries after the library fails", async () => {
     const { dialog, grid, window } = await mounted([
       new Response("down", { status: 500 }),
       twoImageList(),
@@ -383,7 +383,7 @@ describe("the listing images field", () => {
     expect(optionByName(window, "Alpha").textContent).toBe("Alpha");
   });
 
-  test("leaves a section without the picker template inert", () => {
+  it("leaves a section without the picker template inert", () => {
     const window = installDom(sectionHtml());
     initListingImages();
 
@@ -394,7 +394,7 @@ describe("the listing images field", () => {
     assert(window.document.querySelector("dialog.admin-modal") === null);
   });
 
-  test("uses the field's own heading as the window title", async () => {
+  it("uses the field's own heading as the window title", async () => {
     const { dialog, window } = await mounted([twoImageList()]);
 
     expect(
@@ -405,7 +405,7 @@ describe("the listing images field", () => {
     );
   });
 
-  test("raises the open window and keeps the draft when the trigger is pressed again", async () => {
+  it("raises the open window and keeps the draft when the trigger is pressed again", async () => {
     const { dialog, window } = await mounted([twoImageList()]);
     chose(window, "Zebra");
 
@@ -421,7 +421,7 @@ describe("the listing images field", () => {
     );
   });
 
-  test("gives each chosen picture a card and an input that name it", async () => {
+  it("gives each chosen picture a card and an input that name it", async () => {
     const { window } = await mounted([twoImageList()]);
     expect(part<HTMLButtonElement>(window, ".md-image-confirm").hidden).toBe(
       false,
@@ -443,7 +443,7 @@ describe("the listing images field", () => {
     });
   });
 
-  test("shows the empty note only while no picture is chosen", async () => {
+  it("shows the empty note only while no picture is chosen", async () => {
     const { window } = await mounted([twoImageList()]);
     const shown = (): { empty: boolean; list: boolean } => ({
       empty: !part<HTMLElement>(window, "[data-listing-images-empty]").hidden,
@@ -463,7 +463,7 @@ describe("the listing images field", () => {
     [[], true],
     [[storedImage(2, "Alpha", "/image/alpha-thumb.webp")], false],
   ] as const) {
-    test(`${disabled ? "disables" : "enables"} confirm after a failed load with ${stored.length} marked`, async () => {
+    it(`${disabled ? "disables" : "enables"} confirm after a failed load with ${stored.length} marked`, async () => {
       const { window } = await mounted(
         [new Response("down", { status: 500 })],
         stored,
@@ -482,7 +482,7 @@ describe("the listing images field", () => {
     ["data-image-remove-text", "image remove text"],
     ["data-image-remove-label", "image remove label"],
   ] as const) {
-    test(`refuses a field that lacks ${attribute}`, () => {
+    it(`refuses a field that lacks ${attribute}`, () => {
       const html = sectionHtml([storedImage(4, "Seed", "/image/seed.webp")]);
       installDom(
         ADMIN_TEMPLATES + html.replace(new RegExp(` ${attribute}="[^"]*"`), ""),

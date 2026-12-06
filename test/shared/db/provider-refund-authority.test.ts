@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getDb, queryOne } from "#db/client.ts";
 import {
@@ -70,7 +70,7 @@ const expectOnlyCharge = async (id: number): Promise<void> => {
 };
 
 describeWithEnv("provider refund authority persistence", { db: true }, () => {
-  test("creates ready authority in one exact upsert", async () => {
+  it("creates ready authority in one exact upsert", async () => {
     const input = createInput();
     const prepared = await prepareRefundAuthority(input);
     expect(prepared.statement.args).toHaveLength(14);
@@ -134,7 +134,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     });
   });
 
-  test("loads one authority by id or indexed reference", async () => {
+  it("loads one authority by id or indexed reference", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
 
     expect(await loadRefundAuthorityById(row.id)).toEqual(row);
@@ -145,7 +145,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     expect(await loadRefundAuthorityByReference("missing")).toBeNull();
   });
 
-  test("a duplicate reference returns its one existing authority", async () => {
+  it("a duplicate reference returns its one existing authority", async () => {
     const input = createInput();
     const first = await createOrLoadRefundAuthority(input);
     const second = await createOrLoadRefundAuthority(input);
@@ -154,7 +154,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     await expectOnlyCharge(first.id);
   });
 
-  test("an empty upsert result recovers only an exact existing authority", async () => {
+  it("an empty upsert result recovers only an exact existing authority", async () => {
     const plainInput = createInput(reference("tx-plain-recovery"));
     const plain = await createOrLoadRefundAuthority(plainInput);
     const callbackInput = {
@@ -191,7 +191,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).rejects.toThrow("Created refund authority is missing");
   });
 
-  test("creation refuses a provider with the wrong refund capability", async () => {
+  it("creation refuses a provider with the wrong refund capability", async () => {
     await expect(
       createOrLoadRefundAuthority(
         createInput(reference("pi-wrong-capability", "stripe"), ready()),
@@ -199,7 +199,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).rejects.toThrow("Refund authority facts disagree");
   });
 
-  test("one charge identity cannot be reused with different captured money", async () => {
+  it("one charge identity cannot be reused with different captured money", async () => {
     const input = createInput(reference("tx-changed-money"));
     await createOrLoadRefundAuthority(input);
 
@@ -208,7 +208,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).rejects.toThrow("Refund identity belongs to different charge facts");
   });
 
-  test("an existing charge accepts only its exact callback identity", async () => {
+  it("an existing charge accepts only its exact callback identity", async () => {
     const first = await createOrLoadRefundAuthority(
       createInput(reference("tx-first")),
     );
@@ -245,7 +245,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).rejects.toThrow("Refund callback identity belongs to another charge");
   });
 
-  test("a callback identity stays unbound while its charge is absent", async () => {
+  it("a callback identity stays unbound while its charge is absent", async () => {
     expect(
       await bindRefundCallbackIfChargeExists({
         callbackReplayIndex: "callback-one",
@@ -254,7 +254,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("callback creation refuses a collision without leaving a charge", async () => {
+  it("callback creation refuses a collision without leaving a charge", async () => {
     const first = await createOrLoadRefundAuthority({
       ...createInput(reference("tx-callback-first")),
       callbackReplayIndex: "callback-one",
@@ -269,7 +269,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     await expectOnlyCharge(first.id);
   });
 
-  test("transitions exactly the expected revision", async () => {
+  it("transitions exactly the expected revision", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
     const queries = await withRequestContext(async () => {
       enableQueryLog();
@@ -296,7 +296,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).toBeNull();
   });
 
-  test("the revision transition refuses changed currency", async () => {
+  it("the revision transition refuses changed currency", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
     await expect(
       transitionRefundAuthority(
@@ -308,14 +308,14 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).rejects.toThrow("currency changed");
   });
 
-  test("the revision transition refuses more returned than captured", async () => {
+  it("the revision transition refuses more returned than captured", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
     await expect(
       transitionRefundAuthority(row, 30, gbp(2_501), (state) => state),
     ).rejects.toThrow("refunded amount exceeds its capture");
   });
 
-  test("a later observation cannot forget money already returned", async () => {
+  it("a later observation cannot forget money already returned", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
     const observed = await transitionRefundAuthority(
       row,
@@ -332,7 +332,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     ).rejects.toThrow("amount moved backwards");
   });
 
-  test("completion changes the canonical authority once", async () => {
+  it("completion changes the canonical authority once", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
 
     const completed = await completeRefundAuthority(
@@ -352,7 +352,7 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     });
   });
 
-  test("a stale completion leaves the authority unchanged", async () => {
+  it("a stale completion leaves the authority unchanged", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
 
     expect(
@@ -366,14 +366,14 @@ describeWithEnv("provider refund authority persistence", { db: true }, () => {
     expect(await loadRefundAuthorityById(row.id)).toEqual(row);
   });
 
-  test("creation always leaves reachable ready work with zero returned", async () => {
+  it("creation always leaves reachable ready work with zero returned", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
 
     expect(row.state.kind).toBe("ready");
     expect(row.refunded).toEqual(gbp(0));
   });
 
-  test("local recording is revision fenced and cannot skip completion", async () => {
+  it("local recording is revision fenced and cannot skip completion", async () => {
     const row = await createOrLoadRefundAuthority(createInput());
     await expect(
       markRefundAuthorityRecorded(row.id, row.revision, 60),

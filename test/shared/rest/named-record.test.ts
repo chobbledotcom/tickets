@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -16,14 +16,14 @@ describe("the named record", () => {
     surface: "holidays",
   });
 
-  test("names the row, the log line, and the confirmation column by name", () => {
+  it("names the row, the log line, and the confirmation column by name", () => {
     expect(record.nameField).toBe("name");
     expect(record.logName({ name: "Logged" })).toBe("Logged");
     expect(record.nameOf({ id: 1, name: "Shown" })).toBe("Shown");
     expect(record.activityName).toBe("Widget");
   });
 
-  test("caps the name by the name field when it declares no field list", async () => {
+  it("caps the name by the name field when it declares no field list", async () => {
     expect(record.fields).toEqual([
       { key: "name", kind: "name", label: "common.name" },
     ]);
@@ -35,7 +35,7 @@ describe("the named record", () => {
     });
   });
 
-  test("keeps the field list it declares", () => {
+  it("keeps the field list it declares", () => {
     const fields = [
       { key: "name", kind: "name", label: "fields.holiday.name" },
     ] as const;

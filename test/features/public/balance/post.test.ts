@@ -1,6 +1,6 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
@@ -19,7 +19,7 @@ import { testCsrfToken } from "#test-utils/session.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describeWithEnv("server (public balance page) > POST", { db: true }, () => {
-  test("POST refuses a reservation with no real booking line", async () => {
+  it("POST refuses a reservation with no real booking line", async () => {
     await setupStripe();
     const reservation = await records.attendee_statuses.insert({
       isReservation: true,
@@ -35,7 +35,7 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(await response.text(), "no items to pay for");
   });
 
-  test("POST rejects an invalid csrf token", async () => {
+  it("POST rejects an invalid csrf token", async () => {
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
     const response = await handleRequest(
@@ -44,7 +44,7 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(await response.text(), "not valid");
   });
 
-  test("POST starts a checkout for the balance", async () => {
+  it("POST starts a checkout for the balance", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
@@ -60,7 +60,7 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(response.headers.get("location") ?? "", "http");
   });
 
-  test("POST builds a fee-free balance checkout intent for the outstanding amount", async () => {
+  it("POST builds a fee-free balance checkout intent for the outstanding amount", async () => {
     await setupStripe();
     const { attendeeId, listingId } = await createReservedAttendee(1500, {
       listingName: "Workshop Ticket",
@@ -111,7 +111,7 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     });
   });
 
-  test("POST rejects an invalid CSRF token before checkout", async () => {
+  it("POST rejects an invalid CSRF token before checkout", async () => {
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
     const response = await handleRequest(
@@ -121,14 +121,14 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(await response.text(), "not valid");
   });
 
-  test("POST shows an error when no payment provider is configured", async () => {
+  it("POST shows an error when no payment provider is configured", async () => {
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
     const response = await postPay(token);
     assertStringIncludes(await response.text(), "not valid");
   });
 
-  test("POST rejects an invalid CSRF token before checking the balance", async () => {
+  it("POST rejects an invalid CSRF token before checking the balance", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
@@ -142,7 +142,7 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     ["refuses the checkout", { error: "boom" }],
     ["gives no checkout session", null],
   ] as const) {
-    test(`POST shows an error when the provider ${answer}`, async () => {
+    it(`POST shows an error when the provider ${answer}`, async () => {
       await setupStripe();
       const attendeeId = await createReserved(1500);
       const token = await signBalanceToken(attendeeId);

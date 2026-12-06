@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import {
   everydayDailyListing,
@@ -22,7 +22,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("admin overbooking", () => {
-      test("create may overbook a full listing", async () => {
+      it("create may overbook a full listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 1,
           name: "Tiny",
@@ -39,7 +39,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(listing.id)).length).toBe(2);
       });
 
-      test("edit may overbook by raising the quantity past capacity", async () => {
+      it("edit may overbook by raising the quantity past capacity", async () => {
         const listing = await createTestListing({
           maxAttendees: 2,
           maxQuantity: 10,
@@ -67,7 +67,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(listing.id))[0]!.quantity).toBe(10);
       });
 
-      test("edit may overbook by adding a full listing", async () => {
+      it("edit may overbook by adding a full listing", async () => {
         const home = await createTestListing({
           maxAttendees: 100,
           name: "Home",
@@ -99,7 +99,7 @@ describeWithEnv(
         expect((await getAttendeesRaw(full.id)).length).toBe(2);
       });
 
-      test("warns on the form when a booking overbooks a listing", async () => {
+      it("warns on the form when a booking overbooks a listing", async () => {
         const listing = await createTestListing({
           maxAttendees: 1,
           name: "Solo",
@@ -116,7 +116,7 @@ describeWithEnv(
         assertStringIncludes(html, "Solo is overbooked");
       });
 
-      test("does not warn when an at-capacity booking is edited unchanged", async () => {
+      it("does not warn when an at-capacity booking is edited unchanged", async () => {
         const listing = await createTestListing({
           maxAttendees: 1,
           name: "Exact",
@@ -136,7 +136,7 @@ describeWithEnv(
     });
 
     describe("integration: mixed single-day and multi-day on one attendee", () => {
-      test("creates an attendee with both a standard and a daily line", async () => {
+      it("creates an attendee with both a standard and a daily line", async () => {
         const standard = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,
@@ -167,7 +167,7 @@ describeWithEnv(
         expect(dailyAttendees[0]!.quantity).toBe(2);
       });
 
-      test("edits an attendee adding a daily line alongside an existing standard one", async () => {
+      it("edits an attendee adding a daily line alongside an existing standard one", async () => {
         const standard = await createTestListing({
           maxAttendees: 50,
           maxQuantity: 5,

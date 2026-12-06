@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { sum } from "#fp";
 import {
   corruptSplitData,
@@ -97,7 +97,7 @@ const guardVerdictsOf = (tag: string): boolean[] => {
 };
 
 describe("largest remainder split proof data", () => {
-  test("carries one part fact per part of every modelled case", () => {
+  it("carries one part fact per part of every modelled case", () => {
     const { caseFacts, partFacts } = splitFacts();
     const modelled = splitCases.filter((sample) =>
       Number.isInteger(sample.amount),
@@ -113,7 +113,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("leaves the fractional-amount case to the direct tests", () => {
+  it("leaves the fractional-amount case to the direct tests", () => {
     const { caseFacts } = splitFacts();
     for (const tag of UNMODELLED_TAGS) {
       expect(caseFacts.some((caseFact) => caseFact.caseTag === tag)).toBe(
@@ -123,7 +123,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("carries each part's proportional floor and cap", () => {
+  it("carries each part's proportional floor and cap", () => {
     const { partFacts } = splitFacts();
     for (const part of partFacts) {
       const sample = caseByTag(part.caseTag);
@@ -137,7 +137,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("marks eligibility with the case's own guard", () => {
+  it("marks eligibility with the case's own guard", () => {
     const { partFacts } = splitFacts();
     for (const part of partFacts) {
       const sample = caseByTag(part.caseTag);
@@ -153,7 +153,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("the guard leaves room for every owed unit", () => {
+  it("the guard leaves room for every owed unit", () => {
     const { caseFacts, partFacts } = splitFacts();
     for (const caseFact of caseFacts) {
       const eligibleCount = partFactsOf(partFacts, caseFact.caseTag).filter(
@@ -163,7 +163,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("every case's accounting balances", () => {
+  it("every case's accounting balances", () => {
     const { caseFacts, partFacts } = splitFacts();
     for (const caseFact of caseFacts) {
       const sample = caseByTag(caseFact.caseTag);
@@ -177,7 +177,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("the production result is reachable in the award loop", () => {
+  it("the production result is reachable in the award loop", () => {
     const { caseFacts, partFacts } = splitFacts();
     for (const caseFact of caseFacts) {
       const sample = caseByTag(caseFact.caseTag);
@@ -201,7 +201,7 @@ describe("largest remainder split proof data", () => {
     }
   });
 
-  test("a part at its cap receives no more", () => {
+  it("a part at its cap receives no more", () => {
     const { partFacts } = splitFacts();
     const sample = caseByTag("a part at its cap receives no more");
     const parts = partFactsOf(partFacts, sample.sampleTag);
@@ -212,7 +212,7 @@ describe("largest remainder split proof data", () => {
     expect(filler.floor + 1).toBe(filler.cap);
   });
 
-  test("corrupting the guard awards past a cap", async () => {
+  it("corrupting the guard awards past a cap", async () => {
     const data = await controls[0].data();
     const parts = recordsOf(data, "SplitParts");
     const cases = recordsOf(data, "SplitCases");
@@ -232,7 +232,7 @@ describe("largest remainder split proof data", () => {
     ).toBe(true);
   });
 
-  test("corrupting the accounting strands an owed unit", async () => {
+  it("corrupting the accounting strands an owed unit", async () => {
     const data = await controls[1]!.data();
     const cases = recordsOf(data, "SplitCases");
     const parts = recordsOf(data, "SplitParts");
@@ -245,7 +245,7 @@ describe("largest remainder split proof data", () => {
     expect(victim.leftover).toBeGreaterThan(eligibleCount);
   });
 
-  test("throws when the case to corrupt is missing", async () => {
+  it("throws when the case to corrupt is missing", async () => {
     await expect(
       corruptSplitData("unconserved accounting", {
         caseFacts: [],
@@ -256,7 +256,7 @@ describe("largest remainder split proof data", () => {
     );
   });
 
-  test("throws when the part to corrupt is missing", async () => {
+  it("throws when the part to corrupt is missing", async () => {
     const { caseFacts } = splitFacts();
     await expect(
       corruptSplitData("cap guard", { caseFacts, partFacts: [] }),
@@ -265,7 +265,7 @@ describe("largest remainder split proof data", () => {
     );
   });
 
-  test("every case carries its exact shape and production answer", () => {
+  it("every case carries its exact shape and production answer", () => {
     expect(splitCases.map((sample) => sample.sampleTag)).toEqual(
       EXACT_CASES.map(([tag]) => tag),
     );
@@ -299,7 +299,7 @@ describe("largest remainder split proof data", () => {
     ]);
   });
 
-  test("the cap corruption needs a part at its cap to flip", async () => {
+  it("the cap corruption needs a part at its cap to flip", async () => {
     const { caseFacts } = splitFacts();
     const victimCaseTag = "a part at its cap receives no more";
     // The case holds an already-eligible part and a part below its cap, so
@@ -327,7 +327,7 @@ describe("largest remainder split proof data", () => {
     );
   });
 
-  test("emitted facts refuse a capped part and retain zero-amount accounting", async () => {
+  it("emitted facts refuse a capped part and retain zero-amount accounting", async () => {
     const data = await largestRemainderSplitModelData();
     const capped = records(data, "SplitParts").filter(
       (part) =>

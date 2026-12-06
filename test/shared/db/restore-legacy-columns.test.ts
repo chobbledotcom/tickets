@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   dumpMigrationState,
   legacyColumnRestores,
@@ -12,13 +12,13 @@ describe("db > restore legacy columns", () => {
     const migrationRow = (id: string): string =>
       `INSERT INTO "schema_migrations" ("id", "description", "applied_at") VALUES ('${id}', 'Adds things', '2026-07-03T10:32:24.047Z');`;
 
-    test("a dump missing a known migration reads as pending", () => {
+    it("a dump missing a known migration reads as pending", () => {
       expect(
         dumpMigrationState([migrationRow("2026-06-16_agent_users")], KNOWN),
       ).toEqual({ fromNewerBuild: [], hasPending: true });
     });
 
-    test("an id dated after this build's newest migration reads as newer", () => {
+    it("an id dated after this build's newest migration reads as newer", () => {
       const state = dumpMigrationState(
         [migrationRow("2099-01-01_from_the_future")],
         KNOWN,
@@ -26,7 +26,7 @@ describe("db > restore legacy columns", () => {
       expect(state.fromNewerBuild).toEqual(["2099-01-01_from_the_future"]);
     });
 
-    test("an unknown id sharing the newest date fails closed when nothing is pending", () => {
+    it("an unknown id sharing the newest date fails closed when nothing is pending", () => {
       // A complete dump plus an unrecognised same-day id: a same-day
       // migration from a newer build looks exactly like this, so it must be
       // refused rather than silently dropping that migration's table data.
@@ -37,7 +37,7 @@ describe("db > restore legacy columns", () => {
       expect(state.fromNewerBuild).toEqual(["2026-07-05_same_day_addition"]);
     });
 
-    test("an unknown same-date id is tolerated when the dump has pending migrations", () => {
+    it("an unknown same-date id is tolerated when the dump has pending migrations", () => {
       // Pending migrations prove the dump predates this build, so a same-day
       // unrecognised id can only be an orphaned marker from a same-day
       // rename — refusing it would block a legitimate older backup.
@@ -50,7 +50,7 @@ describe("db > restore legacy columns", () => {
       expect(state).toEqual({ fromNewerBuild: [], hasPending: true });
     });
 
-    test("an orphaned marker from a renamed migration is tolerated", () => {
+    it("an orphaned marker from a renamed migration is tolerated", () => {
       // Real databases carry markers whose migration was later renamed (the
       // old row is never deleted). Dated within this build's history, it must
       // not read as a newer build.
@@ -61,14 +61,14 @@ describe("db > restore legacy columns", () => {
       expect(state).toEqual({ fromNewerBuild: [], hasPending: false });
     });
 
-    test("a dump recording exactly the known migrations has nothing pending", () => {
+    it("a dump recording exactly the known migrations has nothing pending", () => {
       expect(dumpMigrationState(KNOWN.map(migrationRow), KNOWN)).toEqual({
         fromNewerBuild: [],
         hasPending: false,
       });
     });
 
-    test("a dump with no schema_migrations statements reads as fully pending", () => {
+    it("a dump with no schema_migrations statements reads as fully pending", () => {
       expect(
         dumpMigrationState(
           [`INSERT INTO "settings" ("key", "value") VALUES ('a', 'b');`],
@@ -77,14 +77,14 @@ describe("db > restore legacy columns", () => {
       ).toEqual({ fromNewerBuild: [], hasPending: true });
     });
 
-    test("applied_at timestamps are not mistaken for migration ids", () => {
+    it("applied_at timestamps are not mistaken for migration ids", () => {
       // The row's only id-shaped literal is the id itself; the timestamp
       // ('2026-07-03T…') and description must not register as recorded ids.
       const state = dumpMigrationState(KNOWN.map(migrationRow), KNOWN);
       expect(state.fromNewerBuild).toEqual([]);
     });
 
-    test("id-shaped literals outside schema_migrations are ignored", () => {
+    it("id-shaped literals outside schema_migrations are ignored", () => {
       const state = dumpMigrationState(
         [
           `INSERT INTO "listings" ("id", "name") VALUES (1, '2099-01-01_from_the_future');`,
@@ -97,13 +97,13 @@ describe("db > restore legacy columns", () => {
 
   const legacyInsert = `INSERT INTO "listings" ("id", "name", "image_url") VALUES (1, 'cipher', 'img');`;
 
-  test("re-adds a column the current schema no longer declares", () => {
+  it("re-adds a column the current schema no longer declares", () => {
     expect(legacyColumnRestores([legacyInsert])).toEqual([
       sql`ALTER TABLE "listings" ADD COLUMN "image_url"`,
     ]);
   });
 
-  test("returns nothing when every dump column is still declared", () => {
+  it("returns nothing when every dump column is still declared", () => {
     expect(
       legacyColumnRestores([
         `INSERT INTO "settings" ("key", "value") VALUES ('a', 'b');`,
@@ -111,13 +111,13 @@ describe("db > restore legacy columns", () => {
     ).toEqual([]);
   });
 
-  test("re-adds each legacy column once across repeated statements", () => {
+  it("re-adds each legacy column once across repeated statements", () => {
     expect(legacyColumnRestores([legacyInsert, legacyInsert])).toEqual([
       sql`ALTER TABLE "listings" ADD COLUMN "image_url"`,
     ]);
   });
 
-  test("collects legacy columns per table across the whole dump", () => {
+  it("collects legacy columns per table across the whole dump", () => {
     const statements = [
       legacyInsert,
       `INSERT INTO "holidays" ("id", "legacy_note") VALUES (1, 'x');`,
@@ -128,7 +128,7 @@ describe("db > restore legacy columns", () => {
     ]);
   });
 
-  test("ignores tables the current schema does not declare", () => {
+  it("ignores tables the current schema does not declare", () => {
     expect(
       legacyColumnRestores([
         `INSERT INTO "events" ("id", "image_url") VALUES (1, 'img');`,
@@ -136,7 +136,7 @@ describe("db > restore legacy columns", () => {
     ).toEqual([]);
   });
 
-  test("ignores statements that are not exportTable-shaped INSERTs", () => {
+  it("ignores statements that are not exportTable-shaped INSERTs", () => {
     expect(
       legacyColumnRestores([
         "DELETE FROM listings;",
@@ -145,7 +145,7 @@ describe("db > restore legacy columns", () => {
     ).toEqual([]);
   });
 
-  test("leaves a column list with a non-identifier token for the INSERT to reject", () => {
+  it("leaves a column list with a non-identifier token for the INSERT to reject", () => {
     expect(
       legacyColumnRestores([
         `INSERT INTO "listings" ("id", "bad""name") VALUES (1, 'x');`,

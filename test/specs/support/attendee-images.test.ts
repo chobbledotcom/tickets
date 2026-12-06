@@ -8,7 +8,7 @@
  */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getNoteRows } from "#db/notes/queries.ts";
 import {
   noteDeletePath,
@@ -34,7 +34,7 @@ const regionCheck =
     regionShowsPicture(html, marker, tag, worldWithPicture());
 
 describe("holding one page region to its own picture", () => {
-  test("reads a child of the same kind and stops at the region's own end", () => {
+  it("reads a child of the same kind and stops at the region's own end", () => {
     const html =
       '<div class="contact-notes"><p>Called first.</p>' +
       `<div class="contact-note">a later note</div>${shown}</div>` +
@@ -42,7 +42,7 @@ describe("holding one page region to its own picture", () => {
     expect(regionCheck(html, '<div class="contact-notes">')).not.toThrow();
   });
 
-  test("starts at the tag a marker inside its attributes names", () => {
+  it("starts at the tag a marker inside its attributes names", () => {
     const html =
       '<details class="attendee-notes-summary"><details>inner words</details>' +
       `${shown}</details><details>img#${poster.id}</details>`;
@@ -51,7 +51,7 @@ describe("holding one page region to its own picture", () => {
     ).not.toThrow();
   });
 
-  test("skips a longer tag's name to find the region's own opening tag", () => {
+  it("skips a longer tag's name to find the region's own opening tag", () => {
     const html = `<div class="region"><divider-notes title="contact-notes">decoy</divider-notes>${shown}</div>`;
     expect(regionCheck(html, "contact-notes")).not.toThrow();
   });
@@ -77,20 +77,20 @@ describe("holding one page region to its own picture", () => {
       ],
     ];
   for (const [name, html, marker] of pagesWithNoWholeRegion) {
-    test(name, () => {
+    it(name, () => {
       expect(regionCheck(html, marker)).toThrow();
     });
   }
 });
 
 describe("holding the page as a whole to its picture", () => {
-  test("passes when the picture shows and no reference stays", () => {
+  it("passes when the picture shows and no reference stays", () => {
     expect(() =>
       pageShowsPicture(`<main><p>words</p>${shown}</main>`, worldWithPicture()),
     ).not.toThrow();
   });
 
-  test("fails loudly when a raw reference stays anywhere on the page", () => {
+  it("fails loudly when a raw reference stays anywhere on the page", () => {
     expect(() =>
       pageShowsPicture(
         `${shown}<p>see img#${poster.id}</p>`,
@@ -99,7 +99,7 @@ describe("holding the page as a whole to its picture", () => {
     ).toThrow();
   });
 
-  test("fails loudly when the picture never shows", () => {
+  it("fails loudly when the picture never shows", () => {
     expect(() =>
       pageShowsPicture("<main><p>words</p></main>", worldWithPicture()),
     ).toThrow();
@@ -107,17 +107,17 @@ describe("holding the page as a whole to its picture", () => {
 });
 
 describe("counting the copies the page shows", () => {
-  test("counts one copy once", () => {
+  it("counts one copy once", () => {
     expect(
       pictureCount(`<main><p>words</p>${shown}</main>`, worldWithPicture()),
     ).toBe(1);
   });
 
-  test("counts every copy a page that repeats the note holds", () => {
+  it("counts every copy a page that repeats the note holds", () => {
     expect(pictureCount(`${shown}${shown}`, worldWithPicture())).toBe(2);
   });
 
-  test("counts nothing on a page that shows no picture", () => {
+  it("counts nothing on a page that shows no picture", () => {
     expect(pictureCount("<main><p>words</p></main>", worldWithPicture())).toBe(
       0,
     );
@@ -125,7 +125,7 @@ describe("counting the copies the page shows", () => {
 });
 
 describeWithEnv("seeding the note a story tells", { db: true }, () => {
-  test("uploads the picture the story named and keeps it in the world", async () => {
+  it("uploads the picture the story named and keeps it in the world", async () => {
     const world = worldWith({});
     const picture = await uploadsAPicture(world, "Poster");
     expect(picture.alt).toBe("Poster");
@@ -135,7 +135,7 @@ describeWithEnv("seeding the note a story tells", { db: true }, () => {
     expect(world.noteImage).toBe(picture);
   });
 
-  test("books someone and saves the note through the real form", async () => {
+  it("books someone and saves the note through the real form", async () => {
     const world = worldWith({ things: namedThings() });
     await notedAboutWithPicture(world, "Ada", "Called about parking", "Poster");
     const note = world.noteImage!;
@@ -147,7 +147,7 @@ describeWithEnv("seeding the note a story tells", { db: true }, () => {
     expect(row!.id).toBe(note.noteId);
   });
 
-  test("gives the saved note's own delete address", () => {
+  it("gives the saved note's own delete address", () => {
     const world = worldWith({
       attendeeId: 9,
       noteImage: { ...poster, noteId: 33, noteText: "Remove me" },
@@ -155,7 +155,7 @@ describeWithEnv("seeding the note a story tells", { db: true }, () => {
     expect(noteDeletePath(world)).toBe("/admin/attendee/9/note/33/delete");
   });
 
-  test("fails loudly when no note was saved", () => {
+  it("fails loudly when no note was saved", () => {
     expect(() => noteDeletePath(worldWith({ attendeeId: 9 }))).toThrow();
   });
 });

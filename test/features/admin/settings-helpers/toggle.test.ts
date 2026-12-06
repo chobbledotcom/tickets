@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { fn } from "@std/expect/fn";
-import { beforeEach, it as test } from "@std/testing/bdd";
+import { beforeEach, it } from "@std/testing/bdd";
 import {
   type ErrorPageFn,
   toggleHandler,
@@ -35,7 +35,7 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     mockErrorPage = makeMockErrorPage();
   });
 
-  test("saves true and logs 'enabled' when field is 'true'", async () => {
+  it("saves true and logs 'enabled' when field is 'true'", async () => {
     const { handler, saveFn } = makeToggle();
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
 
@@ -45,7 +45,7 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     expectFlash(res, "My feature enabled");
   });
 
-  test("saves false and logs 'disabled' when field is 'false'", async () => {
+  it("saves false and logs 'disabled' when field is 'false'", async () => {
     const { handler, saveFn } = makeToggle();
     const res = await runHandler(
       handler,
@@ -59,14 +59,14 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     expectFlash(res, "My feature disabled");
   });
 
-  test("treats missing field as false (unchecked checkbox)", async () => {
+  it("treats missing field as false (unchecked checkbox)", async () => {
     // HTML checkboxes don't submit when unchecked, so the field may be absent
     const { handler, saveFn } = makeToggle();
     await runHandler(handler, {}, mockErrorPage);
     expect(saveFn).toHaveBeenCalledWith(false);
   });
 
-  test("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
+  it("redirects to /admin/settings-advanced for an advanced endpoint", async () => {
     const { handler } = makeToggle({ endpoint: "resetDatabase" });
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
     expectRedirect(res, "/admin/settings-advanced");

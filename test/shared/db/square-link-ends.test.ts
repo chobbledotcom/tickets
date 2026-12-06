@@ -4,7 +4,7 @@
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
@@ -27,7 +27,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("square link ends", { db: true }, () => {
-  test("stages the handle sealed, keyed by the session hash, first due at the window", async () => {
+  it("stages the handle sealed, keyed by the session hash, first due at the window", async () => {
     await stageSquareLinkEnd("sq_stage", "link_sq_stage", WINDOW_END);
 
     const row = await storedRow("sq_stage");
@@ -40,7 +40,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     assert(!row!.sealed_handle.includes("sq_stage"));
   });
 
-  test("claims one due row at a time and holds it inside a lease", async () => {
+  it("claims one due row at a time and holds it inside a lease", async () => {
     await stageDue("sq_claim");
 
     const [due] = await getDueSquareLinkEnds();
@@ -57,7 +57,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     expect(stored?.next_attempt_at).toBe(lease);
   });
 
-  test("a delete that proved cancellation takes the row away", async () => {
+  it("a delete that proved cancellation takes the row away", async () => {
     await stageDue("sq_cancelled");
     const [due] = await getDueSquareLinkEnds();
     const lease = await claimSquareLinkEnd(due!);
@@ -71,7 +71,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     expect(await storedRow("sq_cancelled")).toBeNull();
   });
 
-  test("an answer that proved nothing waits out the failure retry", async () => {
+  it("an answer that proved nothing waits out the failure retry", async () => {
     await stageDue("sq_inconclusive");
     const [due] = await getDueSquareLinkEnds();
     const lease = await claimSquareLinkEnd(due!);
@@ -89,7 +89,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     );
   });
 
-  test("an expired lease returns the row to the front of the queue", async () => {
+  it("an expired lease returns the row to the front of the queue", async () => {
     await stageDue("sq_lease");
     const [due] = await getDueSquareLinkEnds();
     await claimSquareLinkEnd(due!);
@@ -106,7 +106,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     await expectBackToQueue("sq_lease");
   });
 
-  test("an apply fenced on a read the row has left loses", async () => {
+  it("an apply fenced on a read the row has left loses", async () => {
     await stageDue("sq_stale");
     const [due] = await getDueSquareLinkEnds();
     const lease = await claimSquareLinkEnd(due!);
@@ -126,7 +126,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     expect(second).toBe(false);
   });
 
-  test("an end fenced on a lease the row no longer holds loses", async () => {
+  it("an end fenced on a lease the row no longer holds loses", async () => {
     await stageDue("sq_stale_lease");
     const [due] = await getDueSquareLinkEnds();
     const firstLease = await claimSquareLinkEnd(due!);
@@ -156,7 +156,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     expect(secondLease).not.toBe(PAST);
   });
 
-  test("the completion takes only a row still pending", async () => {
+  it("the completion takes only a row still pending", async () => {
     await stageDue("sq_paid");
     const [due] = await getDueSquareLinkEnds();
     await claimSquareLinkEnd(due!);
@@ -172,7 +172,7 @@ describeWithEnv("square link ends", { db: true }, () => {
     expect(await storedRow("sq_paid_free")).toBeNull();
   });
 
-  test("a row whose window has not closed is not due", async () => {
+  it("a row whose window has not closed is not due", async () => {
     await stageSquareLinkEnd("sq_future", "link_future", WINDOW_END);
     const futureIndex = await hmacHash("sq_future");
 

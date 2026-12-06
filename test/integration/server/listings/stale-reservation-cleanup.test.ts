@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { tables } from "#db/select/tables.ts";
@@ -14,7 +14,7 @@ describeWithEnv(
   { db: true },
   () => {
     describe("stale reservation cleanup", () => {
-      test("cleans up stale reservations but keeps fresh ones", async () => {
+      it("cleans up stale reservations but keeps fresh ones", async () => {
         await setupListingAndLogin({
           maxAttendees: 100,
           name: "Cleanup Test Listing",
@@ -55,7 +55,7 @@ describeWithEnv(
         expect(await staleRows("cs_fresh_cleanup_test")).toBe(1);
       });
 
-      test("does not clean up fresh reservations when viewing an listing", async () => {
+      it("does not clean up fresh reservations when viewing an listing", async () => {
         const { listing, cookie } = await setupListingAndLogin({
           maxAttendees: 100,
           name: "Fresh Reservation Test",

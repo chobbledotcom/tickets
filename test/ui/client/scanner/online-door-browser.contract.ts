@@ -12,7 +12,7 @@
  */
 
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
@@ -49,7 +49,7 @@ describeWithBrowser(
   "the served scanner door with the connection up",
   { db: true },
   (contract) => {
-    test("a scan while connected checks in at once, through the scan endpoint", async () => {
+    it("a scan while connected checks in at once, through the scan endpoint", async () => {
       const door = await seedDoor("Online door", "Ceilidh");
       const { page, close, deliveries } = await openDoor(contract, door, {
         Ada: door.attendee.ticket_token,
@@ -67,7 +67,7 @@ describeWithBrowser(
         );
         expect(await askPickCount(page)).toBe(HELD_PLACES);
         expect(deliveries).toHaveLength(1);
-        expect(v.parse(scanBody, deliveries[0]).quantity).toBeUndefined();
+        expect(v.parse(scanBody, deliveries[0]).quantity).toBe(undefined);
         // The online path queues nothing.
         expect(
           await page.evaluate(() => localStorage.getItem("scanner-queue")),
@@ -104,7 +104,7 @@ describeWithBrowser(
       }
     });
 
-    test("the armed switch queues a scan while the connection is up and syncs when disarmed", async () => {
+    it("the armed switch queues a scan while the connection is up and syncs when disarmed", async () => {
       const door = await seedDoor("Armed door", "Ceilidh");
       const { page, close, deliveries } = await openDoor(contract, door, {
         Ada: door.attendee.ticket_token,

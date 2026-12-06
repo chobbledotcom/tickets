@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { beforeAll, describe, it as test } from "@std/testing/bdd";
+import { beforeAll, describe, it } from "@std/testing/bdd";
 import {
   type RowAccountType,
   RowAccountTypeSchema,
@@ -45,7 +45,7 @@ const ROW_ACCOUNT_ROWS: Record<
 describe("money account labels", () => {
   beforeAll(setupAdminPageTest);
 
-  test("names singleton accounts without linking them", () => {
+  it("names singleton accounts without linking them", () => {
     const html = renderLedger(
       [
         transfer({ source: account("external", "world") }),
@@ -70,7 +70,7 @@ describe("money account labels", () => {
     ]);
   });
 
-  test("links each row-backed account to the record page the routes declare", () => {
+  it("links each row-backed account to the record page the routes declare", () => {
     const { attendee, cost, modifier, revenue } = ROW_ACCOUNT_ROWS;
     const refs = names({
       attendees: attendeeLinkRefs([[attendee.rowId, attendee.name]]),
@@ -107,7 +107,7 @@ describe("money account labels", () => {
     ]);
   });
 
-  test("links a service event account to the service event page", () => {
+  it("links a service event account to the service event page", () => {
     const html = renderLedger(
       [
         transfer({
@@ -130,7 +130,7 @@ describe("money account labels", () => {
     assert(!html.includes("/admin/attendees/4"));
   });
 
-  test("throws when an account type has no presentation", () => {
+  it("throws when an account type has no presentation", () => {
     expect(() =>
       renderLedger(
         [transfer({ source: account("psp", "stripe") })],
@@ -140,7 +140,7 @@ describe("money account labels", () => {
     ).toThrow("Unknown money account type: psp");
   });
 
-  test("shows deleted row-backed accounts as plain fallback text", () => {
+  it("shows deleted row-backed accounts as plain fallback text", () => {
     const html = renderLedger(
       [
         transfer({

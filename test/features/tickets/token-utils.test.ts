@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getDb } from "#db/client.ts";
@@ -54,7 +54,7 @@ const expectPassLookupNotFound = async (tokens: string[]): Promise<void> => {
 };
 
 describeWithEnv("ticket token utils", { db: true }, () => {
-  test("resolveEntries expands a booking into an entry and view", async () => {
+  it("resolveEntries expands a booking into an entry and view", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee, token } = await createTestAttendeeDirect(
       listing.id,
@@ -98,7 +98,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     }
   });
 
-  test("resolves each token entry's email badge from its own listing", async () => {
+  it("resolves each token entry's email badge from its own listing", async () => {
     // One person, two bookings, one flag on the person. The Ceilidh collects
     // an email, the Quiz stopped. The entry that stands for the Quiz's
     // booking shows no notice, and the Ceilidh's entry keeps it.
@@ -114,7 +114,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(owedByListing.get(stopped.id)).toBe(0);
   });
 
-  test("the entry's badge and the admin reads agree on a tab-padded stored value", async () => {
+  it("the entry's badge and the admin reads agree on a tab-padded stored value", async () => {
     // A direct edit can leave a tab at a stored token edge. The badge SQL
     // trims spaces and non-breaking spaces, the parser trims every pad, so
     // the entry resolves the rule where the admin reads do: in SQL. One
@@ -144,7 +144,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(requireValue(read, "the booked attendee").email_owed).toBe(0);
   });
 
-  test("resolveEntries keeps the null date when a booking has no start/end", async () => {
+  it("resolveEntries keeps the null date when a booking has no start/end", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -157,7 +157,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(entry!.attendee.end_date).toBeNull();
   });
 
-  test("resolveEntries returns no entries when the attendee has no bookings", async () => {
+  it("resolveEntries returns no entries when the attendee has no bookings", async () => {
     const { token } = await attendeeWithoutBookings(
       "No booking",
       "nobooking@example.com",
@@ -167,7 +167,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(await resolveEntries([attendees[0]!])).toEqual([]);
   });
 
-  test("resolveEntries drops a zero-quantity booking even with a valid listing", async () => {
+  it("resolveEntries drops a zero-quantity booking even with a valid listing", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee, token } = await createTestAttendeeDirect(
       listing.id,
@@ -179,7 +179,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(await entriesForToken(token)).toEqual([]);
   });
 
-  test("verifyTokensWithRealLine keeps only tokens with a real line", async () => {
+  it("verifyTokensWithRealLine keeps only tokens with a real line", async () => {
     const listingA = await createTestListing({ maxAttendees: 10 });
     const listingB = await createTestListing({ maxAttendees: 10 });
     const real = await createTestAttendeeDirect(
@@ -201,7 +201,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(result.bookingGroupIds).toEqual([0]);
   });
 
-  test("verifyTokensWithRealLine verifies a single real token", async () => {
+  it("verifyTokensWithRealLine verifies a single real token", async () => {
     // Exactly one token distinguishes `length > 0` from `length > 1`.
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
@@ -216,7 +216,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(result.bookingGroupIds).toEqual([0]);
   });
 
-  test("verifyTokensWithRealLine returns the stored package path", async () => {
+  it("verifyTokensWithRealLine returns the stored package path", async () => {
     const group = await createTestGroup({ isPackage: true });
     const listing = await createTestListing({
       groupId: group.id,
@@ -237,7 +237,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(result.bookingGroupIds).toEqual([group.id]);
   });
 
-  test("verifyTokensWithRealLine returns empty results for no tokens", async () => {
+  it("verifyTokensWithRealLine returns empty results for no tokens", async () => {
     expect(await verifyTokensWithRealLine([])).toEqual({
       bookingGroupIds: [],
       listingIds: [],
@@ -245,7 +245,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     });
   });
 
-  test("lookupAttendees returns the attendees for known tokens", async () => {
+  it("lookupAttendees returns the attendees for known tokens", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -258,13 +258,13 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     if (result.ok) expect(result.attendees).toHaveLength(1);
   });
 
-  test("lookupAttendees 404s when no token resolves", async () => {
+  it("lookupAttendees 404s when no token resolves", async () => {
     const result = await lookupAttendees(["nope-not-a-token"]);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.response.status).toBe(404);
   });
 
-  test("lookupSingleTokenPassData builds pass data for a lone valid token", async () => {
+  it("lookupSingleTokenPassData builds pass data for a lone valid token", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -283,11 +283,11 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     }
   });
 
-  test("lookupSingleTokenPassData 404s for an empty token list", async () => {
+  it("lookupSingleTokenPassData 404s for an empty token list", async () => {
     await expectPassLookupNotFound([]);
   });
 
-  test("lookupSingleTokenPassData 404s for more than one token", async () => {
+  it("lookupSingleTokenPassData 404s for more than one token", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const a = await createTestAttendeeDirect(listing.id, "A", "a@example.com");
     const b = await createTestAttendeeDirect(listing.id, "B", "b@example.com");
@@ -295,11 +295,11 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     await expectPassLookupNotFound([a.token, b.token]);
   });
 
-  test("lookupSingleTokenPassData 404s for an unknown token", async () => {
+  it("lookupSingleTokenPassData 404s for an unknown token", async () => {
     await expectPassLookupNotFound(["nope-not-a-token"]);
   });
 
-  test("lookupSingleTokenPassData 404s when the token resolves to no real line", async () => {
+  it("lookupSingleTokenPassData 404s when the token resolves to no real line", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee, token } = await createTestAttendeeDirect(
       listing.id,
@@ -311,7 +311,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     await expectPassLookupNotFound([token]);
   });
 
-  test("lookupSingleTokenPassData 404s a package booking to avoid leaking a member", async () => {
+  it("lookupSingleTokenPassData 404s a package booking to avoid leaking a member", async () => {
     const group = await createTestGroup({ isPackage: true, name: "Bundle" });
     const listing = await createTestListing({ maxAttendees: 10 });
     const { attendee, token } = await createTestAttendeeDirect(
@@ -326,7 +326,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     await expectPassLookupNotFound([token]);
   });
 
-  test("buildWalletPassData maps a resolved entry onto the pass fields", async () => {
+  it("buildWalletPassData maps a resolved entry onto the pass fields", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const { token } = await createTestAttendeeDirect(
       listing.id,
@@ -367,7 +367,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
       { clientIp: "direct" },
     );
 
-  test("withTokenRateLimit returns the handler response and clears failures on success", async () => {
+  it("withTokenRateLimit returns the handler response and clears failures on success", async () => {
     // One short of the lockout threshold.
     await recordTokenFailure("direct", belowLimit);
 
@@ -384,18 +384,18 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     }
   });
 
-  test("withTokenRateLimit records a 404 failure and locks the IP", async () => {
+  it("withTokenRateLimit records a 404 failure and locks the IP", async () => {
     await runRateLimited(atLimit, new Response("nope", { status: 404 }));
     expect(await isTokenRateLimited("direct")).toBe(true);
   });
 
-  test("withTokenRateLimit does not record a failure for a non-OK, non-404 response", async () => {
+  it("withTokenRateLimit does not record a failure for a non-OK, non-404 response", async () => {
     // A 500 takes neither the 404-record branch nor the 2xx-clear branch.
     await runRateLimited(atLimit, new Response("boom", { status: 500 }));
     expect(await isTokenRateLimited("direct")).toBe(false);
   });
 
-  test("withTokenRateLimit counts a single-token 404 toward the limit", async () => {
+  it("withTokenRateLimit counts a single-token 404 toward the limit", async () => {
     await recordTokenFailure("direct", belowLimit);
     expect(await isTokenRateLimited("direct")).toBe(false);
 
@@ -403,7 +403,7 @@ describeWithEnv("ticket token utils", { db: true }, () => {
     expect(await isTokenRateLimited("direct")).toBe(true);
   });
 
-  test("withTokenRateLimit short-circuits to 429 without running the handler", async () => {
+  it("withTokenRateLimit short-circuits to 429 without running the handler", async () => {
     await recordTokenFailure("direct", atLimit);
     let ran = false;
     const out = await withTokenRateLimit(["x"], () => {

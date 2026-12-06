@@ -1,7 +1,7 @@
 /** The value rule and the wire views of each field kind. */
 
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { textClean } from "#shared/rest/field-kinds.ts";
 import type { FieldKind } from "#shared/rest/field-specs.ts";
@@ -71,7 +71,7 @@ const viewAnswers = ([kind, entry]: [FieldKind, Entry]) => {
 };
 
 describe("FIELD_KINDS rules", () => {
-  test("each rule takes its good value and refuses its bad ones", () => {
+  it("each rule takes its good value and refuses its bad ones", () => {
     expect(Object.fromEntries(ENTRIES.map(ruleAnswers))).toEqual({
       contactFields: ["email,phone", "must be a known contact field", true],
       count: [1, "Invalid value: Expected >=1 but received 0", true],
@@ -147,7 +147,7 @@ describe("FIELD_KINDS rules", () => {
     });
   });
 
-  test("each kind's views answer a missing value and a bad one", () => {
+  it("each kind's views answer a missing value and a bad one", () => {
     expect(Object.fromEntries(ENTRIES.map(viewAnswers))).toEqual({
       contactFields: [
         undefined,
@@ -241,7 +241,7 @@ describe("FIELD_KINDS rules", () => {
     });
   });
 
-  test("a Markdown text keeps the indentation of its first line", () => {
+  it("a Markdown text keeps the indentation of its first line", () => {
     const text = "\n    code  \n";
     expect([
       textClean(boxOf("text", { markdown: true }))(text),

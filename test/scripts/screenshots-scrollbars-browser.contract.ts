@@ -1,4 +1,4 @@
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { capturePreparedLayers } from "#scripts/screenshots/capture.ts";
 import {
   expectOnlyLayerColor,
@@ -7,7 +7,7 @@ import {
 } from "./screenshots-browser-helpers.ts";
 
 describe("screenshot scrollbar browser contract", () => {
-  test("keeps scrollbar paint out of the text layer", async () => {
+  it("keeps scrollbar paint out of the text layer", async () => {
     const browser = await launchScreenshotBrowserWithScrollbars();
     try {
       await withPage(

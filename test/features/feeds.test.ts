@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { settings } from "#db/settings.ts";
@@ -19,36 +19,36 @@ import { createTestApiKeyFull, requestAsApiKey } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 describe("escapeIcs", () => {
-  test("escapes each character iCalendar reserves", () => {
+  it("escapes each character iCalendar reserves", () => {
     expect(escapeIcs("a;b")).toBe("a\\;b");
     expect(escapeIcs("a,b")).toBe("a\\,b");
     expect(escapeIcs("a\nb")).toBe("a\\nb");
   });
 
-  test("escapes the backslash first, so an escape is not escaped twice", () => {
+  it("escapes the backslash first, so an escape is not escaped twice", () => {
     expect(escapeIcs("\\")).toBe("\\\\");
     expect(escapeIcs("\\;")).toBe("\\\\\\;");
   });
 
-  test("escapes every occurrence, not only the first", () => {
+  it("escapes every occurrence, not only the first", () => {
     expect(escapeIcs("a;b;c")).toBe("a\\;b\\;c");
   });
 
-  test("leaves text with nothing to escape as it was", () => {
+  it("leaves text with nothing to escape as it was", () => {
     expect(escapeIcs("Summer party 2026")).toBe("Summer party 2026");
   });
 });
 
 describe("escapeXml", () => {
-  test("escapes what HTML escaping covers", () => {
+  it("escapes what HTML escaping covers", () => {
     expect(escapeXml("<a>&")).toBe("&lt;a&gt;&amp;");
   });
 
-  test("escapes the apostrophe HTML escaping leaves alone", () => {
+  it("escapes the apostrophe HTML escaping leaves alone", () => {
     expect(escapeXml("it's")).toBe("it&apos;s");
   });
 
-  test("escapes the double quote too", () => {
+  it("escapes the double quote too", () => {
     expect(escapeXml('say "hi"')).toBe("say &quot;hi&quot;");
   });
 });
@@ -57,7 +57,7 @@ const feedBody = async (path: string): Promise<string> =>
   (await handleRequest(mockRequest(path))).text();
 
 describeWithEnv("listing feed contracts", { db: true }, () => {
-  test("keeps package entries separate and writes valid iCalendar lines", async () => {
+  it("keeps package entries separate and writes valid iCalendar lines", async () => {
     await enablePublicSite();
     const bundle = await createHiddenPackageGroup("Weekend bundle");
     await createTestListing({
@@ -89,7 +89,7 @@ describeWithEnv("listing feed contracts", { db: true }, () => {
     assertStringIncludes(packageEntry!, "\r\nEND:VLISTING");
   });
 
-  test("uses newlines between RSS documents, items, and details", async () => {
+  it("uses newlines between RSS documents, items, and details", async () => {
     await enablePublicSite();
     await createTestListing({
       date: "2026-06-15T14:00",
@@ -116,7 +116,7 @@ describeWithEnv("listing feed contracts", { db: true }, () => {
 });
 
 describeWithEnv("news feed contracts", { db: true }, () => {
-  test("uses News when the site has no title", async () => {
+  it("uses News when the site has no title", async () => {
     await enablePublicSite();
     await createTestNewsPost("Feed title post");
 
@@ -129,13 +129,13 @@ describeWithEnv("news feed contracts", { db: true }, () => {
 });
 
 describeWithEnv("calendar feed contracts", { db: true }, () => {
-  test("returns the complete not-found response when feeds are disabled", async () => {
+  it("returns the complete not-found response when feeds are disabled", async () => {
     const response = await handleRequest(mockRequest("/caldav/events.ics"));
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("Not found");
   });
 
-  test("writes framed events and excludes no-quantity bookings", async () => {
+  it("writes framed events and excludes no-quantity bookings", async () => {
     await settings.update.calendarFeedsEnabled(true);
     await settings.update.calendarFeedsGroupBy("attendees");
     const { apiKey } = await createTestApiKeyFull("Calendar contract");

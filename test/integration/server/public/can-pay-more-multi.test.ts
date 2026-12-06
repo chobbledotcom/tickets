@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { payMoreListing } from "#test/integration/server/public/can-pay-more-listing.ts";
 import { expectCheckoutRedirect, expectFlash } from "#test-utils/assertions.ts";
@@ -62,7 +62,7 @@ describeWithEnv(
             : { [`customPrice${listing1Id}`]: customPrice }),
         });
 
-      test("GET ticket page shows pay-more inputs only for can_pay_more listings", async () => {
+      it("GET ticket page shows pay-more inputs only for can_pay_more listings", async () => {
         const { listing1, listing2 } = await payMoreMultiScenario(
           "Pay More Multi",
           500,
@@ -76,7 +76,7 @@ describeWithEnv(
         assert(!html.includes(`name="customPrice${listing2.id}"`));
       });
 
-      test("POST ticket with can_pay_more redirects to checkout", async () => {
+      it("POST ticket with can_pay_more redirects to checkout", async () => {
         await setupStripe();
         const { listing1, listing2, slug } = await payMoreMultiScenario(
           "Pay More A",
@@ -93,7 +93,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("POST ticket rejects custom_price below minimum", async () => {
+      it("POST ticket rejects custom_price below minimum", async () => {
         const { listing1, listing2, slug } = await payMoreMultiScenario(
           "Pay More Reject",
           500,
@@ -110,7 +110,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("minimum"), false);
       });
 
-      test("POST ticket rejects custom_price above maximum", async () => {
+      it("POST ticket rejects custom_price above maximum", async () => {
         const { listing1, listing2, slug } = await payMoreMultiScenario(
           "Pay More Max Reject",
           500,
@@ -127,7 +127,7 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("maximum"), false);
       });
 
-      test("POST ticket skips price check for can_pay_more listing with qty 0", async () => {
+      it("POST ticket skips price check for can_pay_more listing with qty 0", async () => {
         await setupStripe();
         const { listing1, listing2, slug } = await payMoreMultiScenario(
           "Pay More Skip",
@@ -143,7 +143,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("POST ticket free can_pay_more with custom price redirects to checkout", async () => {
+      it("POST ticket free can_pay_more with custom price redirects to checkout", async () => {
         await setupStripe();
         const { listing1, listing2, slug } = await payMoreMultiScenario(
           "Free Donate",
@@ -160,7 +160,7 @@ describeWithEnv(
         expectCheckoutRedirect(response);
       });
 
-      test("POST ticket free can_pay_more with zero price still processes paid listing", async () => {
+      it("POST ticket free can_pay_more with zero price still processes paid listing", async () => {
         await setupStripe();
         const { listing1, listing2, slug } = await payMoreMultiScenario(
           "Free No Donate",

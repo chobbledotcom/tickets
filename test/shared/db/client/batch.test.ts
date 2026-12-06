@@ -1,6 +1,6 @@
 import type { TransactionMode } from "@libsql/client";
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { returnsNext, stub } from "@std/testing/mock";
 import {
   executeScript,
@@ -46,13 +46,13 @@ describeWithEnv("db > client batch", { db: true }, () => {
     return modes;
   };
 
-  test("queryBatch runs its statements in read mode", async () => {
+  it("queryBatch runs its statements in read mode", async () => {
     // "read" mode lets Turso serve the batch from a replica; anything else
     // would needlessly pin read-only batches to the primary.
     expect(await captureBatchModes(queryBatch)).toEqual(["read"]);
   });
 
-  test("queryBatch does not count repeated statements as separate N+1 reads", async () => {
+  it("queryBatch does not count repeated statements as separate N+1 reads", async () => {
     await withRequestContext(async () => {
       const statements = Array.from(
         { length: N_PLUS_ONE_THRESHOLD + 1 },
@@ -62,7 +62,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
     });
   });
 
-  test("transaction batches commit string statements together", async () => {
+  it("transaction batches commit string statements together", async () => {
     await withTransaction(async (tx) => {
       await tx.batch([
         sql`CREATE TABLE transaction_batch_test (value TEXT NOT NULL)`,
@@ -76,7 +76,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
     expect(result.rows.map(({ value }) => String(value))).toEqual(["saved"]);
   });
 
-  test("transaction batches track every statement in one shared window", async () => {
+  it("transaction batches track every statement in one shared window", async () => {
     await withRequestContext(async () => {
       enableQueryLog();
       await withTransaction(async (tx) => {
@@ -96,13 +96,13 @@ describeWithEnv("db > client batch", { db: true }, () => {
     });
   });
 
-  test("queryBatchPrimary runs its statements in write mode", async () => {
+  it("queryBatchPrimary runs its statements in write mode", async () => {
     // "write" mode is the read-your-writes guarantee: Turso always serves it
     // from the primary, so a just-committed row is visible.
     expect(await captureBatchModes(queryBatchPrimary)).toEqual(["write"]);
   });
 
-  test("queryAllPrimary pins its one statement to the primary", async () => {
+  it("queryAllPrimary pins its one statement to the primary", async () => {
     // The plural of queryOnePrimary carries the same promise: read-your-writes,
     // so it must never be answered by a replica that lags behind the write.
     expect(
@@ -110,7 +110,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
     ).toEqual(["write"]);
   });
 
-  test("a :memory: database reads through in read mode even for primary reads", async () => {
+  it("a :memory: database reads through in read mode even for primary reads", async () => {
     // A local in-memory database has no replica to lag, so pinning its reads
     // to "write" mode would only take a needless lock.
     using _env = withEnv({ DB_URL: ":memory:" });
@@ -119,7 +119,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
     ).toEqual(["read"]);
   });
 
-  test("batch query-log entries record the shared window's start and elapsed", async () => {
+  it("batch query-log entries record the shared window's start and elapsed", async () => {
     await withRequestContext(async () => {
       enableQueryLog();
       const batchStub = stub(getDb(), "batch", () =>
@@ -146,7 +146,7 @@ describeWithEnv("db > client batch", { db: true }, () => {
     });
   });
 
-  test("executeScript refuses a statement that binds values", async () => {
+  it("executeScript refuses a statement that binds values", async () => {
     // A script carries its statements as one text, so a bound value has no
     // slot to land in. The refusal must arrive before any script runs.
     await expect(

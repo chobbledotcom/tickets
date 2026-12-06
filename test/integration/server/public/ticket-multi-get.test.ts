@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { assertPublicHtml } from "#test-utils/assertions.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
@@ -17,14 +17,14 @@ describeWithEnv(
   { db: true, triggers: true },
   () => {
     describe("GET /ticket/:slug1+:slug2", () => {
-      test("returns 404 when no valid listings", async () => {
+      it("returns 404 when no valid listings", async () => {
         const response = await handleRequest(
           mockRequest("/ticket/nonexistent1+nonexistent2"),
         );
         expect(response.status).toBe(404);
       });
 
-      test("shows ticket page for multiple existing listings", async () => {
+      it("shows ticket page for multiple existing listings", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Listing 1", "Multi Listing 2"],
           { maxAttendees: 50 },
@@ -39,7 +39,7 @@ describeWithEnv(
         );
       });
 
-      test("shows description beneath each listing in ticket page", async () => {
+      it("shows description beneath each listing in ticket page", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Desc 1", "Multi Desc 2"],
           { description: "First listing info", maxAttendees: 50 },
@@ -52,7 +52,7 @@ describeWithEnv(
         );
       });
 
-      test("omits description div in ticket when description is empty", async () => {
+      it("omits description div in ticket when description is empty", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi No Desc", "Multi No Desc 2"],
           { maxAttendees: 50 },
@@ -65,7 +65,7 @@ describeWithEnv(
         assert(!html.includes("margin: 0.25rem 0 0.5rem"));
       });
 
-      test("shows sold-out label for full listings", async () => {
+      it("shows sold-out label for full listings", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Available", "Multi Full"],
           { maxAttendees: 50 },
@@ -84,7 +84,7 @@ describeWithEnv(
         );
       });
 
-      test("shows description for sold-out listing in ticket page", async () => {
+      it("shows description for sold-out listing in ticket page", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Avail Desc", "Multi Full Desc"],
           { description: "Available desc", maxAttendees: 50 },
@@ -104,7 +104,7 @@ describeWithEnv(
         );
       });
 
-      test("filters out inactive listings", async () => {
+      it("filters out inactive listings", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Multi Active", "Multi Inactive"],
           { maxAttendees: 50 },
@@ -120,7 +120,7 @@ describeWithEnv(
         assert(!html.includes(`quantity${listing2.id}`));
       });
 
-      test("returns 404 when all listings are inactive", async () => {
+      it("returns 404 when all listings are inactive", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["All Inactive 1", "All Inactive 2"],
           { maxAttendees: 50 },
@@ -134,7 +134,7 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      test("preserves slug order instead of sorting listings", async () => {
+      it("preserves slug order instead of sorting listings", async () => {
         const [listing1, listing2] = await createNamedListingPair(
           ["Zebra Listing", "Alpha Listing"],
           { date: "2026-12-01", maxAttendees: 50 },
@@ -152,7 +152,7 @@ describeWithEnv(
         expect(zebraPos).toBeLessThan(alphaPos);
       });
 
-      test("does not set CSRF cookies for ticket (uses signed tokens)", async () => {
+      it("does not set CSRF cookies for ticket (uses signed tokens)", async () => {
         const [listing1, listing2] = await createListingPair({
           maxAttendees: 50,
         });
@@ -181,7 +181,7 @@ describeWithEnv(
         return { html, listing1, listing2 };
       };
 
-      test("form action includes ?iframe=true in iframe mode", async () => {
+      it("form action includes ?iframe=true in iframe mode", async () => {
         const { listing1, listing2, html } = await getMultiTicketIframePage();
         assertStringIncludes(
           html,
@@ -189,12 +189,12 @@ describeWithEnv(
         );
       });
 
-      test("ticket GET returns signed CSRF token in form", async () => {
+      it("ticket GET returns signed CSRF token in form", async () => {
         const { html } = await getMultiTicketIframePage();
         expect(extractInputValue(html, "csrfToken")).toMatch(/^s1\./);
       });
 
-      test("ticket POST succeeds with signed token and no cookie", async () => {
+      it("ticket POST succeeds with signed token and no cookie", async () => {
         const [listing1, listing2] = await createListingPair({
           maxAttendees: 50,
         });

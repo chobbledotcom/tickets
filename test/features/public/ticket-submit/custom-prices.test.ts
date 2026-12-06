@@ -5,7 +5,7 @@
 
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { customPriceFieldName } from "#booking/tree.ts";
 import { parseCustomPrices } from "#routes/public/ticket-submit/parse.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -35,7 +35,7 @@ const customPriceOutcome = async (
 
 describeWithEnv("ticket-submit parse", { db: true }, () => {
   describe("parseCustomPrices", () => {
-    test("reads a pay-more listing's custom price into the map", async () => {
+    it("reads a pay-more listing's custom price into the map", async () => {
       const { listing, result } = await customPriceOutcome(
         { maxPrice: 5000 },
         1500,
@@ -43,7 +43,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(result).toEqual(new Map([[listing.id, 1500]]));
     });
 
-    test("refuses a price below the listing's own price, naming it", async () => {
+    it("refuses a price below the listing's own price, naming it", async () => {
       const { result } = await customPriceOutcome(
         { name: "Supporter ticket" },
         500,
@@ -54,7 +54,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       assertStringIncludes(priceMessage, "Supporter ticket");
     });
 
-    test("ignores a pay-more listing the buyer chose none of", async () => {
+    it("ignores a pay-more listing the buyer chose none of", async () => {
       const listing = await createTestListing({ canPayMore: true });
       const ctx = await ticketContext([listing.id]);
 
@@ -66,7 +66,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       expect(result).toEqual(new Map());
     });
 
-    test("ignores a fixed-price listing even when its field is posted", async () => {
+    it("ignores a fixed-price listing even when its field is posted", async () => {
       const listing = await createTestListing({ unitPrice: 1000 });
       const ctx = await ticketContext([listing.id]);
       const form = quantityForm({ [listing.id]: 1 });

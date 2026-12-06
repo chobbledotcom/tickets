@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { it as test } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { bookPaidReservation } from "#test/integration/server/_shared-setup.ts";
 import { captureCheckoutIntent } from "#test-utils/checkout.ts";
@@ -21,7 +21,7 @@ describeWithEnv(
   "server (reservation deposit at checkout)",
   { db: true },
   () => {
-    test("full-payment promo discount stores the discounted price paid", async () => {
+    it("full-payment promo discount stores the discounted price paid", async () => {
       const listing = await setupReservationListing({ bookingFee: "0" });
       const promo = await createSave10Promo();
       const attendee = await bookPaidReservation(
@@ -46,7 +46,7 @@ describeWithEnv(
       });
     });
 
-    test("carries resolved modifiers into a reservation checkout", async () => {
+    it("carries resolved modifiers into a reservation checkout", async () => {
       const listing = await setupReservationListing({
         reservationAmount: "10%",
       });
@@ -56,7 +56,7 @@ describeWithEnv(
       expect(captured?.modifiers).toHaveLength(1);
     });
 
-    test("free listing with a selected add-on uses paid reservation checkout", async () => {
+    it("free listing with a selected add-on uses paid reservation checkout", async () => {
       const listing = await setupReservationListing({
         bookingFee: "0",
         reservationAmount: "10%",
@@ -72,7 +72,7 @@ describeWithEnv(
       expect(captured?.modifiers?.[0]?.quantity).toBe(1);
     });
 
-    test("reservation with a positive add-on stores the modified balance", async () => {
+    it("reservation with a positive add-on stores the modified balance", async () => {
       const listing = await setupReservationListing({
         bookingFee: "0",
         reservationAmount: "10%",
@@ -101,7 +101,7 @@ describeWithEnv(
       });
     });
 
-    test("keeps and refunds a zero-price reservation add-on when the total mismatches", async () => {
+    it("keeps and refunds a zero-price reservation add-on when the total mismatches", async () => {
       const listing = await setupReservationListing({
         bookingFee: "0",
         reservationAmount: "10%",

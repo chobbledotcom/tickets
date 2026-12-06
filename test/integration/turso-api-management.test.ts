@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { createTursoApi } from "#shared/turso-api.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withMocks } from "#test-utils/mocks.ts";
@@ -23,7 +23,7 @@ describe("Turso management API", () => {
       organization: "personal",
     });
 
-  test("creates a database prepared for a binary upload", async () => {
+  it("creates a database prepared for a binary upload", async () => {
     const requests: { init: RequestInit | undefined; url: string }[] = [];
     await withMocks(
       () =>
@@ -72,7 +72,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("checks whether the destination database exists", async () => {
+  it("checks whether the destination database exists", async () => {
     for (const [status, expected] of [
       [200, true],
       [404, false],
@@ -89,7 +89,7 @@ describe("Turso management API", () => {
     }
   });
 
-  test("reports a failed destination database check", async () => {
+  it("reports a failed destination database check", async () => {
     await withMocks(
       () =>
         stubFetch(
@@ -106,7 +106,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("lists organizations and groups", async () => {
+  it("lists organizations and groups", async () => {
     const urls: string[] = [];
     await withMocks(
       () =>
@@ -144,7 +144,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("reports organization and group listing failures", async () => {
+  it("reports organization and group listing failures", async () => {
     for (const [run, label] of [
       [() => api.listOrganizations(), "List Turso organizations"],
       [() => api.listGroups("personal"), "List Turso groups"],
@@ -161,7 +161,7 @@ describe("Turso management API", () => {
     }
   });
 
-  test("reports invalid JSON and invalid response shapes", async () => {
+  it("reports invalid JSON and invalid response shapes", async () => {
     await withMocks(
       () => stubFetch(new Response("not json")),
       async () => {
@@ -182,7 +182,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("deletes a newly created database after an invalid create response", async () => {
+  it("deletes a newly created database after an invalid create response", async () => {
     const methods: (string | undefined)[] = [];
     await withMocks(
       () =>
@@ -207,7 +207,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("does not delete on a name mismatch from the create response", async () => {
+  it("does not delete on a name mismatch from the create response", async () => {
     const urls: string[] = [];
     await withMocks(
       () =>
@@ -231,7 +231,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("rejects empty and malformed database response values", async () => {
+  it("rejects empty and malformed database response values", async () => {
     for (const database of [
       { DbId: "", Hostname: "database.turso.io", Name: "database" },
       { DbId: "id", Hostname: "not a hostname/", Name: "database" },
@@ -255,7 +255,7 @@ describe("Turso management API", () => {
     }
   });
 
-  test("deletes a database", async () => {
+  it("deletes a database", async () => {
     let request: { method: string | undefined; url: string | undefined } = {
       method: undefined,
       url: undefined,
@@ -279,7 +279,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("reports a database deletion failure", async () => {
+  it("reports a database deletion failure", async () => {
     await withMocks(
       () => stubFetch(new Response("protected", { status: 409 })),
       async () => {
@@ -291,7 +291,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("deletes a newly created database when token parsing fails", async () => {
+  it("deletes a newly created database when token parsing fails", async () => {
     const methods: (string | undefined)[] = [];
     await withMocks(
       () =>
@@ -319,7 +319,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("reports token and cleanup failures together", async () => {
+  it("reports token and cleanup failures together", async () => {
     await withMocks(
       () =>
         stubFetch(
@@ -342,7 +342,7 @@ describe("Turso management API", () => {
     );
   });
 
-  test("reports a thrown cleanup failure", async () => {
+  it("reports a thrown cleanup failure", async () => {
     await withMocks(
       () =>
         stubFetch(
@@ -383,7 +383,7 @@ describe("Turso management API", () => {
     return receivedInit;
   };
 
-  test("forwards an abort signal to platform API requests", async () => {
+  it("forwards an abort signal to platform API requests", async () => {
     const controller = new AbortController();
     const signalApi = createTursoApi("platform-token", controller.signal);
     expect(
@@ -391,7 +391,7 @@ describe("Turso management API", () => {
     ).toBe(controller.signal);
   });
 
-  test("does not interrupt cleanup deletes with the abort signal", async () => {
+  it("does not interrupt cleanup deletes with the abort signal", async () => {
     const controller = new AbortController();
     controller.abort(new Error("interrupted"));
     const signalApi = createTursoApi("platform-token", controller.signal);
@@ -408,7 +408,7 @@ describe("Turso management API", () => {
     });
   });
 
-  test("does not delete when the create POST throws before a response", async () => {
+  it("does not delete when the create POST throws before a response", async () => {
     await withMocks(
       () =>
         stubFetch(() => {

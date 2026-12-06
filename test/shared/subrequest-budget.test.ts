@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it as test } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,
@@ -34,7 +34,7 @@ const withNothingLeft = (work: () => void): void =>
   );
 
 describe("combined subrequest budget", () => {
-  test("reports the full allowance outside a request scope", async () => {
+  it("reports the full allowance outside a request scope", async () => {
     expect(getSubrequestRemaining()).toEqual({
       database: BUNNY_SUBREQUEST_LIMIT,
       external: BUNNY_SUBREQUEST_LIMIT,
@@ -52,7 +52,7 @@ describe("combined subrequest budget", () => {
     );
   });
 
-  test("tracks database and external calls in one envelope", async () => {
+  it("tracks database and external calls in one envelope", async () => {
     await runWithSubrequestBudget(async () => {
       countSubrequest("database", "claim");
       countSubrequest("external", "provider");
@@ -74,7 +74,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("enforces each task allowance and its combined maximum", async () => {
+  it("enforces each task allowance and its combined maximum", async () => {
     await runWithSubrequestBudget(async () => {
       await withSubrequestAllowance(
         { database: 2, external: 1, total: 3 },
@@ -95,7 +95,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("counts work already used before a nested allowance", async () => {
+  it("counts work already used before a nested allowance", async () => {
     await runWithSubrequestBudget(async () => {
       countSubrequest("database", "setup");
       await withSubrequestAllowance(
@@ -108,7 +108,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("enforces a per-kind limit before the combined limit", async () => {
+  it("enforces a per-kind limit before the combined limit", async () => {
     await runWithSubrequestBudget(async () => {
       await withSubrequestAllowance(
         { database: 0, external: 5, total: 5 },
@@ -121,7 +121,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("enforces the combined limit before either per-kind limit", async () => {
+  it("enforces the combined limit before either per-kind limit", async () => {
     await runWithSubrequestBudget(async () => {
       await withSubrequestAllowance(
         { database: 2, external: 2, total: 1 },
@@ -135,7 +135,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("a refused call leaves its reserved tail untouched", async () => {
+  it("a refused call leaves its reserved tail untouched", async () => {
     await runWithSubrequestBudget(async () => {
       await withSubrequestReserve(
         { database: 1, external: 0, total: 1 },
@@ -158,7 +158,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("refuses to start when the promised tail no longer fits", async () => {
+  it("refuses to start when the promised tail no longer fits", async () => {
     await runWithSubrequestBudget(async () => {
       for (let call = 0; call < BUNNY_SUBREQUEST_LIMIT - 1; call++) {
         countSubrequest("database", "earlier work");
@@ -179,7 +179,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("a call blocked at the cap raises the type a caller stops on", () => {
+  it("a call blocked at the cap raises the type a caller stops on", () => {
     withNothingLeft(() => {
       expect(() => countSubrequest("database", "blocked call")).toThrow(
         SubrequestBudgetError,
@@ -187,7 +187,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("a reserve that no longer fits raises the type a caller stops on", () => {
+  it("a reserve that no longer fits raises the type a caller stops on", () => {
     withNothingLeft(() => {
       expect(() =>
         withSubrequestReserve({ database: 1, external: 0, total: 1 }, () => {
@@ -197,7 +197,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("names itself, so a log line says which refusal this was", () => {
+  it("names itself, so a log line says which refusal this was", () => {
     // An unnamed refusal reads as a bare Error wherever it is reported.
     withNothingLeft(() => {
       expect(
@@ -206,7 +206,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("refuses a reserve the database calls alone cannot cover", () => {
+  it("refuses a reserve the database calls alone cannot cover", () => {
     // Only the database dimension is short, so a guard that demanded every
     // dimension be short would let this reserve through.
     runWithSubrequestBudget(() => {
@@ -220,7 +220,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("refuses a reserve the external calls alone cannot cover", () => {
+  it("refuses a reserve the external calls alone cannot cover", () => {
     runWithSubrequestBudget(() => {
       withSubrequestAllowance({ database: 5, external: 0, total: 5 }, () => {
         expect(() =>
@@ -232,7 +232,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("hands the work what is left after the tail is taken out", () => {
+  it("hands the work what is left after the tail is taken out", () => {
     runWithSubrequestBudget(() => {
       withSubrequestReserve({ database: 1, external: 1, total: 2 }, () => {
         expect(getSubrequestRemaining()).toEqual({
@@ -244,7 +244,7 @@ describe("combined subrequest budget", () => {
     });
   });
 
-  test("does not count startup work outside a request scope", () => {
+  it("does not count startup work outside a request scope", () => {
     countSubrequest("external", "startup");
     expect(getSubrequestUsage()).toEqual({
       database: 0,
