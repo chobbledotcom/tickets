@@ -13,8 +13,8 @@ import {
 } from "#test/specs/support/browser.ts";
 import { takeDownFromActions } from "#test/specs/support/form-controls.ts";
 import type {
+  ChangeOneThing,
   ReadAboutOneThing,
-  TicketsWorld,
 } from "#test/specs/support/world.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
@@ -36,13 +36,11 @@ const rowNaming = (browser: TestBrowser, who: string): string | null =>
  * something back. Every way in is followed rather than built, so a person
  * the site stopped offering a way to remove is one the story cannot remove
  * either. */
-type TakesSomeoneDown = (
-  world: TicketsWorld,
-  who: string,
-  typed: string,
-) => Promise<void>;
-
-export const ownerTakesDown: TakesSomeoneDown = async (world, who, typed) => {
+export const ownerTakesDown: ChangeOneThing<string> = async (
+  world,
+  who,
+  typed,
+) => {
   await withAdminPage(world, USERS_LIST, async (browser) => {
     await browser.clickLink(who);
     await takeDownFromActions(browser, typed, {

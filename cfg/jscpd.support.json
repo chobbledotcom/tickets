@@ -1,5 +1,5 @@
 {
-  "threshold": 100,
+  "threshold": 0,
   "noTips": true,
   "reporters": [
     "console",
@@ -16,6 +16,7 @@
   ],
   "absolute": true,
   "gitignore": true,
+  "exitCode": 1,
   "ignoreIdentifiers": true,
   "ignoreLiterals": true,
   "ignoreAnnotations": true,

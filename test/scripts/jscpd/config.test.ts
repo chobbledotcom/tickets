@@ -61,7 +61,7 @@ const scans: Record<string, ScanPromise> = {
     typescript: true,
   },
   "cfg/jscpd.support.json": {
-    count: "support",
+    count: null,
     skipsLazyImports: true,
     strict: true,
     typescript: true,

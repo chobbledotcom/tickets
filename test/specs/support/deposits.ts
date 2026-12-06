@@ -15,6 +15,7 @@ import {
 } from "#test/specs/support/money-reads.ts";
 import {
   type ActOnSomeMoney,
+  type ChangeOneThing,
   type TicketsWorld,
   theBooking,
   theListing,
@@ -29,13 +30,11 @@ const publicPageHtml: ReadOnePageHtml = pageHtmlVia((path) =>
 );
 
 /** A place taken but not paid for, so the whole price is owed. */
-type TakesAnUnpaidPlace = (
-  world: TicketsWorld,
-  name: string,
-  price: string,
-) => Promise<void>;
-
-export const unpaidPlace: TakesAnUnpaidPlace = async (world, name, price) => {
+export const unpaidPlace: ChangeOneThing<string> = async (
+  world,
+  name,
+  price,
+) => {
   const listing = await sellSomethingAt(world, name, price);
   const email = `${name.toLowerCase().replaceAll(" ", "-")}@example.com`;
   const attendee = await createAttendeeOn(listing, `${name} Payer`, email);

@@ -12,6 +12,7 @@ import {
   normalisedBookingPage,
 } from "#test/specs/support/attendee-pages.ts";
 import {
+  addTextItems,
   adminBrowser,
   type OpensAtOneRow,
   ORGANISER,
@@ -31,6 +32,7 @@ import {
   type ActOnOneThing,
   type ReadAboutOneThing,
   requiredWorldValue,
+  type SetUpWithList,
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
@@ -81,29 +83,15 @@ const ownerAssignsQuestionTo: ActOnOneThing = (world, listingName) =>
     "Questions updated",
   );
 
-/** The shape of asking a choice question: one listing, one text, its
- * answers. */
-type AsksAChoiceQuestion = (
-  world: TicketsWorld,
-  listingName: string,
-  text: string,
-  answers: string[],
-) => Promise<void>;
-
 /** A choice question with its answers, asked of one listing's buyers. */
-export const ownerAsksChoiceQuestion: AsksAChoiceQuestion = async (
+export const ownerAsksChoiceQuestion: SetUpWithList = async (
   world,
   listingName,
   text,
   answers,
 ) => {
   const browser = await ownerWritesQuestion(world, text, "radio");
-  for (const answer of answers) {
-    await fillInAndSend(browser, { text: answer }, "Add answer");
-  }
-  for (const answer of answers) {
-    assertStringIncludes(browser.pageText, answer);
-  }
+  await addTextItems(browser, answers, "Add answer");
   await ownerAssignsQuestionTo(world, listingName);
 };
 
@@ -364,7 +352,7 @@ export const ownerTakesQuestionDown = takesDownFromOwnPage(
 /** Run a question-asking step and keep the question the story was acting on
  * in place, recording the one just asked as another asked question. */
 const askingAnother =
-  (ask: AsksAChoiceQuestion): AsksAChoiceQuestion =>
+  (ask: SetUpWithList): SetUpWithList =>
   async (world, listingName, text, answers) => {
     const asked = requiredWorldValue(
       world.buyerQuestion,
@@ -380,8 +368,9 @@ const askingAnother =
 
 /** A second choice question with its answers, asked without disturbing the
  * question the story is acting on. */
-export const ownerAsksAnotherChoiceQuestion: AsksAChoiceQuestion =
-  askingAnother(ownerAsksChoiceQuestion);
+export const ownerAsksAnotherChoiceQuestion: SetUpWithList = askingAnother(
+  ownerAsksChoiceQuestion,
+);
 
 /** The id of the question the story named by its text. */
 const questionIdFor = (world: TicketsWorld, text: string): number => {

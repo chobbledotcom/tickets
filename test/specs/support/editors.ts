@@ -10,7 +10,6 @@ import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { toMinorUnits } from "#shared/currency.ts";
 import {
-  browserSeenBy,
   EDITOR,
   type OpensAPage,
   opensPagesAs,
@@ -27,9 +26,7 @@ import {
 } from "#test/specs/support/listings.ts";
 import { invitedRoleJourney } from "#test/specs/support/staff-accounts.ts";
 import {
-  type ActOnOnePerson,
   type ActOnOneThing,
-  type ActOnTheStory,
   type ChangeOneThing,
   type ReadAboutOneThing,
   requiredWorldValue,
@@ -82,31 +79,14 @@ export const pagesOfferedTo = async (
  * in, and their pages run in a browser of their own. The role is chosen from
  * the roles the invite form itself offers, so a form that stopped offering
  * "editor" fails here. */
-const journey = invitedRoleJourney({
+export const editorJourney = invitedRoleJourney({
   browserName: EDITOR,
   inviteName: "the editor invite",
   role: "editor",
 });
 
-export const ownerInvitesEditor: ActOnOnePerson = journey.invites;
-
-/** The invited person opens their link, chooses a password, and is now an
- * editor with an account of their own. */
-export const editorFollowsInvite: ActOnTheStory = journey.followsInvite;
-
-/** The editor logs in the ordinary way, and stays logged in for the rest of
- * the story. */
-export const editorLogsIn: ActOnOnePerson = journey.logsIn;
-
-/** Somebody who is already an editor and already logged in. */
-export const signedInEditor: ActOnOnePerson = journey.signedIn;
-
-/** The editor's own browser, once the story has signed them in. */
-export const editorBrowser = (world: TicketsWorld): TestBrowser =>
-  browserSeenBy(world, EDITOR);
-
 /** The editor opens one of their own pages. */
-const openAsEditor: OpensAPage = opensPagesAs(editorBrowser);
+const openAsEditor: OpensAPage = opensPagesAs(editorJourney.browser);
 
 /** What one sale of this thing brought in, in pounds and pence. A round figure
  * nothing else on the page would show by accident. */
@@ -172,7 +152,7 @@ export const editorRenames: ChangeOneThing<string> = async (
   to,
 ) => {
   await saveListingEdit(
-    editorBrowser(world),
+    editorJourney.browser(world),
     listingIdNamed(world, from),
     (served) => {
       expectCanReallySend(served, { name: to });

@@ -1,7 +1,7 @@
 import { Then, When } from "@cucumber/cucumber";
 import { expect } from "@std/expect";
 import { adminBrowser, ORGANISER } from "#test/specs/support/browser.ts";
-import { editorBrowser } from "#test/specs/support/editors.ts";
+import { editorJourney } from "#test/specs/support/editors.ts";
 import {
   menuOffersSubscriptions,
   SUBSCRIPTIONS_PAGE,
@@ -73,7 +73,7 @@ Then(
 Then(
   "{word} sees no Subscriptions in the menu and cannot open the page",
   async function (this: TicketsWorld, _who: string): Promise<void> {
-    const browser = editorBrowser(this);
+    const browser = editorJourney.browser(this);
     expect(await browser.visit("/admin/listings")).toBe(200);
     expect(menuOffersSubscriptions(browser.currentHtml)).toBe(false);
     expect(await browser.visit(SUBSCRIPTIONS_PAGE)).toBe(403);

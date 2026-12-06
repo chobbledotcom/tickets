@@ -4,9 +4,9 @@
  * because that is where a detail earns its keep.
  */
 
-import { assertStringIncludes } from "@std/assert";
 import { getAllAttributesWithOptions } from "#db/attributes.ts";
 import {
+  addTextItems,
   openAdminPage,
   openAsNewcomer,
   takesDownFromOwnPage,
@@ -42,12 +42,7 @@ export const ownerKeepsDetail = (
       `the page for the detail ${name}`,
     );
     world.listingDetail = { id: Number(sentTo[1]), name };
-    for (const wording of wordings) {
-      await fillInAndSend(browser, { text: wording }, "Add option");
-    }
-    for (const wording of wordings) {
-      assertStringIncludes(browser.pageText, wording);
-    }
+    await addTextItems(browser, wordings, "Add option");
   });
 
 /** The stored id behind one wording, or a loud failure — marking a listing

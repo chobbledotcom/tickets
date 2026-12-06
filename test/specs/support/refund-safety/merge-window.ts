@@ -22,7 +22,7 @@ import {
 } from "#test-utils/test-browser/pressing.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 import type { Attendee } from "#types";
-import type { RefundWindows } from "./windows.ts";
+import { openAttendeeActions, type RefundWindows } from "./windows.ts";
 
 const MERGE_BUTTON = "Merge and delete source customer";
 
@@ -111,15 +111,7 @@ export const openMergeChoicesInSecondWindow = async (
 ): Promise<void> => {
   const targetId = requiredFreeAttendeeId(world);
   const browser = windows.second;
-  await browser.visit("/admin/");
-  await browser.clickLink("Customers");
-  const targetPath = `/admin/attendees/${targetId}`;
-  const targetLink = browser.links.find(({ href }) => href === targetPath);
-  if (targetLink === undefined) {
-    throw new Error("The attendee list has no way into the free Alice");
-  }
-  await browser.visit(targetLink.href);
-  await browser.clickLink("Actions");
+  await openAttendeeActions(browser, targetId, "the free Alice");
   await fillInAndSend(browser, { token: requiredPaidToken(world) }, "Search");
   expect(browser.containsText("Merge Preview")).toBe(true);
 };

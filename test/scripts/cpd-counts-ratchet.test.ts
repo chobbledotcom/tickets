@@ -282,7 +282,6 @@ describe("the committed counts", () => {
       "main",
       "renamed",
       "specs",
-      "support",
       "test",
     ]);
     const head = readCounts(COUNTS_PATH, await workingCountsText());
