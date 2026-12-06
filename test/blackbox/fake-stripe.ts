@@ -292,7 +292,6 @@ export const startFakeStripe = async (): Promise<FakeStripe> => {
   return {
     checkouts,
     close: async () => {
-      refundGate?.release.resolve();
       env[Symbol.dispose]();
       await server.shutdown();
     },
