@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Check-in page templates
  * Admin view: attendee details with check-in/check-out button

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The address textarea with the postcode search panel above it — the one
  * address-entry block the admin attendee forms share (Edit tab and Logistics

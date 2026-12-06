@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin debug page template - shows configuration status for troubleshooting
  */

@@ -1,3 +1,4 @@
+// effects: pure
 /** Page-level availability and tree-shaping: the unavailability message, the
  * booking tree plus which listings get their own standalone row, the overall
  * sold-out check, and the lone header listing whose details head the page. */

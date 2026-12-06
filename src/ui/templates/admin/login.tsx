@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin login page template
  */

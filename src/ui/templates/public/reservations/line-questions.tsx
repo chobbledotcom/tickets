@@ -1,3 +1,4 @@
+// effects: pure
 /** The booking form fields for a question that asks for each booking line, or
  * for each ticket of a line. The question has one field group. It has a field
  * for each line that the page can book, or for each ticket that a line takes

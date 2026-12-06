@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin guide — Operations sections.
  */

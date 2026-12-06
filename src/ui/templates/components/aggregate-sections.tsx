@@ -1,3 +1,4 @@
+// effects: pure
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";

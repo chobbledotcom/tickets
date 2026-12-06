@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Setup page templates - initial configuration
  */

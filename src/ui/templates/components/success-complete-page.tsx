@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The "flow complete — ready to log in" page shared by `/setup/` (initial setup
  * finished) and `/join/:code` (invited user set their password). A heading, a

@@ -1,3 +1,4 @@
+// effects: pure
 /** Checkbox rows and grids for linked records. */
 
 import { sumOf } from "#fp";

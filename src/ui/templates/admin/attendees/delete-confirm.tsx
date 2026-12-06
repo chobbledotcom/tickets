@@ -1,3 +1,4 @@
+// effects: pure
 /** Attendee deletion confirmations, including the no-submit blocked page. */
 
 import { t } from "#i18n";

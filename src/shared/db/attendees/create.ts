@@ -24,10 +24,6 @@ import {
   writeWithCreationWork,
 } from "#db/attendees/create-batch.ts";
 import { ATTENDEE_KIND, type AttendeeKind } from "#db/attendees/kind.ts";
-import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#db/attendees/notification-flags.ts";
 import { annotateOrderParents } from "#db/attendees/order-parents.ts";
 import { encryptAttendeeFields } from "#db/attendees/pii.ts";
 import { orderActivityStatements } from "#db/contact-tokens.ts";
@@ -35,6 +31,10 @@ import { anyModifierSoldOut } from "#db/modifier-usage.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
 import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
 import { addDays } from "#shared/dates.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";

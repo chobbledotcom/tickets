@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Host Subdomain form for advanced settings
  */

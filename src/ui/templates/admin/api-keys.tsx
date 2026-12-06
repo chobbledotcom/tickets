@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin API keys page template
  */

@@ -73,6 +73,7 @@ export * from "#db/migrations.ts";
 export * from "#db/processed-payments.ts";
 export * from "#db/query.ts";
 export * from "#db/query-log.ts";
+export * from "#db/query-log-read.ts";
 export * from "#db/sessions.ts";
 export * from "#db/settings.ts";
 export * from "#db/users.ts";

@@ -10,72 +10,16 @@
  * in production. A batched read is one round-trip and never reaches the guard.
  */
 
-import { lazyRef, map, pipe, reduce, sort } from "#fp";
+import { QUERY_LOG_SLOT, type QueryLogState } from "#db/query-log-read.ts";
+import { lazyRef } from "#fp";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
 import { shouldSuppressDebugLogs } from "#shared/log-settings.ts";
-import {
-  currentRequestStore,
-  requestSlot,
-  storeSlot,
-  withRequestSlot,
-} from "#shared/request-context.ts";
+import { requestSlot, withRequestSlot } from "#shared/request-context.ts";
 import type { PromiseTask } from "#shared/request-scoped.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countSubrequest,
 } from "#shared/subrequest-budget.ts";
-
-/** A single logged query */
-export type QueryLogEntry = {
-  sql: string;
-  durationMs: number;
-  /**
-   * `performance.now()` captured when the query started. Stored so the footer
-   * can report the *wall-clock* time the request spent in SQL — the union of
-   * overlapping query intervals — instead of naively summing durations. Summing
-   * double-counts queries that ran concurrently (`Promise.all`) and statements
-   * folded into a single batch round-trip, which both overlap in real time.
-   */
-  startedAtMs: number;
-};
-
-export type QueryLogState = {
-  databaseRoundTrips: number;
-  enabled: boolean;
-  entries: QueryLogEntry[];
-  startTime: number;
-  /**
-   * Whether the admin debug footer may render the captured queries. Separate
-   * from `enabled` (which only controls *recording*): recording is turned on
-   * early — before the route's settings load, so that query is captured — but
-   * the footer is staff-only and gated on this flag, set after auth.
-   */
-  footerVisible: boolean;
-  /** Per-request count of each read SQL string, for the N+1 guard */
-  readCounts: Map<string, number>;
-};
-
-const freshState = (): QueryLogState => ({
-  databaseRoundTrips: 0,
-  enabled: false,
-  entries: [],
-  footerVisible: false,
-  readCounts: new Map(),
-  startTime: 0,
-});
-
-const fallbackState: QueryLogState = freshState();
-
-// A request context the runtime leaked past its own end reads as "outside a
-// request" (see createScope) — its counters and entries must not absorb
-// later, unrelated work.
-const getState = (): QueryLogState =>
-  currentRequestStore()?.queryLog ?? fallbackState;
-
-/** The query-log slot on the request store, allocated on the request's first
- * database call. Outside a request the guards stay silent and nothing is
- * recorded. */
-const QUERY_LOG_SLOT = storeSlot("queryLog", freshState);
 
 /** Mutate this request's state, allocated on first use. */
 const withQueryLogState = (use: (state: QueryLogState) => void): void =>
@@ -94,63 +38,6 @@ export const enableFooterDebug = (): void =>
   withQueryLogState((state) => {
     state.footerVisible = true;
   });
-
-/** Whether the admin debug footer may render the captured queries. */
-export const isFooterDebugEnabled = (): boolean => getState().footerVisible;
-
-/** Return the start time recorded by enableQueryLog() */
-export const getQueryLogStartTime = (): number => getState().startTime;
-
-/** Return a snapshot of all logged queries */
-export const getQueryLog = (): QueryLogEntry[] => [...getState().entries];
-
-/** A query's [start, end) window on the `performance.now()` clock. */
-type Interval = readonly [start: number, end: number];
-
-/** Reduce accumulator: the open interval being extended, plus settled total. */
-type MergedSpan = { total: number; start: number; end: number };
-
-/**
- * Wall-clock milliseconds during which at least one query was in flight: the
- * combined length of the query intervals with overlaps merged.
- *
- * Summing `durationMs` answers "how much query work ran" but double-counts
- * concurrency, so it is wrong as a measure of how long the request *waited* on
- * the database. Reads fanned out with `Promise.all` overlap in wall-clock time,
- * and every statement in a `queryBatch` shares one round-trip window; merging
- * overlaps counts that shared time once. Because every query runs within the
- * request, the result is always ≤ the render time, so `render − sqlWallClock`
- * is a non-negative "everything that wasn't SQL" figure.
- */
-export const sqlWallClockMs = (entries: readonly QueryLogEntry[]): number => {
-  if (entries.length === 0) return 0;
-  const intervals: Interval[] = pipe(
-    map(
-      (e: QueryLogEntry): Interval => [
-        e.startedAtMs,
-        e.startedAtMs + e.durationMs,
-      ],
-    ),
-    sort((a, b) => a[0] - b[0]),
-  )(entries as QueryLogEntry[]);
-  const [firstStart, firstEnd] = intervals[0]!;
-  const merged = reduce(
-    (span: MergedSpan, [start, end]: Interval): MergedSpan => {
-      if (start > span.end) {
-        // Disjoint from the open interval: settle it and open a new one.
-        span.total += span.end - span.start;
-        span.start = start;
-        span.end = end;
-      } else if (end > span.end) {
-        // Overlapping or adjacent: extend the open interval.
-        span.end = end;
-      }
-      return span;
-    },
-    { end: firstEnd, start: firstStart, total: 0 },
-  )(intervals);
-  return merged.total + (merged.end - merged.start);
-};
 
 /**
  * Max times one parameterized read may run as a separate round-trip within a

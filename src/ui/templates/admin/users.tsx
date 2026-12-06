@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin user management page template
  */

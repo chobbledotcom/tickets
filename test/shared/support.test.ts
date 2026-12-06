@@ -2,11 +2,11 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { isSupportEnabled } from "#shared/admin-email.ts";
 import { setEffectiveDomainForTest } from "#shared/config.ts";
 import { hostEmail } from "#shared/email.ts";
 import {
   getSupportPageText,
-  isSupportEnabled,
   isSupportFormActive,
   sendSupportMessage,
   supportNagFor,

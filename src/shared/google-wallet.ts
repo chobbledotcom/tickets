@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Google Wallet listing ticket pass generation
  *

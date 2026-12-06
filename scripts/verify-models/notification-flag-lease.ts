@@ -7,9 +7,6 @@
 import * as v from "valibot";
 import {
   clearPendingFlagStatement,
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-  type PendingNotificationSide,
   restorePendingFlagStatement,
 } from "#db/attendees/notification-flags.ts";
 import {
@@ -17,6 +14,11 @@ import {
   modelDataFor,
   tlaRecordModuleFor,
 } from "#scripts/verify-models/data.ts";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+  type PendingNotificationSide,
+} from "#shared/attendees/notification-flags.ts";
 
 /** The two racing recoveries. The claim transaction lets only one capture
  *  the outstanding flags. */

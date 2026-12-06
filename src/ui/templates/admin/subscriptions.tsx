@@ -1,3 +1,4 @@
+// effects: pure
 /** The Subscriptions page: every booking that started a Stripe subscription. */
 
 import { ATTENDEE } from "#accounting/accounts.ts";

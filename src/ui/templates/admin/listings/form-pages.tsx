@@ -1,3 +1,4 @@
+// effects: pure
 import type { settings } from "#db/settings.ts";
 import { sort } from "#fp";
 import { t } from "#i18n";

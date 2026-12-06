@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * The system-map diagram: reads the JSON the page embedded (labels already

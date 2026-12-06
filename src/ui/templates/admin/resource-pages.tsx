@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Resource-level admin page factory: one config object becomes a list page and
  * a create page. A resource declares only the pages it has. The delete pages

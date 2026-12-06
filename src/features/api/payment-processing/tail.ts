@@ -16,10 +16,6 @@ import {
   sealBookedActivities,
 } from "#db/activity-log.ts";
 import type { BatchTail } from "#db/attendees/create-batch.ts";
-import {
-  PENDING_NOTIFICATION,
-  type PendingNotificationFlag,
-} from "#db/attendees/notification-flags.ts";
 import { bookedAnswersTail } from "#db/questions/attendee-answers/at-booking.ts";
 import { prepareAttendeeAnswerSave } from "#db/questions/attendee-answers/save.ts";
 import { literal } from "#db/select/expression.ts";
@@ -27,6 +23,10 @@ import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
+import {
+  PENDING_NOTIFICATION,
+  type PendingNotificationFlag,
+} from "#shared/attendees/notification-flags.ts";
 import type { BookingIntent } from "#shared/booking-intent.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { type FreeTextAnswers, heldFreeTexts } from "#shared/email/answers.ts";

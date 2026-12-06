@@ -19,7 +19,6 @@ import {
 import { tables } from "#db/select/tables.ts";
 import {
   bumpSettingsVersion,
-  getRawCached,
   settingsVersionIncrement,
   syncCache,
 } from "#db/settings/cache.ts";
@@ -32,8 +31,6 @@ import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import type { EncryptedUpdateFn } from "#shared/wallets/wallet-settings-types.ts";
-
-export { getRawCached };
 
 /** One settings (key, value) pair. */
 type SettingEntry = readonly [key: string, value: string];

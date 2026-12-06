@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The news-post create and edit forms (name, SEO meta, plain-text snippet,
  * markdown content), built by the shared content-forms factory and rendered by

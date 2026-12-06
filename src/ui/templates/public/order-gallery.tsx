@@ -1,3 +1,4 @@
+// effects: pure
 import type { TicketListing } from "#booking/model.ts";
 import { listingNodeKey } from "#booking/tree.ts";
 import type { ListingAttributesById } from "#db/attributes.ts";

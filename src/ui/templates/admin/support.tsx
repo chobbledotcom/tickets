@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin Support page template — message the platform host.
  *

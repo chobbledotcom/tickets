@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Generic reorderable-list UI primitives shared by the admin collection pages
  * (questions, attributes): an empty-or-table helper, a reorderable detail-page

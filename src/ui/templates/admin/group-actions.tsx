@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Form-page templates for the group-wide actions: Duplicate Group, Deactivate
  * Group, and Reactivate Group. The duplicate-group form embeds a JSON payload

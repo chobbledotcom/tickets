@@ -11,6 +11,7 @@ import * as v from "valibot";
 import { mapNotNullish } from "#fp";
 import { defineApiClient } from "#shared/api-client.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { ADDRESS_LOOKUP_PROVIDER_META } from "./meta.ts";
 import type { AddressLookupProviderDefinition, AddressMatch } from "./types.ts";
 
 const API_BASE = "https://api.easypostcodes.com/addresses/";
@@ -18,24 +19,6 @@ const API_BASE = "https://api.easypostcodes.com/addresses/";
 /** Ask for each address's coordinates too — without this flag the API omits
  * latitude/longitude entirely (they feed the Logistics tab's map pin). */
 const GEO_QUERY = "?includeGeo=true";
-
-/**
- * A UK postcode with the space removed: outward code (area letters + district
- * digit, optionally one more letter/digit) followed by the three-character
- * inward code (sector digit + two unit letters).
- */
-const UK_POSTCODE_REGEX = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/;
-
-/**
- * Normalise a UK postcode: uppercase, drop everything but letters and digits,
- * then put the single space back before the three-character inward code.
- * Returns null for anything that isn't shaped like a UK postcode.
- */
-export const normaliseUkPostcode = (raw: string): string | null => {
-  const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!UK_POSTCODE_REGEX.test(compact)) return null;
-  return `${compact.slice(0, -3)} ${compact.slice(-3)}`;
-};
 
 /** The slice of each returned address we keep: the ready-made summary line
  * plus the coordinates (absent for ~0.03% of postcodes, e.g. brand-new ones). */
@@ -95,8 +78,6 @@ export const fetchEasypostcodesAddresses = async (
 
 /** The EasyPostcodes provider definition. */
 export const EASYPOSTCODES_PROVIDER: AddressLookupProviderDefinition = {
+  ...ADDRESS_LOOKUP_PROVIDER_META.easypostcodes,
   fetchAddresses: fetchEasypostcodesAddresses,
-  label: "EasyPostcodes",
-  normaliseSearch: normaliseUkPostcode,
-  searchLabelKey: "address_lookup.search.postcode",
 };

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin backup/restore page template
  */

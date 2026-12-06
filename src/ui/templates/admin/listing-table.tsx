@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The admin listings tables: column definitions, cell renderers, and the
  * composition helpers the dashboard, listings index, and group detail page use.

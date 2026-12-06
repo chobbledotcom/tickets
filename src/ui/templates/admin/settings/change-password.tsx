@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Change Password form for settings
  */

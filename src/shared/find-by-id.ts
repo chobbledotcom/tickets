@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Build a "find it, then use it" loader from a fetch function.
  *

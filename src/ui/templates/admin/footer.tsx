@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Admin footer.
  *
@@ -15,7 +16,7 @@ import {
   isFooterDebugEnabled,
   type QueryLogEntry,
   sqlWallClockMs,
-} from "#db/query-log.ts";
+} from "#db/query-log-read.ts";
 import { compact, reduce } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";

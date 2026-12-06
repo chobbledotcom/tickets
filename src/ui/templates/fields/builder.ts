@@ -1,3 +1,4 @@
+// effects: pure
 /** Site builder form fields. */
 
 import { t } from "#i18n";

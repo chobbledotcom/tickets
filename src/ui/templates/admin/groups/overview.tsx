@@ -1,3 +1,4 @@
+// effects: pure
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { GroupListingCandidate } from "#db/groups/candidates.ts";
 import { groupCandidateBlockedError } from "#db/groups/homogeneity.ts";

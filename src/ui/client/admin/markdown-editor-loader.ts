@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * Markdown editor loader: injects the separate `/markdown-editor.js` bundle

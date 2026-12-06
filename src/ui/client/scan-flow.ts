@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /** One scan's talk with the door. The camera scan, the manual check-in,
  * and the offline queue share it. It holds the post, the page's dialogs,

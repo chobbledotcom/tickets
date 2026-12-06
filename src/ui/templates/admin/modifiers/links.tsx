@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The scope and answer link editors on the modifier edit page — "tick the
  * listings / groups / answers this modifier applies to". Both are backed by the

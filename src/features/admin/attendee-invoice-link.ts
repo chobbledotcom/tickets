@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The one rule for offering to invoice a booking. The attendee page's Actions
  * tab and its Money tab read it, and the create route refuses on the same

@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Group selector for listing forms (only shown when groups exist)
  */

@@ -1,3 +1,4 @@
+// effects: pure
 /// <reference lib="dom" />
 /**
  * Toolbar for the rich markdown editor — a row of formatting buttons (bold,
