@@ -153,11 +153,11 @@ describe("imports_one_way", () => {
   });
 });
 
-describe("alias_exports", () => {
+describe("no_aliases", () => {
   it("fails an exported rename of an import", () => {
     const verdict = verdictOf(
       'import { t } from "#i18n";\nexport const translate = t;\n',
-      "alias_exports",
+      "no_aliases",
     );
     expect(verdict.status).toBe("FAIL");
     assertStringIncludes(verdict.note, "renames");
@@ -318,7 +318,7 @@ describe("runMechanical", () => {
       ctxOf(),
     );
     expect(results.imports_one_way?.critical).toBe(true);
-    expect(results.alias_exports?.critical).toBe(true);
+    expect(results.no_aliases?.critical).toBe(true);
     expect(results.empty_catch?.critical).toBe(true);
     expect(results.file_length?.critical).toBe(false);
     expect(results.file_length?.engine).toBe("code");
