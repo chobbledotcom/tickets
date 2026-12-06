@@ -89,5 +89,7 @@
   "success.user_deleted": "User deleted successfully",
   "success.logged_out_everywhere": "Logged out of all other sessions",
   "users.name_label": "Username",
-  "api_keys.name_label": "API key name"
+  "api_keys.name_label": "API key name",
+  "api_keys.request_label": "Request:",
+  "api_keys.response_label": "Response:"
 }

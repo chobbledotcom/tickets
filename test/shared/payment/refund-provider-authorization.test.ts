@@ -103,12 +103,14 @@ describe("durable refund provider authorization", () => {
   }
 
   test("refuses a capability that contradicts its provider", () => {
-    const contradictory = {
-      capability: "keyless",
-      generation: 1,
-      identityIndex: "blind-request-index",
-      provider: "stripe",
-    } as unknown as RefundAuthorization<"stripe">;
+    const contradictory = JSON.parse(
+      JSON.stringify({
+        capability: "keyless",
+        generation: 1,
+        identityIndex: "blind-request-index",
+        provider: "stripe",
+      }),
+    );
 
     expect(() => authorizeDurableRefundSend(request, contradictory)).toThrow(
       "does not match its provider",

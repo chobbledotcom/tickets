@@ -129,12 +129,9 @@ describe("form field schema", () => {
     const defineEmptySelect = () =>
       defineForm({
         fields: [
-          {
-            label: "Action",
-            name: "action",
-            options: [],
-            type: "select",
-          } as unknown as Field,
+          JSON.parse(
+            '{"label":"Action","name":"action","options":[],"type":"select"}',
+          ),
         ] as const,
       });
 

@@ -113,10 +113,12 @@ describe("keeping a claim fresh while it is held", () => {
       // fire one "late" — after the release — the way a real timer can go
       // off in the very moment of the stop.
       const lateTouches: Array<() => void> = [];
-      using _timer = stub(globalThis, "setTimeout", ((handler: () => void) => {
-        lateTouches.push(handler);
+      using _timer = stub(globalThis, "setTimeout", ((
+        handler: TimerHandler,
+      ) => {
+        if (typeof handler === "function") lateTouches.push(() => handler());
         return 0;
-      }) as unknown as typeof setTimeout);
+      }) as typeof setTimeout);
 
       await withTestClaim(path, doNothing);
       const counter = { reads: 0 };

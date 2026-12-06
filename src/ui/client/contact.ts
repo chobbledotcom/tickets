@@ -24,7 +24,10 @@ type BotpoisonConstructor = new (opts: {
 // The package ships a CJS/UMD build whose typings declare an ESM default
 // export; Deno's type checker resolves that to a namespace. esbuild binds the
 // default import to the class at bundle time, so cast to the constructor.
-const Botpoison = BotpoisonDefault as unknown as BotpoisonConstructor;
+const Botpoison: BotpoisonConstructor =
+  typeof BotpoisonDefault === "function"
+    ? BotpoisonDefault
+    : BotpoisonDefault.default;
 
 export const initContactForm = (): void => {
   const form = document.querySelector<HTMLFormElement>(

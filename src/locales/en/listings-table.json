@@ -400,5 +400,7 @@
   "listings_table.switch_daily_undated_guard": "This listing has {count, plural, one {1 booking with no day} other {# bookings with no day}}. Give each booking a day before switching to Daily.",
   "listings_table.moved": "Listing moved",
   "listings_table.watch_guide_video": "Watch guide video",
-  "listings_table.create_listing_guide": "Create a listing"
+  "listings_table.create_listing_guide": "Create a listing",
+  "fields.listing.thank_you_url_placeholder": "https://example.com/thank-you",
+  "fields.listing.webhook_url_placeholder": "https://example.com/webhook"
 }

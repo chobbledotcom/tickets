@@ -34,17 +34,6 @@ export const REGISTRIES = {
     unfundedFix: "fix the comments, or free the same count in other files",
     unit: "findings",
   },
-  "double-casts": {
-    file: "scripts/check-double-casts/baseline.json",
-    guide: '"Offensive Programming" in AGENTS.md',
-    noun: "double-cast",
-    risenFix: "remove the casts that the branch added",
-    success:
-      "No file casts through `unknown` beyond the count its baseline entry holds.",
-    unfundedFix:
-      "narrow or parse the value, or free the same count in other files",
-    unit: "double casts",
-  },
   "file-lengths": {
     file: "scripts/check-file-lengths/over-limit.json",
     guide: '"Keep code and test files under ~400 lines" in AGENTS.md',

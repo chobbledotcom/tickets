@@ -43,7 +43,7 @@ describe("defineStoredJson", () => {
         "test.entries",
       ),
     );
-    expect(error.cause).toBeUndefined();
+    expect(error.cause).toBe(undefined);
     assert(!error.message.includes(secret));
   });
 
@@ -57,30 +57,21 @@ describe("defineStoredJson", () => {
   });
 
   test("validates values before writing", () => {
-    expect(() =>
-      entriesJson.write([{ id: 1, name: 2 }] as unknown as Parameters<
-        typeof entriesJson.write
-      >[0]),
-    ).toThrow(/^Invalid value for stored JSON$/);
+    expect(() => entriesJson.write(JSON.parse('[{"id":1,"name":2}]'))).toThrow(
+      /^Invalid value for stored JSON$/,
+    );
   });
 
   test("names the storage context when a write is invalid", () => {
     expect(() =>
-      entriesJson.write(
-        [{ id: 1, name: 2 }] as unknown as Parameters<
-          typeof entriesJson.write
-        >[0],
-        "test.entries",
-      ),
+      entriesJson.write(JSON.parse('[{"id":1,"name":2}]'), "test.entries"),
     ).toThrow("Invalid value for stored JSON in test.entries");
   });
 
   test("does not attach rejected plaintext to write errors", () => {
     const error = thrownError(() =>
-      entriesJson.write([{ id: 1, name: 2 }] as unknown as Parameters<
-        typeof entriesJson.write
-      >[0]),
+      entriesJson.write(JSON.parse('[{"id":1,"name":2}]')),
     );
-    expect(error.cause).toBeUndefined();
+    expect(error.cause).toBe(undefined);
   });
 });

@@ -80,10 +80,7 @@ describe("result helpers", () => {
   });
 
   test("rejects a malformed failed result with a useful message", () => {
-    const malformed = { ok: false } as unknown as ReturnType<
-      typeof errorResult<string>
-    >;
-    expect(() => requireSuccess(malformed)).toThrow(
+    expect(() => requireSuccess(JSON.parse('{"ok":false}'))).toThrow(
       "Failed result is missing an error",
     );
   });

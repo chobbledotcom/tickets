@@ -39,10 +39,9 @@ describe("currency", () => {
     test("throws when Intl omits its guaranteed decimal places", () => {
       const original = Intl.NumberFormat.prototype.resolvedOptions;
       Intl.NumberFormat.prototype.resolvedOptions = function () {
-        return {
-          ...original.call(this),
-          minimumFractionDigits: undefined as unknown as number,
-        };
+        const { minimumFractionDigits: _dropped, ...rest } =
+          original.call(this);
+        return rest;
       };
       try {
         expect(() => getDecimalPlaces("CAD")).toThrow(

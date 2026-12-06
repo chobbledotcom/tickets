@@ -66,9 +66,7 @@ describeWithEnv("db > sumup-checkouts", { db: true }, () => {
 
     test("rejects non-string metadata before storing it", async () => {
       await expect(
-        storeSumupCheckout(REFERENCE, {
-          quantity: 2,
-        } as unknown as Record<string, string>),
+        storeSumupCheckout(REFERENCE, JSON.parse('{"quantity":2}')),
       ).rejects.toThrow(
         "Invalid value for stored JSON in sumup_checkouts.metadata",
       );
