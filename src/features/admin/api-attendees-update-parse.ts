@@ -11,7 +11,7 @@ import {
   type RemovedLineAnswers,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
-import { desiredLinesFromExisting } from "#db/attendees/servicing.ts";
+import { desiredLinesFromExisting } from "#db/attendees/servicing-rules.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
 import { parseReceipts } from "#shared/booking-inputs.ts";
 import type { CreateReceipts } from "#shared/checkout-complete.ts";
