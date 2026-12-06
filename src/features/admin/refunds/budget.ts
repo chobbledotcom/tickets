@@ -1,4 +1,4 @@
-import { DATABASE_MAX_ATTEMPTS } from "#db/client.ts";
+import { DATABASE_MAX_ATTEMPTS } from "#db/busy-error.ts";
 import {
   paymentReferencesByIndex,
   type TaggedRefundPaymentReference,

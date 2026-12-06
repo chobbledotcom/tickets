@@ -245,7 +245,8 @@ describeWithEnv("request pipeline", { db: true }, () => {
   });
 
   test("turns a busy database error into the retry page", async () => {
-    const { DatabaseBusyError, getDb } = await import("#db/client.ts");
+    const { DatabaseBusyError } = await import("#db/busy-error.ts");
+    const { getDb } = await import("#db/client.ts");
     const executeStub = stub(getDb(), "execute", () => {
       throw new DatabaseBusyError();
     });

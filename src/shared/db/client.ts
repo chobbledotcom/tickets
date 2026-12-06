@@ -1,32 +1,19 @@
 /**
- * Database client setup and core utilities.
+ * Database client setup and core query, batch, and transaction runners.
  *
- * The low-level runners here record every statement for the query log, so a
- * helper built on them is timed and counted without asking.
+ * The low-level runners record every statement for the query log, so helpers
+ * built on them are timed and counted automatically.
  */
 
-import type {
-  Client,
-  InStatement,
-  ResultSet,
-  Transaction,
-  TransactionMode,
-} from "@libsql/client";
-import { decodeResult, decodeResults } from "#db/codecs/decode.ts";
-import { createDatabaseClient } from "#db/database-client.ts";
-import { classifyDatabaseError, DATABASE_RETRY } from "#db/errors.ts";
-import {
-  beginTransaction,
-  type TransactionOperation,
-  wrapExecute,
-  wrapTransactionOperations,
-} from "#db/libsql-call.ts";
+import type { Client, ResultSet, TransactionMode } from "@libsql/client";
 import { mustReadFromPrimary } from "#db/primary-reads.ts";
+import { enforceTransactionRoundTripGuard, trackSql } from "#db/query-log.ts";
 import {
-  countDatabaseRoundTrip,
-  enforceTransactionRoundTripGuard,
-  trackSql,
-} from "#db/query-log.ts";
+  createDbClient,
+  invalidateForSql,
+  retryOnTransientDatabaseError,
+  withRoundTripGuard,
+} from "#db/round-trip-guard.ts";
 import {
   type Read,
   type RowsStatement,
@@ -34,209 +21,19 @@ import {
   sql,
   sqlName,
 } from "#db/sql.ts";
-import { isReadSql, sqlOf, writeSqlOf } from "#db/sql-text.ts";
+import { isReadSql } from "#db/sql-text.ts";
 import type { StatementClient } from "#db/statement-client.ts";
 import { trackedTxBatch, trackedTxExecute } from "#db/tracked-transaction.ts";
 import { lazyRef } from "#fp";
-import { invalidateCachesForWrite } from "#shared/cache-registry.ts";
 import { getEnv } from "#shared/env.ts";
-import { namedError } from "#shared/named-error.ts";
-import { proxyMembers } from "#shared/proxy-members.ts";
-import { retryWithBackoff } from "#shared/retry.ts";
 import { withSubrequestReserve } from "#shared/subrequest-budget.ts";
-import { topLevelCommas } from "#shared/top-level-commas.ts";
-
-/**
- * Match the target table of a mutating statement (INSERT/UPDATE/DELETE/REPLACE),
- * the mirror of query-log's read detector. Anchored at the start so it fails
- * fast on the SELECTs that dominate the call volume. The optional
- * `OR <action>` / `OR <action> INTO` clauses cover libsql's conflict variants.
- */
-const WRITE_TABLE_RE =
-  /^\s*(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+["'`]?(\w+)/i;
-
-/**
- * The lower-cased column names an UPDATE's SET clause assigns, or null when none
- * can be read. Commas inside parentheses are skipped, so a `coalesce(x, 0)` does
- * not split one assignment into two. Null means the caller invalidates
- * unconditionally — safe over stale.
- */
-export const extractUpdateColumns = (
-  sql: string,
-): ReadonlySet<string> | null => {
-  const setMatch = /\bSET\s+([\s\S]*?)(?:\s+WHERE\b|$)/i.exec(sql);
-  if (!setMatch) return null;
-  const setClause = setMatch[1]!.trim();
-  const columns = new Set<string>();
-  const addAssignment = (frag: string): void => {
-    const eqIdx = frag.indexOf("=");
-    if (eqIdx < 0) return;
-    const col = frag
-      .slice(0, eqIdx)
-      .trim()
-      .split(".")
-      .pop()!
-      .replace(/["`[\]]/g, "")
-      .toLowerCase();
-    if (col) columns.add(col);
-  };
-  let start = 0;
-  const { commas } = topLevelCommas(setClause, {
-    closers: ")",
-    openers: "(",
-    // A quoted SQL value is opaque: its brackets and commas split nothing.
-    quotes: "'\"",
-    start: 0,
-    stopWhenClosed: false,
-  });
-  for (const comma of [...commas, setClause.length]) {
-    addAssignment(setClause.slice(start, comma).trim());
-    start = comma + 1;
-  }
-  return columns.size > 0 ? columns : null;
-};
-
-/**
- * After a successful write, invalidate every cache that declared a dependency on
- * the mutated table; a no-op for reads and for tables nothing depends on. An
- * UPDATE is narrowed by its SET columns, so a dependency gated on
- * `quantity`/`price_paid`/`listing_id` survives a write that touches none of
- * them. Columns that cannot be read mean invalidating anyway — safe over stale.
- */
-const invalidateForSql = (sql: string): void => {
-  const writeSql = writeSqlOf(sql);
-  const match = WRITE_TABLE_RE.exec(writeSql);
-  if (!match) return;
-  const table = match[1]!.toLowerCase();
-  const firstWord = writeSql.trimStart().split(/\s/)[0]!.toLowerCase();
-  // Only an UPDATE is narrowed by what it assigns. Every other write, and an
-  // UPDATE whose SET clause cannot be read, invalidates unconditionally.
-  invalidateCachesForWrite(table, {
-    updatedColumns:
-      firstWord === "update" ? extractUpdateColumns(writeSql) : null,
-  });
-};
-
-const createDbClient = (): Client => {
-  const url = getEnv("DB_URL");
-  if (!url) {
-    throw new Error("DB_URL environment variable is required");
-  }
-  // libsql's Config types authToken as `authToken?: string`, which under
-  // exactOptionalPropertyTypes rejects an explicit `undefined`. A no-token
-  // client is valid at runtime, so assert the type rather than branch on it
-  // (a branch here leaves one side uncovered).
-  return createDatabaseClient({
-    authToken: getEnv("DB_TOKEN"),
-    url,
-  } as Parameters<typeof createDatabaseClient>[0]);
-};
-
-const GUARDED_CLIENT = Symbol("guarded-db-client");
-
-const databaseRoundTrip = <T>(
-  operation: string,
-  run: () => T,
-  enforceBudget = true,
-): T => {
-  countDatabaseRoundTrip(operation, enforceBudget);
-  return run();
-};
-
-type AroundExecute = Parameters<typeof wrapExecute>[1];
-
-const executeWithRoundTrip =
-  (around: AroundExecute) =>
-  (target: Pick<Client, "execute">, operation: string) =>
-    wrapExecute(target, async (statement, execute) =>
-      decodeResult(
-        statement,
-        await around(statement, () => databaseRoundTrip(operation, execute)),
-      ),
-    );
-
-/** Count and retry a bare client statement. Transaction statements use only the
- * round-trip guard above: the transaction runner owns the retry decision. */
-const executeWithTransientRetry = executeWithRoundTrip((statement, execute) =>
-  retryOnTransientDatabaseError(execute, {
-    isRead: isReadSql(sqlOf(statement)),
-  }),
-);
-
-/** The subrequest-budget label each interactive transaction operation counts
- * against. */
-const TRANSACTION_OPERATION: Record<TransactionOperation, string> = {
-  batch: "transaction batch",
-  commit: "transaction commit",
-  execute: "transaction statement",
-  executeMultiple: "transaction script",
-  rollback: "transaction rollback",
-};
-
-/** A transaction whose reads decode their rows. */
-const decodingTransaction = (transaction: Transaction): Transaction =>
-  proxyMembers(transaction, {
-    batch: async (statements: InStatement[]) =>
-      decodeResults(statements, await transaction.batch(statements)),
-    execute: async (statement: InStatement) =>
-      decodeResult(statement, await transaction.execute(statement)),
-  });
-
-const transactionWithRoundTripGuard = (transaction: Transaction): Transaction =>
-  wrapTransactionOperations(
-    decodingTransaction(transaction),
-    (operation, run) =>
-      // Rollback is mandatory cleanup: an interactive transaction left open (its
-      // rollback blocked) poisons the shared write connection for the rest of the
-      // request. It is counted like any other subrequest — so the running total
-      // stays accurate for later calls — but never blocked, so it always runs even
-      // once the budget is spent.
-      databaseRoundTrip(
-        TRANSACTION_OPERATION[operation],
-        run,
-        operation !== "rollback",
-      ),
-  );
-
-const guardedClients = new WeakMap<Client, Client>();
-
-const withRoundTripGuard = (client: Client): Client => {
-  if (Reflect.get(client, GUARDED_CLIENT) === true) return client;
-  const existing = guardedClients.get(client);
-  if (existing) return existing;
-  const guarded = proxyMembers(client, {
-    [GUARDED_CLIENT]: true,
-    batch: async (statements: InStatement[], mode?: TransactionMode) =>
-      decodeResults(
-        statements,
-        await databaseRoundTrip("batch", () => client.batch(statements, mode)),
-      ),
-    execute: executeWithTransientRetry(client, "statement"),
-    executeMultiple: (sql: string): Promise<void> =>
-      databaseRoundTrip("script", () => client.executeMultiple(sql)),
-    migrate: (statements: InStatement[]): Promise<ResultSet[]> =>
-      databaseRoundTrip("migration batch", () => client.migrate(statements)),
-    sync: () => databaseRoundTrip("replica sync", () => client.sync()),
-    transaction: async (mode?: TransactionMode): Promise<Transaction> =>
-      transactionWithRoundTripGuard(
-        await databaseRoundTrip("transaction begin", () =>
-          beginTransaction(client, mode),
-        ),
-      ),
-  });
-  guardedClients.set(client, guarded);
-  return guarded;
-};
 
 const [dbGetter, dbSetter] = lazyRef(createDbClient);
 
-/**
- * Get or create database client
- */
+/** Get or create database client. */
 export const getDb = (): StatementClient => withRoundTripGuard(dbGetter());
 
-/** Run schema statements as one script in one round trip. A script keeps each
- * compound trigger body whole. Schema text takes no bound arguments. */
+/** Run schema statements as one script in one round trip. */
 export const executeScript = async (
   statements: readonly SqlStatement[],
 ): Promise<void> => {
@@ -248,9 +45,7 @@ export const executeScript = async (
   await withRoundTripGuard(dbGetter()).executeMultiple(script);
 };
 
-/**
- * Set database client (for testing)
- */
+/** Set database client (for testing). */
 export const setDb = (client: Client | StatementClient | null): void =>
   // A StatementClient is a libsql client behind a narrower type.
   dbSetter(client as Client | null);
@@ -260,80 +55,14 @@ declare const RESULT_ROWS: unique symbol;
 /** A result whose rows have the type that its statement names. */
 export type RowsResult<Row> = ResultSet & { readonly [RESULT_ROWS]?: Row };
 
-/** Run one statement. A statement that names its rows gives a result of
- *  those rows, so a caller cannot name another row type for them. */
+/** Run one statement, preserving typed rows when the statement declares them. */
 export type RunStatement = {
   <Row>(statement: RowsStatement<Row>): Promise<RowsResult<Row>>;
   (statement: SqlStatement): Promise<ResultSet>;
 };
 
-/** Cast libsql ResultSet rows to a typed array (single centralized assertion) */
+/** Cast libsql ResultSet rows to a typed array (single centralized assertion). */
 export const resultRows = <T>(result: RowsResult<T>): T[] => result.rows as T[];
-
-/** Raised when a write can't get through because the database stays locked after
- *  the retries below — too busy. The request layer turns this into a friendly
- *  auto-reloading page rather than a generic error. */
-export class DatabaseBusyError extends namedError("DatabaseBusyError") {
-  constructor() {
-    super("the database is too busy to complete this write");
-  }
-}
-
-/** Backoff before each retry of a transient remote-database failure — a
- *  contended write lock on any statement, or a fleeting upstream gateway error
- *  on a read. The ladder stays short: an edge request must answer fast when
- *  the database server is genuinely busy. Its length is the number of retries,
- *  so four attempts in total. */
-const TRANSIENT_ERROR_BACKOFF_MS = [50, 150, 350] as const;
-
-/** Backoff for a file database (tests and local dev), longer because the lock
- *  holder is another connection in this same process: under a CPU-starved
- *  parallel run it can hold for about a second, past the whole remote ladder, and
- *  giving up there turns a slow scheduler pass into a busy answer nothing
- *  retries. The total stays inside Cucumber's five-second step budget. */
-const FILE_TRANSIENT_ERROR_BACKOFF_MS = [
-  ...TRANSIENT_ERROR_BACKOFF_MS,
-  700,
-  1400,
-] as const;
-
-/** The retry ladder for the database this process actually talks to. */
-const transientErrorBackoffMs = (): readonly number[] =>
-  getEnv("DB_URL")?.startsWith("file:")
-    ? FILE_TRANSIENT_ERROR_BACKOFF_MS
-    : TRANSIENT_ERROR_BACKOFF_MS;
-
-/** Most physical database attempts made for one retryable operation on the
- *  remote database — the number the edge subrequest budgets are sized from. A
- *  file database retries longer, where no subrequest budget binds. */
-export const DATABASE_MAX_ATTEMPTS = TRANSIENT_ERROR_BACKOFF_MS.length + 1;
-
-/**
- * The one place the retry rules run. {@link DATABASE_RETRY} says how often
- * each kind retries on a read and on a write:
- *
- * - SQLITE_BUSY always retries — the lock was never taken, so nothing ran.
- *   When its retries run out, the failure surfaces as DatabaseBusyError.
- * - A fleeting upstream 421/502/503/504 retries on READS ONLY: on a write
- *   it can arrive after the write landed, so a replay can double-apply.
- * - A transport failure retries on reads like an upstream status. On a
- *   write only a Connect failure retries, one attempt — nothing left the
- *   edge. A SendRequest failure can arrive after the statement ran.
- */
-const retryOnTransientDatabaseError = <T>(
-  run: () => Promise<T>,
-  { isRead }: { isRead: boolean },
-): Promise<T> =>
-  retryWithBackoff(run, transientErrorBackoffMs(), (error, { attempt }) => {
-    const kind = classifyDatabaseError(error);
-    const rule = DATABASE_RETRY[kind][isRead ? "read" : "write"];
-    // A "ladder" rule walks the database's whole transient backoff ladder,
-    // whose length is its retry count.
-    const retries = rule === "ladder" ? transientErrorBackoffMs().length : rule;
-    if (attempt < retries) return;
-    if (kind === "locked") throw new DatabaseBusyError();
-    throw error;
-  });
 
 /** A single-statement runner: takes one statement and resolves to `T`. */
 type StatementRunner<T> = (statement: SqlStatement) => Promise<T>;
@@ -342,10 +71,8 @@ const executeTrackedStatement: StatementRunner<ResultSet> = (statement) =>
   trackSql(statement.sql, () => getDb().execute(statement));
 
 /**
- * Run a single statement: track it for the query log / N+1 guard, then fire any
- * table-scoped cache invalidation. Every single-statement read and write goes
- * through here (queryOne/queryAll wrap it), so cache invalidation is driven by
- * the write itself rather than by each call site remembering to invalidate.
+ * Run a single statement, track it for the query log, and invalidate any
+ * caches depending on the mutated table.
  */
 export const execute: RunStatement = async (statement: SqlStatement) => {
   const result = await executeTrackedStatement(statement);
@@ -353,9 +80,7 @@ export const execute: RunStatement = async (statement: SqlStatement) => {
   return result;
 };
 
-/** A single statement with no table-scoped invalidation, for a caller keeping its
- *  own cache state through a write. Query tracking still happens. Every other
- *  write wants {@link execute}. */
+/** Run a single statement without firing table-scoped cache invalidation. */
 export const executeWithoutCacheInvalidation: StatementRunner<ResultSet> =
   executeTrackedStatement;
 
@@ -365,18 +90,13 @@ const firstRowOrNull = <T>(result: ResultSet): T | null => {
   return rows.length === 0 ? null : rows[0]!;
 };
 
-/**
- * {@link queryAll} for a caller that must read its own writes. The same rows,
- * pinned to the primary, because a replica can lag behind the write and miss
- * them. See {@link queryBatchPrimary}.
- */
+/** Query all rows from the primary so callers read their own writes. */
 export const queryAllPrimary = async <T>(statement: Read<T>): Promise<T[]> => {
   const [result] = await queryBatchPrimary([statement]);
   return resultRows<T>(result!);
 };
 
-/** Query all rows as a typed array. A read whose cache refill requires
- *  read-your-writes goes to the primary instead. */
+/** Query all rows as a typed array, pinning to the primary when required. */
 export const queryAll = async <T>(statement: Read<T>): Promise<T[]> =>
   mustReadFromPrimary() && primaryReadMode() !== "read"
     ? queryAllPrimary<T>(statement)
@@ -393,7 +113,7 @@ const firstRowOn =
 /** Query one row, or null when the query returns none. */
 export const queryOne = firstRowOn(queryAll);
 
-/** A read of one required row. It names the query when no row exists. */
+/** A read of one required row that names the query when no row exists. */
 const requiredOn =
   (one: OneRow, label: string) =>
   async <T>(statement: Read<T>): Promise<T> => {
@@ -407,8 +127,7 @@ const requiredOn =
 /** Query one required row and name the failed query when none exists. */
 export const requireOne = requiredOn(queryOne, "Required");
 
-/** Query an optional row on the primary — the singular of
- *  {@link queryAllPrimary}, as {@link queryOne} is of {@link queryAll}. */
+/** Query an optional row on the primary. */
 export const queryOnePrimary = firstRowOn(queryAllPrimary);
 
 /** Query one required row from the primary. */
@@ -417,8 +136,7 @@ export const requireOnePrimary = requiredOn(
   "Required primary",
 );
 
-/** True when the query returns a row. The statement should be an existence probe such as
- *  `SELECT 1 ... LIMIT 1`; which columns it selects is ignored. */
+/** True when the query returns at least one row. */
 export const rowExists = async (statement: SqlStatement): Promise<boolean> =>
   (await queryOne<unknown>(statement)) !== null;
 
@@ -432,19 +150,14 @@ export const queryIdColumn = async (
 
 /** Count all rows in a table. */
 export const countRows = async (table: string): Promise<number> => {
-  // COUNT(*) always returns exactly one row, so the result is never null.
+  // COUNT(*) always returns one row.
   const row = await requireOne<{ n: number }>(
     sql`SELECT COUNT(*) AS n FROM ${sqlName(table)}`,
   );
   return row.n;
 };
 
-/**
- * Execute a batch with optional query logging, then invalidate caches for every
- * table the batch mutated. Invalidation runs once the transaction has
- * committed; if the batch throws (rollback) it is skipped, so a cache is never
- * cleared for a write that did not land.
- */
+/** Execute a batch with query logging, then invalidate mutated table caches. */
 const runBatch = async (
   statements: SqlStatement[],
   mode: TransactionMode,
@@ -463,12 +176,7 @@ const runBatch = async (
   return results;
 };
 
-/**
- * Write without firing cache invalidation. Reserved for plaintext
- * bookkeeping rows (script-version markers) no cache ever holds — written
- * concurrently with requests, the normal path would wipe the settings
- * snapshot the request just loaded.
- */
+/** Write a batch without firing cache invalidation. */
 export const executeBatchWithoutCacheInvalidation = async (
   statements: SqlStatement[],
 ): Promise<void> => {
@@ -484,21 +192,17 @@ export type ResultsOf<Statements extends readonly SqlStatement[]> = {
     : ResultSet;
 };
 
-/** Runs several statements as one batch and answers each in turn: the shape
- *  {@link queryBatch} and {@link executeBatchWithResults} have, and the one
- *  {@link TxScope}'s `batch` fits. A caller that reads either from the client
- *  or through an open transaction takes one of these instead of naming both. */
+/** Run several statements as one batch and return each typed result in order. */
 export type BatchExecutor = <const Statements extends readonly SqlStatement[]>(
   statements: Statements,
 ) => Promise<ResultsOf<Statements>>;
 
-/** The results of a batch under the types of its statements. libsql answers
- *  each statement in its place. */
+/** Cast libsql batch results to match their statement types. */
 export const resultsOf = <Statements extends readonly SqlStatement[]>(
   results: ResultSet[],
 ): ResultsOf<Statements> => results as ResultsOf<Statements>;
-/** What makes a read batch safe to retry: a write smuggled into one is rejected
- *  loudly here, so every statement really is a side-effect-free SELECT. */
+
+/** Reject any non-SELECT statement passed to a read-only batch or snapshot. */
 const requireReadStatements = (statements: readonly SqlStatement[]): void => {
   for (const statement of statements) {
     if (!isReadSql(statement.sql)) {
@@ -509,19 +213,13 @@ const requireReadStatements = (statements: readonly SqlStatement[]): void => {
   }
 };
 
-/** Create a batch executor for a fixed or per-call transaction mode.
- *  `isRead` belongs to the executor rather than being re-derived per
- *  statement: the read executors retry every kind a read may replay, the
- *  write ones only the kinds that provably never ran — see
- *  {@link retryOnTransientDatabaseError} for why. */
+/** Create a batch executor for a fixed or per-call transaction mode. */
 const batchFor =
   (
     mode: TransactionMode | (() => TransactionMode),
     isRead: boolean,
   ): BatchExecutor =>
   async (statements) => {
-    // The async body turns a smuggled write into a rejected promise, not a
-    // synchronous throw.
     if (isRead) requireReadStatements(statements);
     return resultsOf(
       await runBatch(
@@ -533,24 +231,22 @@ const batchFor =
     );
   };
 
-/** Local SQLite has no replica and write mode would only take a needless lock. */
+/** Local SQLite has no replica and write mode takes a needless lock. */
 const primaryReadMode = (): TransactionMode => {
   const url = getEnv("DB_URL");
   return url === ":memory:" || url?.startsWith("file:") ? "read" : "write";
 };
 
-/** Execute multiple read queries in a single round-trip using Turso batch API. */
+/** Execute multiple read queries in a single round-trip. */
 export const queryBatch = batchFor(
   () => (mustReadFromPrimary() ? primaryReadMode() : "read"),
   true,
 );
 
-/** HTTP primary reads use a separate BEGIN and COMMIT in one pipeline. A complete
- * SELECT-only batch can run on a replica despite its write mode. */
+/** Execute a SELECT-only batch pinned to the primary. */
 export const queryBatchPrimary = batchFor("write", true);
 
-/** Write statements in order in one transaction, returning every ResultSet —
- *  suited to cascading deletes and multi-step writes. */
+/** Write statements in order in one transaction, returning every ResultSet. */
 export const executeBatchWithResults = batchFor("write", false);
 
 /** Execute multiple write statements, discarding results. */
@@ -560,27 +256,20 @@ export const executeBatch = async (
   await executeBatchWithResults(statements);
 };
 
-/** The slice of an open write transaction handed to a {@link withTransaction}
- *  callback: run statements singly or as one batch; commit/rollback are managed
- *  for you. */
+/** The slice of an open transaction handed to a transaction callback. */
 export type TxScope = {
   batch: BatchExecutor;
   execute: RunStatement;
 };
 
-/** Reads narrow pre-update state through an open write transaction. */
+/** Read pre-update state through an open write transaction. */
 export type TransactionStateReader<State> = (
   tx: TxScope,
   id: number,
 ) => Promise<State | null>;
 
-/** The callback {@link withTransaction} runs inside the write transaction: it
- *  issues statements through its {@link TxScope} and resolves to a result. */
 type TransactionWork<T> = (tx: TxScope) => Promise<T>;
 
-/** A runner that takes a unit of transactional work and opens what the kind
- *  needs for it — a write transaction ({@link withTransaction}) or a read
- *  snapshot ({@link withReadSnapshot}). */
 type TransactionRunner = <T>(work: TransactionWork<T>) => Promise<T>;
 
 const runWriteTransactionOnce = async <T>(
@@ -600,8 +289,6 @@ const runWriteTransactionOnce = async <T>(
     },
     execute: (statement: SqlStatement) => {
       writtenSql.push(statement.sql);
-      // Holding the write lock across many sequential round-trips is the
-      // "Transaction timed-out" shape; chatty writes belong in a batch.
       statementCount += 1;
       enforceTransactionRoundTripGuard(statementCount, statement.sql);
       return trackedTxExecute(tx)(statement);
@@ -611,25 +298,20 @@ const runWriteTransactionOnce = async <T>(
     const result = await work(scope);
     await tx.commit();
     if (invalidateCaches) {
-      for (const sql of writtenSql) invalidateForSql(sql);
+      for (const stmt of writtenSql) invalidateForSql(stmt);
     }
     return result;
   } catch (error) {
-    // After a failed commit the transaction may already be aborted, so the
-    // rollback can itself throw; ignore that and surface the original error.
+    // Ignore rollback errors after an already-aborted transaction.
     await tx.rollback().catch(() => undefined);
     throw error;
   }
 };
 
-/** Interactive write transactions share the one libsql connection, so two that
- *  overlap can lose the write lock or leave a statement in progress at the
- *  other's commit ("cannot commit transaction - SQL statements in progress").
- *  Chaining them through this promise runs each begin-to-commit before the next
- *  begins. */
+/** Serialize interactive write transactions on the shared connection. */
 const writeQueue: { tail: Promise<unknown> } = { tail: Promise.resolve() };
 
-/** A write transaction never starts without room to close itself on failure. */
+/** Reserve one subrequest so a write transaction can always roll back. */
 const TRANSACTION_ROLLBACK_SUBREQUEST_RESERVE = {
   database: 1,
   external: 0,
@@ -637,25 +319,13 @@ const TRANSACTION_ROLLBACK_SUBREQUEST_RESERVE = {
 };
 
 /**
- * Use this rather than a plain batch only when a multi-step write needs logic
- * between steps, such as create → check capacity → finalize, where a zero-row
- * guard must abort and undo everything.
- *
- * Concurrent calls serialise on the shared connection. A retry re-runs `work`
- * on a fresh transaction, so `work` must be safe to run twice.
- *
- * Cache invalidations fire once the commit succeeds. Settings writers that
- * synchronize their own cache can explicitly preserve the loaded snapshot.
+ * Run multi-step writes inside a serialized write transaction with lock retry.
+ * Cache invalidation runs after commit unless `invalidateCaches` is false.
  */
 export const withTransaction = <T>(
   work: TransactionWork<T>,
   { invalidateCaches = true }: { invalidateCaches?: boolean } = {},
 ): Promise<T> => {
-  // The async body runs synchronously up to its first await — reading the prior
-  // tail there — so reserving our slot (`writeQueue.tail = run`) before any other
-  // call interleaves keeps the queue strictly ordered. We wait for the previous
-  // transaction however it settled (`.catch` swallows its failure — that is its
-  // own caller's concern), then run, retrying a contended lock on a fresh tx.
   const run = (async (): Promise<T> => {
     await writeQueue.tail.catch(() => undefined);
     return retryOnTransientDatabaseError(
@@ -663,48 +333,25 @@ export const withTransaction = <T>(
         withSubrequestReserve(TRANSACTION_ROLLBACK_SUBREQUEST_RESERVE, () =>
           runWriteTransactionOnce(work, invalidateCaches),
         ),
-      {
-        // A transaction holds writes: an upstream failure at begin or commit
-        // may arrive after they landed, so a retried transaction would replay
-        // them. Only the kinds that provably never ran anything retry — lock
-        // contention, and a Connect failure that never left the edge.
-        isRead: false,
-      },
+      { isRead: false },
     );
   })();
   writeQueue.tail = run;
   return run;
 };
 
-/** Run work on the caller's open transaction, or open one when there is no
- * caller transaction. Transaction-aware table methods use this so direct calls
- * and larger atomic operations share the same write path. */
+/** Run work on the caller's open transaction, or open a new write transaction. */
 export const useTransaction = <T>(
   transaction: TxScope | undefined,
   work: TransactionWork<T>,
 ): Promise<T> =>
   transaction === undefined ? withTransaction(work) : work(transaction);
 
-/**
- * Run read-only work against one database snapshot.
- *
- * The transaction begins `READ ONLY`, so it never takes the write lock and
- * never blocks a writer; every statement it sees is one snapshot of the data,
- * however many round trips the work makes. Statements must be SELECTs — a
- * write smuggled into the scope throws before it reaches the database. The
- * snapshot never commits: it ends by closing; cache invalidation does not
- * apply because nothing was written. A transient failure replays the whole
- * attempt on a fresh transaction, so `work` must be safe to run twice, as
- * with {@link withTransaction}.
- */
+/** Run read-only work against one consistent database snapshot. */
 export const withReadSnapshot: TransactionRunner = (work) =>
   retryOnTransientDatabaseError(
     async () => {
-      // READ ONLY never takes the write lock, and a replica-pinned transaction
-      // is one consistent database state.
       const tx = await getDb().transaction("read");
-      // The SELECT-only runners the snapshot hands its work: each refuses a
-      // non-SELECT before it reaches `tx`.
       const batch: BatchExecutor = async (statements) => {
         requireReadStatements(statements);
         return resultsOf(await trackedTxBatch(tx)([...statements]));
@@ -719,14 +366,10 @@ export const withReadSnapshot: TransactionRunner = (work) =>
         tx.close();
       }
     },
-    // Every statement inside is a read, so a retried attempt cannot double-apply.
     { isRead: true },
   );
 
-/**
- * Run a write that ends in `RETURNING` and read back the row it wrote. A
- * write that returns no row means nothing was written — fail there, loudly.
- */
+/** Run a write with RETURNING and throw if no row was returned. */
 export const executeReturningRow = async <T>(
   statement: SqlStatement,
 ): Promise<T> => {
@@ -737,12 +380,7 @@ export const executeReturningRow = async <T>(
   return row;
 };
 
-/**
- * The key of the row an `INSERT … RETURNING` wrote, read from the row itself
- * rather than from the driver's optional `lastInsertRowid`. Every generated key
- * is a positive integer, so anything else means nothing downstream can be keyed
- * on this row and the write must fail here.
- */
+/** Read the positive integer primary key from an INSERT RETURNING result. */
 export const insertedRowId = (
   result: ResultSet,
   primaryKey: string = "id",

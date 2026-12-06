@@ -1,4 +1,4 @@
-import { DatabaseBusyError } from "#db/client.ts";
+import { DatabaseBusyError } from "#db/busy-error.ts";
 import {
   classifyDatabaseError,
   databaseErrorFingerprint,
