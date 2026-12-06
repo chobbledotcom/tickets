@@ -1,11 +1,13 @@
 name: Branch preview
 
-# Each open pull request from this repository gets its own Tickets site on
-# the staging Bunny account. A push updates the site and keeps its database.
-# Closing the pull request, merged or not, deletes the site, its database, and
-# its Stripe webhooks. A new site is set up with the shared owner login and the
-# sandbox payment keys. A pull request from a fork gets no preview, because a
-# fork run has no secrets.
+# A pull request from this repository gets its own Tickets site on the staging
+# Bunny account only when it has the `has-preview` label. Add the label when
+# the change has something visual to see. The workflow starts a preview when
+# the label is added. A push to a labelled branch updates the site and keeps
+# its database. Closing the pull request, merged or not, deletes the site, its
+# database, and its Stripe webhooks. A new site is set up with the shared owner
+# login and the sandbox payment keys. A pull request from a fork gets no
+# preview, because a fork run has no secrets.
 #
 # The secrets live in the `preview` environment: BUNNY_STAGING_ACCOUNT_KEY,
 # STAGING_STORAGE_ZONE_NAME, STAGING_STORAGE_ZONE_KEY, HOST_EMAIL_PROVIDER,
@@ -30,7 +32,7 @@ name: Branch preview
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, closed]
+    types: [opened, reopened, synchronize, labeled, closed]
   workflow_dispatch:
     inputs:
       branch:
@@ -49,14 +51,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A queued push run can start after its pull request closed. This job asks
-  # GitHub for the pull request state now, so that run does not make a new
-  # preview. A fork run stops here.
+  # A queued push run can start after its pull request closed or lost the
+  # label. This job reads the pull request state and labels now, so that run
+  # does not make a new preview. A fork run stops here.
   check:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     outputs:
       open: ${{ steps.state.outputs.open }}
+      has_preview: ${{ steps.state.outputs.has_preview }}
     steps:
       - name: Read the pull request state
         id: state
@@ -66,15 +69,22 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           state=$(gh api "repos/$REPOSITORY/pulls/$PULL_REQUEST" --jq .state)
+          has_preview=$(gh api "repos/$REPOSITORY/pulls/$PULL_REQUEST" \
+            --jq 'any(.labels[]; .name == "has-preview")')
           if [ "$state" = "open" ]; then
             echo "open=true" >> "$GITHUB_OUTPUT"
           else
             echo "open=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$has_preview" = "true" ]; then
+            echo "has_preview=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_preview=false" >> "$GITHUB_OUTPUT"
+          fi
 
   deploy:
     needs: check
-    if: ${{ github.event.action != 'closed' && needs.check.outputs.open == 'true' }}
+    if: ${{ github.event.action != 'closed' && (github.event.action != 'labeled' || github.event.label.name == 'has-preview') && needs.check.outputs.open == 'true' && needs.check.outputs.has_preview == 'true' }}
     runs-on: ubicloud-standard-4
     # The secrets this job reads live in this environment. The url puts a
     # "View deployment" link for the preview on the pull request.
