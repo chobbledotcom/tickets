@@ -52,11 +52,11 @@ const STEPS = [
   // the network, or the wall clock through its imports (see "Pure,
   // functional" in docs/designing-systems.md).
   { cmd: ["task", "check:effects"], name: "check:effects" },
-  // An exported name must do more than rename an imported one (see "No alias
-  // exports" in AGENTS.md).
+  // No symbol may rename another through an import, export, plain type, or
+  // top-level constant alias (see "No aliases" in AGENTS.md).
   {
-    cmd: ["task", "check:alias-exports"],
-    name: "check:alias-exports",
+    cmd: ["task", "check:aliases"],
+    name: "check:aliases",
   },
   // The repository tracks no JavaScript file: every authored file is
   // TypeScript (see "Runtime Environment" in AGENTS.md).

@@ -46,7 +46,7 @@ export interface ResolvedExport extends ExportName {
   target: string;
 }
 
-const spelling = (
+export const spelling = (
   node: Extract<Node, { type: "Identifier" | "Literal" }>,
 ): string => (node.type === "Identifier" ? node.name : String(node.value));
 
@@ -141,11 +141,12 @@ const declaredBindings = (node: Node, content: string): NamedBinding[] => {
   return [];
 };
 
-const readImport = (
+type BindingEntry = readonly [space: Space, name: string, binding: Binding];
+
+const importEntries = (
   statement: Extract<Node, { type: "ImportDeclaration" }>,
-  bindings: Bindings,
-): void => {
-  for (const specifier of statement.specifiers) {
+): BindingEntry[] =>
+  statement.specifiers.flatMap((specifier) => {
     const named = specifier.type === "ImportSpecifier";
     const imported = named
       ? spelling(specifier.imported)
@@ -161,15 +162,16 @@ const readImport = (
         source: statement.source.value,
       },
     };
-    bindings.type.set(specifier.local.name, binding);
-    if (
+    const isValue =
       statement.importKind !== "type" &&
-      !(named && specifier.importKind === "type")
-    ) {
-      bindings.value.set(specifier.local.name, binding);
-    }
-  }
-};
+      !(named && specifier.importKind === "type");
+    return isValue
+      ? ([
+          ["type", specifier.local.name, binding],
+          ["value", specifier.local.name, binding],
+        ] as const)
+      : ([["type", specifier.local.name, binding]] as const);
+  });
 
 const clauseExports = (
   statement: Extract<Node, { type: "ExportNamedDeclaration" }>,
@@ -193,21 +195,21 @@ const clauseExports = (
         };
   });
 
-const fileExports = (
-  program: Program,
+const statementSummary = (
+  statement: Program["body"][number],
   content: string,
-  bindings: Bindings,
-): FileExport[] =>
-  program.body.flatMap((statement): FileExport[] => {
-    const named = statement.type === "ExportNamedDeclaration";
-    const declaration = named ? statement.declaration : statement;
-    const declared =
-      declaration === null ? [] : declaredBindings(declaration, content);
-    for (const { binding, name, space } of declared) {
-      bindings[space].set(name, binding);
-    }
-    if (named) {
-      return [
+): { entries: BindingEntry[]; exports: FileExport[] } => {
+  const named = statement.type === "ExportNamedDeclaration";
+  const declaration = named ? statement.declaration : statement;
+  const declared =
+    declaration === null ? [] : declaredBindings(declaration, content);
+  const entries: BindingEntry[] = declared.map(
+    ({ binding, name, space }) => [space, name, binding] as const,
+  );
+  if (named) {
+    return {
+      entries,
+      exports: [
         ...clauseExports(statement),
         ...declared.map(
           ({ name, space, start }): FileExport => ({
@@ -218,22 +220,37 @@ const fileExports = (
             start,
           }),
         ),
-      ];
-    }
-    // `export *` names no single name, so it cannot rename one. The empty
-    // answer also covers plain statements, which export nothing.
-    return statement.type === "ExportDefaultDeclaration"
-      ? [
-          {
-            exported: "default",
-            kind: "local",
-            reference: referenceOf(statement.declaration, content),
-            spaces: ["value"],
-            start: statement.start,
-          },
-        ]
-      : [];
-  });
+      ],
+    };
+  }
+  // `export *` names no single name, so it cannot rename one. The empty
+  // answer also covers plain statements, which export nothing.
+  return {
+    entries,
+    exports:
+      statement.type === "ExportDefaultDeclaration"
+        ? [
+            {
+              exported: "default",
+              kind: "local",
+              reference: referenceOf(statement.declaration, content),
+              spaces: ["value"],
+              start: statement.start,
+            },
+          ]
+        : [],
+  };
+};
+
+const bindingsBySpace = (
+  entries: readonly BindingEntry[],
+  space: Space,
+): Map<string, Binding> =>
+  new Map(
+    entries
+      .filter(([entrySpace]) => entrySpace === space)
+      .map(([, name, binding]) => [name, binding]),
+  );
 
 const sameTarget = (
   left: ImportTarget | null,
@@ -250,17 +267,27 @@ export const resolveExports = (
   program: Program,
   content: string,
 ): ResolvedExport[] => {
-  const bindings: Bindings = { type: new Map(), value: new Map() };
-  for (const statement of program.body) {
-    if (statement.type === "ImportDeclaration") readImport(statement, bindings);
-  }
-  const exports = fileExports(program, content, bindings);
+  const imported = program.body.flatMap((statement) =>
+    statement.type === "ImportDeclaration" ? importEntries(statement) : [],
+  );
+  const summaries = program.body.map((statement) =>
+    statementSummary(statement, content),
+  );
+  const allEntries = [
+    ...imported,
+    ...summaries.flatMap(({ entries }) => entries),
+  ];
+  const bindings: Bindings = {
+    type: bindingsBySpace(allEntries, "type"),
+    value: bindingsBySpace(allEntries, "value"),
+  };
+  const exports = summaries.flatMap((summary) => summary.exports);
 
   // A cycle has no imported root. The active set belongs to one resolution.
   const resolve = (
     reference: Reference | null,
     space: Space,
-    active: Set<Binding>,
+    active: ReadonlySet<Binding>,
   ): ImportTarget | null => {
     if (reference === null) return null;
     const binding = bindings[space].get(reference.name);
@@ -268,8 +295,8 @@ export const resolveExports = (
     if (binding.kind === "import") {
       return { ...binding.target, path: reference.path };
     }
-    active.add(binding);
-    const target = resolve(binding.reference, space, active);
+    const nextActive = new Set([...active, binding]);
+    const target = resolve(binding.reference, space, nextActive);
     const annotation = binding.annotation;
     const repeatsTarget =
       annotation === null ||
@@ -277,9 +304,12 @@ export const resolveExports = (
         annotation.typeArguments === null &&
         sameTarget(
           target,
-          resolve(referenceOf(annotation.exprName, content), "value", active),
+          resolve(
+            referenceOf(annotation.exprName, content),
+            "value",
+            nextActive,
+          ),
         ));
-    active.delete(binding);
     return target !== null && repeatsTarget
       ? { ...target, path: target.path + binding.path + reference.path }
       : null;

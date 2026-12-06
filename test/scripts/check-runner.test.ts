@@ -1,7 +1,7 @@
 import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import { runAliasExportCheck } from "#scripts/check-alias-exports/run.ts";
+import { runAliasCheck } from "#scripts/check-aliases/run.ts";
 import { runDoubleCastsCheck } from "#scripts/check-double-casts/run.ts";
 import { runEmptyCatchCheck } from "#scripts/check-empty-catch/run.ts";
 import { runFileLengthCheck } from "#scripts/check-file-lengths/run.ts";
@@ -51,10 +51,10 @@ describe("the per-file check runners", () => {
     return { code, errors, out };
   };
 
-  describe("alias exports", () => {
+  describe("aliases", () => {
     it("fails naming the export that renames an import", async () => {
       const { code, errors, out } = await check(
-        runAliasExportCheck,
+        runAliasCheck,
         "alias.ts",
         'import { byParent } from "#shared/parents.ts";\n' +
           "export const getChildIds = byParent.getIds;\n",
@@ -68,15 +68,15 @@ describe("the per-file check runners", () => {
       );
     });
 
-    it("passes a tree with no alias export", async () => {
+    it("passes a tree with no alias", async () => {
       const { code, errors, out } = await check(
-        runAliasExportCheck,
+        runAliasCheck,
         "plain.ts",
         "export const total = 3;\n",
       );
       expect(code).toBe(0);
       expect(errors).toEqual([]);
-      assertArrayIncludes(out, ["Every exported name says what it names."]);
+      assertArrayIncludes(out, ["Every name says what it names."]);
     });
   });
 

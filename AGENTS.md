@@ -277,9 +277,12 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   If a site does not fit, say why in the pull request. A clone that this
   migration reshapes is not a reason to leave a site behind. Record the
   baseline change and say so in the pull request.
-- **No alias exports**: Never export a name that only renames an imported
-  method. Expose the underlying helper and let callers use it. A thin wrapper
-  that adds a default, a transformation, or a guard is fine.
+- **No aliases**: Never rename a symbol with an import alias, an export alias,
+  a plain type alias, or a top-level constant alias. Call the original name
+  directly. Use a namespace import (`import * as ns`) when two modules export
+  the same name. Brand a primitive type when it carries domain semantics. A
+  thin wrapper that adds a default, a transformation, or a guard is fine.
+  `deno task check:aliases` enforces this rule.
 - **No internal compatibility layers**: When you replace an internal API,
   migrate every caller in the same change and delete the old surface. Keep
   adapters only at true external boundaries.
