@@ -2,12 +2,8 @@ import { type Client, createClient, type Transaction } from "@libsql/client";
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeEach, describe, it as test } from "@std/testing/bdd";
-import {
-  DatabaseBusyError,
-  queryOne,
-  setDb,
-  withTransaction,
-} from "#db/client.ts";
+import { DatabaseBusyError } from "#db/busy-error.ts";
+import { queryOne, setDb, withTransaction } from "#db/client.ts";
 import {
   enableQueryLog,
   setN1GuardNotifyOnly,

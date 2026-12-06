@@ -79,11 +79,9 @@ describe("payment reference storage", () => {
   }
 
   test("refuses to write a value outside the tagged schema", () => {
-    const wrongProvider = {
-      kind: "tagged",
-      provider: "other",
-      reference: "ref",
-    } as unknown as TaggedPaymentReference;
+    const wrongProvider = JSON.parse(
+      '{"kind":"tagged","provider":"other","reference":"ref"}',
+    );
     expect(() => writePaymentReference(wrongProvider)).toThrow(
       /^Invalid payment reference$/,
     );

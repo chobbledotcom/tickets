@@ -31,13 +31,15 @@ import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
-  conflictBookingEntries,
-  validateAttendeeMergeDecision,
 } from "#shared/merge/attendee-merge.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
 } from "#shared/merge/attendee-merge-types.ts";
+import {
+  conflictBookingEntries,
+  validateAttendeeMergeDecision,
+} from "#shared/merge/diff-rules.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeMergePanel } from "#templates/admin/attendees/merge-panel.tsx";

@@ -28,18 +28,15 @@ const recalculateTable = (currentLabel: string, recalculatedLabel: string) =>
         </label>
       ),
       header: "",
-      key: "field",
       rowHeader: true,
     },
     {
       cell: (row) => row.current,
       header: currentLabel,
-      key: "current",
     },
     {
       cell: (row) => row.recalculated,
       header: recalculatedLabel,
-      key: "recalculated",
     },
   ]);
 

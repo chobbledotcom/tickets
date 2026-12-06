@@ -88,13 +88,11 @@ export const adminQuestionsPage = (
           questionName,
         ),
         header: t("questions.question_column"),
-        key: "question",
       },
       {
         cell: (question) => question.answers.length,
         class: "quantity",
         header: t("questions.answers_column"),
-        key: "answers",
       },
       {
         cell: (question) =>
@@ -105,7 +103,6 @@ export const adminQuestionsPage = (
         }),
         class: "quantity",
         header: t("questions.listings_column"),
-        key: "listings",
       },
     ],
     emptyText: t("questions.no_questions"),
@@ -223,8 +220,11 @@ export const ListingQuestionsPanel = (
     allQuestions,
     () => (
       <p>
-        No questions created yet.{" "}
-        <a href={adminPattern("questions")}>Create questions</a> first.
+        <Raw
+          html={t("questions.listing.none_html", {
+            href: adminPattern("questions"),
+          })}
+        />
       </p>
     ),
     (questions) => (
@@ -241,7 +241,8 @@ export const ListingQuestionsPanel = (
           >
             <small>
               {" "}
-              ({q.answers.length} option{q.answers.length !== 1 ? "s" : ""}
+              (
+              {t("questions.listing.option_count", { count: q.answers.length })}
               {q.answers.length > 0 && (
                 <>: {map((a: Answer) => a.text)(q.answers).join(", ")}</>
               )}

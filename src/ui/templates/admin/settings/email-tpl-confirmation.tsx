@@ -14,7 +14,7 @@ import {
 } from "#templates/components/email-template-reference.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TemplateVariableTable } from "#templates/components/template-variable-table.tsx";
-import { DEFAULT_TEMPLATES } from "#templates/email/defaults.ts";
+import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 
 export const ConfirmationEmailTemplateForm: AdvancedSettingsSection = (s) => (
   <SettingsSection
@@ -49,7 +49,7 @@ export const ConfirmationEmailTemplateForm: AdvancedSettingsSection = (s) => (
     </details>
     {emailTemplateFields("confirmation")(
       s.confirmationTemplates,
-      DEFAULT_TEMPLATES.confirmation,
+      defaultEmailTemplate("confirmation"),
     )}
   </SettingsSection>
 );

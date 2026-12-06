@@ -6,7 +6,6 @@ import { appendImageToItem } from "#db/images.ts";
 import {
   byNameThenUpload,
   siteContentBlocksManager,
-  whenSiteContentBlocksManager,
 } from "#shared/images/library.ts";
 import {
   type ItemLinkType,
@@ -59,8 +58,6 @@ describe("image library order", () => {
 });
 
 describeWithEnv("image library Site content", { db: true }, () => {
-  const refusal = new Response("refused", { status: 403 });
-
   test("an image on a news post or a page blocks a manager only", async () => {
     const onNews = await makeImage("on-news");
     const onPage = await makeImage("on-page");
@@ -73,12 +70,6 @@ describeWithEnv("image library Site content", { db: true }, () => {
     expect(await siteContentBlocksManager("manager", onPage.id)).toBe(true);
     expect(await siteContentBlocksManager("editor", onNews.id)).toBe(false);
     expect(await siteContentBlocksManager("owner", onPage.id)).toBe(false);
-    expect(
-      await whenSiteContentBlocksManager("manager", onNews.id, refusal),
-    ).toBe(refusal);
-    expect(
-      await whenSiteContentBlocksManager("owner", onNews.id, refusal),
-    ).toBe(null);
   });
 
   test("an image only on listings and groups blocks nobody", async () => {
@@ -89,8 +80,5 @@ describeWithEnv("image library Site content", { db: true }, () => {
     );
 
     expect(await siteContentBlocksManager("manager", onListing.id)).toBe(false);
-    expect(
-      await whenSiteContentBlocksManager("manager", onListing.id, refusal),
-    ).toBe(null);
   });
 });

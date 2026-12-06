@@ -4,6 +4,7 @@ import { it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireAdminApiOr } from "#routes/admin/api-mount.ts";
 import {
+  ADMIN_API,
   type AuthPolicy,
   type AuthSession,
   anyUserPage,
@@ -18,10 +19,13 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestAgentSession,
+  createTestApiKeyToken,
   createTestEditorSession,
   createTestManagerSession,
+  requestAsApiKey,
   testCookie,
 } from "#test-utils/session.ts";
+import { CONTENT_ADMIN_LEVELS } from "#types";
 
 /** A session guard: authenticates, checks role, and either runs the handler
  *  with the session or returns an auth-failure response. */
@@ -245,3 +249,39 @@ const postThroughWithAuth = async (
     () => new Response("OK"),
   );
 };
+
+const contentApi: AuthPolicy<"json"> = {
+  allowApiKey: true,
+  body: "json",
+  roles: CONTENT_ADMIN_LEVELS,
+};
+
+const ownerApi: AuthPolicy<"json"> = {
+  allowApiKey: true,
+  body: "json",
+  role: "owner",
+};
+
+describeWithEnv("which JSON policies accept a key", { db: true }, () => {
+  const answerRole = (policy: typeof ADMIN_API) => async (request: Request) =>
+    await withAuth(request, policy, (session) =>
+      Promise.resolve(new Response(session.adminLevel)),
+    );
+
+  for (const [name, policy] of [
+    ["admin API", ADMIN_API],
+    ["owner API", ownerApi],
+    ["content API", contentApi],
+  ] as const) {
+    test(`the ${name} does`, async () => {
+      const apiKey = await createTestApiKeyToken();
+
+      const response = await answerRole(policy)(
+        requestAsApiKey("/api/admin/x", apiKey),
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("owner");
+    });
+  }
+});

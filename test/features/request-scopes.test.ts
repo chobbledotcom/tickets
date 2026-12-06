@@ -73,9 +73,13 @@ describe("request scopes", () => {
     let blocked = "";
     // Pending work accepts promises in production. This lazy thenable makes its
     // work begin only when the request scope drains the queue.
-    const queuedWork = {
+    const queuedWork: PromiseLike<void> = {
       // biome-ignore lint/suspicious/noThenProperty: the regression requires work that starts during promise assimilation
-      then: (resolve: () => void): void => {
+      then: <TResult1 = void>(
+        resolve?:
+          | ((value: undefined) => TResult1 | PromiseLike<TResult1>)
+          | null,
+      ): PromiseLike<TResult1> => {
         try {
           for (let call = 0; call <= BUNNY_SUBREQUEST_LIMIT; call += 1) {
             countExternalSubrequest("queued test work");
@@ -83,9 +87,11 @@ describe("request scopes", () => {
         } catch (error) {
           blocked = String(error);
         }
-        resolve();
+        return Promise.resolve(
+          resolve ? resolve(undefined) : (undefined as TResult1),
+        );
       },
-    } as unknown as Promise<unknown>;
+    };
 
     await runWithRequestScopes(
       new Request("https://example.com/queued"),

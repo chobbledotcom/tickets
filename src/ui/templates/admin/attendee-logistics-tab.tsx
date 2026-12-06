@@ -103,7 +103,6 @@ const otherAttendeesTable = defineTable<OtherAttendeeLine>([
       (line) => line.name,
     ),
     header: () => t("attendee_logistics.col_attendee"),
-    key: "attendee",
   },
   {
     cell: (line) => (
@@ -115,22 +114,18 @@ const otherAttendeesTable = defineTable<OtherAttendeeLine>([
       </>
     ),
     header: () => t("terms.listing"),
-    key: "listing",
   },
   {
     cell: (line) => formatDateRangeLabel(line.startAt, line.endAt),
     header: () => t("attendee_logistics.col_dates"),
-    key: "dates",
   },
   {
     cell: (line) => legLabel(line.startTime),
     header: () => t("attendee_logistics.col_start"),
-    key: "start",
   },
   {
     cell: (line) => legLabel(line.endTime),
     header: () => t("attendee_logistics.col_end"),
-    key: "end",
   },
 ]);
 

@@ -65,24 +65,20 @@ const AccountStatementTable = ({
       {
         cell: (line) => statementActivity(line, accountCell),
         headerKey: "admin.ledger.col.activity",
-        key: "activity",
       },
       {
         cell: (line) => accountCell(counterparty(line, account)),
         headerKey: "admin.ledger.col.counterparty",
-        key: "counterparty",
       },
-      amountColumn<StatementLine>("delta", "admin.ledger.col.delta", (line) =>
+      amountColumn<StatementLine>("admin.ledger.col.delta", (line) =>
         amountCell(
           line.transfer,
           formatSignedCurrency(shownFigure(line.signed, account)),
           returnUrl,
         ),
       ),
-      amountColumn<StatementLine>(
-        "balance",
-        "admin.ledger.col.balance",
-        (line) => formatCurrency(shownFigure(line.running, account)),
+      amountColumn<StatementLine>("admin.ledger.col.balance", (line) =>
+        formatCurrency(shownFigure(line.running, account)),
       ),
     ],
     rows: lines,

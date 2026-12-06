@@ -175,9 +175,7 @@ describe("admin features", () => {
 
   test("names the setting when serialization rejects invalid features", () => {
     expect(() =>
-      serializeEnabledFeatures({ money: "yes" } as unknown as Parameters<
-        typeof serializeEnabledFeatures
-      >[0]),
+      serializeEnabledFeatures(JSON.parse('{"money":"yes"}')),
     ).toThrow(/^Invalid value for stored JSON in settings\.enabled_features$/);
   });
 

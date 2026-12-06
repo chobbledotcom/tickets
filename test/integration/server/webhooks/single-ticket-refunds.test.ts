@@ -77,9 +77,11 @@ describeWithEnv(
       const mockRetrieve = stub(stripeApi, "retrieveCheckoutSession", () =>
         Promise.resolve({
           amount_total: 800,
+          created: 123,
           currency: "gbp",
           expires_at: 456,
           id: "cs_redirect_mismatch",
+          invoice: null,
           metadata: signMeta(
             webhookMeta({
               email: "redirect@example.com",
@@ -88,12 +90,13 @@ describeWithEnv(
             }),
             800,
           ),
+          mode: "payment",
           payment_intent: "pi_redirect_mismatch",
           payment_status: "paid",
           status: "complete",
-        } as unknown as Awaited<
-          ReturnType<typeof stripeApi.retrieveCheckoutSession>
-        >),
+          subscription: null,
+          url: null,
+        }),
       );
 
       const mockRefund = stubRefundPayment("re_redirect", 800);
@@ -139,7 +142,7 @@ describeWithEnv(
           eventId: "evt_no_email_single",
           metadata: signedMeta(
             {
-              email: 12345 as unknown as string,
+              email: JSON.parse("12345"),
               items: singleItem(listing.id, 1, 1000),
               name: "No Email Single",
             },
@@ -166,7 +169,7 @@ describeWithEnv(
           eventId: "evt_no_email_multi",
           metadata: signedMeta(
             {
-              email: true as unknown as string,
+              email: JSON.parse("true"),
               items: JSON.stringify([{ e: listing.id, p: 500, q: 1 }]),
               name: "No Email Multi",
             },

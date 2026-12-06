@@ -2,8 +2,8 @@ import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { DATABASE_MAX_ATTEMPTS } from "#db/busy-error.ts";
 import {
-  DATABASE_MAX_ATTEMPTS,
   execute,
   executeReturningRow,
   getDb,

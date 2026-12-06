@@ -1,5 +1,3 @@
-import { stub } from "@std/testing/mock";
-
 export interface CapturedCommand {
   command: string | URL;
   options: Deno.CommandOptions;
@@ -57,8 +55,23 @@ export const captureCommands = (
  * Returns the stub, so `using` restores the namespace afterwards. The cast is
  * the one contained cost of swapping a namespace member.
  */
-export const stubDenoCommand = <F>(command: F): Disposable =>
-  stub(Deno as unknown as { Command: F }, "Command", command as never);
+export const stubDenoCommand = <F extends (...args: never[]) => unknown>(
+  command: F,
+): Disposable => {
+  const original = Deno.Command;
+  class StubCommand {
+    constructor(...args: Parameters<F>) {
+      // biome-ignore lint/correctness/noConstructorReturn: stub delegates to the captured command factory
+      return command(...args) as object;
+    }
+  }
+  Reflect.set(Deno, "Command", StubCommand);
+  return {
+    [Symbol.dispose]: () => {
+      Reflect.set(Deno, "Command", original);
+    },
+  };
+};
 
 /**
  * A Deno.ChildProcess standing in for a spawned command — name only the

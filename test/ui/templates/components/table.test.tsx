@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { defineTable } from "#shared/tables/definition.ts";
+import { defineKeyedTable, defineTable } from "#shared/tables/definition.ts";
 import {
   renderColumnReference,
   renderTable,
@@ -20,7 +20,6 @@ describe("typed table rendering", () => {
         cell: (row) => row.value,
         cellAttrs: (row) => ({ class: row.className }),
         header: "Value",
-        key: "value",
       },
     ]);
     const html = String(
@@ -61,7 +60,6 @@ describe("typed table rendering", () => {
         cellAttrs: () => ({ class: "highlight", title: "Exact amount" }),
         class: "amount",
         header: "Amount",
-        key: "amount",
       },
     ]);
 
@@ -76,7 +74,7 @@ describe("typed table rendering", () => {
   });
 
   test("hides default-order columns named in hiddenKeys", () => {
-    const table = defineTable<{ hidden: string; shown: string }>([
+    const table = defineKeyedTable<{ hidden: string; shown: string }>([
       { cell: (row) => row.shown, header: "Shown", key: "shown" },
       { cell: (row) => row.hidden, header: "Hidden", key: "hidden" },
     ]);
@@ -94,7 +92,7 @@ describe("typed table rendering", () => {
 
   test("renders attributes derived from each row", () => {
     const table = defineTable<{ active: boolean; name: string }>([
-      { cell: (row) => row.name, header: "Name", key: "name" },
+      { cell: (row) => row.name, header: "Name" },
     ]);
 
     assertStringIncludes(
@@ -113,10 +111,9 @@ describe("typed table rendering", () => {
       {
         cell: (row) => row.label,
         header: "Field",
-        key: "label",
         rowHeader: true,
       },
-      { cell: (row) => row.value, header: "Value", key: "value" },
+      { cell: (row) => row.value, header: "Value" },
     ]);
 
     assertStringIncludes(
@@ -126,7 +123,7 @@ describe("typed table rendering", () => {
   });
 
   test("renders only documented columns in the reference", () => {
-    const table = defineTable<{ name: string }>([
+    const table = defineKeyedTable<{ name: string }>([
       {
         cell: (row) => row.name,
         description: "Stored name",

@@ -18,10 +18,10 @@ import {
   type AttendeeCoreBundle,
   loadAttendeeCoreBatch,
 } from "#db/attendees/page-read.ts";
+import { packageMemberMaps } from "#db/groups/statements.ts";
 import {
   getGroupPackagePricesByGroupIds,
   groups,
-  packageMemberMaps,
   readGroupMembersWith,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";

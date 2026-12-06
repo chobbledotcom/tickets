@@ -23,7 +23,7 @@ export const SAVE_LABEL = "Test connection";
  * optional gate for reading the page while the request is still out. */
 export type Reply = {
   data?: { lines: string[]; ok: boolean };
-  throws?: Error;
+  throws?: unknown;
   hold?: PromiseWithResolvers<void>;
 };
 

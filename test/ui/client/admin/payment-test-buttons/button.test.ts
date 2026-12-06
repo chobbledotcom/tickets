@@ -149,7 +149,7 @@ describe("pressing a payment test-connection button", () => {
 
   test("says so when the failure carries no message of its own", async () => {
     const { lines } = await page.press("stripe", {
-      throws: "not an error" as unknown as Error,
+      throws: "not an error",
     });
     expect(lines).toEqual(["Connection test failed: Unknown error"]);
   });

@@ -14,10 +14,8 @@ import { it as test } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { loadMigrations } from "#db/migrations/context.ts";
 import { paymentTables } from "#db/migrations/schema/payments/index.ts";
-import {
-  createTableSql,
-  verifyCurrentAppSchema,
-} from "#db/migrations/schema-sync.ts";
+import { createTableSql } from "#db/migrations/schema-sql.ts";
+import { verifyCurrentAppSchema } from "#db/migrations/schema-sync.ts";
 import { initDb, invalidateInitDbCache } from "#db/migrations.ts";
 import { sql } from "#db/sql.ts";
 import {

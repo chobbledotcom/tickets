@@ -135,9 +135,9 @@ describe("ratchetExit", () => {
 
   test("refuses a ratchet that serves another registry", async () => {
     await expect(
-      ratchetExit("file-lengths", flat({}, [], 0, "double-casts"), io([])),
+      ratchetExit("file-lengths", flat({}, [], 0, "test-internals"), io([])),
     ).rejects.toThrow(
-      "The file-lengths ratchet received the double-casts ratchet.",
+      "The file-lengths ratchet received the test-internals ratchet.",
     );
   });
 

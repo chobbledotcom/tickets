@@ -177,7 +177,7 @@ export const subscriptionRecords: ModelGuide = {
     {
       code: [
         {
-          path: "src/shared/merge/attendee-merge.ts",
+          path: "src/shared/merge/diff-rules.ts",
           symbol: "validateAttendeeMergeDecision",
         },
         {

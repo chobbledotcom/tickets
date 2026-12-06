@@ -110,24 +110,20 @@ const servicingListingsTable = defineTable<
   ListingWithCount,
   ReadonlyMap<number, number>
 >([
-  translatedTableColumn("listing", "servicing.column.listing", (listing) => (
+  translatedTableColumn("servicing.column.listing", (listing) => (
     <>
       {listing.name}
       {listing.active ? "" : <em> {t("servicing.inactive")}</em>}
     </>
   )),
-  translatedTableColumn(
-    "quantity",
-    "servicing.column.quantity",
-    (listing, quantities) => (
-      <input
-        min="0"
-        name={`quantity${listing.id}`}
-        type="number"
-        value={String(requiredMapValue(quantities, listing.id))}
-      />
-    ),
-  ),
+  translatedTableColumn("servicing.column.quantity", (listing, quantities) => (
+    <input
+      min="0"
+      name={`quantity${listing.id}`}
+      type="number"
+      value={String(requiredMapValue(quantities, listing.id))}
+    />
+  )),
 ]);
 
 const costFields = (listings: ListingWithCount[]): Field[] => [
@@ -174,71 +170,56 @@ const servicingCostsTable = defineTable<
   ServicingCostRecord,
   ServicingCostTableContext
 >([
+  translatedTableColumn("servicing.column.listing", (cost, context) => {
+    const listing = costListingDisplay(cost, context);
+    return listing.ledgerHref === null ? (
+      listing.name
+    ) : (
+      <a href={listing.ledgerHref}>{listing.name}</a>
+    );
+  }),
+  dateLabelColumn("servicing.column.date", (cost) => cost.date),
   translatedTableColumn(
-    "listing",
-    "servicing.column.listing",
-    (cost, context) => {
-      const listing = costListingDisplay(cost, context);
-      return listing.ledgerHref === null ? (
-        listing.name
-      ) : (
-        <a href={listing.ledgerHref}>{listing.name}</a>
-      );
-    },
-  ),
-  dateLabelColumn("date", "servicing.column.date", (cost) => cost.date),
-  translatedTableColumn(
-    "amount",
     "servicing.column.amount",
     (cost) => formatCurrency(cost.amount),
     { class: "amount" },
   ),
-  translatedTableColumn("note", "servicing.column.note", (cost) => cost.memo),
-  translatedTableColumn(
-    "actions",
-    "servicing.column.actions",
-    (cost, context) => {
-      const { ledgerHref } = costListingDisplay(cost, context);
-      return (
-        <>
-          <CsrfForm
-            action={`/admin/servicing/${context.eventId}/cost/${cost.id}`}
-          >
-            <PriceInput name="amount" value={toMajorUnits(cost.amount)} />
-            <SubmitButton icon="save">
-              {t("servicing.action.edit")}
-            </SubmitButton>
-          </CsrfForm>
-          {ledgerHref !== null && (
-            <a href={ledgerHref}>{t("servicing.action.view_money_history")}</a>
-          )}
-        </>
-      );
-    },
-  ),
+  translatedTableColumn("servicing.column.note", (cost) => cost.memo),
+  translatedTableColumn("servicing.column.actions", (cost, context) => {
+    const { ledgerHref } = costListingDisplay(cost, context);
+    return (
+      <>
+        <CsrfForm
+          action={`/admin/servicing/${context.eventId}/cost/${cost.id}`}
+        >
+          <PriceInput name="amount" value={toMajorUnits(cost.amount)} />
+          <SubmitButton icon="save">{t("servicing.action.edit")}</SubmitButton>
+        </CsrfForm>
+        {ledgerHref !== null && (
+          <a href={ledgerHref}>{t("servicing.action.view_money_history")}</a>
+        )}
+      </>
+    );
+  }),
 ]);
 
 const servicingEventsTable = defineTable<
   ServicingEventSummary,
   ReadonlyMap<number, string>
 >([
-  translatedTableColumn("name", "servicing.column.name", (event) => (
+  translatedTableColumn("servicing.column.name", (event) => (
     <ServicingEventEditLink event={event} />
   )),
-  translatedTableColumn("date", "servicing.column.date", (event) =>
+  translatedTableColumn("servicing.column.date", (event) =>
     servicingEventDateLabel(event.date),
   ),
-  translatedTableColumn(
-    "listings",
-    "servicing.column.listings",
-    (event, listingNames) =>
-      map(
-        (booking: { listingId: number }) =>
-          listingNames.get(booking.listingId) ?? t("servicing.deleted_listing"),
-      )(event.bookings).join(", "),
+  translatedTableColumn("servicing.column.listings", (event, listingNames) =>
+    map(
+      (booking: { listingId: number }) =>
+        listingNames.get(booking.listingId) ?? t("servicing.deleted_listing"),
+    )(event.bookings).join(", "),
   ),
   translatedTableColumn(
-    "quantity",
     "servicing.column.quantity",
     (event) => event.totalQuantity,
   ),

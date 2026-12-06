@@ -91,12 +91,12 @@ const ImpactParagraph = ({
 /** One duplicate-preview column. The client-side preview recomputation reads
  *  each cell through its data attribute, which spells the column key with
  *  hyphens instead of underscores. */
-const previewTableColumn = <TRow, const TKey extends string>(
-  key: TKey,
+const previewTableColumn = <TRow,>(
+  key: string,
   headerKey: string,
-  cell: TableColumn<TRow, string, TKey>["cell"],
-): TableColumn<TRow, string, TKey> =>
-  translatedTableColumn(key, headerKey, cell, {
+  cell: TableColumn<TRow, string>["cell"],
+): TableColumn<TRow, string> =>
+  translatedTableColumn(headerKey, cell, {
     cellAttrs: () => ({ [`data-preview-${key.replaceAll("_", "-")}`]: true }),
   });
 
