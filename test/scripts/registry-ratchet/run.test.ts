@@ -16,7 +16,7 @@ import { type TempPath, tempDir } from "#test-utils/files.ts";
 import { mergeBaseHolding, stubRun } from "#test-utils/git-stub.ts";
 
 const FLAT: string = REGISTRIES["file-lengths"].file;
-const KEYED = REGISTRIES.ste.file;
+const KEYED = REGISTRIES["comment-ste"].file;
 
 describe("ratchetExit", () => {
   let dir: TempPath;
@@ -62,7 +62,7 @@ describe("ratchetExit", () => {
   const keyed = (
     fresh: Registry,
     ran: Registry[] = [],
-    name: RegistryName = "ste",
+    name: RegistryName = "comment-ste",
   ): Ratchet<"keyed"> => ({
     fresh: () => Promise.resolve(fresh),
     name,
@@ -114,7 +114,7 @@ describe("ratchetExit", () => {
       { "a.md": { ";": 1 }, "clean.md": {} },
     ]) {
       await ratchetExit(
-        "ste",
+        "comment-ste",
         keyed(fresh, ran),
         io(["--update"], undefined, KEYED),
       );
@@ -153,7 +153,7 @@ describe("ratchetExit", () => {
     }
     write(KEYED, { "a.md": { ";": -1 } });
     await expect(
-      ratchetExit("ste", keyed({}), io([], undefined, KEYED)),
+      ratchetExit("comment-ste", keyed({}), io([], undefined, KEYED)),
     ).rejects.toThrow("Cannot read the JSON at");
   });
 
@@ -182,10 +182,14 @@ describe("ratchetExit", () => {
   test("names a keyed entry by its file and its key", async () => {
     write(KEYED, { "a.md": { ";": 1, may: 1 } });
     expect(
-      await ratchetExit("ste", keyed({}), io([], '{"a.md":{";":1}}', KEYED)),
+      await ratchetExit(
+        "comment-ste",
+        keyed({}),
+        io([], '{"a.md":{";":1}}', KEYED),
+      ),
     ).toBe(1);
     expect(output.lines[0]).toBe(
-      "a.md (may) [unfunded]: is a new entry with 1 findings, and the branch frees 0 for 1 new — fix the prose, or free the same count in other documents",
+      "a.md (may) [unfunded]: is a new entry with 1 findings, and the branch frees 0 for 1 new — fix the comments, or free the same count in other files",
     );
   });
 

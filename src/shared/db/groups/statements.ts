@@ -67,6 +67,15 @@ export const cloneGroupMembershipStatement = (member: {
     quantity: member.quantity,
   });
 
+/** The ids one membership set adds and removes to become another. */
+export const membershipDiff = (
+  current: ReadonlySet<number>,
+  desired: ReadonlySet<number>,
+): { added: number[]; removed: number[] } => ({
+  added: [...desired].filter((id) => !current.has(id)),
+  removed: [...current].filter((id) => !desired.has(id)),
+});
+
 /** Build DELETE and INSERT statements to sync a listing's group memberships. */
 export const listingGroupDiffStatements = (
   listingId: number,
@@ -77,8 +86,7 @@ export const listingGroupDiffStatements = (
     groupIds: number[],
   ) => SqlStatement | null,
 ): SqlStatement[] => {
-  const toRemove = [...current].filter((id) => !desired.has(id));
-  const toAdd = [...desired].filter((id) => !current.has(id));
+  const { added: toAdd, removed: toRemove } = membershipDiff(current, desired);
   return [
     ...(toRemove.length > 0
       ? [

@@ -49,7 +49,7 @@ dormant foundation.
 ### 2. Fill in the behavior contract
 
 Add the following sections to the feature plan. Use tables where there is more
-than one case. Write `None` when a section truly does not apply; do not omit it.
+than one case. Write `None` when a section truly does not apply. Do not omit it.
 
 **When the feature has a stateful lifecycle, declare the machine once. Let these
 sections read off that declaration.** Separate hand-maintained tables drift. The
@@ -183,10 +183,10 @@ money or data outcome for the owner.
 
 State:
 
-- who can perform each action;
-- which links each role can see;
-- which secrets or personal fields cross each boundary;
-- when sensitive facts can be redacted;
+- who can perform each action.
+- which links each role can see.
+- which secrets or personal fields cross each boundary.
+- when sensitive facts can be redacted.
 - which untrusted inputs can cause provider or database work.
 
 ### 3. Design the shared contract
@@ -247,11 +247,11 @@ Bad slices:
 
 For each pull request, record:
 
-- the current-system value and production caller;
-- the old path deleted or replaced;
-- expected source files and source-line budget;
-- database and provider call budget;
-- its place in a stack;
+- the current-system value and production caller.
+- the old path deleted or replaced.
+- expected source files and source-line budget.
+- database and provider call budget.
+- its place in a stack.
 - the contract rows it completes.
 - every `// effects: pure` line added or removed, every change to the effect
   roots, and the module that each change moves.
@@ -264,20 +264,20 @@ layers.
 
 ### 6. Ask a human to approve the plan
 
-After the assigned agent has completed the behavior contract, shared contract,
+After the assigned agent completes the behavior contract, shared contract,
 adversarial review, and PR slices, it must stop and present the plan to a human.
 Do not write tests or implementation code yet.
 
 The review request must summarize:
 
-- the current-system value;
-- trusted facts and observed facts;
-- valid states and state transitions;
-- failures, retries, replays, and races;
-- genuine owner choices;
-- security and privacy boundaries;
-- proposed vertical PRs and source budgets;
-- the tests that will prove each contract row;
+- the current-system value.
+- trusted facts and observed facts.
+- valid states and state transitions.
+- failures, retries, replays, and races.
+- genuine owner choices.
+- security and privacy boundaries.
+- proposed vertical PRs and source budgets.
+- the tests that will prove each contract row.
 - every question where a product choice is still possible.
 
 The human must explicitly approve the plan. Silence, a previous broad goal, or
@@ -307,12 +307,12 @@ real production caller and delete the displaced path in the same PR.
 
 While implementing:
 
-- keep one source of truth;
-- let invalid expected data throw at its boundary;
-- preserve genuinely unavailable or pending states;
-- do expensive or external work outside database transactions;
-- make the final state change atomic;
-- do not add compatibility wrappers for internal callers;
+- keep one source of truth.
+- let invalid expected data throw at its boundary.
+- preserve genuinely unavailable or pending states.
+- do expensive or external work outside database transactions.
+- make the final state change atomic.
+- do not add compatibility wrappers for internal callers.
 - when the effect check fails, split the IO shell out or remove the pure
   entry. Do not hide the import path.
 - do not add exports used only by tests.
@@ -321,13 +321,13 @@ While implementing:
 
 Run the narrowest useful checks during implementation:
 
-- the direct test file for the changed rule;
-- the focused route or integration test;
-- the affected Cucumber feature;
+- the direct test file for the changed rule.
+- the focused route or integration test.
+- the affected Cucumber feature.
 - formatting, lint, or type-check for the changed files when useful.
 
 Do not repeatedly run the full suite or mutation gate while the behavior is
-still changing. Those checks prove a stable candidate; they are expensive ways
+still changing. Those checks prove a stable candidate. They are expensive ways
 to discover that the design is unfinished.
 
 ### 10. Stop and redesign when patches spread
@@ -335,11 +335,11 @@ to discover that the design is unfinished.
 Stop adding local fixes and return to the behavior contract when any of these
 happens:
 
-- review finds two cross-cutting state or concurrency bugs;
-- two routes need slightly different versions of the same rule;
-- a new optional field changes meaning by state;
-- the same failure is handled in more than one layer;
-- tests require many special cases to set up one state;
+- review finds two cross-cutting state or concurrency bugs.
+- two routes need slightly different versions of the same rule.
+- a new optional field changes meaning by state.
+- the same failure is handled in more than one layer.
+- tests require many special cases to set up one state.
 - source churn approaches the PR limit before the behavior is complete.
 
 Update the plan first. Replace the weak shared contract rather than stacking
@@ -353,15 +353,15 @@ Use the [review checklist](review-checklist.md) to check for past failure modes.
 
 Check that:
 
-- every contract row has production code and a test;
-- every new export has a production caller;
-- no old parallel path remains;
-- no failure becomes `null`, empty, unpaid, or successful by default;
-- SQL selects only needed columns and writes complete state atomically;
-- links have the same permission and existence rules as their targets;
-- user copy is plain, translated, and consistent;
-- comments describe current constraints rather than development history;
-- the source-line count remains below the limit;
+- every contract row has production code and a test.
+- every new export has a production caller.
+- no old parallel path remains.
+- no failure becomes `null`, empty, unpaid, or successful by default.
+- SQL selects only needed columns and writes complete state atomically.
+- links have the same permission and existence rules as their targets.
+- user copy is plain, translated, and consistent.
+- comments describe current constraints rather than development history.
+- the source-line count remains below the limit.
 - unrelated cleanup is absent or recorded separately.
 
 ### 12. Run final gates once the candidate is stable
@@ -379,12 +379,12 @@ devenv shell deno task precommit:mutation
 Commit any final source changes before running `precommit:mutation`. The
 mutation gate scopes to the branch's committed diff (`origin/main...HEAD`) and
 deliberately ignores the worktree and index, so uncommitted edits are not
-mutated and would only be covered by a later commit's ordinary pre-commit gate,
-which does not re-run mutation testing. After any later commit, rerun
-`precommit:mutation` to restore that coverage.
+mutated. A later commit's ordinary pre-commit gate covers them without
+re-running mutation testing. After any later commit, rerun `precommit:mutation`
+to restore that coverage.
 
 Do not use mutation testing to invent the behavior contract. It can show that an
-existing assertion is weak; it cannot show that a missing state, race, or
+existing assertion is weak. It cannot show that a missing state, race, or
 external failure was never designed.
 
 ### 13. Finish the pull request
@@ -392,7 +392,7 @@ external failure was never designed.
 - Rebase or synchronize the branch with its current parent before running the
   final gates in step 12. If a lower stacked layer changed or merged since step
   12 ran, the rebase changes the final diff, so rerun both `precommit` and
-  `precommit:mutation` afterward; CI does not run mutation testing, so watching
+  `precommit:mutation` afterward. CI does not run mutation testing, so watching
   it does not replace the post-rebase gate.
 - Recalculate source and total changed lines against that parent.
 - Push and watch CI.
@@ -404,14 +404,14 @@ external failure was never designed.
 
 The final description must name:
 
-- behavior added or replaced;
-- current-system value and exact production caller;
-- trusted and observed facts affected;
-- old path deleted;
+- behavior added or replaced.
+- current-system value and exact production caller.
+- trusted and observed facts affected.
+- old path deleted.
 - the `deno task diff-code-lines` `src` line and token counts, and the total
-  changed-line count
-- database and provider call counts where relevant;
-- tests and mutation commands run;
+  changed-line count.
+- database and provider call counts where relevant.
+- tests and mutation commands run.
 - pure-line and effect root changes, when the branch moved them.
 - known fault or plan rows completed.
 
@@ -445,13 +445,13 @@ Implementation can start only when all of these are true:
 
 A pull request is done only when:
 
-- every planned contract row is implemented and tested;
-- the live system has one path for the changed behavior;
-- invalid states are rejected at their boundary;
-- stale and concurrent work cannot overwrite newer state;
-- interrupted external work has a durable recovery path where required;
-- every review thread has been read, answered, and resolved;
-- the branch is current with its parent;
-- source churn is below the limit;
-- final local gates and CI pass;
+- every planned contract row is implemented and tested.
+- the live system has one path for the changed behavior.
+- invalid states are rejected at their boundary.
+- stale and concurrent work cannot overwrite newer state.
+- interrupted external work has a durable recovery path where required.
+- every review thread is read, answered, and resolved.
+- the branch is current with its parent.
+- source churn is below the limit.
+- final local gates and CI pass.
 - the title and description explain what actually shipped.

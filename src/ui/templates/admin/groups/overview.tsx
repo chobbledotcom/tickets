@@ -1,7 +1,6 @@
 // effects: pure
 import type { ListingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import type { GroupListingCandidate } from "#db/groups/candidates.ts";
-import { groupCandidateBlockedError } from "#db/groups/homogeneity.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import { sumOf } from "#fp";
 import { t } from "#i18n";
@@ -16,7 +15,6 @@ import {
   sumQuantity,
 } from "#templates/admin/detail-rows.tsx";
 import { HiddenDetailRow } from "#templates/admin/hidden-row.tsx";
-import { configuredListingsTable } from "#templates/admin/listing-table.tsx";
 import { MoneySummaryBlock } from "#templates/admin/listings/ledger-section.tsx";
 import {
   availablePublicUrl,
@@ -24,19 +22,16 @@ import {
   type PublicUrlRowsProps,
 } from "#templates/admin/public-url-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
-import { SubmitButton } from "#templates/components/actions.tsx";
 import { GroupCapacityMeter } from "#templates/components/capacity.tsx";
 import { DetailTable } from "#templates/components/detail-table.tsx";
+import { itemLinkGridLabels } from "#templates/components/item-link-checkboxes.tsx";
 import { LabelledRow } from "#templates/components/labelled-row.tsx";
 import {
   type LinkedItemOption,
-  LinkedItemsCheckboxes,
+  LinkedItemsGrid,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
-import {
-  PageBlock,
-  PageRegions,
-} from "#templates/components/page-structure.tsx";
+import { PageRegions } from "#templates/components/page-structure.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import {
   type Attendee,
@@ -105,22 +100,18 @@ const GroupAttendeesRow = ({
   </LabelledRow>
 );
 
-/** The checkbox list both membership pick-forms share. */
+/** The one checkbox list that sets the group's member listings. */
 const ListingPickCheckboxes = ({
-  headingKey,
   options,
 }: {
-  headingKey: "linked_items.heading_add" | "linked_items.heading_remove";
   options: LinkedItemOption[];
 }): JSX.Element => (
-  <LinkedItemsCheckboxes
-    groups={[
-      {
-        label: t("terms.listings"),
-        options,
-      },
-    ]}
-    heading={({ type }) => t(headingKey, { type })}
+  <LinkedItemsGrid
+    groups={[{ label: t("terms.listings"), options }]}
+    labels={itemLinkGridLabels(
+      "groups.linked_items.heading",
+      "groups.linked_items.count",
+    )}
     name="listingIds"
   />
 );
@@ -163,6 +154,8 @@ export const GroupOverviewPanel = ({
   const totalCount = totalAttendeeCount(listings);
   const net = money.netBalance - money.servicingCosts;
   const showMoney = hasPaidListing || money.transferCount > 0;
+  const allListings = [...listings, ...ungroupedListings];
+  const memberIds = listings.map(({ id }) => id);
   const sharedRows = buildStatDetailRows({
     checkedInStats: getCheckedInStats(attendees),
     labelSuffix: "",
@@ -223,45 +216,15 @@ export const GroupOverviewPanel = ({
         />
       )}
 
-      <PageBlock>
-        <h2>{t("terms.listings")}</h2>
-        {configuredListingsTable(listings, t("groups.detail.no_listings"))}
-      </PageBlock>
-
-      {!isReadOnly() && listings.length > 0 && (
-        <form action={`/admin/groups/${group.id}/remove-listings`} method="get">
-          <ListingPickCheckboxes
-            headingKey="linked_items.heading_remove"
-            options={toLinkedItemOptions(listings, [])}
-          />
-          <p class="form-actions">
-            <SubmitButton icon="x">
-              {t("groups.detail.remove_listings_submit")}
-            </SubmitButton>
-          </p>
-        </form>
-      )}
-
-      {!isReadOnly() && ungroupedListings.length > 0 && (
+      {!isReadOnly() && allListings.length > 0 && (
         <SaveForm
-          action={`/admin/groups/${group.id}/add-listings`}
-          submitIcon="plus"
-          submitLabel={t("groups.detail.add_listings_submit")}
+          action={`/admin/groups/${group.id}/set-listings`}
+          submitLabel={t("common.save")}
         >
           <ListingPickCheckboxes
-            headingKey="linked_items.heading_add"
-            // The save's own homogeneity rules read the same blocks, so a
-            // candidate the save must refuse is greyed out here with the why.
-            options={toLinkedItemOptions(ungroupedListings, []).map(
-              (option, index) => ({
-                ...option,
-                blocked: groupCandidateBlockedError(
-                  listings,
-                  ungroupedListings[index]!,
-                ),
-              }),
-            )}
+            options={toLinkedItemOptions(allListings, memberIds)}
           />
+          <p class="muted">{t("groups.detail.listings_save_note")}</p>
         </SaveForm>
       )}
     </PageRegions>

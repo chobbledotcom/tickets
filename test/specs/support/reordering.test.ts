@@ -19,11 +19,12 @@ import { TestBrowser } from "#test-utils/test-browser.ts";
 describe("finding a row's own arrow", () => {
   const LIST = "/admin/settings/statuses";
   const world = {} as TicketsWorld;
+  type TableRows = Record<string, { id: number; row: string }>;
 
   /** A list open at the named row: the page holds every row given, and the
    * matched row is only ever the one carrying the name. */
   const listOpenAt =
-    (rows: Record<string, { id: number; row: string }>): OpensAtOneRow =>
+    (rows: TableRows): OpensAtOneRow =>
     (_world, name) => {
       const browser = new TestBrowser();
       browser.currentHtml = `<table>${Object.values(rows)
@@ -48,10 +49,7 @@ describe("finding a row's own arrow", () => {
 
   /** A list whose Confirmed row holds these cells beside its name, with any
    * other rows given alongside it. */
-  const confirmedWith = (
-    cells: string,
-    others: Record<string, { id: number; row: string }> = {},
-  ): Record<string, { id: number; row: string }> => ({
+  const confirmedWith = (cells: string, others: TableRows = {}): TableRows => ({
     Confirmed: { id: 7, row: `<td>Confirmed</td>${cells}` },
     ...others,
   });
@@ -64,7 +62,7 @@ describe("finding a row's own arrow", () => {
 
   /** Whether the list of these rows offers to move Confirmed one way. */
   const offersConfirmed = (
-    rows: Record<string, { id: number; row: string }>,
+    rows: TableRows,
     direction: Direction = "up",
   ): Promise<boolean> =>
     movingRowsOn(LIST, listOpenAt(rows)).canMove(world, "Confirmed", direction);

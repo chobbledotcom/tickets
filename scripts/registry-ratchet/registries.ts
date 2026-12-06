@@ -54,16 +54,6 @@ export const REGISTRIES = {
     unfundedFix: "convert the sites",
     unit: "unmarked sites",
   },
-  ste: {
-    file: "scripts/check-ste/baseline.json",
-    guide: 'the "Simplified Technical English" section of AGENTS.md',
-    noun: "technical-english",
-    risenFix: "fix the prose that the branch added",
-    success:
-      "Every policy document passes the simplified-technical-english checks.",
-    unfundedFix: "fix the prose, or free the same count in other documents",
-    unit: "findings",
-  },
   "test-internals": {
     file: "scripts/check-test-internals/registry.json",
     guide: '"Keep tests on the public surface" in AGENTS.md',

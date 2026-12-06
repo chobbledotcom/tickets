@@ -179,7 +179,7 @@ code.
 - Contact history per email/phone: last-contacted, visit/booking counts, and an
   owner-encrypted private note, keyed by a blind HMAC index
 - Bulk email: compose/preview/send to filtered attendee groups with reusable
-  subject/body templates (encrypted under the owner key); recipients get
+  subject/body templates (encrypted under the owner key). Recipients get
   one-click unsubscribe / resubscribe / erase links
 - Catalog import/export: export any listing or group as portable JSON and
   re-import it to move a catalog between sites
@@ -192,14 +192,14 @@ code.
   sample data so demos hold no real PII
 - Branding: custom header image, website title, theme colours
 - Built-in admin guide (`/admin/guide`) with FAQ for all features
-- Ntfy error notifications for production monitoring (optional; sends domain +
+- Ntfy error notifications for production monitoring (optional: sends domain +
   error code only, never PII)
 
 ### Logistics
 
 - Optional postcode/address lookup on booking and admin forms, via a same-origin
   proxy that keeps the provider key server-side, caches results encrypted, and
-  rate-limits anonymous use; provider is pluggable
+  rate-limits anonymous use. The provider is pluggable
 - Drop-off and collection dates per booking (collection on the last booked day)
 - Van/agent allocations: assign a drop-off and collection agent per booking,
   filter the calendar by agent
@@ -214,7 +214,7 @@ code.
 - Sell sites as products: buying a "site" listing auto-provisions and assigns a
   live site to the buyer, with its own renewal tracking and tokenised `/renew`
   flow
-- Self-updating fleet: each site records its build commit; the host sees which
+- Self-updating fleet: each site records its build commit. The host sees which
   sites are behind and redeploys them from the latest GitHub release
 - Secret backfill: detects host secrets a site is missing and fills them in
   without overwriting deliberately-changed values
@@ -397,8 +397,8 @@ the `ticket_url` combines tokens with `+` - one webhook, not several.
   address) and payment references
   - Public key encrypts on submission (no auth needed)
   - Private key only available to authenticated admin sessions
-  - A database dump alone is not sufficient to recover PII - an attacker would
-    also need the encryption key from the environment
+  - A database dump alone is not sufficient to recover PII - an attacker also
+    needs the encryption key from the environment
 - **AES-256-GCM** for API credentials and selected configuration fields
 - **PBKDF2** (600k iterations, SHA-256) for password hashing
 - Three-layer key hierarchy: env var root key → RSA key pair → per-user wrapped
@@ -528,7 +528,7 @@ deno task screenshot --scenario ../tickets-site/scripts/screenshots/charity-even
 ```
 
 Themes are applied through the site's custom CSS form. The choices are
-`default`, `forest`, `sunset`, and `ink`; use `--theme all` to capture every
+`default`, `forest`, `sunset`, and `ink`. Use `--theme all` to capture every
 selected page in every theme. Set `CHROMIUM_EXECUTABLE` when Chromium is not in
 Playwright's normal browser cache. On NixOS, `devenv shell` provides Chromium
 and sets this variable for you.
@@ -540,7 +540,7 @@ of another scene.
 
 External scenario modules own one specific screenshot's data, custom CSS, and
 browser steps while reusing this runner's temporary site and high-resolution
-capture. Pass their path with `--scenario`; the scenario's `name` sets the PNG
+capture. Pass their path with `--scenario`. The scenario's `name` sets the PNG
 filename directly inside `--output`. A scenario can set its own viewport when a
 wider layout is part of the screenshot. Set `adminSetup: false` when the
 scenario needs to capture the site before setup. The runner skips admin setup,
@@ -753,7 +753,7 @@ moves all WAL data into the main file, and checks the finished database before
 publishing it. It refuses to replace an existing file. The temporary replica is
 created beside the output and removed on success or failure. Local `.sqlite`
 files and `.local-data/` are ignored by Git. Run this only on a development
-machine; it needs a local filesystem and the native libSQL client. The file
+machine. It needs a local filesystem and the native libSQL client. The file
 contains the database exactly as stored, including encrypted personal data, but
 it does not include environment secrets or files held in Bunny Storage.
 
@@ -769,7 +769,7 @@ It creates a verified standalone SQLite snapshot, then streams that file through
 Turso's native database upload API. It does not rebuild the database one SQL
 statement at a time. If token creation or upload fails, it deletes the
 incomplete Turso database. On success it prints the new `DB_URL` and `DB_TOKEN`.
-Keep using the source `DB_ENCRYPTION_KEY`; that key is not stored in the
+Keep using the source `DB_ENCRYPTION_KEY`. That key is not stored in the
 database file.
 
 The deploy workflows back a site up (via `POST /instance/site-credentials`)
@@ -839,13 +839,13 @@ secret.
 site-independent browser bundles and image-codec WASM to a dedicated Bunny
 Storage/Pull Zone during the build. `CDN_BUNNY_STORAGE_HOST` is the Storage API
 hostname shown on the zone's Bunny Storage **Access** page, such as
-`storage.bunnycdn.com` or `uk.storage.bunnycdn.com`; it has no default because
+`storage.bunnycdn.com` or `uk.storage.bunnycdn.com`. It has no default because
 it must match the zone's primary region. The existing `BUNNY_ACCESS_KEY` secret
 purges that pull zone after every successful upload. Each upload carries its
 SHA-256 checksum, and the build then fetches every public URL and verifies its
 bytes and media type before emitting a script that depends on it. The generated
 script contains immutable, content-addressed CDN URLs and the matching CSP
-origin; these values are not runtime Bunny script secrets. Configure the pull
+origin. These values are not runtime Bunny script secrets. Configure the pull
 zone's browser cache override for a long lifetime because these paths change
 whenever their content or media type changes. Site-bound assets such as the
 embed bootstrap and dynamic order widget remain in each script. If all five CDN
@@ -858,10 +858,10 @@ ever approaches the payload cap.
 
 **Restoring to a point in time:** the running build records the git commit it
 was built from into its own `settings` table (`current_script_commit`, written
-on boot; cleared if a build ships without one, so it never goes stale), so every
+on boot and cleared if a build ships without one, so it never goes stale), so every
 dump carries the commit the site was running when the backup was taken.
 Restoring a backup rolls back the **data** and surfaces that commit (the full
-SHA); to roll the **code** back to match, run the
+SHA). To roll the **code** back to match, run the
 **`.github/workflows/restore-deploy.yml`** workflow with that commit and the
 target script id. It builds the edge bundle fresh from our repository at that
 commit (git is the per-commit source of truth) and deploys it — so a restore
@@ -870,7 +870,7 @@ only ever redeploys a commit from our own history, never code carried inside an
 is a full SHA and deploys via the external Bunny action pinned to an immutable
 SHA, so the production API key is never handed to a deploy wrapper loaded from
 the checked-out (possibly old) commit. (The rebuilt old code reports the rebuild
-time as its build version, so the in-app updater may not surface the latest
+time as its build version, so the in-app updater can miss the latest
 release afterwards — redeploy latest via the normal deploy workflow to return to
 it.)
 

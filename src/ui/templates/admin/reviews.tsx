@@ -21,6 +21,7 @@ import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import {
   ItemLinkCheckboxes,
   type ItemLinks,
+  itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
 import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -65,12 +66,10 @@ const renderFields = (links: ItemLinks, review?: Review) => {
       />
       <ItemLinkCheckboxes
         empty={t("linked_items.empty")}
-        grid={{
-          heading: t("reviews.linked_items.heading"),
-          more: (type) =>
-            t("reviews.linked_items.more", { type: type.toLowerCase() }),
-          note: (count) => t("reviews.linked_items.count", { count }),
-        }}
+        grid={itemLinkGridLabels(
+          "reviews.linked_items.heading",
+          "reviews.linked_items.count",
+        )}
         links={links}
         name="reviewItems"
       />

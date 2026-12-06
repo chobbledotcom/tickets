@@ -53,31 +53,6 @@ const typeMismatchOf = firstMismatchOf((member) => member.listingType);
 
 const daysMismatchOf = firstMismatchOf((member) => member.customisableDays);
 
-/**
- * Why a group page must not offer a candidate listing to the operator, or null
- * when it can join. The picker shows the same short why for the two
- * homogeneity rules the saves enforce (same listing type, same
- * customisable-days setting). The affordance and the refusal cannot drift.
- * Pure: the caller supplies the members' settings and the candidate's.
- */
-export const groupCandidateBlockedError = (
-  members: readonly GroupListingSettings[],
-  candidate: GroupListingSettings,
-): string | null => {
-  const typeMismatch = typeMismatchOf(members, candidate.listingType);
-  if (typeMismatch !== undefined) {
-    return t("groups.candidate_type_blocked", {
-      candidate: candidate.listingType,
-      type: typeMismatch.listingType,
-    });
-  }
-  const daysMismatch = daysMismatchOf(members, candidate.customisableDays);
-  if (daysMismatch === undefined) return null;
-  return candidate.customisableDays
-    ? t("groups.candidate_days_blocked_fixed")
-    : t("groups.candidate_days_blocked_customisable");
-};
-
 export type GroupListingCheck<Group> =
   | { group: Group; ok: true }
   | { error: string; group: null; ok: false };

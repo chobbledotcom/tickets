@@ -229,9 +229,10 @@ describe("admin image templates", () => {
     expect(lazyThumbnails(html)).toEqual([false]);
     expectIncludesAll(html, [
       'value="Poster"',
-      "<strong>Linked items (1):</strong>",
-      '<li class="checkboxes"><strong>Listings:</strong>',
-      '<li class="checkboxes"><strong>Groups:</strong>',
+      "<h2>Linked items</h2>",
+      "This image is linked to 1 item.",
+      "<legend>Listings</legend>",
+      "<legend>Groups</legend>",
       'value="listing:4"',
       'checked name="imageItems" type="checkbox" value="group:5"',
       '<a class="active" href="/admin/images">',
@@ -243,7 +244,7 @@ describe("admin image templates", () => {
   });
 
   test("renders each kind of linked item set", () => {
-    // News posts and pages get their own labelled rows.
+    // News posts and pages get their own labelled sections.
     expectIncludesAll(
       editPage({
         image: image(8, "Shared"),
@@ -254,8 +255,8 @@ describe("admin image templates", () => {
         selected: new Set(["page:2"]),
       }),
       [
-        '<li class="checkboxes"><strong>News:</strong>',
-        '<li class="checkboxes"><strong>Pages:</strong>',
+        "<legend>Pages</legend>",
+        "<legend>News</legend>",
         'value="news:1"',
         'checked name="imageItems" type="checkbox" value="page:2"',
       ],
@@ -271,10 +272,11 @@ describe("admin image templates", () => {
       selected: new Set(["listing:4"]),
     });
     expectIncludesAll(listingsOnly, [
-      "<strong>Linked listings:</strong>",
+      "<h2>Linked items</h2>",
+      "This image is linked to 1 item.",
+      "<legend>Listings</legend>",
       '<label class="muted"><input name="imageItems" type="checkbox" value="listing:7"',
     ]);
-    assert(!listingsOnly.includes("Linked items"));
     expect(listingsOnly.indexOf('value="listing:4"')).toBeLessThan(
       listingsOnly.indexOf('value="listing:7"'),
     );
@@ -288,6 +290,25 @@ describe("admin image templates", () => {
       }),
       "No listings or groups yet.",
     );
+  });
+
+  test("shows six listings and hides the rest behind More listings", () => {
+    const html = editPage({
+      image: image(10, "Many"),
+      options: Array.from({ length: 7 }, (_, index) => ({
+        active: true,
+        id: index + 1,
+        label: `Listing ${index + 1}`,
+        type: "listing" as const,
+      })),
+      selected: new Set(["listing:1"]),
+    });
+    const moreAt = html.indexOf("<summary>More listings</summary>");
+    expect(moreAt).toBeGreaterThan(-1);
+    for (const id of [1, 2, 3, 4, 5, 6]) {
+      expect(html.indexOf(`value="listing:${id}"`)).toBeLessThan(moreAt);
+    }
+    expect(html.indexOf('value="listing:7"')).toBeGreaterThan(moreAt);
   });
 
   test("renders the edit body without a delete action in read-only mode", () => {

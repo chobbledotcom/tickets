@@ -1,6 +1,7 @@
 import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import {
   adminBrowser,
@@ -90,10 +91,7 @@ const groupTheListing = async (browser: TestBrowser): Promise<string> => {
   await browser.submitForm({ name: GROUP }, "Create Group");
   expect(browser.containsText(GROUP)).toBe(true);
   assertStringIncludes(browser.currentHtml, 'name="listingIds"');
-  await browser.submitForm(
-    { listingIds: ALL_CHECKBOXES },
-    "Add selected listings",
-  );
+  await browser.submitForm({ listingIds: ALL_CHECKBOXES }, t("common.save"));
   expect(browser.containsText(LISTING)).toBe(true);
   // The group page shows its own public booking link.
   const link = browser.links.find((entry) =>

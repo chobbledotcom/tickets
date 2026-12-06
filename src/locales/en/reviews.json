@@ -29,7 +29,6 @@
   "reviews.list.empty": "No reviews yet.",
   "reviews.linked_items.count": "This review is linked to {count, plural, one {1 item} other {{count} items}}.",
   "reviews.linked_items.heading": "Linked items",
-  "reviews.linked_items.more": "More {type}",
   "reviews.col.rating": "Rating",
   "reviews.col.date": "Date",
   "reviews.col.url": "Review URL",

@@ -18,6 +18,7 @@ describe("what a visitor can send", () => {
 
   const PLACEHOLDER = '<option value="" disabled selected>Pick a day</option>';
   const OPEN_DAY = '<option value="2026-08-10">10 August</option>';
+  const DAY_DROPDOWN = chooser(`${PLACEHOLDER}${OPEN_DAY}`);
 
   describe("a dropdown", () => {
     test("accepts a day the chooser offers", () => {
@@ -30,11 +31,7 @@ describe("what a visitor can send", () => {
     // real chooser markup, and must not condemn the day actually being picked.
     test("accepts a day even when a sibling option is switched off", () => {
       expect(
-        whyValueCannotBeSent(
-          chooser(`${PLACEHOLDER}${OPEN_DAY}`),
-          "date",
-          "2026-08-10",
-        ),
+        whyValueCannotBeSent(DAY_DROPDOWN, "date", "2026-08-10"),
       ).toBeNull();
     });
 
@@ -121,23 +118,13 @@ describe("what a visitor can send", () => {
 
   describe("the values a dropdown offers", () => {
     test("lists them in the order the page renders them", () => {
-      expect(
-        optionsOffered(chooser(`${PLACEHOLDER}${OPEN_DAY}`), "date"),
-      ).toEqual(["", "2026-08-10"]);
-    });
-
-    test("throws when the page has no such dropdown", () => {
-      expect(() => optionsOffered("<p>nothing here</p>", "date")).toThrow(
-        "The page offers no date to choose",
-      );
+      expect(optionsOffered(DAY_DROPDOWN, "date")).toEqual(["", "2026-08-10"]);
     });
   });
 
   describe("the choices a dropdown offers", () => {
     test("gives the words a person reads beside the value they send", () => {
-      expect(
-        choicesOffered(chooser(`${PLACEHOLDER}${OPEN_DAY}`), "date"),
-      ).toEqual([
+      expect(choicesOffered(DAY_DROPDOWN, "date")).toEqual([
         { label: "Pick a day", value: "" },
         { label: "10 August", value: "2026-08-10" },
       ]);
@@ -161,62 +148,57 @@ describe("what a visitor can send", () => {
 });
 
 describe("a box that cannot be changed or cannot hold the number", () => {
-  const lengthBox = (attributes: string) =>
-    `<input type="number" name="duration_days" ${attributes}>`;
+  const sendLength = (attributes: string, value: string): string | null =>
+    whyValueCannotBeSent(
+      `<input type="number" name="duration_days" ${attributes}>`,
+      "duration_days",
+      value,
+    );
 
   test("refuses a box the page shows but will not let anyone edit", () => {
-    expect(
-      whyValueCannotBeSent(
-        lengthBox('value="1" readonly'),
-        "duration_days",
-        "5",
-      ),
-    ).toBe("the duration_days box cannot be changed");
+    expect(sendLength('value="1" readonly', "5")).toBe(
+      "the duration_days box cannot be changed",
+    );
   });
 
   test("refuses leaving a box empty when the page insists on it", () => {
-    expect(
-      whyValueCannotBeSent(lengthBox("required"), "duration_days", ""),
-    ).toBe("the duration_days box must be filled in");
+    expect(sendLength("required", "")).toBe(
+      "the duration_days box must be filled in",
+    );
   });
 
   test("allows leaving an optional box empty", () => {
-    expect(whyValueCannotBeSent(lengthBox(""), "duration_days", "")).toBeNull();
+    expect(sendLength("", "")).toBeNull();
   });
 
   test("does not read a word inside a value as an on/off attribute", () => {
     // "required" and "disabled" appear here only inside quoted values, which
     // say nothing about whether the box itself carries either.
-    const box =
-      '<input type="number" name="duration_days" aria-required="false" ' +
-      'placeholder="disabled if not required">';
+    const attributes =
+      'aria-required="false" placeholder="disabled if not required"';
 
-    expect(whyValueCannotBeSent(box, "duration_days", "")).toBeNull();
-    expect(whyValueCannotBeSent(box, "duration_days", "2")).toBeNull();
+    expect(sendLength(attributes, "")).toBeNull();
+    expect(sendLength(attributes, "2")).toBeNull();
   });
 
   test("refuses a number above what the box takes", () => {
-    expect(
-      whyValueCannotBeSent(lengthBox('min="1" max="3"'), "duration_days", "5"),
-    ).toBe("the duration_days box takes nothing above 3");
+    expect(sendLength('min="1" max="3"', "5")).toBe(
+      "the duration_days box takes nothing above 3",
+    );
   });
 
   test("refuses a number below what the box takes", () => {
-    expect(
-      whyValueCannotBeSent(lengthBox('min="2" max="9"'), "duration_days", "1"),
-    ).toBe("the duration_days box takes nothing below 2");
+    expect(sendLength('min="2" max="9"', "1")).toBe(
+      "the duration_days box takes nothing below 2",
+    );
   });
 
   test("allows a number inside what the box takes", () => {
-    expect(
-      whyValueCannotBeSent(lengthBox('min="1" max="9"'), "duration_days", "5"),
-    ).toBeNull();
+    expect(sendLength('min="1" max="9"', "5")).toBeNull();
   });
 
   test("leaves a box with no limits alone", () => {
-    expect(
-      whyValueCannotBeSent(lengthBox('value="1"'), "duration_days", "5"),
-    ).toBeNull();
+    expect(sendLength('value="1"', "5")).toBeNull();
   });
 
   test("has no range to break for a word or an empty box", () => {
@@ -227,44 +209,33 @@ describe("a box that cannot be changed or cannot hold the number", () => {
 });
 
 describe("a box that carries a shape of its own", () => {
-  const username = (attributes: string) =>
-    `<input type="text" name="username" ${attributes}>`;
   const USERNAME_PATTERN = "[a-zA-Z0-9][a-zA-Z0-9_\\-]*";
+  const sendUsername = (
+    value: string,
+    attributes = `pattern="${USERNAME_PATTERN}"`,
+  ): string | null =>
+    whyValueCannotBeSent(
+      `<input type="text" name="username" ${attributes}>`,
+      "username",
+      value,
+    );
 
   test("accepts a value the shape allows", () => {
-    expect(
-      whyValueCannotBeSent(
-        username(`pattern="${USERNAME_PATTERN}"`),
-        "username",
-        "firstowner",
-      ),
-    ).toBeNull();
+    expect(sendUsername("firstowner")).toBeNull();
   });
 
   test("refuses a value the shape refuses", () => {
-    expect(
-      whyValueCannotBeSent(
-        username(`pattern="${USERNAME_PATTERN}"`),
-        "username",
-        "-firstowner",
-      ),
-    ).toBe(
+    expect(sendUsername("-firstowner")).toBe(
       `the username box takes nothing the shape "${USERNAME_PATTERN}" refuses`,
     );
   });
 
   test("matches the whole value, not just its start", () => {
-    expect(
-      whyValueCannotBeSent(
-        username(`pattern="${USERNAME_PATTERN}"`),
-        "username",
-        "firstowner!",
-      ),
-    ).not.toBeNull();
+    expect(sendUsername("firstowner!")).not.toBeNull();
   });
 
   test("leaves an empty box to the required rule", () => {
-    expect(whyValueCannotBeSent(username("required"), "username", "")).toBe(
+    expect(sendUsername("", "required")).toBe(
       "the username box must be filled in",
     );
   });

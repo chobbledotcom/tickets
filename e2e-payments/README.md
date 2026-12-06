@@ -40,15 +40,15 @@ maps it to its exhaustive case selection, cleans the artifact root, builds
 static assets once, then hands everything to the repository's shared Cucumber
 runner (`runSpecs`). Each scenario in the Feature file gets:
 
-1. a fresh file-backed app database;
-2. a new real `src/index.ts` child process;
-3. a route on the job's shared tunnel for paid providers, or the local URL for
+1. A fresh file-backed app database.
+2. A new real `src/index.ts` child process.
+3. A route on the job's shared tunnel for paid providers, or the local URL for
    free.
-4. one browser process with separate authenticated owner and cookie-free visitor
-   browser contexts (a second owner context for the stale-form race);
-5. a unique run identity (booker email, listing names, owner credentials — never
-   the defaults); and
-6. a typed provider runtime holding only this scenario's exact ids.
+4. One browser process with separate authenticated owner and cookie-free visitor
+   browser contexts (a second owner context for the stale-form race).
+5. A unique run identity (booker email, listing names, owner credentials — never
+   the defaults).
+6. A typed provider runtime holding only this scenario's exact ids.
 
 Hooks own infrastructure acquisition and disposal. Setup, sign-in, provider
 configuration, listing creation, booking, and refund actions belong in visible
@@ -64,20 +64,20 @@ The fourteen rules:
 - **free-booking-once** — the no-provider journey proves setup, the public form
   and the admin assertions work before a third-party provider is involved.
 - **stripe-refund-recovers** — Stripe returns money while the local Money write
-  fails; the booking stays protected, a stale form cannot double-refund, and
+  fails. The booking stays protected, a stale form cannot double-refund, and
   Refresh completes the local record when Money recovers.
-- **square-refund-safe** — a Square payment is replayed and refunded; the refund
+- **square-refund-safe** — a Square payment is replayed and refunded. The refund
   is either recorded or safely observing, with no second Refund.
 - **sumup-refund-safe** — a SumUp payment is replayed (genuine self-delivered
-  callback); forged ids receive the one fixed refusal without a read; the
+  callback). Forged ids receive the one fixed refusal without a read. The
   keyless refund reaches a safe result.
-- **sumup-return-pending** — the visitor opens the payment return before paying;
-  the waiting page says the payment is not confirmed yet and keeps checking on
+- **sumup-return-pending** — the visitor opens the payment return before paying.
+  The waiting page says the payment is not confirmed yet and keeps checking on
   its own, no error is logged, the timed window stops after ten checks with a
   click on Check again opening a fresh one, and the same return books once the
   payment is confirmed.
 - **stripe-invalidated-checkout-refunded** — the owner changes the price while a
-  visitor is paying; the webhook processes the later charge, retains the booking
+  visitor is paying. The webhook processes the later charge, retains the booking
   at quantity 0, and automatically refunds.
 - **stripe-plan-months** — a site plan is priced and bought in months through
   Stripe Checkout. The sandbox stocks no assignable site in the pool, so the
@@ -119,7 +119,7 @@ The app is driven the way a person drives it: fill fields by their accessible
 name, click buttons and links by their visible text, and submit through the
 visible submit control (`requestSubmit`) — never force, never `form.submit()`.
 Some headless Chromium builds stop scheduling compositor frames after a form
-POST, which stalls Playwright's stability wait; the harness detects that and
+POST, which stalls Playwright's stability wait. The harness detects that and
 falls back to `requestSubmit` / a scripted click, which still runs browser
 validation and the app's own event handlers. A failed ordinary action is only
 replayed through that fallback when a page-side witness proves the click never

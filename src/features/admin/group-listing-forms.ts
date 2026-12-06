@@ -5,6 +5,7 @@ import { logActivity } from "#db/activity-log.ts";
 import {
   assignListingsToGroup,
   removeListingsFromGroup,
+  setGroupListings,
 } from "#db/groups/membership/package-writes.ts";
 import { getGroupById, packageMembersError } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
@@ -23,6 +24,7 @@ import {
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { xCount } from "#shared/count-text.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { commaParts } from "#shared/split.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { adminGroupRemoveListingsPage } from "#templates/admin/groups/remove-listings.tsx";
@@ -75,31 +77,101 @@ const refusedWriteTarget = (groupPath: string, error: string): string =>
 const groupPathOf = (groupId: number): string =>
   entityReturnPath(adminPattern("groups"), groupId);
 
+/** The group path and ticked ids one membership form carries. */
+const membershipRequest = (
+  group: Group,
+  form: { getAll: (name: string) => string[] },
+) => ({
+  groupPath: groupPathOf(group.id),
+  listingIds: listingIdsFrom(form.getAll("listingIds")),
+});
+
+/** Runs one membership write, reports its refusal, and sends the operator
+ *  back to the group with the flash the write earned. */
+const saveMembership = async (
+  groupPath: string,
+  write: () => Promise<string | null>,
+  message: string,
+  success: string,
+): Promise<Response> => {
+  const writeError = await write();
+  if (writeError) {
+    const target = refusedWriteTarget(groupPath, writeError);
+    return redirect(target, writeError, false);
+  }
+  await logActivity(message);
+  return redirect(groupPath, success, true);
+};
+
+/** The activity line one membership save writes. */
+const membershipMessage =
+  (verb: "added" | "saved") =>
+  (group: Group, listingIds: number[]): string =>
+    `${xCount(listingIds.length)} listings ${verb} to group '${group.name}'`;
+
+type MembershipRoute = {
+  message: (group: Group, listingIds: number[]) => string;
+  pattern: string;
+  prepare?: (args: {
+    form: FormParams;
+    group: Group;
+    groupPath: string;
+    listingIds: number[];
+  }) => Promise<Response | null>;
+  success: string;
+  write: (group: Group, listingIds: number[]) => Promise<string | null>;
+};
+
+/** One membership form's route: read its ticked ids, let it refuse early, then
+ *  save the set and report the result. */
+const membershipRoute = ({
+  message,
+  pattern,
+  prepare,
+  success,
+  write,
+}: MembershipRoute) =>
+  groupFormPost(pattern, async (group, form) => {
+    const { groupPath, listingIds } = membershipRequest(group, form);
+    const refusal =
+      prepare === undefined
+        ? null
+        : await prepare({ form, group, groupPath, listingIds });
+    if (refusal !== null) return refusal;
+    return saveMembership(
+      groupPath,
+      () => write(group, listingIds),
+      message(group, listingIds),
+      success,
+    );
+  });
+
 /** Handle POST /admin/groups/:id/add-listings - assign ungrouped listings to group */
-export const handleAddListingsToGroup = groupFormPost(
-  "/admin/groups/:id/add-listings",
-  async (group, form) => {
-    const groupPath = groupPathOf(group.id);
-    const listingIds = listingIdsFrom(form.getAll("listingIds"));
+export const handleAddListingsToGroup = membershipRoute({
+  message: membershipMessage("added"),
+  pattern: "/admin/groups/:id/add-listings",
+  prepare: async ({ form, group, groupPath, listingIds }) => {
     if (listingIds.length === 0) {
       return redirect(groupPath, t("success.listings_added_to_group"), true);
     }
     const listings = await selectedMembers(form.getAll("listingIds"));
     const packageError = await packageListingError(group, listings);
-    if (packageError) return redirect(groupPath, packageError, false);
-    // The write re-checks the selection's own rows, so a listing deleted since
-    // the page rendered refuses the whole batch.
-    const writeError = await assignListingsToGroup(listingIds, group.id);
-    if (writeError) {
-      const target = refusedWriteTarget(groupPath, writeError);
-      return redirect(target, writeError, false);
-    }
-    await logActivity(
-      `${xCount(listings.length)} listings added to group '${group.name}'`,
-    );
-    return redirect(groupPath, t("success.listings_added_to_group"), true);
+    return packageError === null
+      ? null
+      : redirect(groupPath, packageError, false);
   },
-);
+  success: t("success.listings_added_to_group"),
+  write: (group, listingIds) => assignListingsToGroup(listingIds, group.id),
+});
+
+/** Handle POST /admin/groups/:id/set-listings — replace the group's members
+ * with the ticked listings in one save. */
+export const handleSetGroupListings = membershipRoute({
+  message: membershipMessage("saved"),
+  pattern: "/admin/groups/:id/set-listings",
+  success: t("success.listings_saved_to_group"),
+  write: (group, listingIds) => setGroupListings(listingIds, group.id),
+});
 
 /** Handle GET /admin/groups/:id/remove-listings — the confirmation page. The
  * Overview form submits its selection here by query string. */

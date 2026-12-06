@@ -39,8 +39,8 @@ describe("the package section helpers", () => {
 
   /** The member's row slice, with the claim every row test shares: the slice
    * starts at the row's own opening tag. */
-  const rowSlice = (name: string): string => {
-    const row = memberRowHtml(section, name);
+  const rowSlice = (name: string, from = section): string => {
+    const row = memberRowHtml(from, name);
     expect(row.startsWith('<div class="ticket-row package-member">')).toBe(
       true,
     );
@@ -118,13 +118,7 @@ describe("the package section helpers", () => {
       memberLabel("Bed &amp; Breakfast", 1) +
       "</div>" +
       "</fieldset>";
-    const row = memberRowHtml(
-      packageSectionHtml(page, group),
-      "Bed & Breakfast",
-    );
-    expect(row.startsWith('<div class="ticket-row package-member">')).toBe(
-      true,
-    );
+    const row = rowSlice("Bed & Breakfast", packageSectionHtml(page, group));
     assertStringIncludes(row, 'alt="Bedroll"');
   });
 

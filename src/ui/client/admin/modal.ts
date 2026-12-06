@@ -44,6 +44,8 @@ const Z_INDEX_BASE = 1000;
  *  - `onClose` runs once after the window is gone, however it closed. */
 export type ModalHooks = {
   canClose?: () => boolean;
+  /** Extra class on the dialog, for one modal's own size rules. */
+  dialogClass?: string;
   onClose?: () => void;
 };
 
@@ -75,6 +77,7 @@ type Shell = {
  * It lives on the window, because the admin bundle and the markdown editor
  * bundle each carry a copy of this module. */
 export type AdminModalLifecycle = {
+  allowLeave: boolean;
   screen: ModalScreen;
   shellCount: number;
   shells: Map<string, Shell>;
@@ -82,6 +85,7 @@ export type AdminModalLifecycle = {
 
 const getLifecycle = (): AdminModalLifecycle => {
   window.adminModalLifecycle ??= {
+    allowLeave: false,
     screen: EMPTY_SCREEN,
     shellCount: 0,
     shells: new Map(),
@@ -155,9 +159,17 @@ const apply = (event: ScreenEvent): void => {
 // One listener serves every bundle's windows. It asks the shared state, so a
 // copy of this module that opened no window still answers for them.
 const warnBeforeLeave = (event: BeforeUnloadEvent): void => {
-  if (getLifecycle().shells.size === 0) return;
+  const lifecycle = getLifecycle();
+  if (lifecycle.allowLeave || lifecycle.shells.size === 0) return;
   event.preventDefault();
   event.returnValue = "";
+};
+
+/** Lets the page leave without the unsaved-window warning, for a modal form
+ *  that submits by navigating. */
+export const allowAdminModalLeave = (): void => {
+  // single-assignment-ignore: lets the form leave
+  getLifecycle().allowLeave = true;
 };
 
 const removeShell = (shell: Shell): void => {
@@ -310,7 +322,15 @@ const wireEvents = (shell: Shell): void => {
 const createShell = (
   settings: ModalSettings,
   content: HTMLElement,
-  { canClose, onClose }: Required<ModalHooks>,
+  {
+    canClose,
+    dialogClass,
+    onClose,
+  }: {
+    canClose: () => boolean;
+    dialogClass?: string | undefined;
+    onClose: () => void;
+  },
 ): Shell => {
   const template = requiredChild<HTMLTemplateElement>(
     document,
@@ -322,6 +342,7 @@ const createShell = (
   );
   dialog.dataset.modalKey = settings.key;
   const title = requiredChild<HTMLElement>(dialog, ".admin-modal-title");
+  if (dialogClass !== undefined) dialog.classList.add(dialogClass);
   title.id = `${ADMIN_MODAL_TEMPLATE_ID}-title-${++getLifecycle().shellCount}`;
   title.textContent = settings.title;
   dialog.setAttribute("aria-labelledby", title.id);
@@ -359,9 +380,16 @@ export const closeAdminModal = (key: string): void => {
 export const openAdminModal = (
   settings: unknown,
   content: HTMLElement,
-  { canClose = ALWAYS_CLOSABLE, onClose = NOTHING_TO_DO }: ModalHooks = {},
+  {
+    canClose = ALWAYS_CLOSABLE,
+    dialogClass,
+    onClose = NOTHING_TO_DO,
+  }: ModalHooks = {},
 ): HTMLElement => {
-  const { shells } = getLifecycle();
+  const lifecycle = getLifecycle();
+  // single-assignment-ignore: resets leave permission
+  lifecycle.allowLeave = false;
+  const { shells } = lifecycle;
   const parsed = v.parse(modalSettingsSchema, settings);
   const existing = shells.get(parsed.key);
   if (existing !== undefined) {
@@ -372,7 +400,11 @@ export const openAdminModal = (
     }
     removeShell(existing);
   }
-  const shell = createShell(parsed, content, { canClose, onClose });
+  const shell = createShell(parsed, content, {
+    canClose,
+    dialogClass,
+    onClose,
+  });
   shells.set(parsed.key, shell);
   shell.dialog.show();
   apply({

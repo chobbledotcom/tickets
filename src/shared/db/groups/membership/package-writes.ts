@@ -19,6 +19,7 @@ import {
   submittedMembersCapErrorTx,
 } from "#db/groups/membership.ts";
 import { hasPackageBookingsTx } from "#db/groups/package-display.ts";
+import { membershipDiff } from "#db/groups/statements.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { setGroupPackageMembers } from "#db/groups.ts";
 import { removeGroupPricesStatement } from "#db/listing-prices.ts";
@@ -47,7 +48,7 @@ const packageGroupMembersErrorTx = async (
   groupId: number,
   judgeStoredQuantities: boolean,
 ): Promise<string | null> => {
-  const state = (await groupStatesTx(tx, [groupId])).get(groupId);
+  const state = await groupStateTx(tx, groupId);
   // The row write can lose a race to a delete; its normal read-back reports 404.
   if (!state) return null;
   const listings = await listingStatesTx(
@@ -96,6 +97,25 @@ export type PackageFlags = Pick<
   "hidePackageListings" | "isPackage"
 >;
 
+/** One group's member state inside a transaction, or undefined when the group
+ *  row is gone. */
+const groupStateTx = async (
+  tx: TxScope,
+  groupId: number,
+): Promise<GroupState | undefined> =>
+  (await groupStatesTx(tx, [groupId])).get(groupId);
+
+/** A membership write's group state, or the refusal for a vanished group. */
+const groupStateOrErrorTx = async (
+  tx: TxScope,
+  groupId: number,
+): Promise<{ error: string } | { state: GroupState }> => {
+  const state = await groupStateTx(tx, groupId);
+  return state === undefined
+    ? { error: t("error.selected_group_deleted") }
+    : { state };
+};
+
 /** Reads only the flags that package write guards need. */
 export const readPackageFlagsTxOrNull = async (
   tx: TxScope,
@@ -131,7 +151,7 @@ const requirePackageGuardsTx = async (
 
 /** Guards a group write and replaces its package members in one call: every
  *  group write path applies the same sold-hidden check and the same "empty
- *  when un-packaging" rule, and no member's pick count may pass its cap.
+ *  when un-packaging" rule, and no member's pick count can pass its cap.
  *  `flags` is the pre-update transaction snapshot. `members` is already
  *  resolved by the caller (parsed from a form or taken from the API input);
  *  pass `undefined` to leave existing overrides untouched. */
@@ -208,38 +228,45 @@ const membershipWrite =
  * write transaction. */
 export const assignListingsToGroup: MembershipWrite = membershipWrite(
   async (tx, ids, groupId) => {
-    const groups = await groupStatesTx(tx, [groupId]);
-    const state = groups.get(groupId);
+    const state = await groupStateTx(tx, groupId);
     if (!state) return t("error.selected_group_deleted");
-    // Serialize the transaction reads: the connection allows one in-flight
-    // statement, so concurrent tx.execute calls can interleave and reject.
+    // Serialize reads: one statement is in flight at a time.
     const listings = await listingStatesTx(tx, ids);
     if (listings.length !== ids.length) {
       return t("error.selected_listing_deleted");
     }
-    const batchError = await addListingsBatchError(tx, listings, state);
-    if (batchError) return batchError;
-    // A package join grants the default pick count of one. A listing whose
-    // minimum sits above one can never be booked inside the bundle, so the
-    // join refuses it like any other pick-count refusal. A listing that is
-    // already a member keeps its stored pick count, which the original write
-    // already judged.
-    if (state.isPackage) {
-      const storedQuantity = new Map(
-        state.members.map((member) => [member.id, member.quantity]),
-      );
-      for (const listing of listings) {
-        const joinError = await memberCapErrorTx(
-          listing,
-          storedQuantity.get(listing.id) ?? 1,
-        );
-        if (joinError) return joinError;
-      }
-    }
+    const error = await addListingsBatchError(tx, listings, state);
+    if (error) return error;
     await tx.batch(groupListingAssignmentStatements(ids, groupId));
     return null;
   },
 );
+
+/** The refusal when listings leave one group and would orphan a child-scoped
+ *  add-on. The group page runs it inside the transaction, so the reachability
+ *  walk reads the memberships that transaction sees. */
+const removeListingsErrorTx = async (
+  tx: TxScope,
+  { groupId, ids }: { groupId: number; ids: readonly number[] },
+): Promise<string | null> => {
+  const current = await listingGroups.getIdsByKeys(ids, tx);
+  const leaving = new Map(
+    ids.map((id) => [
+      id,
+      requiredMapValue(current, id).filter((group) => group !== groupId),
+    ]),
+  );
+  return groupLeavingOrphanedAddOnError(leaving, tx);
+};
+
+/** The membership rows and package price overrides a removal drops. */
+const removeListingsStatements = (ids: readonly number[], groupId: number) => [
+  deleteFrom(tables.group_listings).where({
+    groupId,
+    listingId: ids,
+  }),
+  ...compact([removeGroupPricesStatement(ids, [groupId])]),
+];
 
 /** Removes listings from one group in one write transaction, with the
  * pair-shaped deletes the listing form's untick runs. One batch however many
@@ -252,30 +279,90 @@ export const removeListingsFromGroup: MembershipWrite = membershipWrite(
       sql`SELECT 1 FROM groups WHERE id = ${groupId} LIMIT 1`,
     );
     if (group.rows.length === 0) return t("error.selected_group_deleted");
-    // The listing form refuses an untick that orphans a child-scoped add-on;
-    // the group page refuses it here, INSIDE the transaction, so the
-    // reachability walk reads the memberships this transaction sees — the
-    // second of two concurrent removals of a group's last rescuing pages
-    // cannot slip past the one the first removed.
-    const current = await listingGroups.getIdsByKeys(ids, tx);
-    const leaving = new Map(
-      ids.map((id) => [
-        id,
-        requiredMapValue(current, id).filter((group) => group !== groupId),
-      ]),
-    );
-    const orphanError = await groupLeavingOrphanedAddOnError(leaving, tx);
+    const orphanError = await removeListingsErrorTx(tx, { groupId, ids });
     if (orphanError) return orphanError;
-    await tx.batch([
-      deleteFrom(tables.group_listings).where({
-        groupId,
-        listingId: ids,
-      }),
-      ...compact([removeGroupPricesStatement(ids, [groupId])]),
-    ]);
+    await tx.batch(removeListingsStatements(ids, groupId));
     return null;
   },
 );
+
+/** Every selected listing's state, or null when one selection names no row. */
+const selectedListingStatesTx = async (
+  tx: TxScope,
+  selected: ReadonlySet<number>,
+): Promise<ListingState[] | null> => {
+  const states = await listingStatesTx(tx, [...selected]);
+  return states.length === selected.size ? states : null;
+};
+
+/** The refusal for a membership set, judged after the members it drops are
+ *  removed from the group's settings. */
+const setMembershipErrorTx = async (
+  tx: TxScope,
+  groupId: number,
+  state: GroupState,
+  selected: ReadonlySet<number>,
+  states: readonly ListingState[],
+  removed: readonly number[],
+  added: readonly number[],
+): Promise<string | null> => {
+  if (removed.length > 0) {
+    const orphanError = await removeListingsErrorTx(tx, {
+      groupId,
+      ids: removed,
+    });
+    if (orphanError) return orphanError;
+  }
+  if (added.length === 0) return null;
+  const listingsById = byId(states);
+  const finalState = {
+    ...state,
+    members: state.members.filter((member) => selected.has(member.id)),
+  };
+  return addListingsBatchError(
+    tx,
+    added.map((id) => requiredMapValue(listingsById, id)),
+    finalState,
+  );
+};
+
+/** Replaces one group's whole member set in one transaction. A listing in the
+ *  selection stays or joins; a member outside it leaves. The add checks judge
+ *  the final member set, so one save can remove a clashing member and add a
+ *  listing that only fits without it. */
+export const setGroupListings = async (
+  listingIds: readonly number[],
+  groupId: number,
+): Promise<string | null> => {
+  const selected = new Set(listingIds);
+  return withTransaction(async (tx) => {
+    const groupState = await groupStateOrErrorTx(tx, groupId);
+    if ("error" in groupState) return groupState.error;
+    const state = groupState.state;
+    const current = new Set(state.members.map((member) => member.id));
+    const { added, removed } = membershipDiff(current, selected);
+    // Read every selected listing before any write, so a deleted listing
+    // refuses the save rather than silently shrinking the set.
+    const states = await selectedListingStatesTx(tx, selected);
+    if (states === null) return t("error.selected_listing_deleted");
+    const error = await setMembershipErrorTx(
+      tx,
+      groupId,
+      state,
+      selected,
+      states,
+      removed,
+      added,
+    );
+    if (error) return error;
+    const statements = [
+      ...(removed.length > 0 ? removeListingsStatements(removed, groupId) : []),
+      ...groupListingAssignmentStatements(added, groupId),
+    ];
+    if (statements.length > 0) await tx.batch(statements);
+    return null;
+  });
+};
 
 /** The rejection reasons for one add-listings batch: a built-site plan joins
  *  no group (ordinary or package), a stored plan member holds every joiner
@@ -296,5 +383,23 @@ const addListingsBatchError = async (
     if (typeError) return typeError;
     siblings.push(checked);
   }
-  return packageMembersErrorTx(listings, state);
+  const packageError = await packageMembersErrorTx(listings, state);
+  if (packageError) return packageError;
+  if (!state.isPackage) return null;
+  // A package join grants the default pick count of one. A listing whose
+  // minimum sits above one can never be booked inside the bundle, so the
+  // join refuses it like any other pick-count refusal. A listing that is
+  // already a member keeps its stored pick count, which the original write
+  // already judged.
+  const storedQuantity = new Map(
+    state.members.map((member) => [member.id, member.quantity]),
+  );
+  for (const listing of listings) {
+    const joinError = await memberCapErrorTx(
+      listing,
+      storedQuantity.get(listing.id) ?? 1,
+    );
+    if (joinError) return joinError;
+  }
+  return null;
 };
