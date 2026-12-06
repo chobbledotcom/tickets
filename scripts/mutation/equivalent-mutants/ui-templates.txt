@@ -1,7 +1,7 @@
 # Known-equivalent mutants — see README.txt in this directory.
 
 # Parent/child curried atoms (shared.tsx).
-src/ui/templates/layout.tsx::Layout.resolvedTheme~0oltraa  ?? → || audited:05d8fk0 # Theme is "light"|"dark" or undefined, so every present value is truthy
+src/ui/templates/layout.tsx::Layout.resolvedTheme~0v2gk9u  ?? → || audited:0f3pjo9 # Theme is "light"|"dark" or undefined, so every present value is truthy
 
 # Parent/child per-unit render (reservations contact-fields.ts).
 src/ui/templates/public/reservations/form.tsx::TicketPageForm.html~1470qil   → "mutated" audited:1se2hws # TicketPageForm's only caller supplies YYYY-MM-DD options; the fallback affects HTML only if it equals an option, which "mutated" never can

@@ -84,7 +84,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 
 # Payment success replay only loads a listing fallback while thankYouUrl is the
 # empty string, so assignment and append produce the same string for every path.
-src/features/admin/settings-page.ts::shownPaymentProvider.provider~0qdhvz6  ?? → || audited:1h1e41q # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
+src/features/admin/settings-page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0m7smry # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
 src/features/api/folded-booking.ts::foldedIntent~0frnutw  1 → 0 audited:0vjbmfh # the thankYouUrl guard checks fold.listings.length > 1 only when parentThankYouUrl is truthy (parent flow), which always folds parent + >= 1 child (length >= 2); package callers pass no parentThankYouUrl, so the && short-circuits and the check never runs
@@ -120,7 +120,7 @@ src/features/admin/settings-page.ts::getAdvancedSettingsPageState.paymentProvide
 src/features/public/listing-date-availability.ts::cardSpanDays~1b68y6r 1→0  audited:0y3or6g   # every span consumer clamps again (expandDailyRange, daysOfSpan), so zero and negative both read a one-day span
 src/features/public/listing-date-availability.ts::cardSpanDays~1b68y6r 1→-1  audited:0y3or6g   # every span consumer clamps again (expandDailyRange, daysOfSpan), so zero and negative both read a one-day span
 
-src/features/public/pages.ts::renderContactPage.content~1090zn7  || → ?? audited:0vjwy1r # the setting is a string, and contactPage normalizes both null and the only falsy string to the same empty Markdown input
+src/features/public/pages.ts::renderContactPage.content~0116ol3  || → ?? audited:0xmu68t # the setting is a string, and contactPage normalizes both null and the only falsy string to the same empty Markdown input
 
 # Public order page (order.ts) — booking-span sums whose floor the capacity
 # reading applies again, and key halves that are always present.
@@ -206,8 +206,8 @@ src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_
 # is never "" and the only nullish value is undefined, where ?? and || agree.
 src/features/tickets/index.ts::matchSvgPath~0ma4ttp  ?? → || audited:0sd4me0 # match?.[1] is a non-empty string or undefined; ?? and || read identically
 src/features/admin/settings-domains.ts::runGuardedTask.run~0zdzaus  ?? → || audited:0bza3jy # requireRecovery returns null, or the ErrorPageFn result — Response | Promise<Response>, both always truthy — so ?? and || agree on every reachable value
-src/features/admin/guide.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~0fwsjhh  ?? → || audited:0vr6gxg # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
-src/features/admin/guide.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~00ncc9m  ?? → || audited:0vr6gxg # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
+src/features/admin/guide.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~1jqz9ox  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
+src/features/admin/guide.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~0kjd7we  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?? → || audited:0vr6gxg # getHostEmailConfigFromEnv gates on parseEmail-valid fields, and the sole guide consumer renders the value inside <code>: renderChild returns "" for null and for the empty string alike, so no override makes the two operators observable
 src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  ?? → || audited:0pict2t # clampDurationDays clamps into [1, MAX_DURATION_DAYS], so raw values 0 and 1 both clamp to 1 — no input distinguishes the two operators
 src/features/admin/attendee-form-model.ts::clampDayCount~0tzfryu  1 → 0 audited:0pict2t # same clamp: a null raw clamps to 1 whether the fallback is 0 or 1, because clampDurationDays floors at 1
@@ -220,7 +220,7 @@ src/features/checkin.ts::doorSafeEntries.attendee.address~0l1hej5  → "mutated"
 src/features/checkin.ts::doorSafeEntries.attendee.email~12hbckl  → "mutated" audited:0px08fp # same: email is absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
 src/features/checkin.ts::doorSafeEntries.attendee.phone~0opqph9  → "mutated" audited:0px08fp # same: phone is absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
 src/features/checkin.ts::doorSafeEntries.attendee.special_instructions~169zrbe  → "mutated" audited:0px08fp # same: special instructions are absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
-src/features/checkin.ts::agentRunSheetDates.today~14wz3mc  the configured timezone's clock → "" audited:0px08fp # agentRunSheetDates reads the site timezone, which setup validates as a real IANA zone; todayInTz then always answers a parseable YYYY-MM-DD, so parseDateStringOrThrow never raises this message
+src/features/checkin.ts::agentRunSheetDates.today~0z8bduo  the configured timezone's clock → "" audited:1a1spar # agentRunSheetDates reads the site timezone, which setup validates as a real IANA zone; todayInTz then always answers a parseable YYYY-MM-DD, so parseDateStringOrThrow never raises this message
 src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  false → true audited:165qpbu # a one-listing scope holds exactly one listing id, so the warning reader's size>1 guard stays false and the owed pool holds one listing's rows, which "every group" and "the first group" answer the same
 src/features/admin/scan-answer.ts::resolveAttendeeName.fromEntry~1ssznli  0 → 1 audited:165qpbu # every entry of one token decrypts the same attendee row, and the empty-entries fallback decrypts that same row, so entries[0], entries[1], and the fallback answer one name
 src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:165qpbu # the token lookup's array index answers an AttendeeWithBookings object or undefined, and an object is always truthy
