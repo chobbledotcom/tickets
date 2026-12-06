@@ -117,11 +117,13 @@ lockfile and the workflows disagree.
 
 ## Branch Previews
 
-Each open pull request from this repository gets its own site on the staging
-Bunny account. The workflow is `.github/workflows/preview.yml`. Its secrets are
-in the `preview` environment. See [Branch previews](docs/preview-deploys.md).
-A new secret for the workflow must go in that environment and in the secret
-list of `test/scripts/preview-workflow.test.ts`.
+A pull request gets its own site on the staging Bunny account only when it has
+the `has-preview` label. Add the label when the change has something visual to
+see, such as a page, a form, an email, or a PDF. The workflow is
+`.github/workflows/preview.yml`. Its secrets are in the `preview` environment.
+See [Branch previews](docs/preview-deploys.md). A new secret for the workflow
+must go in that environment and in the secret list of
+`test/scripts/preview-workflow.test.ts`.
 
 ## Dependency Install Policy
 

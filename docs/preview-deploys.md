@@ -1,18 +1,25 @@
 # Branch previews
 
-Each open pull request from this repository gets its own Tickets site on the
-staging Bunny account. The workflow is `.github/workflows/preview.yml`. The
-commands are in `scripts/preview.ts`.
+A pull request from this repository gets its own Tickets site on the staging
+Bunny account when it has the `has-preview` label. Add the label when the
+change has something visual to see. The workflow is
+`.github/workflows/preview.yml`. The commands are in `scripts/preview.ts`.
 
 ## What happens
 
 | Event                              | Result                                                                            |
 | ---------------------------------- | --------------------------------------------------------------------------------- |
-| A pull request opens or reopens    | The workflow creates a database, a script, and a pull zone. It sets up the site.  |
-| A push to the branch               | The workflow deploys the new build and publishes the branch guide videos. The database is not reset. |
+| A pull request with the `has-preview` label opens, reopens, or gets the label | The workflow creates a database, a script, and a pull zone. It sets up the site. |
+| A push to the branch of a pull request with the label | The workflow deploys the new build and publishes the branch guide videos. The database is not reset. |
 | The pull request closes or merges  | The workflow deletes the Stripe webhooks, the script, its pull zone, and the database. |
 | A pull request from a fork         | Nothing happens. A fork run has no secrets.                                       |
 | A person starts the workflow by hand | The reset job deletes the preview of the branch that the person names.         |
+
+GitHub starts the workflow when a person adds the label to an open pull
+request. The workflow reads the label on each run, so a push to a pull request
+without the label deploys nothing. A preview that exists stays until the pull
+request closes, even when a person removes the label. The close run deletes the
+preview. A delete of a preview that does not exist does nothing.
 
 The pull request shows a "View deployment" link for the `preview`
 environment. The job summary shows the same address. The address ends in

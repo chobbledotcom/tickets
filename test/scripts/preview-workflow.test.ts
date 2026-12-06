@@ -131,7 +131,7 @@ describe("preview workflow", () => {
   it("runs on the events of a pull request", async () => {
     expectIncludesAll(await readWorkflow(), [
       "pull_request:",
-      "types: [opened, reopened, synchronize, closed]",
+      "types: [opened, reopened, synchronize, labeled, closed]",
     ]);
   });
 
@@ -162,6 +162,21 @@ describe("preview workflow", () => {
       "needs: check",
       "github.event.action != 'closed'",
       "needs.check.outputs.open == 'true'",
+    ]);
+  });
+
+  it("makes a preview only for a pull request with the has-preview label", async () => {
+    const text = await readWorkflow();
+    const check = jobText(text, "check");
+    const deploy = jobText(text, "deploy");
+
+    expectIncludesAll(check, [
+      `--jq 'any(.labels[]; .name == "has-preview")'`,
+      `has_preview: ${githubValue("steps.state.outputs.has_preview")}`,
+    ]);
+    expectIncludesAll(deploy, [
+      "github.event.action != 'labeled' || github.event.label.name == 'has-preview'",
+      "needs.check.outputs.has_preview == 'true'",
     ]);
   });
 
