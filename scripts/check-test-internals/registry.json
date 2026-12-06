@@ -984,7 +984,7 @@
   "test/shared/db/attendees/servicing/editing.test.ts": 1,
   "test/shared/db/attendees/servicing/ledger-editing.test.ts": 2,
   "test/shared/db/attendees/servicing/ledger-history-ui.test.ts": 4,
-  "test/shared/db/attendees/servicing/ledger-idempotency.test.ts": 2,
+  "test/shared/db/attendees/servicing/ledger-idempotency.test.ts": 1,
   "test/shared/db/attendees/servicing/ledger-recording.test.ts": 3,
   "test/shared/db/attendees/servicing/lifecycle-concurrency.test.ts": 2,
   "test/shared/db/attendees/stats.test.ts": 1,

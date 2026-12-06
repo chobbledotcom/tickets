@@ -1,36 +1,34 @@
-import { costAccount, WORLD } from "#accounting/accounts.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { eventGroup, legReference } from "#accounting/refs.ts";
-import { postTransfers, postTransfersTx } from "#accounting/store.ts";
-import { decrypt, encrypt } from "#crypto/encryption.ts";
-import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
-import type {
-  AttendeeInput,
-  DesiredListingLine,
-  ListingAttendeeRow,
-  ListingBooking,
-  UpdateAttendeePIIInput,
-} from "#db/attendee-types.ts";
+import type { ListingBooking } from "#db/attendee-types.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import {
   type ExistingLine,
   loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
-import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import { loadAttendeeRows } from "#db/attendees/queries.ts";
 import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
+import { costListingId, loadCostRow } from "#db/attendees/service-cost-legs.ts";
 import {
-  ADJ_MEMO_PREFIX,
-  costListingId,
-  loadCostRow,
-  loadServiceCostLegs,
-  sumAdjustmentsByOriginal,
-} from "#db/attendees/service-cost-legs.ts";
-import { queryOne, requireOne, withTransaction } from "#db/client.ts";
+  matchingServiceCostReplayId,
+  postServiceCostAdjustment,
+  postServiceCostRecord,
+  serviceCostTransfer,
+} from "#db/attendees/service-cost-store.ts";
+import {
+  assertServicingEditInput,
+  assertServicingInput,
+  bookingFromRow,
+  buildDuplicateServicingInput,
+  desiredLines,
+  desiredLinesFromExisting,
+  formatServicingCapacityError,
+  normalizedCreateInput,
+  servicingPii,
+} from "#db/attendees/servicing-rules.ts";
+import { queryOne } from "#db/client.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import {
   type AttendeeAnswersBatch,
@@ -41,21 +39,10 @@ import {
   type AttendeeAnswerSet,
   saveAttendeeAnswers,
 } from "#db/questions/attendee-answers/save.ts";
-import { valued } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
 import { sumOf } from "#fp";
-import {
-  type AttendeeUpdateFailureReason,
-  attendeeFailureFormatter,
-} from "#shared/attendee-failures.ts";
-import { BLANK_CONTACT_INFO } from "#shared/contact-info.ts";
-import type { TransferInput } from "#shared/ledger/types.ts";
-import { nowIso } from "#shared/now.ts";
-import { DAY_MS } from "#shared/time-constants.ts";
-import { type Attendee, clampDurationDays } from "#types";
+import type { AttendeeUpdateFailureReason } from "#shared/attendee-failures.ts";
+import type { Attendee } from "#types";
 
 /** Answer chosen for a service event custom question (questionId is derived). */
 export type ServicingQuestionAnswer = {
@@ -77,22 +64,13 @@ export type ServicingEvent = {
   bookings: ListingBooking[];
 };
 
-/** One booking line of a service event (a `listing_attendees` slot the event
- *  holds). The listing *name* is resolved at render time against the cached
- *  listings, so the reader carries only the id. */
+/** One booking line of a service event. */
 export type ServicingBookingSummary = {
   listingId: number;
   quantity: number;
 };
 
-/**
- * A service event summarised for the `/admin/servicing` list and the dashboard's
- * upcoming-events block: one per attendee (service event), with its booked
- * listing lines collected into `bookings` and a total quantity. Previously the
- * reader returned one row per `listing_attendees` booking line, so a
- * multi-listing hold appeared multiple times in the list and on the dashboard;
- * grouping by attendee gives one summary per event.
- */
+/** A service event summary grouped by attendee for lists and dashboards. */
 export type ServicingEventSummary = {
   bookings: ServicingBookingSummary[];
   /** Earliest booking date (rows are read date-then-id ordered). */
@@ -104,57 +82,8 @@ export type ServicingEventSummary = {
 
 type ServicingRow = Attendee & { kind: string };
 
-/** The columns the servicing SUMMARY list reads: a booking's listing, quantity
- * and date, plus the event's decrypted name. It shows no money, so its read
- * skips every ledger subquery — `kind` rides along in the core columns. */
 type ServicingSummaryRow = AttendeeRowFor;
 
-const NAME_REQUIRED = "name is required";
-const INVALID_BOOKINGS = "servicing event must hold at least one capacity slot";
-
-const hasNonPositiveQuantity = (booking: ListingBooking): boolean =>
-  (booking.quantity ?? 1) <= 0;
-
-const validatedServicingName = (name: string): string => {
-  const trimmed = name.trim();
-  if (!trimmed) throw new Error(NAME_REQUIRED);
-  return trimmed;
-};
-
-const requireServicingBookings = (
-  bookings: ListingBooking[],
-  positiveQuantities: boolean,
-): void => {
-  if (bookings.length === 0) {
-    throw new Error(INVALID_BOOKINGS);
-  }
-  if (positiveQuantities && bookings.some(hasNonPositiveQuantity)) {
-    throw new Error(INVALID_BOOKINGS);
-  }
-};
-
-const servicingInputAsserter =
-  (positiveQuantities: boolean) =>
-  (input: ServicingEventInput): string => {
-    const name = validatedServicingName(input.name);
-    requireServicingBookings(input.bookings, positiveQuantities);
-    return name;
-  };
-
-const assertServicingInput = servicingInputAsserter(true);
-const assertServicingEditInput = servicingInputAsserter(false);
-
-/** Admin-facing message for a servicing event that couldn't hold every
- *  requested capacity slot — names the SPECIFIC listing(s) that were sold
- *  out instead of surfacing the bare "capacity_exceeded" reason string. */
-const formatServicingCapacityError = attendeeFailureFormatter({
-  fallback: "Failed to save the service event. Please try again.",
-  generic: "Not enough spots available.",
-  withName: (name) => `Not enough spots available for: ${name}`,
-});
-
-/** The comma-joined names of the given listing ids, dropping any id whose
- *  listing has since been deleted (a name lookup miss) rather than throwing. */
 const joinedListingNames = async (ids: number[]): Promise<string> => {
   const names = await listingNamesByIds(ids);
   return ids
@@ -163,9 +92,6 @@ const joinedListingNames = async (ids: number[]): Promise<string> => {
     .join(", ");
 };
 
-/** The error a refused servicing write throws: a capacity failure names the
- * listings its diagnosis blames ([] means none — the generic message), and
- * anything else gets the fallback. Shared by the create and edit paths. */
 const servicingRefusalError = async (failure: {
   listingIds: number[];
   reason: AttendeeUpdateFailureReason;
@@ -177,22 +103,6 @@ const servicingRefusalError = async (failure: {
     ),
   );
 
-const normalizedCreateInput = (
-  input: ServicingEventInput,
-  name: string,
-): AttendeeInput => ({
-  ...BLANK_CONTACT_INFO,
-  ...(input.allowOverbook !== undefined
-    ? { allowOverbook: input.allowOverbook }
-    : {}),
-  bookings: input.bookings,
-  kind: SERVICING_KIND,
-  name,
-  paymentId: "",
-  remainingBalance: 0,
-  statusId: null,
-});
-
 const saveServicingAnswers = (
   attendeeId: number,
   answers: ServicingEventInput["questionAnswers"],
@@ -203,28 +113,11 @@ const saveServicingAnswers = (
         new Map([[attendeeId, { answerIds: answers.map((a) => a.answerId) }]]),
       );
 
-/** The row fields a booking's span and quantity come from. */
-type BookingSpanRow = Pick<
-  ListingAttendeeRow,
-  "start_at" | "end_at" | "listing_id" | "quantity"
->;
-
-const durationDaysFromRow = (row: BookingSpanRow): number | undefined => {
-  if (!row.start_at || !row.end_at) return;
-  const ms = new Date(row.end_at).getTime() - new Date(row.start_at).getTime();
-  return clampDurationDays(Math.round(ms / DAY_MS));
-};
-
-const bookingFromRow = (row: BookingSpanRow): ListingBooking => {
-  const date = row.start_at ? row.start_at.slice(0, 10) : null;
-  const booking: ListingBooking = {
-    date,
-    listingId: row.listing_id,
-    quantity: row.quantity,
-  };
-  const durationDays = durationDaysFromRow(row);
-  if (date && durationDays !== undefined) booking.durationDays = durationDays;
-  return booking;
+const requestKey = async (): Promise<CryptoKey> => {
+  const { requireRequestPrivateKey } = await import(
+    "#shared/session-private-key.ts"
+  );
+  return requireRequestPrivateKey();
 };
 
 const rowsToServicingEvent = async (
@@ -249,19 +142,9 @@ const rowsToServicingEvent = async (
   };
 };
 
-const requestKey = async (): Promise<CryptoKey> => {
-  const { requireRequestPrivateKey } = await import(
-    "#shared/session-private-key.ts"
-  );
-  return requireRequestPrivateKey();
-};
-
 export const getServicingEvent = async (
   id: number,
 ): Promise<ServicingEvent | null> => {
-  // One LEFT JOIN covers both a booked event (one row per held line) and an
-  // orphan with no bookings (a single COALESCEd listing_id=0 row that
-  // rowsToServicingEvent filters out) — no separate fallback query needed.
   const rows = await loadAttendeeRows({
     join: "left",
     order: "start_then_listing",
@@ -281,11 +164,7 @@ export const createServicingEvent = async (
     throw await servicingRefusalError(createResult);
   }
   const id = createResult.attendees[0]!.id;
-  // The attendee + bookings are committed by the atomic create; the remaining
-  // side effects (answers, activity log) are a separate batch. Nested batches
-  // aren't safe on the edge runtime, so a single outer transaction can't hold
-  // them together — instead compensate: if a side effect fails, delete the
-  // attendee so no half-saved service event (bookings without answers) remains.
+  // Compensate if post-create side effects fail so no partial event remains.
   try {
     await saveServicingAnswers(id, input.questionAnswers);
     await logActivity(
@@ -304,11 +183,6 @@ const servicingEventRowsToSummaries = async (
   rows: ServicingSummaryRow[],
   privateKey: CryptoKey,
 ): Promise<ServicingEventSummary[]> => {
-  // Group booking lines by their parent service event (attendee id), so a
-  // multi-listing hold renders as ONE summary (its listings collected inside)
-  // instead of one row per booking line. Map.groupBy keeps first-seen key
-  // order, and rows arrive date-then-id ordered, so each group's first row is
-  // its earliest booking line and the summaries stay in upcoming order.
   const byAttendee = Map.groupBy(rows, (row) => row.id);
   return Promise.all(
     [...byAttendee.values()].map(async (group) => {
@@ -358,79 +232,6 @@ export const getUpcomingServicingEvents = async (
   return servicingEventRowsToSummaries(rows, privateKey);
 };
 
-const lineKeyForInput = (
-  booking: ListingBooking,
-  existingBySlot: Map<string, string>,
-): { exists: boolean; key: string } => {
-  const { startAt } = dateToStartEnd(
-    booking.date ?? null,
-    booking.durationDays ?? 1,
-  );
-  const key = existingBySlot.get(`${booking.listingId}|${startAt ?? ""}`) ?? "";
-  return { exists: key !== "", key };
-};
-
-const desiredLines = (
-  input: ServicingEventInput,
-  existing: Array<{ key: string; booking: ListingAttendeeRow }>,
-): DesiredListingLine[] => {
-  const existingBySlot = new Map(
-    existing.map(({ key, booking }) => [
-      `${booking.listing_id}|${booking.start_at ?? ""}`,
-      key,
-    ]),
-  );
-  return input.bookings.map((booking) => {
-    const date = booking.date ?? null;
-    const durationDays = clampDurationDays(booking.durationDays ?? 1);
-    return {
-      ...lineKeyForInput(booking, existingBySlot),
-      date,
-      durationDays,
-      listingId: booking.listingId,
-      quantity: booking.quantity ?? 1,
-    };
-  });
-};
-
-/** Rebuild the desired-line set from an attendee's current booking rows. Used to
- *  restore the prior state when a post-edit side effect fails, and to keep an
- *  attendee's lines when an edit names none. Every line carries its existing
- *  key + slot so the atomic edit treats it as a preserve-style re-apply. */
-export const desiredLinesFromExisting = (
-  existing: ExistingLine[],
-): DesiredListingLine[] =>
-  existing.map(({ key, booking }) => ({
-    date: booking.start_at?.slice(0, 10) ?? null,
-    durationDays: durationDaysFromRow(booking) ?? 1,
-    exists: true,
-    key,
-    listingId: booking.listing_id,
-    packageGroupId: booking.package_group_id,
-    parentListingId: booking.parent_listing_id,
-    quantity: booking.quantity,
-  }));
-
-/** The encrypted PII blob a service event stores: its name only, every
- *  customer-only field empty. The single source of the "servicing owns no
- *  contact PII" invariant shared by the edit and its compensating restore. */
-const servicingPii = (
-  name: string,
-  ticketToken: string,
-): UpdateAttendeePIIInput => ({
-  ...BLANK_CONTACT_INFO,
-  lat: "",
-  lng: "",
-  name,
-  payment_id: "",
-  ticket_token: ticketToken,
-});
-
-/** Restore a service event's name, bookings, and answers to their pre-edit
- *  state after a post-edit side effect fails. `existingBefore` is the pre-edit
- *  booking rows; `answersBefore` is the pre-edit answer set. Overbooks
- *  unconditionally: the prior bookings fit before the edit, so restoring them
- *  must not itself strand on the capacity guard. */
 const restoreServicingState = async (
   id: number,
   before: ServicingEvent,
@@ -446,10 +247,6 @@ const restoreServicingState = async (
   await saveAttendeeAnswers(new Map([[id, answersBefore]]));
 };
 
-/** Collapse a batch answer read for one attendee into the {@link AttendeeAnswerSet}
- *  `saveAttendeeAnswers` restores — choice ids plus the decrypted free-text
- *  answers as `{ questionId, text }` pairs, so a compensation re-saves the whole
- *  answer set rather than only its choice half. */
 const snapshotAnswerSet = (
   id: number,
   batch: AttendeeAnswersBatch,
@@ -465,10 +262,6 @@ export const updateServicingEvent = async (
   const name = assertServicingEditInput(input);
   const current = await getServicingEvent(id);
   if (!current) throw new Error("servicing event not found");
-  // Snapshot the FULL pre-edit answer set — choice ids AND decrypted free-text
-  // answers. A choice-only snapshot ({ texts: false }) would let the
-  // compensation drop any free-text answer saveAttendeeAnswers deleted, even
-  // though the edit is reported as rolled back.
   const [existingBefore, answersBeforeBatch] = await Promise.all([
     loadExistingLines(id),
     getAttendeeAnswersBatch([id], {
@@ -483,17 +276,10 @@ export const updateServicingEvent = async (
     desiredLines(input, existingBefore),
     { allowOverbook: input.allowOverbook ?? false },
   );
-  // Every failure shape carries listingIds ([] when no specific listing is to
-  // blame), so one throw covers both: capacity failures name their listings,
-  // anything else falls through to the formatter's generic/fallback message.
-  // (`no_lines` can't actually happen here — the edit input asserter already
-  // rejects empty bookings, and desiredLines maps them one-to-one.)
   if (!editResult.success) {
     throw await servicingRefusalError(editResult);
   }
-  // The booking + name edit is committed by the atomic edit; the answer save is
-  // a separate batch. If it fails, compensate by restoring the pre-edit state
-  // (name, bookings, and answers) so the edit doesn't land half-applied.
+  // Compensate if answer persistence fails so edits do not land half-applied.
   try {
     await saveServicingAnswers(id, input.questionAnswers);
   } catch (error) {
@@ -509,13 +295,6 @@ export const deleteServicingEvent = async (id: number): Promise<void> => {
   }
   await deleteAttendee(id);
 };
-
-export const buildDuplicateServicingInput = (
-  event: ServicingEvent,
-): ServicingEventInput => ({
-  bookings: event.bookings,
-  name: event.name,
-});
 
 export const duplicateServicingEvent = async (
   id: number,
@@ -534,9 +313,7 @@ export type RecordServiceCostInput = {
   reference?: string | undefined;
 };
 
-/** True when the servicing event holds `listingId` (has a `listing_attendees`
- *  booking for it). Backs the route's pre-post form-validation as well as
- *  {@link assertServicingHoldsListing}'s throw. */
+/** True when the servicing event holds a booking for `listingId`. */
 export const servicingHoldsListing = async (
   servicingId: number,
   listingId: number,
@@ -562,73 +339,6 @@ const assertServicingHoldsListing = async (
   }
 };
 
-const costReferenceParts = (input: RecordServiceCostInput) =>
-  [
-    KIND.serviceCost,
-    input.reference ?? input.servicingId,
-    input.listingId,
-    input.occurredAt,
-    input.amount,
-  ] as const;
-
-const serviceCostTransfer = async (
-  input: RecordServiceCostInput,
-): Promise<TransferInput> => ({
-  amount: input.amount,
-  destination: WORLD,
-  eventGroup: await eventGroup([...costReferenceParts(input)]),
-  kind: KIND.serviceCost,
-  memo: await encrypt(input.memo),
-  occurredAt: input.occurredAt,
-  reference:
-    input.reference ?? (await legReference([...costReferenceParts(input)])),
-  source: costAccount(input.listingId),
-});
-
-/** Message thrown when an idempotency key (or a payload-derived reference) is
- *  reused for a service cost whose payload has since changed. Surfaced by the
- *  route as a form error rather than a false success. */
-export const COST_REPLAY_MISMATCH =
-  "A different service cost was already recorded for this request. " +
-  "Reload the page and re-enter the cost.";
-
-/**
- * The cost form's idempotency key is an opaque per-render token, so a stale or
- * bfcached form the operator edited before resubmit would otherwise resolve to
- * the old leg and report a false success while it recorded nothing. Hence the
- * payload comparison, memo included, since a payload-derived reference omits it.
- *
- * `occurredAt` is deliberately NOT compared. It is derived, not
- * operator-editable, and a comparison of it fails a legitimate double-submit of
- * a dateless cost. That defeats the idempotency key for its own retry case.
- */
-const matchingServiceCostReplayId = async (
-  input: RecordServiceCostInput,
-  reference: string,
-): Promise<number | null> => {
-  const stored = await queryOne<{
-    transfer_id: number;
-    amount: number;
-    servicing_attendee_id: number;
-    listing_id: number;
-    memo: EnvKeyEncrypted;
-  }>(
-    sql`SELECT transfer.id AS transfer_id, transfer.amount,
-            cost.servicing_attendee_id, cost.listing_id, cost.memo
-       FROM transfers AS transfer
-       JOIN service_costs AS cost ON cost.transfer_id = transfer.id
-      WHERE transfer.reference = ${reference}`,
-  );
-  if (!stored) return null;
-  const matches =
-    stored.amount === input.amount &&
-    stored.servicing_attendee_id === input.servicingId &&
-    stored.listing_id === input.listingId &&
-    (await decrypt(stored.memo)) === input.memo;
-  if (!matches) throw new Error(COST_REPLAY_MISMATCH);
-  return stored.transfer_id;
-};
-
 export const recordServiceCost = async (
   input: RecordServiceCostInput,
 ): Promise<number> => {
@@ -637,55 +347,12 @@ export const recordServiceCost = async (
   }
   await assertServicingHoldsListing(input.servicingId, input.listingId);
   const transfer = await serviceCostTransfer(input);
-  const encryptedMemo = transfer.memo!;
-  // Idempotent on the transfer reference: the cost form carries a per-render
-  // idempotency key the route passes as `reference`, so a browser retry /
-  // double-click of the same form re-posts the same reference. Return the
-  // already-recorded cost id *before* re-posting — a fresh per-request
-  // `occurredAt` would otherwise trip the ledger's replay-equality guard and
-  // surface a 500 — but ONLY when the stored leg matches the whole payload, so a
-  // reused key with a changed amount/memo/etc. fails loudly instead of reporting
-  // a false success.
   const priorId = await matchingServiceCostReplayId(input, transfer.reference);
   if (priorId !== null) return priorId;
-  // Post the cost leg AND its first-class `service_costs` record in one
-  // transaction, so the per-event cost list can never miss a posted cost (a
-  // leg without a service_costs row would affect listing cost but be unlistable).
-  // Use INSERT … SELECT to derive transfer_id by reference lookup rather than
-  // last_insert_rowid(): if a concurrent request committed the same transfer
-  // first, postTransfersTx returns early (no INSERT), leaving last_insert_rowid
-  // stale; the SELECT always resolves to the correct row regardless.
-  await withTransaction(async (tx) => {
-    await postTransfersTx(tx, [transfer]);
-    const posted = from(tables.transfers).where({
-      reference: transfer.reference,
-    });
-    await tx.execute(
-      insertInto(
-        tables.service_costs,
-        {
-          created: nowIso(),
-          listingId: input.listingId,
-          memo: encryptedMemo,
-          occurredAt: input.occurredAt,
-          servicingAttendeeId: input.servicingId,
-          // The guard keeps the one transfer of this unique reference.
-          transferId: valued<number>(posted.scalar((leg) => leg.id)),
-        },
-        { or: "IGNORE", when: posted.exists() },
-      ),
-    );
-  });
-  const row = await requireOne<{ id: number }>(
-    sql`SELECT id FROM transfers WHERE reference = ${transfer.reference}`,
-  );
-  return row.id;
+  return postServiceCostRecord(input, transfer, transfer.memo!);
 };
 
-/** True when `costId` is a `service_cost` transfer recorded against
- *  `servicingId`. Queries the `service_costs` join table directly so a cost
- *  belonging to a *different* service event on the same listing cannot slip
- *  through the listing-membership check. */
+/** True when `costId` belongs to `servicingId` in `service_costs`. */
 export const costBelongsToServicing = async (
   costId: number,
   servicingId: number,
@@ -701,10 +368,6 @@ export const editServiceCost = async (
   update: { amount: number },
   servicingId?: number,
 ): Promise<void> => {
-  // Mirror recordServiceCost's guard: the target amount must be a positive
-  // safe integer of minor units, so an edit can't post a negative or fractional
-  // cost adjustment against the listing's profit. The route validates first and
-  // returns a form error; this is the defence-in-depth data-layer check.
   if (!Number.isSafeInteger(update.amount) || update.amount <= 0) {
     throw new Error("service cost amount must be a positive integer");
   }
@@ -713,35 +376,10 @@ export const editServiceCost = async (
   if (servicingId !== undefined) {
     await assertServicingHoldsListing(servicingId, listingId);
   }
-  // Compute the current effective amount: original + all prior adjustments.
-  // A delta against the original would double-count prior edits — each edit
-  // posts the full distance from original, so a second edit would reuse the
-  // same base and overshoot.
-  const legs = await loadServiceCostLegs([listingId]);
-  const currentAmount =
-    original.amount + (sumAdjustmentsByOriginal(legs).get(costId) ?? 0);
-  const delta = update.amount - currentAmount;
-  if (delta === 0) return;
-  const amount = Math.abs(delta);
-  const cost = costAccount(listingId);
-  // The edit's event id + reference are hashed from the same tuple, so build it
-  // once (currentAmount keeps re-targeting the same amount distinct per edit).
-  const editRefParts = [
-    "service_cost_edit",
+  await postServiceCostAdjustment(
     costId,
-    currentAmount,
+    listingId,
+    original.amount,
     update.amount,
-  ] as const;
-  await postTransfers([
-    {
-      amount,
-      destination: delta > 0 ? WORLD : cost,
-      eventGroup: await eventGroup([...editRefParts]),
-      kind: KIND.serviceCost,
-      memo: await encrypt(`${ADJ_MEMO_PREFIX}${costId}`),
-      occurredAt: nowIso(),
-      reference: await legReference([...editRefParts]),
-      source: delta > 0 ? cost : WORLD,
-    },
-  ]);
+  );
 };

@@ -472,13 +472,6 @@
     "semicolon": 4,
     "contraction": 1
   },
-  "src/shared/db/attendees/servicing.ts": {
-    "long-sentence": 17,
-    "semicolon": 6,
-    "contraction": 6,
-    "banned-modal": 6,
-    "participle": 1
-  },
   "src/shared/db/attendees/update.ts": {
     "long-sentence": 2,
     "semicolon": 2
