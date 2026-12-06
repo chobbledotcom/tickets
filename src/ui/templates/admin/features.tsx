@@ -31,10 +31,10 @@ const featureRows = (enabledFeatures: EnabledFeatures): FeatureRow[] =>
   }));
 
 const featureColumns: TableColumn<FeatureRow>[] = [
-  translatedTableColumn("feature", "features.column.feature", ({ feature }) => (
+  translatedTableColumn("features.column.feature", ({ feature }) => (
     <a href={`/admin/features/${feature.slug}`}>{t(feature.labelKey)}</a>
   )),
-  translatedTableColumn("status", "features.column.status", ({ enabled }) =>
+  translatedTableColumn("features.column.status", ({ enabled }) =>
     t(enabled ? "features.status.enabled" : "features.status.disabled"),
   ),
 ];

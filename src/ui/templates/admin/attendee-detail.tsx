@@ -90,7 +90,7 @@ const bookingColumns: readonly TableColumn<
   AttendeeBooking,
   BookingTableContext
 >[] = [
-  translatedTableColumn("listing", "terms.listing", (booking, context) => {
+  translatedTableColumn("terms.listing", (booking, context) => {
     // The add-on names hang off this row's own listing id, and the map holds
     // an entry only for a parent that has children.
     const childNames = context.childNamesByParentId.get(booking.listingId);
@@ -119,19 +119,15 @@ const bookingColumns: readonly TableColumn<
       </>
     );
   }),
-  translatedTableColumn("date", "common.date", (booking) =>
+  translatedTableColumn("common.date", (booking) =>
     booking.startAt
       ? formatDateRangeLabel(booking.startAt, booking.endAt)
       : "—",
   ),
+  translatedTableColumn("common.quantity", (booking) => booking.quantity, {
+    class: "quantity",
+  }),
   translatedTableColumn(
-    "quantity",
-    "common.quantity",
-    (booking) => booking.quantity,
-    { class: "quantity" },
-  ),
-  translatedTableColumn(
-    "status",
     "common.status",
     (booking) =>
       BookingStatusBadges({

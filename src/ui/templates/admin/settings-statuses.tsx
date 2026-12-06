@@ -54,9 +54,7 @@ const statusColumns: TableColumn<AttendeeStatus>[] = [
     (s) => adminPath("status", { id: s.id }),
     (s) => s.name,
   ),
-  translatedTableColumn("flags", "statuses.flags_header", (s) =>
-    statusBadges(s),
-  ),
+  translatedTableColumn("statuses.flags_header", (s) => statusBadges(s)),
 ];
 
 /** The per-request status form, derived from the status field list. */

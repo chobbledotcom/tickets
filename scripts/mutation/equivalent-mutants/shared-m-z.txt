@@ -176,8 +176,6 @@ src/shared/url-safety.ts::isIpLiteral.h~05rrw2z  1 → 2 audited:17s6jj1 # slice
 src/shared/url-safety.ts::isIpLiteral.h~05rrw2z  1 → -1 audited:17s6jj1 # slice(1,1) empties h; same isDomainHostname fallback as above
 src/shared/url-safety.ts::isIpLiteral~1l2lep3  : → ": mutated" audited:17s6jj1 # h never contains this literal, so the colon-detection branch is skipped — falls to the regex, but the dotless-host isDomainHostname fallback still catches it
 src/shared/url-safety.ts::isIpLiteral~1d8tf9e  true → false audited:17s6jj1 # isIpLiteral wrongly says "not an IP literal", but the dotless-host isDomainHostname fallback still rejects it
-src/ui/templates/admin/images.tsx::imageColumns~0lssgxj  thumbnail → "" audited:0bs4xwa # renderTable reads a column key only for its columnKeys lookup, its hiddenKeys lookup, and a saved filter. The images library page and the item image pickers pass none of these, and the guide reference table covers the listing and attendee tables only, so this key reaches no output
-src/ui/templates/admin/images.tsx::imageColumns~11ld3ik alt_text→""  audited:1cashdd   # same as the thumbnail key above — the images table supplies no columnKeys, no hiddenKeys, and no filter
 src/ui/templates/admin/images.tsx::imageEditBody~0yyu6ex  0 → 1 audited:01pyjla # the edit page renders one thumbnail, and LAZY_THUMBNAIL_FROM is 9, so every position below 9 gives the same eager tag
 
 # Attendee merge service (attendee-merge.ts) — `?? → ||` between

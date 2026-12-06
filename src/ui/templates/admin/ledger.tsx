@@ -196,15 +196,13 @@ export type LedgerColumn<Row> = {
   headerKey: string;
   cell: (row: Row) => JSX.Element | string;
   class?: ColumnKind;
-  key: string;
 };
 
 /** The right-aligned money column shape shared by every ledger table. */
 export const amountColumn = <Row,>(
-  key: string,
   headerKey: string,
   cell: (row: Row) => JSX.Element | string,
-): LedgerColumn<Row> => ({ cell, class: "amount", headerKey, key });
+): LedgerColumn<Row> => ({ cell, class: "amount", headerKey });
 
 /**
  * Render a scrollable table from a column spec — the one place a ledger
@@ -225,7 +223,6 @@ export const LedgerColumnsTable = <Row,>({
         const base: Omit<TableColumn<Row>, "class"> = {
           cell: (row) => column.cell(row),
           header: t(column.headerKey),
-          key: column.key,
         };
         return column.class === undefined
           ? base
@@ -242,7 +239,6 @@ export const timeColumn = <Row,>(
 ): LedgerColumn<Row> => ({
   cell: (row) => formatDatetimeShort(occurredAt(row)),
   headerKey: "admin.ledger.col.time",
-  key: "time",
 });
 
 /**
@@ -275,7 +271,7 @@ const transferColumns = (
 ): LedgerColumn<Transfer>[] => [
   timeColumn((transfer: Transfer) => transfer.occurredAt),
   ...activity,
-  amountColumn<Transfer>("amount", "admin.ledger.col.amount", (transfer) =>
+  amountColumn<Transfer>("admin.ledger.col.amount", (transfer) =>
     amountCell(transfer, amountLabel(transfer), returnUrl),
   ),
 ];
@@ -286,7 +282,6 @@ const LedgerTable = makeTransferTable((accountCell, returnUrl) =>
       {
         cell: transferEventLabel,
         headerKey: "admin.ledger.col.event",
-        key: "event",
       },
       {
         cell: (transfer) => (
@@ -296,7 +291,6 @@ const LedgerTable = makeTransferTable((accountCell, returnUrl) =>
           </>
         ),
         headerKey: "admin.ledger.col.from_to",
-        key: "from_to",
       },
     ],
     (transfer) => formatCurrency(transfer.amount),
@@ -310,7 +304,6 @@ const HumanLedgerTable = makeTransferTable((accountCell, returnUrl) =>
       {
         cell: (transfer) => humanDescription(transfer, accountCell),
         headerKey: "admin.ledger.col.activity",
-        key: "activity",
       },
     ],
     (transfer) => formatSignedCurrency(humanAmount(transfer)),
