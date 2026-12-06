@@ -6,7 +6,7 @@ import { encrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { getDb } from "#db/client.ts";
 import { SCHEMA } from "#db/migrations/schema/index.ts";
-import { createTableSql } from "#db/migrations/schema-sync.ts";
+import { createTableSql } from "#db/migrations/schema-sql.ts";
 import { paymentReferenceIndex } from "#db/payment-reference-store.ts";
 import {
   clearSessionTokens,

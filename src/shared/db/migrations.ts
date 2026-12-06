@@ -60,9 +60,9 @@ import {
   LATEST_UPDATE,
   SCHEMA_MIGRATIONS_TABLE,
 } from "./migrations/schema/version.ts";
+import { fullSchemaCreateStatements } from "./migrations/schema-sql.ts";
 import {
   applySchemaChanges,
-  fullSchemaCreateStatements,
   syncIndexes,
   syncTriggers,
 } from "./migrations/schema-sync.ts";
