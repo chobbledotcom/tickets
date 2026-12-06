@@ -6,10 +6,12 @@ import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { loggedMessages } from "#test-utils/activity-log.ts";
 import { postImageUpload } from "#test-utils/admin-images.ts";
 import {
+  type BrowserContract,
   describeWithBrowser,
   settled,
   withSignedInPage,
 } from "#test-utils/browser-contract.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 await ensureMessageGroups(MESSAGE_GROUPS);
@@ -29,6 +31,14 @@ const openImage = async (page: Page): Promise<Locator> => {
   const dialog = page.locator("dialog.admin-modal");
   await dialog.locator('input[name="name"]').waitFor();
   await settled(dialog);
+  const box = await dialog.boundingBox();
+  const viewport = page.viewportSize();
+  if (box === null || viewport === null) {
+    throw new Error("The image window has no page box");
+  }
+  expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(
+    1.5,
+  );
   return dialog;
 };
 
@@ -54,20 +64,34 @@ const capture = async (page: Page, name: string): Promise<void> => {
   console.log(`Image library screenshot: ${path}`);
 };
 
+const failOnDialog = (page: Page): void => {
+  page.on("dialog", (dialog) => {
+    throw new Error(`Unexpected dialog: ${dialog.message()}`);
+  });
+};
+
+const withImageModal = async (
+  contract: BrowserContract,
+  run: (page: Page, dialog: Locator) => Promise<void>,
+  viewport?: { height: number; width: number },
+): Promise<void> => {
+  await uploadImage();
+  await withSignedInPage(contract.browser, contract.baseUrl, async (page) => {
+    if (viewport !== undefined) await page.setViewportSize(viewport);
+    await page.goto("/admin/images");
+    await run(page, await openImage(page));
+  });
+};
+
 describeWithBrowser(
   "the served image library",
   { db: true, storage: "local" },
   (contract) => {
     test("keeps a tall form reachable, preserves edits on reopen, and saves through the real POST", async () => {
-      await uploadImage();
-      await withSignedInPage(
-        contract.browser,
-        contract.baseUrl,
-        async (page) => {
-          page.on("dialog", (dialog) => dialog.accept());
-          await page.setViewportSize({ height: 600, width: 1200 });
-          await page.goto("/admin/images");
-          const dialog = await openImage(page);
+      await withImageModal(
+        contract,
+        async (page, dialog) => {
+          failOnDialog(page);
           await expectInsideViewport(page);
           expect(
             await dialog.evaluate((element) => element.matches(":modal")),
@@ -134,67 +158,87 @@ describeWithBrowser(
             await alt.evaluate((element) => element.scrollTop),
           ).toBeGreaterThan(0);
         },
+        { height: 600, width: 1200 },
+      );
+    });
+
+    test("keeps the window size when More listings opens", async () => {
+      for (const name of [
+        "Listing 1",
+        "Listing 2",
+        "Listing 3",
+        "Listing 4",
+        "Listing 5",
+        "Listing 6",
+        "Listing 7",
+      ]) {
+        await createTestListing({ name });
+      }
+      await withImageModal(
+        contract,
+        async (_page, dialog) => {
+          const before = await dialog.boundingBox();
+          expect(before?.height).toBe(640);
+          await dialog.locator("summary", { hasText: "More listings" }).click();
+          await settled(dialog);
+          const after = await dialog.boundingBox();
+          if (before === null || after === null) {
+            throw new Error("The image window has no page box");
+          }
+          expect(after.height).toBe(before.height);
+        },
+        { height: 900, width: 1200 },
       );
     });
 
     test("saves once when the operator clicks again before the response", async () => {
-      await uploadImage();
-      await withSignedInPage(
-        contract.browser,
-        contract.baseUrl,
-        async (page) => {
-          page.on("dialog", (dialog) => dialog.accept());
-          await page.goto("/admin/images");
-          const dialog = await openImage(page);
-          await dialog.locator('input[name="name"]').fill("Updated");
-          const committed = Promise.withResolvers<void>();
-          const release = Promise.withResolvers<void>();
-          let posts = 0;
-          await page.route("**/admin/images/*/edit", async (route) => {
-            if (route.request().method() !== "POST") {
-              await route.continue();
-              return;
-            }
-            posts++;
-            const response = await route.fetch({ maxRedirects: 0 });
-            committed.resolve();
-            await release.promise;
-            await route.fulfill({ response });
-          });
-          const save = dialog.getByRole("button", {
-            name: t("common.save_changes"),
-          });
-          await save.scrollIntoViewIfNeeded();
-          const box = await save.boundingBox();
-          const button = await save.elementHandle();
-          if (box === null || button === null) {
-            throw new Error("The save control has no page box");
+      await withImageModal(contract, async (page, dialog) => {
+        failOnDialog(page);
+        await dialog.locator('input[name="name"]').fill("Updated");
+        const committed = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        let posts = 0;
+        await page.route("**/admin/images/*/edit", async (route) => {
+          if (route.request().method() !== "POST") {
+            await route.continue();
+            return;
           }
-          try {
-            await Promise.all([
-              page.waitForFunction(
-                (control) => control.hasAttribute("disabled"),
-                button,
-              ),
-              save.click({ noWaitAfter: true }),
-              committed.promise,
-            ]);
-            await page.mouse.click(
-              box.x + box.width / 2,
-              box.y + box.height / 2,
-            );
-          } finally {
-            release.resolve();
-          }
-          await page.waitForURL((url) => url.pathname === "/admin/images");
-          expect(posts).toBe(1);
-          expect(
-            (await loggedMessages()).filter((message) =>
-              message.includes("Updated"),
+          posts++;
+          const response = await route.fetch({ maxRedirects: 0 });
+          committed.resolve();
+          await release.promise;
+          await route.fulfill({ response });
+        });
+        const save = dialog.getByRole("button", {
+          name: t("common.save_changes"),
+        });
+        await save.scrollIntoViewIfNeeded();
+        const box = await save.boundingBox();
+        const button = await save.elementHandle();
+        if (box === null || button === null) {
+          throw new Error("The save control has no page box");
+        }
+        try {
+          await Promise.all([
+            page.waitForFunction(
+              (control) => control.hasAttribute("disabled"),
+              button,
             ),
-          ).toEqual(["Image 'Updated' updated"]);
-        },
-      );
+            save.click({ noWaitAfter: true }),
+            committed.promise,
+          ]);
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        } finally {
+          release.resolve();
+        }
+        await page.waitForURL((url) => url.pathname === "/admin/images");
+        expect(posts).toBe(1);
+        expect(
+          (await loggedMessages()).filter((message) =>
+            message.includes("Updated"),
+          ),
+        ).toEqual(["Image 'Updated' updated"]);
+      });
     });
 
     test("opens the full login page after the session expires", async () => {

@@ -42,6 +42,7 @@ import {
 import {
   ItemLinkCheckboxes,
   type ItemLinks,
+  itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -213,6 +214,10 @@ export const imageEditBody = ({
       <Raw html={renderFields(imageFields(), imageValue(image))} />
       <ItemLinkCheckboxes
         empty={t("images.linked_items.empty")}
+        grid={itemLinkGridLabels(
+          "images.linked_items.heading",
+          "images.linked_items.count",
+        )}
         links={{ options, selected }}
         name="imageItems"
       />

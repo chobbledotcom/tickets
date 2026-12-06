@@ -163,9 +163,10 @@ describeWithEnv(
           await adminGet(`/admin/images/${image.id}/edit`),
           200,
           "Edit Shared",
-          "<strong>Linked items (2):</strong>",
-          '<li class="checkboxes"><strong>Listings:</strong>',
-          '<li class="checkboxes"><strong>Groups:</strong>',
+          "<h2>Linked items</h2>",
+          "This image is linked to 2 items.",
+          "<legend>Listings</legend>",
+          "<legend>Groups</legend>",
           `checked name="imageItems" type="checkbox" value="listing:${listing.id}"`,
           // Groups have no deactivated state, so a group is never muted.
           `<label><input checked name="imageItems" type="checkbox" value="group:${group.id}"`,
@@ -200,7 +201,7 @@ describeWithEnv(
         const response = await adminGet(`/admin/images/${image.id}/edit`);
         expect(response.status).toBe(200);
         const html = await response.text();
-        assertStringIncludes(html, "<strong>Linked listings:</strong>");
+        assertStringIncludes(html, "<legend>Listings</legend>");
         const liveIndex = html.indexOf(`value="listing:${live.id}"`);
         const retiredIndex = html.indexOf(
           `<label class="muted"><input name="imageItems" type="checkbox" value="listing:${retired.id}"`,

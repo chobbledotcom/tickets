@@ -1,6 +1,6 @@
-/** The group's own page removing one listing from the group: the typed-name
- * confirmation, what the page says will happen, what the operator is told
- * afterwards, and which surfaces still offer the listing afterwards. */
+/** The group's own page changing its members: one checkbox list where the
+ * group's listings start checked, and one save that sets the group to the
+ * checked listings. */
 
 import { Given, Then, When } from "@cucumber/cucumber";
 import { assertStringIncludes } from "@std/assert";
@@ -10,12 +10,12 @@ import { t } from "#i18n";
 import {
   adminBrowser,
   adminPageHtmlAt,
-  browserSeenBy,
   keepsWhatTheOrganiserSaw,
   ORGANISER,
   rememberBrowser,
   visiting,
 } from "#test/specs/support/browser.ts";
+import { hasFlag } from "#test/specs/support/form-controls/reading.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { findOrCreateGroup, groupNamed } from "#test/specs/support/groups.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
@@ -44,189 +44,143 @@ Given(
 const groupPagePath = async (groupName: string): Promise<string> =>
   `/admin/groups/${(await groupNamed(groupName)).id}`;
 
-/** The remove form's body, or a loud failure when the page offers none. */
-const removeFormOn = (html: string, path: string): string => {
+/** The one form that sets the group's members. */
+const membershipFormOn = (html: string, path: string): string => {
   const form = findForms(html).find(
-    (entry) => entry.action === `${path}/remove-listings`,
+    (entry) => entry.action === `${path}/set-listings`,
   );
-  if (!form) {
-    throw new Error(`No remove form on ${path}`);
-  }
+  if (!form) throw new Error(`No membership form on ${path}`);
   return form.body;
 };
 
-/** The value the form's own box for one named listing carries, read from the
- * served page so a listing the page stopped offering cannot be picked. */
-const removeBoxValue = (form: string, listingName: string): string => {
-  const boxes = regexCollect(
+const boxesOn = (form: string): string[] =>
+  regexCollect(
     /<input\b[^>]*name="listingIds"[^>]*>/gi,
     form,
     (match) => match[0],
   );
-  for (const tag of boxes) {
-    const boxAt = form.indexOf(tag);
-    const label = form.slice(
-      boxAt + tag.length,
-      form.indexOf("</label>", boxAt),
-    );
-    if (label.includes(listingName)) {
-      const value = attrValue(tag, "value");
-      if (value) return value;
-    }
+
+/** One listing's checkbox on the served form: its value and whether it starts
+ * checked. */
+const boxOn = (
+  form: string,
+  listingName: string,
+): { checked: boolean; value: string } => {
+  for (const tag of boxesOn(form)) {
+    const at = form.indexOf(tag);
+    const label = form.slice(at + tag.length, form.indexOf("</label>", at));
+    if (!label.includes(listingName)) continue;
+    const value = attrValue(tag, "value");
+    if (!value) throw new Error(`The ${listingName} box has no value`);
+    return { checked: hasFlag(tag, "checked"), value };
   }
-  throw new Error(`No ${listingName} box in the remove form`);
+  throw new Error(`No ${listingName} box in the membership form`);
 };
 
-/** Send the group page's remove form the way a browser does: its ticked boxes
- * travel to the confirmation page as the query string. The window they open
- * is kept, so a later step can read the confirmation page itself. */
-const openRemovalPage = async (
+const checkedValuesOf = (form: string): string[] =>
+  boxesOn(form)
+    .filter((tag) => hasFlag(tag, "checked"))
+    .map((tag) => attrValue(tag, "value"))
+    .filter((value): value is string => value !== null);
+
+/** The group page, ready for a form send, with the window kept for the
+ * story's later checks. */
+const openGroupPage = async (
   world: TicketsWorld,
-  listingName: string,
   groupName: string,
 ): Promise<TestBrowser> => {
   const path = await groupPagePath(groupName);
-  const html = await adminPageHtmlAt(world, path);
-  const value = removeBoxValue(removeFormOn(html, path), listingName);
-  const browser = await visiting(
-    await adminBrowser(world),
-    `${path}/remove-listings?listingIds=${value}`,
-  );
+  const browser = await visiting(await adminBrowser(world), path);
   return rememberBrowser(world, ORGANISER, browser);
 };
 
-/** Type `typed` as the confirm name and send the confirmation form. */
-const sendRemovalForm = async (
+/** Clear or tick one listing's box and save the whole membership. */
+const saveBox = async (
   world: TicketsWorld,
-  browser: TestBrowser,
-  typed: string,
+  groupName: string,
+  listingName: string,
+  ticked: boolean,
 ): Promise<void> => {
-  await fillInAndSend(
-    browser,
-    { confirmIdentifier: typed },
-    t("groups.remove.submit"),
+  const path = await groupPagePath(groupName);
+  const browser = await openGroupPage(world, groupName);
+  const form = membershipFormOn(browser.currentHtml, path);
+  const box = boxOn(form, listingName);
+  expect(box.checked).toBe(!ticked);
+  const otherValues = checkedValuesOf(form).filter(
+    (value) => value !== box.value,
   );
+  await fillInAndSend(browser, {}, t("common.save"), {
+    listingIds: ticked ? [...otherValues, box.value] : otherValues,
+  });
   keepsWhatTheOrganiserSaw(world, browser);
 };
 
 When(
-  "the organiser removes {string} from the {string} group's page",
+  "the organiser unchecks {string} on the {string} group's page and saves",
   async function (
     this: TicketsWorld,
     listingName: string,
     groupName: string,
   ): Promise<void> {
-    await sendRemovalForm(
-      this,
-      await openRemovalPage(this, listingName, groupName),
-      groupName,
-    );
+    await saveBox(this, groupName, listingName, false);
   },
 );
 
 When(
-  "the organiser tries to remove {string} from the {string} group's page, typing {string} instead",
-  async function (
-    this: TicketsWorld,
-    listingName: string,
-    groupName: string,
-    typed: string,
-  ): Promise<void> {
-    await sendRemovalForm(
-      this,
-      await openRemovalPage(this, listingName, groupName),
-      typed,
-    );
-  },
-);
-
-When(
-  "the organiser chooses {string} for removal from the {string} group's page",
+  "the organiser checks {string} on the {string} group's page and saves",
   async function (
     this: TicketsWorld,
     listingName: string,
     groupName: string,
   ): Promise<void> {
-    await openRemovalPage(this, listingName, groupName);
+    await saveBox(this, groupName, listingName, true);
   },
 );
 
 Then(
-  "the organiser is told the listings were removed from the group",
+  "the organiser is told the listings were saved to the group",
   function (this: TicketsWorld): void {
     assertStringIncludes(
       whatTheyWereTold(this, ORGANISER),
-      t("success.listings_removed_from_group"),
+      t("success.listings_saved_to_group"),
     );
   },
 );
 
-Then(
-  "the removal page names {string}",
-  function (this: TicketsWorld, listingName: string): void {
-    assertStringIncludes(browserSeenBy(this, ORGANISER).pageText, listingName);
-  },
-);
-
-Then(
-  "the removal page says each listing keeps its bookings and its money",
-  function (this: TicketsWorld): void {
-    assertStringIncludes(
-      browserSeenBy(this, ORGANISER).pageText,
-      "Each listing keeps its orders and its money.",
-    );
-  },
-);
-
-/** Whether one of the group page's own checkbox lists still offers a listing
- * by name. Reading the served form is what tells one list from the other. */
-const pageOffersListing = (html: string, action: string, listingName: string) =>
-  findForms(html)
-    .find((entry) => entry.action === action)
-    ?.body.includes(listingName) ?? false;
-
-const offeringsOf = async (
+/** Whether the group page now checks one listing's box. */
+const savedChecked = async (
   world: TicketsWorld,
   groupName: string,
-): Promise<{ path: string; html: string }> => {
+  listingName: string,
+): Promise<boolean> => {
   const path = await groupPagePath(groupName);
-  return { html: await adminPageHtmlAt(world, path), path };
+  return boxOn(
+    membershipFormOn(await adminPageHtmlAt(world, path), path),
+    listingName,
+  ).checked;
 };
 
-/** The shared tail of the "still/no longer offers for removal" pair, curried
- * on the answer the page gives. */
-const removalOfferedToBe = (expected: boolean) =>
+Then(
+  "the {string} group's page shows {string} {word}",
   async function (
     this: TicketsWorld,
     groupName: string,
     listingName: string,
+    state: string,
   ): Promise<void> {
-    const { path, html } = await offeringsOf(this, groupName);
-    expect(
-      pageOffersListing(html, `${path}/remove-listings`, listingName),
-    ).toBe(expected);
-  };
-
-Then(
-  "the {string} group's page no longer offers {string} for removal",
-  removalOfferedToBe(false),
+    expect(await savedChecked(this, groupName, listingName)).toBe(
+      state === "checked",
+    );
+  },
 );
 
 Then(
-  "the {string} group's page still offers {string} for removal",
-  removalOfferedToBe(true),
-);
-
-Then(
-  "the {string} group's page offers {string} for adding again",
-  async function (
-    this: TicketsWorld,
-    groupName: string,
-    listingName: string,
-  ): Promise<void> {
-    const { path, html } = await offeringsOf(this, groupName);
-    expect(pageOffersListing(html, `${path}/add-listings`, listingName)).toBe(
-      true,
+  "the {string} group's page says unchecked listings leave the group",
+  async function (this: TicketsWorld, groupName: string): Promise<void> {
+    const path = await groupPagePath(groupName);
+    assertStringIncludes(
+      await adminPageHtmlAt(this, path),
+      t("groups.detail.listings_save_note"),
     );
   },
 );

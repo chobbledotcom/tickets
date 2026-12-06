@@ -3,10 +3,7 @@
 
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
-import {
-  checkGroupListingSettings,
-  groupCandidateBlockedError,
-} from "#db/groups/homogeneity.ts";
+import { checkGroupListingSettings } from "#db/groups/homogeneity.ts";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { t } from "#i18n";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -100,46 +97,6 @@ describeWithEnv("db > group listing homogeneity", { db: true }, () => {
       group: members,
       ok: true,
     });
-  });
-
-  test("a matching candidate carries no why", () => {
-    const members = [
-      { customisableDays: true, id: 1, listingType: "standard" as const },
-    ];
-    expect(
-      groupCandidateBlockedError(members, {
-        customisableDays: true,
-        id: 9,
-        listingType: "standard",
-      }),
-    ).toBeNull();
-  });
-
-  test("a customisable-days clash says which way the candidates differ", () => {
-    const pickWhy = (memberDays: boolean, candidateDays: boolean): string =>
-      groupCandidateBlockedError(
-        [{ customisableDays: memberDays, id: 1, listingType: "standard" }],
-        { customisableDays: candidateDays, id: 9, listingType: "standard" },
-      )!;
-
-    expect(pickWhy(false, true)).toBe(t("groups.candidate_days_blocked_fixed"));
-    expect(pickWhy(true, false)).toBe(
-      t("groups.candidate_days_blocked_customisable"),
-    );
-  });
-
-  test("a type clash names the candidate's type and the group's", () => {
-    expect(
-      groupCandidateBlockedError(
-        [{ customisableDays: false, id: 1, listingType: "standard" }],
-        { customisableDays: false, id: 9, listingType: "daily" },
-      ),
-    ).toBe(
-      t("groups.candidate_type_blocked", {
-        candidate: "daily",
-        type: "standard",
-      }),
-    );
   });
 
   test("a listing rejected for a group that is gone names the deleted group", () => {

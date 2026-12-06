@@ -57,7 +57,7 @@ describeWithEnv(
           name: "Detail Group",
           slug: "detail-group",
         });
-        const listing = await createTestListing({
+        await createTestListing({
           groupId: group.id,
           name: "Grouped Listing",
           unitPrice: 1000,
@@ -65,14 +65,13 @@ describeWithEnv(
 
         const response = await adminGet(`/admin/groups/${group.id}`);
         // Edit/delete moved to the Edit and Actions tabs; the Overview tab keeps
-        // the info table, member listings, and share/embed affordances.
+        // the info table, membership checkboxes, and share/embed affordances.
         await expectHtmlResponse(
           response,
           200,
           "Detail Group",
           "detail-group",
           "Grouped Listing",
-          `/admin/listing/${listing.id}`,
           "Public URL",
           "/ticket/detail-group",
           "QR Code",
@@ -164,10 +163,9 @@ describeWithEnv(
         assert(!html.includes("/ticket/sold-out-pkg"));
       });
 
-      test("add-listings form offers listings from other groups, not this group's own members", async () => {
-        // Membership is many-to-many, so a listing already in another group is a
-        // valid candidate to also join this one; only this group's current members
-        // are excluded from the add form.
+      test("the save form checks this group's members and leaves other listings unchecked", async () => {
+        // Membership is many-to-many, so a listing already in another group is
+        // still offered here. The one save sets the whole membership.
         const groupA = await createTestGroup({
           name: "Group A",
           slug: "group-a",
@@ -188,19 +186,19 @@ describeWithEnv(
         const html = await (
           await adminGet(`/admin/groups/${target.id}`)
         ).text();
-        // The membership forms are read apart, so the claim covers only the
-        // add form the operator would send.
-        const addForm = findForms(html).find(
-          (form) => form.action === `/admin/groups/${target.id}/add-listings`,
+        const form = findForms(html).find(
+          (entry) => entry.action === `/admin/groups/${target.id}/set-listings`,
         );
-        const addFormBody = requireValue(
-          addForm,
-          "the group's add-listings form",
-        ).body;
-        // The listing already in Group A is offered as an add candidate…
-        assertStringIncludes(addFormBody, `value="${inOtherGroup.id}"`);
-        // …while the target's own member is not (no add-form checkbox for it).
-        assert(!addFormBody.includes(`value="${ownMember.id}"`));
+        const body = requireValue(form, "the group's save-listings form").body;
+        assertStringIncludes(
+          body,
+          `<input checked name="listingIds" type="checkbox" value="${ownMember.id}"`,
+        );
+        assertStringIncludes(
+          body,
+          `<input name="listingIds" type="checkbox" value="${inOtherGroup.id}"`,
+        );
+        assert(!html.includes("<th>Listing name</th>"));
       });
 
       test("group revenue comes from the ledger and survives attendee deletion", async () => {
@@ -281,7 +279,7 @@ describeWithEnv(
         assert(!html.includes("not shown in public listings list"));
       });
 
-      test("shows empty listings message when group has no listings", async () => {
+      test("shows the share-unavailable note when group has no listings", async () => {
         const group = await createTestGroup({
           name: "Empty Group",
           slug: "empty-group",
@@ -292,14 +290,13 @@ describeWithEnv(
         const html = await expectHtmlResponse(
           response,
           200,
-          "No listings in this group",
           "isn't currently for sale",
         );
         assert(!html.includes(`/ticket/${group.slug}`));
         assert(!html.includes(`embed-script-${group.id}`));
       });
 
-      test("shows ungrouped listings for adding to group", async () => {
+      test("shows an ungrouped listing unchecked in the save form", async () => {
         const group = await createTestGroup({
           name: "Target Group",
           slug: "target-group",
@@ -312,13 +309,14 @@ describeWithEnv(
         await expectHtmlResponse(
           response,
           200,
-          "Add listings:",
+          "<legend>Listings</legend>",
           "Ungrouped Listing",
-          `value="${ungrouped.id}"`,
+          `<input name="listingIds" type="checkbox" value="${ungrouped.id}"`,
+          `/admin/groups/${group.id}/set-listings`,
         );
       });
 
-      test("hides add-listings form when no ungrouped listings exist", async () => {
+      test("keeps the save form when the group has a member", async () => {
         const group = await createTestGroup({
           name: "Solo Group",
           slug: "solo-group",
@@ -328,7 +326,20 @@ describeWithEnv(
         const response = await adminGet(`/admin/groups/${group.id}`);
         expectStatus(200)(response);
         const html = await response.text();
-        assert(!html.includes("Add listings:"));
+        assertStringIncludes(html, `/admin/groups/${group.id}/set-listings`);
+        assertStringIncludes(html, "<span>Save</span>");
+      });
+
+      test("hides the save form when the group has no listings at all", async () => {
+        const group = await createTestGroup({
+          name: "Empty Group",
+          slug: "empty-group",
+        });
+
+        const response = await adminGet(`/admin/groups/${group.id}`);
+        expectStatus(200)(response);
+        const html = await response.text();
+        assert(!html.includes(`/admin/groups/${group.id}/set-listings`));
       });
     });
   },

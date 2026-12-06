@@ -9,7 +9,10 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it as test } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
-import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
+import {
+  assignListingsToGroup,
+  setGroupListings,
+} from "#db/groups/membership/package-writes.ts";
 import { setListingGroupsTx } from "#db/groups.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import { t } from "#i18n";
@@ -162,6 +165,23 @@ describeWithEnv("db > groups > membership writes", { db: true }, () => {
     expect(await assignListingsToGroup([listing.id], 999_999)).toBe(
       t("error.selected_group_deleted"),
     );
+    expect(await listingGroupIdsOf(listing.id)).toEqual([]);
+  });
+
+  test("setting a deleted group reports the missing group", async () => {
+    expect(await setGroupListings([], 999_999)).toBe(
+      t("error.selected_group_deleted"),
+    );
+  });
+
+  test("setting no listings removes every member", async () => {
+    const group = await createTestGroup({ name: "Cleared Set Group" });
+    const listing = await createTestListing({
+      groupId: group.id,
+      name: "Cleared Member",
+    });
+
+    expect(await setGroupListings([], group.id)).toBeNull();
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
   });
 });
