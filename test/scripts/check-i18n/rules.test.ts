@@ -39,6 +39,9 @@ describe("leftoverLiterals", () => {
         false,
       ),
     ).toEqual([]);
+    expect(
+      leftoverLiterals('<input placeholder="Enter name" />', false),
+    ).toEqual(['L1 placeholder="Enter name"']);
   });
 
   test("table template strings are scanned in TS as well as TSX", () => {
