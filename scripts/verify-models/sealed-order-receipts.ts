@@ -1,108 +1,279 @@
-import { unique } from "#fp";
-import type { settlesSession } from "#routes/api/payment-processing/index.ts";
-import type { PaymentResult } from "#routes/api/webhook-types.ts";
+import { execute } from "#db/client.ts";
+import { deleteListing } from "#db/listings/delete.ts";
+import { sql } from "#db/sql.ts";
+import { once, unique } from "#fp";
+import type { MalformedRejection } from "#payment/validated-session.ts";
+import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
+import { settleRejectedCharge } from "#routes/api/payment-processing/rejected-target.ts";
 import { tlaRecords } from "#scripts/verify-models/data.ts";
+import {
+  bundleIsReceipt,
+  deletedSubscriptionSession,
+  type ObservedRowState,
+  observedRowState,
+  paidSession,
+  type RowState,
+  sealedMetadata,
+  seedRow,
+  settleSubscriptionCallback,
+  withSealedCheckout,
+} from "#scripts/verify-models/sealed-order-observed.ts";
+import {
+  CHECKOUT_SESSION,
+  checkoutPublicKey,
+  checkoutReference,
+  checkoutStart,
+  recordCheckoutBooking,
+  seedHonouredCheckout,
+} from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
+import {
+  observeInOrder,
+  outcomeOf,
+} from "#scripts/verify-models/subscriptions/environment.ts";
+import { stripeApi } from "#shared/stripe.ts";
+import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
-/** The processed_payments row. `finalized` holds a booking, `failed` holds a
- * final handled outcome such as a refunded placeholder. */
-export const ROW_STATES = ["none", "reserved", "finalized", "failed"] as const;
-export type RowState = (typeof ROW_STATES)[number];
-
-type Settles = typeof settlesSession;
-
-/** The results that `processPaymentSession` can hold when it leaves each row
- * state, and so decide whether to write the receipt. This table is a
- * transcription: each row state names results that index.ts gives. The
- * receipt itself is observed only through `settlesSession`. The outcome
- * table in sealed-order-settled.test.ts checks which sessions keep a receipt
- * end to end, so it fails when a result here no longer leaves its row. */
-const RESULTS_FOR_ROW: Record<RowState, readonly PaymentResult[]> = {
-  failed: [
-    // A refund that went through, such as a refunded placeholder.
-    { error: "The payment was refunded.", refunded: true, success: false },
-    // A session that the ledger already holds with no live booking. It
-    // names no refund at all.
-    {
-      error: "This payment has already been processed.",
-      status: 200,
-      success: false,
-    },
-  ],
-  // A booking.
-  finalized: [
-    { attendee: { id: 1 }, listingId: 1, success: true, ticketTokens: [] },
-  ],
-  // A refund that did not go through. The row is released for the retry.
-  none: [{ error: "The refund failed.", refunded: false, success: false }],
-  // Another delivery holds the reservation.
-  reserved: [
-    { error: "Another delivery is at work.", status: 409, success: false },
-  ],
+/** What one production run left in the payment row and sealed bundle. */
+export type ReceiptObservation = {
+  readonly row: ObservedRowState;
+  readonly wroteReceipt: boolean;
 };
-
-/** Whether the order gives way to a receipt after a row state. Every result
- * that leaves the same row must agree, so a rule that splits them stops the
- * producer. */
-const writesReceiptAfter =
-  (settles: Settles) =>
-  (row: RowState): boolean => {
-    const answers = new Set(RESULTS_FOR_ROW[row].map(settles));
-    if (answers.size !== 1) {
-      throw new Error(
-        `The results that leave a ${row} row disagree on the receipt.`,
-      );
-    }
-    return answers.has(true);
-  };
-
-/** The rows that a refunded rejected charge can leave after its own work, for
- * each row that it finds, before `keepRejectedOrderReceipt` writes the
- * receipt. An empty list keeps the order whole. This table is a
- * transcription of `settleRejectedCharge` in rejected-target.ts. The
- * interrupted and rejected cases in sealed-order-settled.test.ts check it end
- * to end. */
-/* jscpd:ignore-start -- static data, not code */
-const REJECTED_ROWS_AFTER: Record<RowState | "refund_pending", RowState[]> = {
-  // The stored outcome makes the ghost durable. The resume finishes the money
-  // records, so the row holds a final result.
-  failed: ["failed"],
-  // A booked session has no stored outcome and no ghost to resume.
-  finalized: [],
-  // The delivery reserves the row. A readable order stores the ghost and the
-  // stored outcome in one transaction, then finishes the money records. An
-  // order that cannot read as a booking gives the row back, so no ghost can
-  // ever be stored.
-  none: ["failed", "none"],
-  refund_pending: ["failed"],
-  // A racing delivery holds the row with no stored outcome. It reads the
-  // buyer from the order, so the order stays whole.
-  reserved: [],
-};
-/* jscpd:ignore-end */
-
-export const REJECTED_RECEIPT_ROWS: readonly RowState[] = unique(
-  Object.values(REJECTED_ROWS_AFTER).flat(),
-);
 
 /** The rows after which each writer replaces the order with a receipt. */
 export type Receipts = {
-  readonly rejected: readonly RowState[];
-  readonly settled: readonly RowState[];
+  readonly rejected: readonly ObservedRowState[];
+  readonly settled: readonly ObservedRowState[];
 };
 
-/** The receipt rows of the settled path, observed from the production rule,
- * beside the transcribed rows of the rejected path. */
-export const receiptsWith = (
-  settles: Settles,
-  rejected: readonly RowState[] = REJECTED_RECEIPT_ROWS,
-): Receipts => ({
-  rejected,
-  settled: ROW_STATES.filter(writesReceiptAfter(settles)),
+/** Observed receipt rows together with the individual scenario readbacks. */
+export type ObservedReceipts = Receipts & {
+  readonly rejectedCases: readonly ReceiptObservation[];
+  readonly settledCases: readonly ReceiptObservation[];
+};
+
+/** The rows that receive a receipt when every settled observation leaving the
+ * same row agrees. A rule that splits one row stops the producer. */
+export const settledReceiptRowsFrom = (
+  observations: readonly ReceiptObservation[],
+): readonly ObservedRowState[] =>
+  [...Map.groupBy(observations, ({ row }) => row).entries()].flatMap(
+    ([row, group]) => {
+      const answers = new Set(group.map(({ wroteReceipt }) => wroteReceipt));
+      if (answers.size !== 1) {
+        throw new Error(
+          `The results that leave a ${row} row disagree on the receipt.`,
+        );
+      }
+      return answers.has(true) ? [row] : [];
+    },
+  );
+
+/** The rows after which a refunded rejected charge replaced the order with a
+ * receipt. */
+export const rejectedReceiptRowsFrom = (
+  observations: readonly ReceiptObservation[],
+): readonly ObservedRowState[] =>
+  unique(
+    observations
+      .filter(({ wroteReceipt }) => wroteReceipt)
+      .map(({ row }) => row),
+  );
+
+const refuseProviderRefund = (): void => {
+  // single-assignment-ignore: fake Stripe refuses the refund attempt
+  stripeApi.refundCharge = () =>
+    Promise.resolve({ kind: "not_sent", reason: "not_configured" });
+};
+
+const readReceiptState = async (
+  sessionId: string,
+  token: string,
+): Promise<ReceiptObservation> => ({
+  row: await observedRowState(sessionId),
+  wroteReceipt: await bundleIsReceipt(token),
+});
+
+/** Run one isolated receipt scenario, returning the bundle token to inspect. */
+const observeReceiptCase = (
+  publicKey: string,
+  run: () => Promise<string>,
+  refuseRefund = false,
+): Promise<ReceiptObservation> =>
+  withSealedCheckout(publicKey, async () => {
+    if (refuseRefund) refuseProviderRefund();
+    const token = await run();
+    return await readReceiptState(CHECKOUT_SESSION, token);
+  });
+
+type SettledScenario = {
+  readonly prepare: () => Promise<void>;
+  readonly refuseRefund?: boolean;
+};
+
+const SETTLED_SCENARIOS: readonly SettledScenario[] = [
+  // Fresh booking succeeds.
+  { prepare: async () => {} },
+  // Replay of a finalized row repairs a missing receipt.
+  {
+    prepare: async () => {
+      await seedRow("finalized", CHECKOUT_SESSION);
+      await recordCheckoutBooking();
+    },
+  },
+  // Deleted listing stores a refunded placeholder.
+  {
+    prepare: async () => {
+      await deleteListing(1);
+    },
+  },
+  // Orphaned ledger replay ends handled with no refund flag.
+  { prepare: () => seedHonouredCheckout(true) },
+  // Replay of a failed row repairs a missing receipt.
+  { prepare: () => seedRow("failed", CHECKOUT_SESSION) },
+  // Inactive listing with a refused refund releases the reservation.
+  {
+    prepare: async () => {
+      await execute(sql`UPDATE listings SET active = 0 WHERE id = 1`);
+    },
+    refuseRefund: true,
+  },
+  // Another delivery holds the reservation.
+  { prepare: () => seedRow("reserved", CHECKOUT_SESSION) },
+];
+
+const observeSettledScenario =
+  (publicKey: string) =>
+  (scenario: SettledScenario): Promise<ReceiptObservation> =>
+    observeReceiptCase(
+      publicKey,
+      async () => {
+        await scenario.prepare();
+        const session = await paidSession(false);
+        await settlePaymentCallback(session);
+        return session.metadata.bundle;
+      },
+      scenario.refuseRefund,
+    );
+
+/** An interrupted placeholder refund keeps its claim and leaves the order whole. */
+const observePendingSettledReceipt = (
+  publicKey: string,
+): Promise<ReceiptObservation> => {
+  const start = checkoutStart();
+  return withSealedCheckout(
+    publicKey,
+    async (probe) => {
+      const session = await deletedSubscriptionSession(start);
+      await settleSubscriptionCallback(session, start, probe, true);
+      return await readReceiptState(session.id, session.metadata.bundle);
+    },
+    start,
+  );
+};
+
+const malformedRejection = async (
+  shape: "valid" | "unreadable",
+): Promise<MalformedRejection> => ({
+  metadata: await sealedMetadata(shape, false),
+  paymentReference: checkoutReference.reference,
+  provider: "stripe",
+  reason: "malformed_charge",
+  refundable: true,
+  sessionId: CHECKOUT_SESSION,
+});
+
+type RejectedScenario = {
+  readonly refuseRefund?: boolean;
+  readonly rowBefore: RowState;
+  readonly shape: "valid" | "unreadable";
+};
+
+const REJECTED_SCENARIOS: readonly RejectedScenario[] = [
+  { rowBefore: "none", shape: "valid" },
+  { rowBefore: "none", shape: "unreadable" },
+  { rowBefore: "reserved", shape: "valid" },
+  { rowBefore: "finalized", shape: "valid" },
+  { rowBefore: "failed", shape: "valid" },
+  { refuseRefund: true, rowBefore: "none", shape: "valid" },
+];
+
+const observeRejectedScenario =
+  (publicKey: string) =>
+  (scenario: RejectedScenario): Promise<ReceiptObservation> =>
+    observeReceiptCase(
+      publicKey,
+      async () => {
+        await seedRow(scenario.rowBefore, CHECKOUT_SESSION);
+        const rejection = await malformedRejection(scenario.shape);
+        await settleRejectedCharge(rejection);
+        return rejection.metadata.bundle;
+      },
+      scenario.refuseRefund,
+    );
+
+/** A rejected charge whose money records fail keeps its order until a later
+ * delivery finishes the ledger writes and releases the claim. */
+const observeInterruptedRejectedReceipt = (
+  publicKey: string,
+): Promise<readonly ReceiptObservation[]> =>
+  withSealedCheckout(publicKey, async () => {
+    const rejection = await malformedRejection("valid");
+    await outcomeOf<unknown>(
+      () => withRefundLedgerFault(() => settleRejectedCharge(rejection)),
+      [
+        [
+          (error) =>
+            error instanceof Error &&
+            error.message ===
+              `Money for session ${CHECKOUT_SESSION} could not be recorded`,
+          "retry",
+        ],
+      ],
+    );
+    const interrupted = await readReceiptState(
+      rejection.sessionId,
+      rejection.metadata.bundle,
+    );
+    await settleRejectedCharge(rejection);
+    const resumed = await readReceiptState(
+      rejection.sessionId,
+      rejection.metadata.bundle,
+    );
+    return [interrupted, resumed];
+  });
+
+/** Observe both receipt writers by executing `settlePaymentCallback` and
+ * `settleRejectedCharge` against isolated database fixtures. */
+export const observeReceipts = once(async (): Promise<ObservedReceipts> => {
+  const publicKey = await checkoutPublicKey();
+  const settledCases = [
+    ...(await observeInOrder(
+      SETTLED_SCENARIOS,
+      observeSettledScenario(publicKey),
+    )),
+    await observePendingSettledReceipt(publicKey),
+  ];
+  const rejectedCases = [
+    ...(await observeInOrder(
+      REJECTED_SCENARIOS,
+      observeRejectedScenario(publicKey),
+    )),
+    ...(await observeInterruptedRejectedReceipt(publicKey)),
+  ];
+  return {
+    rejected: rejectedReceiptRowsFrom(rejectedCases),
+    rejectedCases,
+    settled: settledReceiptRowsFrom(settledCases),
+    settledCases,
+  };
 });
 
 const receiptFields = { rowBefore: "Str" } as const;
 
-const receiptTable = (name: string, rows: readonly RowState[]): string =>
+const receiptTable = (
+  name: string,
+  rows: readonly ObservedRowState[],
+): string =>
   tlaRecords(
     name,
     receiptFields,

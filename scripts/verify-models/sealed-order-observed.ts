@@ -1,28 +1,31 @@
 import { FakeTime } from "@std/testing/time";
+import { hmacHash } from "#crypto/hashing.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import {
+  type BundleRead,
   linkCheckoutBundleToSession,
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
 import { countRows } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
+import { createListing } from "#db/listings/records.ts";
 import {
   finalizeSessionIfUnresolved,
   markSessionFailed,
   readSessionPaymentOrNull,
   reserveSession,
+  rowHolding,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { once } from "#fp";
-import {
-  type CallbackOutcome,
-  settlePaymentCallback,
-} from "#routes/api/payment-callback.ts";
+import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
+import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
   CHECKOUT_SESSION,
+  type CheckoutProbe,
   checkoutMetadata,
   checkoutPublicKey,
   checkoutReadback,
@@ -48,14 +51,25 @@ import {
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { signPrice } from "#shared/payment-signature.ts";
-import type { ValidatedPaymentSession } from "#shared/payments.ts";
+import type {
+  SessionMetadata,
+  ValidatedPaymentSession,
+} from "#shared/payments.ts";
 import {
   extractSessionMetadata,
+  isReceiptRecord,
   receiptRecord,
 } from "#shared/session-metadata.ts";
 import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { testListingInput } from "#test-utils/factories.ts";
+
+/** The processed_payments row. `finalized` holds a booking, `failed` holds a
+ * final handled outcome such as a refunded placeholder. */
+export const ROW_STATES = ["none", "reserved", "finalized", "failed"] as const;
+export type RowState = (typeof ROW_STATES)[number];
+export type ObservedRowState = RowState | "refund_pending";
 
 export const retentionFields = {
   age: "Int",
@@ -134,26 +148,134 @@ export const replayFields = {
 
 type ReplayFact = TlaFact<typeof replayFields>;
 
-const paidSession = async (receipt: boolean) => {
-  const order = checkoutMetadata("valid");
+/** Seal an order or its receipt and sign the metadata pointer for it. */
+export const sealedMetadata = async (
+  shape: "valid" | "unreadable",
+  receipt: boolean,
+): Promise<SessionMetadata> => {
+  const order = checkoutMetadata(shape);
   const bundle = await sealCheckoutBundle(
     receipt ? receiptRecord(order) : order,
   );
   const pointer = { bundle, listing: "1" };
-  const metadata = extractSessionMetadata({
+  return extractSessionMetadata({
     ...pointer,
     price_proof: `600.${signPrice(pointer, 600)}`,
   });
-  return {
-    amountTotal: 600,
-    createdAt: MODEL_TIME,
-    currency: "GBP",
-    id: CHECKOUT_SESSION,
-    metadata,
-    paymentReference: checkoutReference.reference,
-    paymentStatus: "paid",
-    provider: "stripe",
-  } as const satisfies ValidatedPaymentSession;
+};
+
+export const paidSession = async (
+  receipt: boolean,
+): Promise<ValidatedPaymentSession> => ({
+  amountTotal: 600,
+  createdAt: MODEL_TIME,
+  currency: "GBP",
+  id: CHECKOUT_SESSION,
+  metadata: await sealedMetadata("valid", receipt),
+  paymentReference: checkoutReference.reference,
+  paymentStatus: "paid",
+  provider: "stripe",
+});
+
+/** Run an isolated checkout observation with a bookable 600-unit listing and
+ * the fake Stripe provider installed. */
+export const withSealedCheckout = <Result>(
+  publicKey: string,
+  run: (probe: CheckoutProbe) => Promise<Result>,
+  start: SubscriptionStart = checkoutStart(),
+): Promise<Result> =>
+  withSubscriptionDb(async () => {
+    await createListing({
+      ...testListingInput({ name: "Model ticket 1", unitPrice: 600 }),
+      slug: "model-ticket-1",
+      slugIndex: await hmacHash("model-ticket-1"),
+    });
+    await seedCheckout(publicKey);
+    return await withCheckoutProvider(start, "none", run);
+  });
+
+/** Build a paid subscription session whose listing was deleted after checkout. */
+export const deletedSubscriptionSession = async (
+  start: SubscriptionStart,
+): Promise<ValidatedPaymentSession> => {
+  await deleteListing(1);
+  return { ...(await paidSession(false)), subscription: start };
+};
+
+/** Run a subscription checkout callback with optional provider cancellation
+ * refusal, mapping the expected cancellation refusal to "retry". */
+export const settleSubscriptionCallback = (
+  session: ValidatedPaymentSession,
+  start: SubscriptionStart,
+  probe: CheckoutProbe,
+  refused: boolean,
+): Promise<string> => {
+  // single-assignment-ignore: the fake provider reads its refusal switches
+  probe.cancelRefused = refused;
+  // single-assignment-ignore: the fake provider reads its refusal switches
+  probe.readRefused = refused;
+  return outcomeOf(
+    async (): Promise<string> => (await settlePaymentCallback(session)).kind,
+    [
+      [
+        (error) =>
+          error instanceof Error &&
+          error.message ===
+            `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(probe.refusal)}`,
+        "retry",
+      ],
+    ],
+  );
+};
+
+/** Read the stored payment row state, separating a held placeholder refund. */
+export const observedRowState = async (
+  sessionId: string,
+): Promise<ObservedRowState> => {
+  const payment = await readSessionPaymentOrNull(sessionId);
+  if (payment === null) return "none";
+  const holding = await rowHolding(payment);
+  if (holding.kind === "booked") return "finalized";
+  if (holding.kind === "none") return "reserved";
+  const { held } = await findHeldAnchor(checkoutReference, sessionId);
+  return held === null ? "failed" : "refund_pending";
+};
+
+/** Whether an opened checkout bundle holds a receipt. Fails loudly if missing. */
+export const isReceiptBundle = (opened: BundleRead): boolean => {
+  if (opened.status !== "opened") {
+    throw new Error(
+      `Expected an opened checkout bundle, got "${opened.status}".`,
+    );
+  }
+  return isReceiptRecord(opened.record);
+};
+
+/** Whether the sealed checkout bundle now holds a receipt. */
+export const bundleIsReceipt = async (token: string): Promise<boolean> =>
+  isReceiptBundle(await openCheckoutBundle(token));
+
+/** Prepare one payment row state through the database writers. */
+export const seedRow = async (
+  row: RowState,
+  sessionId: string,
+): Promise<void> => {
+  if (row === "none") return;
+  if (row === "reserved") {
+    await reserveSession(sessionId);
+    return;
+  }
+  if (row === "finalized") {
+    await seedBooking({ attendeeId: 1, id: 2, listingId: 1, quantity: 1 });
+    await reserveSession(sessionId);
+    await finalizeSessionIfUnresolved(sessionId, 1, null);
+    return;
+  }
+  await reserveSession(sessionId);
+  await markSessionFailed(sessionId, {
+    error: "The payment was refunded.",
+    refunded: true,
+  });
 };
 
 type ReplayStep = Pick<ReplayFact, "answer" | "pass"> &
@@ -187,31 +309,12 @@ const observeReplay = async (
   };
 };
 
-/** The rows that a delivery with a readable whole order can find, each made
- * through the application. A finalized row comes with its booking and its
- * ledger legs, because one batch writes them together. */
-const ROW_SETUPS = {
-  failed: async (sessionId: string) => {
-    await reserveSession(sessionId);
-    await markSessionFailed(sessionId, {
-      error: "The payment was refunded.",
-      refunded: true,
-    });
-  },
-  finalized: async (sessionId: string) => {
-    await seedBooking({ attendeeId: 1, id: 1, listingId: 1, quantity: 1 });
-    await reserveSession(sessionId);
-    await finalizeSessionIfUnresolved(sessionId, 1, null);
-    await recordCheckoutBooking();
-  },
-  reserved: reserveSession,
-} as const;
-
 /** Delete the attendee through the application and replay the remaining receipt. */
 const replayAfterDelete = (): Promise<ReplayFact> =>
   withSubscriptionDb(async () => {
     const session = await paidSession(true);
-    await ROW_SETUPS.finalized(session.id);
+    await seedRow("finalized", session.id);
+    await recordCheckoutBooking();
     await deleteAttendee(1);
     const answer = await settlePaymentCallback(session);
     return observeReplay(session, checkoutStart(), {
@@ -222,14 +325,13 @@ const replayAfterDelete = (): Promise<ReplayFact> =>
   });
 
 /** A failed cancellation leaves real work for a later provider delivery. */
-const replayRefund = (): Promise<ReplayFact[]> =>
+const replayRefund = (publicKey: string): Promise<ReplayFact[]> =>
   withSubscriptionDb(async () => {
-    await seedCheckout(await checkoutPublicKey());
+    await seedCheckout(publicKey);
     using clock = new FakeTime(MODEL_TIME);
     const createdAt = clock.now;
     const start = checkoutStart();
-    const session = { ...(await paidSession(false)), subscription: start };
-    await deleteListing(1);
+    const session = await deletedSubscriptionSession(start);
     clock.tick(2 * DAY_MS);
     return withCheckoutProvider(start, "none", async (probe) => {
       const factOf = async (pass: number): Promise<ReplayFact> => {
@@ -237,22 +339,11 @@ const replayRefund = (): Promise<ReplayFact[]> =>
           moveClockTo(clock, createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1);
           await runDatabasePruning();
         }
-        // single-assignment-ignore: the fake provider reads its refusal switches
-        probe.cancelRefused = pass <= 2;
-        // single-assignment-ignore: the fake provider reads its refusal switches
-        probe.readRefused = probe.cancelRefused;
-        const answer = await outcomeOf(
-          async (): Promise<string> =>
-            (await settlePaymentCallback(session)).kind,
-          [
-            [
-              (error) =>
-                error instanceof Error &&
-                error.message ===
-                  `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(probe.refusal)}`,
-              "retry",
-            ],
-          ],
+        const answer = await settleSubscriptionCallback(
+          session,
+          start,
+          probe,
+          pass <= 2,
         );
         return await observeReplay(session, start, {
           answer,
@@ -264,25 +355,6 @@ const replayRefund = (): Promise<ReplayFact[]> =>
       return await observeInOrder([1, 2, 3, 4], factOf);
     });
   });
-
-export type ReplayedRow = keyof typeof ROW_SETUPS;
-
-/** What a real callback with the whole order answers when it finds `row`
- * with a live claim. Each row gets its own database. */
-type Kind = CallbackOutcome["kind"];
-
-const replayRow = (row: ReplayedRow): Promise<Kind> =>
-  withSubscriptionDb(async () => {
-    const session = await paidSession(false);
-    await ROW_SETUPS[row](session.id);
-    return (await settlePaymentCallback(session)).kind;
-  });
-
-const observeRowReplays = async (): Promise<Record<ReplayedRow, Kind>> => ({
-  failed: await replayRow("failed"),
-  finalized: await replayRow("finalized"),
-  reserved: await replayRow("reserved"),
-});
 
 /** Whether a reserved row still claims its session, read by the real
  * standing query at each sampled age: new, at the stale limit, and past it. */
@@ -304,21 +376,20 @@ const observeReservationClaims = (): Promise<boolean[]> =>
 
 type Observations = {
   replays: readonly ReplayFact[];
-  rowReplays: Record<ReplayedRow, Kind>;
   reservationClaims: readonly boolean[];
   retention: readonly RetentionFact[];
 };
 
 const observe = async (): Promise<Observations> => {
+  const publicKey = await checkoutPublicKey();
   const stripe = await retentionFor("stripe");
   const square = await retentionFor("square");
   const deletion = await replayAfterDelete();
-  const recovery = await replayRefund();
+  const recovery = await replayRefund(publicKey);
   return {
     replays: [deletion, ...recovery],
     reservationClaims: await observeReservationClaims(),
     retention: [...stripe, ...square],
-    rowReplays: await observeRowReplays(),
   };
 };
 

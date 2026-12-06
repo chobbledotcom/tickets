@@ -262,6 +262,7 @@ export const VERIFICATION_MODULES = [
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/sealed-order.ts",
+      "scripts/verify-models/sealed-order-deliveries.ts",
       "scripts/verify-models/sealed-order-observed.ts",
       "scripts/verify-models/sealed-order-receipts.ts",
       "scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts",
