@@ -261,6 +261,7 @@ export const VERIFICATION_MODULES = [
   modelFrom(() => import("#scripts/verify-models/sealed-order.ts"), {
     context: [
       "verification/ModelRules.tla",
+      "scripts/verify-models/deliveries.ts",
       "scripts/verify-models/sealed-order.ts",
       "scripts/verify-models/sealed-order-observed.ts",
       "scripts/verify-models/sealed-order-receipts.ts",

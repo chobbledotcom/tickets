@@ -18,6 +18,7 @@ import { sessionStanding } from "#routes/api/payment-processing/session-standing
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
   type Deliveries,
+  deliveryIn,
   observeDeliveries,
   paidSession,
   ROW_SETUPS,
@@ -158,19 +159,21 @@ const observeReplay = async (
   };
 };
 
-/** Delete the attendee through the application and replay the remaining receipt. */
-const replayAfterDelete = (): Promise<ReplayFact> =>
-  withSubscriptionDb(async () => {
-    const session = await paidSession(checkoutMetadata("valid"), true);
-    await ROW_SETUPS.finalized(session.id);
-    await deleteAttendee(1);
-    const answer = await settlePaymentCallback(session);
-    return observeReplay(session, checkoutStart(), {
-      answer: answer.kind,
-      pass: 1,
-      scenario: "delete_attendee",
-    });
+/** Delete the attendee through the application, then replay what is left. */
+const replayDeleted = async (
+  session: ValidatedPaymentSession,
+): Promise<ReplayFact> => {
+  await deleteAttendee(1);
+  const answer = await settlePaymentCallback(session);
+  return observeReplay(session, checkoutStart(), {
+    answer: answer.kind,
+    pass: 1,
+    scenario: "delete_attendee",
   });
+};
+
+const replayAfterDelete = (): Promise<ReplayFact> =>
+  deliveryIn({ receipt: true, setup: ROW_SETUPS.finalized }, replayDeleted);
 
 /** A failed cancellation leaves real work for a later provider delivery. */
 const replayRefund = (): Promise<ReplayFact[]> =>

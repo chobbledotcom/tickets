@@ -155,15 +155,22 @@ const callbackDelivery = async (
   };
 };
 
+/** What a delivery observation seals, and the row its fixture makes. A
+ * receipt holds no buyer, so it serves a replay and never books anyone. */
+export type Sealed = {
+  readonly receipt: boolean;
+  readonly setup: RowFixture;
+};
+
 /** Run a production call on the model checkout in the row the fixture makes.
  * Each delivery gets its own database, so no observation can disturb the
  * next. */
-const deliveryIn = async <Fact>(
-  setup: RowFixture,
+export const deliveryIn = async <Fact>(
+  { receipt, setup }: Sealed,
   record: (session: ValidatedPaymentSession) => Promise<Fact>,
 ): Promise<Fact> =>
   withSubscriptionDb(async () => {
-    const session = await paidSession(checkoutMetadata("valid"), false);
+    const session = await paidSession(checkoutMetadata("valid"), receipt);
     await setup(session.id);
     return await record(session);
   });
@@ -171,7 +178,7 @@ const deliveryIn = async <Fact>(
 /** What a real callback with the whole order answers when it finds `row`
  * with a live claim. */
 const replayRow = (row: ReplayedRow): Promise<ObservedReplay> =>
-  deliveryIn(ROW_SETUPS[row], callbackDelivery);
+  deliveryIn({ receipt: false, setup: ROW_SETUPS[row] }, callbackDelivery);
 
 /** What a real callback answers for a session its ledger already records and
  * whose row is gone: a live booking replays, and an orphaned sale is
@@ -219,7 +226,7 @@ const processDelivered = async (
 };
 
 const deliveredRow = (setup: RowFixture): Promise<SettledDelivery> =>
-  deliveryIn(setup, processDelivered);
+  deliveryIn({ receipt: false, setup }, processDelivered);
 
 /** Every delivery the receipt rule observes. A failed row is delivered once
  * for each stored outcome it can hold, because a delivery replays the outcome

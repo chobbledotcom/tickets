@@ -135,8 +135,12 @@ export const sealedOrder: ModelGuide = {
           symbol: "settleRejectedCharge",
         },
         {
+          path: "scripts/verify-models/deliveries.ts",
+          symbol: "observeDeliveries",
+        },
+        {
           path: "scripts/verify-models/sealed-order-receipts.ts",
-          symbol: "REJECTED_RECEIPT_ROWS",
+          symbol: "rejectedRowsAfter",
         },
         { path: PRODUCER, symbol: "racingRejectedReceiptData" },
       ],
