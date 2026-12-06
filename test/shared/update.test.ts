@@ -25,8 +25,11 @@ import {
   setBuildTimestampForTest,
 } from "#shared/update.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { MOCK_RELEASE, stubReleaseFetch } from "#test-utils/mocks.ts";
+import {
+  MOCK_RELEASE,
+  stubFetch,
+  stubReleaseFetch,
+} from "#test-utils/fetch-stub.ts";
 
 describe("update constants", () => {
   test("points to the public tickets release page", () => {

@@ -7,7 +7,7 @@ const words: RecordWords = {
   clean: "holds nothing",
   fewer: (count, recorded) =>
     `holds ${count}, fewer than the recorded ${recorded}`,
-  name: "file-lengths",
+  name: "test-internals",
 };
 
 const past = (item: { line: number }) => ({
@@ -59,7 +59,7 @@ describe("findingsPastRecord", () => {
     expect(findings(0, 2)).toEqual([
       finding(
         "stale-entry",
-        `delete the entry in ${REGISTRIES["file-lengths"].file}`,
+        `delete the entry in ${REGISTRIES["test-internals"].file}`,
         "holds nothing",
       ),
     ]);
@@ -69,7 +69,7 @@ describe("findingsPastRecord", () => {
     expect(findings(1, 3)).toEqual([
       finding(
         "improved",
-        "run `deno task check:file-lengths --update` to record the count",
+        "run `deno task check:test-internals --update` to record the count",
         "holds 1, fewer than the recorded 3",
       ),
     ]);

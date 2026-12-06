@@ -7,7 +7,7 @@ import {
   testEmailConfig,
   validEmail,
 } from "#test-utils/email.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 
 describe("sendEmail with attachments", () => {
   const fetch = useFetchStub();

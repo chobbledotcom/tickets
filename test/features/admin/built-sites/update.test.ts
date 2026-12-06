@@ -17,8 +17,8 @@ import { expectFlashRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
+import { stubReleaseFetch } from "#test-utils/fetch-stub.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
-import { stubReleaseFetch } from "#test-utils/mocks.ts";
 import { adminFormPost, testCookie } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 

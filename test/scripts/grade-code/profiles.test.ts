@@ -16,7 +16,7 @@ import {
   tlaDeps,
 } from "./tla-support.ts";
 
-const call = { ctx: { aliases: [], overLimit: {} }, jev: null };
+const call = { ctx: { aliases: [] }, jev: null };
 
 describe("language-specific grading profiles", () => {
   test("keeps TypeScript evidence, questions and one-call Jev cost without registry/context reads", async () => {

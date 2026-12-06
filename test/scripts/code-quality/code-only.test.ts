@@ -5,7 +5,7 @@ import {
   importedSymbolsOf,
   isSymbolImported,
   isUsedInSameFile,
-} from "#test/scripts/code-quality/detectors.ts";
+} from "#test/scripts/code-quality/export-usage.ts";
 
 const mapOf = (entries: [string, string][]): Map<string, string> =>
   new Map(entries);

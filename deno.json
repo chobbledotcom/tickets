@@ -51,7 +51,7 @@
     "check:empty-catch": "deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi scripts/check-empty-catch.ts",
     "check:single-assignment": "env -u LD_LIBRARY_PATH deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi --allow-write=scripts/check-single-assignment/counts.json --allow-run=git scripts/counts-check.ts single-assignment",
     "check:double-casts": "deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-env --allow-sys --allow-ffi scripts/check-double-casts.ts",
-    "check:file-lengths": "env -u LD_LIBRARY_PATH deno run --allow-read=src,test,scripts,cli,e2e-payments --allow-write=scripts/check-file-lengths/over-limit.json --allow-run=git scripts/counts-check.ts file-lengths",
+    "check:file-lengths": "deno run --allow-read=src,test,scripts,cli,e2e-payments scripts/check-file-lengths.ts",
     "check:call-chains": "deno run --allow-read=src --allow-env --allow-sys --allow-ffi scripts/check-call-chains.ts",
     "check:merged-tree": "deno run --allow-run --allow-read --allow-write --allow-env scripts/check-merged-tree.ts",
     "check:required-checks":

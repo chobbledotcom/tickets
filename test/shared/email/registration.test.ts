@@ -28,7 +28,7 @@ import {
   expectSingleTicketSvg,
 } from "#test-utils/email.ts";
 import { makeTestEntry as makeEntry } from "#test-utils/factories.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 const setupAndSendRegistration = async (

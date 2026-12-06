@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { once } from "#fp";
-import { getAllFilesWithExt } from "#test/scripts/code-quality/detectors.ts";
+import { getAllFilesWithExt } from "#test/scripts/code-quality/source-rules.ts";
 
 /**
  * File discovery and scan plumbing for the code-quality rules: the in-scope

@@ -13,7 +13,7 @@ import {
   page,
   recordingUpdateGuard,
 } from "#test-utils/_shared-site-update.ts";
-import { MOCK_RELEASE } from "#test-utils/mocks.ts";
+import { MOCK_RELEASE } from "#test-utils/fetch-stub.ts";
 
 /** A guard io on a stepped clock that records every operation and answers
  * every page fetch with `served`. */

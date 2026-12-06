@@ -17,8 +17,8 @@ import { expectAreaRoutes } from "#test-utils/area-routes.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { stubReleaseFetch, withMocks } from "#test-utils/mocks.ts";
+import { stubFetch, stubReleaseFetch } from "#test-utils/fetch-stub.ts";
+import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 

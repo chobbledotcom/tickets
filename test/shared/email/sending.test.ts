@@ -14,7 +14,7 @@ import {
   validEmail,
 } from "#test-utils/email.ts";
 import { expectEmailParts } from "#test-utils/email-parts.ts";
-import { useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
 
 const plainMsg: EmailMessage = {
   html: "<p>Hi</p>",

@@ -11,50 +11,20 @@ describe("check-file-lengths rules", () => {
   });
 
   test("a file at the limit passes, newline included", () => {
-    expect(findIssues("at.ts", `${"a;\n".repeat(199)}b\n`, 200, {})).toEqual(
-      [],
-    );
+    expect(findIssues("at.ts", `${"a;\n".repeat(199)}b\n`, 200)).toEqual([]);
   });
 
-  test("flags a file over the limit that no entry covers", () => {
-    const [issue] = findIssues("big.ts", "\n".repeat(500), 400, {});
+  test("flags a file over the limit", () => {
+    const [issue] = findIssues("big.ts", "\n".repeat(500), 400);
     expect(issue?.rule).toBe("over-limit");
     assertStringIncludes(issue?.problem ?? "", "500 lines");
     expect(issue?.fix).toBe("split the file");
   });
 
-  test("lets a file at the limit stand", () => {
-    const lines = "\n".repeat(59);
-    expect(findIssues("small.ts", lines, 60, {})).toEqual([]);
-  });
-
-  test("flags a covered file that grew past its recorded count", () => {
-    const [issue] = findIssues("grew.ts", "\n".repeat(40), 30, {
-      "grew.ts": 35,
-    });
+  test("uses the default 500-line limit when none is given", () => {
+    expect(findIssues("ok.ts", "\n".repeat(500))).toEqual([]);
+    const [issue] = findIssues("too-long.ts", "\n".repeat(501));
     expect(issue?.rule).toBe("over-limit");
-    assertStringIncludes(issue?.problem ?? "", "grew from 35");
-  });
-
-  test("fails when a covered file shrank, so the step lands with its entry", () => {
-    const [issue] = findIssues("shrank.ts", "\n".repeat(31), 30, {
-      "shrank.ts": 35,
-    });
-    expect(issue?.rule).toBe("improved");
-    assertStringIncludes(issue?.problem ?? "", "from 35 lines to 31");
-  });
-
-  test("fails when an entry names a file now under the limit", () => {
-    const [issue] = findIssues("done.ts", "\n".repeat(10), 30, {
-      "done.ts": 35,
-    });
-    expect(issue?.rule).toBe("stale-entry");
-    assertStringIncludes(issue?.fix ?? "", "delete the entry");
-  });
-
-  test("leaves a covered file at its recorded count alone", () => {
-    expect(
-      findIssues("held.ts", "\n".repeat(35), 30, { "held.ts": 35 }),
-    ).toEqual([]);
+    assertStringIncludes(issue?.problem ?? "", "501 lines");
   });
 });

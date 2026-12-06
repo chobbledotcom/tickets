@@ -34,7 +34,8 @@ import {
   configureTestEmail,
   expectSingleTicketSvg,
 } from "#test-utils/email.ts";
-import { awaitTestRequest, useFetchStub } from "#test-utils/mocks.ts";
+import { useFetchStub } from "#test-utils/fetch-stub.ts";
+import { awaitTestRequest } from "#test-utils/mocks.ts";
 import { insertModifier, setupAnswerTier } from "#test-utils/modifiers.ts";
 import { setPublicReservation } from "#test-utils/reservation/helpers.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";

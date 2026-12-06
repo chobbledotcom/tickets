@@ -5,7 +5,7 @@ import { describe, it as test } from "@std/testing/bdd";
 import { PAYMENT_ROW_LIFECYCLE } from "#payment/admit-move.ts";
 import { refundLifecycleFor } from "#payment/refund-authority-lifecycle.ts";
 import { REFUND_NODES } from "#payment/refund-machine-spec.ts";
-import { getAllFilesWithExt } from "#test/scripts/code-quality/detectors.ts";
+import { getAllFilesWithExt } from "#test/scripts/code-quality/source-rules.ts";
 import {
   AMBIENT_REFUND_PROVIDER_FORMS,
   couldBuildRefundAuthority,

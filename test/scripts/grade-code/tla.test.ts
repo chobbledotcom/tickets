@@ -13,7 +13,7 @@ import {
   tlaDeps,
 } from "./tla-support.ts";
 
-const call = { ctx: { aliases: [], overLimit: {} }, jev: null };
+const call = { ctx: { aliases: [] }, jev: null };
 const paid = { ...call, jev: { apiKey: "test", model: "test" } };
 const mechanicalOnly = {
   tla_structure: expect.objectContaining({

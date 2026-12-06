@@ -12,7 +12,7 @@ import {
   SiteNotActivatedError,
 } from "#shared/update-page-markers.ts";
 import { fakeClock, page } from "#test-utils/_shared-site-update.ts";
-import { MOCK_RELEASE } from "#test-utils/mocks.ts";
+import { MOCK_RELEASE } from "#test-utils/fetch-stub.ts";
 
 describe("waitForUpdatePage", () => {
   test("returns as soon as the update page shows", async () => {

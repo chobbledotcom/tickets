@@ -13,7 +13,7 @@ import { type LiveWorld, worldStep } from "#e2e/cucumber/support/world.ts";
 import { refuseRefundTransfers } from "#e2e/db-fault.ts";
 import { login, waitForHostedCheckout } from "#e2e/flow.ts";
 import { verifyCancelPage } from "#e2e/listing-flow.ts";
-import { pageTextIncludes } from "#e2e/page-text.ts";
+import { pageTextCount, pageTextIncludes } from "#e2e/page-text.ts";
 import {
   classifyReturnedLocalDue,
   classifySubmittedRefund,
@@ -32,6 +32,7 @@ import {
   ownerOf,
   requireDeletedCheckoutBundles,
   requireExactly,
+  requireFullAmountReturned,
   requireMoneyRefunds,
   requireNoExactLink,
   requireNoPaymentIncome,
@@ -422,4 +423,63 @@ Then(
     await verifyCancelPage(world.resources.visitor, null);
     world.recordPhase("cancel-no-dead-retry-verified");
   }),
+);
+
+/** Every "the provider shows the money back" Then: the step text, and the
+ * context its failure message names. The "still shows only" text serves both
+ * the fault scenario and the invalidation replay. */
+const AMOUNT_RETURNED_STEPS: [string, string][] = [
+  ["Stripe shows the exact captured amount returned", "Stripe"],
+  ["Stripe shows the full amount returned", "Stripe"],
+  ["Stripe still shows only the original returned amount", "Stripe"],
+];
+
+for (const [text, context] of AMOUNT_RETURNED_STEPS) {
+  Then(text, async function (this: LiveWorld) {
+    await requireFullAmountReturned(this, context);
+  });
+}
+
+/** The final balance figure of the attendee statement table. */
+const finalBalanceFigure = async (session: BrowserSession): Promise<string> => {
+  const cell = session.page.locator("table tr:has(td) td:last-child").last();
+  return await cell.innerText();
+};
+
+Then(
+  "Money shows the payment and one refund netting to zero",
+  async function (this: LiveWorld): Promise<void> {
+    const ledger = await attendeeTabOf(this, "ledger");
+    requireExactly(
+      await pageTextCount(ledger, "ledger", "admin.ledger.human.payment"),
+      1,
+      "payment row",
+    );
+    requireExactly(
+      await pageTextCount(ledger, "ledger", "admin.ledger.human.refund_cash"),
+      1,
+      "refund row",
+    );
+    const balance = await finalBalanceFigure(ownerOf(this));
+    if (!/^[^0-9]*0(?:\.00)?$/.test(balance.trim())) {
+      throw new Error(
+        `the payment and refund do not net to zero; final balance "${balance.trim()}"`,
+      );
+    }
+  },
+);
+
+/** The unfulfilled booking's Money statement: the refund round-trip is there
+ * but no sale was ever recorded for a booking that cannot be honoured. */
+const requireNoSaleForUnfulfilled = async (world: LiveWorld): Promise<void> => {
+  const ledger = await attendeeTabOf(world, "ledger");
+  if (await pageTextIncludes(ledger, "ledger", "admin.ledger.event.sale")) {
+    throw new Error("the unfulfilled booking recorded a sale");
+  }
+  await requireMoneyRefunds(world, 1, "Money refund");
+};
+
+Then(
+  "Money shows no sale for the unfulfilled booking",
+  worldStep(requireNoSaleForUnfulfilled),
 );

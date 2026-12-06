@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it as test } from "@std/testing/bdd";
 import { runAliasExportCheck } from "#scripts/check-alias-exports/run.ts";
 import { runDoubleCastsCheck } from "#scripts/check-double-casts/run.ts";
 import { runEmptyCatchCheck } from "#scripts/check-empty-catch/run.ts";
-import { fileLengthRatchet } from "#scripts/check-file-lengths/run.ts";
+import { runFileLengthCheck } from "#scripts/check-file-lengths/run.ts";
 import { countsByPath, countsRose } from "#scripts/check-runner.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
 
@@ -134,9 +134,9 @@ describe("the per-file check runners", () => {
   });
 
   describe("file lengths", () => {
-    test("fails a file over the limit with no entry", async () => {
+    test("fails a file over the limit", async () => {
       const { code, errors } = await check(
-        (roots, output) => fileLengthRatchet(roots).run({}, output),
+        runFileLengthCheck,
         "big.ts",
         "\n".repeat(501),
       );
@@ -146,36 +146,15 @@ describe("the per-file check runners", () => {
 
     test("passes a file between the 400-line aim and the limit", async () => {
       const { code, errors, out } = await check(
-        (roots, output) => fileLengthRatchet(roots).run({}, output),
+        runFileLengthCheck,
         "aim.ts",
         "\n".repeat(450),
       );
       expect(code).toBe(0);
       expect(errors).toEqual([]);
       assertArrayIncludes(out, [
-        "Every source file sits at or under the limit its list holds it to.",
+        "Every source file sits at or under the 500-line limit.",
       ]);
-    });
-
-    test("passes a file over the limit at its recorded count", async () => {
-      const { code } = await check(
-        (roots, output) =>
-          fileLengthRatchet(roots).run(
-            { [`${dir.path}/src/big.ts`]: 501 },
-            output,
-          ),
-        "big.ts",
-        "\n".repeat(501),
-      );
-      expect(code).toBe(0);
-    });
-
-    test("lists every file over the limit with its current count", async () => {
-      Deno.mkdirSync(`${dir.path}/src`);
-      Deno.writeTextFileSync(`${dir.path}/src/big.ts`, "\n".repeat(501));
-      Deno.writeTextFileSync(`${dir.path}/src/small.ts`, "\n");
-      const over = await fileLengthRatchet([dir.path]).fresh();
-      expect(over).toEqual({ [`${dir.path}/src/big.ts`]: 501 });
     });
 
     test("reads authored shell and stylesheet files, not the frozen ones", async () => {
@@ -186,31 +165,16 @@ describe("the per-file check runners", () => {
       write("ui/static/style.css", 501);
       write("ui/static/logistics-map.css", 501);
       write("run.sh", 501);
-      const over = await fileLengthRatchet([dir.path]).fresh();
-      expect(Object.keys(over)).toEqual([
+      const errors: string[] = [];
+      const code = await runFileLengthCheck([dir.path], {
+        log: () => {},
+        logError: (line: string) => errors.push(line),
+      });
+      expect(code).toBe(1);
+      expect(errors.slice(0, 2).map((line) => line.split(":")[0])).toEqual([
         `${dir.path}/authored.css`,
         `${dir.path}/run.sh`,
       ]);
-    });
-
-    test("fails an accepted entry whose file is gone, asking for deletion", async () => {
-      Deno.mkdirSync(`${dir.path}/src`);
-      Deno.writeTextFileSync(`${dir.path}/src/kept.ts`, "\n");
-      const errors: string[] = [];
-      const code = await fileLengthRatchet([dir.path]).run(
-        { [`${dir.path}/src/gone.ts`]: 500 },
-        {
-          log: () => {},
-          logError: (line: string) => errors.push(line),
-        },
-      );
-      expect(code).toBe(1);
-      assertStringIncludes(
-        errors[0] ?? "",
-        `${dir.path}/src/gone.ts [stale-entry]`,
-      );
-      assertStringIncludes(errors[0] ?? "", "delete the entry");
-      assertStringIncludes(errors[1] ?? "", "1 file-length issue(s) found");
     });
   });
 });

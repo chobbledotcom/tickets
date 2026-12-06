@@ -21,11 +21,12 @@ import {
 } from "#test-utils/db/migration-test-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { debugMessages, useDebugLogSpy } from "#test-utils/debug-log.ts";
+import { stubNtfyFetch } from "#test-utils/fetch-stub.ts";
 import {
   appliedMigrationIds,
   settingsValueOrNull,
+  tableExists,
 } from "#test-utils/migrations.ts";
-import { stubNtfyFetch } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
 
@@ -359,6 +360,92 @@ describeWithEnv(
 
       expect(await settingsValueOrNull("db_schema_hash")).toBe(SCHEMA_HASH);
       expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
+    });
+
+    test("initDb stores latest_db_update, db_schema_hash, and named migration history", async () => {
+      expect(await settingsValueOrNull("latest_db_update")).toBe(LATEST_UPDATE);
+      expect(await settingsValueOrNull("db_schema_hash")).toBe(SCHEMA_HASH);
+      expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
+    });
+
+    test("initDb baselines current databases without schema_migrations", async () => {
+      await getDb().execute(sql`DROP TABLE schema_migrations`);
+      invalidateInitDbCache();
+
+      await initDb();
+
+      expect(await tableExists("schema_migrations")).toBe(true);
+      expect(await appliedMigrationIds()).toEqual([...MIGRATION_IDS].sort());
+    });
+
+    test("initDb bails early when database is up to date", async () => {
+      const startTime = performance.now();
+      await initDb();
+      expect(performance.now() - startTime).toBeLessThan(100);
+    });
+
+    const assertLegacyObjectDropped = async (
+      type: string,
+      name: string,
+      createSql: SqlStatement,
+    ): Promise<void> => {
+      await getDb().execute(createSql);
+      const countObjects = async () =>
+        (
+          await getDb().execute(
+            sql`SELECT name FROM sqlite_master WHERE type = ${type} AND name = ${name}`,
+          )
+        ).rows.length;
+      expect(await countObjects()).toBe(1);
+      await getDb().execute(
+        sql`UPDATE settings SET value = 'stale' WHERE key = 'db_schema_hash'`,
+      );
+      await markCurrentSchemaMigrationPending();
+      await initDb();
+      expect(await countObjects()).toBe(0);
+    };
+
+    test("named legacy migration drops legacy indexes not in declarative schema", () =>
+      assertLegacyObjectDropped(
+        "index",
+        "idx_attendees_legacy_created",
+        sql`CREATE INDEX IF NOT EXISTS idx_attendees_legacy_created ON attendees(created)`,
+      ));
+
+    test("named legacy migration drops legacy triggers not in declarative schema", () =>
+      assertLegacyObjectDropped(
+        "trigger",
+        "trg_legacy_noop",
+        sql`CREATE TRIGGER IF NOT EXISTS trg_legacy_noop
+         AFTER INSERT ON attendees
+         FOR EACH ROW BEGIN SELECT 1; END`,
+      ));
+
+    test("initDb runs no queries once the client is confirmed ready", async () => {
+      await initDb();
+      using executeStub = stub(getDb(), "execute", () =>
+        Promise.reject(new Error("query after database confirmed ready")),
+      );
+      await initDb();
+      expect(executeStub.calls.length).toBe(0);
+    });
+
+    test("initDb retries after a failed attempt instead of caching the failure", async () => {
+      invalidateInitDbCache();
+      {
+        using _failing = stub(getDb(), "execute", () =>
+          Promise.reject(new Error("transient outage")),
+        );
+        await expect(initDb()).rejects.toThrow("transient outage");
+      }
+      // Same client, no explicit invalidation: the failure must not have
+      // been cached, so this call re-checks and succeeds.
+      await initDb();
+      using readyStub = stub(getDb(), "execute", () =>
+        Promise.reject(new Error("query after database confirmed ready")),
+      );
+      await initDb();
+      expect(readyStub.calls.length).toBe(0);
     });
   },
 );

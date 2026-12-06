@@ -9,9 +9,8 @@ import {
 } from "#shared/update-page-markers.ts";
 import { expectFlash, expectRedirect } from "#test-utils/assertions.ts";
 import { type EnvScope, withEnv } from "#test-utils/env.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { MOCK_RELEASE, stubFetch } from "#test-utils/fetch-stub.ts";
 import { type TempPath, tempDir } from "#test-utils/files.ts";
-import { MOCK_RELEASE } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 

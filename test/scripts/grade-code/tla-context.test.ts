@@ -21,7 +21,7 @@ const assertContextRefusal = async (path: string) => {
   const row = await gradeCode(
     deps.grade,
     {
-      ctx: { aliases: [], overLimit: {} },
+      ctx: { aliases: [] },
       jev: { apiKey: "test", model: "test" },
     },
     "verification/Sample.tla",

@@ -280,7 +280,7 @@ describe("runGradeCodeCli", () => {
     assertStringIncludes(out.join("\n"), "1 graded, 1 errored");
   });
 
-  test("exits 2 when the alias table or the over-limit list cannot be read", async () => {
+  test("exits 2 when the alias table cannot be read", async () => {
     const noAliases = {
       ...depsOver({ files: { "src/features/admin/a-page.ts": CLEAN_CODE } }),
       aliases: () => Promise.resolve(null),
@@ -288,14 +288,6 @@ describe("runGradeCodeCli", () => {
     const { io, err } = ioWith(["src/features/admin/a-page.ts", "--no-jev"]);
     expect(await runGradeCodeCli(io, noAliases)).toBe(2);
     assertStringIncludes(err.join("\n"), "cannot read deno.json");
-
-    const noList = {
-      ...depsOver({ files: { "src/features/admin/a-page.ts": CLEAN_CODE } }),
-      overLimit: () => Promise.resolve(null),
-    };
-    const again = ioWith(["src/features/admin/a-page.ts", "--no-jev"]);
-    expect(await runGradeCodeCli(again.io, noList)).toBe(2);
-    assertStringIncludes(again.err.join("\n"), "cannot read");
   });
 
   test("exits 2 on a target that does not read", async () => {

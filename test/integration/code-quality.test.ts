@@ -2,19 +2,14 @@ import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { ALLOWED_TEST_HOOKS } from "#test/integration/code-quality/allowlists.ts";
 import {
-  detectAliasing,
-  detectModuleLevelLet,
-  detectThenUsage,
   extractCallSites,
   extractTypeShapes,
   findDuplicateTypeShapes,
-  findInMemoryStateViolations,
-  findRawDbViolation,
   findRedundantArg,
-  findTestOnlyExportViolations,
   type NamedTypeShape,
   type Site,
 } from "#test/scripts/code-quality/detectors.ts";
+import { findTestOnlyExportViolations } from "#test/scripts/code-quality/export-usage.ts";
 import { detectRelativeImport } from "#test/scripts/code-quality/relative-import.ts";
 import {
   ensureLoaded,
@@ -23,6 +18,13 @@ import {
   scanSourceFiles,
   scanSourceLines,
 } from "#test/scripts/code-quality/scan-context.ts";
+import {
+  detectAliasing,
+  detectModuleLevelLet,
+  detectThenUsage,
+  findInMemoryStateViolations,
+  findRawDbViolation,
+} from "#test/scripts/code-quality/source-rules.ts";
 import { findSqlTagViolationsIn } from "#test/scripts/code-quality/sql-tag.ts";
 
 /**

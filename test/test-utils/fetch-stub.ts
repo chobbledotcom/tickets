@@ -1,5 +1,7 @@
+import { expect } from "@std/expect";
 import { afterEach, beforeEach } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
+import { type EnvScope, withEnv } from "#test-utils/env.ts";
 
 export type FetchResponder = (
   url: string,
@@ -78,3 +80,126 @@ export const requestLines = (fetchStub: Stub): string[] =>
     const init: RequestInit | undefined = call.args[1];
     return `${init?.method ?? "GET"} ${String(call.args[0])}`;
   });
+
+/** Stub `globalThis.fetch` to a 200-OK, run `body`, then assert on the
+ *  recorded calls (default: zero calls were made). Returns the stub's calls
+ *  for custom assertions. Unifies the "stub fetch then assert it wasn't
+ *  called" scaffold from the scheduled-tasks and migration-error tests. */
+export const expectFetchSilent = async (
+  body: () => Promise<void>,
+  assert?: (calls: Stub["calls"]) => void,
+): Promise<void> => {
+  using fetchStub = stubFetch(new Response("ok"));
+  await body();
+  (
+    assert ??
+    ((calls) => {
+      expect(calls.length).toBe(0);
+    })
+  )(fetchStub.calls);
+};
+
+export const MOCK_RELEASE = {
+  assets: [
+    {
+      browser_download_url:
+        "https://github.com/chobbledotcom/tickets/releases/download/v2099-01-01-120000/bunny-script.ts",
+      name: "bunny-script.ts",
+    },
+  ],
+  name: "2099-01-01 - Big Update",
+  published_at: "2099-01-01T12:00:00Z",
+  tag_name: "v2099-01-01-120000",
+} as const;
+
+export const stubReleaseFetch = (
+  onDownload: () => Response = () =>
+    new Response("console.log('updated')", { status: 200 }),
+) =>
+  stubFetch((url) => {
+    if (url.includes("releases/latest")) {
+      return new Response(JSON.stringify(MOCK_RELEASE), { status: 200 });
+    }
+    return onDownload();
+  });
+
+export const useFetchStub = () => {
+  type FetchStubRef = { current: any };
+  const ref: FetchStubRef = { current: null };
+
+  beforeEach(() => {
+    ref.current = stubFetch(() => new Response());
+  });
+
+  afterEach(() => {
+    ref.current.restore();
+  });
+
+  const restubFetch = (impl: FetchResponder): void => {
+    ref.current.restore();
+    ref.current = stubFetch(impl);
+  };
+
+  const callCount = (): number => ref.current.calls.length;
+
+  const getFetchArgs = (index = 0): [string, RequestInit] =>
+    ref.current.calls[index].args as [string, RequestInit];
+
+  const getFetchJsonBody = (index = 0) =>
+    JSON.parse(getFetchArgs(index)[1].body as string);
+
+  const getFetchFormBody = (index = 0): FormData =>
+    getFetchArgs(index)[1].body as FormData;
+
+  const getFetchHeaders = (index = 0): Record<string, string> =>
+    getFetchArgs(index)[1].headers as Record<string, string>;
+
+  const findCallBodyByRecipient = (recipient: string) => {
+    const call = ref.current.calls.find((c: { args: unknown[] }) => {
+      const body = JSON.parse(
+        (c.args as [string, RequestInit])[1].body as string,
+      );
+      return body.to?.[0] === recipient;
+    });
+    return JSON.parse((call.args as [string, RequestInit])[1].body as string);
+  };
+
+  const allRecipients = (): string[][] =>
+    ref.current.calls.map(
+      (c: { args: unknown[] }) =>
+        JSON.parse((c.args as [string, RequestInit])[1].body as string).to,
+    );
+
+  return {
+    allRecipients,
+    callCount,
+    findCallBodyByRecipient,
+    getFetchArgs,
+    getFetchFormBody,
+    getFetchHeaders,
+    getFetchJsonBody,
+    restubFetch,
+  };
+};
+
+const NTFY_TEST_TOPIC = "https://ntfy.sh/test-topic";
+
+export const stubNtfyFetch = (
+  env: Record<string, string | undefined> = {},
+): { fetchStub: Stub; restore: EnvScope } => {
+  const restore = withEnv({ NTFY_URL: NTFY_TEST_TOPIC, ...env });
+  const fetchStub = stubFetch(() => new Response());
+  return { fetchStub, restore };
+};
+
+export const expectNtfyNotification = (
+  fetchStub: Stub,
+  expectedBody?: string,
+): ReturnType<typeof fetchStub.calls.find> => {
+  const ntfyCall = fetchStub.calls.find((c) => c.args[0] === NTFY_TEST_TOPIC);
+  expect(ntfyCall).toBeDefined();
+  if (expectedBody !== undefined) {
+    expect((ntfyCall!.args[1] as RequestInit).body).toBe(expectedBody);
+  }
+  return ntfyCall;
+};
