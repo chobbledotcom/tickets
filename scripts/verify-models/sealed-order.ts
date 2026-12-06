@@ -1,16 +1,12 @@
 import type { BundleRead } from "#db/checkout-bundles.ts";
 import type { RowHolding } from "#db/processed-payments.ts";
+import { unique } from "#fp";
 import type { StoredPaymentFailure } from "#payment/row-state.ts";
-import type { CallbackOutcome } from "#routes/api/payment-callback.ts";
-import { settlesSession } from "#routes/api/payment-processing/index.ts";
 import {
   type CallbackAnswer,
   callbackAnswerFor,
 } from "#routes/api/payment-processing/missing-order.ts";
-import {
-  receiptServes,
-  standingOf,
-} from "#routes/api/payment-processing/session-standing.ts";
+import { standingOf } from "#routes/api/payment-processing/session-standing.ts";
 import {
   corruptOneFact,
   type ModelDataSource,
@@ -20,17 +16,24 @@ import {
   tlaSet,
 } from "#scripts/verify-models/data.ts";
 import {
+  answerOf,
+  type BundleState,
+  type Delivery,
+  deliveryFields,
+  LEDGER_STATES,
+  type LedgerState,
+  observeReadableDeliveries,
+} from "#scripts/verify-models/sealed-order-deliveries.ts";
+import {
   observeSealedOrder,
-  type ReplayedRow,
+  ROW_STATES,
+  type RowState,
   replayFields,
   retentionFields,
 } from "#scripts/verify-models/sealed-order-observed.ts";
 import {
-  REJECTED_RECEIPT_ROWS,
+  observeReceipts,
   type Receipts,
-  ROW_STATES,
-  type RowState,
-  receiptsWith,
   receiptTables,
 } from "#scripts/verify-models/sealed-order-receipts.ts";
 
@@ -46,71 +49,23 @@ const BUNDLE_FOR_READ: Record<BundleRead["status"], readonly BundleState[]> = {
   unreadable: ["gone"],
 };
 
-const BUNDLE_STATES = ["order", "receipt", "gone"] as const;
-type BundleState = (typeof BUNDLE_STATES)[number];
+const BUNDLE_STATES: readonly BundleState[] = unique([
+  ...BUNDLE_FOR_READ.opened,
+  ...BUNDLE_FOR_READ.missing,
+  ...BUNDLE_FOR_READ.unreadable,
+]);
 
-/** Whether the ledger holds any leg in the session's event groups. Both a
- * booking and a refunded placeholder write legs. */
-const LEDGER_STATES = ["unrecorded", "recorded"] as const;
-type LedgerState = (typeof LEDGER_STATES)[number];
-
-/** The answers one delivery of this model can give, named by the callback
- * outcome that each becomes. */
-const ANSWERS = [
-  "booked",
-  "held",
-  "settled",
-  "unreadable",
-] as const satisfies readonly CallbackOutcome["kind"][];
-type Answer = (typeof ANSWERS)[number];
-
-/* jscpd:ignore-start -- static data, not code */
-const deliveryFields = {
-  alarms: "Bool",
-  answer: "Str",
-  books: "Bool",
-  bundle: "Str",
-  claimed: "Bool",
-  ledgerAfter: "Str",
-  ledgerBefore: "Str",
-  refunds: "Bool",
-  rowAfter: "Str",
-  rowBefore: "Str",
-} as const;
-/* jscpd:ignore-end */
-
-type Delivery = {
-  readonly alarms: boolean;
-  readonly answer: Answer;
-  readonly books: boolean;
-  readonly bundle: BundleState;
-  /** Whether the payment row still claims the session. The standing read
-   * observed in sealed-order-observed.ts decides it from the row's age. */
-  readonly claimed: boolean;
-  readonly ledgerAfter: LedgerState;
-  readonly ledgerBefore: LedgerState;
-  readonly refunds: boolean;
-  readonly rowAfter: RowState;
-  readonly rowBefore: RowState;
-};
-
-/** The production decisions that the producer executes: `standingOf` in
- * session-standing.ts and `callbackAnswerFor` in missing-order.ts answer a
- * session with no readable order, `receiptServes` in session-standing.ts says
- * whether a receipt stands for the order, and `settlesSession` in index.ts
- * says which results write the receipt. A test replaces one to inject a
- * fault. */
+/** The production decisions that the missing-order branch executes directly:
+ * `standingOf` in session-standing.ts and `callbackAnswerFor` in
+ * missing-order.ts answer a session with no readable order. A test replaces
+ * one to inject a fault. */
 export type OrderDecisions = {
   readonly answerFor: typeof callbackAnswerFor;
-  readonly receiptServes: typeof receiptServes;
-  readonly settles: typeof settlesSession;
   readonly standing: typeof standingOf;
 };
 
 const PRODUCTION_DECISIONS: OrderDecisions = {
   answerFor: callbackAnswerFor,
-  receiptServes,
-  settles: settlesSession,
   standing: standingOf,
 };
 
@@ -130,21 +85,11 @@ const HOLDING_FOR_ROW: Record<RowState, RowHolding> = {
 };
 
 /** What the producer observed with real callbacks: whether a reserved row
- * still claims its session at each sampled age, and what a callback with the
- * whole order answers when it finds each row with a live claim. */
+ * still claims its session at each sampled age, and every delivery that reads
+ * an order or a receipt. */
 type Observed = {
   readonly claims: readonly boolean[];
-  readonly rowReplays: Record<ReplayedRow, CallbackOutcome["kind"]>;
-};
-
-/** The answer of a callback outcome. An outcome outside the model stops the
- * producer, so a new production answer cannot pass as one of these. */
-const answerOf = (kind: CallbackOutcome["kind"]): Answer => {
-  const answer = ANSWERS.find((known) => known === kind);
-  if (answer === undefined) {
-    throw new Error(`The sealed order model holds no answer "${kind}".`);
-  }
-  return answer;
+  readonly readableDeliveries: readonly Delivery[];
 };
 
 /** A delivery that finds no readable order, observed from the production
@@ -152,8 +97,7 @@ const answerOf = (kind: CallbackOutcome["kind"]): Answer => {
  * finalized row names a booking, and a failed row holds a final outcome. The
  * answer table then says whether the admin is told, and what the callback
  * answers. The answer table itself does not refund. The separate replay
- * observation covers refund recovery for a handled row. A receipt of a
- * session that nothing settled takes this path too. */
+ * observation covers refund recovery for a handled row. */
 const missingOrderDelivery = (
   row: RowState,
   ledger: LedgerState,
@@ -172,73 +116,6 @@ const missingOrderDelivery = (
   rowBefore: row,
 });
 
-/** The deliveries that read an order or a receipt. A row with a live claim
- * takes the answer that a real callback gave for that row. The rest is a
- * transcription of `replaySessionFromLedger` in index.ts. The webhook tests
- * in sealed-order-settled.test.ts and sealed-order-gone.test.ts run these
- * branches end to end, and they fail when production drifts from it:
- * - no row with a recorded ledger replays from the ledger and heals the row,
- *   to finalized for a live owner or to failed for an orphaned one;
- * - no row with no ledger leg books fresh. For a whole order, reserve and
- *   settle model this path. A fault in `receiptServes` can admit a receipt
- *   instead. This branch models that unsafe booking. The live receipt
- *   replay guard would refuse to reserve even after that classification.
- * A receipt that does not serve takes the answer of its own standing, in
- * which the receipt itself shows the settle. */
-const readOrderDeliveries = (
-  bundle: BundleState,
-  receiptAnswer: Delivery,
-  servesReceipt: boolean,
-  rowReplays: Observed["rowReplays"],
-): Delivery[] => {
-  const { claimed, ledgerBefore: ledger, rowBefore: row } = receiptAnswer;
-  if (bundle === "receipt" && !servesReceipt) {
-    return [{ ...receiptAnswer, bundle }];
-  }
-  const base = {
-    alarms: false,
-    bundle,
-    claimed,
-    ledgerBefore: ledger,
-    refunds: false,
-    rowBefore: row,
-  } as const;
-  if (row !== "none") {
-    return [
-      {
-        ...base,
-        answer: answerOf(rowReplays[row]),
-        books: false,
-        ledgerAfter: ledger,
-        rowAfter: row,
-      },
-    ];
-  }
-  if (ledger === "recorded") {
-    return (["finalized", "failed"] as const).map((rowAfter) => ({
-      ...base,
-      answer: rowAfter === "finalized" ? "booked" : "settled",
-      books: false,
-      ledgerAfter: ledger,
-      rowAfter,
-    }));
-  }
-  if (bundle === "receipt") {
-    return [
-      {
-        ...base,
-        answer: "booked",
-        books: true,
-        ledgerAfter: "recorded",
-        rowAfter: "finalized",
-      },
-    ];
-  }
-  return [];
-};
-
-const readableBundles = BUNDLE_FOR_READ.opened;
-
 /** The claims that a row in each state can make. No row claims nothing. A
  * row claims the session only while the observed standing read says so, so
  * both a live and a stale claim come from production. */
@@ -248,63 +125,39 @@ const claimsFor = (
 ): readonly boolean[] =>
   row === "none" ? [false] : [...new Set(observedClaims)];
 
-/** The deliveries for one row, ledger and claim. A stale reservation does
- * not stop `reserveSession`, so the delivery takes the row over like a fresh
- * reservation. Only a live claim, or no row, reaches the replay branches. */
-const deliveriesFor = (
+/** Every delivery that finds a missing or unreadable order. */
+const missingOrderDeliveries = (
   decisions: OrderDecisions,
-  observed: Observed,
-  row: RowState,
-  ledger: LedgerState,
-  claimed: boolean,
-): Delivery[] => {
-  // `sessionStanding` counts a kept receipt as a settle, like a ledger leg.
-  const standingWith = (receipt: boolean) =>
-    decisions.standing({
-      claimed,
-      recorded: receipt || ledger === "recorded",
-      row: HOLDING_FOR_ROW[row],
-    });
-  const answerFrom = (standing: ReturnType<typeof standingWith>) =>
-    missingOrderDelivery(
-      row,
-      ledger,
-      claimed,
-      decisions.answerFor(standing.kind),
-    );
-  const receiptStanding = standingWith(true);
-  const missing = answerFrom(standingWith(false));
-  // A receipt is written only after a final row, and a delivery that reads
-  // one never reserves, so no receipt sits beside a reserved row.
-  const bundles = readableBundles.filter(
-    (bundle) => !(bundle === "receipt" && row === "reserved"),
-  );
-  const replays =
-    claimed === (row !== "none")
-      ? bundles.flatMap((bundle) =>
-          readOrderDeliveries(
-            bundle,
-            answerFrom(receiptStanding),
-            decisions.receiptServes(receiptStanding),
-            observed.rowReplays,
-          ),
-        )
-      : [];
-  return [...replays, missing];
-};
-
-/** Every delivery outcome for one session. */
-const deliveriesWith = (
-  decisions: OrderDecisions,
-  observed: Observed,
+  observedClaims: readonly boolean[],
 ): Delivery[] =>
   ROW_STATES.flatMap((row) =>
     LEDGER_STATES.flatMap((ledger) =>
-      claimsFor(row, observed.claims).flatMap((claimed) =>
-        deliveriesFor(decisions, observed, row, ledger, claimed),
+      claimsFor(row, observedClaims).map((claimed) =>
+        missingOrderDelivery(
+          row,
+          ledger,
+          claimed,
+          decisions.answerFor(
+            decisions.standing({
+              claimed,
+              recorded: ledger === "recorded",
+              row: HOLDING_FOR_ROW[row],
+            }).kind,
+          ),
+        ),
       ),
     ),
   );
+
+/** Every delivery outcome for one session: observed readable deliveries
+ * beside the missing-order deliveries from the production decisions. */
+const deliveriesWith = (
+  decisions: OrderDecisions,
+  observed: Observed,
+): Delivery[] => [
+  ...observed.readableDeliveries,
+  ...missingOrderDeliveries(decisions, observed.claims),
+];
 
 /** The deliveries for the observations, built from one set of decisions. */
 type DeliveriesFrom = (observed: Observed) => readonly Delivery[];
@@ -312,36 +165,42 @@ type DeliveriesFrom = (observed: Observed) => readonly Delivery[];
 const productionDeliveries: DeliveriesFrom = (observed) =>
   deliveriesWith(PRODUCTION_DECISIONS, observed);
 
-const RECEIPTS = receiptsWith(PRODUCTION_DECISIONS.settles);
-
-const moduleFor = async (
-  deliveriesFrom: DeliveriesFrom,
-  receipts: Receipts,
-  changeRetention?: (
-    facts: readonly TlaFact<typeof retentionFields>[],
-  ) => readonly TlaFact<typeof retentionFields>[],
-  changeReplay?: (
+type ModuleChanges = {
+  readonly deliveries?: DeliveriesFrom;
+  readonly receipts?: (receipts: Receipts) => Receipts;
+  readonly replays?: (
     facts: readonly TlaFact<typeof replayFields>[],
-  ) => readonly TlaFact<typeof replayFields>[],
-): Promise<string> => {
-  const { replays, reservationClaims, retention, rowReplays } =
-    await observeSealedOrder();
+  ) => readonly TlaFact<typeof replayFields>[];
+  readonly retention?: (
+    facts: readonly TlaFact<typeof retentionFields>[],
+  ) => readonly TlaFact<typeof retentionFields>[];
+};
+
+const moduleFor = async (changes: ModuleChanges = {}): Promise<string> => {
+  const { replays, reservationClaims, retention } = await observeSealedOrder();
+  const readableDeliveries = await observeReadableDeliveries();
+  const observedReceipts = await observeReceipts();
+  const deliveries = (changes.deliveries ?? productionDeliveries)({
+    claims: reservationClaims,
+    readableDeliveries,
+  });
+  const receipts = changes.receipts?.(observedReceipts) ?? observedReceipts;
   return tlaModule("SealedOrderData", [
     `BundleStates == ${tlaSet(BUNDLE_STATES)}`,
     `RowStates == ${tlaSet([...ROW_STATES, "refund_pending"])}`,
     `LedgerStates == ${tlaSet(LEDGER_STATES)}`,
-    tlaRecords(
-      "DeliveryFacts",
-      deliveryFields,
-      deliveriesFrom({ claims: reservationClaims, rowReplays }),
-    ),
+    tlaRecords("DeliveryFacts", deliveryFields, deliveries),
     ...receiptTables(receipts),
     tlaRecords(
       "RetentionFacts",
       retentionFields,
-      changeRetention?.(retention) ?? retention,
+      changes.retention?.(retention) ?? retention,
     ),
-    tlaRecords("ReplayFacts", replayFields, changeReplay?.(replays) ?? replays),
+    tlaRecords(
+      "ReplayFacts",
+      replayFields,
+      changes.replays?.(replays) ?? replays,
+    ),
   ]);
 };
 
@@ -352,23 +211,47 @@ export const sealedOrderDataWithFault = (
   fault: Partial<OrderDecisions>,
 ): ModelDataSource => {
   const decisions = { ...PRODUCTION_DECISIONS, ...fault };
-  return async () =>
-    moduleFor(
-      (observed) => deliveriesWith(decisions, observed),
-      receiptsWith(decisions.settles),
-    );
+  return () =>
+    moduleFor({
+      deliveries: (observed) => deliveriesWith(decisions, observed),
+    });
 };
 
 /** The clean proof data. The check must pass. */
-export const sealedOrderModelData: ModelDataSource = () =>
-  moduleFor(productionDeliveries, RECEIPTS);
+export const sealedOrderModelData: ModelDataSource = () => moduleFor();
 
-/** Admit a receipt that only the ledger or the receipt itself settles to
- * the modeled booking path. */
-export const receiptBooksData: ModelDataSource = sealedOrderDataWithFault({
-  receiptServes: (standing) =>
-    standing.kind === "recorded" || receiptServes(standing),
-});
+const corruptDelivery =
+  (
+    match: Pick<Delivery, "bundle" | "ledgerBefore" | "rowBefore">,
+    missingMessage: string,
+    corrupt: (fact: Delivery) => Delivery,
+  ): ModelDataSource =>
+  () =>
+    moduleFor({
+      deliveries: (observed) =>
+        corruptOneFact(
+          productionDeliveries(observed),
+          (fact) =>
+            fact.bundle === match.bundle &&
+            fact.rowBefore === match.rowBefore &&
+            fact.ledgerBefore === match.ledgerBefore,
+          missingMessage,
+          corrupt,
+        ),
+    });
+
+/** Corrupt the observed receipt-with-no-row delivery so it books a ticket. */
+export const receiptBooksData: ModelDataSource = corruptDelivery(
+  { bundle: "receipt", ledgerBefore: "unrecorded", rowBefore: "none" },
+  "No receipt delivery with no row and no ledger leg exists.",
+  (fact) => ({
+    ...fact,
+    answer: "booked",
+    books: true,
+    ledgerAfter: "recorded",
+    rowAfter: "finalized",
+  }),
+);
 
 /** The negative control for an alarm for a settled session: the standing
  *  reads a refunded session as open. */
@@ -387,13 +270,12 @@ export const missedAlarmData: ModelDataSource = sealedOrderDataWithFault({
 const onLostOrder =
   (change: (delivery: Delivery) => Delivery): ModelDataSource =>
   () =>
-    moduleFor(
-      (observed) =>
+    moduleFor({
+      deliveries: (observed) =>
         productionDeliveries(observed).map((delivery) =>
           delivery.alarms ? change(delivery) : delivery,
         ),
-      RECEIPTS,
-    );
+    });
 
 /** The negative control for a refund on a lost order. */
 export const lostOrderRefundData = onLostOrder((delivery) => ({
@@ -402,20 +284,11 @@ export const lostOrderRefundData = onLostOrder((delivery) => ({
 }));
 
 /** Refund after a quiet acknowledgement with only the ledger left. */
-export const recordedOrderRefundData: ModelDataSource = () =>
-  moduleFor(
-    (observed) =>
-      corruptOneFact(
-        productionDeliveries(observed),
-        (fact) =>
-          fact.bundle === "gone" &&
-          fact.rowBefore === "none" &&
-          fact.ledgerBefore === "recorded",
-        "No missing order with only a ledger leg exists.",
-        (fact) => ({ ...fact, refunds: true }),
-      ),
-    RECEIPTS,
-  );
+export const recordedOrderRefundData: ModelDataSource = corruptDelivery(
+  { bundle: "gone", ledgerBefore: "recorded", rowBefore: "none" },
+  "No missing order with only a ledger leg exists.",
+  (fact) => ({ ...fact, refunds: true }),
+);
 
 export const lostOrderAckData = onLostOrder((delivery) => ({
   ...delivery,
@@ -423,32 +296,33 @@ export const lostOrderAckData = onLostOrder((delivery) => ({
 }));
 
 export const earlyBundlePruneData: ModelDataSource = () =>
-  moduleFor(productionDeliveries, RECEIPTS, (facts) =>
-    corruptOneFact(
-      facts,
-      (fact) => fact.provider === "stripe" && fact.age === fact.deadline,
-      "No Stripe retry deadline fact to corrupt.",
-      (fact) => ({ ...fact, removed: true }),
-    ),
-  );
+  moduleFor({
+    retention: (facts) =>
+      corruptOneFact(
+        facts,
+        (fact) => fact.provider === "stripe" && fact.age === fact.deadline,
+        "No Stripe retry deadline fact to corrupt.",
+        (fact) => ({ ...fact, removed: true }),
+      ),
+  });
 
 export const pendingRefundAckData: ModelDataSource = () =>
-  moduleFor(productionDeliveries, RECEIPTS, undefined, (facts) =>
-    corruptOneFact(
-      facts,
-      (fact) => fact.scenario === "refund" && fact.pass === 2,
-      "No interrupted refund fact to corrupt.",
-      (fact) => ({ ...fact, answer: "settled" }),
-    ),
-  );
+  moduleFor({
+    replays: (facts) =>
+      corruptOneFact(
+        facts,
+        (fact) => fact.scenario === "refund" && fact.pass === 2,
+        "No interrupted refund fact to corrupt.",
+        (fact) => ({ ...fact, answer: "settled" }),
+      ),
+  });
 
 /** A delivery that finds a racing hold with no stored outcome replaces the
  * order with a receipt. The holder then stores its ghost from the receipt. */
 export const racingRejectedReceiptData: ModelDataSource = () =>
-  moduleFor(
-    productionDeliveries,
-    receiptsWith(PRODUCTION_DECISIONS.settles, [
-      ...REJECTED_RECEIPT_ROWS,
-      "reserved",
-    ]),
-  );
+  moduleFor({
+    receipts: (receipts) => ({
+      ...receipts,
+      rejected: [...receipts.rejected, "reserved"],
+    }),
+  });

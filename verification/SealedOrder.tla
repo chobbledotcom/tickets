@@ -35,27 +35,23 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* production decisions: standingOf in
 \* src/features/api/payment-processing/session-standing.ts and
 \* callbackAnswerFor in src/features/api/payment-processing/missing-order.ts.
-\* The receipt-books control changes receiptServes and models a fresh
-\* booking from a receipt. The live receipt replay guard never reserves a row
-\* even if classification lets the receipt through.
-\* The rows that get a receipt come from settlesSession in
-\* src/features/api/payment-processing/index.ts. The producer runs it over
-\* the transcribed RESULTS_FOR_ROW table. The decision is production
-\* code, but its inputs are copied, not observed.
 \* Whether a reservation still claims its session is observed: the real
 \* sessionStanding read runs on a reserved row before and after
 \* STALE_RESERVATION_MS. A stale reservation claims nothing.
-\* The answer for a whole order beside a reserved, finalized or failed row
-\* with a live claim is observed: a real callback runs on each row.
-\* Two tables are transcribed, not observed. readOrderDeliveries in the
-\* producer copies the ledger replay of replaySessionFromLedger in index.ts.
-\* RESULTS_FOR_ROW copies one result for each row state. The webhook tests
-\* in sealed-order-settled.test.ts and sealed-order-gone.test.ts run those
-\* branches end to end. They catch a drift of production from these tables,
-\* but the model cannot.
-\* The observations in sealed-order-observed.ts run the real prune, attendee
-\* delete, standing read, and callback. They use an isolated database and
-\* supplied provider answers. They observe no concurrent SQL race or live
+\* Every delivery that reads a whole order or a receipt is observed in
+\* sealed-order-deliveries.ts. settlePaymentCallback runs on an isolated
+\* database for each bundle, row and ledger state. The producer then reads
+\* the final row, ledger, tickets, refunds and alarms back from storage.
+\* The receipt-books control corrupts the observed receipt-with-no-row
+\* delivery fact so it books a ticket.
+\* ReceiptFacts and RejectedReceiptFacts are observed in
+\* sealed-order-receipts.ts. settlePaymentCallback runs for each settled
+\* outcome and settleRejectedCharge runs for each initial row state. The
+\* producer then reads the final payment row and bundle back from storage.
+\* The observations in sealed-order-observed.ts, sealed-order-deliveries.ts
+\* and sealed-order-receipts.ts run the real prune, attendee delete, standing
+\* read, callback and rejected charge handler. They use an isolated database
+\* and supplied provider answers. They observe no concurrent SQL race or live
 \* provider delivery.
 \* The retry deadline of each provider comes from the provider windows: how
 \* long its checkout takes payment, then the webhook retry window. It does
@@ -70,9 +66,7 @@ EXTENDS Apalache, Integers, ModelRules, SealedOrderData
 \* in rejected-target.ts calls it only after the ghost row and the stored
 \* outcome are durable, or when the order cannot read as a booking. A
 \* delivery that finds a held row with no stored outcome leaves the order
-\* whole, because the holder reads the buyer from it. RejectedReceiptFacts
-\* transcribes those rows. The webhook tests in sealed-order-settled.test.ts
-\* check them end to end.
+\* whole, because the holder reads the buyer from it.
 \* The proof checks Init against Safety, then checks that each Next step
 \* from any state that satisfies Safety keeps Safety. This is induction. It
 \* does not prove all production inputs, durable atomicity or completion.

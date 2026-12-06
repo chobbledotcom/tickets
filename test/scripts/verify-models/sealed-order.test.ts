@@ -1,7 +1,15 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import { sealedOrderDataWithFault } from "#scripts/verify-models/sealed-order.ts";
-import { observeSealedOrder } from "#scripts/verify-models/sealed-order-observed.ts";
+import { observeReadableDeliveries } from "#scripts/verify-models/sealed-order-deliveries.ts";
+import {
+  isReceiptBundle,
+  observeSealedOrder,
+} from "#scripts/verify-models/sealed-order-observed.ts";
+import {
+  observeReceipts,
+  settledReceiptRowsFrom,
+} from "#scripts/verify-models/sealed-order-receipts.ts";
 import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
 
@@ -100,12 +108,22 @@ const ROW_DECIDES = ROW_ANSWERS.flatMap(([row, answer]) =>
   ),
 );
 
-/** Every delivery that reads an order or a receipt. With no row, a ledger
- * leg heals the row. A receipt with no row shows the settle by itself. */
-const READABLE = [
+/** The deliveries that find no row. A ledger leg heals the row, and a
+ * receipt with no leg shows the settle by itself. */
+const READABLE_HEAD = [
   fact("receipt", "none", "unrecorded", "settled"),
   fact("order", "none", "recorded", "booked", HEALED_BOOKED),
   fact("order", "none", "recorded", "settled", HEALED_FAILED),
+  fact("receipt", "none", "recorded", "settled"),
+];
+
+/** Every delivery that reads an order or a receipt. */
+const READABLE = [...READABLE_HEAD, ...ROW_DECIDES];
+
+/** The observed deliveries repeat the receipt with no row and a recorded
+ * ledger, because an orphaned sale and a live booking both answer it. */
+const OBSERVED_READABLE = [
+  ...READABLE_HEAD,
   fact("receipt", "none", "recorded", "settled"),
   ...ROW_DECIDES,
 ];
@@ -143,10 +161,8 @@ describe("sealed order checker data", () => {
     ]);
   });
 
-  test("a real callback with the whole order answers each row that claims its session", async () => {
-    expect((await observeSealedOrder()).rowReplays).toEqual(
-      Object.fromEntries(ROW_ANSWERS),
-    );
+  test("real callbacks observe every readable order and receipt delivery", async () => {
+    expect(await observeReadableDeliveries()).toEqual(OBSERVED_READABLE);
   });
 
   test("replays a readable order from the row or the ledger, and answers a receipt with no row as settled", async () => {
@@ -157,17 +173,43 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("writes a receipt only after a final row", async () => {
+  test("writes each observed receipt only after the rows that its writer accepts", async () => {
+    const receipts = await observeReceipts();
+    expect(receipts.settledCases).toEqual([
+      { row: "finalized", wroteReceipt: true },
+      { row: "finalized", wroteReceipt: true },
+      { row: "failed", wroteReceipt: true },
+      { row: "failed", wroteReceipt: true },
+      { row: "failed", wroteReceipt: true },
+      { row: "none", wroteReceipt: false },
+      { row: "reserved", wroteReceipt: false },
+      { row: "refund_pending", wroteReceipt: false },
+    ]);
+    expect(receipts.settled).toEqual(["finalized", "failed"]);
     expect(records(await sealedOrderModelData(), "ReceiptFacts")).toEqual([
       { rowBefore: "finalized" },
       { rowBefore: "failed" },
     ]);
-  });
-
-  test("writes a rejected charge receipt only after a durable ghost or a released row, never beside a racing hold", async () => {
+    expect(receipts.rejectedCases).toEqual([
+      { row: "failed", wroteReceipt: true },
+      { row: "none", wroteReceipt: true },
+      { row: "reserved", wroteReceipt: false },
+      { row: "finalized", wroteReceipt: false },
+      { row: "failed", wroteReceipt: true },
+      { row: "none", wroteReceipt: false },
+      { row: "refund_pending", wroteReceipt: false },
+      { row: "failed", wroteReceipt: true },
+    ]);
+    expect(receipts.rejected).toEqual(["failed", "none"]);
     expect(
       records(await sealedOrderModelData(), "RejectedReceiptFacts"),
     ).toEqual([{ rowBefore: "failed" }, { rowBefore: "none" }]);
+  });
+
+  test("a missing checkout bundle stops the receipt reader", () => {
+    expect(() => isReceiptBundle({ status: "missing" })).toThrow(
+      'Expected an opened checkout bundle, got "missing".',
+    );
   });
 
   test("pruning keeps both orders through the provider deadline and removes them after it", async () => {
@@ -236,14 +278,13 @@ describe("sealed order checker data", () => {
     );
   });
 
-  test("a settle rule that splits the results of one row stops the producer", async () => {
-    const faulty = sealedOrderDataWithFault({
-      settles: (result) => result.success || result.refunded === true,
-    });
-
-    await expect(faulty()).rejects.toThrow(
-      "The results that leave a failed row disagree on the receipt.",
-    );
+  test("a settle rule that splits the results of one row stops the producer", () => {
+    expect(() =>
+      settledReceiptRowsFrom([
+        { row: "failed", wroteReceipt: true },
+        { row: "failed", wroteReceipt: false },
+      ]),
+    ).toThrow("The results that leave a failed row disagree on the receipt.");
   });
 
   test("a callback answer that the model does not hold stops the producer", async () => {
@@ -258,14 +299,6 @@ describe("sealed order checker data", () => {
     await expect(faulty()).rejects.toThrow(
       'The sealed order model holds no answer "unverifiable".',
     );
-  });
-
-  test("a receipt decision that admits a session only the receipt settles emits the modeled booking", async () => {
-    const faulty = sealedOrderDataWithFault({
-      receiptServes: ({ kind }) => kind === "recorded",
-    });
-
-    expect(await deliveries(faulty)).toContainEqual(RECEIPT_BOOKING);
   });
 
   test("the receipt-books control books from a receipt with no row and no leg, and changes no delivery without a receipt", async () => {

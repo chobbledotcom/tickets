@@ -41,7 +41,7 @@ export const sealedOrder: ModelGuide = {
     },
     {
       meaning:
-        "The producer runs the real cleanup, attendee delete, and callback in an isolated database. Other delivery facts describe the replay branches.",
+        "The producer runs the real cleanup, attendee delete, callback, and rejected-charge handler in an isolated database. Missing-order facts run the real standing and answer rules.",
       term: "fact",
     },
   ],
@@ -51,9 +51,8 @@ export const sealedOrder: ModelGuide = {
     "The model uses one session and selected ages for Stripe and Square. Direct database edits are outside the model.",
     "It assumes the atomic booking batch. It does not prove SQL atomicity or row locks.",
     "A delivery that finds a live reservation and a pruned order waits and raises no alarm. Once the reservation is stale, the next delivery raises the alarm.",
-    "A real callback gives the answer for a whole order beside each row that claims its session. The ledger replay with no row and the result for each row state are copied from the code, not observed. The webhook tests for sealed orders catch a drift between them.",
+    "Real callbacks in an isolated database observe every readable order delivery, receipt delivery, settled receipt write, and rejected-charge receipt write. The tests use supplied provider answers rather than live provider traffic.",
     "A SumUp order rests in its own row, with its own cleanup and recovery machine. The model does not cover that row or its receipt.",
-    "The rows after which a refused charge writes its receipt are copied from the code, not observed. The webhook tests for sealed orders check them.",
     "A failed session with no ledger leg is forgotten when retention deletes both its row and its receipt. A later delivery then raises the alarm for it.",
     "It does not prove that a callback, a receipt write, or a prune ever happens.",
   ],
@@ -125,7 +124,7 @@ export const sealedOrder: ModelGuide = {
         { name: "bundle before", value: "order" },
         { name: "bundle after", value: "receipt" },
       ],
-      what: "A separate write replaces the order with a receipt. The write changes only the sealed row. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control lets a receipt that only the ledger or the receipt itself settles serve the replay. The model then books from the receipt. In live code the separate replay guard refuses to reserve a row for a receipt.",
+      what: "A separate write replaces the order with a receipt. The write changes only the sealed row. If a crash leaves the order in place, a replay of the final row writes the receipt again. The receipt-books control corrupts the observed receipt-with-no-row delivery so the model books from the receipt. In live code both the standing rule and the replay guard stop a receipt from reserving or booking.",
     },
     {
       code: [
@@ -136,7 +135,7 @@ export const sealedOrder: ModelGuide = {
         },
         {
           path: "scripts/verify-models/sealed-order-receipts.ts",
-          symbol: "REJECTED_RECEIPT_ROWS",
+          symbol: "observeReceipts",
         },
         { path: PRODUCER, symbol: "racingRejectedReceiptData" },
       ],
