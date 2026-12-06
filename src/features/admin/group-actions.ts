@@ -13,9 +13,9 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 
 import { logActivity } from "#db/activity-log.ts";
 import { executeBatch, withTransaction } from "#db/client.ts";
+import { cloneGroupMembershipStatement } from "#db/groups/statements.ts";
 import { groupListings } from "#db/groups/table.ts";
 import {
-  cloneGroupMembershipStatement,
   generateUniqueGroupSlug,
   getGroupBySlugIndex,
   getGroupPackagePrices,
