@@ -6,23 +6,24 @@ import type { LIMIT_ENTRIES } from "#shared/limits.ts";
 import type { RuntimeInfo } from "#shared/runtime.ts";
 import type { Theme } from "#types";
 
+/** Config-source status shared by the Apple Wallet and Google Wallet debug cards. */
+export type WalletDebugConfig = {
+  dbConfigured: boolean;
+  envConfigured: boolean;
+  source: string;
+};
+
 export type DebugPageState = {
-  appleWallet: {
-    dbConfigured: boolean;
-    envConfigured: boolean;
+  appleWallet: WalletDebugConfig & {
     passTypeId: string;
-    source: string;
     certValidation: {
       signingCert: string;
       signingKey: string;
       wwdrCert: string;
     };
   };
-  googleWallet: {
-    dbConfigured: boolean;
-    envConfigured: boolean;
+  googleWallet: WalletDebugConfig & {
     issuerId: string;
-    source: string;
     privateKeyValid: string;
   };
   payment: {

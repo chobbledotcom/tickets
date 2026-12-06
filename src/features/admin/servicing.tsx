@@ -89,10 +89,14 @@ const loadEditPage = async (
 ): Promise<string | null> => {
   const event = await getServicingEvent(id);
   if (!event) return null;
-  const [{ deletedHolds, listings }, costs] = await Promise.all([
-    getAllListings().then((all) => listingsForServicingEdit(all, event)),
+  const [allListings, costs] = await Promise.all([
+    getAllListings(),
     getServicingCosts(id),
   ]);
+  const { deletedHolds, listings } = listingsForServicingEdit(
+    allListings,
+    event,
+  );
   const costListingNames = await listingNamesByIds(
     unique(map((cost: ServicingCostRecord) => cost.listingId)(costs)),
   );

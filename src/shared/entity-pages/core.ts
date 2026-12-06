@@ -114,9 +114,15 @@ export const tabLinks = (
     })),
   )([...tabs]);
 
+/** Any action that can opt into the visually separated danger zone. */
+export interface DangerTagged {
+  /** Renders in the visually separated danger zone (delete, deactivate…). */
+  danger?: boolean;
+}
+
 /** Split an action list into the plain set and the danger zone, preserving
  * order within each. */
-export const splitActions = <A extends { danger?: boolean }>(
+export const splitActions = <A extends DangerTagged>(
   actions: readonly A[],
 ): { plain: A[]; danger: A[] } => ({
   danger: filter((action: A) => action.danger === true)([...actions]),

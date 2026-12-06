@@ -76,53 +76,69 @@ export type GroupAvailability = {
   groupIdsByListingId?: GroupIdsByListingId;
 };
 
-/** Options for the ticket page */
-export type TicketPageOptions = GroupAvailability & {
-  listings: TicketListing[];
-  slugs: string[];
-  error?: string;
-  dates?: string[];
-  /** Each daily listing's own bookable dates — the facts the render-time cart
-   * conflict rules read (see `#shared/booking/cart-conflicts.ts`). */
-  cartDateItems?: readonly CartDateItem[];
-  terms?: string | null;
-  questions?: QuestionWithAnswers[];
-  questionListingMap?: QuestionListingMap;
-  baseUrl?: string;
-  groupName?: string;
-  groupDescription?: string;
-  groupImage?: ItemImageColumns;
-  /** The header entity's images, shown as the shared CSS gallery above the
-   * form (empty ⇒ falls back to the single header image). */
-  galleryImages?: readonly Image[];
-  /** The reviews linked to the header entity, newest first. */
-  reviews?: readonly Review[];
+/** Render-path extras shared by the ticket page options and render context. */
+export type TicketRenderExtras = {
   /** Selected listing attributes, populated only on render paths. */
   attributesByListing?: ListingAttributesById;
+  baseUrl?: string;
   prefill?: BookingPrefill | undefined;
-  /** Override the <form action="…"> URL. Defaults to `/ticket/<slugs>`. */
-  actionUrl?: string;
-  /** Opt-in add-ons to offer below the questions. */
-  addOns?: AddOnOption[];
-  /** Whether to offer a promo-code field. */
-  promoCodesEnabled?: boolean;
-  /** A renewal page sells months of service: its listings price their counts
-   * by months per unit instead of tickets. Set for /renew renders, which carry
-   * the page's renewal context. */
-  renewal?: boolean;
-  /** Parent listing id → its children. Drives the per-parent child selector
-   * rendered under each parent row. */
-  childrenByParentId?: Map<number, TicketListing[]>;
-  /** Daily-child start dates for each parent day count. */
-  childDatesById?: ReadonlyMap<string, ChildDatesByDayCount>;
-  /** The package bundles sold on this page, in page order. Each package's
-   * members render under its own count selector instead of per-member
-   * quantities; listings outside every package keep their own controls. */
-  packages?: PagePackage[];
-  /** Remaining spots for package member groups. */
-  packageGroupRemainingByGroupId?: ReadonlyMap<number, number>;
-  packageMemberGroupIds?: ReadonlyMap<number, number[]>;
   /** The public site menu, shown above the form on a normal page and dropped
    * in iframe mode. Set only on the render path; absent ⇒ no menu. */
   nav?: PublicNavProps;
 };
+
+/** Optional display metadata shared by the ticket page options and shared context. */
+export type TicketDisplayFields = {
+  groupName?: string;
+  groupDescription?: string;
+  groupImage?: ItemImageColumns;
+  /** The reviews linked to the header entity, newest first. */
+  reviews?: readonly Review[];
+  /** Override the <form action="…"> URL. Defaults to `/ticket/<slugs>`. */
+  actionUrl?: string;
+  /** Whether to offer a promo-code field. */
+  promoCodesEnabled?: boolean;
+};
+
+/** Availability and gallery facts required on the shared context and optional on
+ * direct template renders. */
+export type TicketAvailabilityData = {
+  /** Each daily listing's own bookable dates — the facts the render-time cart
+   * conflict rules read (see `#shared/booking/cart-conflicts.ts`). */
+  cartDateItems: readonly CartDateItem[];
+  /** Daily-child start dates for each parent day count. */
+  childDatesById: ReadonlyMap<string, ChildDatesByDayCount>;
+  /** The header entity's images, shown as the shared CSS gallery above the
+   * form (empty ⇒ falls back to the single header image). */
+  galleryImages: readonly Image[];
+};
+
+/** Options for the ticket page */
+export type TicketPageOptions = GroupAvailability &
+  TicketRenderExtras &
+  TicketDisplayFields &
+  Partial<TicketAvailabilityData> & {
+    listings: TicketListing[];
+    slugs: string[];
+    error?: string;
+    dates?: string[];
+    terms?: string | null;
+    questions?: QuestionWithAnswers[];
+    questionListingMap?: QuestionListingMap;
+    /** Opt-in add-ons to offer below the questions. */
+    addOns?: AddOnOption[];
+    /** A renewal page sells months of service: its listings price their counts
+     * by months per unit instead of tickets. Set for /renew renders, which carry
+     * the page's renewal context. */
+    renewal?: boolean;
+    /** Parent listing id → its children. Drives the per-parent child selector
+     * rendered under each parent row. */
+    childrenByParentId?: Map<number, TicketListing[]>;
+    /** The package bundles sold on this page, in page order. Each package's
+     * members render under its own count selector instead of per-member
+     * quantities; listings outside every package keep their own controls. */
+    packages?: PagePackage[];
+    /** Remaining spots for package member groups. */
+    packageGroupRemainingByGroupId?: ReadonlyMap<number, number>;
+    packageMemberGroupIds?: ReadonlyMap<number, number[]>;
+  };

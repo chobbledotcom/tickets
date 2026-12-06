@@ -11,19 +11,6 @@
       ]
     }
   ],
-  "src/features/admin/attendee-logistics.ts": [
-    {
-      "path": [
-        {
-          "name": "LogisticsFormErrors"
-        }
-      ],
-      "fields": [
-        "addressError",
-        "locationError"
-      ]
-    }
-  ],
   "src/shared/catalog-transfer/schema.ts": [
     {
       "path": [
@@ -203,37 +190,6 @@
       ]
     }
   ],
-  "src/features/public/types.ts": [
-    {
-      "path": [
-        {
-          "name": "TicketCtx"
-        }
-      ],
-      "fields": [
-        "attributesByListing",
-        "baseUrl",
-        "nav",
-        "prefill"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "TicketSharedContext"
-        }
-      ],
-      "fields": [
-        "cartDateItems",
-        "childDatesById",
-        "galleryImages",
-        "groupDescription",
-        "groupImage",
-        "groupName",
-        "promoCodesEnabled"
-      ]
-    }
-  ],
   "src/shared/accounting/store.ts": [
     {
       "path": [
@@ -279,18 +235,6 @@
       ]
     }
   ],
-  "src/shared/admin-surface/definitions.ts": [
-    {
-      "path": [
-        {
-          "name": "AdminSurfaceContext"
-        }
-      ],
-      "fields": [
-        "active"
-      ]
-    }
-  ],
   "src/shared/admin-surface/sections.ts": [
     {
       "path": [
@@ -331,28 +275,6 @@
       ]
     }
   ],
-  "src/shared/booking/cart-conflicts.ts": [
-    {
-      "path": [
-        {
-          "name": "CartDateItem"
-        }
-      ],
-      "fields": [
-        "name"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "CartLengthItem"
-        }
-      ],
-      "fields": [
-        "name"
-      ]
-    }
-  ],
   "src/shared/booking/option-demand.ts": [
     {
       "path": [
@@ -371,18 +293,6 @@
       ],
       "fields": [
         "dayCount"
-      ]
-    }
-  ],
-  "src/shared/boot-checks.ts": [
-    {
-      "path": [
-        {
-          "name": "BootCheck"
-        }
-      ],
-      "fields": [
-        "name"
       ]
     }
   ],
@@ -1923,100 +1833,6 @@
       "fields": [
         "listingDate",
         "listingLocation"
-      ]
-    }
-  ],
-  "src/ui/templates/admin/debug-state.ts": [
-    {
-      "path": [
-        {
-          "name": "DebugPageState"
-        },
-        {
-          "name": "appleWallet"
-        }
-      ],
-      "fields": [
-        "dbConfigured",
-        "envConfigured",
-        "source"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "DebugPageState"
-        },
-        {
-          "name": "googleWallet"
-        }
-      ],
-      "fields": [
-        "dbConfigured",
-        "envConfigured",
-        "source"
-      ]
-    }
-  ],
-  "src/ui/templates/admin/entity-pages.tsx": [
-    {
-      "path": [
-        {
-          "name": "ResolvedAction"
-        }
-      ],
-      "fields": [
-        "danger"
-      ]
-    }
-  ],
-  "src/ui/templates/admin/modifiers/links.tsx": [
-    {
-      "path": [
-        {
-          "name": "AnswerLinks"
-        },
-        {
-          "name": "options"
-        },
-        {
-          "way": "[]"
-        }
-      ],
-      "fields": [
-        "id",
-        "name"
-      ]
-    },
-    {
-      "path": [
-        {
-          "name": "ScopeLinks"
-        },
-        {
-          "name": "options"
-        },
-        {
-          "way": "[]"
-        }
-      ],
-      "fields": [
-        "active",
-        "id",
-        "name"
-      ]
-    }
-  ],
-  "src/ui/templates/admin/users.tsx": [
-    {
-      "path": [
-        {
-          "name": "UsersPageOpts"
-        }
-      ],
-      "fields": [
-        "error",
-        "success"
       ]
     }
   ]

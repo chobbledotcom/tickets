@@ -21,7 +21,6 @@ import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
 
 const baseContext = {
-  active: "/admin",
   adminLevel: "owner" as const,
   builder: false,
   enabledFeatures: DEFAULT_ENABLED_FEATURES,
@@ -118,10 +117,7 @@ describe("admin navigation", () => {
   });
 
   it("omits sections with no sub-navigation", () => {
-    const sections = visibleSections({
-      ...baseContext,
-      active: "/admin/ledger",
-    });
+    const sections = visibleSections(baseContext);
     assert(
       !sections.map((section) => section.topHref).includes("/admin/ledger"),
     );
@@ -163,7 +159,6 @@ describe("entityReturnPath", () => {
 describe("links a section hides", () => {
   const ownerContext = {
     ...baseContext,
-    active: "/admin/settings",
     enabledFeatures: setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true),
   };
 
@@ -196,7 +191,6 @@ describe("links a section hides", () => {
   it("hides a link the viewer's role cannot reach", () => {
     const editorLinks = visibleSections({
       ...ownerContext,
-      active: "/admin/listings",
       adminLevel: "editor",
     })
       .flatMap((section) => section.items)

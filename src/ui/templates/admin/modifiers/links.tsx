@@ -7,11 +7,12 @@
 
 import { t } from "#i18n";
 import {
+  type LinkableItem,
   LinkedItemsCheckboxes,
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
-import type { Modifier } from "#types";
+import type { Modifier, NamedRecord } from "#types";
 
 /** Each linkable scope kind → the form field its checkboxes post under and the
  * term key for its plural type name. Adding a scope kind is one self-contained
@@ -29,14 +30,14 @@ export type ScopeLinkKind = keyof typeof SCOPE_LINK_KINDS;
  * have no deactivated state, so they arrive already active. */
 export type ScopeLinks = {
   kind: ScopeLinkKind;
-  options: { id: number; name: string; active: boolean }[];
+  options: LinkableItem[];
   selected: number[];
 };
 
 /** Candidate answers and current links for an "answer"-triggered modifier.
  * Options are flattened across questions; each name reads "Question — Answer". */
 export type AnswerLinks = {
-  options: { id: number; name: string }[];
+  options: NamedRecord[];
   selected: number[];
 };
 

@@ -4,6 +4,7 @@
  */
 
 import { t } from "#i18n";
+import type { FlashFields } from "#shared/flash-fields.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
@@ -97,11 +98,9 @@ const usersTable = defineTable<DisplayUser>([
 /**
  * Admin user management page
  */
-export interface UsersPageOpts {
-  error?: string | undefined;
+export type UsersPageOpts = FlashFields & {
   inviteLink: string;
-  success?: string | undefined;
-}
+};
 
 export const adminUsersPage = (
   users: DisplayUser[],

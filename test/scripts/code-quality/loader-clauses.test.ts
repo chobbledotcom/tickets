@@ -34,4 +34,10 @@ describe("loader clause names", () => {
       ),
     ).toBe(false);
   });
+
+  it("detects destructured exports in a routerFromModule entry", () => {
+    const content =
+      'routerFromModule(\n  () => import("#routes/admin/api.ts"),\n  ({ adminApiRoutes }) => adminApiRoutes,\n),';
+    expect(isSymbolImported("adminApiRoutes", content)).toBe(true);
+  });
 });

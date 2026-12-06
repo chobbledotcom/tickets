@@ -7,6 +7,7 @@ import {
   PAYMENT_PROVIDER_IDS,
   PAYMENT_PROVIDERS,
   providerCheckoutFormOrigins,
+  providerCredentialKey,
   providerCurrencyBlock,
   providerWebhook,
   WEBHOOK_SIGNATURE_HEADERS,
@@ -154,6 +155,18 @@ describe("payment provider registry", () => {
         square: "squareAccessToken",
         stripe: "stripeSecretKey",
         sumup: "sumupApiKey",
+      });
+    });
+
+    it("names the settings key each provider's credential is stored under", () => {
+      expect(
+        Object.fromEntries(
+          PAYMENT_PROVIDER_IDS.map((id) => [id, providerCredentialKey(id)]),
+        ),
+      ).toEqual({
+        square: "square_access_token",
+        stripe: "stripe_secret_key",
+        sumup: "sumup_api_key",
       });
     });
 

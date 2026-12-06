@@ -83,7 +83,6 @@ describe("activity section", () => {
 describe("actions section", () => {
   const plain = [
     {
-      danger: false,
       descriptionKey: undefined,
       href: "/admin/x/refund",
       icon: "credit-card" as const,
@@ -92,7 +91,6 @@ describe("actions section", () => {
   ];
   const danger = [
     {
-      danger: true,
       descriptionKey: undefined,
       href: "/admin/x/delete",
       icon: "trash-2" as const,
@@ -130,7 +128,6 @@ describe("actions section", () => {
       actionsSection(
         [
           {
-            danger: false,
             descriptionKey: "attendee_form.price_hint",
             href: "/admin/x/merge",
             icon: undefined,

@@ -13,17 +13,21 @@ import { t } from "#i18n";
 import { nameList } from "#shared/name-list.ts";
 import { allReasons, type Reason } from "#shared/reasons.ts";
 
+/** Any cart item that can be named in a conflict message. */
+type NamedCartItem = { name: string };
+
 /** One page item and the start dates it can offer on its own. The id lets the
  * render path drop items whose names must stay hidden (concealed package
  * members) before any message names them. */
-export type CartDateItem = {
+export type CartDateItem = NamedCartItem & {
   id: number;
-  name: string;
   dates: readonly string[];
 };
 
 /** One page item and the booking lengths it supports on its own. */
-export type CartLengthItem = { name: string; dayCounts: readonly number[] };
+export type CartLengthItem = NamedCartItem & {
+  dayCounts: readonly number[];
+};
 
 /** What the conflict rules read: each item's own dates and booking lengths,
  * before the page narrows them to what all items share. */
@@ -33,7 +37,7 @@ export type CartFacts = {
 };
 
 /** Each name quoted for a sentence: 'Hall', 'Boat' and 'Marquee'. */
-const quotedNames = (items: readonly { name: string }[]): string =>
+const quotedNames = (items: readonly NamedCartItem[]): string =>
   nameList(items.map((item) => `'${item.name}'`));
 
 /** True when several items each offer something but nothing suits them all. */
@@ -45,7 +49,7 @@ const nothingShared = <T>(offers: readonly (readonly T[])[]): boolean =>
 /** A "nothing shared" rule: every item offers choices of its own, but no
  * single choice works for all of them. */
 const nothingSharedRule =
-  <Item extends { name: string }, Offer>(
+  <Item extends NamedCartItem, Offer>(
     itemsOf: (facts: CartFacts) => readonly Item[],
     offersOf: (item: Item) => readonly Offer[],
     message: (names: string) => string,
