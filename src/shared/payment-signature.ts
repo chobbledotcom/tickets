@@ -13,6 +13,7 @@
  */
 
 import { constantTimeEqualBytes, hmacHashSync } from "#crypto/hashing.ts";
+import { PACKED_FIELD, sessionFieldsWhere } from "#shared/session-metadata.ts";
 
 /** The logical checkout metadata a price signature is computed over — every
  *  field optional, since any may be omitted at signing or "" at verification. */
@@ -24,9 +25,8 @@ const PRICE_SIG_VERSION = "v2";
 
 /** Metadata keys excluded from the signed payload (see module doc). */
 const UNSIGNED_KEYS: ReadonlySet<string> = new Set([
-  "_origin",
-  "price_proof",
-  "b",
+  ...sessionFieldsWhere((spec) => !spec.signed),
+  PACKED_FIELD,
 ]);
 
 /**

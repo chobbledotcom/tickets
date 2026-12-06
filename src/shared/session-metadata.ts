@@ -13,49 +13,120 @@ import type {
 import { stringRecordSchema } from "#shared/validation/stored-json.ts";
 import { isRecord } from "#types";
 
-/** The small fields that a Square checkout can carry packed into one `b`
- * entry. The webhook reads them back to the top level. */
-const PACKED_KEYS = [
-  "phone",
-  "date",
-  "day_count",
-  "reservation_amount",
-  "tax_policy",
-  "balance_attendee_id",
-  "site_token_index",
-] as const;
+type SessionField = keyof SessionMetadata;
 
+/** Rules for one field of {@link SessionMetadata}. `optional` must match
+ * whether the type permits `undefined`, so a new or changed field on
+ * `SessionMetadata` fails typecheck until this table names it. */
+type SessionFieldSpec<Key extends SessionField = SessionField> = {
+  readonly optional: undefined extends SessionMetadata[Key] ? true : false;
+  readonly packed: boolean;
+  readonly receipt: boolean;
+  readonly signed: boolean;
+};
+
+type SessionFieldTable = {
+  readonly [Key in SessionField]: SessionFieldSpec<Key>;
+};
+
+/** Total field table for {@link SessionMetadata}. Every field list derives
+ * from this one record. */
 /* jscpd:ignore-start -- static data, not code */
-/** Every field of the logical metadata, by its name. */
-const METADATA_FIELDS = [
-  "_origin",
-  "address",
-  "allocations",
-  "answer_ids",
-  "balance_attendee_id",
-  "bundle",
-  "date",
-  "day_count",
-  "email",
-  "items",
-  "listing",
-  "modifiers",
-  "name",
-  "phone",
-  "price_proof",
-  "reservation_amount",
-  "site_token_index",
-  "special_instructions",
-  "tax_policy",
-  "text_answer_ids",
-  "thank_you_url",
-] as const satisfies readonly (keyof SessionMetadata)[];
+const SESSION_FIELDS: SessionFieldTable = {
+  _origin: { optional: false, packed: false, receipt: true, signed: false },
+  _receipt: { optional: true, packed: false, receipt: false, signed: true },
+  address: { optional: false, packed: false, receipt: false, signed: true },
+  allocations: { optional: false, packed: false, receipt: true, signed: true },
+  answer_ids: { optional: false, packed: false, receipt: false, signed: true },
+  balance_attendee_id: {
+    optional: false,
+    packed: true,
+    receipt: true,
+    signed: true,
+  },
+  bundle: { optional: false, packed: false, receipt: false, signed: true },
+  checkout_text_answers: {
+    optional: true,
+    packed: false,
+    receipt: false,
+    signed: true,
+  },
+  date: { optional: false, packed: true, receipt: false, signed: true },
+  day_count: { optional: false, packed: true, receipt: false, signed: true },
+  email: { optional: false, packed: false, receipt: false, signed: true },
+  items: { optional: false, packed: false, receipt: true, signed: true },
+  listing: { optional: false, packed: false, receipt: false, signed: true },
+  modifiers: { optional: false, packed: false, receipt: false, signed: true },
+  name: { optional: false, packed: false, receipt: false, signed: true },
+  phone: { optional: false, packed: true, receipt: false, signed: true },
+  price_proof: {
+    optional: false,
+    packed: false,
+    receipt: false,
+    signed: false,
+  },
+  reservation_amount: {
+    optional: false,
+    packed: true,
+    receipt: false,
+    signed: true,
+  },
+  site_token_index: {
+    optional: false,
+    packed: true,
+    receipt: false,
+    signed: true,
+  },
+  special_instructions: {
+    optional: false,
+    packed: false,
+    receipt: false,
+    signed: true,
+  },
+  tax_policy: { optional: false, packed: true, receipt: false, signed: true },
+  text_answer_ids: {
+    optional: false,
+    packed: false,
+    receipt: false,
+    signed: true,
+  },
+  thank_you_url: {
+    optional: false,
+    packed: false,
+    receipt: true,
+    signed: true,
+  },
+};
 /* jscpd:ignore-end */
 
-type MetadataField = (typeof METADATA_FIELDS)[number];
+const SESSION_FIELD_ENTRIES = Object.entries(SESSION_FIELDS) as readonly [
+  SessionField,
+  SessionFieldSpec,
+][];
+
+/** Every logical metadata field whose entry in {@link SESSION_FIELDS} matches. */
+export const sessionFieldsWhere = (
+  keep: (spec: SessionFieldSpec) => boolean,
+): readonly SessionField[] =>
+  SESSION_FIELD_ENTRIES.filter(([, spec]) => keep(spec)).map(
+    ([field]) => field,
+  );
+
+/** Every logical metadata field name. */
+const METADATA_FIELDS = sessionFieldsWhere(() => true);
+
+/** The small fields that a Square checkout can carry packed into one `b`
+ * entry. The webhook reads them back to the top level. */
+const PACKED_KEYS = sessionFieldsWhere((spec) => spec.packed);
+
+/** The fields that a settled order receipt keeps. Every field that names the
+ * buyer, holds what they wrote or picked, or proves the price goes. */
+const RECEIPT_FIELDS: ReadonlySet<string> = new Set(
+  sessionFieldsWhere((spec) => spec.receipt),
+);
 
 /** The single metadata key the packed small fields are stored under. */
-const PACKED_FIELD = "b";
+export const PACKED_FIELD = "b";
 
 /** One packed field as an entry, or no entry when its value is not text. */
 const textEntry = (key: string, value: unknown): [string, string][] =>
@@ -63,7 +134,7 @@ const textEntry = (key: string, value: unknown): [string, string][] =>
 
 /** The packed fields that a `b` entry holds. Only text values count. */
 const collectPackedFields = (
-  readValue: (key: (typeof PACKED_KEYS)[number]) => unknown,
+  readValue: (key: SessionField) => unknown,
 ): Record<string, string> =>
   Object.fromEntries(
     PACKED_KEYS.flatMap((key) => textEntry(key, readValue(key))),
@@ -96,64 +167,34 @@ export const hasRequiredSessionMetadata = (
   return !!metadata.bundle || (!!metadata.name && !!metadata.items);
 };
 
+/** One extracted logical metadata entry, or none for an absent optional field. */
+const extractedEntry = (
+  key: SessionField,
+  packed: Partial<Record<string, string>>,
+  metadata: Readonly<Partial<Record<string, string>>>,
+): [string, string][] => {
+  const value = packed[key] || metadata[key];
+  if (!SESSION_FIELDS[key].optional) return [[key, value ?? ""]];
+  return value === undefined ? [] : [[key, value]];
+};
+
 /**
  * Turn provider metadata into the one shape that the app and the price check
  * read. The small fields packed into `b` move back to the top level first. A
- * field that the checkout left out, or that a malformed `b` lost, reads as "".
+ * required field that the checkout left out, or that a malformed `b` lost,
+ * reads as "". An absent optional field stays omitted.
  */
 export const extractSessionMetadata = (
   metadata: Readonly<Partial<Record<string, string>>>,
 ): ValidatedPaymentSession["metadata"] => {
   const raw = metadata[PACKED_FIELD];
   const packed = raw ? parsePackedFields(raw) : {};
-  const fields = Object.fromEntries(
-    METADATA_FIELDS.map((key) => [key, packed[key] || metadata[key] || ""]),
-  ) as Record<MetadataField, string>;
-  const receipt = metadata._receipt;
-  const text = metadata.checkout_text_answers;
-  return {
-    ...fields,
-    ...(receipt === undefined ? {} : { _receipt: receipt }),
-    ...(text === undefined ? {} : { checkout_text_answers: text }),
-  };
+  return Object.fromEntries(
+    METADATA_FIELDS.flatMap((key) => extractedEntry(key, packed, metadata)),
+  ) as SessionMetadata;
 };
 
 type CheckoutRecord = Readonly<Record<string, string>>;
-
-/** Whether the receipt of a settled order keeps each order field. It keeps
- * what a replay or the buyer's return page reads. Every field that names the
- * buyer, holds what they wrote or picked, or proves the price goes. */
-/* jscpd:ignore-start -- static data, not code */
-const RECEIPT_KEEPS: Record<keyof SessionMetadata, boolean> = {
-  _origin: true,
-  _receipt: false,
-  address: false,
-  allocations: true,
-  answer_ids: false,
-  balance_attendee_id: true,
-  bundle: false,
-  checkout_text_answers: false,
-  date: false,
-  day_count: false,
-  email: false,
-  items: true,
-  listing: false,
-  modifiers: false,
-  name: false,
-  phone: false,
-  price_proof: false,
-  reservation_amount: false,
-  site_token_index: false,
-  special_instructions: false,
-  tax_policy: false,
-  text_answer_ids: false,
-  thank_you_url: true,
-};
-/* jscpd:ignore-end */
-
-const RECEIPT_FIELDS: readonly string[] = Object.entries(RECEIPT_KEEPS)
-  .filter(([, keeps]) => keeps)
-  .map(([field]) => field);
 
 /** The field that marks a record as a receipt. An order never holds it. */
 const RECEIPT_MARK = "_receipt";
@@ -163,10 +204,10 @@ const RECEIPT_MARK = "_receipt";
 export const receiptRecord = (
   record: CheckoutRecord,
 ): Record<string, string> => ({
-  ...Object.fromEntries(
-    Object.entries(record).filter(([field]) => RECEIPT_FIELDS.includes(field)),
-  ),
   [RECEIPT_MARK]: "1",
+  ...Object.fromEntries(
+    Object.entries(record).filter(([field]) => RECEIPT_FIELDS.has(field)),
+  ),
 });
 
 /** Whether a sealed record is a receipt. A receipt has no buyer in it, so it

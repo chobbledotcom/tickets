@@ -3,8 +3,11 @@ import { it as test } from "@std/testing/bdd";
 import {
   parsePriceProof,
   signPrice,
+  verifiedPriceTotalOrNull,
   verifyPrice,
+  withPriceProof,
 } from "#shared/payment-signature.ts";
+import { sessionFieldsWhere } from "#shared/session-metadata.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const TOTAL = 4500;
@@ -184,12 +187,38 @@ describeWithEnv("payment price signature", { encryptionKey: true }, () => {
     });
   }
 
+  test("tampering any signed session metadata field invalidates the signature", async () => {
+    const base = baseMeta();
+    const original = await signPrice(base, TOTAL);
+    const unsigned = new Set(["_origin", "price_proof"]);
+    for (const field of sessionFieldsWhere(() => true)) {
+      if (unsigned.has(field)) continue;
+      const tampered = baseMeta({ [field]: `${base[field] ?? ""}-tampered` });
+      expect(await verifyPrice(tampered, TOTAL, original)).toBe(false);
+    }
+  });
+
   for (const [key, override] of excludedKeys) {
     test(`changing the unsigned ${key} keeps the signature valid`, async () => {
       const original = await signPrice(baseMeta(), TOTAL);
       expect(await verifyPrice(baseMeta(override), TOTAL, original)).toBe(true);
     });
   }
+
+  test("withPriceProof attaches a proof that verifiedPriceTotalOrNull accepts, and rejects tampered or malformed proofs", async () => {
+    const proven = withPriceProof(baseMeta(), TOTAL);
+    const signed = { ...proven, price_proof: String(proven.price_proof) };
+    expect(await verifiedPriceTotalOrNull(signed)).toBe(TOTAL);
+    expect(
+      await verifiedPriceTotalOrNull({
+        ...signed,
+        email: "tampered@example.com",
+      }),
+    ).toBeNull();
+    expect(
+      await verifiedPriceTotalOrNull({ ...baseMeta(), price_proof: "" }),
+    ).toBeNull();
+  });
 
   test("fuzz: every metadata set round-trips and any single mutation fails", async () => {
     const rand = lcg(20260618);

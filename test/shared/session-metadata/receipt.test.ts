@@ -4,12 +4,15 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { isReceiptRecord, receiptRecord } from "#shared/session-metadata.ts";
-import { blankMetadata } from "#test-utils/session-metadata.ts";
+import {
+  isReceiptRecord,
+  receiptRecord,
+  sessionFieldsWhere,
+} from "#shared/session-metadata.ts";
 
 /** Every order field, each holding a value that names it. */
 const EVERY_FIELD = Object.fromEntries(
-  Object.keys(blankMetadata).map((field) => [field, `value of ${field}`]),
+  sessionFieldsWhere(() => true).map((field) => [field, `value of ${field}`]),
 );
 
 describe("the receipt of a settled order", () => {

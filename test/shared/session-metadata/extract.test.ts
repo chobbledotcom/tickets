@@ -3,8 +3,37 @@
 
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
-import { extractSessionMetadata } from "#shared/session-metadata.ts";
+import {
+  extractSessionMetadata,
+  sessionFieldsWhere,
+} from "#shared/session-metadata.ts";
 import { wireMetadata } from "#test-utils/payment-session.ts";
+
+/* jscpd:ignore-start -- static data, not code */
+const BLANK_REQUIRED_FIELDS = {
+  _origin: "",
+  address: "",
+  allocations: "",
+  answer_ids: "",
+  balance_attendee_id: "",
+  bundle: "",
+  date: "",
+  day_count: "",
+  email: "",
+  items: "",
+  listing: "",
+  modifiers: "",
+  name: "",
+  phone: "",
+  price_proof: "",
+  reservation_amount: "",
+  site_token_index: "",
+  special_instructions: "",
+  tax_policy: "",
+  text_answer_ids: "",
+  thank_you_url: "",
+};
+/* jscpd:ignore-end */
 
 describe("extractSessionMetadata", () => {
   test("keeps present fields, and reads absent ones as empty", () => {
@@ -55,5 +84,32 @@ describe("extractSessionMetadata", () => {
       wireMetadata({ email: "x@x.com", items: "[]", name: "X" }),
     );
     expect(extracted.site_token_index).toBe("");
+  });
+
+  test("fills every required field as empty and omits absent optional fields", () => {
+    expect(extractSessionMetadata({})).toEqual(BLANK_REQUIRED_FIELDS);
+  });
+
+  test("keeps optional fields when present, including empty text", () => {
+    const withOptionals = extractSessionMetadata({
+      _receipt: "1",
+      checkout_text_answers: '{"booking":"hi"}',
+    });
+    expect(withOptionals._receipt).toBe("1");
+    expect(withOptionals.checkout_text_answers).toBe('{"booking":"hi"}');
+
+    const withEmpty = extractSessionMetadata({
+      _receipt: "",
+      checkout_text_answers: "",
+    });
+    expect(withEmpty._receipt).toBe("");
+    expect(withEmpty.checkout_text_answers).toBe("");
+  });
+
+  test("excludes only _origin and price_proof from the signed fields", () => {
+    expect(sessionFieldsWhere((spec) => !spec.signed)).toEqual([
+      "_origin",
+      "price_proof",
+    ]);
   });
 });
