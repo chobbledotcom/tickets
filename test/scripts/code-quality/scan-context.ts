@@ -176,9 +176,9 @@ export const collectLineViolations = (
 };
 
 /**
- * Scan src and test files line by line, collecting violations via a detector.
- * Test code is held to the same line-level standards as production code.
- * Returns the combined violation list.
+ * Scan src and test `.ts` and `.tsx` files line by line, collecting violations
+ * via a detector. Test code is held to the same line-level standards as
+ * production code. Returns the combined violation list.
  */
 export const scanSourceLines = async (
   detect: (
@@ -187,11 +187,18 @@ export const scanSourceLines = async (
     lineNum: number,
   ) => string | null,
 ): Promise<string[]> => {
-  const { srcFiles, srcContents, testFiles, testContents } =
-    await ensureLoaded();
+  const {
+    allTsxContents,
+    allTsxFiles,
+    srcContents,
+    srcFiles,
+    testContents,
+    testFiles,
+  } = await ensureLoaded();
   return [
     ...collectLineViolations(srcFiles, srcContents, detect),
     ...collectLineViolations(testFiles, testContents, detect),
+    ...collectLineViolations(allTsxFiles, allTsxContents, detect),
   ];
 };
 

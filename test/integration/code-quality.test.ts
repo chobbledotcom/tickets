@@ -83,14 +83,16 @@ const PLAIN_SQL_TEXT_FILES = [
   "shared/db/migrations/2026-07-06_listing_attendees_end_start_index.ts",
 ];
 
-/** Runs one per-file detector over every src file and fails on any finding, so
- *  a rule only has to name its detector and allow-list. */
+/** Runs one per-file detector over every src `.ts` and `.tsx` file and fails
+ *  on any finding, so a rule only has to name its detector and allow-list. */
 const expectNoSrcViolations = async (
   detect: (relativePath: string, content: string) => readonly string[],
 ): Promise<void> => {
-  const { srcFiles, srcContents } = await ensureLoaded();
-  const violations = srcFiles.flatMap((file) =>
-    detect(getRelativePath(file), srcContents.get(file)!),
+  const { srcContents, srcFiles, srcTsxContents, srcTsxFiles } =
+    await ensureLoaded();
+  const contents = new Map([...srcContents, ...srcTsxContents]);
+  const violations = [...srcFiles, ...srcTsxFiles].flatMap((file) =>
+    detect(getRelativePath(file), contents.get(file)!),
   );
   expect(violations).toEqual([]);
 };
@@ -119,10 +121,11 @@ describe("code quality", () => {
 
   describe("SQL is written with the sql tag", () => {
     it("no source file writes SQL text or a placeholder in a plain string", async () => {
-      const { srcFiles, srcContents } = await ensureLoaded();
+      const { srcContents, srcFiles, srcTsxContents, srcTsxFiles } =
+        await ensureLoaded();
       const violations = findSqlTagViolationsIn(
-        srcFiles,
-        srcContents,
+        [...srcFiles, ...srcTsxFiles],
+        new Map([...srcContents, ...srcTsxContents]),
         getRelativePath,
         PLAIN_SQL_TEXT_FILES,
       );

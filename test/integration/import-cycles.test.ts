@@ -1,5 +1,5 @@
 /**
- * Holds `src/` at the rings of modules it already carries.
+ * Verifies that `src/` carries no module import cycles.
  *
  * A ring of modules that import each other is a standing hazard: whichever
  * module the runtime evaluates second reads a name the first has not reached
@@ -7,14 +7,8 @@
  * initialization". Which module loses that race depends on the entry point, so
  * a ring can pass the whole Deno suite and take every Cucumber spec down.
  *
- * The rings below are the ones this tree had when the check arrived. **The
- * list only shrinks.** A ring that is not on it fails, and an entry that
- * matches nothing any more fails too, so breaking a ring has to take its entry
- * with it.
- *
  * The detector lives in `test/scripts/code-quality/import-cycles.ts` and is
- * proven with crafted trees in its own test — this file is only the "is the
- * live codebase clean?" half, which is why the list sits here.
+ * proven with crafted trees in its own test — this file checks the live tree.
  */
 
 import { dirname, join, relative } from "node:path";
@@ -30,10 +24,6 @@ import {
 } from "#test/scripts/code-quality/import-cycles.ts";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-
-/** Every ring `src/` carries today, each sorted, and the rings in the order
- *  the detector reports them. Each says why it is still standing. */
-const KNOWN_RINGS: string[][] = [];
 
 /** The alias table, read the way the import check reads it. */
 const readAliases = async (): Promise<Alias[]> => {
@@ -54,28 +44,8 @@ const readSource = async (): Promise<SourceFile[]> => {
 };
 
 describe("import cycles", () => {
-  it("src carries only the rings already recorded here", async () => {
+  it("src carries no module import cycles", async () => {
     const [files, aliases] = await Promise.all([readSource(), readAliases()]);
-    expect(importCycles(modulesOf(files, aliases))).toEqual(KNOWN_RINGS);
-  });
-
-  it("a recorded ring carries only the edges it was recorded with", async () => {
-    // The ring list names each ring's members, but a ring can gain an edge —
-    // and with it a shorter path around — without gaining a member, which the
-    // members alone cannot say. So the edges between recorded members are held
-    // here too: a new edge inside a ring fails, exactly as a new ring does.
-    const [files, aliases] = await Promise.all([readSource(), readAliases()]);
-    const loads = new Map(
-      modulesOf(files, aliases).map((module) => [module.path, module.loads]),
-    );
-    const edges = KNOWN_RINGS.flatMap((ring) => {
-      const members = new Set(ring);
-      return ring.flatMap((from) =>
-        (loads.get(from) ?? [])
-          .filter((to) => members.has(to))
-          .map((to) => `${from} -> ${to}`),
-      );
-    }).sort();
-    expect(edges).toEqual([]);
+    expect(importCycles(modulesOf(files, aliases))).toEqual([]);
   });
 });

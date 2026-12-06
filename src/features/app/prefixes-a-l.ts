@@ -14,9 +14,9 @@ import { defineRoutes } from "#routes/router.ts";
 import type { PrefixSpec } from "./prefix-fold.ts";
 import {
   apiPrefixHandler,
-  contactPrefixHandler,
   customCssPrefixHandler,
   feedRoutes,
+  getPostRoute,
   legacyEventsRedirectHandler,
   publicPageRoute,
   requirePublicSiteGet,
@@ -121,7 +121,12 @@ export const PREFIXES_A_L = {
   // Contact form submission sends an email to the business address.
   contact: {
     gate: requirePublicSiteGet("/contact"),
-    handler: contactPrefixHandler,
+    handler: getPostRoute(
+      () => import("#routes/public/pages.ts"),
+      "handlePublicContact",
+      "handlePublicContactSubmit",
+      "contact",
+    ),
     messageGroups: publicMessageGroups("contact", "public-site", "validation"),
     settings: [...PUBLIC_NAV_SETTINGS, CONFIG_KEYS.COUNTRY, ...EMAIL_SETTINGS],
   },

@@ -32,12 +32,5 @@ export const ALLOWED_TEST_HOOKS: string[] = [
   // Lower-level deploy primitive: exposed so unit tests can test asset-URL → deploy in isolation
   // without going through the full fetchAndDownloadRelease path used by deployLatestReleaseToScript.
   "shared/update.ts:deployRelease",
-  // Route map used by API documentation tests (production uses via createRouter)
-  "features/admin/api.ts:adminApiRoutes",
-  // Reached in production through a public page handler:
-  // features/app/prefix-handlers.ts dynamically imports the pages module and
-  // picks the handler off the namespace object, which the named-clause scanner
-  // cannot see.
-  "features/public/pages.ts:handlePublicContactSubmit",
 ];
 /* jscpd:ignore-end */
