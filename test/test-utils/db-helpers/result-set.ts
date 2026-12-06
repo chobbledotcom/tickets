@@ -8,14 +8,16 @@ import type { Client, ResultSet, Row, Value } from "@libsql/client";
 export const stubResultSet = (
   rows: Record<string, unknown>[],
   rowsAffected = 0,
-): ResultSet => ({
-  columns: [],
-  columnTypes: [],
-  lastInsertRowid: undefined,
-  rows: rows.map((record) => Object.assign([] as Value[], record) as Row),
-  rowsAffected,
-  toJSON: () => ({}),
-});
+): ResultSet => {
+  const result: Partial<ResultSet> = {
+    columns: [],
+    columnTypes: [],
+    lastInsertRowid: undefined,
+    rows: rows.map((record) => Object.assign([] as Value[], record) as Row),
+    rowsAffected,
+  };
+  return result as ResultSet;
+};
 
 /** A minimal libsql ResultSet for stubbed execute/batch calls. */
 export const emptyResultSet = (): ResultSet => stubResultSet([]);

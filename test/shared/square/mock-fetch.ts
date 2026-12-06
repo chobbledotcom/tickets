@@ -24,10 +24,7 @@ export const installMockFetch = (
   return {
     get calls(): FetchCall[] {
       return mockFetch.calls.map((call) => ({
-        args: [
-          String(call.args[0]),
-          (call.args[1] ?? {}) as FetchCall["args"][1],
-        ],
+        args: [String(call.args[0]), call.args[1] as FetchCall["args"][1]],
       }));
     },
   };
