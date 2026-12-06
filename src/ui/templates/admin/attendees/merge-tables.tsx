@@ -4,18 +4,18 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
-import {
-  bookingConflictLabel,
-  hasBookingConflicts,
-  itemBookingKey,
-  nonConflictAnswerLabel,
-} from "#shared/merge/attendee-merge.ts";
 import type {
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
   AttendeeMergeDiffBookingItem,
   AttendeeMergeDiffPiiField,
 } from "#shared/merge/attendee-merge-types.ts";
+import {
+  bookingConflictLabel,
+  hasBookingConflicts,
+  itemBookingKey,
+  nonConflictAnswerLabel,
+} from "#shared/merge/diff-rules.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {
   defineTable,

@@ -2,13 +2,13 @@
 import { expect } from "@std/expect";
 import { describe, it as test } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { validateAttendeeMergeDecision } from "#shared/merge/attendee-merge.ts";
 import type {
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
   AttendeeMergeDiffBookingItem,
 } from "#shared/merge/attendee-merge-types.ts";
+import { validateAttendeeMergeDecision } from "#shared/merge/diff-rules.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookingRow } from "#test-utils/factories.ts";
 

@@ -184,13 +184,13 @@ src/ui/templates/admin/images.tsx::imageEditBody~0yyu6ex  0 → 1 audited:01pyjl
 # value type here is "object" or undefined — an object is always truthy, and
 # undefined falls through to the RHS for both. (Source-side mirror at :245
 # holds the same type.)
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:1gf9kdn # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:1gf9kdn # same as :245 — Map<number,object>.get returns undefined or a truthy object
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:1gf9kdn # questionTextMap.get returns undefined or a truthy validated question string
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:1gf9kdn # sa?.answerId is undefined or a positive id, never 0
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:1gf9kdn # sa?.answerText is undefined or a non-empty validated answer string
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:1gf9kdn # ta?.answerId is undefined or a positive id, never 0
-src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?? → || audited:1gf9kdn # ta?.answerText is undefined or a non-empty validated answer string
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.ta~09unqn1  ?? → || audited:1gf9kdn # Map<number,object>.get returns undefined or a truthy object — ?? and || agree for both
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.sa~1ys4u6l  ?? → || audited:1gf9kdn # same as :245 — Map<number,object>.get returns undefined or a truthy object
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.questionText~0mw46ge  ?? → || audited:1gf9kdn # questionTextMap.get returns undefined or a truthy validated question string
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.sourceAnswerId~1uekb3w  ?? → || audited:1gf9kdn # sa?.answerId is undefined or a positive id, never 0
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.sourceAnswerText~1vp707e  ?? → || audited:1gf9kdn # sa?.answerText is undefined or a non-empty validated answer string
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.targetAnswerId~0z8l3en  ?? → || audited:1gf9kdn # ta?.answerId is undefined or a positive id, never 0
+src/shared/merge/diff-rules.ts::buildAnswerDiffItems.targetAnswerText~0jv7oux  ?? → || audited:1gf9kdn # ta?.answerText is undefined or a non-empty validated answer string
 
 
 # Attendee merge service (attendee-merge.ts) — `moneyReversalLegs`'s keyParts
@@ -205,8 +205,6 @@ src/shared/merge/attendee-merge.ts::buildAnswerDiffItems.targetAnswerText~0jv7ou
 # hash change can't surface via an idempotent-replay either; and no test or
 # production code queries the merged attendee's reversal legs by their
 # `event_group` value.
-src/shared/merge/attendee-merge.ts::moneyReversalLegs.keyParts~0ut5xv3  merge-unbill → "" audited:1gf9kdn # keyParts prefix feeds only the non-reversible event_group/reference hashes; never observed
-src/shared/merge/attendee-merge.ts::moneyReversalLegs.keyParts~05pepwi  merge-credit → "" audited:1gf9kdn # same as :725 — keyParts prefix feeds only the non-reversible hashes; never observed
 
 # i18n copy handling (shared/rebrand.ts + shared/i18n.ts) — the equivalent
 # survivors here were provably unobservable: needsIcu routes plain copy
