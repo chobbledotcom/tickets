@@ -49,7 +49,9 @@ const inputForCreate = (
 ): Result<ReviewInput> => {
   const input = createReviewInput(body, targetsOf(body.items));
   if (!input.ok) return input;
-  const link = externalLinkReference(body);
+  const externalId = body.external_id;
+  const sourceId = body.external_source_id;
+  const link = externalLinkReference(externalId, sourceId);
   if (!link.ok) return link;
   if (link.value === undefined) return input;
   if (session?.adminLevel !== "owner") {

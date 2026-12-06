@@ -90,12 +90,14 @@ export const requiredExternalId = (
 };
 
 /** The external id and source id that one body names, or none. */
-export const externalLinkReference = (body: Record<string, unknown>) => {
-  const { external_id: rawId, external_source_id: sourceId } = body;
-  if (rawId === undefined && sourceId === undefined) {
+export const externalLinkReference = (
+  externalId: unknown,
+  sourceId: unknown,
+) => {
+  if (externalId === undefined && sourceId === undefined) {
     return okResult(undefined);
   }
-  if (rawId === undefined || sourceId === undefined) {
+  if (externalId === undefined || sourceId === undefined) {
     return errorResult("external_source_id and external_id go together");
   }
   if (typeof sourceId !== "number" || !isPositiveSafeInteger(sourceId)) {
@@ -103,10 +105,10 @@ export const externalLinkReference = (body: Record<string, unknown>) => {
       "external_source_id must be a whole number of 1 or more",
     );
   }
-  const externalId = requiredExternalId(body);
-  return externalId.ok
-    ? okResult({ externalId: externalId.value, sourceId })
-    : externalId;
+  const checked = requiredExternalId({ external_id: externalId });
+  return checked.ok
+    ? okResult({ externalId: checked.value, sourceId })
+    : checked;
 };
 
 /** One link write: the record's kind, which one, and its id at the source. An
