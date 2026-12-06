@@ -3,81 +3,16 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   EXCLUSIONS_PATH,
-  LEGACY_PATH,
   RATCHET_GUIDE,
 } from "#scripts/check-coverage-exclusions/exclusion-ratchet.ts";
-import {
-  baseEntries,
-  ratchetExit,
-} from "#scripts/check-coverage-exclusions/ratchet-run.ts";
+import { ratchetExit } from "#scripts/check-coverage-exclusions/ratchet-run.ts";
 import { capturedCheckOutput } from "#test-utils/check-script.ts";
 import { gitShow, holds, lsTree, stubRun } from "#test-utils/git-stub.ts";
 
 const module = (entries: string[]): string =>
   `${entries.map((entry) => `  "${entry}",`).join("\n")}\n`;
 
-describe("baseEntries", () => {
-  it("reads the data module at the merge base", async () => {
-    const run = stubRun({
-      [lsTree("base123", EXCLUSIONS_PATH)]: holds(EXCLUSIONS_PATH),
-      [gitShow("base123", EXCLUSIONS_PATH)]: {
-        code: 0,
-        stdout: module(["src/a.ts"]),
-      },
-    });
-    expect(await baseEntries(run, "base123")).toEqual(["src/a.ts"]);
-  });
-
-  it("falls back to the gate module the list moved out of", async () => {
-    const run = stubRun({
-      [lsTree("base123", EXCLUSIONS_PATH)]: {
-        code: 0,
-        stdout: "",
-      },
-      [lsTree("base123", LEGACY_PATH)]: holds(LEGACY_PATH),
-      [gitShow("base123", LEGACY_PATH)]: {
-        code: 0,
-        stdout: module(["src/old.ts"]),
-      },
-    });
-    expect(await baseEntries(run, "base123")).toEqual(["src/old.ts"]);
-  });
-
-  it("answers an empty base when neither file exists there", async () => {
-    const run = stubRun({
-      [lsTree("base123", EXCLUSIONS_PATH)]: { code: 0, stdout: "" },
-      [lsTree("base123", LEGACY_PATH)]: { code: 0, stdout: "" },
-    });
-    expect(await baseEntries(run, "base123")).toEqual([]);
-  });
-
-  it("surfaces a probe failure that is not a missing path", async () => {
-    const run = stubRun({
-      [lsTree("base123", EXCLUSIONS_PATH)]: {
-        code: 128,
-        stderr: "fatal: bad object base123",
-        stdout: "",
-      },
-    });
-    await expect(baseEntries(run, "base123")).rejects.toThrow(/bad object/);
-  });
-
-  it("surfaces a read failure after the path checks out", async () => {
-    const run = stubRun({
-      [lsTree("base123", EXCLUSIONS_PATH)]: holds(EXCLUSIONS_PATH),
-      [gitShow("base123", EXCLUSIONS_PATH)]: {
-        code: 128,
-        stderr: "fatal: bad object base123",
-        stdout: "",
-      },
-    });
-    await expect(baseEntries(run, "base123")).rejects.toThrow(/bad object/);
-  });
-});
-
 describe("ratchetExit", () => {
-  const output = capturedCheckOutput();
-
   const HIDDEN_HEAD = [
     "export const COVERAGE_EXCLUSIONS = [",
     '  "src/a.ts",',
@@ -102,8 +37,8 @@ describe("ratchetExit", () => {
     head: string[],
     base: string[],
     runtime: readonly string[] = head,
-  ): Promise<number> => {
-    output.lines.length = 0;
+  ): Promise<{ code: number; lines: string[] }> => {
+    const output = capturedCheckOutput();
     const run = stubRun({
       "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
       [lsTree("base123", EXCLUSIONS_PATH)]: holds(EXCLUSIONS_PATH),
@@ -112,24 +47,46 @@ describe("ratchetExit", () => {
         stdout: module(base),
       },
     });
-    return ratchetExit(run, module(head), runtime, output);
+    return {
+      code: await ratchetExit(run, module(head), runtime, output),
+      lines: output.lines,
+    };
   };
 
   it("exits 0 and reports nothing added on a clean list", async () => {
-    expect(await exitFor(["src/a.ts"], ["src/a.ts"])).toBe(0);
-    expect(output.lines).toEqual([
+    const { code, lines } = await exitFor(["src/a.ts"], ["src/a.ts"]);
+    expect(code).toBe(0);
+    expect(lines).toEqual([
       "The coverage exclusion list adds nothing against origin/main.",
     ]);
   });
 
   it("exits 1 and names each added entry", async () => {
-    expect(await exitFor(["src/a.ts", "src/new.ts"], ["src/a.ts"])).toBe(1);
-    assertStringIncludes(output.lines.join("\n"), "src/new.ts");
-    assertStringIncludes(output.lines.join("\n"), RATCHET_GUIDE);
+    const { code, lines } = await exitFor(
+      ["src/a.ts", "src/new.ts"],
+      ["src/a.ts"],
+    );
+    expect(code).toBe(1);
+    assertStringIncludes(lines.join("\n"), "src/new.ts");
+    assertStringIncludes(lines.join("\n"), RATCHET_GUIDE);
+  });
+
+  it("treats a missing merge-base exclusions file as an empty list", async () => {
+    const run = stubRun({
+      "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
+      [lsTree("base123", EXCLUSIONS_PATH)]: { code: 0, stdout: "" },
+    });
+    expect(
+      await ratchetExit(
+        run,
+        module(["src/new.ts"]),
+        ["src/new.ts"],
+        capturedCheckOutput(),
+      ),
+    ).toBe(1);
   });
 
   it("fails loudly when an entry hides from the parser", async () => {
-    output.lines.length = 0;
     const run = stubRun({
       "git merge-base HEAD origin/main": { code: 0, stdout: "base123" },
       [gitShow("base123", EXCLUSIONS_PATH)]: {
@@ -138,21 +95,24 @@ describe("ratchetExit", () => {
       },
     });
     await expect(
-      ratchetExit(run, HIDDEN_HEAD, HIDDEN_RUNTIME, output),
+      ratchetExit(run, HIDDEN_HEAD, HIDDEN_RUNTIME, capturedCheckOutput()),
     ).rejects.toThrow(/could not read 1 exclusion entries.*src\/b\.ts/s);
   });
 
   it("fails loudly when origin/main is missing", async () => {
-    output.lines.length = 0;
     await expect(
-      ratchetExit(MISSING_MAIN, module([]), [], output),
+      ratchetExit(MISSING_MAIN, module([]), [], capturedCheckOutput()),
     ).rejects.toThrow(/git fetch origin main/);
   });
 
   it("names the missing origin/main before a hidden entry", async () => {
-    output.lines.length = 0;
     await expect(
-      ratchetExit(MISSING_MAIN, HIDDEN_HEAD, HIDDEN_RUNTIME, output),
+      ratchetExit(
+        MISSING_MAIN,
+        HIDDEN_HEAD,
+        HIDDEN_RUNTIME,
+        capturedCheckOutput(),
+      ),
     ).rejects.toThrow(/git fetch origin main/);
   });
 });

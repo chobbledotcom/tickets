@@ -67,7 +67,6 @@ const sessionPayment = async (
 };
 
 type SquareWebhookPayment =
-  | { readonly kind: "other" }
   | {
       readonly kind: "not_completed";
       readonly status: Exclude<SquarePaymentStatus, "COMPLETED">;
@@ -95,7 +94,6 @@ const minorUnitNumber = (amount: bigint | null | undefined): number | null =>
   typeof amount === "bigint" ? Number(amount) : null;
 
 const webhookPayment = (listing: WebhookEvent): SquareWebhookPayment => {
-  if (!listing.type.startsWith("payment.")) return { kind: "other" };
   const object = listing.data.object;
   const payment = webhookPaymentObject(object);
   const id = nonEmptyTextOrNull(payment.id);
@@ -271,7 +269,6 @@ export const squarePaymentProvider: PaymentProvider = {
     listing: WebhookEvent,
   ): Promise<WebhookSessionResult> {
     const payment = webhookPayment(listing);
-    if (payment.kind === "other") return null;
 
     // Skip non-completed payments to avoid unnecessary API calls
     if (payment.kind === "not_completed") {

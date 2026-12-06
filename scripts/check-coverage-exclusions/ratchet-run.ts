@@ -16,7 +16,6 @@ import {
 import {
   EXCLUSIONS_PATH,
   exclusionFindings,
-  LEGACY_PATH,
   parseExclusionEntries,
   RATCHET_GUIDE,
 } from "./exclusion-ratchet.ts";
@@ -42,14 +41,10 @@ const assertParseCoversRuntime = (
   }
 };
 
-/** The exclusion entries the merge base holds: from the data module, or from
- * the gate module the list moved out of. Neither file at the base means the
- * base carried no exclusions. */
-export const baseEntries: MergeBaseListReader = async (run, mergeBase) => {
-  const moved = await fileAtRevision(run, mergeBase, EXCLUSIONS_PATH);
-  if (moved !== undefined) return parseExclusionEntries(moved);
-  const legacy = await fileAtRevision(run, mergeBase, LEGACY_PATH);
-  return legacy === undefined ? [] : parseExclusionEntries(legacy);
+/** The exclusion entries the merge base holds, or none when the file is absent. */
+const baseEntries: MergeBaseListReader = async (run, mergeBase) => {
+  const base = await fileAtRevision(run, mergeBase, EXCLUSIONS_PATH);
+  return base === undefined ? [] : parseExclusionEntries(base);
 };
 
 /** Read HEAD's data module, diff it against the merge base, and return the

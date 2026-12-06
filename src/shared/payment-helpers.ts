@@ -173,13 +173,6 @@ const answerIdsField = (
     ? { answer_ids: JSON.stringify(byListing) }
     : {};
 
-/** Convert single-listing answerIds to the per-listing format used in metadata */
-export const singleListingAnswerIds = (
-  listingId: number,
-  answerIds?: number[],
-): Record<string, number[]> | undefined =>
-  answerIds?.length ? { [String(listingId)]: answerIds } : undefined;
-
 /**
  * The order of a checkout as the record the webhook reads back. The plain
  * `siteToken` is hashed FIRST, so no stored copy is usable at /renew.
